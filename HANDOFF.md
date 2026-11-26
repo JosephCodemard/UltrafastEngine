@@ -47,3 +47,9 @@ updated; the GPU spatial path falls back to the CPU with a note (X3 does the dev
   `## Stage XX -- WP <id>: ...` (literally XX); the WP's status in `roadmap-internal.md` set to `done <date>`; then **delete HANDOFF.md** in
   the final commit (`build/wp/merge.sh` refuses a branch that still has it); commit message ends with
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Do not push or merge (the coordinator does). Report in under 200 words.
+
+## Note added 2026-11-26 (coordinator)
+
+Merge `dev/2026-11` into this branch before starting: fix-2 added `SpatialTests.SpatialKerr_*` (second-moment law of a Gaussian beam in
+a Kerr medium, thin Kerr lens) and P2 changed the grid planner. The plane-wave XPW limit test should sit beside those tests. Model: Opus.
+Regenerate with `/Users/josephcodemard/Documents/Projects/UltrafastEngine/UltrafastEngine/build/wp/regen.sh` run from inside this worktree.
