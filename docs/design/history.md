@@ -684,3 +684,14 @@ Docs only; no engine code changed. Method: a script (scratch, not kept) checked 
 * Review (physics-reviewer) open points: the test compares sign-blind invariants (|S3|, sqrt(S1^2 + S2^2)), so the sign of k (exp(-i omega t))
   is not pinned by it (the sign follows from ThinFilm.ComplexIndex, whose k = alpha lambda / 4 pi inverts alpha = 4 pi k / lambda); no warning
   outside the table (Au ends at 6.2 um); no pinned n, k values or interpolation tests. Left for a later pass.
+
+## Stage XX -- WP P6: retrieval from the CLI, multi-trace and XFROG with a measured reference  (2026-11-28, `dev/wp-P6`, macOS arm64)
+
+* `ultrafast retrieve multiFrog <spec.json>` (alias `doubleFrog`) exposes the existing multi-trace retrieval; paths in the spec are relative to it.
+  `--reference gate.csv` gives an XFROG trace its gate from a measured spectrum (`TraceData.SetReferenceFromSpectrum`: sqrt of the intensity per
+  angular frequency, spectral phase unwrapped and interpolated, summed to a 4096-point envelope about the centroid); also `"reference"` per trace in a
+  spec and `reference=` in `uf.retrieve`. The argument handling moved from `Cli/Program.cs` to `Core/Api/RetrieveCli.cs`, so `CliRetrieveTests` run the code the CLI runs (the CLI is net10 only, the tests also net48).
+* Decision (owner away): the reference file is a spectrum (wavelength, intensity, phase), the form a lab measures, not a time-domain field; arrays in an NPZ / JSON trace keep working.
+* Finding: a first test with the reference spectrum cut at 1000 to 1300 nm (less than one bandwidth below the centre) gave 19 % too short a pulse: a gate truncated at the wings is a shorter gate. Documented.
+* Not covered: `gerchbergSaxton` from the CLI keeps its `Commands` test (`FieldToolsTests`); the GPU / net48 build of the new test was not run here.
+
