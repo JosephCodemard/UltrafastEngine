@@ -423,6 +423,60 @@ namespace UltrafastEngine.Tests
             }
         }
 
+        /// <summary>Every (back-end, device) that runs compute.precision "single": FP64 devices and single-precision-only ones (the Apple
+        /// GPU, which <see cref="AllDevices"/> skips); skips when there is none.</summary>
+        private static (GpuBackend b, int device)[] SingleDevices()
+        {
+            var l = new System.Collections.Generic.List<(GpuBackend, int)>();
+            foreach (var b in new GpuBackend[] { GpuPlugin.Cuda, GpuPlugin.OpenCl })
+                if (b.Unavailable == null) foreach (var d in b.Devices) if (b.SingleCapable(d.Index)) l.Add((b, d.Index));
+            if (l.Count == 0) Assert.Skip("no CUDA or OpenCL device (" + GpuPlugin.OpenCl.Unavailable + ")");
+            return l.ToArray();
+        }
+
+        [Test(Category = "gpu", Reference = "acceptance of G1 (docs/reference/speed.md): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run, on every device that runs single precision (on a Mac: the Apple GPU and PoCL)", Tolerance = "1e-6, 1e-4")]
+        public void SinglePrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria()
+        {
+            // compute.precision single: the state, the linear step and the nonlinear operator in FP32 (the same cases as the mixed test)
+            double b2 = -10e-27, b3 = 0.08e-39, gamma = 0.1, fw = 50e-15, t0 = fw / 1.763, p0 = 9 * Math.Abs(b2) / (gamma * t0 * t0);
+            var soliton = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "soliton",
+                "elements", A(O("id", "pcf", "type", "fiber", "lengthM", 1e-3, "betas", A(b2, b3), "gamma", gamma))));
+            var solRun = O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "sech2", "centerWavelengthM", 1550e-9, "durationFwhmS", fw, "energyJ", 2 * p0 * t0), "stepper", O("tolerance", 1e-8));
+            var shg = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "shg", "elements",
+                A(O("id", "x", "type", "crystal", "crystal", "BBO", "lengthM", 1e-3, "interaction", O("process", "shg", "type", "I"), "beam", O("kind", "gaussian", "w0M", 100e-6), "output", "sh"))));
+            var shgRun = O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 200e-15, "energyJ", 20e-6));
+            var (plate, plateRun) = Example("GettingStarted/spm-plate", "plate.ufs");
+            var (mpc, mpcRun) = Example("Nonlinear/mpc-argon", "mpc.ufs");
+            var cases = new (string name, Systems.SystemDescription sys, JsonObject run)[]
+            {
+                ("mpc-argon (20 passes)", mpc, mpcRun), ("spm-plate", plate, plateRun), ("N = 3 soliton with a dispersive wave", soliton, solRun), ("BBO type-I SHG", shg, shgRun)
+            };
+            var devices = SingleDevices();
+            foreach (var (name, sys, run) in cases)
+            {
+                RunResult R(JsonObject compute) { var r = (JsonObject)JsonValue.Parse(run.ToJson(false)); r.Set("compute", compute); return Simulation.Run(sys, Specs.RunSpec.FromJson(r, sys.BaseDirectory)); }
+                var dbl = R(O("backend", "cpu"));
+                int dblSteps = dbl.Records.Where(x => x.Steps != null).Sum(x => x.Steps.Accepted);
+                foreach (var (b, d) in devices)
+                {
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    var one = R(On(b, O("precision", "single", "device", d)));
+                    sw.Stop();
+                    string label = b.Name + " #" + d + " " + b.Devices[d].Name + " " + name;
+                    Assert.True(OnDevice(one), label + ": ran on the device: " + Notes(one));
+                    Assert.True(Notes(one).Contains(GpuBackend.SingleNote), label + ": in single precision: " + Notes(one));
+                    Assert.True(one.Warnings.Any(w => w.Contains(Specs.RunSpec.SingleExpectedError)), label + ": the run warns with the expected error: " + string.Join(" | ", one.Warnings));
+                    var (e, l1, di, fl) = Fp32Metrics(dbl, one);
+                    int steps = one.Records.Where(x => x.Steps != null).Sum(x => x.Steps.Accepted);
+                    Console.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "    {0}: energy {1:E2}, spectrum L1 {2:E2}, max |dI| / peak {3:E2}, floor {4:E2}, B {5:F4} / {6:F4} rad, steps {7} / {8} (double), {9:F2} s",
+                        label, e, l1, di, fl, one.Records.Sum(x => x.BIntegralRad), dbl.Records.Sum(x => x.BIntegralRad), steps, dblSteps, sw.Elapsed.TotalSeconds));
+                    Assert.Less(e, 1e-6, label + ": energy");
+                    Assert.Less(l1, 1e-4, label + ": spectrum L1");
+                    Assert.Close(dbl.Records.Sum(x => x.BIntegralRad), one.Records.Sum(x => x.BIntegralRad), 1e-3, 0, label + ": B-integral");
+                }
+            }
+        }
+
         [Test(Category = "gpu")]
         public void MixedPrecision_IsRefusedForHighDynamicRangeInstruments_AndIgnoredOnTheCpu()
         {

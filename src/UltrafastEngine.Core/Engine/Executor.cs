@@ -91,7 +91,12 @@ namespace UltrafastEngine.Engine
             {
                 ComputeBackends.Current = b;
                 ComputeBackends.Settings = new ComputeSettings { Device = ComputeBackends.ResolveDevice(cr.Run.ComputeDevice), GpuMinPoints = cr.Run.GpuMinPoints, DeviceSlots = cr.Run.DeviceSlots, Options = cr.Run.ComputeOptions, Precision = cr.Run.ComputePrecision ?? "double" };
-                if (ComputeBackends.Settings.Mixed && b is CpuBackend) cr.Warnings.Add("compute.precision \"mixed\" applies to the GPU back-ends only; the CPU back-end computes in double precision.");
+                if (ComputeBackends.Settings.Reduced)
+                {
+                    string prec = ComputeBackends.Settings.Precision;
+                    if (b is AutoBackend || b is IDeviceBackend) cr.Warnings.Add(Specs.RunSpec.ReducedPrecisionWarning(prec));   // every reduced-precision run says what to expect
+                    else cr.Warnings.Add("compute.precision \"" + prec + "\" applies to the GPU back-ends only; the " + b.Name + " back-end computes in double precision.");
+                }
                 if (cr.Run.Threads > 0) ParallelismSettings.MaxDegreeOfParallelism = cr.Run.Threads;
                 var r = Execute(cr, progress, cancel, true);
                 if (!(b is CpuBackend)) r.Notes.Add("compute back-end: " + b.Description);

@@ -209,17 +209,32 @@ namespace UltrafastEngine.Specs
         public int DeviceSlots { get; set; }
         /// <summary>The raw "compute" object (back-end specific keys).</summary>
         public JsonObject ComputeOptions { get; set; }
-        /// <summary>"double" (default) or "mixed" (GPU back-ends: nonlinear operator in single precision).</summary>
+        /// <summary>"double" (default), "mixed" (GPU back-ends: nonlinear operator in single precision) or "single" (GPU back-ends: state,
+        /// linear step and nonlinear operator in single precision).</summary>
         public string ComputePrecision { get; set; } = "double";
         /// <summary>compute.memoryLimitBytes: the run is refused before it starts when its estimated memory (Engine/MemoryEstimate.cs) is above this (0: no limit).</summary>
         public long MemoryLimitBytes { get; set; }
 
-        /// <summary>Largest dynamic range (dB) a run may ask of an instrument in mixed precision: the single-precision rounding noise fills
+        /// <summary>Largest dynamic range (dB) a run may ask of an instrument in mixed or single precision: the single-precision rounding noise fills
         /// the intensity floor below about -85 dB (docs/reference/speed.md, FP32 study), so 70 dB keeps a 15 dB margin.</summary>
         public const double MixedPrecisionMaxDynamicRangeDb = 70;
 
+        /// <summary>The warning of every run in reduced precision ("mixed" or "single") on a GPU back-end: what was rounded and the
+        /// expected difference from double precision, from the FP32 study and the device measurements (docs/reference/speed.md).</summary>
+        public static string ReducedPrecisionWarning(string precision) => string.Equals(precision, "single", StringComparison.OrdinalIgnoreCase)
+            ? "compute.precision \"single\": 1-D envelope and chi(2) elements on the device keep the state, the linear step and the nonlinear operator in single precision (other elements run in double). Expected difference from double precision (docs/reference/speed.md): " + SingleExpectedError + "; the intensity floor below about -85 dB is rounding noise. Use \"double\" for contrast, pedestals or long propagation."
+            : "compute.precision \"mixed\": the nonlinear operator of 1-D envelope and chi(2) elements on the device runs in single precision (the state and the linear step stay double). Expected difference from double precision (docs/reference/speed.md): " + MixedExpectedError + "; the intensity floor below about -85 dB is rounding noise.";
+
+        /// <summary>Largest differences from double precision measured on the speed.md cases (docs/reference/speed.md tables).</summary>
+        public const string MixedExpectedError = "energy up to 1e-7, spectrum L1 up to 1e-6, peak intensity up to 1e-4";
+        /// <inheritdoc cref="MixedExpectedError"/>
+        public const string SingleExpectedError = "energy up to 1e-7, spectrum L1 up to 1e-6, peak intensity up to 1e-4";
+
         /// <summary>Why mixed precision is refused for these instruments (one asks for more than <see cref="MixedPrecisionMaxDynamicRangeDb"/>), or null.</summary>
-        public static string MixedPrecisionConflict(JsonArray instruments)
+        public static string MixedPrecisionConflict(JsonArray instruments) => ReducedPrecisionConflict(instruments, "mixed");
+
+        /// <summary>Why compute.precision <paramref name="precision"/> ("mixed" or "single") is refused for these instruments, or null.</summary>
+        public static string ReducedPrecisionConflict(JsonArray instruments, string precision)
         {
             if (instruments == null) return null;
             foreach (var v in instruments)
@@ -241,8 +256,8 @@ namespace UltrafastEngine.Specs
                 }
                 if (db > MixedPrecisionMaxDynamicRangeDb)
                     return string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "compute.precision \"mixed\" is refused: instrument \"{0}\" ({1}) asks for {2:G3} dB of dynamic range, and single-precision rounding fills the intensity floor below about -85 dB; the limit is {3:G2} dB. Use \"double\" precision, or set its dynamicRangeDb to {3:G2} or less.",
-                        o.GetString("name", kind), kind, db, MixedPrecisionMaxDynamicRangeDb);
+                        "compute.precision \"{4}\" is refused: instrument \"{0}\" ({1}) asks for {2:G3} dB of dynamic range, and single-precision rounding fills the intensity floor below about -85 dB; the limit is {3:G2} dB. Use \"double\" precision, or set its dynamicRangeDb to {3:G2} or less.",
+                        o.GetString("name", kind), kind, db, MixedPrecisionMaxDynamicRangeDb, precision);
             }
             return null;
         }
@@ -290,10 +305,10 @@ namespace UltrafastEngine.Specs
                 double mlb = co.GetDouble("memoryLimitBytes", 0);
                 if (!(mlb >= 0)) throw new JsonException("compute.memoryLimitBytes must be 0 (no limit) or a positive number of bytes.");
                 r.MemoryLimitBytes = (long)mlb;
-                if (r.ComputePrecision != "double" && r.ComputePrecision != "mixed") throw new JsonException("compute.precision must be \"double\" or \"mixed\" (got \"" + r.ComputePrecision + "\")");
-                if (r.ComputePrecision == "mixed")
+                if (r.ComputePrecision != "double" && r.ComputePrecision != "mixed" && r.ComputePrecision != "single") throw new JsonException("compute.precision must be \"double\", \"mixed\" or \"single\" (got \"" + r.ComputePrecision + "\")");
+                if (r.ComputePrecision != "double")
                 {
-                    var why = MixedPrecisionConflict(o.GetArray("instruments"));
+                    var why = ReducedPrecisionConflict(o.GetArray("instruments"), r.ComputePrecision);
                     if (why != null) throw new JsonException(why);
                 }
             }

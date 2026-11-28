@@ -41,6 +41,17 @@ namespace UltrafastEngine.Plugins.Gpu
         protected virtual bool AutoEligible(int index) => true;
         /// <summary>True when transforms of any even length run on the device (a vendor FFT such as cuFFT was found).</summary>
         protected virtual bool HasVendorFft => false;
+        /// <summary>True when device <paramref name="index"/> has no double precision but runs the single-precision program
+        /// (an OpenCL GPU such as Apple's): used only with compute.precision "single".</summary>
+        protected virtual bool SingleOnly(int index) => false;
+
+        /// <summary>True when device <paramref name="index"/> can run compute.precision "single": it has double precision (usable), or
+        /// it is a single-precision-only device that runs the single-precision program.</summary>
+        public bool SingleCapable(int index) { EnsureDiscovered(); return index >= 0 && index < _devices.Count && (_devices[index].Usable || SingleOnly(index)); }
+
+        private static bool SingleRun => ComputeBackends.Settings?.Single == true;
+        /// <summary>Whether device <paramref name="index"/> can take the current run (its precision included).</summary>
+        private bool UsableNow(int index) => _devices[index].Usable || (SingleRun && SingleOnly(index));
 
         public List<string> RuntimeNotes { get; } = new List<string>();
 
@@ -54,7 +65,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 try { _unavailable = Discover(d, RuntimeNotes); }
                 catch (Exception ex) { _unavailable = Name + " discovery failed: " + ex.Message; }
                 _devices = d;
-                if (_unavailable == null && !d.Any(x => x.Usable)) _unavailable = "no usable " + Name + " device (double precision is required)";
+                if (_unavailable == null && !d.Any(x => x.Usable) && !d.Any(x => SingleOnly(x.Index))) _unavailable = "no usable " + Name + " device (double precision is required)";
                 _discovered = true;
             }
         }
@@ -68,8 +79,8 @@ namespace UltrafastEngine.Plugins.Gpu
         {
             if (Unavailable != null) return -1;
             int want = ComputeBackends.Settings.Device;
-            if (want >= 0) return want < _devices.Count && _devices[want].Usable && !_failed.ContainsKey(want) ? want : -1;
-            foreach (var d in _devices) if (d.Usable && !_failed.ContainsKey(d.Index) && (!auto || AutoEligible(d.Index))) return d.Index;
+            if (want >= 0) return want < _devices.Count && UsableNow(want) && !_failed.ContainsKey(want) ? want : -1;
+            foreach (var d in _devices) if (UsableNow(d.Index) && !_failed.ContainsKey(d.Index) && (!auto || AutoEligible(d.Index))) return d.Index;
             return -1;
         }
 
@@ -142,13 +153,17 @@ namespace UltrafastEngine.Plugins.Gpu
         {
             if (Unavailable != null) return Unavailable;
             int dev = SelectDevice(IsAuto);
-            if (dev < 0) return "no usable device selected";
+            if (dev < 0)
+                return !SingleRun && _devices.Any(d => SingleOnly(d.Index)) && !_devices.Any(d => d.Usable)
+                    ? "no device with double precision (single-precision-only devices are used with compute.precision \"single\")" : "no usable device selected";
             var info = _devices[dev];
-            bool vendorFft = HasVendorFft;
+            bool fp32Only = !info.DoublePrecision;           // reached only with compute.precision "single"
+            bool vendorFft = HasVendorFft && !fp32Only;
             if (p is EnvelopeProblem ep)
             {
                 var spec = ep.DeviceSpec();
                 if (spec == null) return "the element uses " + (ep.DeviceUnsupportedReason ?? "a feature only the CPU implements");
+                if (fp32Only && !EnvelopeStepper.SupportsReduced(spec)) return "the element needs double precision (orientational, user-defined or plasma responses, or a grid that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
                 if (spec.N % 2 != 0) return "odd grid size";
                 if (!vendorFft && !GpuFft.BuiltInSupports(spec.N)) return "grid size " + spec.N + " is not a power of two (built-in GPU FFT)";
                 int pts = spec.N * (spec.Scalar ? 1 : 2);
@@ -160,6 +175,7 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 var spec = sp.DeviceSpec();
                 if (spec == null) return "the spatial element uses a feature only the CPU implements (" + sp.DeviceUnsupportedReason + ")";
+                if (fp32Only) return "spatial elements run in double precision on the device, which device #" + dev + " " + info.Name + " does not have";
                 if (!vendorFft && !GpuFft.BuiltInSupports(spec.N)) return "grid size " + spec.N + " is not a power of two (built-in GPU FFT)";
                 if (spec.Cartesian && !vendorFft && (!GpuFft.BuiltInSupports(spec.Nx) || (spec.Ny > 1 && !GpuFft.BuiltInSupports(spec.Ny)))) return "transverse sizes must be powers of two (built-in GPU FFT)";
                 long pts = (long)spec.N * spec.M * (spec.Vector ? 2 : 1);
@@ -225,10 +241,12 @@ namespace UltrafastEngine.Plugins.Gpu
 
         /// <summary>Note of an element whose nonlinear operator ran in single precision.</summary>
         public const string MixedNote = "mixed precision: nonlinear operator and its FFTs in single precision (compute.precision)";
+        /// <summary>Note of an element whose state, linear step and nonlinear operator ran in single precision.</summary>
+        public const string SingleNote = "single precision: state, linear step and nonlinear operator in FP32 (compute.precision)";
 
         public string EnsembleKey(IPropagationProblem p, StepperSettings st)
         {
-            if (!(p is EnvelopeProblem ep) || WhyNot(p) != null || ComputeBackends.Settings.Mixed) return null;
+            if (!(p is EnvelopeProblem ep) || WhyNot(p) != null || ComputeBackends.Settings.Reduced) return null;   // ensembles run in double only
             if (string.Equals(st.Method, "rk4ip", StringComparison.OrdinalIgnoreCase) || string.Equals(st.Method, "fixed", StringComparison.OrdinalIgnoreCase)) return null;
             var s = ep.DeviceSpec();
             if (s == null || s.Responses != null || s.Plasma != null) return null;
@@ -310,22 +328,30 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 var ctx = Context(dev);
                 var s = StreamFor(ctx);
-                stats.Notes.Add("device: " + Name + " #" + dev + " " + ctx.Info.Name + (ctx.VendorFftName != null ? " (" + ctx.VendorFftName + ")" : " (built-in FFT)"));
+                bool fp32Only = !ctx.Info.DoublePrecision;
+                stats.Notes.Add("device: " + Name + " #" + dev + " " + ctx.Info.Name + (ctx.VendorFftName != null && !fp32Only ? " (" + ctx.VendorFftName + ")" : " (built-in FFT)")
+                    + (fp32Only ? "; single precision only, used because compute.precision is \"single\"" : ""));
                 stats.BIntegralPulseAveragedRad = double.NaN;   // the device steppers do not accumulate it: NaN makes the executor estimate it (0 was reported as measured)
-                bool mixed = ComputeBackends.Settings.Mixed;
+                var set = ComputeBackends.Settings;
+                var prec = set.Single ? DevicePrecision.Single : set.Mixed ? DevicePrecision.Mixed : DevicePrecision.Double;
+                string mode = set.Single ? "single" : "mixed";
                 if (p is EnvelopeProblem ep)
-                    using (var stp = new EnvelopeStepper(s, ep.DeviceSpec(), true, mixed))
+                    using (var stp = new EnvelopeStepper(s, ep.DeviceSpec(), true, prec))
                     {
-                        if (mixed) stats.Notes.Add(stp.Mixed ? MixedNote : "mixed precision not available for this element (orientational or user responses); ran in double");
+                        if (prec != DevicePrecision.Double)
+                            stats.Notes.Add(stp.Precision == DevicePrecision.Single ? SingleNote : stp.Precision == DevicePrecision.Mixed ? MixedNote
+                                : mode + " precision not available for this element (orientational, user or plasma responses, or a grid that is not a power of two); ran in double");
                         return stp.Propagate(a0, st, stats, progress);
                     }
                 if (p is Crystals.Chi2Problem cp)
-                    using (var stp = new Chi2Stepper(s, cp.DeviceSpec(), true, mixed))
+                    using (var stp = new Chi2Stepper(s, cp.DeviceSpec(), true, prec))
                     {
-                        if (mixed) stats.Notes.Add(stp.Mixed ? MixedNote : "mixed precision needs a power-of-two grid; ran in double");
+                        if (prec != DevicePrecision.Double)
+                            stats.Notes.Add(stp.Precision == DevicePrecision.Single ? SingleNote : stp.Precision == DevicePrecision.Mixed ? MixedNote
+                                : mode + " precision needs a power-of-two grid; ran in double");
                         return stp.Propagate(a0, st, stats, progress);
                     }
-                if (mixed) stats.Notes.Add("mixed precision is not implemented for spatial elements; ran in double");
+                if (prec != DevicePrecision.Double) stats.Notes.Add(mode + " precision is not implemented for spatial elements on the device; ran in double");
                 var sp = (SpatialEnvelopeProblem)p;
                 using (var stp = new SpatialStepper(s, sp.DeviceSpec())) return stp.Propagate(a0, st, stats, progress);
             }
@@ -400,6 +426,7 @@ namespace UltrafastEngine.Plugins.Gpu
         }
 
         protected override bool AutoEligible(int index) => !_refs[index].IsCpu || Environment.GetEnvironmentVariable("ULTRAFAST_OPENCL_ALLOW_CPU") == "1";
+        protected override bool SingleOnly(int index) => index < _refs.Count && !_refs[index].Info.DoublePrecision;
         protected override GpuContext CreateContext(int index) => new OpenClContext(_refs[index].Api, _refs[index]);
     }
 }
