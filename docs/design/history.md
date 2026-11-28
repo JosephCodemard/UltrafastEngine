@@ -669,3 +669,18 @@ Docs only; no engine code changed. Method: a script (scratch, not kept) checked 
 * Decision (owner away): grating phase matching rather than an auto-cut BBO, because time walk of 1 ps pulses in BBO would enter the
   comparison; the ideal crystal cannot be phase matched at a > 0 without a grating.
 
+## Stage 49 -- WP P4: built-in metal mirrors Ag, Au, Al  (2026-11-28, `dev/wp-p4`, macOS arm64)
+
+* Catalogue entries `solids/Ag.json`, `Au.json`, `Al.json`: n + ik tables of 200 wavelengths from Rakic et al., Appl. Opt. 37, 5271 (1998),
+  Brendel-Bormann fit, taken by script from the refractiveindex.info database (`main/<El>/nk/Rakic-BB.yml`, sha256 prefix in the source
+  text) and re-read to check (0.0 difference); status `verified`. The BB fit was chosen over Lorentz-Drude and Johnson & Christy because
+  it covers all three metals over one wide range (J&C has no Al).
+* New catalogue index model `tabulatedNk` (`TabulatedNkIndex`: real index and `IAttenuation`, alpha = 4 pi k / lambda); `MaterialLibrary.Solid`
+  hands it to `Material.Attenuation`, so `ThinFilm.ComplexIndex` already gave the complex index to the mirror: no change to the Fresnel code.
+* Test `MetalMirrorTests`: through the whole chain (catalogue, mirror element, output Stokes vector of right circular light at 45 deg, 800 nm)
+  against Fresnel equations written out in the test. The default plane of incidence is not along x or y, so S1 and S2 are compared as the
+  rotation invariant sqrt(S1^2 + S2^2) together with |S3|. Residual below 3e-3 (the pulse bandwidth). Snapshot re-pinned (87 new lines).
+* Decision (owner away): metals are opaque; n2 is 0 / unverified; end values are held outside the table (documented).
+* Review (physics-reviewer) open points: the test compares sign-blind invariants (|S3|, sqrt(S1^2 + S2^2)), so the sign of k (exp(-i omega t))
+  is not pinned by it (the sign follows from ThinFilm.ComplexIndex, whose k = alpha lambda / 4 pi inverts alpha = 4 pi k / lambda); no warning
+  outside the table (Au ends at 6.2 um); no pinned n, k values or interpolation tests. Left for a later pass.
