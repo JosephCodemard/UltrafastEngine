@@ -1,8 +1,9 @@
 // MemoryEstimate.cs -- how much managed memory a run will hold, worked out from the compiled run before it starts.
 //
 // A run keeps the pulse after every element (res.At: Ax and Ay, N complex samples each) and, with outputs.keepProfiles = "all", the
-// transverse profile of every spatial element (M points x spectralSamples frequencies, doubled for vector fields). The estimate adds the
-// solver's working arrays (1-D: a few dozen N-sample arrays; spatial: M x frequency-block arrays) and the delayed-light tail grid.
+// transverse profile of every spatial element (M points x spectralSamples frequencies, doubled for vector fields, which a cubic-anisotropic
+// Kerr medium forces). The estimate adds the solver's working arrays (1-D: a few dozen N-sample arrays; spatial: M x frequency-block
+// arrays) and the delayed-light tail grid.
 // It is a planning figure (within a factor of about 2 of the managed peak in the tests), not an exact count; see docs/reference/memory.md.
 //
 //   class MemoryEstimate
@@ -60,7 +61,8 @@ namespace UltrafastEngine.Engine
                 if (tv == null || !tv.IsSpatial) continue;
                 m.SpatialElements++;
                 long pts = tv.Model == "radial" ? tv.Points : (long)tv.Nx * tv.Ny;
-                int pol = tv.Polarization == "vector" ? 2 : 1;
+                bool cubic = e.Active is SpatialBulkElement sb && sb.Medium != null && sb.Medium.IsActive && sb.Medium.HasCubicAnisotropy;   // XPW forces vector fields
+                int pol = tv.Polarization == "vector" || (cubic && tv.Polarization != "scalar") ? 2 : 1;
                 long one = pts * tv.SpectralSamples * ComplexBytes * pol;
                 if (one > profileBytesOne) { profileBytesOne = one; m.ProfilePoints = (int)pts; m.ProfileFrequencies = tv.SpectralSamples; m.ProfilePolarisations = pol; }
                 long block = tv.FrequencyBlock > 0 ? Math.Min(tv.FrequencyBlock, tv.SpectralSamples) : tv.SpectralSamples;

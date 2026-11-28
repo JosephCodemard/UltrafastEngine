@@ -251,5 +251,106 @@ namespace UltrafastEngine.Tests
             Assert.Close(bExpected, k.Records[0].BIntegralRad, 0.003, 0, "on-axis B-integral");
             Assert.Close(fExpected, f, 0.005, 0, "moment focal length of the Kerr lens");
         }
+
+        // ------------------------------------------------------------------ cubic Kerr anisotropy (XPW) on the transverse grid (WP X1)
+
+        /// <summary>Plane-wave limit: a uniform field on a periodic cartesian grid has only the k = 0 mode, which does not diffract,
+        /// so every point must follow the 1-D vector envelope problem with A_eff = 1 m^2 (E = A). Both run the same fixed RK4IP steps
+        /// on the same medium: fused-silica Raman (fR, anisotropic share), self-steepening, a cubic crystal sigma = -1.2 in the [011]
+        /// cut at azimuth 17 deg, input at 30 deg with a little ellipticity, B ~ 1 rad and 36 fs^2 of GDD. The two differ only by
+        /// rounding at most (the transverse FFT of a uniform field); observed: identical to the last bit.</summary>
+        [Test(Category = "physics", Reference = "identity: a plane wave on the transverse grid equals the 1-D vector envelope (cubic chi(3), Raman, self-steepening)", Tolerance = "1e-9")]
+        public void SpatialXpw_PlaneWave_EqualsTheOneDimensionalResult()
+        {
+            var silica = MaterialLibrary.BuiltIn("FusedSilica");
+            const double L = 1e-3, n2 = 2e-20, sigma = -1.2, lam = 800e-9;
+            var grid = FrequencyGrid.Create(512, 4e-15, U.W(lam));
+            int n = grid.N;
+            NonlinearMedium Med() => new NonlinearMedium
+            {
+                N2 = n2, RamanFraction = silica.RamanFraction, Raman = silica.Raman, EnableSelfSteepening = true,
+                KerrAnisotropy = sigma, CubicAxes = UltrafastEngine.Engine.Compiler.CubicAxesInLab(new double[] { 0, 1, 1 }, 17, "t")
+            };
+            double k0 = U.W(lam) / C, i0 = 1.0 / (k0 * n2 * L), sig = 60e-15 / (2 * Math.Sqrt(2 * Math.Log(2))), th = 30 * Math.PI / 180;
+            var ph = Enumerable.Range(0, n).Select(i => 0.5 * 36e-30 * Math.Pow(grid.OmegaAbsolute[i] - grid.OmegaCenter, 2)).ToArray();
+            var amp = Enumerable.Repeat(1.0, n).ToArray();
+            var tx = new Complex[n]; var ty = new Complex[n];
+            for (int i = 0; i < n; i++)
+            {
+                double a = Math.Sqrt(i0) * Math.Exp(-grid.Time[i] * grid.Time[i] / (4 * sig * sig));
+                tx[i] = a * Math.Cos(th); ty[i] = a * Math.Sin(th) * Complex.FromPolarCoordinates(1, 0.1);
+            }
+            var fx = SpectralTransform.TimeToFreq(tx); var fy = SpectralTransform.TimeToFreq(ty);
+            var settings = new StepperSettings { Method = "rk4ip", FixedSteps = 200 };
+
+            var one = new EnvelopeProblem(grid, Med(), new ConstantBeam { Wx = 1, Wy = 1, Area = 1 }, L, ph, amp, null, null, false, 0, 0, "t");
+            var o1 = Steppers.Propagate(one, fx.Concat(fy).ToArray(), settings, new StepStatistics());
+
+            var basis = new CartesianBasis(4, 1, 1e-3, 1e-3);
+            int M = basis.M;
+            var ex = new Complex[M * n]; var ey = new Complex[M * n];
+            for (int m = 0; m < M; m++) { Array.Copy(fx, 0, ex, m * n, n); Array.Copy(fy, 0, ey, m * n, n); }
+            basis.ToK(ex, n); basis.ToK(ey, n);
+            var prob = new SpatialEnvelopeProblem(grid, basis, Med(), L, ph, amp, _ => 1.45, true, 0, 0, "t", null, true);
+            Assert.True(prob.DeviceSpec() == null && prob.DeviceUnsupportedReason == "cubic Kerr anisotropy", "a GPU back-end falls back to the CPU, with the reason");
+            var os = Steppers.Propagate(prob, ex.Concat(ey).ToArray(), settings, new StepStatistics());
+            var sx = os.Take(M * n).ToArray(); var sy = os.Skip(M * n).ToArray();
+            basis.ToSpace(sx, n); basis.ToSpace(sy, n);
+
+            double perp = 0; for (int i = 0; i < n; i++) perp += Math.Pow((-Math.Sin(th) * o1[i] + Math.Cos(th) * o1[n + i]).Magnitude, 2);
+            double tot = 0; for (int i = 0; i < 2 * n; i++) tot += o1[i].Magnitude * o1[i].Magnitude;
+            Assert.Greater(perp / tot, 1e-4, "the case makes a cross-polarised wave");
+            foreach (var (c, field) in new[] { (0, sx), (1, sy) })
+            {
+                double mx = 0, dev = 0;
+                for (int i = 0; i < n; i++) mx = Math.Max(mx, o1[c * n + i].Magnitude);
+                for (int m = 0; m < M; m++) for (int i = 0; i < n; i++) dev = Math.Max(dev, (field[m * n + i] - o1[c * n + i]).Magnitude);
+                Assert.Less(dev / mx, 1e-9, (c == 0 ? "x" : "y") + " component, every point, relative to its peak");
+            }
+            Assert.Throws<Exception>(() => new SpatialEnvelopeProblem(grid, basis, Med(), L, ph, amp, _ => 1.45, true, 0, 0, "t", null, false));
+        }
+
+        private static UltrafastEngine.Results.RunResult XpwPlate(double sigma, double betaDeg, double energyJ, bool spatial)
+        {
+            var mat = FlatMaterial(2e-20); mat.Set("kerrAnisotropy", sigma);
+            var el = O("id", "cell", "type", "bulk", "material", "X", "lengthM", 1e-3, "kerrAzimuthDeg", betaDeg,
+                "beam", spatial ? O("kind", "gaussian", "w0M", 100e-6) : O("kind", "constant", "radiusM", 100e-6));
+            if (spatial) el.Set("transverse", O("model", "radial", "points", 64, "radiusM", 400e-6));
+            var j = O("format", "ultrafast-system", "version", 2, "name", "xpw");
+            j.Set("materials", O("X", mat)); j.Set("elements", A(el));
+            var pulse = O("shape", "gaussian", "centerWavelengthM", 800e-9, "durationFwhmS", 100e-15, "energyJ", energyJ, "polarization", "x");
+            return Go(UltrafastEngine.Systems.SystemDescription.FromJson(j), Spec(pulse, O("physics", O("selfSteepening", false), "grid", O("auto", false, "n", 1024, "windowS", 1.5e-12))));
+        }
+
+        private static double YFraction(UltrafastEngine.Pulses.PulseField p)
+        {
+            double ex = p.Ax.Sum(c => c.Real * c.Real + c.Imaginary * c.Imaginary), ey = p.Ay.Sum(c => c.Real * c.Real + c.Imaginary * c.Imaginary);
+            return ey / (ex + ey);
+        }
+
+        /// <summary>Gaussian beam at low conversion. Input along lab x, the [001]-cut crystal turned so that [100] is at beta from the
+        /// polarisation (kerrAzimuthDeg = beta). Locally the XPW field is (sigma/4) sin(4 beta) k0 n2 L I(r, t) E(r, t), so its energy
+        /// goes as the integral of I^3: over a Gaussian pulse int I^3 dt / int I dt = I0^2 / sqrt 3, over a Gaussian beam
+        /// int I^3 dA / int I dA = I0^2 / 3 (exp(-6 r^2/w^2) against exp(-2 r^2/w^2)). The XPW energy fraction is therefore
+        /// (B0 sigma sin(4 beta) / 4)^2 / (3 sqrt 3) with the on-axis peak B0 = k0 n2 I0 L, a third of the 1-D (peak-intensity)
+        /// value (the spatial-averaging factor of a cubic process). L / zR = 0.017 (0.05 for the XPW beam, which is sqrt 3 narrower), so diffraction is negligible. The
+        /// perpendicular energy is the y energy of the output (x input): no projection.</summary>
+        [Test(Category = "physics", Reference = "cubic process in a Gaussian beam: XPW fraction (B0 sigma sin 4beta / 4)^2 / (3 sqrt 3), one third of the 1-D value (int I^3 dA / int I dA = I0^2 / 3)", Tolerance = "0.5 % (analytic), 0.2 % (ratio to 1-D); observed 1e-4 (O(B) corrections, diffraction)")]
+        public void SpatialXpw_GaussianBeam_LowConversionEfficiencyIsAThirdOfThePlaneWave()
+        {
+            const double sigma = -1.2, b0 = 0.01, w0 = 100e-6, tau = 100e-15;
+            double k0 = 2 * Math.PI / 800e-9, i0 = b0 / (k0 * 2e-20 * 1e-3);
+            double e = i0 * Math.PI * w0 * w0 / 2 * tau / Math.Sqrt(4 * Math.Log(2) / Math.PI);
+            foreach (double beta in new[] { 22.5, 10.0 })
+            {
+                double amp = b0 * sigma * Math.Sin(4 * beta * Math.PI / 180) / 4;
+                var sp = XpwPlate(sigma, beta, e, true);
+                double fs = YFraction(sp.Output), f1 = YFraction(XpwPlate(sigma, beta, e, false).Output);
+                Assert.Close(amp * amp / (3 * Math.Sqrt(3)), fs, 0.005, 1e-15, "XPW fraction of the Gaussian beam at beta = " + beta);
+                Assert.Close(1.0 / 3.0, fs / f1, 0.002, 0, "spatial over 1-D at beta = " + beta);
+                Assert.True(sp.Records[0].Notes.Any(x => x.StartsWith("vector (Jones) propagation on the transverse grid (cubic Kerr anisotropy")), "the record says the grid was vector for the XPW");
+            }
+            Assert.Equal(0.0, YFraction(XpwPlate(0, 22.5, e, true).Output), "isotropic medium, x input: no y component");
+        }
     }
 }

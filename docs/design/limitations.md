@@ -20,7 +20,8 @@ the evidence (test, repro or code location) and whether the limitation is planne
 | SPM reaching zero frequency (one-cycle pulses) is cut and booked as `spectrum at non-positive frequency` | `Executor.cs`; 3 KNOWN component checks | planned (carrier-resolved path) |
 | Carrier frame follows the lattice centre; `snapCarrier` changes the Schulte cell by 1.4 % | | planned |
 | Domain-resolved QPM at the default tolerance (1e-6) is ~4e-4 from the converged field in a 1 mm PPLN crystal (the global error over ~100 walls); fixed steps (`rk4ip`) ignore walls (warned) | test `Chi2Tests.Qpm_DomainResolved_NoSliverSteps_*`; sliver steps at walls fixed 2026-11-17 | accepted: use `stepper.tolerance` 1e-8 for quantitative work |
-| Cubic Kerr / XPW: 1-D envelope only | | planned |
+| Cubic Kerr / XPW: 1-D envelope and spatial models, CPU only; not in the carrier-resolved model | WP X1 (spatial, 2026-11-28); X2 (carrier-resolved), X3 (GPU) | planned |
+| `peakPowerOverCritical` / `criticalPowerRatio` use the bare n2, not the cubic-crystal value n2 [1 − (σ/2) sin²2β] the beam sees (1.6 × for BaF2 at 45° in a [001] cut, so P/P_cr reads 1.6 × low) | `SpatialPropagation.cs` `SmallScaleDiagnostics`, `Executor.cs`; physics review of WP X1 | open |
 | Kerr lens `cellMode`: round beams, peak power, a command (not an element) | | planned |
 | `multiFrog` with two traces finds the time-reversed twin in most starts | `docs/papers/kida-2014-double-frog/repro_2.py` | planned (investigate) |
 | Single-shot cross-correlator: no crystal propagation, scatter, stripe filter, face reflections, fibre array | | planned |

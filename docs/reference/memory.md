@@ -24,7 +24,7 @@ Defaults and types: [options](options.md#compute), [outputs](options.md#outputs)
 | part | estimated size | notes |
 |---|---|---|
 | pulses | (enabled elements + 1) × 2 polarisations × N × 16 B | the pulse after every element, and the input. N is the grid size (`grid.n`, or the planned one) |
-| transverse profiles | (kept profiles + 1) × M × `spectralSamples` × 16 B, × 2 for `polarization: "vector"` | only with a spatial model. M is `points` (radial) or `nx` × `ny` (cartesian) of the largest spatial element; the + 1 is the profile in flight. Kept profiles: every spatial element with `"all"`; with `"used"` the bound min(spatial elements, max(1, instruments) + 1) |
+| transverse profiles | (kept profiles + 1) × M × `spectralSamples` × 16 B, × 2 for `polarization: "vector"` or a cubic-anisotropic Kerr medium (XPW; not with `"scalar"`) | only with a spatial model. M is `points` (radial) or `nx` × `ny` (cartesian) of the largest spatial element; the + 1 is the profile in flight. Kept profiles: every spatial element with `"all"`; with `"used"` the bound min(spatial elements, max(1, instruments) + 1) |
 | solver workspace | the larger of 24 arrays of N complex samples (1-D) and 8 arrays of M × (frequency block) complex samples, × 2 for vector fields (linear spatial) | `transverse.frequencyBlock` cuts the spatial part. The state of a nonlinear spatial element is not counted (Limits) |
 | delayed-light tail | (6 + places) × 2 × N_long × 16 B | only with `grid.tail`, and not counted in a branched system. Places: the end, every instrument and every probe. N_long is the long grid, capped by `grid.maxN` |
 | instrument read-outs | 16 arrays of N doubles per instrument | a lower bound; spectrograms and traces with two axes need more |
@@ -91,7 +91,8 @@ least 1, when that many propagations of this size would not fit together. Detail
 
 * The estimate equals the hand count of each part for a 1-D run, a radial run with `"all"` and `"used"`, and a cartesian
   vector run (`MemoryEstimateTests.Estimate_OneDimensional_MatchesTheHandCount`, `..._Radial_MatchesTheHandCount_AllAndUsed`,
-  `..._CartesianVector_MatchesTheHandCount`).
+  `..._CartesianVector_MatchesTheHandCount`), and a cubic-anisotropic (XPW) spatial element counts two polarisations
+  (`..._CubicKerrSpatialElement_CountsTwoPolarisations`).
 * A limit below the estimate fails at compile, above it passes; a fake free memory gives the 80 % warning
   (`MemoryEstimateTests.Limit_BelowTheEstimate_FailsAtCompile_AboveItPasses`, `..._FreeMemory_Above80Percent_Warns_NotBelow`).
 * Retained memory of a real run: 0.1 × estimate < retained ≤ estimate
@@ -110,7 +111,8 @@ least 1, when that many propagations of this size would not fit together. Detail
   and the 80 % warning do not protect them (code finding C4-d6). Size them by hand ([Transverse](transverse.md#small-scale-self-focusing)).
 * The estimate reads the spatial model from the element or `physics.transverse`; a `transverse` override is not seen.
 * The estimate counts profiles of the largest spatial element only, and with `"used"` a bound, not the exact set.
-* `polarization: "auto"` that becomes vector at run time is counted as scalar (half the profile size).
+* `polarization: "auto"` that becomes vector at run time because of the input polarisation is counted as scalar (half the
+  profile size); a cubic-anisotropic Kerr medium, which makes it vector, is counted.
 * The delayed-light tail of a branched system and the two-dimensional instrument outputs are not counted.
 * The peak memory *during* a run is set by the .NET garbage collector, which returns large freed arrays late; the
   estimate describes what is held, not the peak ([Transverse](transverse.md#large-grids-streaming-and-memory)).
