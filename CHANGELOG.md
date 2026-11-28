@@ -5,6 +5,9 @@
 The first version published on PyPI is the **alpha** `1.0.0a1` (`pip install --pre "ultrafast-engine[hosted]"`; the import name is `ultrafast`); later alphas fix what use in the lab shows, and `1.0.0` follows when they have settled. The files carry `1.0.0`; the alpha is the tag `v1.0.0a1` (decision E17). The version numbers 2.0.0-alpha.1 to 2.2.0 below were
 internal development stages and were never released; they are kept as the development history. Plugins and the engine carry the same version.
 
+**Materials (2026-11-28, WP P4)**
+- **Built-in metals `Ag`, `Au`, `Al`**: complex index n + ik tables (Rakić et al., Appl. Opt. 37, 5271 (1998), Brendel-Bormann fit, fetched from refractiveindex.info, status `verified`), new catalogue model `tabulatedNk`. A mirror with `"after": "Ag"` now has complex Fresnel reflection (reflectance and s-p phase); tested against the textbook equations for the Stokes vector of circular light at 45° (`MetalMirrorTests`).
+
 **Fixes (2026-11-28, WP fix-3)**
 - **Carrier-resolved SPM on a grid reaching zero frequency: no engine bug.** WP fix-2 saw the carrier-resolved SPM phase 33 % high (2 ps at 8 µm, 4096 points over 16 ps) and blamed the bins at ω ≤ 0. The cause is the third harmonic: it lies in the envelope band whenever the half bandwidth exceeds 2ω0, stays in the output, and adds in phase to a(t) at the pulse peak. The fundamental's SPM phase equals the envelope result within 0.1 %. The element now notes when 3ω0 is in band, and that `selfSteepening: false` drives every frequency with ω0/c, so the third harmonic is a third of its physical value. Test `FiberTests.CarrierResolved_GridHoldingTheThirdHarmonic_*` (SPM phase k0 n2 I0 L; undepleted phase-matched THG |A3/A1| = k0 n2 I0 L).
 
