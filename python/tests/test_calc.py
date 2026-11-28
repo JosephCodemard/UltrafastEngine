@@ -159,6 +159,11 @@ def test_two_lens_match_closed_loop():
         assert out["waistRadiusM"] == pytest.approx(w2, rel=1e-9) and -q.real == pytest.approx(s["distanceOutputM"], rel=1e-9, abs=1e-12)
 
 
+def test_two_lens_match_without_a_root_says_what_was_searched():
+    r = beam.two_lens_match(0.3e-3, 0.1e-3, LAM, focal_length_1_m=0.3, focal_length_2_m=0.2, separation_m=0.6, max_distance_m=1e-6)
+    assert r["solutions"] == [] and "max_distance_m" in r["note"] and "1e-06" in r["note"]
+
+
 @pytest.mark.parametrize("kind,f1", [("keplerian", 0.1), ("galilean", -0.05)])
 def test_telescope_magnifies_the_beam(kind, f1):
     t = beam.telescope(magnification=3.0, focal_length_1_m=f1, kind=kind)

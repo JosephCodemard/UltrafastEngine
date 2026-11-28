@@ -271,7 +271,7 @@ namespace UltrafastEngine.Numerics
         /// <summary>Human-readable backend name (reported in results metadata).</summary>
         string Name { get; }
         /// <summary>In-place transform. exponentSign -1: X[k] = sum x[n] e^{-2 pi i k n/N}; +1: e^{+...}.
-        /// normalize divides by N. Any length (time grids are powers of two).</summary>
+        /// normalize divides by N. Any length.</summary>
         void TransformInPlace(Complex[] data, int exponentSign, bool normalize);
     }
 

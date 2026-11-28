@@ -43,7 +43,7 @@ namespace UltrafastEngine.Cli
         Markdown reference of every option (generated from the engine; docs/reference/options.md).
   ultrafast migrate <file.ufs|run.json> [-o out]
         Upgrade an older file to the current format version.
-  ultrafast agent list | install --target claude|codex|cursor [--dest <dir>] [--force] | mcp-config   the agent pack (skills for coding agents)
+  ultrafast agent list | install --target claude|codex|cursor [--dest <dir>] [--force] | mcp-config [--workspace <dir>] [--client claude|codex]   the agent pack (skills for coding agents)
   ultrafast devices [--selftest] [--benchmark] [--backend <name>] [--device <i>] [--json]
         Compute back-ends and devices (CPU, CUDA, OpenCL), the CPU FFT in use; --selftest compares each device with
         the CPU on standard problems, --benchmark also times both (docs/reference/speed.md).
@@ -219,8 +219,8 @@ Docs: docs/index.md   Examples: docs/examples/";
             var s = res.SummaryJson();
             var o = s.GetObject("output"); var t = s.GetObject("totals");
             Console.WriteLine(string.Format("done in {0:F2} s -> {1}", res.ElapsedS, outDir));
-            Console.WriteLine(string.Format("  energy {0:G4} J (T = {1:P2}), FWHM {2:G4} fs (TL {3:G4} fs), peak {4:G4} W, B = {5:G3} rad",
-                o.GetDouble("energyJ", double.NaN), t.GetDouble("energyTransmission", double.NaN), o.GetDouble("fwhmS", double.NaN) * 1e15,
+            Console.WriteLine(string.Format("  energy {0:G4} J ({1}), FWHM {2:G4} fs (TL {3:G4} fs), peak {4:G4} W, B = {5:G3} rad",
+                o.GetDouble("energyJ", double.NaN), UltrafastEngine.Results.RunResult.TransmissionText(t.GetDouble("energyTransmission", double.NaN)), o.GetDouble("fwhmS", double.NaN) * 1e15,
                 o.GetDouble("transformLimitFwhmS", double.NaN) * 1e15, o.GetDouble("peakPowerW", double.NaN), t.GetDouble("bIntegralRad", 0)));
             if (!quiet && !res.Extensions.ContainsKey("fitting.fit")) Measured.Measurements.Report(res, Console.Out);
             if (!quiet) foreach (var rep in Plugins.PluginManager.RunReporters) rep.Report(res, Console.Out);

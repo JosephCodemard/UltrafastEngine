@@ -28,7 +28,7 @@ compressor (`residual`) and an energy meter. The grid is sized automatically (N 
     ```
 
     ```
-    energy 0.001044 J (T = 104,416.88 %), FWHM 534.8 fs (TL 534 fs), peak 1.777E+09 W, B = 0.0665 rad
+    energy 0.001044 J (gain x1044), FWHM 534.8 fs (TL 534 fs), peak 1.777E+09 W, B = 0.0665 rad
     ```
 
 === "Python"
@@ -108,7 +108,7 @@ find an unpumped rod, and the output settles at 1.46 mJ after about 15 pulses (t
 
 **Limits.** The thermal lens is reported and not applied in the 1-D amplifier (the note in `summary.json` says so); the gain is
 spatially averaged over the mode area. The doping, lifetime and cross sections of the Yb:YAG catalogue are approximate (the run lists them
-in `unverifiedInputs`), so the absolute gain is good to about 20 %. The "T = 104,416.88 %" is the energy out over the seed energy
+in `unverifiedInputs`), so the absolute gain is good to about 20 %. The "gain x1044" (104,417 %) is the energy out over the seed energy
 after 8 passes of gain. See [thermal lens in a rod](../../Wavefronts/spatial-gain-thermal-lens/README.md) for the spatial model.
 
 Things to try:

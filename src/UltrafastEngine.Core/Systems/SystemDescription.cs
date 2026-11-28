@@ -124,7 +124,7 @@ namespace UltrafastEngine.Systems
                 k++;
             }
             s.Overrides.AddRange(OverrideSet.Parse(o.GetArray("overrides"), ModelSource.SystemOverride, "system file"));
-            var known = new HashSet<string> { "topology", "format", "version", "name", "description", "source", "sampling", "environment", "materials", "coatings", "inputBeam", "elements", "overrides" };
+            var known = new HashSet<string> { "topology", "format", "version", "name", "description", "source", "sampling", "environment", "materials", "coatings", "substrates", "inputBeam", "elements", "overrides" };
             foreach (var kv in o) if (!known.Contains(kv.Key)) s.Extra.Set(kv.Key, kv.Value);
             return s;
         }

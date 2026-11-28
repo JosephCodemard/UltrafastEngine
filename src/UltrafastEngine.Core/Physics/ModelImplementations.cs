@@ -308,7 +308,7 @@ namespace UltrafastEngine.Physics
             double lam = j.GetDouble("wavelengthM", double.NaN);
             double n = j.GetDouble("n", 1.0);
             double w0 = j.GetDouble("w0M", double.NaN);
-            double w0x = j.GetDouble("w0xM", w0), w0y = j.GetDouble("w0yM", w0);
+            double w0x = j.GetDouble("w0xM", j.GetDouble("w0XM", w0)), w0y = j.GetDouble("w0yM", j.GetDouble("w0YM", w0));
             double zw = j.GetDouble("zWaistM", 0.0);
             double m2 = j.GetDouble("m2", 1.0);
             var b = new GaussianBeam { W0X = w0x, W0Y = w0y, ZwX = j.GetDouble("zWaistXM", zw), ZwY = j.GetDouble("zWaistYM", zw) };

@@ -44,7 +44,7 @@ namespace UltrafastEngine.Transverse
         public int SpectralSamples { get; set; } = 48;
         /// <summary>Linear spatial elements propagate the stored frequencies in blocks of this many (streaming; 0 = all at once). The result does not depend on it.</summary>
         public int FrequencyBlock { get; set; }
-        /// <summary>Width of the absorbing boundary layer as a fraction of the grid extent (0 = none; linear elements only).</summary>
+        /// <summary>Width of the absorbing boundary layer as a fraction of the grid extent (0 = none; linear and nonlinear spatial elements).</summary>
         public double AbsorbingBoundary { get; set; }
 
         public bool IsSpatial => Model == "radial" || Model == "cartesian";

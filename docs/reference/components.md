@@ -36,7 +36,7 @@ through every element:
 "physics": { "beamTracking": "auto" }                                            // "auto" (default) | "on" | "off"
 ```
 
-An astigmatic or elliptical input beam gives the axes separately: `w0xM` / `w0yM` (lower-case x, y), `zWaistXM` / `zWaistYM`, `m2x` / `m2y`
+An astigmatic or elliptical input beam gives the axes separately: `w0xM` / `w0yM` (`w0XM` / `w0YM` are read too, matching the spelling of the next pair), `zWaistXM` / `zWaistYM`, `m2x` / `m2y`
 (the single keys set both axes).
 
 The q parameters are kept in reduced form q/n (vacuum-equivalent distances), so the ABCD law needs no index

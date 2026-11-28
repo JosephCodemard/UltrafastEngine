@@ -798,7 +798,7 @@ namespace UltrafastEngine.Gain
                 if (ssv.Kind == JsonKind.Bool) s.SteadyState = ssv.AsBool();
                 else { var so = ssv.AsObject(); s.SteadyState = so.GetBool("enabled", true); s.MaxPulses = so.GetInt("maxPulses", s.MaxPulses); s.Tolerance = so.GetDouble("tolerance", s.Tolerance); }
             }
-            s.SingleShotPumpS = c.Num(e, "pumpDurationS", double.NaN);
+            s.SingleShotPumpS = c.Num(e, "pumpDurationS", j.GetObject("pump")?.GetDouble("pumpDurationS", double.NaN) ?? double.NaN);   // element key, or inside "pump"
             s.Ase = j.GetBool("ase", false); s.AseSeed = j.GetInt("aseSeed", 7);
             s.AseModel = AseSpec.FromJson(j["aseModel"]);
             if (j.Has("dopingProfile")) s.Doping = c.Registry.Create<ISpatialField>("field", ModelSpec.FromJson(j["dopingProfile"], ModelSource.SystemData, origin + ".dopingProfile"));

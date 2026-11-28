@@ -15,7 +15,8 @@ An optical system: a chain of elements. More: [system-file.md](system-file.md)
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `format` | string |  |  | "ultrafast-system" |
-| `version` | integer |  | 2 | Format version |
+| `version` | integer |  | 3 | Format version |
+| `topology` | `"sequential"` \| `"branched"` |  | sequential | sequential: one chain of elements; branched: splitters and ports, linked by "from" / "to" (docs/reference/branches.md) |
 | `name` | string |  |  | Name of the system |
 | `description` | string |  |  | Free text |
 | `source` | object |  |  | Provenance of the file (written by exporters, e.g. the zemax plugin); free-form |
@@ -132,7 +133,7 @@ Physics switches (docs/reference/run-spec.md#physics).
 
 `run.stepper`.
 
-Nonlinear solver (docs/reference/solvers.md).
+Nonlinear solver (docs/reference/nonlinear.md#steppers).
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
@@ -242,7 +243,7 @@ Also accepts: `nonlinearMedium` (see *Common key groups*).
 | `groupDelayS` | number or array | s |  | Traced group delay (used instead of the material index unless overridden) |
 | `groupDelayYS` | number or array | s |  | Traced group delay of y |
 | `transmission` | number or array |  |  | Per-wavelength internal transmission (else the material's attenuation) |
-| `dispersionSource` | `"data"` \| `"material"` |  | data | Use traced data or the material index |
+| `dispersionSource` | `"auto"` \| `"data"` \| `"material"` |  | auto | auto: the traced data unless the material index was overridden; data: always the traced group delay; material: always the material index |
 | `airPathM` | number | m |  | Air path whose data are relative to air |
 | `air` | any |  |  | gap only: this gap's air (temperatureC, pressurePa, humidity, co2ppm, and the keys of environment.air), overriding the system's environment.air (docs/reference/gases.md#air-in-the-gaps) |
 | `ghosts` | any |  | false | Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) |
@@ -293,7 +294,7 @@ Chi(2) frequency conversion and parametric amplification (SHG, SFG, OPA, DFG). M
 | `ionization` | any |  | false | Photo-ionisation and plasma: each field ionises at its own carrier and intensity, the densities add (Keldysh or MPI; band gap from the catalogue): true or an ionization object (element-level only; off by default) |
 | `chi3` | boolean |  | true | Include the crystal's chi(3) (SPM/XPM) |
 | `n2` | number | m^2/W |  | n2 of the crystal |
-| `seedNoise` | boolean |  | true | Seed generated fields with vacuum noise |
+| `seedNoise` | boolean |  | false | Seed generated fields with vacuum noise (opt-in: runs are deterministic by default) |
 | `noiseSeed` | integer |  |  | Noise random seed |
 | `spectralMargin` | number |  |  | Spectral span factor |
 | `polarizationAxisDeg` | number | deg |  | Angle of the crystal's slow axis in the lab x-y plane |
@@ -466,7 +467,7 @@ Also accepts: `nonlinearMedium` (see *Common key groups*).
 | `groupDelayS` | number or array | s |  | Traced group delay (used instead of the material index unless overridden) |
 | `groupDelayYS` | number or array | s |  | Traced group delay of y |
 | `transmission` | number or array |  |  | Per-wavelength internal transmission (else the material's attenuation) |
-| `dispersionSource` | `"data"` \| `"material"` |  | data | Use traced data or the material index |
+| `dispersionSource` | `"auto"` \| `"data"` \| `"material"` |  | auto | auto: the traced data unless the material index was overridden; data: always the traced group delay; material: always the material index |
 | `airPathM` | number | m |  | Air path whose data are relative to air |
 | `air` | any |  |  | gap only: this gap's air (temperatureC, pressurePa, humidity, co2ppm, and the keys of environment.air), overriding the system's environment.air (docs/reference/gases.md#air-in-the-gaps) |
 | `ghosts` | any |  | false | Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) |
@@ -725,13 +726,13 @@ A mode-locked laser that replaces the incoming beam (parametric, Haus or cavity 
 | `start` | `"noise"` \| `"pulse"` |  |  | Start from quantum noise or from the run's pulse |
 | `seed` | integer |  |  | Noise seed |
 | `seedEnergyJ` | number | J |  | Energy of the starting pulse |
-| `roundTrips` | any |  |  | Maximum round trips, or {max} |
-| `checkEvery` | integer |  | 25 | Convergence check interval |
-| `tolerance` | number |  |  | Convergence tolerance |
+| `roundTrips` | any |  |  | Maximum round trips, or an object {max, tolerance, checkEvery, snapshots} (the three keys are also read on the element itself) |
+| `checkEvery` | integer |  | 25 | Convergence check interval, in round trips |
+| `tolerance` | number |  | 1e-5 | Convergence tolerance |
 | `gridPoints` | integer |  | 4096 | Samples the oscillator iterates on |
-| `relaxation` | number |  | 0.2 | cavity: inversion relaxation per round trip |
-| `passesPerRoundTrip` | integer |  | 2 | cavity: crystal passes per round trip |
-| `snapshots` | integer |  |  | Evolution snapshots kept |
+| `relaxation` | number |  | 0.2 | cavity: inversion relaxation per round trip (also read inside the gain object) |
+| `passesPerRoundTrip` | integer |  | 2 | cavity: crystal passes per round trip (also read inside the gain object) |
+| `snapshots` | integer |  | 120 | Evolution snapshots kept |
 
 ### `plate` (also `window`)
 
@@ -1321,6 +1322,8 @@ Keys of gain and amplifier elements.
 | `aseModel` | any |  | false | true / false or {solidAngleSr, polarizations, points, bandLowerM, bandUpperM}: inter-pulse ASE in both directions over the inversion lifetime; it depletes the inversion between pulses and reports the ASE power in the signal mode (docs/reference/gain.md#ase) |
 | `temperatureK` | number | K |  | Crystal temperature |
 | `dopingDensityM3` | number | 1/m^3 |  | Doping density (overrides the medium's) |
+| `n2` | number | m^2/W |  | Nonlinear index of the host for the gain element's own self-phase modulation (default: the host material's) |
+| `pumpDurationS` | number | s |  | cw pump: pumping time before a single shot (default 8 upper-state lifetimes) |
 
 ### `nonlinearMedium`
 
@@ -1451,7 +1454,7 @@ Transverse shape of an auxiliary beam.
 | `radiusXM` | number | m |  | x radius |
 | `radiusYM` | number | m |  | y radius |
 | `w0M` | number | m |  | Radius (alternative key) |
-| `order` | integer |  | 6 | superGaussian order |
+| `order` | integer |  | 4 | superGaussian order |
 | `radiusOfCurvatureM` | number | m |  | Wavefront radius of curvature |
 | `decenterXM` | number | m |  | Decentre x |
 | `decenterYM` | number | m |  | Decentre y |
@@ -1917,7 +1920,7 @@ Photo-ionisation and plasma (docs/reference/ionization.md).
 | `electronDensityM3` | number | 1/m^3 | 0 | Free-electron density present before the pulse (a prepared plasma) |
 | `skipNegligible` | boolean |  | true | Leave the plasma term out of an element when a conservative bound (rates at 4 x the entry peak intensity over 4 x the effective pulse duration, avalanche included) keeps its Drude phase below 1e-6 rad and its absorbed energy below 1e-9 of the pulse; the element note gives the density bound. 1-D elements only; never with a prepared plasma |
 | `frequencyResolved` | boolean |  | true | Apply the Drude index at every frequency of the pulse (1/(omega (omega + i nu))); false: at the carrier only |
-| `avalanche` | boolean |  | true for solids | Avalanche (impact) ionisation |
+| `avalanche` | boolean |  | true for solids; false for gases, unless collisionTimeS is given, which switches it on | Avalanche (impact) ionisation |
 | `absorption` | boolean |  | true | Plasma and ionisation losses |
 | `species` | string |  |  | Gas species (when the material does not say) |
 
@@ -2073,14 +2076,14 @@ A pump for gain media.
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `kind` | `"cw"` \| `"pulsed"` \| `"none"` |  | cw | Pump type |
+| `kind` | `"cw"` \| `"pulsed"` \| `"none"` |  | cw | Pump type (default: pulsed when energyJ is given, else cw) |
 | `powerW` | number | W |  | cw power |
 | `energyJ` | number | J |  | Pump pulse energy |
-| `pumpDurationS` | number | s |  | Pump pulse duration |
+| `pumpDurationS` | number | s |  | cw pump: pumping time before a single shot (default 8 upper-state lifetimes); also read as an element key |
 | `wavelengthM` | number | m |  | Pump wavelength |
 | `radiusM` | number | m |  | 1/e^2 or edge radius |
 | `profile` | `"tophat"` \| `"gaussian"` \| `"superGaussian"` |  | tophat | Pump profile |
-| `order` | integer |  |  | superGaussian order |
+| `order` | integer |  | 4 | superGaussian order |
 | `passes` | integer |  | 1 | 1, or 2 (reflected back) |
 | `delayS` | number | s |  | Pulsed pump: time before the seed |
 
@@ -2136,7 +2139,7 @@ No parameters of its own.
 
 ### `transverse`
 
-Spatial model of an element (docs/reference/spatial-models.md).
+Spatial model of an element (docs/reference/transverse.md).
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
@@ -2156,7 +2159,7 @@ Spatial model of an element (docs/reference/spatial-models.md).
 | `equation` | `"envelope"` \| `"uppe"` |  | envelope | Nonlinear coupling: paraxial envelope, or UPPE (n omega / c k_z per plane wave) |
 | `spectralSamples` | integer |  | 48 | Frequencies at which the transverse profile is stored and (linear elements) propagated; fewer is faster for narrowband pulses |
 | `frequencyBlock` | integer |  | 0 | Streaming: a linear spatial element propagates the stored frequencies in blocks of this many, so its propagator holds a block instead of all of them and a block-sized work buffer is added (saves memory for blocks under half the stored frequencies); the result does not depend on it. 0 = all at once |
-| `absorbingBoundary` | any |  | false | Linear elements: absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures) |
+| `absorbingBoundary` | any |  | false | Absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures) |
 
 ## Model kinds
 
@@ -2191,8 +2194,8 @@ Gaussian beam w(z) = w0 sqrt(1 + ((z - zWaist)/zR)^2). More: [models.md#beam](mo
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `w0M` | number | m |  | Waist 1/e^2 radius |
-| `w0xM` | number | m |  | Waist in x |
-| `w0yM` | number | m |  | Waist in y |
+| `w0xM` | number | m |  | Waist in x (w0XM is read too, like zWaistXM) |
+| `w0yM` | number | m |  | Waist in y (w0YM is read too) |
 | `zWaistM` | number | m | 0 | Waist position from the element start |
 | `zWaistXM` | number | m |  | Waist position x |
 | `zWaistYM` | number | m |  | Waist position y |
@@ -2215,6 +2218,121 @@ Beam radii sampled along z (e.g. from OpticStudio).
 | `radiusM` | number or array | m |  | Radii |
 | `radiusXM` | number or array | m |  | x radii |
 | `radiusYM` | number or array | m |  | y radii |
+
+### coating / `ar`
+
+An anti-reflection coating: as ideal with R = 0.0025. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `R` | number |  | 0.0025 | Reflectance |
+| `Rs` | number |  |  | s reflectance |
+| `Rp` | number |  |  | p reflectance |
+| `T` | number |  |  | Transmittance (default 1 - R) |
+| `lidt` | any |  |  | Damage threshold |
+
+### coating / `efficiency`
+
+A power efficiency for s and p (gratings, special surfaces), used in reflect and diffract modes. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `efficiency` | number |  | 1 | Efficiency of both polarisations |
+| `s` | number |  |  | s efficiency |
+| `p` | number |  |  | p efficiency |
+| `lidt` | any |  |  | Damage threshold |
+
+### coating / `gdd`
+
+A dispersive mirror: reflectance and a polynomial phase about a reference wavelength. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `R` | number |  | 0.999 | Reflectance |
+| `gddS2` | number | s^2 | 0 | GDD |
+| `todS3` | number | s^3 | 0 | TOD |
+| `fodS4` | number | s^4 | 0 | FOD |
+| `referenceWavelengthM` | number | m |  | Wavelength of the expansion (default: the carrier) |
+| `lidt` | any |  |  | Damage threshold |
+
+### coating / `gddRipple`
+
+A dispersive mirror with a sinusoidal GDD (and reflectance) ripple; also "chirped". More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `R` | number |  | 0.998 | Reflectance |
+| `gddS2` | number | s^2 |  | GDD |
+| `gddFs2` | number | fs^2 |  | GDD (alternative) |
+| `todS3` | number | s^3 |  | TOD |
+| `todFs3` | number | fs^3 |  | TOD (alternative) |
+| `rippleGddS2` | number | s^2 |  | GDD ripple amplitude |
+| `rippleGddFs2` | number | fs^2 |  | GDD ripple amplitude (alternative) |
+| `reflectanceRipple` | number |  |  | Reflectance ripple amplitude |
+| `ripplePeriodNm` | number | nm |  | Ripple period in wavelength |
+| `ripplePeriodThz` | number | THz |  | Ripple period in frequency |
+| `ripplePeriodRadPerS` | number | rad/s |  | Ripple period in angular frequency |
+| `ripplePhaseRad` | number | rad |  | Ripple phase |
+| `referenceWavelengthM` | number | m |  | Reference wavelength (default: the carrier) |
+| `lidt` | any |  |  | Damage threshold |
+
+### coating / `ideal`
+
+A specified coating: reflectance R (default 1), equal for s and p unless Rs / Rp are given. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `R` | number |  | 1 | Reflectance |
+| `Rs` | number |  |  | s reflectance |
+| `Rp` | number |  |  | p reflectance |
+| `T` | number |  |  | Transmittance (default 1 - R) |
+| `Ts` | number |  |  | s transmittance |
+| `Tp` | number |  |  | p transmittance |
+| `phaseRad` | number | rad | 0 | Reflection phase |
+| `lidt` | any |  |  | Damage threshold |
+
+### coating / `none`
+
+Bare surface (Fresnel only); also "bare". More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+No parameters of its own.
+
+### coating / `quarterWave`
+
+A stack from a design string such as "(HL)^14 H". More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `design` | string |  |  | Design string: H, L, M layers, groups and powers **Required.** |
+| `designWavelengthM` | number | m |  | Design wavelength (default: the carrier) |
+| `H` | string |  | Ta2O5 | High-index material |
+| `L` | string |  | SiO2_film | Low-index material |
+| `M` | string |  |  | Medium-index material |
+| `name` | string |  |  | Label |
+| `lidt` | any |  |  | Damage threshold |
+
+### coating / `stack`
+
+A thin-film stack from explicit layers (transfer matrix). More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `layers` | array |  |  | List of {material, thicknessM \| qwot}; qwot = optical thickness in quarter waves at the design wavelength **Required.** |
+| `designWavelengthM` | number | m |  | Design wavelength for qwot (default: the carrier) |
+| `name` | string |  |  | Label |
+| `lidt` | any |  |  | Damage threshold {fluenceJPerCm2, pulseDurationS} |
+
+### coating / `table`
+
+Tabulated reflectance / transmittance / phase against wavelength (keys as in docs/reference/coatings.md). More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `wavelengthsM` | number or array | m |  | Wavelengths |
+| `wavelengthsNm` | number or array | nm |  | Wavelengths (alternative) |
+| `wavelengthsUm` | number or array | um |  | Wavelengths (alternative) |
+| `name` | string |  |  | Label |
+| `lidt` | any |  |  | Damage threshold |
 
 ### delayedResponse / `callback`
 
@@ -2290,6 +2408,67 @@ Fused-silica Raman response: Blow-Wood damped oscillator (12.2 / 32 fs), fR = 0.
 |---|---|---|---|---|
 | `fR` | number |  | 0.18 | Raman fraction |
 | `anisotropicFraction` | number |  | 0.25 | Anisotropic share of the response (vector Raman: ellipse rotation, circular light) |
+
+### field / `callback`
+
+A host-language function f(x, y, z) registered by name. More: [spatial-properties.md#field-kinds](spatial-properties.md#field-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `name` | string |  |  | Registered callback name **Required.** |
+
+### field / `constant`
+
+A constant value. More: [spatial-properties.md#field-kinds](spatial-properties.md#field-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `value` | number |  |  | Value **Required.** |
+
+### field / `expression`
+
+An expression in x, y, z, r, theta and params. More: [spatial-properties.md#field-kinds](spatial-properties.md#field-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `expr` | string |  |  | Expression, e.g. "-2e-4*(r/1e-3)^2" **Required.** |
+| `params` | object |  |  | Named constants used in expr |
+
+### field / `gaussian`
+
+amplitude exp(-(r / radiusM)^2) + background (super-Gaussian of the given order). More: [spatial-properties.md#field-kinds](spatial-properties.md#field-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `amplitude` | number |  | 1 | Peak value |
+| `radiusM` | number | m |  | 1/e radius **Required.** |
+| `order` | integer |  | 1 | Super-Gaussian order |
+| `centerXM` | number | m | 0 | Centre x |
+| `centerYM` | number | m | 0 | Centre y |
+| `background` | number |  | 0 | Value far from the centre |
+
+### field / `superGaussian`
+
+As gaussian with order 4. More: [spatial-properties.md#field-kinds](spatial-properties.md#field-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `amplitude` | number |  | 1 | Peak value |
+| `radiusM` | number | m |  | Radius **Required.** |
+| `order` | integer |  | 4 | Order |
+| `centerXM` | number | m | 0 | Centre x |
+| `centerYM` | number | m | 0 | Centre y |
+| `background` | number |  | 0 | Value far from the centre |
+
+### field / `table`
+
+Values on axes (x, y, z, r in any combination), interpolated. More: [spatial-properties.md#field-kinds](spatial-properties.md#field-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `axes` | string |  | r | Axes of the table, e.g. "r" or "xy" |
+| `values` | array |  |  | Values (C order over the axes) **Required.** |
+| `outside` | any |  |  | A number, or the edge values continue (default) |
 
 ### filter / `constant`
 

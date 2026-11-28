@@ -44,8 +44,7 @@ The keys that matter; every key with its default is in the generated reference: 
 | `polarizationAxisDeg` | deg | angle of the crystal's slow axis in the lab x-y plane |
 | `ghosts` | | double reflections at the end faces ([Ghost reflections](components.md#ghost-reflections)) |
 
-`seedNoise` is off unless set: the generated reference lists its default as `true`, which is a declaration error; the engine
-reads `false`.
+`seedNoise` is off unless set, and the generated reference lists `false`.
 
 ## Processes and roles
 
@@ -107,10 +106,11 @@ Anywhere a crystal name is accepted you can give an object, or define one under 
 }
 ```
 
-A user crystal is uniaxial unless it says otherwise: `no` and `ne` give the ordinary and extraordinary index. A biaxial
-crystal needs **`"class": "biaxial"`** and `nx`, `ny`, `nz` (nx < ny < nz). Without `"class"` the engine reads `nx`, `ny`,
-`nz` but treats the crystal as uniaxial (o and e waves from `nx` and `nz`; `ny` is not used), with no warning. A crystal
-built on a `base` keeps the base's class.
+`no` and `ne` give the ordinary and extraordinary index of a uniaxial crystal; `nx`, `ny`, `nz` (nx < ny < nz) those of a biaxial one.
+Without `"class"` the engine infers it: **biaxial** when `ny` is given, or when `nx` and `nz` are given without `no` / `ne`; otherwise
+uniaxial. An explicit `"class"` always wins, and a note says so when the keys disagree with it (`"uniaxial"` with `ny`, or `"biaxial"`
+with only `no` / `ne`). A crystal built on a `base` keeps the base's class unless `"class"` is given
+(`ReferenceAuditTests.UserCrystal_ClassIsInferredFromTheIndexKeys`).
 
 ```jsonc
 "myLBO": { "crystal": { "class": "biaxial", "nx": {...}, "ny": {...}, "nz": {...}, "pointGroup": "mm2:y",
@@ -133,7 +133,7 @@ overrides the tensor contraction. Other keys of a user crystal: `name`, `n2` (m�
 * **`cut`**: `"auto"` solves the phase-matching angle for the **nominal** wavelengths (the run pulse carrier and the
   aux carriers). In a biaxial crystal it tries the planes `XY`, `XZ` and `YZ` (or only `interaction.plane`); in a uniaxial
   crystal it solves θ at φ = 0°, 15°, ..., 90°. Of the solutions it keeps the one with the largest |deff|.
-  `{"thetaDeg": .., "phiDeg": ..}` fixes the angles; `"detuneDeg"` (in `cut` or on the element) adds to **θ** in every geometry (also in the `XY` plane, where the tuning angle is φ: there it is a non-critical tilt; set `phiDeg` instead), tilting the cut away from
+  `{"thetaDeg": .., "phiDeg": ..}` fixes the angles; `"detuneDeg"` (in `cut` or on the element) adds to the tuning angle: **θ**, or **φ** in the `XY` plane of a biaxial crystal (as `phaseMatchingCurve` does), tilting the cut away from
   phase matching, for scans. A fixed cut that phase-matches nothing is kept as given (mismatched), in `interaction.plane`
   or, without it, in the uniaxial geometry or the `XZ` plane.
 * **Non-collinear** (`opa`, `dfg` and `sfg`: see [OPA and DFG](#non-collinear-opa-and-dfg) and [sum frequency](#non-collinear-sum-frequency); `shg` refuses it, since one beam cannot cross itself): `noncollinearDeg` is the angle between pump and signal inside the crystal, `externalAngleDeg` the angle outside, or the arms' tilts give it;
@@ -270,7 +270,7 @@ Each wave has its own k(ω) from the Sellmeier equations at the crystal's angle,
 
 | quantity | behaviour | checked against |
 |---|---|---|
-| angle | efficiency follows sinc²(Δk L / 2); `detuneDeg` tilts θ (use `phiDeg` in the `XY` plane) | sinc², and Δk from independent Sellmeier arithmetic |
+| angle | efficiency follows sinc²(Δk L / 2); `detuneDeg` moves θ (φ in the `XY` plane; `ReferenceAuditTests.Crystal_DetuneInTheXyPlane_MovesPhi`) | sinc², and Δk from independent Sellmeier arithmetic |
 | narrowband, L much less than τ / GVM | efficiency grows as L² | L² to 2 % |
 | broadband, L much more than τ / GVM | efficiency grows as L: extra length only adds walk-off | L to 2 % |
 | acceptance | SH bandwidth 0.886 / (GVM L) | to 3 % |

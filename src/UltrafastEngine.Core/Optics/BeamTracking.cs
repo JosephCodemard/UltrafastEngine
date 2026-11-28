@@ -119,7 +119,7 @@ namespace UltrafastEngine.Optics
             double n = j.GetDouble("n", 1.0);
             double m2 = j.GetDouble("m2", 1.0), m2x = j.GetDouble("m2x", m2), m2y = j.GetDouble("m2y", m2);
             double w0 = j.GetDouble("w0M", double.NaN);
-            double w0x = j.GetDouble("w0xM", w0), w0y = j.GetDouble("w0yM", w0);
+            double w0x = j.GetDouble("w0xM", j.GetDouble("w0XM", w0)), w0y = j.GetDouble("w0yM", j.GetDouble("w0YM", w0));   // w0XM / w0YM: the spelling of zWaistXM
             double zw = j.GetDouble("zWaistM", 0), zwx = j.GetDouble("zWaistXM", zw), zwy = j.GetDouble("zWaistYM", zw);
             double zrx, zry;
             if (j.Has("zRayleighM") || j.Has("zRayleighXM"))

@@ -638,7 +638,7 @@
     },
     "obj.transverse": {
       "type": "object",
-      "description": "Spatial model of an element (docs/reference/spatial-models.md).",
+      "description": "Spatial model of an element (docs/reference/transverse.md).",
       "properties": {
         "model": {
           "type": "string",
@@ -716,7 +716,7 @@
           "description": "Streaming: a linear spatial element propagates the stored frequencies in blocks of this many, so its propagator holds a block instead of all of them and a block-sized work buffer is added (saves memory for blocks under half the stored frequencies); the result does not depend on it. 0 = all at once Default: 0."
         },
         "absorbingBoundary": {
-          "description": "Linear elements: absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures) Default: false."
+          "description": "Absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures) Default: false."
         },
         "comment": {
           "description": "Free text."
@@ -913,7 +913,7 @@
     },
     "obj.stepper": {
       "type": "object",
-      "description": "Nonlinear solver (docs/reference/solvers.md).",
+      "description": "Nonlinear solver (docs/reference/nonlinear.md#steppers).",
       "properties": {
         "method": {
           "type": "string",

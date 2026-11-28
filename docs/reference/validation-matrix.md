@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **718 tests** in 77 classes. **460** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **27** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **727 tests** in 78 classes. **469** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **27** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -64,6 +64,7 @@ Every C# test of the engine: **718 tests** in 77 classes. **460** of them check 
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
 | [Nonlinear envelope propagation](#propagationtests) | `PropagationTests` | 11 | 7 |
 | [Pulse calculator: time-bandwidth product, transform limit, chirp](#pulsecalculatortests) | `PulseCalculatorTests` | 7 | 6 |
+| [Reference audit fixes (C4)](#referenceaudittests) | `ReferenceAuditTests` | 9 | 9 |
 | [Instrument axes, resolution and measured-data resolution](#resolutiontests) | `ResolutionTests` | 7 | 1 |
 | [Pulse retrieval (FROG, d-scan)](#retrievaltests) | `RetrievalTests` | 2 | 2 |
 | [Regressions from the review: M^2, second moments, packets at ports, steady-state loops](#reviewregressiontests) | `ReviewRegressionTests` | 8 | 8 |
@@ -213,7 +214,7 @@ Branched systems: ports, graph compiler, interference, loops.
 | `MissingNext_IsAnAlert_NotASilentFallThrough` | -- | -- |
 | `ModelledAutocorrelator_ThinCrystal_GivesTheIdealWidth` | intensity autocorrelation of a Gaussian: FWHM sqrt 2 tau | 1 % |
 | `PathLedger_KeepsTheCarrierPhaseTheFieldDoesNotCarry` | carrier phase of glass, n omega L / c | 1e-9 |
-| `Ring_RoundTripLongerThanTheWindow_GivesAPulseTrain` | ring ring-down: pass n carries R^(n-1) T^2 | 1e-9 |
+| `Ring_RoundTripLongerThanTheWindow_GivesAPulseTrain` | ring longer than the window: the first reflection is R of the input, and the later passes (R^(n-1) T^2 each) are booked so that the budget closes | 1e-9 |
 | `SequentialFile_WithNext_IsRejected_WithAPointer` | -- | -- |
 | `Sequential_SplitterKeepsOnePort_AndBooksTheOther` | -- | -- |
 | `Sequential_VirtualBeam_InterferesAtTheSplitter` | 2x2 unitary: c = t a - r b | 1e-9 |
@@ -313,7 +314,7 @@ Ionisation in chi(2) crystals.
 | `GridPlanner_StronglyChirpedInputIsNotWrapped` | -- | -- |
 | `GridResampler_ExactRoundTripToADerivedGrid` | -- | -- |
 | `Opa_SmallSignalGain_MatchesCoshSquared_AndConservesPhotons` | OPA cosh² small-signal gain; Manley-Rowe | 0.1 % |
-| `PhaseMatchCalculator_ReproducesLiteratureAngles` | SNLO: BBO type-I SHG 29.2° (800 nm), 23.4° (1030 nm) | 1 %, 5 %, 10 % |
+| `PhaseMatchCalculator_ReproducesLiteratureAngles` | published phase-matching angles (SNLO-type values): BBO type-I SHG 29.2° (800 nm), 23.4° (1030 nm); KDP type-I 41.2° (1064 nm); LBO XY phi 11.6° / 13.8° / 31.7°; KTP type-II phi 24.0°, deff 3.6 pm/V; BBO magic angle 2.55°; MgO:PPLN periods 19.4 um (1550 nm) and 6.95 um (1064 nm) | 0.15-0.8° in the angles, 0.1 pm/V in deff, 1 % in the QPM periods |
 | `Qpm_AveragedAndDomainResolvedModelsAgree` | -- | -- |
 | `Qpm_DomainResolved_FixedSteps_WarnThatTheyIgnoreTheWalls` | -- | -- |
 | `Qpm_DomainResolved_NoSliverSteps_ResultDoesNotDependOnTheLastBitsOfTheStep` | convergence: runs at nearby tolerances agree, and the error against tolerance 1e-9 falls with the tolerance | 1e-7 between tolerances 1e-7 relative apart (was 3e-5 with sliver steps); 1e-5 at tolerance 1e-8 |
@@ -426,7 +427,7 @@ Delayed light: the tail ledger, ghosts, echoes, coating ripple, scatter, detecto
 | `Ledger_TailPassesThroughTheMaterialOfASpatialElement` | cross-check: the same plate, 1-D and radial | 2 % |
 | `Ledger_WarnsWhenTheTailIsAFewPercentOfTheEnergy` | -- | -- |
 | `MirrorEcho_AWedgedSubstrateSendsTheEchoOutOfTheBeam` | -- | -- |
-| `MirrorEcho_DelayIsTwoGroupIndexThicknessOverC` | echo delay 2 n_g d / c (fused silica n_g = 1.4635 at 1030 nm) | 0.3 %, 1 %, 8 % |
+| `MirrorEcho_DelayIsTwoGroupIndexThicknessOverC` | echo delay 2 n_g d / c (fused silica n_g = 1.4627 at 1030 nm) | 0.3 %, 1 %, 8 % |
 | `MirrorEcho_LeakageFollowsTheCoatingTransmissionAndTheBackFace` | echo amplitude T r_b / r from Stokes reciprocity | 1 % |
 | `MirrorEcho_NeedsTheTailOrTheWindow_AndTheLedgerCarriesIt` | -- | -- |
 | `Plate_Ghost_FollowsTheWavelengthDependentCoatingTable` | ghost level R(λ)² | 1 %, 2 % |
@@ -1072,6 +1073,22 @@ Pulse calculator: time-bandwidth product, transform limit, chirp.
 | `Tbp_OfGaussianAndSech2_MatchesTheTextbookValues` | Diels & Rudolph, Ultrashort Laser Pulse Phenomena, table 2.1: 2 ln2 / pi = 0.4413, sech^2 0.3148 | 1e-4 |
 | `Tbp_OfLorentzianAndAsymmetricExponential_MatchesANumericalTransform` | closed forms ln2 sqrt(sqrt2-1)/pi and ln2/(2 pi) against a brute-force Fourier transform of the field | 1e-3 |
 | `Tbp_OfLorentzianAndAsymmetricExponential_MatchesTheTable` | Diels & Rudolph table 2.1: Lorentzian 0.142, one-sided (asymmetric) exponential 0.110 | 1e-3 |
+
+## ReferenceAuditTests
+
+Reference audit fixes (C4).
+
+| test | reference | tolerance |
+|---|---|---|
+| `Crystal_DetuneInTheXyPlane_MovesPhi` | sinc²(Δk L / 2): the detune moves phi in the XY plane (LBO type I SHG), as phaseMatchingCurve does | 1 % |
+| `DeclarationLinks_PointAtExistingPages` | every Doc link of the registry names an existing page | exact |
+| `MemoryEstimate_AutoThatBecomesVector_CountsTwoPolarisations` | auto polarisation that becomes vector counts the profile twice | exact |
+| `MemoryEstimate_CountsTheStateOfANonlinearSpatialElement` | hand count: 10 arrays of M x N complex samples per nonlinear spatial element | exact |
+| `Oscillator_ElementLevelConvergenceKeys_AreRead` | oscillator element keys declared in the schema are read | exact |
+| `RegistryDefaults_AgreeWithTheCode` | the registry states what the code does | exact |
+| `SystemFile_SubstratesAndTopology_AreKnownKeys` | a system file written by the engine reads back with its substrates and topology | exact |
+| `TransmissionText_GainIsNotAPercentage` | the CLI energy line: a loss as a percentage, a gain as a factor | exact |
+| `UserCrystal_ClassIsInferredFromTheIndexKeys` | a user crystal with ny is biaxial; the class key overrides; disagreement is noted | exact |
 
 ## ResolutionTests
 

@@ -588,3 +588,16 @@ Docs only; no engine code changed. Method: a script (scratch, not kept) checked 
   for the two GridSolver tests; memory + satellite room are added (conservative, max would do); a non-finite `memoryS` is ignored silently;
   the memory is not cached per response (a Python callback is evaluated about 42 000 times per plan).
 
+## Stage XX -- WP C4: code findings of the reference audit  (2026-11-28, `dev/wp-C4`, macOS arm64)
+
+* Closed all 41 code findings of `reference-audit-a` to `-f` (C4-1 to C4-9, b1 to b7, c1 to c9, d1 to d8, f1 to f7; audit e has none). Fixed in code with
+  `ReferenceAuditTests` (9 tests) and two Python tests: registry defaults and enums (version 3, `topology`, `auto`, `seedNoise` false, pump `order`),
+  documentation links, `substrates` as a known key plus a check of top-level keys, biaxial class inference, XY-plane `detuneDeg`, memory estimate
+  (nonlinear spatial state = 10 arrays of M x N, a vector `auto` profile, the compiled transverse model), oscillator element keys, the CLI energy line
+  (the `yb-laser-system` `T = 19,847,939,989.03 %`; six example READMEs updated), user catalogue folder, `w0XM`, empty aliases rejected (except the deliberate one of Air: an empty material name means air), `model:coating` and `model:field`
+  kinds, a warning for unread `indexProfile`-type keys, the `two_lens_match` note and the GIF-budget warning.
+* Decisions (owner away): `seedNoise` stays opt-in (registry says false); `ultrafast validate` keeps exit code 3 (documented why: "ran, answer is invalid"
+  differs from "could not run"); `plot` stays capped at 200 dpi (stated in the tool description); the ring-down test keeps its assertions and its
+  Reference now says what it asserts (the later passes are only visible through the budget); no migration was needed for `w0XM`.
+* Open: the 10-array count of the nonlinear spatial state is a count, not a measured peak; a `transverse` run override cannot be exercised in a test
+  without a model kind for it; ring-down energies of passes n >= 1 are not asserted individually.

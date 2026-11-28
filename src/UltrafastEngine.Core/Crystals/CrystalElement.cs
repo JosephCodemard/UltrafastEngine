@@ -941,8 +941,10 @@ namespace UltrafastEngine.Crystals
                     if (co.Has("phiDeg")) el.PhiRad = co.GetDouble("phiDeg", 0) * Math.PI / 180;
                 }
             }
-            if (!autoCut && cut.AsObject().Has("detuneDeg")) el.ThetaRad += cut.AsObject().GetDouble("detuneDeg", 0) * Math.PI / 180;
-            if (autoCut && j.Has("detuneDeg")) el.ThetaRad += j.GetDouble("detuneDeg", 0) * Math.PI / 180;
+            // the detune moves the tuning angle: theta, or phi in the XY plane of a biaxial crystal (as phaseMatchingCurve does)
+            double detuneRad = (!autoCut && cut.AsObject().Has("detuneDeg") ? cut.AsObject().GetDouble("detuneDeg", 0) : 0) * Math.PI / 180
+                + (autoCut && j.Has("detuneDeg") ? j.GetDouble("detuneDeg", 0) : 0) * Math.PI / 180;
+            if (el.Plane == "XY") el.PhiRad += detuneRad; else el.ThetaRad += detuneRad;
             // output carrier (compile-time tracking)
             string outName = (el.Output ?? (el.Process == "shg" ? "sh" : el.Process == "sfg" ? "sum" : el.Dfg ? "idler" : mr)).ToLowerInvariant();
             double wOut = wMain;

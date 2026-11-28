@@ -93,7 +93,9 @@ The complete list, with a "not verified yet" table at the end, is [Material cata
 Only values the run really used are listed: n2 and the Raman response only for a nonlinear element, the dispersion for every element that uses the material's index, the
 ionisation data only when `ionization` is on, and nothing the system file or the run spec overrides. A linear run with an unverified index lists the index.
 
-**Your own catalogue.** A JSON file in `~/.ultrafast/materials` (or in the folder named by the environment variable `ULTRAFAST_MATERIALS`; an empty value switches the
+An empty material name means air: `Air.json` carries the empty alias for that on purpose, and no other catalogue file may have one (`CatalogueTests`).
+
+**Your own catalogue.** A JSON file in `~/.ultrafast/materials` (or in `$ULTRAFAST_HOME/materials`, or in the folder named by the environment variable `ULTRAFAST_MATERIALS`, which wins; an empty value switches the
 user catalogue off) adds a material or replaces single quantities of a built-in one. The file needs the `id` and only the quantities that change; each quantity needs a `source`
 and a `status` like the built-in ones. A run that uses a replaced value says `user catalogue value used` in its notes, and `Catalogue.Notices` names every replacement.
 
@@ -166,8 +168,8 @@ A page is looked up, in order, as: a file (relative to the system file), a bundl
 
 **Two variables, one default folder.** The refractiveindex.info pages of the user library follow `ULTRAFAST_HOME` (the
 engine's home folder, also used by plugins); the [user catalogue](#the-material-catalogue) of JSON material files follows
-`ULTRAFAST_MATERIALS`. Both default to `~/.ultrafast/materials`, so without either variable YAML pages and JSON catalogue
-files sit side by side. Setting `ULTRAFAST_HOME` moves only the pages; setting `ULTRAFAST_MATERIALS` moves only the catalogue.
+`ULTRAFAST_MATERIALS` and, when that is unset, `ULTRAFAST_HOME`. Both default to `~/.ultrafast/materials`, so without either variable YAML pages and JSON catalogue
+files sit side by side. Setting `ULTRAFAST_HOME` moves both; setting `ULTRAFAST_MATERIALS` moves only the catalogue.
 
 ```bash
 ultrafast materials list                         # built-in materials, gases, birefringent crystals, bundled pages

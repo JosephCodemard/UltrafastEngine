@@ -35,8 +35,7 @@ checking in editors ([Schemas](schema.md)).
   The generated reference lists the default of `version` as 2; the engine itself writes 3.
 * `topology` is `"sequential"` (the default: the elements run in order) or `"branched"` (elements carry `next`, `inputs` and, where
   light enters a loop, `loop`: see [Branched systems](branches.md)). A Sequential system can use splitters too, with `output` choosing the
-  port that continues. `topology` is read and written by the engine but is not declared in the option registry, so it does not appear
-  in the generated reference or the schema.
+  port that continues. `topology` is declared (an enum, default `sequential`), so it is in the generated reference and the schema.
 * `environment.air` is the air of the laboratory (default 20 °C, 101 325 Pa). With `applyToGaps: true` every `gap` uses it as its
   "Air"; a gap can also carry its own `air`. `indexReference: "air"` marks data quoted relative to air, and the engine adds the air dispersion.
 * `substrates` holds mirror substrates by name ([Coatings](coatings.md#substrate-echoes)).
@@ -131,8 +130,7 @@ time-domain response, see [Models](models.md)), `replaceKerr` (`true` switches o
 | `data` | always the traced `groupDelayS` |
 | `material` | always the material index |
 
-The generated reference lists the default of `dispersionSource` as `data` and offers only `data` and `material`; the compiler default
-and the third value `auto` are as in the table.
+The generated reference lists the same three values and the default `auto`.
 
 ### `interface` / `mirror` / `grating` -- a surface
 
@@ -175,7 +173,7 @@ See [Active elements](active-elements.md) for aux beams, by-products and carrier
 * `crystal`: χ(2) frequency conversion and parametric amplification: `crystal`, `lengthM`, `interaction` (`process`, `type`, `noncollinearDeg`, `qpm`,
   `plane`, `polarizations`), `cut` and `detuneDeg`, `beam`, `aux`, `mainRole`, `output`, `record`, `overlap`, `deffPmPerV`, `temperatureC`, `chi3`,
   `n2`, `seedNoise` and `noiseSeed`, `spectralMargin`, `polarizationAxisDeg`, `ionization`, `ghosts`, `transverse`. Full reference: [Crystals](crystals.md).
-  `seedNoise` is `false` in the engine when the key is absent; the generated reference lists `true`.
+  `seedNoise` is `false` when the key is absent (noise seeding is opt-in, so runs are deterministic by default); the generated reference lists `false` too.
 * `lens`: thin lens on a carried transverse profile: `focalLengthM` (or `focalLengthXM`, `focalLengthYM` for a cylindrical lens), optional `material`
   (chromatic focal length), `medium` (default Air), `thicknessM` (for the dispersion of the glass), `aberration`, `ghosts`.
 * `user`: your own function of the main beam's spectrum: `callback` (`"@name"`), `params` (any JSON, passed to the function), `lengthM` (informational).

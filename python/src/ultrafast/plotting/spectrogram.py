@@ -18,6 +18,7 @@ Main functions: spectrogram(res, at, ...) -> dict, spectrogram_3d(res, at, ...) 
 """
 from __future__ import annotations
 
+import warnings
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Union
 
@@ -41,7 +42,7 @@ def _envelope(res, at: str):
         return t, a
     if all(_has(res, f"{pre}_{k}") for k in ("spectrum", "phase_x_rad", "wavelength_m")):
         # a probe stores the spectrum and the spectral phase (arg of the x envelope) on a wavelength axis: rebuild A(omega) on an even
-        # frequency grid and transform. The time axis is centred on the pulse's group delay (the stored phase carries it).
+        # frequency grid and transform. The time axis is centred on t = 0 of the transform; a group delay in the stored phase moves the pulse off centre.
         lam, sp, ph = (np.asarray(res[f"{pre}_{k}"], float) for k in ("wavelength_m", "spectrum", "phase_x_rad"))
         ok = np.isfinite(lam) & (lam > 0) & np.isfinite(sp) & np.isfinite(ph)
         om = 2 * np.pi * C / lam[ok]
@@ -228,4 +229,7 @@ def animate_evolution(res, path: Union[str, Path] = "evolution.gif", probes: Uni
     kw.setdefault("pause_last_s", 1.5)
     out = animate(frame, locs, path, fps=fps, dpi=dpi, mp4=mp4, **kw)
     out["locations"] = locs
+    if out.get("overBudget"):
+        warnings.warn(f"animate_evolution: {out['gif']} is {out['bytes'] / 1e6:.1f} MB, above the 2.5 MB budget of the documentation; "
+                      "use fewer locations (probes=[...]), a lower dpi or fewer colours (colors=64).", stacklevel=2)
     return out

@@ -6,8 +6,8 @@ namespace UltrafastEngine.Schema
     {
         private static void Elements(Action<ComponentSpec> add)
         {
-            const string D = "reference/elements.md#";
-            add(new ComponentSpec("element", "dispersion", "Linear dispersion: sampled group delay, spectral phase or Taylor coefficients.").DocAt(D + "dispersion")
+            const string D = "reference/system-file.md";
+            add(new ComponentSpec("element", "dispersion", "Linear dispersion: sampled group delay, spectral phase or Taylor coefficients.").DocAt(D)
                 .Arr("groupDelayS", "s", "Per-wavelength absolute group delay (e.g. traced group path / c)")
                 .Arr("groupDelayYS", "s", "Group delay of the y polarisation (if different)")
                 .Arr("phaseRad", "rad", "Per-wavelength spectral phase (alternative)")
@@ -20,20 +20,20 @@ namespace UltrafastEngine.Schema
 
             foreach (var t in new[] { "bulk", "gap" })
                 add(new ComponentSpec("element", t, t == "bulk" ? "Propagation in a material, nonlinear when it has a beam and n2." : "Free space (air by default); linear unless nonlinear: true.")
-                    .Alias(t == "bulk" ? new[] { "medium" } : new string[0]).DocAt(D + "bulk").Include("nonlinearMedium")
+                    .Alias(t == "bulk" ? new[] { "medium" } : new string[0]).DocAt(D).Include("nonlinearMedium")
                     .Str("material", "Material name (the file's materials or a built-in)", t == "gap" ? "Air" : null, required: t == "bulk")
                     .Num("lengthM", "m", "Length", required: true)
                     .Arr("groupDelayS", "s", "Traced group delay (used instead of the material index unless overridden)")
                     .Arr("groupDelayYS", "s", "Traced group delay of y")
                     .Arr("transmission", "", "Per-wavelength internal transmission (else the material's attenuation)")
-                    .Enum("dispersionSource", new[] { "data", "material" }, "Use traced data or the material index", "data")
+                    .Enum("dispersionSource", new[] { "auto", "data", "material" }, "auto: the traced data unless the material index was overridden; data: always the traced group delay; material: always the material index", "auto")
                     .Num("airPathM", "m", "Air path whose data are relative to air")
                     .P("air", ParamType.Any, "", "gap only: this gap's air (temperatureC, pressurePa, humidity, co2ppm, and the keys of environment.air), overriding the system's environment.air (docs/reference/gases.md#air-in-the-gaps)")
                     .P("ghosts", ParamType.Any, "", "Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections)", "false"));
 
             foreach (var t in new[] { "interface", "mirror", "grating" })
                 add(new ComponentSpec("element", t, t == "interface" ? "A refracting surface: Fresnel or coating, clipping, polarisation basis." : t == "mirror" ? "A reflecting surface: coating, AOI, s/p phases, curvature." : "A diffracting surface (one grating).")
-                    .Alias(t == "interface" ? new[] { "surface" } : new string[0]).DocAt(D + "surfaces").Include("beamSize")
+                    .Alias(t == "interface" ? new[] { "surface" } : new string[0]).DocAt(D).Include("beamSize")
                     .Enum("mode", new[] { "refract", "reflect", "diffract" }, "Surface action", t == "mirror" ? "reflect" : t == "grating" ? "diffract" : "refract")
                     .Str("before", "Medium before the surface", "Air").Str("after", "Medium after (mirror: substrate/metal; omitted = ideal)")
                     .Arr("aoiRad", "rad", "Angle of incidence (per wavelength or scalar)").Arr("aoiDeg", "deg", "Angle of incidence in degrees")
@@ -55,13 +55,13 @@ namespace UltrafastEngine.Schema
                     .Num("focalLengthM", "m", "Focal length (mirror, alternative to the radius)")
                     .Obj("aberration", "Wavefront error / surface figure (Zernike, random figure)", "aberration"));
 
-            add(new ComponentSpec("element", "gratingPair", "Treacy grating pair (exact dispersion; negative separation = stretcher).").DocAt(D + "gratingpair")
+            add(new ComponentSpec("element", "gratingPair", "Treacy grating pair (exact dispersion; negative separation = stretcher).").DocAt(D)
                 .Num("linesPerMm", "1/mm", "Groove density").Num("linesPerM", "1/m", "Groove density (alternative)")
                 .Num("aoiDeg", "deg", "Angle of incidence", required: true).Num("aoiRad", "rad", "Angle of incidence")
                 .Num("separationM", "m", "Perpendicular separation (negative for a stretcher)", required: true)
                 .Int("order", "Diffraction order", "-1").Int("passes", "Passes through the pair", "2")
                 .Num("efficiency", "", "Efficiency per diffraction", "1"));
-            add(new ComponentSpec("element", "chirpedMirror", "Chirped (dispersive) mirror: GDD/TOD/FOD per bounce.").DocAt(D + "chirpedmirror")
+            add(new ComponentSpec("element", "chirpedMirror", "Chirped (dispersive) mirror: GDD/TOD/FOD per bounce.").DocAt(D)
                 .Num("gddS2", "s^2", "GDD per bounce").Num("todS3", "s^3", "TOD per bounce").Num("fodS4", "s^4", "FOD per bounce")
                 .Num("gddFs2", "fs^2", "GDD per bounce in fs^2").Num("todFs3", "fs^3", "TOD per bounce in fs^3").Num("fodFs4", "fs^4", "FOD per bounce in fs^4")
                 .Int("bounces", "Number of bounces", "1").Num("reflectance", "", "Reflectance per bounce", "1")
@@ -70,7 +70,7 @@ namespace UltrafastEngine.Schema
                 .Num("ripplePeriodRadPerS", "rad/s", "Ripple period in angular frequency").Num("ripplePhaseRad", "rad", "Ripple phase at the carrier", "0")
                 .Bool("complementaryPairs", "Bounces come in complementary pairs (ripples cancel per pair)", "false")
                 .Num("referenceWavelengthM", "m", "Expansion wavelength", "the carrier"));
-            add(new ComponentSpec("element", "aperture", "A hard or soft aperture (clips; acts on a carried transverse profile).").DocAt(D + "aperture").Include("beamSize")
+            add(new ComponentSpec("element", "aperture", "A hard or soft aperture (clips; acts on a carried transverse profile).").DocAt(D).Include("beamSize")
                 .Num("radiusM", "m", "Circular radius").Num("halfWidthXM", "m", "Rectangular half-width x").Num("halfWidthYM", "m", "Rectangular half-width y")
                 .Num("softRadiusM", "m", "Soft (Gaussian / super-Gaussian) aperture radius").Int("order", "Super-Gaussian order of the soft aperture", "1")
                 .Model("aperture", "aperture", "Aperture model"));
@@ -113,7 +113,7 @@ namespace UltrafastEngine.Schema
                 .Int("quantisationLevels", "Phase levels over phaseWrapRad (2 pi if that is 0); 0 = continuous", "0")
                 .Num("phaseWrapRad", "rad", "Wrap the commanded phase to [0, phaseWrapRad); 0 = no wrapping", "0"));
             foreach (var t in new[] { "filter", "custom" })
-                add(new ComponentSpec("element", t, "A spectral filter: any filter model (transmission and phase).").DocAt(D + "filter")
+                add(new ComponentSpec("element", t, "A spectral filter: any filter model (transmission and phase).").DocAt(D)
                     .Model("filter", "filter", "Filter model").Model("model", "filter", "Filter model (alternative key)")
                     .Str("mechanism", "Name of the loss in the budget", "filter"));
             add(new ComponentSpec("element", "waveplate", "A waveplate: dispersionless design model, or a thick birefringent plate (multi-order, zero-order, compound) with \"material\".").DocAt("reference/components.md#waveplates")
@@ -240,22 +240,22 @@ namespace UltrafastEngine.Schema
                 .Free("terms", ParamType.Object, "Zernike terms by name").Num("randomRmsM", "m", "Random figure rms").Num("correlationLengthM", "m", "Correlation length").Int("seed", "Random seed")
                 .Num("focalLengthM", "m", "Focal power").Num("focalLengthXM", "m", "Focal length in x").Num("focalLengthYM", "m", "Focal length in y")
                 .Num("beamRadiusM", "m", "Beam radius for the 1-D Strehl estimate"));
-            add(new ComponentSpec("element", "polarizer", "A linear polariser.").DocAt(D + "polarizer")
+            add(new ComponentSpec("element", "polarizer", "A linear polariser.").DocAt(D)
                 .Num("axisDeg", "deg", "Transmission axis from x", "0").Num("axisRad", "rad", "Transmission axis")
                 .Num("extinctionRatio", "", "Extinction ratio", "1e5").Num("transmission", "", "Transmission along the axis", "1")
                 .Str("material", "Glass or crystal of the polariser (a Glan prism: e.g. calcite or a-BBO; a film polariser's substrate); with thicknessM its dispersion is applied")
                 .Num("thicknessM", "m", "Glass path length through the polariser (adds the material's dispersion)", "0"));
-            add(new ComponentSpec("element", "rotator", "Rotates the polarisation (and the image).").DocAt(D + "rotator")
+            add(new ComponentSpec("element", "rotator", "Rotates the polarisation (and the image).").DocAt(D)
                 .Num("angleDeg", "deg", "Rotation angle", "0").Num("angleRad", "rad", "Rotation angle"));
-            add(new ComponentSpec("element", "probe", "A named place in the beam (does nothing; snapshots and instruments).").Alias("marker").DocAt(D + "probe"));
-            add(new ComponentSpec("element", "lens", "Thin lens on a carried transverse profile (chromatic with a material).").DocAt(D + "lens")
+            add(new ComponentSpec("element", "probe", "A named place in the beam (does nothing; snapshots and instruments).").Alias("marker").DocAt(D));
+            add(new ComponentSpec("element", "lens", "Thin lens on a carried transverse profile (chromatic with a material).").DocAt(D)
                 .P("ghosts", ParamType.Any, "", "Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections)", "false")
                 .Num("focalLengthM", "m", "Focal length at the carrier", required: true)
                 .Str("material", "Lens glass (chromatic focal length)").Str("medium", "Surrounding medium", "Air")
                 .Num("thicknessM", "m", "Glass thickness (adds its dispersion)", "0")
                 .Num("focalLengthXM", "m", "Focal length in x (cylindrical / astigmatic)").Num("focalLengthYM", "m", "Focal length in y")
                 .Obj("aberration", "Wavefront error", "aberration"));
-            add(new ComponentSpec("element", "user", "Your own function of the main beam's spectrum (Python, C#, C).").DocAt(D + "user")
+            add(new ComponentSpec("element", "user", "Your own function of the main beam's spectrum (Python, C#, C).").DocAt(D)
                 .Model("callback", "callback", "\"@name\" of a registered element callback", required: true)
                 .Free("params", ParamType.Any, "Any JSON passed to the function").Num("lengthM", "m", "Length (informational)"));
 
@@ -272,7 +272,7 @@ namespace UltrafastEngine.Schema
                 .P("overlap", ParamType.Any, "", "\"gaussian\", \"planeWave\", {model, radiusM} or {areaM2}", "\"gaussian\"")
                 .Num("deffPmPerV", "pm/V", "Effective nonlinearity (overrides the tensor)").Num("temperatureC", "degC", "Crystal temperature")
                 .P("ionization", ParamType.Any, "", "Photo-ionisation and plasma: each field ionises at its own carrier and intensity, the densities add (Keldysh or MPI; band gap from the catalogue): true or an ionization object (element-level only; off by default)", "false").Bool("chi3", "Include the crystal's chi(3) (SPM/XPM)", "true").Num("n2", "m^2/W", "n2 of the crystal")
-                .Bool("seedNoise", "Seed generated fields with vacuum noise", "true").Int("noiseSeed", "Noise random seed")
+                .Bool("seedNoise", "Seed generated fields with vacuum noise (opt-in: runs are deterministic by default)", "false").Int("noiseSeed", "Noise random seed")
                 .Num("spectralMargin", "", "Spectral span factor").Num("polarizationAxisDeg", "deg", "Angle of the crystal's slow axis in the lab x-y plane")
                 .Obj("transverse", "Spatial model", "transverse"));
             add(new ComponentSpec("interaction", "", "The chi(2) process.")
@@ -292,7 +292,7 @@ namespace UltrafastEngine.Schema
             add(new ComponentSpec("auxBeamShape", "", "Transverse shape of an auxiliary beam.")
                 .Enum("kind", new[] { "gaussian", "superGaussian", "flatTop" }, "Shape", "gaussian")
                 .Num("radiusM", "m", "1/e^2 radius (edge radius for flatTop)", required: false).Num("radiusXM", "m", "x radius").Num("radiusYM", "m", "y radius")
-                .Num("w0M", "m", "Radius (alternative key)").Int("order", "superGaussian order", "6")
+                .Num("w0M", "m", "Radius (alternative key)").Int("order", "superGaussian order", "4")
                 .Num("radiusOfCurvatureM", "m", "Wavefront radius of curvature").Num("decenterXM", "m", "Decentre x").Num("decenterYM", "m", "Decentre y"));
 
             add(new ComponentSpec("element", "gain", "A pumped gain medium crossed once (1-D or spatial).").DocAt("reference/gain.md").Include("gainCommon")
@@ -319,12 +319,14 @@ namespace UltrafastEngine.Schema
                 .Model("dopingProfile", "field", "Position-dependent doping factor")
                 .Bool("ase", "Seed amplified spontaneous emission (1-D)", "false").Int("aseSeed", "ASE random seed")
                 .P("aseModel", ParamType.Any, "", "true / false or {solidAngleSr, polarizations, points, bandLowerM, bandUpperM}: inter-pulse ASE in both directions over the inversion lifetime; it depletes the inversion between pulses and reports the ASE power in the signal mode (docs/reference/gain.md#ase)", "false")
-                .Num("temperatureK", "K", "Crystal temperature").Num("dopingDensityM3", "1/m^3", "Doping density (overrides the medium's)"));
+                .Num("temperatureK", "K", "Crystal temperature").Num("dopingDensityM3", "1/m^3", "Doping density (overrides the medium's)")
+                .Num("n2", "m^2/W", "Nonlinear index of the host for the gain element's own self-phase modulation (default: the host material's)")
+                .Num("pumpDurationS", "s", "cw pump: pumping time before a single shot (default 8 upper-state lifetimes)"));
             add(new ComponentSpec("pump", "", "A pump for gain media.")
-                .Enum("kind", new[] { "cw", "pulsed", "none" }, "Pump type", "cw")
-                .Num("powerW", "W", "cw power").Num("energyJ", "J", "Pump pulse energy").Num("pumpDurationS", "s", "Pump pulse duration")
+                .Enum("kind", new[] { "cw", "pulsed", "none" }, "Pump type (default: pulsed when energyJ is given, else cw)", "cw")
+                .Num("powerW", "W", "cw power").Num("energyJ", "J", "Pump pulse energy").Num("pumpDurationS", "s", "cw pump: pumping time before a single shot (default 8 upper-state lifetimes); also read as an element key")
                 .Num("wavelengthM", "m", "Pump wavelength").Num("radiusM", "m", "1/e^2 or edge radius")
-                .Enum("profile", new[] { "tophat", "gaussian", "superGaussian" }, "Pump profile", "tophat").Int("order", "superGaussian order")
+                .Enum("profile", new[] { "tophat", "gaussian", "superGaussian" }, "Pump profile", "tophat").Int("order", "superGaussian order", "4")
                 .Int("passes", "1, or 2 (reflected back)", "1").Num("delayS", "s", "Pulsed pump: time before the seed"));
             add(new ComponentSpec("inversion", "", "Initial inversion.").Num("fraction", "", "N2 / N_t").Num("smallSignalGain", "", "Single-pass small-signal gain").Num("wavelengthM", "m", "Wavelength of smallSignalGain"));
             add(new ComponentSpec("betweenPasses", "", "Losses and dispersion between passes / per round trip.")
@@ -354,9 +356,9 @@ namespace UltrafastEngine.Schema
                 .Num("gddS2", "s^2", "Round-trip GDD").Num("todS3", "s^3", "Round-trip TOD").Num("spmRadPerW", "rad/W", "Lumped SPM delta")
                 .ListOf("elements", "element", "cavity: elements run every round trip")
                 .Enum("start", new[] { "noise", "pulse" }, "Start from quantum noise or from the run's pulse").Int("seed", "Noise seed").Num("seedEnergyJ", "J", "Energy of the starting pulse")
-                .P("roundTrips", ParamType.Any, "", "Maximum round trips, or {max}").Int("checkEvery", "Convergence check interval", "25").Num("tolerance", "", "Convergence tolerance")
-                .Int("gridPoints", "Samples the oscillator iterates on", "4096").Num("relaxation", "", "cavity: inversion relaxation per round trip", "0.2")
-                .Int("passesPerRoundTrip", "cavity: crystal passes per round trip", "2").Int("snapshots", "Evolution snapshots kept"));
+                .P("roundTrips", ParamType.Any, "", "Maximum round trips, or an object {max, tolerance, checkEvery, snapshots} (the three keys are also read on the element itself)").Int("checkEvery", "Convergence check interval, in round trips", "25").Num("tolerance", "", "Convergence tolerance", "1e-5")
+                .Int("gridPoints", "Samples the oscillator iterates on", "4096").Num("relaxation", "", "cavity: inversion relaxation per round trip (also read inside the gain object)", "0.2")
+                .Int("passesPerRoundTrip", "cavity: crystal passes per round trip (also read inside the gain object)", "2").Int("snapshots", "Evolution snapshots kept", "120"));
         }
     }
 }

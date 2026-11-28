@@ -103,6 +103,8 @@ A plugin declares its options with the `ComponentSpec` it passes to `RegisterEle
 
 ## Limits
 
-* The registry and the compiler disagree on three defaults, and some descriptions link to pages that do not exist; the generated reference inherits them.
-  The page for each key says what the engine does (for example [System file](system-file.md#bulk-gap-propagation-in-a-material)).
-* Top-level keys of a system file are not checked (`topology` is read but not declared).
+* A key that a plugin reads but does not declare is reported as unknown (an error under `ULTRAFAST_STRICT_OPTIONS=1`).
+* Top-level keys of a system file are checked against the `system` section; an undeclared one gives an unknown-parameter warning and is kept
+  when the file is saved again.
+* The default of each key in the generated reference is the one the code uses (`ReferenceAuditTests.RegistryDefaults_AgreeWithTheCode`), and
+  every documentation link in the registry names an existing page (`ReferenceAuditTests.DeclarationLinks_PointAtExistingPages`).

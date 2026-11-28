@@ -70,8 +70,8 @@ machinery. A medium defined under `materials.NAME.gain` in the system file can b
 | `passes` | 1 (default): a single pass; 2: the unabsorbed pump is sent back through the crystal |
 | `delayS` | pulsed: how long before the seed the pump pulse arrives (the inversion decays meanwhile) |
 
-`pumpDurationS` is declared in the `pump` object but not read there. Without a repetition rate, a cw pump runs for
-8 upper-state lifetimes before the seed (equilibrium).
+`pumpDurationS` (in the `pump` object or on the element) is the cw pumping time before a single shot; the default is
+8 upper-state lifetimes before the seed (equilibrium). It does not apply to a pulsed pump.
 
 Instead of a pump (or as a starting state), give the inversion directly: `"inversion": {"fraction": 0.3}`
 (N2/N_t) or `"inversion": {"smallSignalGain": 2.5}` (single pass, at the carrier or `wavelengthM`).

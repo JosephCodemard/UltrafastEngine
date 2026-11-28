@@ -28,7 +28,7 @@ with `rangeM` = 0.4e-6, `temperature_tuning` with `rangeK` = 200), a spectromete
     ```
 
     ```
-    energy 2.12E-07 J (T = 2,120.22 %), FWHM 879.1 fs (TL 98.81 fs), peak 2.86E+05 W, B = 0.176 rad
+    energy 2.12E-07 J (gain x21.2), FWHM 879.1 fs (TL 98.81 fs), peak 2.86E+05 W, B = 0.176 rad
     ```
 
 === "Python"
@@ -82,7 +82,7 @@ with `rangeM` = 0.4e-6, `temperature_tuning` with `rangeK` = 200), a spectromete
   and warns once it exceeds 0.1 %: the cue to raise the margin. The idler pulse has two peaks (FWHM 879 fs spanning both), a
   consequence of the group-velocity walk-off; the warning of the run says so.
 * Instruments: `period_tuning` (QPM period acceptance, 0.17 µm FWHM), `temperature_tuning` (the MgO:LN Sellmeier is temperature
-  dependent: 52 K FWHM here), `conversion`. The "T = 2,120 %" is energy out over energy in of the main beam: the idler (212 nJ) is
+  dependent: 52 K FWHM here), `conversion`. The "gain x21.2" (2,120 %) is energy out over energy in of the main beam: the idler (212 nJ) is
   made mostly from the pump, not from the 10 nJ signal.
 
 **Cross-check against pyNLO.** `compare_pynlo.py` runs the same DFG in pyNLO and in the engine (with pyNLO's plane-wave coupling and

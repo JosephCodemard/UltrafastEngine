@@ -114,6 +114,14 @@ namespace UltrafastEngine.Results
             .Set("mainLobeFwhmS", R(s.MainLobeFwhmS)).Set("mainLobeEnergyFraction", R(s.MainLobeEnergyFraction)).Set("satellitePeakCount", s.SatellitePeakCount)
             .Set("stokes", JsonValue.FromArray(new[] { R(s.S1), R(s.S2), R(s.S3) })).Set("degreeOfPolarization", R(s.PolarizationDegree));
 
+        /// <summary>"T = 93.20 %" for a loss, "gain x4.2e+03" when the output holds more than ten times the input energy (an amplifier; a percentage of a seed would read 19,847,939,989 %), "T unknown" when it is not a number.</summary>
+        public static string TransmissionText(double ratio)
+        {
+            if (double.IsNaN(ratio) || double.IsInfinity(ratio)) return "T unknown";
+            if (ratio > 10.0) return "gain x" + ratio.ToString("G4", System.Globalization.CultureInfo.InvariantCulture);
+            return "T = " + ratio.ToString("P2", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         public JsonObject SummaryJson()
         {
             var cr = Compiled;
