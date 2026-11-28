@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **720 tests** in 77 classes. **462** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **27** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **723 tests** in 77 classes. **465** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **27** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -52,7 +52,7 @@ Every C# test of the engine: **720 tests** in 77 classes. **462** of them check 
 | [Materials and crystals: d_eff of explicit cuts, delayed-response split, CS2, cubic chi(3)](#materialscrystalstests) | `MaterialsCrystalsTests` | 14 | 14 |
 | [Measured input spectra, comparisons and satellite room](#measuredspectrumtests) | `MeasuredSpectrumTests` | 13 | 0 |
 | [Sampling apertures, measured data and fits](#measurementtests) | `MeasurementTests` | 13 | 2 |
-| [Memory safety: estimate and limit](#memoryestimatetests) | `MemoryEstimateTests` | 7 | 7 |
+| [Memory safety: estimate and limit](#memoryestimatetests) | `MemoryEstimateTests` | 8 | 8 |
 | [Modelled instruments: IAC, FTS, FROG from elements; study node cache and array outputs](#modelledinstrumentstests) | `ModelledInstrumentsTests` | 4 | 3 |
 | [Modulator: pixelated phase and amplitude devices (SLM, DM surface), quantisation, fill factor, chromatic rules](#modulatortests) | `ModulatorTests` | 24 | 24 |
 | [Multi-trace FROG retrieval (double FROG)](#multitraceretrievaltests) | `MultiTraceRetrievalTests` | 1 | 1 |
@@ -73,7 +73,7 @@ Every C# test of the engine: **720 tests** in 77 classes. **462** of them check 
 | [Small-scale self-focusing](#smallscaletests) | `SmallScaleTests` | 4 | 3 |
 | [Position-dependent properties of spatial elements](#spatialpropertytests) | `SpatialPropertyTests` | 4 | 2 |
 | [Large spatial runs: frequency streaming, profile retention, cylindrical lens, full-panel budget](#spatialstreamingtests) | `SpatialStreamingTests` | 7 | 7 |
-| [Spatial (transverse) models](#spatialtests) | `SpatialTests` | 9 | 8 |
+| [Spatial (transverse) models](#spatialtests) | `SpatialTests` | 11 | 10 |
 | [FFTs, SIMD kernels and studies](#speedstudytests) | `SpeedStudyTests` | 6 | 2 |
 | [Branched systems: glass in beam splitters and polarising splitters](#splitterglasstests) | `SplitterGlassTests` | 7 | 6 |
 | [Study grid union and point cache](#studycachetests) | `StudyCacheTests` | 3 | 0 |
@@ -843,7 +843,7 @@ Materials and crystals: d_eff of explicit cuts, delayed-response split, CS2, cub
 | `Cs2_RefractiveIndex_AtSodiumD_MatchesKedenburgAndTheHandbook` | CS2 at 20 C, sodium D line: n = 1.6276 (Kedenburg et al. 2012; refractiveindex.info, CC0); CRC Handbook n_D(20 C) = 1.6319 for the liquid | 0.003 |
 | `CubicKerr_RotatingCrystalAndInputTogether_ChangesNothing` | covariance: crystal azimuth and input angle rotate together | 1e-9 |
 | `CubicKerr_SpmIndex_DependsOnTheAngleToTheCubicAxis` | cubic chi(3): index change along beta from [100] is n2 [1 - (sigma/2) sin^2(2 beta)] | 0.3 % |
-| `CubicKerr_WithATransverseModel_IsRejected` | cubic anisotropy needs the envelope model: a spatial model throws instead of ignoring it | exact |
+| `CubicKerr_WithAScalarTransverseModel_IsRejected` | cubic anisotropy needs both polarisations: a scalar spatial model throws instead of dropping the XPW | exact |
 | `CubicKerr_WithZeroAnisotropy_EqualsTheIsotropicKerr` | sigma = 0 is the isotropic Maker-Terhune Kerr tensor: identical output | 1e-12 |
 | `CubicKerr_Xpw_FollowsSin4BetaSquared_ForTheCutAlong001` | cubic chi(3) tensor (Boyd, Nonlinear Optics, sec. 4.2; Minkovski et al., Opt. Lett. 29, 2237 (2004)): XPW fraction (B sigma sin 4beta / 4)^2 / sqrt(3) | 3 % (O(B) corrections) |
 | `CubicKerr_Xpw_In011Cut_FollowsTheTensorProjection` | cubic chi(3) tensor in the [011] cut: P_perp ~ sin b cos b (sin^2 b / 2 - cos^2 b) | 3 % |
@@ -898,6 +898,7 @@ Memory safety: estimate and limit.
 | test | reference | tolerance |
 |---|---|---|
 | `Estimate_CartesianVector_MatchesTheHandCount` | hand count: nx x ny points, vector fields doubled, frequency block limits the workspace | exact |
+| `Estimate_CubicKerrSpatialElement_CountsTwoPolarisations` | hand count: a cubic-anisotropic Kerr medium (XPW) makes polarization auto vector, so its profiles are doubled | exact |
 | `Estimate_OneDimensional_MatchesTheHandCount` | hand count: (elements + input) x 2 polarisations x N x 16 B; 24 N-sample solver arrays | exact |
 | `Estimate_Radial_MatchesTheHandCount_AllAndUsed` | hand count: profiles kept = spatial elements + 1 in flight (all) or instruments + 1 + 1 (used); M x spectralSamples x 16 B each | exact |
 | `FreeMemory_Above80Percent_Warns_NotBelow` | a warning above 80 % of the free memory, none below | exact |
@@ -1198,6 +1199,8 @@ Spatial (transverse) models.
 | `SpatialKerr_SilicaPlate_BeamSizeFollowsTheVirialLaw` | Vlasov, Petrishchev & Talanov, Radiophys. Quantum Electron. 14, 1062 (1971): w^2 = w0^2 [1 + (1 - P/P_G)(z/zR)^2] | 2 % (reported radius from the sampled profile) |
 | `SpatialKerr_Solver_SecondMomentFollowsTheVirialLaw` | Vlasov, Petrishchev & Talanov (1971) virial law with P_G = lambda^2 / (2 pi n0 n2) | 1e-4 |
 | `SpatialKerr_ThinSilicaPlate_OnAxisBAndKerrLensFocalLengthMatchGaussianBeamTheory` | Gaussian-beam Kerr lens: B = k0 n2 I0 zR atan(L/zR); moment focal length f = pi w^4 / (sqrt2 n2 P0 L) | 0.3 % (B), 0.5 % (f) |
+| `SpatialXpw_GaussianBeam_LowConversionEfficiencyIsAThirdOfThePlaneWave` | cubic process in a Gaussian beam: XPW fraction (B0 sigma sin 4beta / 4)^2 / (3 sqrt 3), one third of the 1-D value (int I^3 dA / int I dA = I0^2 / 3) | 0.5 % (analytic), 0.2 % (ratio to 1-D); observed 1e-4 (O(B) corrections, diffraction) |
+| `SpatialXpw_PlaneWave_EqualsTheOneDimensionalResult` | identity: a plane wave on the transverse grid equals the 1-D vector envelope (cubic chi(3), Raman, self-steepening) | 1e-9 |
 | `ThinKerrLens_PhaseProfileMatchesAnalytic` | thin Kerr lens: k0 n2 I0 L exp(−2r²/w²) | 0.2 % |
 
 ## SpeedStudyTests
