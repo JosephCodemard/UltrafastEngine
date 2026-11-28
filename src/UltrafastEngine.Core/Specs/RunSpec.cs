@@ -226,9 +226,9 @@ namespace UltrafastEngine.Specs
             : "compute.precision \"mixed\": the nonlinear operator of 1-D envelope and chi(2) elements on the device runs in single precision (the state and the linear step stay double). Expected difference from double precision (docs/reference/speed.md): " + MixedExpectedError + "; the intensity floor below about -85 dB is rounding noise.";
 
         /// <summary>Largest differences from double precision measured on the speed.md cases (docs/reference/speed.md tables).</summary>
-        public const string MixedExpectedError = "energy up to 1e-7, spectrum L1 up to 1e-6, peak intensity up to 1e-4";
+        public const string MixedExpectedError = "energy below 1e-7, spectrum L1 about 1e-6, intensity up to 1e-4 of the peak after 3500 steps";
         /// <inheritdoc cref="MixedExpectedError"/>
-        public const string SingleExpectedError = "energy up to 1e-7, spectrum L1 up to 1e-6, peak intensity up to 1e-4";
+        public const string SingleExpectedError = "energy below 1e-7, spectrum L1 about 1e-6, intensity up to 1e-4 of the peak after 3500 steps";
 
         /// <summary>Why mixed precision is refused for these instruments (one asks for more than <see cref="MixedPrecisionMaxDynamicRangeDb"/>), or null.</summary>
         public static string MixedPrecisionConflict(JsonArray instruments) => ReducedPrecisionConflict(instruments, "mixed");

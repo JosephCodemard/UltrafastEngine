@@ -25,6 +25,8 @@ namespace UltrafastEngine.Plugins.Gpu
 #ifdef UF_OPENCL
 #ifndef UF_SINGLE
 #pragma OPENCL EXTENSION cl_khr_fp64 : enable
+#else
+#pragma OPENCL FP_CONTRACT OFF
 #endif
 #define KERNEL __kernel
 #define G __global
@@ -103,18 +105,48 @@ DEVFN real cabs2(cplx a) { return a.x * a.x + a.y * a.y; }
 
 /* ---------------------------------------------------------------- element-wise */
 
+/* The linear propagator e = exp(L h) of the interaction picture. In single precision the rounded pair (m cos, m sin) has
+   |e|^2 = exp(2 Re(L) h) (1 + q) with |q| up to 1e-7, the same q for a sample at every step of the same h: applied twice per
+   step it would change the energy coherently (6e-6 over the 3500 steps of a 20-pass cell). So uf_exp also stores the norm
+   correction hr = (exp(2 Re L h) - |e|^2) / (2 |e|^2), computed with error-free products, at dst[len + i].x, and every product
+   with the propagator (LINMUL: uf_mul, uf_axpy_mul, uf_rk_beta, whose first argument is always the propagator in this program)
+   adds e hr v inside fused multiply-adds before the last rounding, so |e| is right to O(1e-14) and only the phase keeps the
+   1e-7 rounding (it does not change the energy). The double program has neither (e is exact to 1e-16). */
+#ifdef UF_SINGLE
+DEVFN cplx cmul_lin(cplx e, real hr, cplx v)
+{
+    real cx = (v.x * e.x - v.y * e.y) * hr, cy = (v.x * e.y + v.y * e.x) * hr;
+    return C2(fma(v.x, e.x, fma(-v.y, e.y, cx)), fma(v.x, e.y, fma(v.y, e.x, cy)));
+}
+#define LINMUL(E, i, len, v) cmul_lin(E[i], E[(len) + (i)].x, (v))
+#else
+#define LINMUL(E, i, len, v) cmul(E[i], (v))
+#endif
+
 KERNEL void UF(uf_exp)(G const cplx* L, real h, G cplx* dst, int len)
 {
     for (int i = GID; i < len; i += GSZ) {
         real re = L[i].x * h, im = L[i].y * h;
         real m = re < -RL(700.0) ? RL(0.0) : exp(re);
-        dst[i] = C2(m * cos(im), m * sin(im));
+        real ex = m * cos(im), ey = m * sin(im);
+        dst[i] = C2(ex, ey);
+#ifdef UF_SINGLE
+        real hr = 0.0f;
+        if (m > 0.0f) {
+            real ch = ex * ex, cl = fma(ex, ex, -ch), sh = ey * ey, sl = fma(ey, ey, -sh);
+            real big = fmax(ch, sh), sm = fmin(ch, sh);
+            real q = ((big - 1.0f) + sm) + (cl + sl);           /* |e|^2 - 1, exact to O(1e-14) when |e| ~ 1 (Sterbenz) */
+            hr = 0.5f * (expm1(2.0f * re) - q) / (1.0f + q);
+        }
+        dst[len + i] = C2(hr, 0.0f);
+#endif
     }
 }
 
+/* dst = e b, e the propagator (uf_exp) */
 KERNEL void UF(uf_mul)(G const cplx* a, G const cplx* b, G cplx* dst, int len)
 {
-    for (int i = GID; i < len; i += GSZ) dst[i] = cmul(a[i], b[i]);
+    for (int i = GID; i < len; i += GSZ) dst[i] = LINMUL(a, i, len, b[i]);
 }
 
 /* dst = y + s x */
@@ -123,10 +155,10 @@ KERNEL void UF(uf_axpy)(G const cplx* y, real s, G const cplx* x, G cplx* dst, i
     for (int i = GID; i < len; i += GSZ) dst[i] = C2(y[i].x + s * x[i].x, y[i].y + s * x[i].y);
 }
 
-/* dst = e (y + s x) */
+/* dst = e (y + s x), e the propagator */
 KERNEL void UF(uf_axpy_mul)(G const cplx* e, G const cplx* y, real s, G const cplx* x, G cplx* dst, int len)
 {
-    for (int i = GID; i < len; i += GSZ) dst[i] = cmul(e[i], C2(y[i].x + s * x[i].x, y[i].y + s * x[i].y));
+    for (int i = GID; i < len; i += GSZ) dst[i] = LINMUL(e, i, len, C2(y[i].x + s * x[i].x, y[i].y + s * x[i].y));
 }
 
 KERNEL void UF(uf_scale)(G cplx* a, real s, int len)
@@ -140,13 +172,13 @@ KERNEL void UF(uf_scale_real)(G cplx* a, G const real* f, int n, int len)
     for (int i = GID; i < len; i += GSZ) a[i] = csc(a[i], f[i % n]);
 }
 
-/* beta = half (aI + h/6 (k1 + 2 k2 + 2 k3)) */
+/* beta = half (aI + h/6 (k1 + 2 k2 + 2 k3)), half the propagator */
 KERNEL void UF(uf_rk_beta)(G const cplx* hf, G const cplx* aI, G const cplx* k1, G const cplx* k2, G const cplx* k3, real h, G cplx* beta, int len)
 {
     real c = h / RL(6.0);
     for (int i = GID; i < len; i += GSZ) {
         cplx s = C2(aI[i].x + c * (k1[i].x + RL(2.0) * k2[i].x + RL(2.0) * k3[i].x), aI[i].y + c * (k1[i].y + RL(2.0) * k2[i].y + RL(2.0) * k3[i].y));
-        beta[i] = cmul(hf[i], s);
+        beta[i] = LINMUL(hf, i, len, s);
     }
 }
 
@@ -187,6 +219,60 @@ KERNEL void UF(uf_rk_final)(G const cplx* beta, G const cplx* k4, real h, G cplx
     real c = h / RL(6.0);
     for (int i = GID; i < len; i += GSZ) a[i] = C2(beta[i].x + c * k4[i].x, beta[i].y + c * k4[i].y);
 }
+
+#ifdef UF_SINGLE
+/* Compensated state (single precision only). The state is the unevaluated sum a + alo of two float pairs: rounding the state to
+   float at every step is a random walk of about 3e-8 / sqrt(spectral samples) per step in the energy (8e-7 after 1200 steps of
+   a pure Kerr plate, whose exact energy is constant), so the three state updates of a step -- aI = e A, beta = e (aI + S),
+   a = beta + T -- are done with error-free transformations (Knuth's two-sum, fma two-product; Ogita, Rump and Oishi, SIAM J. Sci.
+   Comput. 26, 1955 (2005)), as Kahan's compensated summation of the increments: the state stays exact to O(1e-14) while the
+   stages k and every other kernel are plain float. */
+#define TWO_SUM(a, b, s, e) { s = (a) + (b); real bb_ = s - (a); e = ((a) - (s - bb_)) + ((b) - bb_); }
+
+/* (hi, lo) = e (u + ul) (1 + hr): the product e u error-free, the small terms e ul and e u hr in float */
+DEVFN void lin_dd(cplx e, real hr, cplx u, cplx ul, G cplx* hi, G cplx* lo, int i)
+{
+    real p1 = e.x * u.x, q1 = fma(e.x, u.x, -p1), p2 = e.y * u.y, q2 = fma(e.y, u.y, -p2);
+    real p3 = e.x * u.y, q3 = fma(e.x, u.y, -p3), p4 = e.y * u.x, q4 = fma(e.y, u.x, -p4);
+    real sx, ex, sy, ey;
+    TWO_SUM(p1, -p2, sx, ex); TWO_SUM(p3, p4, sy, ey);
+    real wx = (e.x * ul.x - e.y * ul.y) + sx * hr, wy = (e.x * ul.y + e.y * ul.x) + sy * hr;
+    real lx = ((ex + q1) - q2) + wx, ly = ((ey + q3) + q4) + wy;
+    real hx, hy, tx, ty;
+    TWO_SUM(sx, lx, hx, tx); TWO_SUM(sy, ly, hy, ty);
+    hi[i] = C2(hx, hy); lo[i] = C2(tx, ty);
+}
+
+/* (dst, dlo) = e (a + alo), e the propagator (uf_exp) */
+KERNEL void uf_lin_c_f32(G const cplx* e, G const cplx* a, G const cplx* alo, G cplx* dst, G cplx* dlo, int len)
+{
+    for (int i = GID; i < len; i += GSZ) lin_dd(e[i], e[len + i].x, a[i], alo[i], dst, dlo, i);
+}
+
+/* (beta, blo) = half ((aI + aIlo) + h/6 (k1 + 2 k2 + 2 k3)) */
+KERNEL void uf_rk_beta_c_f32(G const cplx* hf, G const cplx* aI, G const cplx* aIlo, G const cplx* k1, G const cplx* k2, G const cplx* k3, float h,
+                             G cplx* beta, G cplx* blo, int len)
+{
+    float c = h / 6.0f;
+    for (int i = GID; i < len; i += GSZ) {
+        float sx = c * (k1[i].x + 2.0f * k2[i].x + 2.0f * k3[i].x) + aIlo[i].x, sy = c * (k1[i].y + 2.0f * k2[i].y + 2.0f * k3[i].y) + aIlo[i].y;
+        float ux, uy, tx, ty;
+        TWO_SUM(aI[i].x, sx, ux, tx); TWO_SUM(aI[i].y, sy, uy, ty);
+        lin_dd(hf[i], hf[len + i].x, C2(ux, uy), C2(tx, ty), beta, blo, i);
+    }
+}
+
+/* (a, alo) = (beta + blo) + h/6 k4 */
+KERNEL void uf_rk_final_c_f32(G const cplx* beta, G const cplx* blo, G const cplx* k4, float h, G cplx* a, G cplx* alo, int len)
+{
+    float c = h / 6.0f;
+    for (int i = GID; i < len; i += GSZ) {
+        float sx = c * k4[i].x + blo[i].x, sy = c * k4[i].y + blo[i].y, hx, hy, tx, ty;
+        TWO_SUM(beta[i].x, sx, hx, tx); TWO_SUM(beta[i].y, sy, hy, ty);
+        a[i] = C2(hx, hy); alo[i] = C2(tx, ty);
+    }
+}
+#endif
 
 /* ---------------------------------------------------------------- FFT (radix-4 Stockham, as StockhamFft.cs) */
 

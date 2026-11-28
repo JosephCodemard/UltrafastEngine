@@ -80,6 +80,44 @@ namespace UltrafastEngine.Plugins.Gpu
         /// <summary>The first breakpoint strictly after z (QPM domain walls; <see cref="IBreakpoints"/>), or +infinity.</summary>
         protected virtual double NextBreakpoint(double z) => double.PositiveInfinity;
 
+        // The state updates. In single precision the state is a compensated pair (hi, lo) of float buffers (Kernels.cs, uf_lin_c);
+        // in double the lo buffers are null and the plain kernels run.
+        private GpuBuffer Lo(long bytes) => Single ? Buf(bytes) : null;
+        private void StateMul(GpuBuffer half, GpuBuffer a, GpuBuffer aLo, GpuBuffer dst, GpuBuffer dstLo)
+        {
+            if (Single) S.Launch("uf_lin_c" + Kernels.SingleSuffix, GLen, half, a, aLo, dst, dstLo, Len);
+            else Mul(half, a, dst);
+        }
+        private void Beta(GpuBuffer half, GpuBuffer aI, GpuBuffer aILo, GpuBuffer k1, GpuBuffer k2, GpuBuffer k3, double h, GpuBuffer beta, GpuBuffer betaLo)
+        {
+            if (Single) S.Launch("uf_rk_beta_c" + Kernels.SingleSuffix, GLen, half, aI, aILo, k1, k2, k3, (float)h, beta, betaLo, Len);
+            else S.Launch("uf_rk_beta", GLen, half, aI, k1, k2, k3, h, beta, Len);
+        }
+        private void Final(GpuBuffer beta, GpuBuffer betaLo, GpuBuffer k4, double h, GpuBuffer a, GpuBuffer aLo)
+        {
+            if (Single) S.Launch("uf_rk_final_c" + Kernels.SingleSuffix, GLen, beta, betaLo, k4, (float)h, a, aLo, Len);
+            else S.Launch("uf_rk_final", GLen, beta, k4, h, a, Len);
+        }
+        private unsafe void UploadState(GpuBuffer a, GpuBuffer aLo, Complex[] v)
+        {
+            if (!Single) { S.Write(a, v); return; }
+            var hi = new float[2 * v.Length]; var lo = new float[2 * v.Length];
+            for (int i = 0; i < v.Length; i++)
+            {
+                float x = (float)v[i].Real, y = (float)v[i].Imaginary;
+                hi[2 * i] = x; hi[2 * i + 1] = y; lo[2 * i] = (float)(v[i].Real - x); lo[2 * i + 1] = (float)(v[i].Imaginary - y);
+            }
+            fixed (float* q = hi) S.Write(a, 0, q, 4L * hi.Length);
+            fixed (float* q = lo) S.Write(aLo, 0, q, 4L * lo.Length);
+        }
+        private Complex[] ReadState(GpuBuffer a, GpuBuffer aLo)
+        {
+            var res = new Complex[Len];
+            S.ReadComplex(a, res, Single);
+            if (Single) { var lo = new Complex[Len]; S.ReadComplex(aLo, lo, true); for (int i = 0; i < Len; i++) res[i] += lo[i]; }
+            return res;
+        }
+
         private void Exp(double h, GpuBuffer dst) => S.Launch(K("uf_exp"), GLen, L, R(h), dst, Len);
         private void Mul(GpuBuffer a, GpuBuffer b, GpuBuffer dst) => S.Launch(K("uf_mul"), GLen, a, b, dst, Len);
         private void Axpy(GpuBuffer y, double s, GpuBuffer x, GpuBuffer dst) => S.Launch(K("uf_axpy"), GLen, y, R(s), x, dst, Len);
@@ -109,10 +147,11 @@ namespace UltrafastEngine.Plugins.Gpu
         private Complex[] Adaptive(Complex[] a0In, StepperSettings st, StepStatistics stats, Action<double> progress)
         {
             double Lm = LengthM;
-            long bytes = Len * (long)Eb;
-            GpuBuffer a = Buf(bytes), kN = Buf(bytes), half = Buf(bytes), aI = Buf(bytes), k1 = Buf(bytes), k2 = Buf(bytes), k3 = Buf(bytes),
+            long bytes = Len * (long)Eb;   // half: in single precision followed by the propagator's norm correction (uf_exp)
+            GpuBuffer a = Buf(bytes), kN = Buf(bytes), half = Buf(Single ? 2 * bytes : bytes), aI = Buf(bytes), k1 = Buf(bytes), k2 = Buf(bytes), k3 = Buf(bytes),
                       k4 = Buf(bytes), k5 = Buf(bytes), tmp = Buf(bytes), beta = Buf(bytes), a4 = Buf(bytes);
-            S.WriteComplex(a, Natural(a0In, Rows), Single);
+            GpuBuffer aLo = Lo(bytes), aILo = Lo(bytes), betaLo = Lo(bytes), a4Lo = Lo(bytes);
+            UploadState(a, aLo, Natural(a0In, Rows));
             double pk = Nonlinear(a, 0, kN, true), rk = LastMeanToPeak;
             if (ReportsMean) stats.BIntegralPulseAveragedRad = 0;   // accumulated as in Steppers.AdaptiveErk43Ip
             double h = pk > 0 ? Math.Min(Lm, st.MaxNonlinearPhasePerStepRad / pk) : Lm;
@@ -134,14 +173,14 @@ namespace UltrafastEngine.Plugins.Gpu
                 }
                 double zEnd = onWall ? z + h * (1 - 1e-9) : z + h;   // end-of-step stages on this side of a wall
                 Exp(0.5 * h, half);
-                Mul(half, a, aI);
+                StateMul(half, a, aLo, aI, aILo);
                 Mul(half, kN, k1);
                 Axpy(aI, 0.5 * h, k1, tmp); Nonlinear(tmp, z + 0.5 * h, k2, false);
                 Axpy(aI, 0.5 * h, k2, tmp); Nonlinear(tmp, z + 0.5 * h, k3, false);
                 S.Launch(K("uf_axpy_mul"), GLen, half, aI, R(h), k3, tmp, Len);
                 Nonlinear(tmp, zEnd, k4, false);
-                S.Launch(K("uf_rk_beta"), GLen, half, aI, k1, k2, k3, R(h), beta, Len);
-                S.Launch(K("uf_rk_final"), GLen, beta, k4, R(h), a4, Len);
+                Beta(half, aI, aILo, k1, k2, k3, h, beta, betaLo);
+                Final(beta, betaLo, k4, h, a4, a4Lo);
                 double pk5 = Nonlinear(a4, zEnd, k5, true), rk5 = LastMeanToPeak;
                 S.Launch(K("uf_rk_err"), GLen, beta, a4, k4, k5, R(h), Len, Part, 0);
                 S.ReadReal(Part, PartHost, 0, 2 * GLen, Single, 0);
@@ -156,7 +195,7 @@ namespace UltrafastEngine.Plugins.Gpu
                     if (ReportsMean) stats.BIntegralPulseAveragedRad += 0.5 * (pk * rk + pk5 * rk5) * h;
                     stats.MinStepM = Math.Min(stats.MinStepM, h); stats.MaxStepM = Math.Max(stats.MaxStepM, h);
                     z += h; pk = pk5; rk = rk5;
-                    { var t = a; a = a4; a4 = t; t = kN; kN = k5; k5 = t; }
+                    { var t = a; a = a4; a4 = t; t = kN; kN = k5; k5 = t; t = aLo; aLo = a4Lo; a4Lo = t; }
                     if (onWall && z < Lm * (1 - 1e-12)) { pk = Nonlinear(a, z + 1e-9 * h, kN, true); rk = LastMeanToPeak; }   // the other side of the wall
                     if (forced && err > st.Tolerance && !stats.Notes.Contains("tolerance not met at minimum step")) stats.Notes.Add("tolerance not met at minimum step");
                     if (progress != null && (z / Lm - lastReport >= 0.005 || z >= Lm * (1 - 1e-12))) { lastReport = z / Lm; progress(Math.Min(1.0, z / Lm)); }
@@ -166,17 +205,16 @@ namespace UltrafastEngine.Plugins.Gpu
                 h *= Math.Min(2.0, Math.Max(0.5, factor));
                 if (guard > st.MaxSteps + 10) break;
             }
-            var res = new Complex[Len];
-            S.ReadComplex(a, res, Single);
-            return res;
+            return ReadState(a, aLo);
         }
 
         private Complex[] Fixed(Complex[] a0In, StepperSettings st, StepStatistics stats, Action<double> progress)
         {
             long bytes = Len * (long)Eb;
-            GpuBuffer a = Buf(bytes), k = Buf(bytes), half = Buf(bytes), aI = Buf(bytes), k1 = Buf(bytes), k2 = Buf(bytes), k3 = Buf(bytes),
+            GpuBuffer a = Buf(bytes), k = Buf(bytes), half = Buf(Single ? 2 * bytes : bytes), aI = Buf(bytes), k1 = Buf(bytes), k2 = Buf(bytes), k3 = Buf(bytes),
                       tmp = Buf(bytes), beta = Buf(bytes);
-            S.WriteComplex(a, Natural(a0In, Rows), Single);
+            GpuBuffer aLo = Lo(bytes), aILo = Lo(bytes), betaLo = Lo(bytes);
+            UploadState(a, aLo, Natural(a0In, Rows));
             double peakRate = Nonlinear(a, 0, k, true);
             int steps = st.FixedSteps;
             if (steps <= 0)
@@ -198,23 +236,21 @@ namespace UltrafastEngine.Plugins.Gpu
             for (int s = 0; s < steps; s++)
             {
                 double z = s * h;
-                Mul(half, a, aI);
+                StateMul(half, a, aLo, aI, aILo);
                 double pk = Nonlinear(a, z, k, true), rk = LastMeanToPeak;
                 Mul(half, k, k1);
                 Axpy(aI, 0.5 * h, k1, tmp); Nonlinear(tmp, z + 0.5 * h, k2, false);
                 Axpy(aI, 0.5 * h, k2, tmp); Nonlinear(tmp, z + 0.5 * h, k3, false);
                 S.Launch(K("uf_axpy_mul"), GLen, half, aI, R(h), k3, tmp, Len);
                 Nonlinear(tmp, z + h, k, false);
-                S.Launch(K("uf_rk_beta"), GLen, half, aI, k1, k2, k3, R(h), beta, Len);
-                S.Launch(K("uf_rk_final"), GLen, beta, k, R(h), a, Len);
+                Beta(half, aI, aILo, k1, k2, k3, h, beta, betaLo);
+                Final(beta, betaLo, k, h, a, aLo);
                 stats.Accepted++; stats.BIntegralRad += pk * h;
                 if (ReportsMean) stats.BIntegralPulseAveragedRad += pk * rk * h;
                 stats.MinStepM = Math.Min(stats.MinStepM, h); stats.MaxStepM = Math.Max(stats.MaxStepM, h);
                 if (progress != null && ((s + 1) % every == 0 || s == steps - 1)) progress((s + 1.0) / steps);
             }
-            var res = new Complex[Len];
-            S.ReadComplex(a, res, Single);
-            return res;
+            return ReadState(a, aLo);
         }
 
         public virtual void Dispose()

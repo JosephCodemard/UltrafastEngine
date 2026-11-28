@@ -452,6 +452,7 @@ namespace UltrafastEngine.Tests
                 ("mpc-argon (20 passes)", mpc, mpcRun), ("spm-plate", plate, plateRun), ("N = 3 soliton with a dispersive wave", soliton, solRun), ("BBO type-I SHG", shg, shgRun)
             };
             var devices = SingleDevices();
+            var failures = new System.Collections.Generic.List<string>();
             foreach (var (name, sys, run) in cases)
             {
                 RunResult R(JsonObject compute) { var r = (JsonObject)JsonValue.Parse(run.ToJson(false)); r.Set("compute", compute); return Simulation.Run(sys, Specs.RunSpec.FromJson(r, sys.BaseDirectory)); }
@@ -470,11 +471,13 @@ namespace UltrafastEngine.Tests
                     int steps = one.Records.Where(x => x.Steps != null).Sum(x => x.Steps.Accepted);
                     Console.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "    {0}: energy {1:E2}, spectrum L1 {2:E2}, max |dI| / peak {3:E2}, floor {4:E2}, B {5:F4} / {6:F4} rad, steps {7} / {8} (double), {9:F2} s",
                         label, e, l1, di, fl, one.Records.Sum(x => x.BIntegralRad), dbl.Records.Sum(x => x.BIntegralRad), steps, dblSteps, sw.Elapsed.TotalSeconds));
-                    Assert.Less(e, 1e-6, label + ": energy");
-                    Assert.Less(l1, 1e-4, label + ": spectrum L1");
-                    Assert.Close(dbl.Records.Sum(x => x.BIntegralRad), one.Records.Sum(x => x.BIntegralRad), 1e-3, 0, label + ": B-integral");
+                    if (!(e < 1e-6)) failures.Add(label + ": energy " + e.ToString("E2"));
+                    if (!(l1 < 1e-4)) failures.Add(label + ": spectrum L1 " + l1.ToString("E2"));
+                    double bd = dbl.Records.Sum(x => x.BIntegralRad), bs = one.Records.Sum(x => x.BIntegralRad);
+                    if (!(Math.Abs(bs - bd) <= 1e-3 * bd)) failures.Add(label + ": B-integral " + bs + " against " + bd);
                 }
             }
+            Assert.True(failures.Count == 0, string.Join("; ", failures));   // every case and device is printed first
         }
 
         [Test(Category = "gpu")]
