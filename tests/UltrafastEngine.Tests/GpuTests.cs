@@ -480,6 +480,47 @@ namespace UltrafastEngine.Tests
             Assert.True(failures.Count == 0, string.Join("; ", failures));   // every case and device is printed first
         }
 
+        [Test(Reference = "G1: the 70 dB limit of the FP32 study (docs/reference/speed.md) holds for single as for mixed; every reduced-precision run on a GPU back-end warns with the expected error, with or without a device")]
+        public void SinglePrecision_IsRefusedForHighDynamicRange_AndEveryReducedRunWarnsWithTheExpectedError()
+        {
+            JsonObject Run(JsonValue instruments, string backend, string precision) => O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "energyJ", 1e-6),
+                "compute", O("backend", backend, "precision", precision), "instruments", instruments);
+            string msg = null;
+            try { Specs.RunSpec.FromJson(Run(A(O("kind", "contrast", "name", "c")), "opencl", "single")); } catch (JsonException e) { msg = e.Message; }
+            Assert.True(msg != null, "contrast at its default 120 dB is refused");
+            Assert.True(msg.Contains("compute.precision \"single\" is refused") && msg.Contains("70"), "the refusal names the precision and the limit: " + msg);
+            Assert.Throws<JsonException>(() => Specs.RunSpec.FromJson(Run(A(O("kind", "spectrometer", "name", "s", "detector", O("dynamicRangeDb", 90.0))), "opencl", "single")), "a detector asking 90 dB");
+            Specs.RunSpec.FromJson(Run(A(O("kind", "contrast", "name", "c", "dynamicRangeDb", 60.0)), "opencl", "single"));   // 60 dB is fine
+            Assert.Throws<JsonException>(() => Specs.RunSpec.FromJson(Run(new JsonArray(), "opencl", "half")), "an unknown precision");
+            var (sys, _) = GpuSelfTest.Problem("scalar", 1024, 0, null);
+            foreach (var (precision, expected) in new[] { ("single", Specs.RunSpec.SingleExpectedError), ("mixed", Specs.RunSpec.MixedExpectedError) })
+            {
+                var r = Simulation.Run(sys, Specs.RunSpec.FromJson(Run(new JsonArray(), "opencl", precision)));
+                Assert.True(r.Warnings.Any(w => w.StartsWith("compute.precision \"" + precision + "\"") && w.Contains(expected)), precision + ": the run warns with the expected error: " + string.Join(" | ", r.Warnings));
+                var c = Simulation.Run(sys, Specs.RunSpec.FromJson(Run(new JsonArray(), "cpu", precision)));
+                Assert.True(c.Warnings.Any(w => w.Contains("GPU back-ends only")), precision + ": the CPU back-end says it computes in double: " + string.Join(" | ", c.Warnings));
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "G1: a device without FP64 (the Apple GPU) is used only with compute.precision single, and only for 1-D envelope and chi(2) elements")]
+        public void SinglePrecisionOnlyDevice_TakesSingleRunsOnly_OtherElementsAndRunsStayOnTheCpu()
+        {
+            var b = GpuPlugin.OpenCl;
+            int dev = b.Unavailable == null ? b.Devices.Where(d => !d.DoublePrecision && b.SingleCapable(d.Index)).Select(d => d.Index).DefaultIfEmpty(-1).First() : -1;
+            if (dev < 0) Assert.Skip("no single-precision-only OpenCL device (the Apple GPU on a Mac)");
+            var (sys, _) = GpuSelfTest.Problem("scalar", 4096, 0, null);
+            JsonObject Run(string precision) => O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "energyJ", 2e-6),
+                "grid", O("auto", false, "n", 4096, "windowS", 2e-12), "compute", O("backend", "opencl", "device", dev, "gpuMinPoints", 1, "precision", precision));
+            var dbl = Simulation.Run(sys, Specs.RunSpec.FromJson(Run("double")));
+            Assert.False(OnDevice(dbl), "a double run never lands on the FP32-only device: " + Notes(dbl));
+            var one = Simulation.Run(sys, Specs.RunSpec.FromJson(Run("single")));
+            Assert.True(OnDevice(one) && Notes(one).Contains("single precision only, used because compute.precision is \"single\""), "a single run uses it and says so: " + Notes(one));
+            var (rsys, _) = GpuSelfTest.Problem("radial", 1024, 16, null);
+            var sp = Simulation.Run(rsys, Specs.RunSpec.FromJson(Run("single")));
+            Assert.False(OnDevice(sp), "a spatial element needs double precision on the device: " + Notes(sp));
+            Assert.True(Notes(sp).Contains("does not have"), "the note says why: " + Notes(sp));
+        }
+
         [Test(Category = "gpu")]
         public void MixedPrecision_IsRefusedForHighDynamicRangeInstruments_AndIgnoredOnTheCpu()
         {

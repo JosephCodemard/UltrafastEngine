@@ -1,6 +1,7 @@
 // Developer benchmark for the speed work (docs/reference/speed.md): wall time of reference runs and of a 200-point study,
 // plus a digest of each output (energy, rms width, a hash of the spectrum) so a refactor can be checked against a golden file.
-// Usage: bench [--golden FILE | --check FILE] [case ...]   cases: spm-plate mpc-argon spatial-kerr scan-gdd scan-length
+// Usage: bench [--golden FILE | --check FILE] [case ...]   cases: spm-plate mpc-argon spatial-kerr scan-gdd scan-length fidelity fp32
+//        single (compute.precision single on every OpenCL / CUDA device that runs it: accuracy against the CPU and wall times)
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -56,6 +57,7 @@ namespace UltrafastEngine.Bench
                     case "scan-gdd": digest = Scan("GettingStarted/spm-plate", "plate.ufs", "pulse/chirp/gddFs2", -2000, 2000, 200); break;
                     case "fidelity": digest = FidelityTable(); break;
                     case "fp32": digest = Fp32Study(); break;
+                    case "single": digest = SingleStudy(); break;
                     case "scan-mpc": digest = Scan("Nonlinear/mpc-argon", "mpc.ufs", "element:from_cell/lengthM", 0.05, 0.2, 20); break;
                     case "loop-mpc": digest = LoopLength("Nonlinear/mpc-argon", "mpc.ufs", "from_cell", 0.05, 0.2, 20); break;
                     case "loop-gdd": digest = Loop(-2000, 2000, 200); break;
@@ -145,6 +147,64 @@ namespace UltrafastEngine.Bench
                 floor.Sort(); double fl = floor[n / 10] / pk;
                 rows.Add(string.Format(CultureInfo.InvariantCulture, "{0}: energy rel {1:E2}, spectrum L1 {2:E2}, max |dI|/peak {3:E2} (10th-percentile floor {4:E2})", name, Math.Abs(e32 - e64) / e64, sd / sa, maxd / pk, fl));
             }
+            return string.Join("\n               ", rows);
+        }
+
+        // compute.precision single on the devices (docs/reference/speed.md, "Single precision on the GPU"): the energy and spectrum
+        // differences from the double-precision CPU run on the reference cases, then wall times (median of 3 after a warm-up) of the
+        // GPU self-test plate (Kerr + Raman + self-steepening, 5 mm) on growing grids: CPU in double against each device in single
+        static string SingleStudy()
+        {
+            UltrafastEngine.Plugins.Gpu.GpuPlugin.RegisterStatic();
+            var rows = new List<string>();
+            var devs = new List<(UltrafastEngine.Plugins.Gpu.GpuBackend b, int d)>();
+            foreach (var b in new UltrafastEngine.Plugins.Gpu.GpuBackend[] { UltrafastEngine.Plugins.Gpu.GpuPlugin.Cuda, UltrafastEngine.Plugins.Gpu.GpuPlugin.OpenCl })
+                if (b.Unavailable == null) foreach (var d in b.Devices) if (b.SingleCapable(d.Index)) devs.Add((b, d.Index));
+            if (devs.Count == 0) return "no device runs compute.precision single";
+            JsonObject On((UltrafastEngine.Plugins.Gpu.GpuBackend b, int d) x, string precision) => new JsonObject().Set("backend", x.b.Name).Set("device", x.d).Set("gpuMinPoints", 1).Set("precision", precision);
+            foreach (var (name, folder, ufs) in new[] { ("spm-plate", "GettingStarted/spm-plate", "plate.ufs"), ("mpc-argon", "Nonlinear/mpc-argon", "mpc.ufs") })
+            {
+                var (s, r) = Load(folder, ufs);
+                var rj = (JsonObject)JsonValue.Parse(r.Raw.ToJson(false)); rj.Set("instruments", new JsonArray()); rj.Remove("outputs");
+                var r64 = Simulation.Run(s, RunSpec.FromJson(rj, r.BaseDirectory));
+                foreach (var x in devs)
+                {
+                    rj.Set("compute", On(x, "single"));
+                    var r32 = Simulation.Run(s, RunSpec.FromJson(rj, r.BaseDirectory));
+                    var a = r64.Output; var b = r32.Output;
+                    double sa = 0, sd = 0;
+                    for (int i = 0; i < a.Ax.Length; i++) { double p = a.Ax[i].Magnitude * a.Ax[i].Magnitude, q = b.Ax[i].Magnitude * b.Ax[i].Magnitude; sa += p; sd += Math.Abs(p - q); }
+                    rows.Add(string.Format(CultureInfo.InvariantCulture, "{0} on {1} #{2} {3}: energy rel {4:E2}, spectrum L1 {5:E2}", name, x.b.Name, x.d, x.b.Devices[x.d].Name,
+                        Math.Abs(b.TotalEnergyJ() / a.TotalEnergyJ() - 1), sd / sa));
+                }
+            }
+            double Time(SystemDescription sys, RunSpec spec)
+            {
+                Simulation.Run(sys, spec);
+                var t = new List<double>();
+                for (int k = 0; k < 3; k++) { var sw = Stopwatch.StartNew(); Simulation.Run(sys, spec); t.Add(sw.Elapsed.TotalSeconds); }
+                t.Sort(); return t[1];
+            }
+            foreach (var kind in new[] { "scalar", "vector" })
+                foreach (var n in new[] { 4096, 16384, 65536 })
+                {
+                    var (sys, cpu) = UltrafastEngine.Plugins.Gpu.GpuSelfTest.Problem(kind, n, 0, new JsonObject().Set("backend", "cpu"));
+                    double tc = Time(sys, cpu);
+                    var cells = new List<string>();
+                    foreach (var x in devs)
+                    {
+                        var (_, dev) = UltrafastEngine.Plugins.Gpu.GpuSelfTest.Problem(kind, n, 0, On(x, "single"));
+                        double td = Time(sys, dev);
+                        cells.Add(string.Format(CultureInfo.InvariantCulture, "{0} #{1} single {2:F3} s (x{3:F2})", x.b.Name, x.d, td, tc / td));
+                        if (x.b.Devices[x.d].DoublePrecision)
+                        {
+                            var (_, dd) = UltrafastEngine.Plugins.Gpu.GpuSelfTest.Problem(kind, n, 0, On(x, "double"));
+                            double t2 = Time(sys, dd);
+                            cells.Add(string.Format(CultureInfo.InvariantCulture, "{0} #{1} double {2:F3} s", x.b.Name, x.d, t2));
+                        }
+                    }
+                    rows.Add(string.Format(CultureInfo.InvariantCulture, "{0} N = {1}: cpu double {2:F3} s; {3}", kind, n, tc, string.Join("; ", cells)));
+                }
             return string.Join("\n               ", rows);
         }
 

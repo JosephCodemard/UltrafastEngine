@@ -12,7 +12,11 @@ State at the last WIP commit. Read with the G1 row of `docs/design/roadmap-inter
 * Core: `precision: "single"` parsed, refusal > 70 dB for single too, warning on every reduced run (`RunSpec.ReducedPrecisionWarning`).
 * Test `GpuTests.SinglePrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria` (all single-capable devices).
 
+* Energy fixed: compensated FP32 state (hi + lo, `uf_lin_c_f32`, `uf_rk_beta_c_f32`, `uf_rk_final_c_f32`) and the propagator
+  norm correction (`uf_exp` stores hr at [len + i]; `LINMUL`). Acceptance met on Apple GPU and PoCL with margin (energy < 1e-7).
+* Tests: refusal + warning (device-free), FP32-only device selection. GpuTests 23 passed on PoCL + Apple GPU.
+* `tools/bench` case `single` (references the gpu plugin). regen done. Docs: gpu.md, capabilities, run-spec, limitations, testing.
+
 ## Open
-* mpc-argon on the Apple GPU: energy 6e-6 (limit 1e-6). Investigate (linear step phase, FFT, state rounding).
-* Expected-error constants in RunSpec are placeholders until measured.
-* regen, docs (speed.md table, gpu.md), tools/bench case, CHANGELOG, history, testing.md, physics-reviewer, full suite.
+* speed.md section "Single precision on the GPU" with the bench numbers (`dotnet run -c Release --project tools/bench -- single`).
+* CHANGELOG, history, roadmap row, code-map/architecture, Python tests (types changed), mkdocs, style lint, physics-reviewer, full suite.

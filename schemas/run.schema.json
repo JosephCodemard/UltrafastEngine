@@ -1085,8 +1085,8 @@
         },
         "precision": {
           "type": "string",
-          "enum": ["double", "mixed"],
-          "description": "double: everything in double precision. mixed (GPU back-ends, 1-D envelope and chi(2) elements): the nonlinear operator and its FFTs in single precision, the state and the linear step in double; energy and spectrum agree with double to about 1e-6, the intensity floor below about -85 dB is rounding noise, so a run whose instruments ask for more than 70 dB of dynamic range is refused Default: double."
+          "enum": ["double", "mixed", "single"],
+          "description": "double: everything in double precision. mixed (GPU back-ends, 1-D envelope and chi(2) elements): the nonlinear operator and its FFTs in single precision, the state and the linear step in double. single (GPU back-ends, 1-D envelope and chi(2) elements): the state, the linear step and the nonlinear operator in single precision, so FP32-only devices (Apple GPUs) can run them; other elements run in double, or on the CPU when the device has no double precision. Both warn with the expected difference from double (energy and spectrum to about 1e-6); the intensity floor below about -85 dB is rounding noise, so a run whose instruments ask for more than 70 dB of dynamic range is refused Default: double."
         },
         "comment": {
           "description": "Free text."
