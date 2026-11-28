@@ -654,3 +654,18 @@ Docs only; no engine code changed. Method: a script (scratch, not kept) checked 
   an out-of-band control (2048 points: unfiltered phase = phi, 0.1 %), the phase of A3 (pi/2 ahead of the fundamental, 0.05 rad);
   the (1 - fR) factor and "dispersionless" added to the `nonlinear.md` text. Kept: "um" in the note (engine messages are ASCII,
   `docs/style.md`). Open: the note tests the carrier only, so a broad pulse whose 3 omega0 wing enters the band gets no note.
+
+## Stage 48 -- WP P3: non-collinear OPA crossed-beam overlap test  (2026-11-28, `dev/wp-p3`, macOS arm64)
+
+* Test only, no engine change: `NoncollinearOpaTests.Nopa_CrossedBeams_GainLossFollowsTheGaussianOverlapAverage`. A dispersion-free
+  crystal with a type-0 averaged grating (the grating cancels the crossed mismatch, so the gain depends on the overlap alone), w = 100 um,
+  L = 5 mm, a = 3 deg (the beams are 1.8 w apart at the faces). Analytic: G(z) = G0 exp(-(z - L/2)^2 tan^2 a / (w_s^2 + w_p^2)), signal gain
+  cosh^2(g0 sqrt(w_s w_i P) mean(f) L), mean(f) = sqrt(pi) W / (s L) erf(s L / 2W) (0.775), averaged over the Gaussian pulse.
+  Result: the crossing lowers the gain from 5.8 to 3.1 (analytic) and the engine gives 3.03, 3 % below the analytic value (4 % in gain - 1).
+  Cause left open: the engine's overlap follows the two inputs; the idler leaves at 9 deg and is not in it. Tolerance 5 %.
+* Checks on the way: with a = 0.05 deg the same setup agrees to 0.3 %. With a waist of 40 um the 1-D gaussian model gave a gain
+  15 % too low against the constant-radius formula (Rayleigh range 3 mm < L; beam diffraction is not in the constant-radius analytic),
+  so the test uses w = 100 um.
+* Decision (owner away): grating phase matching rather than an auto-cut BBO, because time walk of 1 ps pulses in BBO would enter the
+  comparison; the ideal crystal cannot be phase matched at a > 0 without a grating.
+
