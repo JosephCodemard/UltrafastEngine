@@ -588,3 +588,26 @@ Docs only; no engine code changed. Method: a script (scratch, not kept) checked 
   for the two GridSolver tests; memory + satellite room are added (conservative, max would do); a non-finite `memoryS` is ignored silently;
   the memory is not cached per response (a Python callback is evaluated about 42 000 times per plan).
 
+
+## Stage XX -- WP X1: XPW (cubic Kerr anisotropy) in the spatial model  (2026-11-28, `dev/wp-x1`, macOS arm64)
+
+* `SpatialEnvelopeProblem.Nonlinear` now evaluates the cubic (m3m) χ(3) term at every grid point with the 1-D arithmetic: the
+  isotropic electronic share is scaled by 1 − σ and the δ_ijkl term goes through `EnvelopeProblem.AddCubicTerm` (shared with the
+  1-D `AddCubic`, which keeps its expression), with k = k0 n2 s (1 − fR) σ (s the local `n2Scale`; no A_eff, |E|² is the intensity).
+  The term is inside the B-integral, self-steepening and the UPPE factor, as in 1-D. A scalar spatial problem with σ ≠ 0 throws.
+* Decisions (owner away): (1) `polarization: "auto"` becomes vector for a cubic medium even for an x-polarised input (the record
+  notes it), because the XPW starts from zero y; `"scalar"` is a compile error rather than a silent loss. (2) The GPU spatial path
+  falls back to the CPU with the reason "cubic Kerr anisotropy" (device kernels are WP X3). (3) The memory estimate counts both
+  polarisations for such an element. (4) Jullien et al. (2006) was not read, so it is not cited; the 1/3 factor is derived in the test.
+* Tests: `SpatialTests.SpatialXpw_PlaneWave_EqualsTheOneDimensionalResult` (uniform field on a periodic cartesian grid against the 1-D
+  vector problem, Raman, self-steepening, [011] cut at 17°, fixed RK4IP; tolerance 1e-9, observed identical to the last bit),
+  `SpatialXpw_GaussianBeam_LowConversionEfficiencyIsAThirdOfThePlaneWave` ((B0 σ sin 4β / 4)² / (3√3) from ∫ I³ dA / ∫ I dA = I0² / 3,
+  0.5 %, and spatial / 1-D = 1/3, 0.2 %; observed 1e-4 at β = 22.5° and 10°), `MemoryEstimateTests.Estimate_CubicKerrSpatialElement_CountsTwoPolarisations`;
+  `MaterialsCrystalsTests.CubicKerr_WithATransverseModel_IsRejected` became `..._WithAScalarTransverseModel_IsRejected`.
+* Isotropic media: a throwaway fingerprint (bit hashes of a radial and a cartesian vector problem with fused-silica Raman,
+  self-steepening and `n2Scale`, and of a vector radial plate through the compiler) was identical before and after the change.
+* Docs: `nonlinear.md` (cubic anisotropy, validation, limits), `transverse.md` (physics, vector fields, validation, limits), `memory.md`,
+  `plugins/gpu.md`, `limitations.md`, `testing.md`, `architecture/code-map.md`.
+* Physics review (`physics-reviewer`): no physics errors. Fixed: the Gaussian test now checks the run-time "vector" note, not the
+  compile note. Open: P/P_cr uses the bare n2, not the cubic-crystal value (limitations.md); untested combinations (σ with
+  `n2Scale`, UPPE, the [011] cut on the radial grid, circular input) share the 1-D-tested `CubicAxesInLab` / `AddCubicTerm` code.

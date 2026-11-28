@@ -483,9 +483,13 @@ namespace UltrafastEngine.Physics
         /// transverse components of the cubic axes [100], [010], [001] (the delta_ijkl part of chi(3) of an m3m crystal; the isotropic part is
         /// scaled by 1 - sigma elsewhere, so that n2 is the index change for light polarised along [100]).</summary>
         private void AddCubic(Complex axi, Complex ayi, double aeff, double electronicShare, ref Complex nxi, ref Complex nyi)
+            => AddCubicTerm(_k0 * _m.N2 * electronicShare * _m.KerrAnisotropy / aeff, _m.CubicAxes, axi, ayi, ref nxi, ref nyi);
+
+        /// <summary>dA_x,y += i k sum_a u_a,x|y |u_a.A|^2 (u_a.A) at one sample. Shared by the 1-D problem (A in sqrt(W),
+        /// k = k0 n2 (1 - fR) sigma / A_eff in 1/(m W)) and the spatial problem (E in sqrt(W/m^2), k = k0 n2 s (1 - fR) sigma in m/W,
+        /// s the local n2 scale).</summary>
+        internal static void AddCubicTerm(double k, double[,] u, Complex axi, Complex ayi, ref Complex nxi, ref Complex nyi)
         {
-            double k = _k0 * _m.N2 * electronicShare * _m.KerrAnisotropy / aeff;
-            var u = _m.CubicAxes;
             for (int a = 0; a < 3; a++)
             {
                 double ux = u[a, 0], uy = u[a, 1];

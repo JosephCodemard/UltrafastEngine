@@ -1187,8 +1187,10 @@ namespace UltrafastEngine.Engine
                 tv = Transverse.TransverseSpec.FromJson(null);
                 lock (c.Run.Fidelity.CollapsedElements) c.Run.Fidelity.CollapsedElements.Add(e.Id);
             }
-            if (tv.IsSpatial && wantNl && med.HasCubicAnisotropy)
-                throw new ModelException("element '" + e.Id + "': the cubic Kerr anisotropy (kerrAnisotropy " + med.KerrAnisotropy.ToString("G4", CultureInfo.InvariantCulture) + ") is implemented for the 1-D envelope model only; use no \"transverse\" model or set kerrAnisotropy 0");
+            if (tv.IsSpatial && wantNl && med.HasCubicAnisotropy && tv.Polarization == "scalar")
+                throw new ModelException("element '" + e.Id + "': the cubic Kerr anisotropy (kerrAnisotropy " + med.KerrAnisotropy.ToString("G4", CultureInfo.InvariantCulture) + ") generates the orthogonal polarisation (XPW), which transverse.polarization \"scalar\" would drop; use \"auto\" or \"vector\", or set kerrAnisotropy 0");
+            if (tv.IsSpatial && wantNl && med.HasCubicAnisotropy && tv.Polarization == "auto")
+                ce.Notes.Add("cubic Kerr anisotropy: the transverse grid holds both polarisations (vector), as the cross-polarised wave needs them");
             if (tv.IsSpatial)
             {
                 var sb = new Transverse.SpatialBulkElement { Spec = tv, Medium = wantNl ? med : null, Material = m, LengthM = ce.LengthM, Properties = props };

@@ -89,7 +89,8 @@ dA/dz = [ L_1D(ω) + i (√(k(ω)² − k⊥²) − k(ω)) ] A  +  N(A)        A
 * `L_1D`: exact dispersion and loss as in 1-D. The diffraction term uses the material index at each frequency
   (chromatic diffraction).
 * N: Kerr (n2 I, with the local intensity), delayed Raman, self-steepening and any user time responses -- the same
-  physics as 1-D, evaluated point by point across the beam (`y` polarisation is propagated linearly).
+  physics as 1-D, evaluated point by point across the beam (in a scalar element the `y` polarisation is propagated
+  linearly; see [vector fields](#vector-fields-and-the-uppe-coupling)).
 * The integrator and its error control are the same as in 1-D; one extra FFT/Hankel transform pair per stage.
 * Diffraction is unitary (the Hankel matrix is made exactly orthogonal): linear spatial propagation conserves
   energy to rounding. If more than 0.01 % of the output energy lies in the outer 15 % of the grid the engine warns
@@ -112,6 +113,12 @@ Jones components, A_x(r, ω) and A_y(r, ω). The Kerr term then is the full isot
 modulation 2/3, coherent coupling 1/3; circular light has 2/3 of the linear self-focusing), the rotational Raman
 tensor of molecular gases acts on both components ([Gases](gases.md)), and waveplates, polarisers, Faraday
 rotators and coatings act on the carried profile with their Jones matrices. Collapsing to 1-D keeps both components.
+
+In a cubic crystal (`kerrAnisotropy` σ ≠ 0, e.g. BaF2) the anisotropic χ(3) term of
+[Nonlinear: cubic anisotropy](nonlinear.md#cubic-anisotropy) is added at every point, so the cross-polarised wave (XPW)
+grows where the beam is intense: it comes out √3 narrower than the input and, at low conversion, with a third of the 1-D
+efficiency for a Gaussian beam. With `auto` the element is vector even for an x-polarised input (the record notes it);
+`"scalar"` is an error. The memory estimate counts both components for such an element.
 
 `"equation": "uppe"` replaces the paraxial drive of the nonlinear polarisation, i ω n₂ I A / c, by the
 unidirectional pulse propagation equation's i ω² P_NL / (2 ε₀ c² k_z(ω, k⊥)) for every plane-wave component. It
@@ -353,13 +360,14 @@ w² 1 % above the law (0.05 % of w), while the solver itself follows it to 1e-5.
 | Bessel-Gauss core unchanged over 6 Rayleigh ranges of its spot (Durnin); Airy lobe on x = z² / 4k²x0³ (Siviloglou & Christodoulides) | 2 %, 3 % | `BeamSourceTests.BesselGauss_*`, `AiryBeam_*` |
 | zone plate on the axis 4 N² I0 (amplitude), 16 N² I0 (binary phase); axicon core; Young's fringes | 5 %, 2 %, 2 % | `BeamSourceTests.ZonePlate_*`, `Axicon_*`, `DoubleSlit_*` |
 | radial χ(2) vs 1-D Gaussian overlap (low conversion) | < 1 % | `Chi2Tests.Shg_RadialModelAgrees*` |
+| XPW (cubic χ(3)): plane wave on the grid vs the 1-D vector envelope; Gaussian beam (B0 σ sin 4β / 4)² / (3√3) = a third of 1-D | 1e-9 (observed 0); 0.5 %, 0.2 % (observed 1e-4) | `SpatialTests.SpatialXpw_*` |
 
 ## Limits
 
 * In a scalar spatial element the `y` polarisation is propagated linearly only; use `polarization: "vector"` for coupled
   components.
-* The absorbing layer of a nonlinear element, position-dependent properties, ionisation in spatial elements and spatial
-  χ(2) crystals run on the CPU ([GPU](../plugins/gpu.md#what-runs-on-the-device)).
+* The absorbing layer of a nonlinear element, position-dependent properties, ionisation in spatial elements, the cubic
+  Kerr anisotropy (XPW) and spatial χ(2) crystals run on the CPU ([GPU](../plugins/gpu.md#what-runs-on-the-device)).
 * Partial coherence propagates each mode alone: coupling between modes in a nonlinear element is missing (a warning says
   so), and outputs other than energies, beam radii and `beamProfile` belong to the lowest mode.
 * 1-D elements with a length do not propagate a carried profile; with `transport: "auto"` it is rescaled to the next

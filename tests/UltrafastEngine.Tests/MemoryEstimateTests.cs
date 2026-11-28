@@ -69,6 +69,20 @@ namespace UltrafastEngine.Tests
             Assert.Equal(8L * 128 * 128 * 12 * 16 * 2, Compile(Sys(Gap("a", big))).Memory.WorkspaceBytes, "all 12 frequencies at once");
         }
 
+        [Test(Reference = "hand count: a cubic-anisotropic Kerr medium (XPW) makes polarization auto vector, so its profiles are doubled", Tolerance = "exact")]
+        public void Estimate_CubicKerrSpatialElement_CountsTwoPolarisations()
+        {
+            JsonObject Plate(double? sigma)
+            {
+                var o = O("id", "xtal", "type", "bulk", "material", "BaF2", "lengthM", 1e-3, "beam", O("kind", "gaussian", "w0M", 100e-6),
+                    "transverse", O("model", "radial", "points", 40, "spectralSamples", 10));
+                if (sigma.HasValue) o.Set("kerrAnisotropy", sigma.Value);
+                return o;
+            }
+            Assert.Equal(2L * 40 * 10 * 16 * 2, Compile(Sys(Plate(null))).Memory.ProfileBytes, "BaF2 (sigma -1.2): 1 spatial element + 1 in flight, two polarisations");
+            Assert.Equal(2L * 40 * 10 * 16, Compile(Sys(Plate(0))).Memory.ProfileBytes, "kerrAnisotropy 0: scalar");
+        }
+
         [Test(Reference = "compute.memoryLimitBytes refuses the run before it starts, with advice", Tolerance = "exact")]
         public void Limit_BelowTheEstimate_FailsAtCompile_AboveItPasses()
         {

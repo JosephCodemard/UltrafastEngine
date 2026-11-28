@@ -275,14 +275,14 @@ namespace UltrafastEngine.Tests
             Assert.Close(-1.2, m.KerrAnisotropy, 0, 0, "sigma (UNVERIFIED literature value)");
         }
 
-        [Test(Category = "physics", Reference = "cubic anisotropy needs the envelope model: a spatial model throws instead of ignoring it", Tolerance = "exact")]
-        public void CubicKerr_WithATransverseModel_IsRejected()
+        [Test(Category = "physics", Reference = "cubic anisotropy needs both polarisations: a scalar spatial model throws instead of dropping the XPW", Tolerance = "exact")]
+        public void CubicKerr_WithAScalarTransverseModel_IsRejected()
         {
             var mat = FlatMaterial(2e-20); mat.Set("kerrAnisotropy", -1.2);
             var j = O("format", "ultrafast-system", "version", 2, "name", "t");
             j.Set("materials", O("X", mat));
             j.Set("elements", A(O("id", "cell", "type", "bulk", "material", "X", "lengthM", 1e-3, "beam", O("kind", "constant", "radiusM", 100e-6),
-                "transverse", O("model", "radial", "points", 64, "radiusM", 400e-6))));
+                "transverse", O("model", "radial", "points", 64, "radiusM", 400e-6, "polarization", "scalar"))));
             var pulse = O("shape", "gaussian", "centerWavelengthM", 800e-9, "durationFwhmS", 100e-15, "energyJ", 1e-6, "polarization", O("angleDeg", 20.0, "ellipticity", 0.0));
             Assert.Throws<Exception>(() => Go(SystemDescription.FromJson(j), Spec(pulse)));
         }

@@ -152,6 +152,13 @@ input energy) of a Gaussian pulse is (B σ sin(4β) / 4)² / √3, with B = k0 n
 **22.5°**. The SPM index goes as n2 [1 − (σ/2) sin²(2β)]. In the [011] cut (lab x = [100], y = [01−1]) the drive is
 sin β cos β (sin²β / 2 − cos²β), zero at 54.7°. Only the electronic share 1 − fR is anisotropic.
 
+With a [`transverse`](transverse.md#vector-fields-and-the-uppe-coupling) model the same term is evaluated at every point of
+the grid, with the local intensity, and `polarization: "auto"` holds both components even for an x-polarised input (the
+record notes it; `"scalar"` is an error). Because the XPW field goes as I E, its energy follows ∫ I³: over a Gaussian beam
+∫ I³ dA / ∫ I dA = I0² / 3, so the low-conversion XPW fraction of a Gaussian beam and pulse is
+(B0 σ sin(4β) / 4)² / (3√3), with B0 = k0 n2 I0 L on the axis: a third of the 1-D value, which uses the peak intensity
+I0 = P / A_eff for the whole beam. The XPW beam is √3 narrower than the input (exp(−6r²/w²) in intensity).
+
 ### Critical power
 
 The reported ratio of peak power to critical power (`criticalPowerRatio` in the element table, `peakPowerOverCritical`
@@ -232,6 +239,7 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
 | window for a delayed response: a 20 fs revival at 10.1 ps found and held; a callback with `memoryS`; built-in responses keep their memory | four times the window at the same step | 1e-6 (centroid shift, rms broadening); exact | `GridSolverTests.DelayedResponseWithANarrowRevival_TheWindowHoldsTheRevival`, `GridSolverTests.TimeResponseCallback_DeclaredMemory_IsHeldByTheWindow`, `GridSolverTests.ResponseMemory_OfSmoothResponses_IsTheOriginalValue` |
 | pulse- and beam-averaged B-integral | 1/√2, 1/2 (Gaussian), 2/3 (sech²) | 1e-6, 1e-4 | `ValidityTests.BIntegral_PulseAndBeamAveraged_AreTheAnalyticFractionsOfThePeak`, `ValidityTests.BIntegral_PulseAveraged_OfASech2Pulse_IsTwoThirdsOfThePeak_AlsoWhenEstimated` |
 | XPW fraction in the [001] and [011] cuts, SPM index against β | cubic χ(3) tensor (Boyd, *Nonlinear Optics*, sec. 4.2; Minkovski et al., Opt. Lett. 29, 2237 (2004)) | 3 %, 0.3 % | `MaterialsCrystalsTests.CubicKerr_*` |
+| XPW on the transverse grid: plane wave against the 1-D vector envelope; Gaussian beam (B0 σ sin 4β / 4)² / (3√3), a third of 1-D | identity; ∫ I³ dA / ∫ I dA = I0² / 3 | 1e-9 (observed 0); 0.5 %, 0.2 % (observed 1e-4) | `SpatialTests.SpatialXpw_*` |
 | Kerr lens: exact solution for c = 1 and 4 at P/P_c = 0, 0.5, 1, 2; collapse distance z_R / √(P/P_c − 1); the ratio 4/3.77 | Ermakov equation; Marburger (1975) | 1e-6, 1 % | `KerrLensTests` |
 | broadband χ(2): carrier-resolved SHG | low-conversion P = K P² | 0.1 %, 5 % | `LaserTests.Chi2Response_CarrierResolvedShg_MatchesLowConversionFormula` |
 
@@ -254,8 +262,9 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
   entry value; use a [transverse model](transverse.md) there. The beam leaving the element is **not** carried to later
   elements (their beams are the compile-time tracked ones); for a multipass cell use `cellMode`, which includes the same
   thin lens self-consistently.
-* **Cubic anisotropy** is implemented for the 1-D envelope model (vector solver, CPU). A `transverse` model or
-  carrier-resolved propagation with σ ≠ 0 is an error, never silently ignored.
+* **Cubic anisotropy** is implemented for the 1-D envelope model and the spatial (`transverse`) model, both vector and on
+  the CPU (a GPU back-end runs such an element on the CPU and notes why). Carrier-resolved propagation, or
+  `transverse.polarization: "scalar"`, with σ ≠ 0 is an error, never silently ignored.
 * **Carrier-resolved model.** It is scalar (x): a y component is propagated linearly with a warning. It runs on the CPU.
 * **Phase-mismatched χ(2) crystals.** The integrator keeps the mismatch phase Δk·dz below 0.5 rad per step, so the
   generated field of a thick, strongly mismatched crystal (Δk L = 370 rad) follows sin²(Δk L / 2).
