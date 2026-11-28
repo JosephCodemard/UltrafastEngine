@@ -631,3 +631,26 @@ Docs only; no engine code changed. Method: a script (scratch, not kept) checked 
 * Physics review (`physics-reviewer`): no physics errors. Fixed: the Gaussian test now checks the run-time "vector" note, not the
   compile note. Open: P/P_cr uses the bare n2, not the cubic-crystal value (limitations.md); untested combinations (σ with
   `n2Scale`, UPPE, the [011] cut on the radial grid, circular input) share the 1-D-tested `CubicAxesInLab` / `AddCubicTerm` code.
+
+## Stage 47 -- WP fix-3: carrier-resolved SPM on a grid reaching zero frequency (no engine bug)  (2026-11-28, `dev/wp-fix-3`, macOS arm64)
+
+* Found by WP fix-2: the carrier-resolved SPM phase at the peak came out 33 % high (27 % with Raman) for a 2 ps Gaussian at 8 um
+  on 4096 points over 16 ps, and the envelope grid reaching non-positive frequency was blamed. **Decision: neither fix nor refuse;
+  the diagnosis was wrong.** A scan (20 um and 8 um; 512 ... 4096 points) shows the excess only when the half bandwidth exceeds
+  2 omega0 (8 um on 2048 points drops 425 non-positive bins and is exact). The cause is the third harmonic: in a dispersionless
+  medium (n = 1.4) it is phase-matched, it lies in the envelope band, `FieldGridMapping.ToEnvelope` keeps it, and at t = 0 it adds in
+  phase to a(t). Filtered to the fundamental band (offsets within omega0 / 2) the phase is k0 n2 I0 L within 1.5e-4, as in the
+  envelope solver. Nothing for P11 to fix here; the dropped bins hold no light unless the spectrum reaches zero frequency.
+* Second finding: with `selfSteepening: false` the field solver drives every frequency with omega0 / c (`ws` in
+  `FieldProblem.Nonlinear`), so the third harmonic is a third of its physical value (|A3/A1| = (1 - fR) phi / 3 instead of phi).
+  The meaning of the switch is unchanged (other tests use it); recorded in `limitations.md` and noted on the element.
+* Engine: `Executor.PropagateField` adds a note when 3 omega0 lies in the envelope band (and the self-steepening caveat when it is
+  off). Test `FiberTests.CarrierResolved_GridHoldingTheThirdHarmonic_FundamentalSpmEqualsTheEnvelopeAndTheHarmonicIsPhaseMatched`:
+  fundamental SPM = k0 n2 I0 L = envelope (0.1 %); undepleted phase-matched THG |A3/A1| = phi (1 %, observed 3e-4, self-steepening
+  on, phi = 0.01); (1 - fR) phi / 3 and the unfiltered (1 + (1 - fR)/3) phi with it off (1 %, observed 0.2 %). The docstring of
+  `RamanOn_LongPulse_*` is corrected. Recorded for P11: energy leaving the band below its lower edge is booked as
+  `harmonics (out of band)`, and input light at omega <= 0 is dropped by `ToField` without a loss entry.
+* Physics review: no bugs; the THG derivation re-derived. Closed: the note is checked present at 4096 points and absent at 2048,
+  an out-of-band control (2048 points: unfiltered phase = phi, 0.1 %), the phase of A3 (pi/2 ahead of the fundamental, 0.05 rad);
+  the (1 - fR) factor and "dispersionless" added to the `nonlinear.md` text. Kept: "um" in the note (engine messages are ASCII,
+  `docs/style.md`). Open: the note tests the carrier only, so a broad pulse whose 3 omega0 wing enters the band gets no note.

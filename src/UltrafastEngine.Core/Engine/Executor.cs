@@ -816,6 +816,10 @@ namespace UltrafastEngine.Engine
             if (seg.Medium.ExtraResponses.Any(r => r is Chi2Response)) harmonic = Math.Max(harmonic, 4.5);
             var map = new FieldGridMapping(g, harmonic);
             if (map.DroppedBins > 0) rec.Notes.Add(map.DroppedBins + " envelope bins at non-positive absolute frequency were dropped for carrier-resolved propagation");
+            double w0 = g.OmegaCenter, wTop = w0 + g.N / 2 * g.DOmega;
+            if (3 * w0 < wTop)   // WP fix-3: the third harmonic is in band, so the output (and its temporal envelope) holds it
+                rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "the third harmonic ({0:G4} um) lies inside the envelope band and is kept in the output: the temporal envelope then beats with it, so read the fundamental's phase through a spectral band{1}", 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / (3 * w0) * 1e6,
+                    seg.Medium.EnableSelfSteepening ? "" : "; with selfSteepening off the drive of every frequency uses omega0, so the third harmonic is a third of its physical value (turn selfSteepening on for harmonics)"));
             var pos = map.PositiveAxis();
             Combine(seg.Background, pos, out var phX, out var ampX, out _, out _);
             var prob = new FieldProblem(map, seg.Medium, seg.Beam, seg.LengthM, phX, ampX, arrival, tauEl, id) { N0 = seg.Material.IndexAt(g.OmegaCenter) };

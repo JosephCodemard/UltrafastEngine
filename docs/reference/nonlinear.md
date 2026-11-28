@@ -201,6 +201,17 @@ The factor 2/3 makes the cycle-averaged SPM identical to the envelope model; sel
 generation emerge from the field; user models see `t_lab` with optical-cycle resolution and the field `E`. Energy
 generated outside the envelope band is reported (`harmonics (out of band)`).
 
+**Third harmonic inside the envelope band.** When the envelope band reaches 3ω0 (half bandwidth above 2ω0, as for a 2 ps
+pulse at 8 µm on 4096 points over 16 ps), the third harmonic stays in the output spectrum, and the temporal envelope a(t)
+beats with it at 2ω0. A phase read at one instant of a(t) then includes the harmonic: in a phase-matched (dispersionless)
+medium the unfiltered phase at the peak of a Gaussian is (1 + (1 − fR)/3) × k0 n2 I0 L with self-steepening off (the
+delayed Raman share follows the cycle-averaged intensity and makes no harmonic). The fundamental's own SPM
+phase equals the envelope result; read it through a spectral band around ω0. The element notes when the third harmonic
+is in band. With self-steepening on, the harmonic grows as |A3/A1| = (1 − fR) k0 n2 I0 L (undepleted, phase-matched; limited by
+Δk in a dispersive medium); with
+`selfSteepening: false` every frequency is driven with the prefactor ω0/c, so the third harmonic is a third of its
+physical value: keep self-steepening on when harmonics matter.
+
 **Broadband χ(2).** The time response `{"kind": "chi2", "deffPmPerV": 2, "periodM": 30e-6}` adds the second-order
 polarisation P = 2ε0 d_eff E² as Δn = d_eff E / n0 (E the real field in V/m). Second-harmonic, sum-frequency,
 difference-frequency generation and optical rectification of any bandwidth then come out of one field. Phase matching
@@ -241,6 +252,7 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
 | XPW fraction in the [001] and [011] cuts, SPM index against β | cubic χ(3) tensor (Boyd, *Nonlinear Optics*, sec. 4.2; Minkovski et al., Opt. Lett. 29, 2237 (2004)) | 3 %, 0.3 % | `MaterialsCrystalsTests.CubicKerr_*` |
 | XPW on the transverse grid: plane wave against the 1-D vector envelope; Gaussian beam (B0 σ sin 4β / 4)² / (3√3), a third of 1-D | identity; ∫ I³ dA / ∫ I dA = I0² / 3 | 1e-9 (observed 0); 0.5 %, 0.2 % (observed 1e-4) | `SpatialTests.SpatialXpw_*` |
 | Kerr lens: exact solution for c = 1 and 4 at P/P_c = 0, 0.5, 1, 2; collapse distance z_R / √(P/P_c − 1); the ratio 4/3.77 | Ermakov equation; Marburger (1975) | 1e-6, 1 % | `KerrLensTests` |
+| carrier-resolved, 3ω0 in the envelope band: fundamental SPM phase; third harmonic | k0 n2 I0 L and the envelope model; undepleted phase-matched THG \|A3/A1\| = k0 n2 I0 L (1/3 of it, × (1 − fR), with self-steepening off) | 0.1 %, 1 % | `FiberTests.CarrierResolved_GridHoldingTheThirdHarmonic_FundamentalSpmEqualsTheEnvelopeAndTheHarmonicIsPhaseMatched` |
 | broadband χ(2): carrier-resolved SHG | low-conversion P = K P² | 0.1 %, 5 % | `LaserTests.Chi2Response_CarrierResolvedShg_MatchesLowConversionFormula` |
 
 ## Limits
