@@ -51,7 +51,7 @@ return null for the new feature; `GpuTests` (PoCL without a GPU) check device = 
 
 Cleaning: drop non-finite rows → sort → merge wavelengths closer than 1e-3 × median spacing → background (`auto` =
 lower of the two 5 %-edge medians) → threshold → clip negatives. A flat floor b over a band Δλ_rec adds b·Δλ_rec of
-spectral energy and shortens the TL (0.66 % over 160 nm on a 6.5 nm spectrum: 240 fs → 26 fs). Per-λ → per-ω:
+spectral energy and shortens the TL (0.66 % over 160 nm on a 6.5 nm spectrum cuts the TL below 0.6 of its clean value; the numbers are in `docs/reference/measured-data.md` and the `ner-measured-input` example). Per-λ → per-ω:
 S(ω) = S(λ) λ²/(2πc). Optional Richardson-Lucy deconvolution of the recording resolution, Gaussian tails.
 
 ## Comparisons (Measured/Measurements.cs)
@@ -70,7 +70,7 @@ Drude plasma (envelope uses ω0 for Drude). Fibres: Taylor β or D(λ), γ(z), s
 
 `grid.tail`: U = embed(A_main) + tail on a long grid with the same dt and carrier; linear elements are applied to U exactly and split
 by a smooth window (energy conserved); the tail's own nonlinearity and main x tail interference are neglected. Echo / ghost delays
-come out of exp(i 2 n(w) w d cos(theta)/c) -- test against 2 n_g d / c (fused silica 1030 nm: n_g = 1.4635, 61.98 ps for 6.35 mm).
+come out of exp(i 2 n(w) w d cos(theta)/c) -- test against 2 n_g d / c (fused silica 1030 nm, Malitson: n_g = 1.4627, 61.96 ps for 6.35 mm).
 Gas lines: one complex Voigt shape gives n and alpha (Kramers-Kronig); the frame removes the *smooth* group delay only.
 
 ## Diffraction, tracking and spatio-temporal couplings

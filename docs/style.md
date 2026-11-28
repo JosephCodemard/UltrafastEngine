@@ -127,6 +127,28 @@ common ones marked *free*.
   radius is the 1/e² intensity radius, durations are intensity FWHM ([Concepts](concepts.md#the-pulse)).
 * **Dashes:** prefer a colon or a full stop. Where a dash is needed, write ` -- ` (as in the titles of tutorials and examples).
 
+### Numbers with one owner
+
+A number quoted on several pages has one page that owns it. Change it there first, then search for it (`grep -rn`) and fix the
+copies. WP C3 (2026-11-26) checked the values below.
+
+| number | value | owner |
+|---|---|---|
+| MCP tools, prompts, resources | 16, 2, 4; `maxEvaluations` 100 in a `study` call (200 in a study file) | [MCP](reference/mcp.md) |
+| exit codes | 0, 1 (usage), 2 (file or model), 3 (`INVALID`, device self-test) | [Command line](reference/cli.md#exit-codes) |
+| file format versions | system 3 (Python builders write 2, or 3 for a branched system), run spec 2 | [Schemas](reference/schema.md#format-versions-and-migrations) |
+| stepper defaults | `tolerance` 1e-6, `maxPhasePerStepRad` 0.01, `maxAreaChangePerStep` 0.05 | [Run spec](reference/run-spec.md) |
+| grid defaults | `n` 4096, `satelliteLevel` 1e-8, `minSpanFraction` 0.1, `minPointsPerFwhm` 12; `edgeEnergyFraction` warns above 1e-3, aim for 1e-6 | [Run spec](reference/run-spec.md), [Results](reference/results.md) |
+| fidelity bundles | `standard` tolerance 1e-5, `quick` tolerance 1e-4 | [Fidelity](reference/fidelity.md) |
+| mixed precision | refused above 70 dB of dynamic range; energy 1e-6, spectrum L1 1e-4 | [Speed](reference/speed.md#mixed-precision-on-the-gpu) |
+| GPU = CPU in the tests | 1e-9; FFT providers 1e-12 | [GPU](plugins/gpu.md), [Speed](reference/speed.md) |
+| pyNLO agreement | 0.3 % (0.5 % with gain), PPLN DFG 0.1-0.7 % (0.5 % at gain 50), branched 0.5 % | [Testing](testing.md) |
+| n2 of fused silica, fR | 2.6e-20 m²/W, 0.18; Air 8.5e-24 per bar (electronic) | [Materials](reference/materials.md) |
+| critical power | P_cr = 3.77 λ² / (8π n0 n2) | [Nonlinear](reference/nonlinear.md) |
+| pulse-averaged B estimate on a device ensemble | 8 to 15 % off with a delayed Raman response | [Nonlinear](reference/nonlinear.md#b-integral) |
+| timings and memory of a large panel (1920 × 1080, one frequency) | 2.2 s, 260 MB held (Apple M3) | [Speed](reference/speed.md#benchmarks) |
+| test counts | C# 668 passing (fast run), Python 439 passing | `PROJECT_STATUS.md` (dated runs); the README badges follow it |
+
 ## Warnings and errors
 
 A message says **what happened, where (the element id or the key), and the fix** -- in that order, in one or two sentences,
@@ -184,6 +206,53 @@ The template is `docs/examples/_template.md` (in the repository; not a site page
 optionally `animation.gif`), **Layout** (the parameters that matter, in SI with the key names; run time), the commands,
 the script's output as printed (it must match a fresh run: `/example-check`), **What it shows.** (each number against its
 reference), **Limits.** (what is left out; links). Model: [Raman self-frequency shift](examples/Fibres/raman-soliton-shift/README.md).
+
+**Run it** (examples with `"python": true` in `example.json`; all examples once the D2 work packages are done) sits between **Layout**
+and **What it shows.**: two content tabs that run the same simulation and print the same key numbers. Model:
+[SPM in a fused-silica plate](examples/GettingStarted/spm-plate/README.md).
+
+````markdown
+=== "CLI"
+
+    ```bash
+    ultrafast run plate.ufs run.json -o results     # about 1 s
+    ```
+
+    ```
+    energy 3.984E-06 J (T = 99.60 %), FWHM 251.5 fs (TL 183.6 fs), peak 1.491E+07 W, B = 0.667 rad
+    ```
+
+=== "Python"
+
+    <!-- snippet -->
+    ```python
+    import ultrafast as uf
+    from ultrafast import build as b
+
+    system = uf.System.load("plate.ufs")           # the example's own system file
+    spec = b.run_spec(b.pulse(1.03e-6, 250e-15, energy=4e-6), ...)   # run.json with the builders
+    res = uf.run(system, spec)
+    print(f"  energy {res.summary['output']['energyJ']:.4G} J ...")  # the CLI's line, in its format
+    ```
+
+    ```
+    the same line, as printed
+    ```
+````
+
+* **CLI tab:** `ultrafast run <system>.ufs <run>.json -o results` when the example has (or can be given) a system file and a run spec;
+  an example that is a Python analysis runs its script there (`python script.py`). Its output block quotes the lines of the CLI with the
+  key numbers.
+* **Python tab:** a complete program that runs in the example folder. The builders of `ultrafast.build` for everything written in
+  Python (they return the typed dicts of `ultrafast.types`, so an editor completes every argument and key; no raw dicts where a builder
+  exists), `uf.System.load` for the example's own `.ufs`. It prints the same key numbers in the CLI's format (`.4G`; B-integral `.3G`;
+  transmission `.2f} %`) and its output block quotes them.
+* **The snippet marker:** the line `<!-- snippet -->` directly before the ```` ```python ```` fence, at the same indentation (four spaces
+  inside a tab); `<!-- snippet slow -->` for a snippet that takes more than about a minute at quick fidelity. The comment does not show on
+  the site. `python/tests/test_readme_snippets.py` runs every marked block at quick fidelity with `ULTRAFAST_STRICT_OPTIONS=1` (slow ones
+  with `ULTRAFAST_SLOW=1`); `build/example_check.py` runs them at full fidelity and checks the quoted output; `build/example_lint.py`
+  requires the tabs and a snippet when `example.json` has `"python": true`. A ```` ```python ```` block without the marker is not run (a
+  fragment).
 
 ### Tutorial (`docs/tutorials/NN-<name>.md`)
 

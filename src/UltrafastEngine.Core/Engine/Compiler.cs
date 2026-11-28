@@ -237,7 +237,37 @@ namespace UltrafastEngine.Engine
             VirtualInput onB = null;
             if (!c.Out.Graph.IsBranched && ce.VirtualInputs.TryGetValue(b, out onB) && onB.CoherentWith == null)
                 throw new JsonException("in a Sequential system the virtual beam on port " + b + " must give coherentWith: \"input\" (only one pulse continues, so an incoherent sum cannot be held)");
-            ce.Active = new BeamSplitterElement(e.Type, reflect, phaseR, phaseT, e.Json.GetInt("side", 1) == 2 ? -1 : 1, a, b, cPort, dPort, port, c.Out.Graph.IsBranched ? null : onB);
+            var bs = new BeamSplitterElement(e.Type, reflect, phaseR, phaseT, e.Json.GetInt("side", 1) == 2 ? -1 : 1, a, b, cPort, dPort, port, c.Out.Graph.IsBranched ? null : onB);
+            if (type == "beamsplitter" || type == "polarizingsplitter") AddSplitterGlass(c, src, ce, bs);
+            ce.Active = bs;
+        }
+
+        /// <summary>The glass of a plate or cube splitter: <c>material</c> over <c>transmittedThicknessM</c> on the transmitted paths
+        /// (a -> c, b -> d) and <c>reflectedThicknessM</c> on the reflected ones (a -> d, b -> c). Each path gets the terms a plate's
+        /// bulk would (dispersion, and the material's absorption), applied after the split; no glass key: nothing is added.</summary>
+        private static void AddSplitterGlass(Ctx c, SystemElement e, CompiledElement ce, BeamSplitterElement bs)
+        {
+            double lt = Num(c, e, "transmittedThicknessM", 0), lr = Num(c, e, "reflectedThicknessM", 0);
+            if (double.IsNaN(lt) || lt < 0) throw new JsonException("transmittedThicknessM must be a non-negative glass path length (m)");
+            if (double.IsNaN(lr) || lr < 0) throw new JsonException("reflectedThicknessM must be a non-negative glass path length (m)");
+            string name = Str(c, e, "material", null);
+            if (string.IsNullOrEmpty(name))
+            {
+                if (lt > 0 || lr > 0) throw new JsonException("transmittedThicknessM / reflectedThicknessM need a \"material\" (the splitter's glass)");
+                return;
+            }
+            if (lt == 0 && lr == 0) { ce.Notes.Add(e.Type + ": a material without transmittedThicknessM or reflectedThicknessM adds no dispersion; give the glass path length of each port"); return; }
+            var m = GetMaterial(c, name);
+            void Fill(List<LinearTerm> terms, double l)
+            {
+                if (l <= 0) return;
+                terms.Add(new BulkTerm(m, l));
+                if (m.Attenuation != null) terms.Add(new AttenuationTerm(m.Attenuation, l, m.Name));
+            }
+            Fill(bs.TransmittedGlass, lt); Fill(bs.ReflectedGlass, lr);
+            c.Out.Provenance.Record("element:" + e.Id, "glass", string.Format(CultureInfo.InvariantCulture, "material {0} ({1}): {2:G6} m transmitted, {3:G6} m reflected", m.Name, m.Index.Description, lt, lr),
+                e.Json.Has("material") ? ModelSource.SystemData : ModelSource.SystemOverride, "system file");
+            if (m.Used.TryGetValue("index", out var indexQ)) c.Out.Provenance.UseCatalogue("element:" + e.Id, "index", indexQ, m.Name, c.Out.Notes);
         }
 
         /// <summary>Read an element's "inputs": virtual beams by port.</summary>
@@ -1783,10 +1813,13 @@ namespace UltrafastEngine.Engine
             double margin = double.IsNaN(run.Grid.SpectralMargin) ? (anyNl ? Math.Max(3.0, 1.0 + bEst) : 1.3) : run.Grid.SpectralMargin;
             if (anyNl) c.Out.Notes.Add(string.Format(CultureInfo.InvariantCulture, "Estimated total B-integral (peak power after the dispersion before each element, no losses): {0:G3} rad; spectral margin {1:G3}.", bEst, margin));
             // a delayed response (Raman, orientational) keeps the index changed for its memory after the pulse; the window must hold it or it wraps around
-            double memoryS = 0;
+            // (the material Raman kernel, a declared memoryS of a user time response; 1-D and spatial elements; GridPlanner.MediumMemoryS)
+            double memoryS = 0; string memoryOwner = null;
             foreach (var x in enabled)
-                if (x.Nonlinear != null && x.Nonlinear.Medium.Raman != null && x.Nonlinear.Medium.EffectiveRamanFraction > 0)
-                    memoryS = Math.Max(memoryS, GridPlanner.ResponseMemoryS(x.Nonlinear.Medium.Raman));
+            {
+                double m = GridPlanner.MediumMemoryS(x.Nonlinear?.Medium ?? (x.Active as Transverse.SpatialBulkElement)?.Medium);
+                if (m > memoryS) { memoryS = m; memoryOwner = x.Id; }
+            }
             if (memoryS > 5 * tl) c.Out.Notes.Add(string.Format(CultureInfo.InvariantCulture, "A delayed response in the system keeps the index changed for {0:G3} s after the pulse: the window is sized to hold it.", memoryS));
             var plan = GridPlanner.Plan(p0, tau, margin, anyNl ? run.Grid.MinSpanFraction : 0.0, window0, run.Grid.ExplicitResolution ? run.Grid.N : n0, run.Grid.MaxN, run.Grid.Auto || run.Grid.ExtendForSatellites, run.Grid.ExplicitResolution, Results.PulseMetrics.Fwhm(g0.Time, Results.PulseMetrics.TransformLimitedPower(p0)) / run.Grid.MinPointsPerFwhm,
                 (run.Grid.TailEnabled ? 0.0 : SatelliteRoom(c.Out.Elements.Where(x => x.Enabled), run.Grid.SatelliteLevel, c.Out.Notes)) + run.Pulse.SatelliteHalfWindowS() + memoryS,
@@ -1795,6 +1828,8 @@ namespace UltrafastEngine.Engine
             c.Out.GridPlan = plan;
             c.Out.Notes.AddRange(plan.Notes);
             c.Out.Warnings.AddRange(plan.Warnings);
+            var memWarn = GridPlanner.MemoryWarning(memoryS, memoryOwner, plan, run.Grid.MaxN);
+            if (memWarn != null) c.Out.Warnings.Add(memWarn);
             if (!run.Grid.TailEnabled)
             {
                 var wraps = WrapReport(c, plan.WindowS, 5 * tl, p0.TotalEnergyJ(), run.Grid.SatelliteLevel);
