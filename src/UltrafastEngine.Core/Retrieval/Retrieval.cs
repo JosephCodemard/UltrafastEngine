@@ -38,6 +38,49 @@ namespace UltrafastEngine.Retrieval
         public int RowCount => Rows.Length;
         public int ColumnCount => Omega.Length;
 
+        /// <summary>Sets the XFROG reference (gate) from a measured spectrum: wavelength (m), intensity per wavelength and, optionally, the spectral
+        /// phase (rad, in the engine's convention: positive group delay delays the pulse). The envelope is E(t) = sum_k sqrt(I_k) exp(i phi_k - i W_k t)
+        /// about the intensity-weighted centre frequency, on a 4096-point time grid (peak 1). A reference without a phase is transform-limited.</summary>
+        public void SetReferenceFromSpectrum(double[] wavelengthsM, double[] intensity, double[] phaseRad = null)
+        {
+            if (wavelengthsM == null || intensity == null || wavelengthsM.Length < 3 || wavelengthsM.Length != intensity.Length)
+                throw new ArgumentException("XFROG reference spectrum: at least three rows of wavelength and intensity are needed.");
+            double c = PhysicalConstants.SpeedOfLightMPerS;
+            var idx = Enumerable.Range(0, wavelengthsM.Length).Where(i => wavelengthsM[i] > 0 && !double.IsNaN(intensity[i])).OrderBy(i => 2 * Math.PI * c / wavelengthsM[i]).ToArray();
+            var w = idx.Select(i => 2 * Math.PI * c / wavelengthsM[i]).ToArray();
+            var I = idx.Select(i => Math.Max(0, intensity[i]) * wavelengthsM[i] * wavelengthsM[i]).ToArray();     // per unit angular frequency
+            var ph = phaseRad == null ? new double[w.Length] : PhaseUnwrap.Unwrap(idx.Select(i => phaseRad[i]).ToArray());
+            double num = 0, den = 0;
+            for (int i = 1; i < w.Length; i++) { double dw = w[i] - w[i - 1]; num += 0.5 * dw * (w[i] * I[i] + w[i - 1] * I[i - 1]); den += 0.5 * dw * (I[i] + I[i - 1]); }
+            if (!(den > 0)) throw new ArgumentException("XFROG reference spectrum: the intensity is zero everywhere.");
+            double w0 = num / den, span = w[w.Length - 1] - w[0];
+            const int Ms = 1024, Nt = 4096;
+            double dW = span / (Ms - 1), dt = 2 * Math.PI / (8 * span);
+            var amp = new double[Ms]; var phs = new double[Ms]; int j = 0;
+            for (int k = 0; k < Ms; k++)
+            {
+                double x = w[0] + k * dW; while (j < w.Length - 2 && w[j + 1] < x) j++;
+                double u = Math.Min(1, Math.Max(0, (x - w[j]) / (w[j + 1] - w[j])));
+                amp[k] = Math.Sqrt(I[j] * (1 - u) + I[j + 1] * u); phs[k] = ph[j] * (1 - u) + ph[j + 1] * u;
+            }
+            var time = new double[Nt]; var field = new Complex[Nt]; double peak = 0;
+            for (int n = 0; n < Nt; n++)
+            {
+                double t = (n - Nt / 2) * dt; Complex acc = 0;
+                for (int k = 0; k < Ms; k++) { double a = phs[k] - (w[0] + k * dW - w0) * t; acc += amp[k] * new Complex(Math.Cos(a), Math.Sin(a)); }
+                time[n] = t; field[n] = acc; peak = Math.Max(peak, acc.Magnitude);
+            }
+            for (int n = 0; n < Nt; n++) field[n] /= peak;
+            ReferenceTime = time; ReferenceField = field; ReferenceOmega0 = w0;
+        }
+
+        /// <summary>Reads a measured XFROG reference from a CSV (wavelength, intensity, optional phase in rad; a header and # comments are skipped).</summary>
+        public void LoadReferenceCsv(string path, string wavelengthUnit = "nm")
+        {
+            PulseSpec.LoadCsv(path, out var wl, out var inten, out var phase, wavelengthUnit);
+            SetReferenceFromSpectrum(wl, inten, phase);
+        }
+
         /// <summary>Trace from an instrument of a result (frog or dscan), e.g. to retrieve a simulated measurement.</summary>
         public static TraceData FromInstrument(Results.RunResult r, string instrument)
         {

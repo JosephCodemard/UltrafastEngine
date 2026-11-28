@@ -280,20 +280,22 @@ def coherence(system: Any, run_spec: Any, trials: int = 10, at: str = "end", par
 
 def retrieve(method: str, trace: Any, kind: Optional[str] = None, fundamental: Optional[PathLike] = None,
              material: Optional[str] = None, output: Optional[PathLike] = None, energy: float = 1e-9,
-             instrument: Optional[str] = None, **options: Any) -> dict:
+             instrument: Optional[str] = None, reference: Optional[PathLike] = None, **options: Any) -> dict:
     """Pulse retrieval (docs/reference/retrieval.md): ``method`` "pcgpa" | "epie" (FROG) or "dscan"; ``trace`` an NPZ /
     JSON file or a dict of arrays (delay_s or insertion_m, omega_rad_s or wavelength_m, trace). A results folder's
     ``result.npz`` works too: ``instrument`` names the frog / xfrog / dscan instrument when there are several (its kind is read
     from ``summary.json``). ``kind`` is "shg-frog", "pg-frog", "sd-frog", "xfrog" or "dscan"; a dict may carry it as ``"kind"``.
     Without a kind an SHG-FROG is assumed only if the trace is symmetric in the delay, otherwise the call fails. An XFROG dict
     also needs ``reference_time_s``, ``reference_field_re``, ``reference_field_im`` and ``reference_omega_rad_s`` (a one-element
-    list) -- the arrays of an ``xfrog`` instrument. Returns the result with a ready-to-use run-spec ``"pulse"``."""
+    list) -- the arrays of an ``xfrog`` instrument -- or ``reference``, a CSV of the measured gate (wavelength in nm, intensity,
+    spectral phase in rad). Returns the result with a ready-to-use run-spec ``"pulse"``."""
     req: Dict[str, Any] = {"command": "retrieve", "method": method, "trace": _as_source(trace) if isinstance(trace, (str, os.PathLike)) else
                            {k: (np.asarray(v).tolist()) for k, v in trace.items()}, "options": options, "energyJ": energy}
     if kind: req["kind"] = kind
     if fundamental: req["fundamental"] = os.path.abspath(os.fspath(fundamental))
     if material: req["material"] = material
     if instrument: req["instrument"] = instrument
+    if reference: req["reference"] = os.path.abspath(os.fspath(reference))
     if output is not None: req["output"] = os.path.abspath(os.fspath(output))
     return command(req)
 
