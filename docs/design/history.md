@@ -681,3 +681,6 @@ Docs only; no engine code changed. Method: a script (scratch, not kept) checked 
   against Fresnel equations written out in the test. The default plane of incidence is not along x or y, so S1 and S2 are compared as the
   rotation invariant sqrt(S1^2 + S2^2) together with |S3|. Residual below 3e-3 (the pulse bandwidth). Snapshot re-pinned (87 new lines).
 * Decision (owner away): metals are opaque; n2 is 0 / unverified; end values are held outside the table (documented).
+* Review (physics-reviewer) open points: the test compares sign-blind invariants (|S3|, sqrt(S1^2 + S2^2)), so the sign of k (exp(-i omega t))
+  is not pinned by it (the sign follows from ThinFilm.ComplexIndex, whose k = alpha lambda / 4 pi inverts alpha = 4 pi k / lambda); no warning
+  outside the table (Au ends at 6.2 um); no pinned n, k values or interpolation tests. Left for a later pass.

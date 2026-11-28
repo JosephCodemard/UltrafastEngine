@@ -205,7 +205,7 @@ Python: `uf.materials.available()`, `uf.materials.show(name)`, `uf.materials.imp
 `Ag`, `Au` and `Al` are the bulk optical constants n + ik of silver, gold and aluminium, a table of 200 wavelengths each, from the
 Brendel-Bormann fit of A. D. Rakić, A. B. Djurišić, J. M. Elazar and M. L. Majewski, Appl. Opt. 37, 5271 (1998), fetched from the
 refractiveindex.info database (pages `main/Ag/nk/Rakic-BB`, `main/Au/nk/Rakic-BB`, `main/Al/nk/Rakic-BB`; CC0). Values between the rows
-are interpolated linearly in wavelength; outside the table the end values are held. The table is `verified` in the catalogue: it was
+are interpolated linearly in wavelength; outside the table the end values are held (no warning: gold ends at 6.2 µm, where k still grows, so do not use `Au` beyond it). The table is `verified` in the catalogue: it was
 written from the fetched page by script and compared row by row.
 
 Use a metal as the `after` medium of a `mirror`. The engine then takes the complex index N = n + ik (physics convention
