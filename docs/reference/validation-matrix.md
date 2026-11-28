@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **718 tests** in 77 classes. **460** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **27** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **719 tests** in 77 classes. **461** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **27** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -75,7 +75,7 @@ Every C# test of the engine: **718 tests** in 77 classes. **460** of them check 
 | [Large spatial runs: frequency streaming, profile retention, cylindrical lens, full-panel budget](#spatialstreamingtests) | `SpatialStreamingTests` | 7 | 7 |
 | [Spatial (transverse) models](#spatialtests) | `SpatialTests` | 9 | 8 |
 | [FFTs, SIMD kernels and studies](#speedstudytests) | `SpeedStudyTests` | 6 | 2 |
-| [Branched systems: glass in beam splitters and polarising splitters](#splitterglasstests) | `SplitterGlassTests` | 6 | 5 |
+| [Branched systems: glass in beam splitters and polarising splitters](#splitterglasstests) | `SplitterGlassTests` | 7 | 6 |
 | [Study grid union and point cache](#studycachetests) | `StudyCacheTests` | 3 | 0 |
 | [Coherent tile source: N sub-beams with piston, tilt and delay; combined far field, grating lobes, phase and delay errors](#tilesourcetests) | `TileSourceTests` | 11 | 11 |
 | [Fitting plugin: transforms, backward propagation, fits](#transformtests) | `TransformTests` | 25 | 4 |
@@ -1219,6 +1219,7 @@ Branched systems: glass in beam splitters and polarising splitters.
 | test | reference | tolerance |
 |---|---|---|
 | `DelayedTail_CrossesTheGlass_InSequentialAndBranchedSystems` | linearity: delayed light (grid.tail) crosses the splitter's glass as it would a plate after it | 1e-9 |
+| `FedBeamOnAnotherCarrier_InASequentialSystem_EqualsTheBranchedSystem` | superposition: a fed beam on another carrier (1035 nm into a 1030 nm run) gives the same spectrum in a Sequential and a Branched system, with and without glass, on both ports; energy without glass against the Gaussian overlap, phaseRad 0 and pi | 1e-12 (no glass), 1e-11 (glass) |
 | `FedBeamThroughTheGlass_InASequentialSystem_EqualsTheBranchedSystem` | superposition: a fed beam on port b in a Sequential system equals the same splitter in a Branched system | 1e-9 |
 | `SequentialSplitterWithGlass_EqualsTheSplitterAndAPlate_OnEachPort` | linearity: a Sequential splitter with glass equals the splitter followed by a plate, on either continuing port | 1e-12 |
 | `SplitterWithGlass_EqualsTheSplitterAndAPlateInEachArm_InAMachZehnder` | linearity: glass after a lossless 2x2 split equals a plate in each arm (Mach-Zehnder output, interference included) | 1e-12 |

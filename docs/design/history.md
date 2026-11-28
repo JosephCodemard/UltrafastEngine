@@ -588,3 +588,23 @@ Docs only; no engine code changed. Method: a script (scratch, not kept) checked 
   for the two GridSolver tests; memory + satellite room are added (conservative, max would do); a non-finite `memoryS` is ignored silently;
   the memory is not cached per response (a Python callback is evaluated about 42 000 times per plan).
 
+
+## Stage 45 -- WP fix-1: a fed beam on another carrier, Sequential against Branched  (2026-11-28, `dev/wp-fix-1`, macOS arm64)
+
+* Found by WP P1 (Stage 22): a 1035 nm beam fed on port b of a `beamSplitter` in a 1030 nm run gave a different spectrum in a
+  Sequential and the equivalent Branched system, even without glass. Minimal case: the P1 comparison without glass, which differed
+  by exactly 3 relative at the peak. Cause: not the engine. `Packets.Spanning` moves a merge of two carriers to a grid with half the
+  time step (the two full bands do not fit one grid), and the stored spectrum A~ (unnormalised transform) scales with 1 / dt, so
+  |A~|^2 reads 4 times higher per bin for the same light. Compared as |A~ dt|^2 the spectra agree to 7e-16 without glass and 3e-12
+  with it; energies to 1e-16. No engine change.
+* Test: `SplitterGlassTests.FedBeamOnAnotherCarrier_InASequentialSystem_EqualsTheBranchedSystem` (with and without glass, with a
+  delay and a phase; energy of c = t a - r b against the Gaussian overlap exp(-dw^2 tau^2 / (16 ln 2)) with cos 30 deg for the
+  polarisations, to 1e-12, measured 7e-15; with phaseRad = pi the cross term changes sign; port d and Ec + Ed = Ea + Eb). The P1
+  test now uses the same dt-normalised comparison (`SpectrumDiff`). `branches.md` says which outputs are in grid units.
+* Decision (owner away): `Spanning` and the raw spectral arrays are left as they are; changing either is a behaviour change.
+* Physics review: verdict confirmed. Open, not fix-1: (1) a `leakMirror`'s `gddFs2` / `leakGddFs2` is referenced to each packet
+  grid's own centre (`Compiler` phaseR / phaseT with `p.Grid.OmegaCenter`), so a beam fed on `back` on another carrier gets a
+  spurious relative group delay GDD (w_v - w0) (0.9 fs for 100 fs^2 at 5 nm; ~180 fs at 515 / 1030 nm), and after a merge the
+  result depends on the merge's grid; Sequential and Branched share it. (2) `Spanning` compares full bands, not where the light is,
+  so a 5 nm detuning doubles N for everything after the merge. (3) `output_ax_*` are labelled sqrt(W) and `output_spectrum`
+  "per unit omega" but are in grid units.

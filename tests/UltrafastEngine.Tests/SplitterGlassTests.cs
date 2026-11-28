@@ -87,28 +87,70 @@ namespace UltrafastEngine.Tests
                 }
         }
 
+        /// <summary>Largest difference of the two spectra at the same absolute frequency, over the peak. The intensity of a bin is
+        /// |A~|^2 with the unnormalised transform (sum over the time samples), so it is |A~ dt|^2 that is the same on grids of
+        /// different time step: a merge on a grid of half the time step doubles A~.</summary>
+        private static double SpectrumDiff(PulseField a, PulseField b)
+        {
+            double sa = a.Grid.DTime * a.Grid.DTime, sb = b.Grid.DTime * b.Grid.DTime, dw = b.Grid.DOmega;
+            var ia = a.SpectralIntensity(); var ib = b.SpectralIntensity();
+            int shift = (int)Math.Round((b.Grid.OmegaAbsolute[0] - a.Grid.OmegaAbsolute[0]) / dw);
+            Assert.Close(dw, a.Grid.DOmega, 1e-12, 0, "the grids have the same frequency step");
+            Assert.Less(Math.Abs(a.Grid.OmegaAbsolute[shift] - b.Grid.OmegaAbsolute[0]), 1e-6 * dw, "the grids share their frequencies");
+            double max = 0, d = 0;
+            for (int i = 0; i < ib.Length; i++)
+            {
+                max = Math.Max(max, ib[i] * sb);
+                d = Math.Max(d, Math.Abs((i + shift >= 0 && i + shift < ia.Length ? ia[i + shift] * sa : 0) - ib[i] * sb));
+            }
+            return d / max;
+        }
+
         [Test(Reference = "superposition: a fed beam on port b in a Sequential system equals the same splitter in a Branched system", Tolerance = "1e-9")]
         public void FedBeamThroughTheGlass_InASequentialSystem_EqualsTheBranchedSystem()
         {
             // the fed beam on b reaches c through the reflected glass, the main beam through the transmitted glass: they must add in one frame
-            // same carrier as the main beam: with a detuned fed beam the Sequential and Branched systems already differ without glass
-            // (a separate question, listed in docs/design/history.md under WP P1), so the reframing is checked at one carrier
+            // (same carrier as the main beam; a fed beam on another carrier: the next test)
             var inputs = O("b", O("pulse", Gauss(Lam, 30e-15, 0.5e-9), "delayS", 0.0, "coherentWith", "input"));
             var seq = Go(Sys(Splitter("bs", "beamSplitter", null, true, "inputs", inputs)), Run());
             var br = Go(Branched(Splitter("bs", "beamSplitter", O("c", "end", "d", "virtual"), true, "inputs", inputs)), Run());
             // the Branched system merges the two packets in the frame halfway between their delays, the Sequential one keeps the main
             // beam's frame: the stored fields differ by that common frame, so compare the spectrum, whose fringes (~1e4 rad of relative
             // glass phase, 9.7 ps of relative delay) hold the relative phase; a few ulps of those phases set the floor
-            // the Branched merge puts the two carriers on a grid spanning both: compare bin by bin at the same absolute frequency
-            var a = br.Output.SpectralIntensity(); var b = seq.Output.SpectralIntensity();
-            var wa = br.Output.Grid.OmegaAbsolute; var wb = seq.Output.Grid.OmegaAbsolute; double dw = seq.Output.Grid.DOmega;
-            int shift = (int)Math.Round((wb[0] - wa[0]) / dw);
-            Assert.Less(Math.Abs(wa[shift] - wb[0]), 1e-6 * dw, "the grids share their frequencies");
-            double max = b.Max(), d = 0;
-            for (int i = 0; i < b.Length; i++) d = Math.Max(d, Math.Abs(a[i + shift] - b[i]));
-            Assert.Less(d / max, 1e-9, "fed beam and main beam add the same way");
-            var none = Go(Sys(Splitter("bs", "beamSplitter", null, false, "inputs", inputs)), Run()).Output.SpectralIntensity();
-            Assert.Greater(none.Zip(b, (x, y) => Math.Abs(x - y)).Max() / max, 1e-2, "and the glass matters");
+            Assert.Less(SpectrumDiff(br.Output, seq.Output), 1e-9, "fed beam and main beam add the same way");
+            var none = Go(Sys(Splitter("bs", "beamSplitter", null, false, "inputs", inputs)), Run());
+            Assert.Greater(SpectrumDiff(none.Output, seq.Output), 1e-2, "and the glass matters");
+        }
+
+        [Test(Reference = "superposition: a fed beam on another carrier (1035 nm into a 1030 nm run) gives the same spectrum in a Sequential and a Branched system, with and without glass, on both ports; energy without glass against the Gaussian overlap, phaseRad 0 and pi", Tolerance = "1e-12 (no glass), 1e-11 (glass)")]
+        public void FedBeamOnAnotherCarrier_InASequentialSystem_EqualsTheBranchedSystem()
+        {
+            // the Branched merge puts the two carriers on a grid of half the time step spanning both, the Sequential system keeps the
+            // run's grid: the same light, on grids whose bins differ in normalisation (SpectrumDiff). Found by WP P1 as "the spectra
+            // differ": a bin-by-bin comparison of |A~|^2 differed by 4x, the factor of the halved time step, not a field error (WP fix-1)
+            const double lamB = 1035e-9, fwhm = 30e-15, eA = 1e-9, eB = 0.5e-9;
+            foreach (bool glass in new[] { false, true })
+                foreach (var (delay, phase) in new[] { (0.0, 0.0), (0.0, Math.PI), (150e-15, 1.0) })
+                {
+                    var inputs = O("b", O("pulse", Gauss(lamB, fwhm, eB), "delayS", delay, "phaseRad", phase, "coherentWith", "input"));
+                    var seq = Go(Sys(Splitter("bs", "beamSplitter", null, glass, "inputs", inputs)), Run());
+                    var br = Go(Branched(Splitter("bs", "beamSplitter", O("c", "end", "d", "virtual"), glass, "inputs", inputs)), Run());
+                    string m = (glass ? "glass" : "no glass") + ", delay " + delay * 1e15 + " fs, phase " + phase;
+                    // measured: 7e-16 without glass; with glass ~3e-12, a few ulps of ~1e4 rad of glass phase, as in the one-carrier test above
+                    Assert.Less(SpectrumDiff(br.Output, seq.Output), glass ? 1e-11 : 1e-12, m + ": spectrum");
+                    Assert.Close(br.Output.TotalEnergyJ(), seq.Output.TotalEnergyJ(), 1e-12, 0, m + ": energy");
+                    // the other port too, and the lossless 2x2 split keeps the energy of both beams (glass absorbs nothing at 1 um)
+                    PulseField dS = seq.At["bs#d"], dB = br.At["bs#d"];
+                    Assert.Less(SpectrumDiff(dB, dS), glass ? 1e-11 : 1e-12, m + ": port d spectrum");
+                    Assert.Close(eA + eB, seq.Output.TotalEnergyJ() + dS.TotalEnergyJ(), 1e-12, 0, m + ": c + d holds both beams");
+                    if (glass || delay != 0) continue;
+                    // c = t a - r exp(i phi) b, d = r a + t exp(i phi) b, both transform-limited at t = 0, the main beam polarised at 30 deg,
+                    // the fed beam along x: E_c,d = t^2 E_a + r^2 E_b -/+ 2 t r cos(30 deg) cos(phi) sqrt(E_a E_b) exp(-dw^2 tau^2 / (16 ln 2))
+                    double dwc = 2 * Math.PI * C * (1 / Lam - 1 / lamB), ov = Math.Exp(-dwc * dwc * fwhm * fwhm / (16 * Math.Log(2)));
+                    double cross = 2 * Math.Sqrt(0.24) * Math.Cos(Math.PI / 6) * Math.Cos(phase) * Math.Sqrt(eA * eB) * ov;
+                    Assert.Close(0.6 * eA + 0.4 * eB - cross, seq.Output.TotalEnergyJ(), 1e-12, 0, m + ": energy at c against the Gaussian overlap");
+                    Assert.Close(0.4 * eA + 0.6 * eB + cross, dS.TotalEnergyJ(), 1e-12, 0, m + ": energy at d against the Gaussian overlap");
+                }
         }
 
         [Test(Reference = "group delay of fused silica, Malitson, JOSA 55, 1205 (1965): n_g L / c through the transmitted glass", Tolerance = "2e-5")]
