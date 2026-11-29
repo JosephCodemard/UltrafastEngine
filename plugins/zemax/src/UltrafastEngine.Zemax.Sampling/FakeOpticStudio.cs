@@ -12,6 +12,10 @@ namespace UltrafastEngine.Zemax
     ///   "mpc":    an argon-filled Herriott-type cell, 8 mirrors, 500 mm passes, focus mid-pass;
     ///   "lens":   a thick biconvex fused-silica lens (R1 = 50 mm, R2 = -60 mm, 8 mm) in air, object at infinity, for the paraxial
 ///             operands PARX / PARY / PARA / PARB / PARC (the fake traces them surface by surface, independent of the ABCD code);
+///   "prisms": a pair of fused-silica Brewster prisms at minimum deviation for 0.8 um (apex 2 atan(1/n)), tip to tip distance
+///             GratingSeparationMm, the beam through both apices at 0.8 um; exact refraction of every wavelength (Snell's law);
+///   "martinez": a Martinez stretcher: two 1200 l/mm gratings (40 deg) and two facing concave mirrors (R = 2000 mm, 2 f apart),
+///             the gratings GratingSeparationMm in front of their mirror (a = b), exact reflection on the spheres;
 ///   "slab":   a single 5 mm fused-silica plate at 10 deg incidence with an AR-coated front.
     /// </summary>
     public sealed class FakeOpticStudio : IOpticStudio, ISurfaceEditor
@@ -40,6 +44,8 @@ namespace UltrafastEngine.Zemax
                 case "mpc": BuildMpc(); break;
                 case "slab": BuildSlab(); break;
                 case "lens": BuildLens(); break;
+                case "prisms": BuildPrisms(); break;
+                case "martinez": BuildMartinez(); break;
                 default: BuildTreacy(); break;
             }
         }
@@ -108,6 +114,128 @@ namespace UltrafastEngine.Zemax
             _normal = (s, um) => new[] { 0.0, 0, (s % 2 == 0) ? -1.0 : 1.0 };
             _idx = (s, um) => (s >= 2 && s <= P + 1) ? -1.0 : 1.0;
             _gbRadius = s => wm; _gbWaist = s => w0;
+        }
+
+
+        // ---------------------------------------------------------------- prism pair and Martinez stretcher (WP Z4)
+        /// <summary>Carrier of the "prisms" fake: the prisms are at Brewster incidence and minimum deviation for it (um).</summary>
+        public const double PrismCarrierUm = 0.8;
+        /// <summary>The "martinez" fake: groove density (lines/mm), angle of incidence on the first grating (deg), carrier (um) and the focal length (mm)
+        /// of each mirror (radius 2 f); both gratings stand <see cref="GratingSeparationMm"/> from their mirror.</summary>
+        public const double MartinezLinesPerMm = 1200, MartinezAoiDeg = 40, MartinezCarrierUm = 1.03, MartinezFocalLengthMm = 1000;
+
+        private readonly Dictionary<double, (double[][] Pos, double[][] Dir, double[][] Nrm)> _rays = new Dictionary<double, (double[][], double[][], double[][])>();
+
+        private static double[] V(double x, double z) => new[] { x, 0.0, z };
+        private static double Dot2(double[] a, double[] b) => a[0] * b[0] + a[1] * b[1];
+        private static double[] Rot2(double[] v, double a) => new[] { Math.Cos(a) * v[0] - Math.Sin(a) * v[1], Math.Sin(a) * v[0] + Math.Cos(a) * v[1] };
+
+        /// <summary>Vector refraction in the (x, z) plane: normal o of the face (either sign), index ni before and nt after.</summary>
+        private static double[] Refract2(double[] k, double[] o, double ni, double nt)
+        {
+            var nn = Dot2(k, o) < 0 ? o : new[] { -o[0], -o[1] };
+            double r = ni / nt, ci = -Dot2(k, nn), ct = Math.Sqrt(1 - r * r * (1 - ci * ci));
+            return new[] { r * k[0] + (r * ci - ct) * nn[0], r * k[1] + (r * ci - ct) * nn[1] };
+        }
+
+        private void BuildPrisms()
+        {
+            Add(thickness: 1e10);
+            Add(comment: "start");
+            Add(material: "F_SILICA", comment: "P1 face 1", type: "Standard");
+            Add(comment: "P1 face 2");
+            Add(material: "F_SILICA", comment: "P2 face 1");
+            Add(comment: "P2 face 2", thickness: 100);
+            Add(comment: "out plane", thickness: 50);
+            Add(comment: "image");
+            double nB = SilicaIndex(PrismCarrierUm), apex = 2 * Math.Atan(1 / nB), thB = Math.Atan(nB), L = GratingSeparationMm;
+            var z = new[] { 0.0, 1.0 };
+            var o1 = new[] { -Math.Sin(thB), -Math.Cos(thB) };
+            var o2 = Rot2(o1, -(Math.PI - apex));
+            var ex0 = Refract2(Refract2(z, o1, 1, nB), o2, nB, 1);
+            var t2 = new[] { L * ex0[0], L * ex0[1] };
+            double zref = 2 * L + 200;
+            // P1 is entered at its apex (no glass), P2 is the same prism inverted with the faces parallel to those of P1: the
+            // phase path is const + L cos(beta), beta the angle of the ray to the apex line (Fork, Martinez, Gordon, Opt. Lett. 9, 150 (1984)).
+            Func<double, (double[][], double[][], double[][])> trace = um =>
+            {
+                double n = SilicaIndex(um);
+                var k1 = Refract2(z, o1, 1, n); var k2 = Refract2(k1, o2, n, 1);
+                double s = Dot2(t2, o2) / Dot2(k2, o2);
+                var h = new[] { s * k2[0], s * k2[1] };
+                var k3 = Refract2(k2, o2, 1, n);
+                double t = Dot2(new[] { t2[0] - h[0], t2[1] - h[1] }, o1) / Dot2(k3, o1);
+                var x = new[] { h[0] + t * k3[0], h[1] + t * k3[1] };
+                var k4 = Refract2(k3, o1, n, 1);
+                double u = (zref - x[1]) / k4[1];
+                var pos = new[] { V(0, 0), V(0, 0), V(0, 0), V(0, 0), V(h[0], h[1]), V(x[0], x[1]), V(x[0] + u * k4[0], zref), V(x[0] + u * k4[0], zref) };
+                var dir = new[] { V(z[0], z[1]), V(z[0], z[1]), V(k1[0], k1[1]), V(k2[0], k2[1]), V(k3[0], k3[1]), V(k4[0], k4[1]), V(k4[0], k4[1]), V(k4[0], k4[1]) };
+                var nrm = new[] { V(0, 1), V(0, 1), V(o1[0], o1[1]), V(o2[0], o2[1]), V(-o2[0], -o2[1]), V(o1[0], o1[1]), V(k4[0], k4[1]), V(k4[0], k4[1]) };
+                return (pos, dir, nrm);
+            };
+            UseTrace(trace);
+            _idx = (s, um) => s == 2 || s == 4 ? SilicaIndex(um) : 1.0;
+            _gbRadius = s => 2.0; _gbWaist = s => 2.0;
+        }
+
+        private void BuildMartinez()
+        {
+            Add(thickness: 1e10);
+            Add(comment: "start");
+            Add(type: "DiffractionGrating", comment: "G1", material: "MIRROR");
+            Add(comment: "M1", material: "MIRROR", semiDiameter: 100);
+            Add(comment: "M2", material: "MIRROR", semiDiameter: 100);
+            Add(type: "DiffractionGrating", comment: "G2", material: "MIRROR", thickness: 100);
+            Add(comment: "out plane", thickness: 50);
+            Add(comment: "image");
+            double d = 1.0 / MartinezLinesPerMm, gam = MartinezAoiDeg * Math.PI / 180, f = MartinezFocalLengthMm, R = 2 * f, a = GratingSeparationMm, b = GratingSeparationMm;
+            double th0 = Math.Asin(MartinezCarrierUm * 1e-3 / d - Math.Sin(gam));
+            var t1 = new[] { Math.Cos(th0), Math.Sin(th0) }; var n1 = new[] { -Math.Sin(th0), Math.Cos(th0) };
+            // G2 is parallel to the image of G1 in the telescope (the image is mirrored across the axis): the stretcher geometry
+            var n2 = new[] { -Math.Sin(th0), -Math.Cos(th0) }; var t2 = new[] { Math.Cos(th0), -Math.Sin(th0) };
+            var kin = new[] { -Math.Sin(gam) * t1[0] - Math.Cos(gam) * n1[0], -Math.Sin(gam) * t1[1] - Math.Cos(gam) * n1[1] };
+            var kout2 = new[] { Math.Sin(gam - th0), -Math.Cos(gam - th0) };
+            var q = new[] { 0.0, a - 2 * f + b };
+            var pref = new[] { q[0] + 100 * kout2[0], q[1] + 100 * kout2[1] };
+            Func<double[], double[], double[], (double T, double[] P, double[] N, double[] K)> mirror = (r0, k, c) =>
+            {
+                double wx = r0[0] - c[0], wz = r0[1] - c[1], wk = wx * k[0] + wz * k[1], t = -wk + Math.Sqrt(wk * wk - (wx * wx + wz * wz) + R * R);
+                var p = new[] { r0[0] + t * k[0], r0[1] + t * k[1] };
+                var n = new[] { (p[0] - c[0]) / R, (p[1] - c[1]) / R };
+                double kn = Dot2(k, n);
+                return (t, p, n, new[] { k[0] - 2 * kn * n[0], k[1] - 2 * kn * n[1] });
+            };
+            Func<double, (double[][], double[][], double[][])> trace = um =>
+            {
+                double td = Math.Asin(um * 1e-3 / d - Math.Sin(gam)), dl = td - th0;
+                var k = new[] { Math.Sin(dl), Math.Cos(dl) };
+                var m1 = mirror(new[] { 0.0, 0.0 }, k, new[] { 0.0, a - R });
+                var m2 = mirror(m1.P, m1.K, new[] { 0.0, a });
+                double s = Dot2(new[] { q[0] - m2.P[0], q[1] - m2.P[1] }, n2) / Dot2(m2.K, n2);
+                var g2 = new[] { m2.P[0] + s * m2.K[0], m2.P[1] + s * m2.K[1] };
+                double u = Dot2(new[] { pref[0] - g2[0], pref[1] - g2[1] }, kout2);
+                var pout = new[] { g2[0] + u * kout2[0], g2[1] + u * kout2[1] };
+                var pos = new[] { V(0, 0), V(0, 0), V(0, 0), V(m1.P[0], m1.P[1]), V(m2.P[0], m2.P[1]), V(g2[0], g2[1]), V(pout[0], pout[1]), V(pout[0], pout[1]) };
+                var dir = new[] { V(kin[0], kin[1]), V(kin[0], kin[1]), V(k[0], k[1]), V(m1.K[0], m1.K[1]), V(m2.K[0], m2.K[1]), V(kout2[0], kout2[1]), V(kout2[0], kout2[1]), V(kout2[0], kout2[1]) };
+                var nrm = new[] { V(n1[0], n1[1]), V(n1[0], n1[1]), V(n1[0], n1[1]), V(m1.N[0], m1.N[1]), V(-m2.N[0], -m2.N[1]), V(n2[0], n2[1]), V(kout2[0], kout2[1]), V(kout2[0], kout2[1]) };
+                return (pos, dir, nrm);
+            };
+            UseTrace(trace);
+            _idx = (s, um) => s == 2 || s == 4 ? -1.0 : 1.0;
+            _gbRadius = s => 2.0; _gbWaist = s => 2.0;
+        }
+
+        /// <summary>Position, direction and normal functions from a per-wavelength trace (cached).</summary>
+        private void UseTrace(Func<double, (double[][] Pos, double[][] Dir, double[][] Nrm)> trace)
+        {
+            Func<double, (double[][] Pos, double[][] Dir, double[][] Nrm)> get = um =>
+            {
+                if (!_rays.TryGetValue(um, out var r)) { r = trace(um); _rays[um] = r; }
+                return r;
+            };
+            _pos = (s, um) => get(um).Pos[s];
+            _dir = (s, um) => get(um).Dir[s];
+            _normal = (s, um) => get(um).Nrm[s];
         }
 
         /// <summary>Surface radii of curvature (lens units, 0 = plane) for the paraxial operands of the "lens" kind.</summary>

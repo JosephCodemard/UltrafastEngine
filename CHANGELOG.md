@@ -10,6 +10,9 @@ internal development stages and were never released; they are kept as the develo
 **Kerr lens (2026-11-29, WP P8)**
 - **The Kerr-lensed beam is carried to the later elements**: with beam tracking on, the beam leaving a `kerrLens` element (1/q = n w'/w - i n Lambda/w^2 from its exit radius and slope) goes on through every later element's ray matrix; later 1-D nonlinear elements without a `beam` propagate with it, the reported tracked radii, the Gouy phase, cameras and `spaceTime` use it. A Herriott cell with a Kerr plate per pass stays on the `cellMode` matched mode within 2e-4 on every mirror (tested to 2e-3; the compile-time beam misses it by 16 %); zero power is bit-identical to `kerrLens` off. Tests `KerrLensTests.CarriedBeam_*`.
 
+**Zemax (2026-11-29, WP Z4)**
+- **Prism pairs and stretchers as dispersive stages** (`"stages"` in `export.json`): the traced group delay of a stretch of the system is fitted and written as one `dispersion` element with `gddS2`, `todS3`, `fodS4` (interfaces stay; gap elements never merge across the border), with the numbers in the export notes and `source.stages`. Fake prism pair equals the Fork phase-path GDD to 1e-4 and TOD to 1e-3; fake Martinez stretcher equals the Treacy pair of separation a + b - 2f to 1e-5 (GDD) and 1e-4 (TOD). Checklist step 4d.
+
 **Zemax (2026-11-29, WP Z3)**
 - **Paraxial ABCD matrices from OpticStudio operands** (`"paraxial"` in `export.json`): a marginal and a chief ray (`PARX` / `PARY`, `PARA` / `PARB` / `PARC`) give the reduced matrix between any two surfaces and the effective focal length, printed in the export notes and kept in the sample file; the fake-path test matches the closed-form thick-lens matrix to 1e-12. Needs a nonzero field point; checklist step 4c for the real operands.
 
