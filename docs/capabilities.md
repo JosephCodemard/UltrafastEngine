@@ -185,8 +185,48 @@ the same way ([Plugin system](reference/plugins.md)).
 
 **Software**
 
-* The 1.0.0 alpha is the first release on PyPI (`pip install --pre ultrafast-engine`, platform-independent wheel; the NativeAOT library and a NuGet package are built from source or come with the release assets).
+* The 1.0.0 alphas are on PyPI (`pip install --pre ultrafast-engine`, platform-independent wheel; the NativeAOT library and a NuGet package are built from source or come with the release assets).
 * GPU back-ends (`gpu` plugin: CUDA, OpenCL) run 1-D envelope and spatial envelope propagation (with the rotational Raman
   of gases and `expression` / two-photon / extra-Kerr time responses); response callbacks, position-dependent properties, carrier-resolved fields, spatial χ(2) models, amplifiers and ionisation in spatial elements run on the CPU (1-D χ(2) crystals and ionisation in 1-D envelope elements run on the device). Apple GPUs
   (no double precision) run only with `compute.precision: "single"`, and only 1-D envelope and χ(2) elements; otherwise macOS uses the Accelerate FFT on the CPU ([GPU](plugins/gpu.md)).
 * The zemax plugin has never been run against a real OpticStudio ([status](plugins/zemax.md)).
+
+## Known limitations of the alpha
+
+What is open in the alphas (`1.0.0a1` and `1.0.0a2` published, `1.0.0a3` next), each with what to do about it. The
+[roadmap](roadmap.md) says when these are planned to close.
+
+**Not yet verified on the target machines**
+
+* **Windows and OpticStudio.** The alpha is verified on macOS arm64 and on Linux in CI. The CUDA and OpenCL back-ends on real Windows GPUs, the `net48` build under the
+  real .NET Framework 4.8 and the zemax plugin with a real OpticStudio have not been run. Check a GPU run against the CPU
+  (`compute` back-end off) before relying on it.
+* **Zemax.** The plugin's steps Z1 to Z4 are tested only against a fake OpticStudio. The real ZOS-API member
+  names, the layout of the Zernike (ZERN) data, the units of ENPD / EXPD and the sign of the optical path difference (`opdSign`, default -1) are unconfirmed until
+  the hardware checklist (`plugins/zemax/HARDWARE-CHECKLIST.md` in the repository) has run. If the sign check of the checklist (step 4b) fails, set `"opdSign": 1` and report it
+  ([Zemax plugin](plugins/zemax.md)).
+
+**Numbers in the examples**
+
+* **Example numbers moved** after three engine changes. The carrier frame now follows the pulse carrier, so group delays are referenced to it. The Raman kernel
+  is normalised to unit sum on the time grid, so `spatial-kerr` now gives B = 1.55 rad (was 1.4) and a wavefront radius of -70 mm (was -81 mm). Free electrons born
+  from a tunnelling rate now take their drift energy (the `filament` example loses 8.1 % of its energy to ionisation in the frequency-resolved model). The
+  `contrast-chain` curve flattens onto the correlator's own floor of -56.5 dB. Quote these numbers, not those of older write-ups.
+* **Chaotic cases differ between machines.** A case with a large B (the `supercontinuum` example, B = 118 rad) is sensitive to rounding: Linux and macOS differ in the fourth digit. The examples quote fewer digits for such cases; do the same when you compare.
+* **The shock time of 0.56 fs** in the `supercontinuum` example comes from a secondary source (the published value in Dudley, Genty and Coen, Rev. Mod. Phys. 78, 2006; the
+  paper itself was not read). The test checks the engine's own consistency (soliton number, dispersive-wave resonance), not the published spectrum. Leave `shockTimeS` at its default
+  1/omega0 (0.443 fs at 835 nm) if you do not need to match that paper.
+
+**Physics limits**
+
+* **Memory estimate.** The estimate counts the state of a nonlinear spatial element as 10 arrays, a planning figure, not the peak; the real figure can be several times higher and, for some nonlinear spatial elements, up to ten times
+  (the garbage collector releases large arrays late). Size large spatial runs by hand as well ([Memory](reference/memory.md)).
+* **Carrier-resolved Raman.** The delayed (Raman) index follows the cycle-averaged intensity, so the 2 omega0 part of the squared field does not drive it. For an 8 µm
+  carrier in silica that part is about 3 % of the delayed response. The error is smaller for shorter carrier wavelengths; accept the 3 % or use the envelope model when the Raman part must be exact.
+* **`selfSteepening: false` in the carrier-resolved model.** Every frequency is driven with the prefactor omega0/c, so harmonics come out a third of their
+  physical size (the engine notes it on the element when 3 omega0 is in the band). Leave self-steepening on when harmonics matter ([Nonlinear](reference/nonlinear.md)).
+* **Spatial model at zero frequency.** The spatial (transverse) model blocks light at omega <= 0 and does not warn when a spectrum reaches there (about one optical
+  cycle, strong broadening). Check the energy balance of such runs; the envelope model keeps the energy ([Nonlinear](reference/nonlinear.md)).
+* **Carrier-resolved ionisation.** On the default `physics.fieldHarmonic` of 3 the drift energy of tunnelling electrons is booked about twice too large (7 % at
+  12 samples per cycle, 2 % at 24). Raise `fieldHarmonic` or use a finer time step when the drift energy matters ([Ionisation](reference/ionization.md)).
+* **Two-trace multiFrog retrieval.** A reference SHG trace plus one XFROG trace can end in a wrong-direction minimum with the default start. Set `initialPhaseSpreadRad` (default 0.1) wide, run several `seed`s, or add the SHG-FROG of the test pulse ([Retrieval](reference/retrieval.md)).

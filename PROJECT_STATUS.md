@@ -1,5 +1,7 @@
 # Project status -- 1.0.0 alpha
 
+Published: alphas `1.0.0a1` and `1.0.0a2`; `1.0.0a3` is next (the files carry `1.0.0`; the alpha is the tag). Verified on macOS arm64 and Linux CI; real Windows hardware is not yet checked ([known limitations](docs/capabilities.md#known-limitations-of-the-alpha)).
+
 What is verified, where, and what is not checked yet. Capabilities and limits: [docs/capabilities.md](docs/capabilities.md).
 What comes next: [ROADMAP.md](ROADMAP.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 

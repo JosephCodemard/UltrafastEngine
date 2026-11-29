@@ -19,7 +19,7 @@
   <a href="https://github.com/JosephCodemard/UltrafastEngine/issues">Issues</a>
 </p>
 
-> **Alpha release.** UltrafastEngine 1.0 is complete and tested, and this alpha is its first public release, so that use in real labs can show what still needs fixing before 1.0.
+> **Alpha release.** UltrafastEngine 1.0 is complete and tested, and the alphas (`1.0.0a1` and `1.0.0a2` are published, `1.0.0a3` is next) let use in real labs show what still needs fixing before 1.0. Verified on macOS arm64 and Linux, not yet on real Windows hardware.
 > Install it with `pip install --pre ultrafast-engine` (`--pre` is how pip is told that an alpha is wanted).
 
 **UltrafastEngine** propagates an ultrashort pulse through a **complete optical system**: stretchers and compressors, amplifiers, multipass cells, fibres, crystals, plates, gas cells,

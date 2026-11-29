@@ -8,13 +8,13 @@ installed separately, loaded through public interfaces, never required by the co
 
 ## In 1.0.0
 
-**The alpha `1.0.0a1` is published on PyPI** (`pip install --pre ultrafast-engine`; from `1.0.0a2` the plain install brings everything needed to simulate and plot). Everything described in
-[capabilities](docs/capabilities.md) is built and tested; use in real labs will show what still needs fixing before 1.0.0, and alphas (`1.0.0a2`, ...) carry those fixes. Still to do:
+**The alphas `1.0.0a1` and `1.0.0a2` are published on PyPI** (`pip install --pre ultrafast-engine`; the plain install brings everything needed to simulate and plot). **`1.0.0a3` is next.** Everything described in
+[capabilities](docs/capabilities.md) is built and tested on macOS arm64 and Linux; use in real labs will show what still needs fixing before 1.0.0, and the alphas carry those fixes. What is known to be open is in [Known limitations of the alpha](docs/capabilities.md#known-limitations-of-the-alpha). Still to do:
 
-1. **`1.0.0a2`:** the default install with `clr_loader` and Matplotlib, the new package page on PyPI (a package page can only change with a new version), the extras `all` and `paper` documented.
+1. **`1.0.0a3`** (released from `main` by the maintainer) carries, from the changelog: example numbers re-checked after the carrier-frame, Raman-kernel and fibre-area changes; the frequency-dependent fibre mode area and shock time; the birth phase of tunnelling electrons (drift energy); pulses near one optical cycle (energy kept when the spectrum reaches zero frequency); field snapshots along z; the multiFrog two-trace option; and the example pages with a CLI and a Python tab. (`1.0.0a2` brought the default install with `clr_loader` and Matplotlib.)
 2. **macOS NativeAOT wheel:** built on the maintainer's Mac with `./build.sh --python --python-engine native` and attached to the release (there is no macOS runner for this repository). Linux wheels follow when they are built in a manylinux container.
 3. **Release safety:** required reviewers on the `pypi` and `testpypi` environments, so that an upload waits for a maintainer's click.
-4. **Settle:** fix what the alphas show, then tag `v1.0.0`. Install is then `pip install ultrafast-engine` (the import name is `ultrafast`).
+4. **Settle:** fix what the alphas show and run the checks on real Windows (GPU back-ends, .NET Framework 4.8, OpticStudio), then tag `v1.0.0`. Install is then `pip install ultrafast-engine` (the import name is `ultrafast`).
 
 ## Next
 
