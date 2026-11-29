@@ -156,6 +156,7 @@ def positive_frequency_spm(a_t, omega_abs, phi_per_w: float, steps: int = 800, o
     to_t = lambda s: np.fft.fftshift(np.fft.fft(np.fft.ifftshift(s)))      # noqa: E731
     to_s = lambda x: np.fft.fftshift(np.fft.ifft(np.fft.ifftshift(x)))     # noqa: E731
     s = to_s(a_t)
+    s[~keep] = 0                                                           # the real field has no light at omega <= 0
     h = phi_per_w / steps
 
     def rate(sp):

@@ -114,6 +114,8 @@ def fiber_spm(fam: Family):
                           formula=ONE_CYCLE)
                 fam.check(f"SPM rms broadening {tag} (positive-frequency equation)", ratio, rms_width(r["input_omega_rad_s"], sr) / rms_width(r["input_omega_rad_s"], r["input_spectrum"]),
                           rel=1e-3, formula="the reference's rms width; the Gaussian formula sqrt(1 + 4B²/(3√3)) needs the light at omega <= 0 (0.8 % wider)")
+                fam.check(f"(informational) envelope formula against the reference, profile {tag}", float(np.max(np.abs(np.abs(Ar) ** 2 - P)) / P.max()), 0.061, rel=0.05,
+                          formula="the old reference a0 exp(iB a0²) keeps |A|²; the positive-frequency equation moves it by 6 % of the peak (kept on record, WP P11)")
                 fam.check(f"SPM power profile = reference {tag}", float(np.max(np.abs(np.abs(Ao) ** 2 - np.abs(Ar) ** 2)) / P.max()), 0.0, abs=2e-3,
                           formula="|A(t)|² of the positive-frequency equation (it changes by 6 % of the peak: P+ is not a pure phase)")
             else:

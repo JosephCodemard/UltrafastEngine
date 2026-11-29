@@ -33,7 +33,9 @@ namespace UltrafastEngine.Tests
 
         /// <summary>The positive-frequency equation conserves sum |A|^2 with a constant coupling (d/dz sum |A|^2 = 2 Re i gamma sum |A|^4 = 0,
         /// because the state has no light at omega &lt;= 0, so &lt;A, P+ X&gt; = &lt;A, X&gt;) and the photon number sum |A|^2 / omega with
-        /// the coupling omega / omega0 (self-steepening). Before WP P11 the drive below zero frequency was lost (and booked).</summary>
+        /// the coupling omega / omega0 (self-steepening, the default shock time; a user shockTimeS gives 1 + tau (omega - omega0), which
+        /// conserves neither). The delayed Raman share keeps the photon number too. Before WP P11 the drive below zero frequency was lost
+        /// (and booked).</summary>
         [Test(Reference = "conservation laws of dA/dz = i gamma P+[|A|^2 A] f(omega): energy (f = 1), photon number (f = omega / omega0)", Tolerance = "1e-6, 1e-5")]
         public void PositiveFrequencyEquation_OneCyclePulse_KeepsEnergyAndPhotonNumber()
         {
@@ -52,6 +54,9 @@ namespace UltrafastEngine.Tests
             var s = Fibre(1.0, true);
             double Photons(UltrafastEngine.Pulses.PulseField p) { double n = 0; for (int i = 0; i < p.Grid.N; i++) if (p.Grid.OmegaAbsolute[i] > 0) n += Abs2(p.Ax[i]) / p.Grid.OmegaAbsolute[i]; return n; }
             Assert.Close(Photons(s.Input), Photons(s.Output), 1e-5, 0, "photon number kept (self-steepening on)");
+            var sysR = Sys(O("id", "f", "type", "fiber", "lengthM", 1.0, "betas", A(0.0), "gamma", 1e-3, "raman", "silica"));
+            var sr = Go(sysR, Spec(O("shape", "gaussian", "centerWavelengthM", 2e-6, "durationFwhmS", 10e-15, "peakPowerW", 1e3), O("physics", O("selfSteepening", true))));
+            Assert.Close(Photons(sr.Input), Photons(sr.Output), 1e-5, 0, "photon number kept with the delayed Raman response (fR = 0.18)");
 
             // a many-cycle pulse on a grid without bins at omega <= 0 is untouched: no projection, no warning
             var l = Fibre(3.0, false, 100e-15);
@@ -94,13 +99,15 @@ namespace UltrafastEngine.Tests
             }
             Assert.Less(d, 1e-4 * peak, "engine = positive-frequency equation");
             Assert.Greater(dFormula, 0.01 * peak, "the envelope formula is a different answer here (the test can tell them apart)");
+            double dProfile = 0; for (int i = 0; i < n; i++) dProfile = Math.Max(dProfile, Math.Abs(Abs2(aEng[i]) - Abs2(aIn[i])));
+            Assert.Close(0.061, dProfile / (peak * peak), 0.05, 0, "|A|^2 moves by 6 % of the peak (the formula keeps it): the size of the zero-frequency effect quoted in the warning");
         }
 
         /// <summary>The real-field Kerr equation of the carrier-resolved solver with self-steepening (prefactor omega / c), no
         /// dispersion and no Raman: de/dz = -(1/c) d/dt (dn e), dn = (2/3) n2 e^2 / A, i.e. de/dz + kappa e^2 de/dt = 0 with
         /// kappa = 2 n2 / (c A). Its exact solution before wave breaking is the simple wave e(z, t) = e0(t - kappa e^2 z), found here by
         /// characteristics on a grid 32 x finer than the envelope's. The carrier steepens per optical cycle and breaks at
-        /// B = k0 n2 I0 z of about 1/4; B = 0.1 is used. The pulse is 10 fs at 2 um (1.5 cycles), so the third harmonic (3 %) and the
+        /// B = k0 n2 I0 z of about 1/4; B = 0.1 is used. The pulse is 10 fs at 2 um (1.5 cycles), so the third harmonic (|A3/A1| about B at the peak) and the
         /// carrier-envelope phase matter: the envelope solver misses the harmonic and fails this check.</summary>
         [Test(Reference = "exact simple-wave solution e = e0(t - kappa e^2 z) of de/dz + kappa e^2 de/dt = 0 (real-field Kerr, no dispersion)", Tolerance = "2 % of the nonlinear change")]
         public void CarrierResolved_OneCyclePulse_FollowsTheSimpleWaveSolution()
@@ -190,6 +197,15 @@ namespace UltrafastEngine.Tests
             var rec = r.Records[0];
             Assert.True(rec.LossJ.TryGetValue("spectrum at non-positive frequency", out double booked), "the input at omega <= 0 is booked");
             Assert.Close(neg / tot * r.Input.TotalEnergyJ(), booked, 1e-9, 0, "booked = the share of sum |a|^2 at omega <= 0");
+            Assert.True(!rec.LossJ.TryGetValue("numerical", out double num1) || Math.Abs(num1) < 1e-6 * booked, "and not again as numerical");
+            // the envelope solver: a medium without an index at omega <= 0 (a Taylor fibre) blocks that input light and books it; a
+            // constant-index medium keeps it (no drive there); either way the energy closes without a numerical residual
+            var sf = Sys(O("id", "f", "type", "fiber", "lengthM", 1e-6, "betas", A(0.0), "gamma", 1e-12, "raman", "none"));
+            var rf = Go(sf, Spec(Gauss(2e-6, 3e-15, 1e-9), O("physics", O("fieldMode", "envelope"))));
+            Assert.True(rf.Records[0].LossJ.TryGetValue("spectrum at non-positive frequency", out double bookedEnv), "envelope, Taylor fibre: the blocked input at omega <= 0 is booked");
+            Assert.Close(booked, bookedEnv, 1e-6, 0, "the same share of the input as in the field path");
+            foreach (var x in new[] { rf, Go(SystemDescription.FromJson(so), Spec(Gauss(2e-6, 3e-15, 1e-9), O("physics", O("fieldMode", "envelope")))) })
+                Assert.True(!x.Records[0].LossJ.TryGetValue("numerical", out double num2) || Math.Abs(num2) < 1e-6 * x.Input.TotalEnergyJ(), "envelope: no numerical residual");
 
             // (2) chi(2) optical rectification on a band that does not reach zero frequency: below-band light has its own entry
             double lam = 1.03e-6, T = 1e-12, Ae = Math.PI * 50e-6 * 50e-6 / 2;

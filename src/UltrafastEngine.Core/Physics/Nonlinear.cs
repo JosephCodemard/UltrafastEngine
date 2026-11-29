@@ -763,6 +763,7 @@ namespace UltrafastEngine.Physics
             int m = Math.Max(minOversample, (int)Math.Ceiling((highestHarmonic * env.OmegaCenter + w) / w));
             int p = 1; while (p < m) p <<= 1;
             Oversample = p;
+            if ((env.N / 2 - 1 + CarrierBinOf(env)) >= env.N * p / 2) throw new InvalidOperationException("internal: the field grid does not reach the top of the envelope band");
             Field = FrequencyGrid.Create(env.N * p, env.DTime / p, 0.0);
             CarrierBin = (int)Math.Round(env.OmegaCenter / env.DOmega);
             if (Math.Abs(CarrierBin * env.DOmega - env.OmegaCenter) > 1e-6 * env.DOmega)
@@ -771,6 +772,8 @@ namespace UltrafastEngine.Physics
             for (int i = 0; i < env.N; i++) if (FieldIndex(i) <= Field.N / 2) dropped++;
             DroppedBins = dropped;
         }
+
+        private static int CarrierBinOf(FrequencyGrid env) => (int)Math.Round(env.OmegaCenter / env.DOmega);
 
         public int FieldIndex(int envIndex) => Field.N / 2 + CarrierBin + (envIndex - Envelope.N / 2);
 
@@ -789,14 +792,14 @@ namespace UltrafastEngine.Physics
             return e;
         }
 
-        /// <summary>The share of sum |a|^2 that <see cref="ToField"/> leaves out (envelope bins at absolute omega &lt;= 0 or beyond the field grid).</summary>
+        /// <summary>The share of sum |a|^2 that <see cref="ToField"/> leaves out at absolute omega &lt;= 0 (the field grid always reaches above the envelope band).</summary>
         public double DroppedFraction(Complex[] envSpectrum)
         {
             double tot = 0, d = 0; int nf = Field.N;
             for (int i = 0; i < Envelope.N; i++)
             {
                 double e2 = envSpectrum[i].Real * envSpectrum[i].Real + envSpectrum[i].Imaginary * envSpectrum[i].Imaginary;
-                tot += e2; int j = FieldIndex(i); if (j <= nf / 2 || j >= nf) d += e2;
+                tot += e2; if (FieldIndex(i) <= nf / 2) d += e2;
             }
             return tot > 0 ? d / tot : 0;
         }

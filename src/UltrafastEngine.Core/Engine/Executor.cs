@@ -361,14 +361,15 @@ namespace UltrafastEngine.Engine
                 }
                 seg = DropNegligiblePlasma(seg, pulse, rec);
                 var stats = new StepStatistics();
-                double lowFraction = double.NaN;
+                double lowFraction = double.NaN, inputNonPositive = 0;
                 var pulseBefore = pulse;
                 double tauEl = seg.Background.Sum(b => b.GroupDelayAt(grid.FrameOmega));
                 var zs = ZSnapshotSink.For(cr, el, seg.LengthM, res); st.ZSnap = zs;
                 double bookedBefore = rec.LossJ.Values.Sum();
                 pulse = seg.CarrierResolved
                     ? PropagateField(cr, pulse, seg, arrival, tauEl, el.Id, stats, rec, prog, zs)
-                    : PropagateEnvelope(cr, pulse, seg, AxisOf(grid), arrival, tauEl, el.Id, stats, prog, out lowFraction, zs);
+                    : PropagateEnvelope(cr, pulse, seg, AxisOf(grid), arrival, tauEl, el.Id, stats, prog, out lowFraction, out inputNonPositive, zs);
+                if (inputNonPositive > 0) AddLoss(rec, "spectrum at non-positive frequency", inputNonPositive);   // input light at omega <= 0 that the medium blocks (no index there)
                 // the field path books what leaves the band (harmonics, low frequencies, input at omega <= 0) itself: that is not numerical
                 // error (WP P11: it was booked twice, once by name and once again as 'numerical')
                 eBefore -= rec.LossJ.Values.Sum() - bookedBefore;
@@ -394,7 +395,7 @@ namespace UltrafastEngine.Engine
                 // omega <= 0 any more (before, that light was lost and booked as 'spectrum at non-positive frequency'); the model is at its edge
                 if (lowFraction > 1e-7)
                 {
-                    string msg = string.Format(CultureInfo.InvariantCulture, "Element '{0}': nonlinear broadening reached zero frequency; {1:G3} of the output energy lies below half the carrier frequency. The element propagated the positive-frequency (analytic-signal) equation, which keeps that energy, but it leaves out the third harmonic and the coupling to the conjugate field, which change the pulse shape at the percent level for a pulse of 1.5 cycles; compare with physics.fieldMode \"carrier\" (with the medium's dispersion) before relying on the shape.", el.Id, lowFraction);
+                    string msg = string.Format(CultureInfo.InvariantCulture, "Element '{0}': nonlinear broadening reached zero frequency; {1:G3} of the output energy lies below half the carrier frequency. The element propagated the positive-frequency (analytic-signal) equation, which keeps that energy, but it leaves out the third harmonic and the coupling to the conjugate field, and the result depends on how the light near zero frequency is modelled (for 10 fs at 2 um and B = 3 the projection alone moves |A|^2 by 6 % of the peak against the envelope formula); compare with physics.fieldMode \"carrier\" (with the medium's dispersion) before relying on the shape.", el.Id, lowFraction);
                     res.Flag("zeroFrequency", el.Id, lowFraction, 1e-7, msg);
                     rec.Notes.Add("the spectrum reached zero frequency: nonlinear drive projected onto omega > 0 (positive-frequency equation), no energy dropped");
                 }
@@ -821,10 +822,10 @@ namespace UltrafastEngine.Engine
             return tot > 0 && edge > 1e-10 * tot;
         }
 
-        private static PulseField PropagateEnvelope(CompiledRun cr, PulseField p, NonlinearSegment seg, OmegaAxis axis, double arrival, double tauEl, string id, StepStatistics stats, Action<double> prog, out double lowFraction, ZSnapshotSink zs = null)
+        private static PulseField PropagateEnvelope(CompiledRun cr, PulseField p, NonlinearSegment seg, OmegaAxis axis, double arrival, double tauEl, string id, StepStatistics stats, Action<double> prog, out double lowFraction, out double inputNonPositive, ZSnapshotSink zs = null)
         {
             var g = p.Grid; int n = g.N;
-            lowFraction = double.NaN;
+            lowFraction = double.NaN; inputNonPositive = 0;
             Combine(seg.Background, axis, out var phX, out var ampX, out var phY, out var ampY);
             bool scalar = phY == null && p.Ay.All(c => c == Complex.Zero) && !seg.Medium.HasCubicAnisotropy;   // the orthogonal wave (XPW) needs the y component
             var prob = new EnvelopeProblem(g, seg.Medium, seg.Beam, seg.LengthM, phX, ampX, phY, ampY, scalar, arrival, tauEl, id);
@@ -833,11 +834,17 @@ namespace UltrafastEngine.Engine
             if (!scalar) Array.Copy(p.Ay, 0, state, n, n);
             stats.Representation = scalar ? "envelope (x only)" : "envelope (x, y)";
             zs?.Attach(stats, s => { var sx = new Complex[n]; Array.Copy(s, 0, sx, 0, n); Complex[] sy = null; if (!scalar) { sy = new Complex[n]; Array.Copy(s, n, sy, 0, n); } return (sx, sy); });
+            if (prob.NonPositiveBins != null)
+            {
+                double e2 = 0; foreach (int i in prob.NonPositiveBins) if (ampX[i] < 1e-12) e2 += p.Ax[i].Real * p.Ax[i].Real + p.Ax[i].Imaginary * p.Ax[i].Imaginary + p.Ay[i].Real * p.Ay[i].Real + p.Ay[i].Imaginary * p.Ay[i].Imaginary;
+                double tot = 0; for (int i = 0; i < n; i++) tot += p.Ax[i].Real * p.Ax[i].Real + p.Ax[i].Imaginary * p.Ax[i].Imaginary + p.Ay[i].Real * p.Ay[i].Real + p.Ay[i].Imaginary * p.Ay[i].Imaginary;
+                if (tot > 0 && e2 > 1e-12 * tot) inputNonPositive = e2 / tot * p.TotalEnergyJ();
+            }
             var outS = Steppers.Propagate(prob, state, cr.Run.Stepper, stats, prog);
             var ax = new Complex[n]; var ay = new Complex[n];
             Array.Copy(outS, 0, ax, 0, n);
             if (!scalar) Array.Copy(outS, n, ay, 0, n);
-            // fraction of the energy that the linear background alone would have kept but the run did not: it went into bins with amplitude 0 (omega <= 0)
+            // WP P11: the spectrum reached the lowest positive bins (the drive is projected onto omega > 0, nothing is dropped)
             if (ReachedZeroFrequency(g, ampX, ax, ay))
             {
                 // WP P11: the share of the output below half the carrier frequency (the drive never reaches omega <= 0 now)
@@ -860,7 +867,8 @@ namespace UltrafastEngine.Engine
             if (seg.Medium.ExtraResponses.Any(r => r is Chi2Response)) harmonic = Math.Max(harmonic, 4.5);
             var map = new FieldGridMapping(g, harmonic);
             // WP P11: input light at omega <= 0 has no place in the real field; book what ToField leaves out instead of losing it silently
-            double eIn = p.TotalEnergyJ(), dropped = map.DroppedFraction(p.Ax) * EnergyNormalization.ComputeEnergyJFromFreqDomain(p.Ax, new Complex[n], g);
+            double eIn = p.TotalEnergyJ(), dropped = map.DroppedFraction(p.Ax) * EnergyNormalization.ComputeEnergyJFromFreqDomain(p.Ax, new Complex[n], g)
+                + map.DroppedFraction(p.Ay) * EnergyNormalization.ComputeEnergyJFromFreqDomain(p.Ay, new Complex[n], g);   // y is propagated linearly, blocked at omega <= 0 too
             if (map.DroppedBins > 0)
                 rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0} envelope bins at non-positive absolute frequency have no place in the real field; they held {1:G3} of the input energy", map.DroppedBins, eIn > 0 ? dropped / eIn : 0));
             if (dropped > 1e-12 * eIn) AddLoss(rec, "spectrum at non-positive frequency", dropped);

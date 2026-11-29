@@ -278,8 +278,9 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
   reaches ω = 0. The real field has no light at ω ≤ 0, so the envelope solver gives the nonlinear drive no share there
   (the projection P₊): on such a grid the envelope at ω > 0 is the analytic signal of the field, and the element
   propagates the positive-frequency equation dA/dz = i k0 n2 P₊[ … ]. It keeps the energy (with self-steepening, the
-  photon number); nothing is dropped. It still leaves out the third harmonic and the coupling to the conjugate field,
-  which change the pulse shape of a 1.5-cycle pulse at the per-cent level, and the run warns (`zeroFrequency`). The
+  photon number, with the default shock time); nothing is dropped. It still leaves out the third harmonic and the
+  coupling to the conjugate field, so the shape there depends on how the light near zero frequency is modelled, and the
+  run warns (`zeroFrequency`). The
   formula a0 exp(iB a0²) is not the answer there: it puts 0.19 % of the energy at ω ≤ 0, and removing that part alone
   changes |A|² by 6 % of the peak (`OneCycleTests`, the 1.5-cycle rows of the component checks).
 * **Delayed responses longer than the window.** The index change of a delayed response (Raman, orientational) lasts its

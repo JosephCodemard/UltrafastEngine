@@ -72,7 +72,7 @@ namespace UltrafastEngine.Tests
         }
 
         [Test(Reference = "energy conservation of the positive-frequency envelope equation: a pulse broadened to zero frequency keeps its energy, and the run says it is at the model's edge", Tolerance = "1e-6")]
-        public void PulseBroadenedToZeroFrequency_IsReportedAndBooked()
+        public void PulseBroadenedToZeroFrequency_KeepsItsEnergyAndWarns()
         {
             // 1.5 cycles (10 fs at 2 um), B = 3: the SPM spectrum reaches omega = 0. Before WP P11 the drive below zero frequency was
             // dropped and booked as 'spectrum at non-positive frequency'; the drive is now projected onto omega > 0 (OneCycleTests)

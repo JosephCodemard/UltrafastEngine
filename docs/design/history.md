@@ -915,3 +915,27 @@ before-sample density) and `uf_chi2_plasma_add` (Drude index and loss on every f
 
 * `build/example_check.py` after P9 found seven pages whose quoted numbers no longer reproduced: AdaptiveOptics/temporal-shaping (TOD found -4018 -> -4170 fs^3, last sweeps 0.95 0.99 1.00), DigitalTwin/transforms (chi^2 4164 -> 4175; TOD and FOD fit values, FOD sits inside an error bar of 8.9e5 so it is noise), Fibres/soliton-breathing (residual 0.03 -> 0.04 %), GettingStarted/user-element (shaped FWHM 25.1 fs), Nonlinear/filament (retrieval error 9.75e-6), Nonlinear/supercontinuum (FWHM 33.55 -> 33.6 fs, B = 118 rad is chaotic: three digits only), tutorial 04 (small chi^2 shifts; its generated data files were regenerated).
 * All shifts are small (at most a few percent, the fit values within their error bars) and the same size as the carrier-versus-lattice-centre offset P9 removed; none looks like a physics change. The `--against` run on the pre-P9 engine could not be done here (the temporary worktree build failed), so this attribution is by size and by the P9 paragraph, not by a before/after diff.
+
+## Stage XX -- WP P11: pulses near one optical cycle (SPM reaching zero frequency)  (2026-11-29, `dev/wp-P11`, macOS arm64)
+
+* **Finding: the acceptance as written could not be met by any physical model.** The three KNOWN rows of `media.py` (10 fs at 2 µm,
+  B = 3, no dispersion, self-steepening off) compared with a0 exp(iB a0²). That formula puts 0.19 % of its energy at omega <= 0, where a
+  real field has none; removing that part alone moves |A|² by 6 % and the phase by 0.08 rad (tolerances 2e-3, 1e-2). A numpy real-field
+  THG-free model lands 6-8 % off too, and the existing full-field path loses 20 % as `numerical` at B = 3: in a dispersionless medium the
+  carrier shocks near B = 1/4. **Decision Ph6:** the envelope solver projects the nonlinear drive onto omega > 0 (`EnvelopeProblem.NonPositiveBins`,
+  CPU fast and full paths; `EnvelopeDeviceSpec.PositiveMask` in the GPU rate factor). On a grid reaching zero frequency the envelope at
+  omega > 0 is the analytic signal, so the element runs the positive-frequency equation: energy kept (photon number with self-steepening,
+  default shock time; also with Raman), nothing dropped. The `zeroFrequency` flag now reports the share of the output below omega0 / 2 and
+  says what the model leaves out (third harmonic, conjugate coupling). The 1.5-cycle rows are checked against an independent numpy RK4 of
+  that equation (`_analytic.positive_frequency_spm`; engine within 1e-5), with the formula's 6 % kept as an informational row. Components:
+  1695 / 1695 (one informational row added), 0 KNOWN. Citations for the analytic-signal equation (Amiranashvili & Demircan) could not be fetched and are not quoted.
+* **Carrier-resolved path:** checked at 1.5 cycles against the exact simple wave e = e0(t - kappa e² z), kappa = 2 n2 / (c A), of its
+  own Kerr equation (B = 0.1: 5e-4 of the nonlinear change; the envelope model 0.70). Fix-3's findings closed: input at omega <= 0 is booked
+  (`spectrum at non-positive frequency`, x and y; the envelope path books input that its medium blocks), light below the band as
+  `low frequencies (out of band)`, and the third-harmonic note tests 3 x the lowest input frequency. **Bug found:** energy leaving the band
+  was booked twice (by name and again as `numerical`); fixed.
+* Tests `OneCycleTests` (4); `GridSolverTests.PulseBroadenedToZero*` renamed and inverted (energy kept). Physics review: no blocking bug; fixed
+  its accounting findings (envelope input at omega <= 0, Ay in the field path, `DroppedFraction` limited to omega <= 0), the unsupported
+  "per-cent level" wording (now the tested 6 %), the shock-time qualification, the informational row. Left open (`limitations.md`): the spatial
+  model still blocks omega <= 0 without a flag; no test of the general (non-fast) envelope path, XPW or the GPU mask at 1.5 cycles; no
+  comparison with a full-field run in a dispersive medium.
