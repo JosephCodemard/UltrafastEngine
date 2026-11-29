@@ -5,8 +5,7 @@
   "script": "dazzler.py",
   "plugins": [],
   "figures": [
-    "hero.png",
-    "dazzler.png"
+    "hero.png"
   ],
   "wave": 2,
   "python": true
