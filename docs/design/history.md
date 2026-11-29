@@ -746,3 +746,19 @@ Docs only; no engine code changed. Method: a script (scratch, not kept) checked 
   the 70 dB limit for single comes from the mixed / emulation study, not from a single-precision floor measurement; the phase of
   the propagator keeps a coherent 1e-7 relative error (comment in `Kernels.cs`). Final run: C# 717 passed, 0 failed, 9 skipped;
   `GpuTests` 24 passed; mkdocs strict and style lint green; Python type tests green.
+
+
+## Stage XX -- WP G2: FP32-only devices under `auto`  (2026-11-29, `dev/wp-g2`, macOS arm64, Apple M3)
+
+G1 had already made FP32-only OpenCL devices selectable with `precision: "single"` (`SingleOnly`, `UsableNow`) and `auto` already
+takes them for single runs, so G2 is the proof and the words.
+
+* Test `FakeFp32OnlyDevice_IsTakenOnlyForSingleRuns_AlsoUnderAuto`: a `GpuBackend` subclass with a fake FP32-only device (and a variant
+  with an FP64 device beside it) and a probe back-end that asks `WhyNot` from inside a real run, under the explicit back-end and under
+  `AutoBackend`. Double refuses the device and names `compute.precision "single"`; single accepts it; with an FP64 device beside it a
+  double run picks the FP64 one. No hardware is needed. The Apple GPU single case is `SinglePrecision_*` (G1).
+* Docs: `install.md` (new "Graphics cards" section naming integrated GPUs and Apple silicon), `plugins/gpu.md` (the no-silent-downgrade rule).
+* Decision (owner away): with an FP64 and an FP32-only device in one machine a single run takes the first device that can run it, not
+  the fastest; `compute.device` chooses. Ranking by compute units would guess wrong between an iGPU and a throttled-FP64 consumer card.
+* For the owner (RTX 3060 Ti): nothing new for G2 (it has FP64, so it never takes the FP32-only path); the G1 list stands.
+

@@ -560,6 +560,75 @@ namespace UltrafastEngine.Tests
             Assert.True(Notes(sp).Contains("does not have"), "the note says why: " + Notes(sp));
         }
 
+        /// <summary>A GPU back-end with one fake FP32-only device (no hardware needed) and, optionally, a second device with FP64.</summary>
+        private sealed class FakeFp32Backend : GpuBackend
+        {
+            private readonly bool _withFp64;
+            public FakeFp32Backend(bool withFp64) { _withFp64 = withFp64; }
+            public override string Name => "fakefp32";
+            public override int Priority => 5;
+            protected override string Discover(System.Collections.Generic.List<ComputeDeviceInfo> devices, System.Collections.Generic.List<string> notes)
+            {
+                devices.Add(new ComputeDeviceInfo { Backend = Name, Index = 0, Name = "Fake integrated GPU", MemoryBytes = 4L << 30, DoublePrecision = false, Usable = false });
+                if (_withFp64) devices.Add(new ComputeDeviceInfo { Backend = Name, Index = 1, Name = "Fake discrete GPU", MemoryBytes = 8L << 30, DoublePrecision = true, Usable = true });
+                return null;
+            }
+            protected override bool SingleOnly(int index) => index == 0;
+            protected override GpuContext CreateContext(int index) => throw new InvalidOperationException("fake device");
+            public int Pick(bool auto, string precision)
+            {
+                var prev = ComputeBackends.Settings;
+                ComputeBackends.Settings = new ComputeSettings { Precision = precision };
+                try { return SelectDevice(auto); } finally { ComputeBackends.Settings = prev; }
+            }
+        }
+
+        /// <summary>Records what a back-end says about the element a run hands it (the run never reaches a real device).</summary>
+        private sealed class WhyNotProbe : IComputeBackend
+        {
+            private readonly GpuBackend _b; private readonly bool _auto;
+            public string Why = "(not called)";
+            public WhyNotProbe(GpuBackend b, bool auto) { _b = b; _auto = auto; }
+            public string Name => "g2probe";
+            public string Description => "probe";
+            public bool Supports(Physics.IPropagationProblem p) => true;
+            public System.Numerics.Complex[] Propagate(Physics.IPropagationProblem p, System.Numerics.Complex[] a0, Physics.StepperSettings st, Physics.StepStatistics stats, Action<double> progress)
+            {
+                var prev = ComputeBackends.Current;
+                ComputeBackends.Current = _auto ? new AutoBackend() : (IComputeBackend)this;   // IsAuto is read from the current back-end
+                try { Why = _b.WhyNot(p) ?? "(accepted)"; } finally { ComputeBackends.Current = prev; }
+                return Physics.Steppers.PropagateCpu(p, a0, st, stats, progress);
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "G2: an FP32-only device is taken only with compute.precision single (also under auto); a double run says why it does not use it")]
+        public void FakeFp32OnlyDevice_IsTakenOnlyForSingleRuns_AlsoUnderAuto()
+        {
+            var (sys, _) = GpuSelfTest.Problem("scalar", 4096, 0, null);
+            string Probe(GpuBackend b, string precision, bool auto)
+            {
+                var probe = new WhyNotProbe(b, auto);
+                ComputeBackends.Register(probe);
+                var run = O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "energyJ", 2e-6),
+                    "grid", O("auto", false, "n", 4096, "windowS", 2e-12), "compute", O("backend", "g2probe", "gpuMinPoints", 1, "precision", precision));
+                Simulation.Run(sys, Specs.RunSpec.FromJson(run));
+                return probe.Why;
+            }
+            var only = new FakeFp32Backend(false);
+            Assert.True(only.Unavailable == null && !only.Devices[0].Usable && only.SingleCapable(0), "the fake device is listed, FP32 only, and single-capable");
+            foreach (bool auto in new[] { false, true })
+            {
+                var dbl = Probe(only, "double", auto);
+                Assert.True(dbl.Contains("no device with double precision") && dbl.Contains("compute.precision \"single\""), "double (auto " + auto + ") refuses the device and names the way out: " + dbl);
+                Assert.Equal("(accepted)", Probe(only, "single", auto), "single (auto " + auto + ") takes the FP32-only device");
+            }
+            Assert.Equal(-1, only.Pick(true, "double"), "a double run under auto never picks the FP32-only device");
+            Assert.Equal(0, only.Pick(true, "single"), "a single run under auto picks it when it is the only one");
+            var both = new FakeFp32Backend(true);
+            Assert.Equal(1, both.Pick(true, "double"), "with an FP64 device beside it, a double run goes to the FP64 device");
+            Assert.Equal(0, both.Pick(false, "single"), "a single run takes the first device that can run it");
+        }
+
         [Test(Category = "gpu")]
         public void MixedPrecision_IsRefusedForHighDynamicRangeInstruments_AndIgnoredOnTheCpu()
         {
