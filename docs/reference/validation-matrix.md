@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **748 tests** in 80 classes. **486** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **27** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **753 tests** in 80 classes. **491** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **27** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -45,7 +45,7 @@ Every C# test of the engine: **748 tests** in 80 classes. **486** of them check 
 | [Instrument fixes: band edges, IAC peak, cross-correlator resolution and arms](#instrumentfixestests) | `InstrumentFixesTests` | 5 | 5 |
 | [Instruments: autocorrelators, spectrometer, compressor, polarimeter, d-scan](#instrumenttests) | `InstrumentTests` | 4 | 3 |
 | [Photo-ionisation and plasma](#ionizationtests) | `IonizationTests` | 15 | 13 |
-| [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 6 | 6 |
+| [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 11 | 11 |
 | [Lasers: Haus master equation, absorbers, cavities, apertures, carrier-resolved χ(2)](#lasertests) | `LaserTests` | 12 | 7 |
 | [Lens sampling warning](#lenssamplingtests) | `LensSamplingTests` | 1 | 1 |
 | [Component sheet: linear elements and splitters at 515 nm / 1030 nm / 2 um, 1 ps / 10 fs, Sequential = Branched](#linearcomponenttests) | `LinearComponentTests` | 5 | 4 |
@@ -792,6 +792,11 @@ Kerr lens of the 1-D beam.
 
 | test | reference | tolerance |
 |---|---|---|
+| `CarriedBeam_AtLowPower_HasTheTrackersGouyPhase` | P -> 0: the carried beam's accumulated Gouy phase (the path's carrier phase) is the tracker's | 1e-6 rad |
+| `CarriedBeam_AtLowPower_IsTheTrackedBeam` | P -> 0: the carried beam is the tracked beam (exit q from the lensed radius and slope, then each element's ray matrix) | 1e-7 (RK4 against the ABCD law) |
+| `CarriedBeam_GouyPhaseOfTheLensedElement_IsTheAnalyticOne` | round beam at its waist: w^2 = w0^2 [1 + (1 - p)(z/zR)^2], so the Gouy phase of the two axes is -atan(sqrt(1 - p) L / zR) / sqrt(1 - p) (-L / zR at p = 1) | 1e-6 |
+| `CarriedBeam_HerriottCellWithAKerrPlatePerPass_StaysOnTheKerrMatchedMode` | the Kerr-matched eigenmode of the cell (CellModeSolver: self-consistent round trip with thin Kerr slices; Kogelnik-Li at P = 0); it must reproduce itself pass after pass | 2e-3 (spot radius on every mirror, 5 round trips; acceptance 1 %) |
+| `CarriedBeam_KerrLensOff_OrNoPower_IsBitIdentical` | no Kerr lens: the run is the one without kerrLens, bit for bit | exact |
 | `ElementN2_OverridesTheMaterial` | B = k0 n2 I L is linear in n2; the element key n2 overrides the material's (docs/reference/system-file.md) | 1e-3 (the pulse reshapes slightly at B = 0.1) |
 | `Integrate_RoundBeamAtItsWaist_FollowsTheExactSolution` | Ermakov equation w'' = w0^4 (1 - P/P_c) / (zR^2 w^3): w^2 = w0^2 [1 + (1 - P/P_c)(z/zR)^2] | 1e-6 (RK4) |
 | `KerrLens_AtLowPower_ChangesNothing` | P -> 0: the lens vanishes | 1e-5 |

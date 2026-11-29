@@ -811,6 +811,7 @@ New job `coverage` in `.github/workflows/ci.yml`: `dotnet-coverage` (installed a
   16 %, the matched waist moves 7.4 %), `CarriedBeam_AtLowPower_IsTheTrackedBeam` (1e-7), `CarriedBeam_KerrLensOff_OrNoPower_IsBitIdentical`
   (field, radii and B, bit for bit), `CarriedBeam_GouyPhaseOfTheLensedElement_IsTheAnalyticOne` (-atan(sqrt(1 - p) L / zR) / sqrt(1 - p), 1e-6),
   `CarriedBeam_AtLowPower_HasTheTrackersGouyPhase` (1e-6 rad).
+* Checks: solution build (net10.0 + net48) 0 errors; default C# suite 744 passed, 0 failed, 9 skipped (after regenerating the validation matrix); mkdocs strict 0 warnings; style lint green. Python not touched.
 * **Physics review** (`physics-reviewer` subagent on the diff): no sign, unit or factor errors (q construction, curvature sign, Lambda, the
   reduced-coordinate lens against `cellMode`, Gouy sign checked). Fixed: the Gouy phase was untested (two tests added); the Herriott tolerance
   tightened from 1 % to 2e-3 (a 10 % lens error moves the mode by ~1 %). Recorded, not fixed: the Gouy correction through an element takes the
