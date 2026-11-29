@@ -152,7 +152,7 @@ here; Apple's `OpenCL.framework` (Apple GPU, FP32 only) checks the single-precis
 | P6 | Sonnet | S | — | retrieval: multi-trace from the CLI; XFROG with a measured reference file | CLI test per mode | done 2026-11-28 |
 | P5 | Sonnet | M | — | `schemas/study.schema.json` from a `ComponentSpec("study")` (keys now only in `docs/reference/studies.md`), generated and checked like the other schemas; Python `study` / `scan` typed from it | regen test covers it; a wrong key in a study is an error under strict options | done 2026-11-28 |
 | P7 ⚛ | Sonnet | M | — | field snapshots along z inside an element: `outputs.zSnapshots: N`; memory in the memory estimate | the snapshot at z = L equals the element output to 1e-12 | done 2026-11-29 |
-| P8 ⚛ | Opus | M | — | the Kerr-lensed beam carried to later elements (run-time beam override after a `kerrLens` element) | Herriott cell with a Kerr plate per pass against `cellMode` to 1 %; P = 0 bit-identical | open |
+| P8 ⚛ | Opus | M | — | the Kerr-lensed beam carried to later elements (run-time beam override after a `kerrLens` element) | Herriott cell with a Kerr plate per pass against `cellMode` to 1 %; P = 0 bit-identical | done 2026-11-29 |
 | P9 ⚛ | Opus | M | — | carrier frame: the window frame follows the pulse carrier | Schulte result independent of `snapCarrier` to 1e-3; 10 fs soliton exact on the default grid | open |
 | P10 ⚛ | Opus | M | — | frequency-dependent effective area and a user-set shock time (Lægsgaard form; `future-plugins.md` C1) | constant table equals today to 1e-12; published dispersive-wave case | open |
 | P11 ⚛ | Opus | L | P9 | carrier-resolved path for pulses near one optical cycle (SPM reaching zero frequency) | the three KNOWN checks of `media.py` pass | open |
@@ -245,7 +245,7 @@ Suggested first wave (all independent): A2, B1, C1a-f, G0, P1, Q1, AG1, Z1.
 
 | item | class | size | acceptance / notes |
 |---|---|---|---|
-| Kerr-lensed beam carried to later elements (today `kerrLens` acts inside one element; the beam leaving it is not carried on) | core | M | run-time beam override after a `kerrLens` element; Herriott cell with a Kerr plate per pass against `cellMode` (same lens per pass) to 1 %; P = 0 bit-identical. Physics change: `/physics-change` |
+| Kerr-lensed beam carried to later elements (done 2026-11-29, WP P8) | core | M | run-time beam override after a `kerrLens` element; Herriott cell with a Kerr plate per pass against `cellMode` (same lens per pass) to 1 %; P = 0 bit-identical. Physics change: `/physics-change` |
 | Field snapshots along z inside an element (for evolution maps and videos within one fibre or crystal) | core | M | `outputs.zSnapshots: N` stores N fields per element; memory accounted by the memory estimate; snapshot at z = L equals the element output to 1e-12 |
 | Carrier frame: move the window frame to the pulse carrier (a dispersive pulse off the lattice drifts by GDD × offset × L); `snapCarrier` still changes the Schulte cell by 1.4 % in bandwidth | core | M | Schulte result independent of `snapCarrier` to 1e-3; 10 fs soliton exact on the default grid |
 | Pulses near one cycle (SPM reaching zero frequency): a carrier-resolved path | core | L | the three KNOWN `media.py` checks pass |

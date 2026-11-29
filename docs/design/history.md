@@ -787,3 +787,26 @@ takes them for single runs, so G2 is the proof and the words.
 ## Stage 57 -- WP Q2: coverage in CI  (2026-11-29, `dev/wp-Q2`, macOS arm64)
 
 New job `coverage` in `.github/workflows/ci.yml`: `dotnet-coverage` (installed as a dotnet tool, version 18.*, no package reference) around the net10.0 C# suite, `pytest-cov` around the Python tests (pyNLO and LightPipes cross-checks deselected), Cobertura XML uploaded as the artefact `coverage-report`, summary line and table from the new `build/coverage_summary.py` (no threshold; an empty report fails the step). Measured locally: Python 90.2 % lines (506 passed). `dotnet-coverage` 18.12.0 ran the C# suite (730 passed) but wrote an empty report on macOS arm64 ("Profiler was not started"), so the C# number is open until the first Linux CI run; Docker was not running to check on Linux. Choices: non-slow C# suite (instrumentation slows it about 3 times; the job has 120 minutes); line coverage only for Python. Status `done locally; CI run pending`: confirm the job is green and put the C# number into the Coverage table of `docs/testing.md`.
+
+## Stage XX -- WP P8: the Kerr-lensed beam carried to later elements  (2026-11-29, `dev/wp-P8`, macOS arm64)
+
+* **Physics.** A `kerrLens` element integrates the Ermakov equation for its beam with the entry power; thin parabolic lenses keep a Gaussian
+  beam Gaussian and keep M², so the exit radius w, slope w' and Lambda = M² lambda0 / (pi n) define the exit beam, 1/q^ = n w'/w - i n Lambda / w²
+  (reduced q^ = q / n, as `BeamState`). The new `Engine/CarriedBeam.cs` builds it and advances it through every later element with the ray matrix
+  the compile-time tracker used there (`BeamState.Segment(BeamIn.Matrix, BeamOut.Matrix)`); the Gouy phase is the tracker's plus the change of
+  1/2 arg(A + B/q) from the tracked to the carried beam, and inside a lensed element -1/2 sum of the integral of Lambda / w² dz.
+* **Engine.** `PathLedger.CarriedBeam` (null while the beam is the compile-time one, never changed in place), `NonlinearSegment.BeamFromTracking`
+  (set when the element used the tracked beam), `KerrLens.Integrate(..., out KerrLensExit)`, `BeamState.WithMode`, `RunResult.CarriedBeams`
+  (cameras and `spaceTime` read it). Later 1-D nonlinear elements without a `beam` propagate with the carried beam; `trackedBeamRadius*` and
+  `trackedCurvature*` report it.
+* **Decisions (owner away).** (1) No new key: carrying is always on with beam tracking and `kerrLens`; an element with its own `beam` keeps the
+  lens inside itself. (2) Nothing is carried at zero power, so the run is bit-identical to `kerrLens` off. (3) The carried beam ends, with a
+  note, where the element's matrix does not map the tracked entrance beam to its exit beam (fibre mode, resonator eigenmode; checked to 1e-6)
+  and after a collapse. (4) Active elements (crystals, gain, spatial elements) keep their compile-time beam; the carried beam passes them by
+  their matrix, with a note (`limitations.md`). (5) Couplings stay the compile-time ones. (6) Study runs with a `kerrLens` element in the prefix
+  skip the prefix cache (the records do not hold the carried beam).
+* **Tests.** `KerrLensTests.CarriedBeam_HerriottCellWithAKerrPlatePerPass_StaysOnTheKerrMatchedMode` (R = 0.35 m, d = 0.68 m, 3 mm fused
+  silica at the centre, 1 ps at 16 uJ, P = 15 MW = 3.5 P_c of the model; launched on the `cellMode` matched mode at the engine's own
+  `kerrLensPowerW` with 400 slices: every mirror radius within 1 %, observed 2e-4, for five round trips; the compile-time beam misses it by
+  16 %, the matched waist moves 7.4 %), `CarriedBeam_AtLowPower_IsTheTrackedBeam` (1e-7), `CarriedBeam_KerrLensOff_OrNoPower_IsBitIdentical`
+  (field, radii and B, bit for bit).

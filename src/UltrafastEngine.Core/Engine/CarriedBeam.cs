@@ -1,4 +1,4 @@
-// CarriedBeam.cs -- the Kerr-lensed Gaussian beam carried from a kerrLens element to the later elements (docs/reference/beam-tracking.md#kerr-lensed-beam).
+// CarriedBeam.cs -- the Kerr-lensed Gaussian beam carried from a kerrLens element to the later elements (docs/reference/components.md#kerr-lensed-beam-after-a-kerrlens-element).
 //
 // Beam tracking runs at compile time: each element gets the tracked beam at its entrance (BeamIn) and exit (BeamOut), and a 1-D nonlinear
 // element without a beam of its own propagates with BeamIn. A kerrLens element self-focuses its beam at run time, with the power of the
