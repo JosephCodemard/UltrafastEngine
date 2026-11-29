@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **755 tests** in 80 classes. **492** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **28** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **758 tests** in 81 classes. **495** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **28** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -12,6 +12,7 @@ Every C# test of the engine: **755 tests** in 80 classes. **492** of them check 
 | [Gaussian beam tracking: thermal lenses and spatio-temporal couplings](#beamtrackingtests) | `BeamTrackingTests` | 17 | 16 |
 | [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 12 | 8 |
 | [Branched systems: ports, graph compiler, interference, loops](#branchingtests) | `BranchingTests` | 19 | 8 |
+| [Grids: the co-moving frame and the carrier](#carrierframetests) | `CarrierFrameTests` | 3 | 3 |
 | [Material catalogue: values pinned, provenance, user catalogues](#cataloguesnapshottests) | `CatalogueSnapshotTests` | 1 | 1 |
 | [Material catalogue: values pinned, provenance, user catalogues](#cataloguetests) | `CatalogueTests` | 16 | 4 |
 | [Resonators, partial coherence, thermal stress birefringence, amplifier thermal lens](#cavityandcoherencetests) | `CavityAndCoherenceTests` | 9 | 8 |
@@ -226,6 +227,16 @@ Branched systems: ports, graph compiler, interference, loops.
 | `TwoSourcesOnOnePort_AreAnError_NamingThePort` | -- | -- |
 | `UnusedPorts_RaiseAlerts_AndBecomeVirtual_UnlessDeclared` | -- | -- |
 | `Validate_PrintsTheGraph` | -- | -- |
+
+## CarrierFrameTests
+
+Grids: the co-moving frame and the carrier.
+
+| test | reference | tolerance |
+|---|---|---|
+| `FundamentalSoliton_TenFs_OnTheDefaultGrid_StaysCentredAndKeepsItsShape` | fundamental soliton of the NLSE: \|A(z,T)\|^2 = P0 sech^2(T/T0), unchanged and centred in the co-moving frame | centroid 1e-3 fs; shape 1e-4 |
+| `LinearDispersion_OnASnappedLattice_RemovesTheGroupDelayAtThePulseCarrier` | group delay dk/domega = k1 + b2 (omega - w0) of an analytic index: arrival L k1, GDD b2 L, centroid 0 | 1e-9 (arrival), 1e-6 (GDD), 1e-4 fs (centroid) |
+| `SchulteCell_ThreeBounces_IsIndependentOfSnapCarrier` | invariance: the physics does not depend on where the frequency lattice sits relative to the carrier (Schulte et al., Opt. Lett. 41, 4511 (2016) cell) | 1e-3 |
 
 ## CatalogueSnapshotTests
 

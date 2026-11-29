@@ -29,7 +29,7 @@ Version 1.1.0 and after, most useful first. Each item says what is done when it 
 3. **Design plugins** (separate plugins; each emits ordinary `.ufs` objects that the core re-checks): *coating design* (R, T, group delay and GDD over band, angle and polarisation; then design against a goal; then tolerance Monte Carlo) and
    *crystal design* (custom crystals from index data; quasi-phase-matching domain engineering). Both use the fitting plugin's estimators.
 4. **Engine accuracy and elements:**
-   * a carrier frame (a dispersive pulse off the lattice drifts by GDD × offset × L), and a carrier-resolved path for pulses near one optical cycle;
+   * a carrier-resolved path for pulses near one optical cycle (the carrier frame is done: the window moves with the pulse carrier);
    * the Kerr-lensed beam carried to later elements, and field snapshots along z inside an element (evolution maps within one fibre or crystal);
    * glass in beam splitters and polarising splitters; delayed-response window planning for generic time responses and rotational revivals;
    * built-in metal mirrors (Ag, Au, Al) from a published table; frequency-dependent effective area; a schema file for study specs.
