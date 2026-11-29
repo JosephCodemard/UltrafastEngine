@@ -187,6 +187,9 @@ seen by the nonlinear step, the B-integral and the reported peak intensity use t
 * The `n2` is the element's total (Kerr plus the delayed fraction at its adiabatic value); for pulses shorter than a
   delayed response the lens is somewhat weaker.
 * Off by default; with `off` every result is unchanged.
+* With beam tracking on and no `beam` on the element, the beam leaving the element is carried to the later elements
+  ([Components: Kerr-lensed beam](components.md#kerr-lensed-beam-after-a-kerrlens-element)); an element with its own `beam` keeps the
+  effect inside itself.
 
 ## Carrier-resolved field model
 
@@ -252,6 +255,7 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
 | XPW fraction in the [001] and [011] cuts, SPM index against β | cubic χ(3) tensor (Boyd, *Nonlinear Optics*, sec. 4.2; Minkovski et al., Opt. Lett. 29, 2237 (2004)) | 3 %, 0.3 % | `MaterialsCrystalsTests.CubicKerr_*` |
 | XPW on the transverse grid: plane wave against the 1-D vector envelope; Gaussian beam (B0 σ sin 4β / 4)² / (3√3), a third of 1-D | identity; ∫ I³ dA / ∫ I dA = I0² / 3 | 1e-9 (observed 0); 0.5 %, 0.2 % (observed 1e-4) | `SpatialTests.SpatialXpw_*` |
 | Kerr lens: exact solution for c = 1 and 4 at P/P_c = 0, 0.5, 1, 2; collapse distance z_R / √(P/P_c − 1); the ratio 4/3.77 | Ermakov equation; Marburger (1975) | 1e-6, 1 % | `KerrLensTests` |
+| Kerr-lensed beam carried on: a Herriott cell with a Kerr plate per pass stays on the matched mode; tracked beam at low power; bit-identical at zero power | `cellMode` (self-consistent round trip); the ABCD law | 1 % (observed 2e-4), 1e-7, exact | `KerrLensTests.CarriedBeam_*` |
 | carrier-resolved, 3ω0 in the envelope band: fundamental SPM phase; third harmonic | k0 n2 I0 L and the envelope model; undepleted phase-matched THG \|A3/A1\| = k0 n2 I0 L (1/3 of it, × (1 − fR), with self-steepening off) | 0.1 %, 1 % | `FiberTests.CarrierResolved_GridHoldingTheThirdHarmonic_FundamentalSpmEqualsTheEnvelopeAndTheHarmonicIsPhaseMatched` |
 | broadband χ(2): carrier-resolved SHG | low-conversion P = K P² | 0.1 %, 5 % | `LaserTests.Chi2Response_CarrierResolvedShg_MatchesLowConversionFormula` |
 
@@ -271,9 +275,9 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
   whole pulse, not of each time slice (only the `transverse` model resolves that). The lens uses the power at the
   element's entry: if the power changes by more than 20 % inside the element (dispersion, absorption) the run warns; split
   the element. Above P_c the model collapses; the run warns with the collapse distance and holds the radius at 1e-3 of its
-  entry value; use a [transverse model](transverse.md) there. The beam leaving the element is **not** carried to later
-  elements (their beams are the compile-time tracked ones); for a multipass cell use `cellMode`, which includes the same
-  thin lens self-consistently.
+  entry value; use a [transverse model](transverse.md) there. With beam tracking the beam leaving the element is carried to
+  the later elements ([Components](components.md#kerr-lensed-beam-after-a-kerrlens-element)); `cellMode` gives the matched mode
+  of a multipass cell to launch.
 * **Cubic anisotropy** is implemented for the 1-D envelope model and the spatial (`transverse`) model, both vector and on
   the CPU (a GPU back-end runs such an element on the CPU and notes why). Carrier-resolved propagation, or
   `transverse.polarization: "scalar"`, with σ ≠ 0 is an error, never silently ignored.

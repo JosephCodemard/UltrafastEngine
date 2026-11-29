@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **750 tests** in 80 classes. **487** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **28** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **753 tests** in 80 classes. **491** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **27** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -37,7 +37,7 @@ Every C# test of the engine: **750 tests** in 80 classes. **487** of them check 
 | [Gain media, pumping, thermal lens and position-dependent properties](#gaintests) | `GainTests` | 10 | 6 |
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 27 | 22 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 25 | 20 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
 | [Component sheet: instruments and chi(2) crystals at 515 nm / 1030 nm / 2 um](#instrumentcrystalcomponenttests) | `InstrumentCrystalComponentTests` | 4 | 4 |
@@ -45,7 +45,7 @@ Every C# test of the engine: **750 tests** in 80 classes. **487** of them check 
 | [Instrument fixes: band edges, IAC peak, cross-correlator resolution and arms](#instrumentfixestests) | `InstrumentFixesTests` | 5 | 5 |
 | [Instruments: autocorrelators, spectrometer, compressor, polarimeter, d-scan](#instrumenttests) | `InstrumentTests` | 4 | 3 |
 | [Photo-ionisation and plasma](#ionizationtests) | `IonizationTests` | 15 | 13 |
-| [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 6 | 6 |
+| [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 11 | 11 |
 | [Lasers: Haus master equation, absorbers, cavities, apertures, carrier-resolved χ(2)](#lasertests) | `LaserTests` | 12 | 7 |
 | [Lens sampling warning](#lenssamplingtests) | `LensSamplingTests` | 1 | 1 |
 | [Component sheet: linear elements and splitters at 515 nm / 1030 nm / 2 um, 1 ps / 10 fs, Sequential = Branched](#linearcomponenttests) | `LinearComponentTests` | 5 | 4 |
@@ -647,8 +647,6 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `BIntegral_PulseAndBeamAveraged_OnTheDevice_MatchTheCpu` | cross-check: the CPU stepper's power-weighted B (sum P dn / sum P per step, uf_pmean on the device) | 1e-5 (same scheme; the adaptive step sequence may differ by a step or two between device and host reductions, which moves the sums at the 1e-6 level) |
 | `CallbackResponses_StayOnTheCpu_WithTheReason` | -- | -- |
 | `Chi2CoupledWaves_ShgQpmAndOpa_MatchTheCpu` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear, Steppers.AdaptiveErk43Ip with domain walls) | 1e-09 |
-| `Chi2Plasma_IonisationDrudeAndLossInCrystals_MatchTheCpu` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear with PlasmaResponse.History) on the 1-D runs of Chi2IonizationTests; the device evaluates the MPI and Keldysh rates in closed form | 1e-09 |
-| `Chi2Plasma_RunsInDoubleUnderReducedPrecision` | the precision rule: a crystal with a plasma runs in double under compute.precision mixed (its kernels exist in double only) | 1e-09 |
 | `ConcurrentRuns_ShareTheDevice_AndMatchTheCpu` | -- | -- |
 | `DevicesCommand_ListsTheCpuAndTheDevice_AndTheSelfTestPasses` | -- | -- |
 | `Envelope_ScalarAndVector_MatchTheCpu_AdaptiveAndFixed` | cross-check: the CPU solver | 1e-09 |
@@ -794,6 +792,11 @@ Kerr lens of the 1-D beam.
 
 | test | reference | tolerance |
 |---|---|---|
+| `CarriedBeam_AtLowPower_HasTheTrackersGouyPhase` | P -> 0: the carried beam's accumulated Gouy phase (the path's carrier phase) is the tracker's | 1e-6 rad |
+| `CarriedBeam_AtLowPower_IsTheTrackedBeam` | P -> 0: the carried beam is the tracked beam (exit q from the lensed radius and slope, then each element's ray matrix) | 1e-7 (RK4 against the ABCD law) |
+| `CarriedBeam_GouyPhaseOfTheLensedElement_IsTheAnalyticOne` | round beam at its waist: w^2 = w0^2 [1 + (1 - p)(z/zR)^2], so the Gouy phase of the two axes is -atan(sqrt(1 - p) L / zR) / sqrt(1 - p) (-L / zR at p = 1) | 1e-6 |
+| `CarriedBeam_HerriottCellWithAKerrPlatePerPass_StaysOnTheKerrMatchedMode` | the Kerr-matched eigenmode of the cell (CellModeSolver: self-consistent round trip with thin Kerr slices; Kogelnik-Li at P = 0); it must reproduce itself pass after pass | 2e-3 (spot radius on every mirror, 5 round trips; acceptance 1 %) |
+| `CarriedBeam_KerrLensOff_OrNoPower_IsBitIdentical` | no Kerr lens: the run is the one without kerrLens, bit for bit | exact |
 | `ElementN2_OverridesTheMaterial` | B = k0 n2 I L is linear in n2; the element key n2 overrides the material's (docs/reference/system-file.md) | 1e-3 (the pulse reshapes slightly at B = 0.1) |
 | `Integrate_RoundBeamAtItsWaist_FollowsTheExactSolution` | Ermakov equation w'' = w0^4 (1 - P/P_c) / (zR^2 w^3): w^2 = w0^2 [1 + (1 - P/P_c)(z/zR)^2] | 1e-6 (RK4) |
 | `KerrLens_AtLowPower_ChangesNothing` | P -> 0: the lens vanishes | 1e-5 |

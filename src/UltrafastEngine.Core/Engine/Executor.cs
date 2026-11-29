@@ -156,7 +156,10 @@ namespace UltrafastEngine.Engine
             var path = new PathLedger();
             int count = cr.Elements.Count;
             int first = 0;
-            if (resumeBase != null && resumeIndex > 0 && cr.Graph?.IsBranched != true && resumeBase.Output.Grid.N == cr.Grid.N && Math.Abs(resumeBase.Output.Grid.DTime - cr.Grid.DTime) < 1e-12 * cr.Grid.DTime)
+            // the carried Kerr-lensed beam (CarriedBeam.cs) is not kept in the records: a run with a kerrLens element in the prefix runs in full
+            bool lensInPrefix = resumeBase != null && cr.Elements.Take(Math.Min(resumeIndex, count)).Any(x => x.Enabled && x.Nonlinear?.KerrLens != null && x.BeamOut != null);
+            if (lensInPrefix) res.Notes.Add("prefix cache: not used, a kerrLens element before the changed one carries its run-time beam on");
+            if (resumeBase != null && resumeIndex > 0 && !lensInPrefix && cr.Graph?.IsBranched != true && resumeBase.Output.Grid.N == cr.Grid.N && Math.Abs(resumeBase.Output.Grid.DTime - cr.Grid.DTime) < 1e-12 * cr.Grid.DTime)
             {
                 first = Math.Min(resumeIndex, count);
                 foreach (var rr in resumeBase.Records.Where(x => x.Index < first)) { res.Records.Add(rr); res.At[rr.Id] = resumeBase.At[rr.Id]; path.ArrivalS = rr.ArrivalS; path.CumulativeLengthM = rr.CumulativeLengthM; path.CumulativeBIntegralRad = rr.CumulativeBIntegralRad; path.System = rr.System; pulse = resumeBase.At[rr.Id]; }
@@ -259,6 +262,8 @@ namespace UltrafastEngine.Engine
             rec.Notes.AddRange(el.Notes);
             var own = new DispersionPoint();
             double omegaIn = pulse.Grid.OmegaCenter;
+            // the Kerr-lensed beam carried from an earlier kerrLens element (null: the compile-time tracked beam holds); CarriedBeam.cs
+            var carriedIn = path.CarriedBeam; Optics.BeamState carriedOut = null; bool lensedHere = false, endCarried = false;
 
             // outside-data check (sampled terms)
             foreach (var t in el.AllLinear.OfType<SampledGroupDelayTerm>())
@@ -315,6 +320,11 @@ namespace UltrafastEngine.Engine
             else if (el.Nonlinear != null)
             {
                 var seg = splitNarrow ? el.Nonlinear.WithBackground(smoothBackground) : el.Nonlinear;
+                if (carriedIn != null && seg.BeamFromTracking)
+                {
+                    seg = seg.WithBeam(carriedIn.ToModel(seg.TrackedIndex));
+                    rec.Notes.Add("beam: the Kerr-lensed beam carried from '" + path.CarriedBeamFrom + "' (" + carriedIn.Describe() + " at the entrance), not the compile-time tracked beam");
+                }
                 var grid = pulse.Grid;
                 double eBefore = pulse.TotalEnergyJ();
                 if (!seg.Medium.ReplaceKerr && seg.Medium.N2 > 0)
@@ -331,10 +341,20 @@ namespace UltrafastEngine.Engine
                     // self-focusing of the 1-D beam: thin Kerr lenses of the power at the entry (Physics/KerrLens.cs)
                     var pw = PulseMetrics.TemporalPower(pulse);
                     lensPowerBefore = KerrLens.EffectivePowerW(pw, seg.KerrLens);
-                    var lensed = KerrLens.Integrate(gb0, seg.Medium.N2, seg.Material.IndexAt(grid.OmegaCenter), lensPowerBefore, seg.LengthM, KerrLens.LensFactor(seg.KerrLensModel), out double collapseAt);
+                    var lensed = KerrLens.Integrate(gb0, seg.Medium.N2, seg.Material.IndexAt(grid.OmegaCenter), lensPowerBefore, seg.LengthM, KerrLens.LensFactor(seg.KerrLensModel), out double collapseAt, out KerrLensExit lensExit);
                     rec.Values["kerrLensPowerW"] = lensPowerBefore;
                     rec.Values["kerrLensExitRadiusXM"] = lensed.RadiusX(seg.LengthM); rec.Values["kerrLensExitRadiusYM"] = lensed.RadiusY(seg.LengthM);
-                    rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "kerrLens ({0}, {1}): P = {2:G4} W; beam radius {3:G4} -> {4:G4} um (x) at the exit; the beam leaving the element is not carried to later elements", seg.KerrLens, seg.KerrLensModel, lensPowerBefore, seg.Beam.RadiusX(seg.LengthM) * 1e6, lensed.RadiusX(seg.LengthM) * 1e6));
+                    // the lensed beam goes on to the later elements when it is the tracked beam (beam tracking on, no beam of the element's own)
+                    string carry;
+                    if (!seg.BeamFromTracking || el.BeamIn == null || el.BeamOut == null) carry = "the beam leaving the element is not carried to later elements (it is the element's own beam, not the tracked one)";
+                    else if (!double.IsNaN(collapseAt)) { carry = "the collapsed beam is not carried to later elements (they use the compile-time tracked beam)"; endCarried = true; }
+                    else if (!(lensPowerBefore > 0)) carry = "no power, no lens: the later elements keep the beam that entered";
+                    else
+                    {
+                        carriedOut = CarriedBeam.AfterKerrLens(el, carriedIn, lensExit, seg.TrackedIndex); lensedHere = true;
+                        carry = "the beam leaving the element (" + carriedOut.Describe() + ") is carried to the later elements";
+                    }
+                    rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "kerrLens ({0}, {1}): P = {2:G4} W; beam radius {3:G4} -> {4:G4} um (x) at the exit; {5}", seg.KerrLens, seg.KerrLensModel, lensPowerBefore, seg.Beam.RadiusX(seg.LengthM) * 1e6, lensed.RadiusX(seg.LengthM) * 1e6, carry));
                     if (!double.IsNaN(collapseAt))
                         res.Flag("kerrLensCollapse", el.Id, collapseAt, seg.LengthM, string.Format(CultureInfo.InvariantCulture, "Element '{0}': the Kerr lens collapses the beam at z = {1:G4} m (P above the critical power of the model); the 1-D result after that point is not meaningful -- use \"transverse\" on this element.", el.Id, collapseAt));
                     seg = seg.WithBeam(lensed);
@@ -430,12 +450,20 @@ namespace UltrafastEngine.Engine
             rec.EnergyOutJ = pulse.TotalEnergyJ();
             rec.Out = PulseMetrics.Summarize(pulse);
             rec.CarrierWavelengthM = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / pulse.Grid.ReportOmega;
+            if (el.BeamOut != null && carriedIn != null && !lensedHere && !endCarried)
+            {
+                carriedOut = CarriedBeam.Through(el, carriedIn, out string why);
+                if (carriedOut == null) rec.Notes.Add("beam tracking: " + why + " (from '" + path.CarriedBeamFrom + "')");
+                else if (el.Active != null) rec.Notes.Add("beam tracking: the Kerr-lensed beam carried from '" + path.CarriedBeamFrom + "' passes this element by its ray matrix; the element itself works with its compile-time beam");
+            }
+            var beamOut = carriedOut ?? el.BeamOut;
+            if (carriedOut != null) res.CarriedBeams[el.Id] = carriedOut;
             if (el.BeamOut != null)
             {
-                // Gaussian beam tracking: 1/e^2 radii and wavefront curvature at the exit
-                rec.Values["trackedBeamRadiusXM"] = el.BeamOut.RadiusX; rec.Values["trackedBeamRadiusYM"] = el.BeamOut.RadiusY;
-                rec.Values["trackedCurvatureXM"] = el.BeamOut.CurvatureX; rec.Values["trackedCurvatureYM"] = el.BeamOut.CurvatureY;
-                if (double.IsNaN(rec.BeamRadiusXM)) { rec.BeamRadiusXM = el.BeamOut.RadiusX; rec.BeamRadiusYM = el.BeamOut.RadiusY; }
+                // Gaussian beam tracking: 1/e^2 radii and wavefront curvature at the exit (the carried Kerr-lensed beam when there is one)
+                rec.Values["trackedBeamRadiusXM"] = beamOut.RadiusX; rec.Values["trackedBeamRadiusYM"] = beamOut.RadiusY;
+                rec.Values["trackedCurvatureXM"] = beamOut.CurvatureX; rec.Values["trackedCurvatureYM"] = beamOut.CurvatureY;
+                if (double.IsNaN(rec.BeamRadiusXM)) { rec.BeamRadiusXM = beamOut.RadiusX; rec.BeamRadiusYM = beamOut.RadiusY; }
                 Optics.Couplings.Report(el.BeamOut, pulse, rec.Values);
             }
             if (el.Surface != null && !double.IsNaN(el.Surface.BeamRadiusXM))
@@ -479,9 +507,10 @@ namespace UltrafastEngine.Engine
             progress?.Invoke(el.Id, ei, count, 1.0);
             if (el.BeamOut != null)
             {
-                path.Beam = el.BeamOut;
+                path.Beam = beamOut;
                 // diffraction of a carried profile holds the Gouy phase already; a tracked beam has it only here
-                if (pulse.Profile == null && el.BeamIn != null) path.PhaseRad += el.BeamOut.GouyRad - el.BeamIn.GouyRad;
+                if (pulse.Profile == null && el.BeamIn != null) path.PhaseRad += carriedOut != null ? carriedOut.GouyRad - (carriedIn ?? el.BeamIn).GouyRad : el.BeamOut.GouyRad - el.BeamIn.GouyRad;
+                if (carriedOut != null || carriedIn != null) { path.CarriedBeam = carriedOut; if (lensedHere) path.CarriedBeamFrom = el.Id; }
             }
             path.ArrivalS = arrival; path.CumulativeLengthM = cumLen; path.CumulativeBIntegralRad = cumB; path.System = system;
             return pulse;

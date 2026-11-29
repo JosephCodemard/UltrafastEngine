@@ -815,3 +815,35 @@ before-sample density) and `uf_chi2_plasma_add` (Drude index and loss on every f
   work-item per evaluation (it costs n K serial updates per evaluation, as the envelope plasma path).
 * For the owner (RTX 3060 Ti): NVRTC compile of the new kernels (`uf_elliptic`, `uf_dawson`, `uf_ion_rate`, `uf_chi2_plasma_*`) and
   `GpuTests Chi2Plasma` on CUDA and OpenCL (`dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll Chi2Plasma FakeFp32`).
+
+## Stage 59 -- WP P8: the Kerr-lensed beam carried to later elements  (2026-11-29, `dev/wp-P8`, macOS arm64)
+
+* **Physics.** A `kerrLens` element integrates the Ermakov equation for its beam with the entry power; thin parabolic lenses keep a Gaussian
+  beam Gaussian and keep M², so the exit radius w, slope w' and Lambda = M² lambda0 / (pi n) define the exit beam, 1/q^ = n w'/w - i n Lambda / w²
+  (reduced q^ = q / n, as `BeamState`). The new `Engine/CarriedBeam.cs` builds it and advances it through every later element with the ray matrix
+  the compile-time tracker used there (`BeamState.Segment(BeamIn.Matrix, BeamOut.Matrix)`); the Gouy phase is the tracker's plus the change of
+  1/2 arg(A + B/q) from the tracked to the carried beam, and inside a lensed element -1/2 sum of the integral of Lambda / w² dz.
+* **Engine.** `PathLedger.CarriedBeam` (null while the beam is the compile-time one, never changed in place), `NonlinearSegment.BeamFromTracking`
+  (set when the element used the tracked beam), `KerrLens.Integrate(..., out KerrLensExit)`, `BeamState.WithMode`, `RunResult.CarriedBeams`
+  (cameras and `spaceTime` read it). Later 1-D nonlinear elements without a `beam` propagate with the carried beam; `trackedBeamRadius*` and
+  `trackedCurvature*` report it.
+* **Decisions (owner away).** (1) No new key: carrying is always on with beam tracking and `kerrLens`; an element with its own `beam` keeps the
+  lens inside itself. (2) Nothing is carried at zero power, so the run is bit-identical to `kerrLens` off. (3) The carried beam ends, with a
+  note, where the element's matrix does not map the tracked entrance beam to its exit beam (fibre mode, resonator eigenmode; checked to 1e-6)
+  and after a collapse. (4) Active elements (crystals, gain, spatial elements) keep their compile-time beam; the carried beam passes them by
+  their matrix, with a note (`limitations.md`). (5) Couplings stay the compile-time ones. (6) Study runs with a `kerrLens` element in the prefix
+  skip the prefix cache (the records do not hold the carried beam).
+* **Tests.** `KerrLensTests.CarriedBeam_HerriottCellWithAKerrPlatePerPass_StaysOnTheKerrMatchedMode` (R = 0.35 m, d = 0.68 m, 3 mm fused
+  silica at the centre, 1 ps at 16 uJ, P = 15 MW = 3.5 P_c of the model; launched on the `cellMode` matched mode at the engine's own
+  `kerrLensPowerW` with 400 slices: every mirror radius within 1 %, observed 2e-4, for five round trips; the compile-time beam misses it by
+  16 %, the matched waist moves 7.4 %), `CarriedBeam_AtLowPower_IsTheTrackedBeam` (1e-7), `CarriedBeam_KerrLensOff_OrNoPower_IsBitIdentical`
+  (field, radii and B, bit for bit), `CarriedBeam_GouyPhaseOfTheLensedElement_IsTheAnalyticOne` (-atan(sqrt(1 - p) L / zR) / sqrt(1 - p), 1e-6),
+  `CarriedBeam_AtLowPower_HasTheTrackersGouyPhase` (1e-6 rad).
+* Checks: solution build (net10.0 + net48) 0 errors; default C# suite 744 passed, 0 failed, 9 skipped (after regenerating the validation matrix); mkdocs strict 0 warnings; style lint green. Python not touched.
+* **Physics review** (`physics-reviewer` subagent on the diff): no sign, unit or factor errors (q construction, curvature sign, Lambda, the
+  reduced-coordinate lens against `cellMode`, Gouy sign checked). Fixed: the Gouy phase was untested (two tests added); the Herriott tolerance
+  tightened from 1 % to 2e-3 (a 10 % lens error moves the mode by ~1 %). Recorded, not fixed: the Gouy correction through an element takes the
+  branch of 1/2 arg(A + B/q) nearest the tracker's, so an element with several foci (a duct longer than its period) whose carried and tracked
+  Gouy phases differ by more than pi/2 per axis is off by pi; Lambda uses n at the requested carrier and the lens n at the grid centre (equal
+  unless the grid is offset). The Herriott test compares two implementations of the same thin lens c n2 I0; its absolute value rests on the
+  exact Ermakov tests.

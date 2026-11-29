@@ -64,6 +64,31 @@ axis (with a note). The thermal lens of a gain element is included. The lens is 
 only when given the path between passes (`thermalLens.track`, `passGapM`); a regenerative amplifier takes it the same way with an integer `roundTrips`
 ([Gain media](gain.md#thermal-lens)).
 
+### Kerr-lensed beam after a kerrLens element
+
+Tracking runs when the system is compiled, before any pulse exists. A 1-D element with `kerrLens` self-focuses its tracked beam at run
+time, with the power of the pulse that arrives ([Nonlinear: Kerr lens](nonlinear.md#kerr-lens-in-a-1-d-element)). The beam that
+leaves it is a Gaussian beam again (thin parabolic lenses keep a Gaussian beam Gaussian and keep M²), with
+
+1/q̂ = n w′ / w − i n Λ / w²,  Λ = M² λ0 / (π n),
+
+from the exit radius w and its slope w′ of each axis. The engine carries this beam to every later element:
+
+* each element advances it with the ray matrix the tracker used there, q̂_out = (A q̂ + B) / (C q̂ + D);
+* a later 1-D nonlinear element without a `beam` of its own propagates with the carried beam (a note names the element that
+  lensed it), and a later `kerrLens` element lenses the carried beam, so the lens of each pass of a multipass cell acts on the
+  beam the earlier passes made;
+* `trackedBeamRadiusXM` / `YM`, `trackedCurvatureXM` / `YM`, the Gouy phase of the path and the cameras and `spaceTime` instruments use the
+  carried beam.
+
+Limits: the spatio-temporal couplings stay the compile-time ones. Active elements (crystals, gain media, spatial elements) keep their
+compile-time beam; the carried beam passes them by their ray matrix, with a note. An element that replaces the tracked beam (a fibre's
+mode, a resonator's eigenmode) ends the carried beam, and so does a Kerr lens that collapses the beam (warning `kerrLensCollapse`). The
+beam of an element with a `beam` of its own is not carried. A study run with a `kerrLens` element before the changed one does not use the
+prefix cache. At zero power nothing is carried and the run is the one without `kerrLens`, bit for bit.
+Tests: `KerrLensTests.CarriedBeam_*` (a Herriott cell with a Kerr plate per pass stays on the `cellMode` matched mode within 2e-4 on
+every mirror for five round trips; the compile-time beam misses it by up to 16 %).
+
 ## Spatio-temporal couplings
 
 With the beam tracked, the engine also follows how its colours separate: per axis, the **spatial dispersion**

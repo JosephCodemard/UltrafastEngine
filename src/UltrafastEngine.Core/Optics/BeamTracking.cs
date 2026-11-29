@@ -110,6 +110,13 @@ namespace UltrafastEngine.Optics
             _mediumOf = _mediumOf, GouyRad = GouyRad, PathM = PathM, MatrixX = MatrixX, MatrixY = MatrixY, Ex = Ex, Ey = Ey, Fx = Fx, Fy = Fy, _xr = (double[])_xr.Clone(), _ar = (double[])_ar.Clone(), _yr = (double[])_yr.Clone(), _br = (double[])_br.Clone(), _phase = (double[])_phase.Clone()
         };
 
+        /// <summary>A copy with other beam parameters (reduced q̂ per axis) and another accumulated Gouy phase; the couplings, ray bundle,
+        /// matrices and medium are this beam's. Used for the run-time beam after a Kerr-lensed element (Engine/CarriedBeam.cs).</summary>
+        public BeamState WithMode(Complex qx, Complex qy, double gouyRad)
+        {
+            var b = Clone(); b.Qx = qx; b.Qy = qy; b.GouyRad = gouyRad; return b;
+        }
+
         /// <summary>Beam from an inputBeam / beam spec of kind "gaussian": w0M (or w0xM/w0yM), zWaistM (waist position
         /// measured from the system input, positive = waist downstream), n, m2, wavelengthM (default: the carrier).</summary>
         public static BeamState FromGaussianSpec(JsonObject j, double defaultLambda0)

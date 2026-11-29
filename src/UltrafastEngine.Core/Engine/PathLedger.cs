@@ -9,6 +9,7 @@
 //     double PhaseRad, FrameDelayS                                  carrier phase and group delay taken out of the field
 //     string SourceId; bool PhaseKnown                              where the light came from; false if an element lost the phase
 //     BeamState Beam; double TiltX/YRad, OffsetX/YM                 the tracked beam here, and its misalignment, for mode overlap
+//     BeamState CarriedBeam; string CarriedBeamFrom                 the Kerr-lensed run-time beam, when a kerrLens element changed it (CarriedBeam.cs)
 //     TailLedger Tail                                               delayed light on this path (Branched systems with grid.tail)
 //     PathLedger Clone()
 //     void Add(DispersionPoint own)                                 add one element's phase and delay
@@ -38,6 +39,10 @@ namespace UltrafastEngine.Engine
 
         /// <summary>The tracked beam at the end of this path; null if the run has none.</summary>
         public Optics.BeamState Beam;
+        /// <summary>The run-time beam after a kerrLens element (Engine/CarriedBeam.cs); null while the beam is the compile-time tracked one.
+        /// Never changed in place (a branch shares it with its parent). <see cref="CarriedBeamFrom"/> is the id of the element that lensed it.</summary>
+        public Optics.BeamState CarriedBeam;
+        public string CarriedBeamFrom;
         /// <summary>Misalignment accumulated by this path against the nominal axis: angles (rad) and offsets (m).</summary>
         public double TiltXRad, TiltYRad, OffsetXM, OffsetYM;
         public TailLedger Tail;
