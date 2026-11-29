@@ -20,7 +20,9 @@ scheduled work is in [roadmap-internal.md](roadmap-internal.md).
 **C1 frequency-dependent A_eff (M).** Table or expression for `effectiveAreaM2` / `modeFieldDiameterM`; Lægsgaard
 pseudo-field (Opt. Express 15, 16110 (2007)): nonlinear factor (1 + Ω/ω0)·[A_eff(ω0)/A_eff(ω)]^{1/4}. Tests: constant
 table equals today's run (1e-12); photon number conserved without Raman (1e-6); a linear A_eff slope shifts τ_shock as
-in Agrawal §2.3 and the Gaussian shock distance (Anderson & Lisak, PRA 27, 1393 (1983)), 5 %.
+in Agrawal §2.3 and the Gaussian shock distance (Anderson & Lisak, PRA 27, 1393 (1983)), 5 %. **Done in 1.0.0 (WP P10, 2026-11-29)** as `fiber.effectiveArea` and
+`fiber.shockTimeS`; the Lægsgaard form steepens with 1/ω0 − a/3 (a = d ln A_eff/dω), not Agrawal's 1/ω0 − a (that form does not
+conserve photons): the test checks the derived value ([fibres](../reference/fibers.md#frequency-dependent-effective-area)).
 
 **Multimode, tiers (owner chooses):**
 

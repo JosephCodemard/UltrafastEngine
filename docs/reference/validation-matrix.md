@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **773 tests** in 82 classes. **508** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **28** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **780 tests** in 83 classes. **515** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **28** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -27,6 +27,7 @@ Every C# test of the engine: **773 tests** in 82 classes. **508** of them check 
 | [Delayed light: the tail ledger, ghosts, echoes, coating ripple, scatter, detectors](#delayedlighttests) | `DelayedLightTests` | 34 | 12 |
 | [Cameras, wavefront sensor, Wigner and space-time probes](#diagnosticstests) | `DiagnosticsTests` | 5 | 4 |
 | [Diffraction by apertures](#diffractiontests) | `DiffractionTests` | 8 | 6 |
+| [Fibres: frequency-dependent effective area and shock time](#fibermodeareatests) | `FiberModeAreaTests` | 7 | 7 |
 | [Fibres: solitons, dispersion, loss and gain, Raman, noise and coherence](#fibertests) | `FiberTests` | 12 | 12 |
 | [Fidelity switch](#fidelitytests) | `FidelityTests` | 6 | 0 |
 | [Cw sources, nonlinear absorbing boundary, Gerchberg-Saxton, near-field maps](#fieldtoolstests) | `FieldToolsTests` | 6 | 5 |
@@ -493,6 +494,20 @@ Diffraction by apertures.
 | `SquareBeamThroughSquareAperture_CutMatchesTheSeparableFresnelIntegral` | separable Fresnel integral of a rectangular aperture | 2 % of the peak |
 | `SquareShapeOnARadialGrid_IsRejected_AndUnknownKindsAreErrors` | -- | -- |
 | `UniformBeamThroughRoundIris_OnAxisFluenceFollowsFresnelZones` | Born & Wolf 8.8: on-axis 4 I0 sin²(πN/2) | 0.3 %, 1.5 % |
+
+## FiberModeAreaTests
+
+Fibres: frequency-dependent effective area and shock time.
+
+| test | reference | tolerance |
+|---|---|---|
+| `AreaTable_Errors_SayWhatIsWrong` | input validation | -- |
+| `ConstantAreaTable_AndShockTimeOneOverOmega0_EqualTheDefault` | identity: A_eff(w) = const and tau = 1/w0 are the default model | 1e-12, 1e-10 |
+| `DeviceSpec_RejectsTheAreaTable_AndCarriesTheShockTime` | device spec contract (plugins/gpu: factor 1 + OmegaOffset / OmegaCenter) | -- |
+| `DudleyBenchmark_WithItsPublishedShockTime_PutsTheDispersiveWaveAtTheResonance` | Dudley, Genty & Coen, Rev. Mod. Phys. 78, 1135 (2006), Fig. 3: N = 8.7, tau_shock = 0.56 fs; dispersive-wave phase matching | 1 % (N), 2 % (dispersive wave) |
+| `LinearAreaSlope_ShiftsTheSteepeningTime_ByOneThirdOfTheSlope` | first-order expansion of the Laegsgaard (2007) form: tau_eff = 1/w0 - (dlnA_eff/dw)/3 (derived in docs/reference/fibers.md) | 1 % |
+| `PhotonNumber_IsConserved_WithAStronglyVaryingEffectiveArea` | Laegsgaard, Opt. Express 15, 16110 (2007): photon-number-conserving pseudo-field form | 1e-6 |
+| `UserShockTime_DelaysThePeak_AndSteepensTheEdge_AsTheKinematicSolution` | Anderson & Lisak, PRA 27, 1393 (1983): Gaussian shock distance; kinematic self-steepening | 1 % (peak delay), 3 % (edge slope) |
 
 ## FiberTests
 

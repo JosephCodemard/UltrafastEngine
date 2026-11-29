@@ -73,6 +73,23 @@ namespace UltrafastEngine.Engine
             // ---- nonlinearity: gamma (number or expression in z) or n2 + effective area
             double aeff = e.Json.Has("effectiveAreaM2") ? Num(c, e, "effectiveAreaM2", 1e-11)
                 : e.Json.Has("modeFieldDiameterM") ? Math.PI * Math.Pow(Num(c, e, "modeFieldDiameterM", 0) / 2, 2) : double.NaN;
+            // frequency-dependent effective area (Laegsgaard form): a table A_eff(lambda) or MFD(lambda); its value at the carrier is the area
+            Func<double, double> areaRatio = null; string areaDesc = null;
+            var areaTable = e.Json.GetObject("effectiveArea");
+            if (areaTable != null)
+            {
+                if (e.Json.Has("effectiveAreaM2") || e.Json.Has("modeFieldDiameterM"))
+                    throw new JsonException("fiber '" + e.Id + "': give the effective area once: either \"effectiveArea\" (a table) or \"effectiveAreaM2\" / \"modeFieldDiameterM\" (a number), not both.");
+                var at = AreaTable(areaTable, e.Id);
+                double a0 = at(w0);
+                aeff = a0;
+                areaRatio = w => at(w) / a0;
+                areaDesc = string.Format(CultureInfo.InvariantCulture, "A_eff(lambda) table: {0:G4} um^2 at the carrier, {1:G4} um^2 at its shortest and {2:G4} um^2 at its longest wavelength",
+                    a0 * 1e12, at(double.PositiveInfinity) * 1e12, at(0) * 1e12);
+            }
+            double shockTime = Num(c, e, "shockTimeS", double.NaN);
+            if (double.IsInfinity(shockTime) || (e.Json.Has("shockTimeS") && double.IsNaN(shockTime)))
+                throw new JsonException("fiber '" + e.Id + "': \"shockTimeS\" must be a finite number of seconds (1/omega0 = " + (1 / w0).ToString("G4", CultureInfo.InvariantCulture) + " s is the default).");
             double n2; double gamma0; string gammaExpr = null;
             if (e.Json.Has("gamma"))
             {
@@ -139,6 +156,15 @@ namespace UltrafastEngine.Engine
             var saved = c.Track;
             CompileBulk(c, new SystemElement { Id = e.Id, Type = "bulk", Label = e.Label, Json = j, Surfaces = e.Surfaces }, ce, false);
             ce.LengthM = L;
+            if (areaRatio != null || !double.IsNaN(shockTime))
+            {
+                if (ce.Active != null && ce.Nonlinear == null)
+                    throw new ModelException("fiber '" + e.Id + "': \"effectiveArea\" (a table) and \"shockTimeS\" act on the 1-D fibre mode; with a transverse (spatial) model the mode is the propagated field itself: remove them or the \"transverse\" setting.");
+                if (ce.Nonlinear?.Medium != null) { ce.Nonlinear.Medium.AreaRatio = areaRatio; ce.Nonlinear.Medium.ShockTimeS = shockTime; }
+                if (areaDesc != null) ce.Notes.Add(areaDesc + " (Laegsgaard 2007: photon number conserved)");
+                if (!double.IsNaN(shockTime)) ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "shock time {0:G4} fs (1/omega0 = {1:G4} fs){2}", shockTime * 1e15, 1e15 / w0,
+                    areaRatio != null ? "; with an effectiveArea table as well: a published shock time that already includes the area slope counts it twice" : ""));
+            }
             ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "fiber: {0}; gamma {1:G4} /(W m){2}; A_eff {3:G3} um^2; {4}", dispDesc, gamma0,
                 gammaExpr != null ? " at z = 0 (gamma(z) = " + gammaExpr + ")" : "", aeff * 1e12, att.Description));
             // the beam leaves the fibre as its mode: restart beam tracking at a waist of the mode radius at the end face
@@ -158,6 +184,22 @@ namespace UltrafastEngine.Engine
                 if (gainGoal != null) att.ScaleToGoal(pulse, L, gainGoal, rec.Notes);
                 FiberMetrics(pulse, gamma0, b2fun, betas, wRef, L, rec);
             };
+        }
+
+        /// <summary>A_eff(omega) (m^2) from an <c>effectiveArea</c> table {wavelengthsM | wavelengthsNm, areasM2 | modeFieldDiametersM}: linear in omega,
+        /// the end values held outside the table (and at omega &lt;= 0).</summary>
+        internal static Func<double, double> AreaTable(JsonObject t, string id)
+        {
+            var wl = t.GetDoubleArray("wavelengthsM") ?? t.GetDoubleArray("wavelengthsNm")?.Select(x => x * 1e-9).ToArray()
+                ?? throw new JsonException("fiber '" + id + "' effectiveArea needs \"wavelengthsM\" (or \"wavelengthsNm\").");
+            var a = t.GetDoubleArray("areasM2") ?? t.GetDoubleArray("modeFieldDiametersM")?.Select(d => Math.PI * d * d / 4).ToArray()
+                ?? throw new JsonException("fiber '" + id + "' effectiveArea needs \"areasM2\" or \"modeFieldDiametersM\".");
+            if (a.Length != wl.Length || wl.Length == 0) throw new JsonException("fiber '" + id + "' effectiveArea: " + wl.Length + " wavelengths but " + a.Length + " values; give one value per wavelength.");
+            for (int i = 0; i < wl.Length; i++)
+                if (!(wl[i] > 0) || !(a[i] > 0) || double.IsInfinity(a[i])) throw new JsonException("fiber '" + id + "' effectiveArea: wavelengths and areas must be positive and finite (row " + i + ").");
+            var w = wl.Select(l => 2 * Math.PI * Cl / l).ToArray(); var o = Enumerable.Range(0, w.Length).OrderBy(i => w[i]).ToArray();
+            var xs = o.Select(i => w[i]).ToArray(); var ys = o.Select(i => a[i]).ToArray();
+            return x => x <= xs[0] ? ys[0] : x >= xs[xs.Length - 1] ? ys[ys.Length - 1] : Interpolation.Linear(xs, ys, x);
         }
 
         private static Func<double, double> PerWavelengthOrNumber(JsonObject j, string numberKey, string tableKey, string valueKey, double fallback)

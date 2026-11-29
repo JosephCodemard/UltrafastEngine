@@ -167,6 +167,8 @@ namespace UltrafastEngine.Schema
                 .Num("n2", "m^2/W", "Nonlinear index (with effectiveAreaM2 or modeFieldDiameterM, instead of gamma)", "2.6e-20")
                 .Num("effectiveAreaM2", "m^2", "Effective mode area", "1e-11 with gamma")
                 .Num("modeFieldDiameterM", "m", "Mode-field diameter (A_eff = pi MFD^2 / 4)")
+                .Obj("effectiveArea", "Frequency-dependent effective area {wavelengthsM, areasM2 | modeFieldDiametersM} (Laegsgaard form, photon number conserved; instead of effectiveAreaM2)", "fiberEffectiveArea")
+                .Num("shockTimeS", "s", "Shock time tau of the self-steepening factor 1 + tau (omega - omega0)", "1/omega0")
                 .Num("lossDbPerKm", "dB/km", "Propagation loss", "0")
                 .Obj("loss", "Loss vs wavelength {wavelengthsM, dbPerKm} (alternative)", "fiberLossTable")
                 .Num("gainDbPerM", "dB/m", "Flat (small-signal) gain", "0")
@@ -181,6 +183,9 @@ namespace UltrafastEngine.Schema
             add(new ComponentSpec("fiberDispersion", "", "Tabulated fibre dispersion.")
                 .Arr("wavelengthsM", "m", "Wavelengths").Arr("wavelengthsNm", "nm", "Wavelengths in nm")
                 .Arr("dPsNmKm", "ps/(nm km)", "Dispersion parameter D").Arr("beta2S2PerM", "s^2/m", "beta2 (alternative)"));
+            add(new ComponentSpec("fiberEffectiveArea", "", "Fibre effective area vs wavelength (its value at the carrier sets the area; end values are held outside the table).")
+                .Arr("wavelengthsM", "m", "Wavelengths").Arr("wavelengthsNm", "nm", "Wavelengths in nm")
+                .Arr("areasM2", "m^2", "Effective area per wavelength").Arr("modeFieldDiametersM", "m", "Mode-field diameter per wavelength (A_eff = pi MFD^2 / 4)"));
             add(new ComponentSpec("fiberLossTable", "", "Fibre loss vs wavelength.")
                 .Arr("wavelengthsM", "m", "Wavelengths").Arr("wavelengthsNm", "nm", "Wavelengths in nm").Arr("dbPerKm", "dB/km", "Loss"));
             add(new ComponentSpec("fiberGain", "", "Fibre gain spectrum, optionally scaled at run time to reach an output.")

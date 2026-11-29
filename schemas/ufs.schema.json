@@ -4419,6 +4419,81 @@
       },
       "additionalProperties": false
     },
+    "obj.fiberEffectiveArea": {
+      "type": "object",
+      "description": "Fibre effective area vs wavelength (its value at the carrier sets the area; end values are held outside the table).",
+      "properties": {
+        "wavelengthsM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Wavelengths [m]"
+        },
+        "wavelengthsNm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Wavelengths in nm [nm]"
+        },
+        "areasM2": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Effective area per wavelength [m^2]"
+        },
+        "modeFieldDiametersM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Mode-field diameter per wavelength (A_eff = pi MFD^2 / 4) [m]"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "obj.fiberLossTable": {
       "type": "object",
       "description": "Fibre loss vs wavelength.",
@@ -4636,6 +4711,21 @@
         "modeFieldDiameterM": {
           "type": "number",
           "description": "Mode-field diameter (A_eff = pi MFD^2 / 4) [m]"
+        },
+        "effectiveArea": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.fiberEffectiveArea"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Frequency-dependent effective area {wavelengthsM, areasM2 | modeFieldDiametersM} (Laegsgaard form, photon number conserved; instead of effectiveAreaM2)"
+        },
+        "shockTimeS": {
+          "type": "number",
+          "description": "Shock time tau of the self-steepening factor 1 + tau (omega - omega0) [s] Default: 1/omega0."
         },
         "lossDbPerKm": {
           "type": "number",

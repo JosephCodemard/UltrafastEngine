@@ -42,7 +42,8 @@ N_x = i k0 [ (Δn_x + Δn_user) A_x + n2 (1 − fR)/3 · A_y² A_x* / A_eff + n2
 and the same for y with x and y exchanged. k0 = ω0/c, Ω = ω − ω0, ⊛ is the causal convolution in time, and A_eff(z)
 follows the element's beam model, so the focusing inside a multipass-cell pass is integrated. The terms are Kerr self- and
 cross-phase modulation with the coherent term of an isotropic χ(3), the delayed response with its isotropic (h_a) and
-anisotropic (h_b) parts, self-steepening (the factor 1 + Ω/ω0, `selfSteepening`), and user responses
+anisotropic (h_b) parts, self-steepening (the factor 1 + Ω/ω0, `selfSteepening`; a fibre may set its own shock time and a
+frequency-dependent area: [Fibres](fibers.md#frequency-dependent-effective-area)), and user responses
 Δn_user(t, t_lab, z, I, ...) (`timeResponse`). With γ = n2 ω0 / (c A_eff) this is the generalised nonlinear Schrödinger
 equation of Agrawal (*Nonlinear Fiber Optics*) and Dudley, Genty & Coen (Rev. Mod. Phys. 78, 1135 (2006)). A purely <!-- style: ignore -->
 x-polarised pulse in an isotropic medium propagates A_x only (half the cost); for it the split of the delayed response

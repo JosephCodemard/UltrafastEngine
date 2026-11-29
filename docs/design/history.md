@@ -891,7 +891,30 @@ before-sample density) and `uf_chi2_plasma_add` (Drude index and loss on every f
   the amplifier's between-pass GDD / TOD taken about the pulse carrier, the fitting backward clock moved. Kept and recorded: the carrier
   constants still at the centre (`ResponseOmega0`, Kerr-lens n0, crystal internal frame) and merge grids of other colours (`limitations.md`).
 
-## Stage 63 -- WP fix-5: example READMEs follow the P9 frame  (2026-11-29, `dev/wp-fix-5`, macOS arm64)
+<<<<<<< HEAD
+## Stage 63 -- WP P10: frequency-dependent effective area and a user-set shock time  (2026-11-29, `dev/wp-P10`, macOS arm64)
+
+* `fiber.effectiveArea` {`wavelengthsM` | `wavelengthsNm`, `areasM2` | `modeFieldDiametersM`} and `fiber.shockTimeS`. **Decisions:** the
+  state stays the physical field A; the Lægsgaard (2007) form is applied inside the nonlinear operator (weights w = [A_eff(ω0)/A_eff(ω)]^(1/4)
+  on the spectrum before the inverse transform and on the rate), which equals propagating C with γ = n2 ω / (c √(A A0)) (gnlse-python's form)
+  and is independent of the reference frequency. A table is a separate key (like `loss` beside `lossDbPerKm`); with `effectiveAreaM2` it is an
+  error; interpolation linear in ω, end values held; n_eff(ω0)/n_eff(ω) = 1. The area weights stay with `selfSteepening: false`. The GPU takes
+  the shock time as `OmegaCenter = 1/τ` (no kernel change); a table keeps the element on the CPU; either key with a transverse model is an error.
+  The carrier-resolved path uses ω0 (1 + τ (ω − ω0)) clamped at 0.
+* **Finding (design C1 corrected):** the Lægsgaard form steepens with τ_eff = 1/ω0 − a/3 (a = d ln A_eff/dω, first order), not
+  Agrawal's 1/ω0 − a (the γ(ω) form, which does not conserve photons). Derived by hand, confirmed by the physics reviewer, by the engine at
+  0.1 z_s (0.5 %) and by an independent numpy split-step of both forms (Lægsgaard 1.151 fs against 1.156; γ(ω) form 1.822 against 1.823). Mixed
+  a/ω0 terms grow with the SPM chirp: at 0.5 z_s the delay is 11 % short in both codes.
+* **Published case:** Dudley, Genty & Coen (2006) Fig. 3 uses τ_shock = 0.56 fs (confirmed only through a secondary source, the FiberDesk
+  users' list; the RMP PDF could not be fetched). The supercontinuum example now uses it: -40 dB span 510 to 1261 nm (492 to 1307 with
+  1/ω0), soliton 2.88 ps, coherence 0.97. The test checks N, the dispersive wave at the 652 nm resonance and the τ-sensitive soliton
+  wavelength against this engine; a quantitative comparison with the published spectrum is left open.
+* Tests: `FiberModeAreaTests` (7). C# fast run 771 pass, 0 fail, 9 skipped (after regenerating the validation matrix). Physics review: no
+  bug in the operator; fixed the field path's weighting of dispersive responses, the shock factor clamp, the photon-number wording, a
+  τ-sensitive Dudley check and Raman in the conservation test; reference-frequency remark answered (the product is reference-free).
+=======
+## Stage 64 -- WP fix-5: example READMEs follow the P9 frame  (2026-11-29, `dev/wp-fix-5`, macOS arm64)
 
 * `build/example_check.py` after P9 found seven pages whose quoted numbers no longer reproduced: AdaptiveOptics/temporal-shaping (TOD found -4018 -> -4170 fs^3, last sweeps 0.95 0.99 1.00), DigitalTwin/transforms (chi^2 4164 -> 4175; TOD and FOD fit values, FOD sits inside an error bar of 8.9e5 so it is noise), Fibres/soliton-breathing (residual 0.03 -> 0.04 %), GettingStarted/user-element (shaped FWHM 25.1 fs), Nonlinear/filament (retrieval error 9.75e-6), Nonlinear/supercontinuum (FWHM 33.55 -> 33.6 fs, B = 118 rad is chaotic: three digits only), tutorial 04 (small chi^2 shifts; its generated data files were regenerated).
 * All shifts are small (at most a few percent, the fit values within their error bars) and the same size as the carrier-versus-lattice-centre offset P9 removed; none looks like a physics change. The `--against` run on the pre-P9 engine could not be done here (the temporary worktree build failed), so this attribution is by size and by the P9 paragraph, not by a before/after diff.
+>>>>>>> dev/2026-11
