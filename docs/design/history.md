@@ -946,3 +946,11 @@ before-sample density) and `uf_chi2_plasma_add` (Drude index and loss on every f
 * Numbers: `measured-data` fit values and predictions re-quoted (energy 142.5 -> 143.0 nJ, predictions moved by up to 1 sigma, the old true values 23.84 fs and 25.13 fs are now 23.75 and 25.12 fs, and the old "3 sigma" remark is gone); `instrument-tour` fibre centroid 799.78 -> 799.80 nm; `modelled-autocorrelator` last digits depended on the sampling, so it quotes three digits (42.6, 22.2).
 * Checks: `example_lint`, `example_check Diagnostics`, the snippet tests, `gallery.py`, `style_lint`, `mkdocs build --strict`.
 
+## Stage 67 -- WP D2-Components: Components examples to the template with a CLI and a Python tab  (2026-11-29, `dev/wp-D2-Components`, macOS arm64)
+
+Converted `Components/components` and `Components/polarization-coatings`: README to the template (titles without the old numbers), `example.json`
+(`"wave": 2, "python": true`), CLI and Python tabs. The Python tabs rebuild `run.json` with the builders (`input_beam=` for the tracked beam,
+`b.physics(polarization="jones")`) and pin `fidelity="full"` because both read instruments. `res.instrument(name)` returns arrays for
+a polarimeter's Stokes parameters; the scalar readings are in `res.summary["instruments"]`. Stale prose numbers corrected (B-integral 0.46 rad, not
+0.40). Neither example is chaotic: numbers are quoted to the printed precision. `build/example_check.py Components`, the snippet tests,
+`example_lint.py`, `style_lint.py` and `mkdocs build --strict` are green.

@@ -77,6 +77,9 @@ internal development stages and were never released; they are kept as the develo
 **Docs (2026-11-26, WP D2-Branched)**
 - The five Branched examples (`cavity-and-coherence`, `f2f-cep`, `interferometers`, `pump-probe`, `system-schematics`) follow the example template with a CLI and a Python tab and have `example.json`; every quoted number reproduces (`pump-probe` probe energy 49.987 -> 50.027 nJ, 0.08 %).
 
+**Docs (2026-11-29, WP D2-Components)**
+- The two Components examples (`components`, `polarization-coatings`) follow the example template with a CLI and a Python tab and have `example.json`; numbers re-checked: the `components` B-integral reads 0.46 rad (the old text said 0.40), the Brewster-window loss per s surface is about 13 % (the old text said 15 %).
+
 **Docs (2026-11-29, WP D2-Diagnostics)**
 - The seven Diagnostics examples (`delayed-light`, `instrument-tour`, `measured-data`, `modelled-autocorrelator`, `modelled-instruments`, `noncollinear-correlators`, `third-order-cross-correlator`) follow the example template with a CLI and a Python tab and have `example.json`; numbers re-checked: the `measured-data` fit predictions moved by up to 1 sigma (output FWHM 25.13 -> 25.18 fs, compressor GDD still to remove -85.7 -> -86.3 fs²), the fibre centroid in `instrument-tour` reads 799.80 nm (was 799.78), the modelled autocorrelator quotes three digits.
 **Fixes (2026-11-26, WP fix-2)**
