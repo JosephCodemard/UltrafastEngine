@@ -187,6 +187,7 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 var spec = cp.DeviceSpec();
                 if (spec == null) return "the crystal uses " + cp.DeviceUnsupportedReason;
+                if (fp32Only && !Chi2Stepper.SupportsReduced(spec)) return "the crystal needs double precision (photo-ionisation and plasma, or a grid that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
                 if (!vendorFft && !GpuFft.BuiltInSupports(spec.N)) return "grid size " + spec.N + " is not a power of two (built-in GPU FFT)";
                 int pts = spec.N * spec.K;
                 if (pts < MinPoints(false)) return "small problem (" + pts + " samples < gpuMinPoints " + MinPoints(false) + ")";
@@ -348,7 +349,7 @@ namespace UltrafastEngine.Plugins.Gpu
                     {
                         if (prec != DevicePrecision.Double)
                             stats.Notes.Add(stp.Precision == DevicePrecision.Single ? SingleNote : stp.Precision == DevicePrecision.Mixed ? MixedNote
-                                : mode + " precision needs a power-of-two grid; ran in double");
+                                : mode + " precision not available for this crystal (photo-ionisation and plasma, or a grid that is not a power of two); ran in double");
                         return stp.Propagate(a0, st, stats, progress);
                     }
                 if (prec != DevicePrecision.Double) stats.Notes.Add(mode + " precision is not implemented for spatial elements on the device; ran in double");

@@ -280,12 +280,11 @@ namespace UltrafastEngine.Physics
         {
             int n = ctx.N; double w0 = ctx.Omega0, c = PhysicalConstants.SpeedOfLightMPerS;
             double n0 = double.IsNaN(ctx.N0) ? N0 : ctx.N0;
-            double rhoC = Au.Eps0 * Au.Me * w0 * w0 / (Au.E * Au.E);
-            double sigma = (w0 / c) * w0 * CollisionTimeS / (n0 * rhoC * (1 + w0 * CollisionTimeS * w0 * CollisionTimeS));
+            double sigma = AvalancheCrossSection(w0, n0);
             int K = Channels.Count;
             var ionised = new double[K];
             double r = InitialDensityM3, dt = n > 1 ? ctx.T[1] - ctx.T[0] : 0, peak = r;
-            double uMean = K > 0 ? Channels.Average(ch => ch.Rate.EnergyJ) : 1;
+            double uMean = MeanEnergyJ;
             for (int i = 0; i < n; i++)
             {
                 double I = ctx.Intensity[i];
@@ -308,6 +307,20 @@ namespace UltrafastEngine.Physics
             }
             lock (_lock) if (peak > _peakRho) _peakRho = peak;
         }
+
+        /// <summary>The avalanche cross section σ = k0 ω0 τ_c / (n0 ρ_c (1 + ω0²τ_c²)) (m^2) at carrier ω0 and background index n0, as <see cref="History"/> uses it.</summary>
+        public double AvalancheCrossSection(double w0, double n0)
+        {
+            double c = PhysicalConstants.SpeedOfLightMPerS, rhoC = Au.Eps0 * Au.Me * w0 * w0 / (Au.E * Au.E);
+            return (w0 / c) * w0 * CollisionTimeS / (n0 * rhoC * (1 + w0 * CollisionTimeS * w0 * CollisionTimeS));
+        }
+
+        /// <summary>The mean ionisation energy of the channels (J; 1 with no channel), the energy an avalanche electron costs in <see cref="History"/>.</summary>
+        public double MeanEnergyJ => Channels.Count > 0 ? Channels.Average(ch => ch.Rate.EnergyJ) : 1;
+
+        /// <summary>The physical constants the rate models use (elementary charge C, reduced Planck constant J s, vacuum permittivity F/m),
+        /// for a device kernel that evaluates them itself.</summary>
+        public static (double ChargeC, double HbarJS, double Eps0FPerM) RateConstants => (Au.E, Au.Hbar, Au.Eps0);
 
         private void Run(ResponseContext ctx, double[] dnRe, double[] dnIm, double[] dispRe, double[] dispIm)
         {

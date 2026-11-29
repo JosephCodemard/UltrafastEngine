@@ -22,6 +22,33 @@ namespace UltrafastEngine.Crystals
         public Complex[] LinearRate;
         public Func<double, (double G0, Complex EPlus)> CouplingAt;
         public Func<double, double> NextBreakpoint;
+        /// <summary>Photo-ionisation and plasma (<see cref="Chi2Problem.Plasmas"/>), or null.</summary>
+        public Chi2PlasmaDeviceSpec Plasma;
+    }
+
+    /// <summary>
+    /// The plasma term of a 1-D <see cref="Chi2Problem"/> for a device kernel: per field j, <see cref="Stride"/> doubles at j Stride
+    /// (<see cref="Parameters"/>; the slot names below). The device evaluates the rate in closed form (no table, so it equals the CPU's
+    /// <c>IIonizationRate.Rate</c> to rounding): <see cref="KindMpi"/> W = sigma_K I^K, <see cref="KindKeldysh"/> the Keldysh formula of
+    /// <see cref="KeldyshRate.Rate"/>. Each field runs its own density history (<see cref="PlasmaResponse.History"/>) with its own
+    /// intensity I_j = |A_j|^2 / A_j; the densities and losses add; the Drude index and the loss act on each field at its own carrier.
+    /// </summary>
+    public sealed class Chi2PlasmaDeviceSpec
+    {
+        public const int Stride = 24;
+        public const double KindMpi = 0, KindKeldysh = 1;
+        /// <summary>Slots of one field's block.</summary>
+        public const int Kind = 0, SigmaK = 1, Photons = 2, OmegaRad = 3, MassKg = 4, GapJ = 5, NeutralM3 = 6, RateN0 = 7, AreaM2 = 8, DensityM3 = 9,
+            EnergyJ = 10, AvalancheSigma = 11, UMeanJ = 12, InitialDensityM3 = 13, Drude = 14, OmegaTau = 15, K0 = 16, Avalanche = 17,
+            RecombinationTimeS = 18, RecombinationBeta = 19, ChargeC = 20, HbarJS = 21, Eps0 = 22, LightMPerS = 23;
+        public int K;
+        public double[] Parameters;
+        /// <summary>Time step of the density integral (s): T[1] - T[0] of field 0's grid, as the CPU.</summary>
+        public double DtS;
+        /// <summary>Inverse-bremsstrahlung and ionisation loss on (field 0's switch, as the CPU).</summary>
+        public bool Absorption;
+        /// <summary>Called by the device back-end with the peak total electron density it found (1/m^3).</summary>
+        public Action<double> ReportPeakDensity;
     }
 
     /// <summary>One field of a coupled-wave problem: its carrier, grid, polarisation role and z-wavevector.</summary>
@@ -168,7 +195,65 @@ namespace UltrafastEngine.Crystals
         }
 
         /// <summary>Why <see cref="DeviceSpec"/> is null (null when it is not).</summary>
-        public string DeviceUnsupportedReason => Plasmas != null ? "photo-ionisation and plasma in a chi(2) crystal" : _b != null ? "a spatial chi(2) model (" + _b.Kind + ")" : (_K != 2 && _K != 3 ? "an unusual field count" : null);
+        public string DeviceUnsupportedReason => _b != null ? "a spatial chi(2) model (" + _b.Kind + ")" : (_K != 2 && _K != 3 ? "an unusual field count" : PlasmaUnsupportedReason);
+
+        private string PlasmaUnsupportedReason
+        {
+            get
+            {
+                if (Plasmas == null) return null;
+                foreach (var p in Plasmas)
+                {
+                    if (p == null || p.Channels.Count != 1) return "photo-ionisation with more than one channel per field in a chi(2) crystal";
+                    var r = p.Channels[0].Rate;
+                    if (!(r is MpiRate) && !(r is KeldyshRate)) return "photo-ionisation with a rate model that has no device form (" + r.Description + ")";
+                }
+                return null;
+            }
+        }
+
+        /// <summary>The plasma term for a device (1-D model), or null without one.</summary>
+        private Chi2PlasmaDeviceSpec PlasmaDeviceSpec()
+        {
+            if (Plasmas == null) return null;
+            int S = Chi2PlasmaDeviceSpec.Stride;
+            var q = new double[_K * S];
+            var (qe, hbar, eps0) = PlasmaResponse.RateConstants;
+            var p0 = Plasmas[0];
+            for (int j = 0; j < _K; j++)
+            {
+                var p = Plasmas[j]; var ch = p.Channels[0]; int o = j * S;
+                if (ch.Rate is MpiRate m) { q[o + Chi2PlasmaDeviceSpec.Kind] = Chi2PlasmaDeviceSpec.KindMpi; q[o + Chi2PlasmaDeviceSpec.SigmaK] = m.SigmaK; q[o + Chi2PlasmaDeviceSpec.Photons] = m.K; }
+                else
+                {
+                    var k = (KeldyshRate)ch.Rate;
+                    q[o + Chi2PlasmaDeviceSpec.Kind] = Chi2PlasmaDeviceSpec.KindKeldysh; q[o + Chi2PlasmaDeviceSpec.OmegaRad] = k.Omega; q[o + Chi2PlasmaDeviceSpec.MassKg] = k.Mass;
+                    q[o + Chi2PlasmaDeviceSpec.GapJ] = k.BandGapJ; q[o + Chi2PlasmaDeviceSpec.NeutralM3] = k.NeutralDensity; q[o + Chi2PlasmaDeviceSpec.RateN0] = k.N0;
+                }
+                double wj = _f[j].Omega0;
+                q[o + Chi2PlasmaDeviceSpec.AreaM2] = _xpmArea[j, j];
+                q[o + Chi2PlasmaDeviceSpec.DensityM3] = ch.DensityM3;
+                q[o + Chi2PlasmaDeviceSpec.EnergyJ] = ch.Rate.EnergyJ;
+                q[o + Chi2PlasmaDeviceSpec.AvalancheSigma] = p.AvalancheCrossSection(wj, _f[j].N0);   // History: ctx.N0 = the field's index
+                q[o + Chi2PlasmaDeviceSpec.UMeanJ] = p.MeanEnergyJ;
+                q[o + Chi2PlasmaDeviceSpec.InitialDensityM3] = p.InitialDensityM3;
+                q[o + Chi2PlasmaDeviceSpec.Avalanche] = p.Avalanche ? 1 : 0;
+                q[o + Chi2PlasmaDeviceSpec.RecombinationTimeS] = p.RecombinationTimeS;
+                q[o + Chi2PlasmaDeviceSpec.RecombinationBeta] = p.RecombinationBetaM3PerS;
+                // the Drude term of Nonlinear: plasma 0's collision time, field j's carrier and index; d = -Re dn(rho = 1)
+                q[o + Chi2PlasmaDeviceSpec.Drude] = -p0.Drude(1.0, wj, _f[j].N0).Re;
+                q[o + Chi2PlasmaDeviceSpec.OmegaTau] = wj * p0.CollisionTimeS;
+                q[o + Chi2PlasmaDeviceSpec.K0] = wj / PhysicalConstants.SpeedOfLightMPerS;
+                q[o + Chi2PlasmaDeviceSpec.ChargeC] = qe; q[o + Chi2PlasmaDeviceSpec.HbarJS] = hbar; q[o + Chi2PlasmaDeviceSpec.Eps0] = eps0;
+                q[o + Chi2PlasmaDeviceSpec.LightMPerS] = PhysicalConstants.SpeedOfLightMPerS;
+            }
+            var t = _f[0].Grid.Time;
+            return new Chi2PlasmaDeviceSpec
+            {
+                K = _K, Parameters = q, DtS = _n > 1 ? t[1] - t[0] : 0, Absorption = p0.Absorption,
+                ReportPeakDensity = rho => { lock (_rhoLock) if (rho > _peakRho) _peakRho = rho; }
+            };
+        }
 
         /// <summary>What a device back-end needs to evaluate this problem itself (1-D coupled waves); null for spatial models.</summary>
         public Chi2DeviceSpec DeviceSpec()
@@ -182,7 +267,7 @@ namespace UltrafastEngine.Crystals
             return new Chi2DeviceSpec
             {
                 N = _n, K = _K, Shg = _shg, Omega0 = _f.Select(f => f.Omega0).ToArray(), N2 = _n2, XpmFactor = xf, XpmArea = xa, Steepening = steep,
-                LinearRate = LinearRate, LengthM = LengthM, CouplingAt = CouplingAt, NextBreakpoint = NextBreakpoint
+                LinearRate = LinearRate, LengthM = LengthM, CouplingAt = CouplingAt, NextBreakpoint = NextBreakpoint, Plasma = PlasmaDeviceSpec()
             };
         }
 

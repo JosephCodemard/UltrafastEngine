@@ -303,6 +303,51 @@ namespace UltrafastEngine.Tests
             }
         }
 
+        [Test(Category = "gpu", Reference = "cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear with PlasmaResponse.History) on the 1-D runs of Chi2IonizationTests; the device evaluates the MPI and Keldysh rates in closed form", Tolerance = "1e-09")]
+        public void Chi2Plasma_IonisationDrudeAndLossInCrystals_MatchTheCpu()
+        {
+            // WP G4: photo-ionisation in a chi(2) crystal used to send the element back to the CPU
+            var devices = AllDevices();
+            foreach (var (name, sys, spec) in Chi2IonizationTests.OneDimensionalCases())
+            {
+                var c = Simulation.Run(sys, spec(O("backend", "cpu")));
+                var rc = c.Records[0];
+                double rho = rc.Values["peakElectronDensityM3"];
+                foreach (var b in devices)
+                {
+                    var d = Simulation.Run(sys, spec(On(b)));
+                    var rd = d.Records[0];
+                    string label = b.Name + " " + name;
+                    Assert.True(OnDevice(d), label + " ran on the device: " + Notes(d));
+                    Console.WriteLine("    " + label + ": rel. field error " + Diff(d, c).ToString("E2") + ", peak density " + rho.ToString("E3") + " (device "
+                        + rd.Values["peakElectronDensityM3"].ToString("E3") + ") /m^3, loss " + (rc.EnergyInJ - rc.EnergyOutJ).ToString("E3") + " J, steps " + rc.Steps.Accepted + " / " + rd.Steps.Accepted);
+                    Assert.Less(Diff(d, c), 1e-9, label + ": output field");
+                    Assert.Close(c.Output.TotalEnergyJ(), d.Output.TotalEnergyJ(), 1e-9, 0, label + ": energy");
+                    Assert.Close(rho, rd.Values["peakElectronDensityM3"], 1e-9, 1e-300, label + ": peak electron density");
+                    // a difference of two energies: rounding of the input energy (1e-16 of it) is its floor, so it also gets 1e-12 of the input absolute
+                    Assert.Close(rc.EnergyInJ - rc.EnergyOutJ, rd.EnergyInJ - rd.EnergyOutJ, 1e-9, 1e-12 * rc.EnergyInJ, label + ": energy taken");
+                    if (rc.Values.ContainsKey("conversionEfficiency"))
+                        Assert.Close(rc.Values["conversionEfficiency"], rd.Values["conversionEfficiency"], 1e-9, 1e-30, label + ": conversion efficiency");
+                    Assert.Equal(rc.Steps.Accepted, rd.Steps.Accepted, label + ": same steps");
+                }
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "the precision rule: a crystal with a plasma runs in double under compute.precision mixed (its kernels exist in double only)", Tolerance = "1e-09")]
+        public void Chi2Plasma_RunsInDoubleUnderReducedPrecision()
+        {
+            var devices = AllDevices();
+            var (_, sys, spec) = Chi2IonizationTests.OneDimensionalCases()[0];
+            var c = Simulation.Run(sys, spec(O("backend", "cpu")));
+            foreach (var b in devices)
+            {
+                var d = Simulation.Run(sys, spec(On(b, O("precision", "mixed"))));
+                Assert.True(OnDevice(d), b.Name + " mixed ran on the device: " + Notes(d));
+                Assert.True(d.Records[0].Steps.Notes.Any(n => n.Contains("precision not available for this crystal") && n.Contains("ran in double")), b.Name + ": the note says it ran in double: " + Notes(d));
+                Assert.Less(Diff(d, c), 1e-9, b.Name + " mixed: output field equals the CPU (double)");
+            }
+        }
+
         [Test(Category = "gpu", Reference = "cross-check: the same study on the CPU (each point integrated alone)", Tolerance = "1e-09")]
         public void StudyPoints_AsOneDeviceEnsemble_MatchTheCpuStudy()
         {
@@ -627,6 +672,12 @@ namespace UltrafastEngine.Tests
             var both = new FakeFp32Backend(true);
             Assert.Equal(1, both.Pick(true, "double"), "with an FP64 device beside it, a double run goes to the FP64 device");
             Assert.Equal(0, both.Pick(false, "single"), "a single run takes the first device that can run it");
+            // G4: a crystal with a plasma needs double (its kernels exist in double only): the FP32-only device refuses it even for a single run
+            var (_, cry, cspec) = Chi2IonizationTests.OneDimensionalCases()[0];
+            var cprobe = new WhyNotProbe(only, false);
+            ComputeBackends.Register(cprobe);
+            Simulation.Run(cry, cspec(O("backend", "g2probe", "gpuMinPoints", 1, "precision", "single")));
+            Assert.True(cprobe.Why.Contains("needs double precision") && cprobe.Why.Contains("plasma"), "a chi(2) plasma is refused on the FP32-only device: " + cprobe.Why);
         }
 
         [Test(Category = "gpu")]
