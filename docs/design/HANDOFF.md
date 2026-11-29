@@ -71,22 +71,76 @@ Checkpoint (`dev/2026-11` at `0a61141`): net10.0 and net48 build, 0 errors; C# `
 `ULTRAFAST_SLOW=1` 580 passed, 1 skipped; component scripts 1695/1695; mkdocs strict, style lint, example lint green. CI on that commit was
 still running when this was written: `gh run list --branch dev/2026-11` first. Every push cancels the run before it.
 
-## Next (in this order; at most three at once; models as in the rows)
+## Next: three sessions (one coordinator session each, in this order)
 
-1. CI green on `dev/2026-11`, then the owner decides alpha 3 (see below); pull request #4 is the vehicle (open, do not merge without the owner).
-2. **D6** (landing pages; PROJECT_STATUS says 60 example folders, there are 64), D3, D4, D5 (Sonnet).
-3. **X2** (Opus), **X3** (GPU spatial XPW); **G6**, **G7**, **G8**; **W3**, W1, W2; **S1**, S2; **Z5**, **Z6**; Q3, Q4 (Q4 needs `brew install mono`, ask first).
-4. Open items not yet rows: P3 residual 3 % and the 15 % gain difference at w = 40 um; `leakMirror` GDD referenced to each packet grid's centre;
-   `Spanning` doubles N for a 5 nm detuning; `output_ax_*` / `output_spectrum` labels versus grid units; fixed stepper can exceed `MaxSteps`
-   for large N (P7); no QPM-wall snapshot test (P7); P/P_cr uses the bare n2 for cubic crystals (X1); a possible pi slip of the Gouy
-   correction through multi-focus elements (P8); `PROJECT_STATUS.md` rows duplicated by earlier merges; the P10, P11, P13 open items above;
-   `transforms` fitted centre wavelength 3 sigma off (untraced); the C# coverage number from the first CI run (Q2).
+Start each with the prompt in "Start the next session" above, adding "Run session N of HANDOFF.md". At most three WP agents at once; a WP
+that needs a merged one waits. Before session 1: CI green on `dev/2026-11` (`gh run list --branch dev/2026-11`) and the merge of
+`dev/wp-docs-1` (version and known-limitations pages) done.
+
+### Session 1: small and medium Sonnet tasks (examples, docs, CI)
+
+All Sonnet, no GPU needed. D3, D5 and Q3 are independent: run them together; D4 next to them; D6 last (it lists every example once).
+
+| WP | size | task | acceptance |
+|---|---|---|---|
+| D3 | S | engine output of the Fox-Li radius per round trip; fourth panel of `Branched/cavity-and-coherence` | last value equals today's final radius; the curve converges to the ABCD eigenmode |
+| D5 | S | trace why the deformable-mirror wavefront-sensor reading in `AdaptiveOptics/component-gallery` is 8 % below 2 x poke (bug-hunter style) | cause stated; minimal failing test; fix or documented reason |
+| Q3 | S | PoCL in CI: install `pocl` on the Linux runner so `GpuTests` run on a CPU OpenCL device with FP64 | `GpuTests` run (not skip) in CI; read the first CI run before merging |
+| D4 | M | complex-field shaping example with a phase-only SLM (double-phase / Bolduc; the algorithms exist, the end-to-end path is untested) | shaped field against the target: overlap stated and tested |
+| D6 | S | landing pages: `docs/index.md`, `docs/examples/README.md`, `docs/concepts.md` links, the plugin pages' "what is checked" sections; `PROJECT_STATUS.md` counts (64 example folders; duplicated rows) | `mkdocs build --strict`; every example listed once |
+
+Also in session 1 (small, from the open-items list): the C# coverage number from the first green CI run into `docs/testing.md` (Q2); diff the
+seven fix-5 examples against a pre-P9 run if the baseline build can be made to work. Q4 (net48 under Mono on the Mac) needs
+`brew install mono`: ask the owner first.
+
+### Session 2: medium GPU tasks (Sonnet)
+
+Run on `dev/2026-11` after session 1; all verified on PoCL (FP64) on the Mac; nothing here can be checked on the CUDA card (that is G10).
+Lane: one GPU WP at a time touching `plugins/gpu` kernels; X3 needs X2 of session 3 only for the carrier-resolved model, not for the 1-D / spatial envelope, so it can run here.
+
+| WP | size | task | acceptance |
+|---|---|---|---|
+| G6 | M | instrument read-outs on the device: FROG, d-scan, cross-correlator traces as batched 2-D transforms | traces equal the CPU to 1e-9 on PoCL |
+| G8 | M | multi-GPU ensembles: one study's points split over devices | two devices (for example two PoCL contexts) give the one-device result bit for bit |
+| X3 | M | XPW on the GPU (1-D and spatial; X1 is merged; the GPU spatial path falls back to the CPU today) | parity 1e-9 on PoCL |
+| W2 | M | tapers: core radius and pressure along z (gradient fill); needs W1 (session 3), so start it there | a uniform taper equals W1; a linear pressure gradient against the analytic effective pressure |
+
+Not doable on this Mac, leave open: **G3** (single-precision cuFFT plan: compile here, check on CUDA), **G10** (owner's RTX 3060 Ti: CUDA and
+OpenCL parity, speed tables), **Z5**, **Z6** (OpticStudio crystal surfaces, menu extension: fake-path test only, then a checklist step), **Q4**.
+
+### Session 3: medium and large engine and physics tasks (Opus)
+
+One engine WP at a time; each ends with a `physics-reviewer` pass. Suggested order, with the dependencies:
+
+| WP | size | task | acceptance | needs |
+|---|---|---|---|---|
+| W3 | L | saturated rate-equation gain in fibres with spectrally resolved ASE (Giles-Desurvire, forward and backward ASE) | small-signal gain and saturated output against a published Yb-fibre amplifier; energy closes to 1e-6 | |
+| W1 | M | hollow-capillary gas waveguide: check what the hollow-core gas fibre model does; add Marcatili-Schmeltzer EH11 (loss, dispersion) | loss and beta2 against Marcatili and Schmeltzer (1964) to 1e-6; a published hollow-fibre compression case | P7 merged |
+| X2 | M | XPW in the carrier-resolved model | equals the envelope result for a long pulse to 1e-6 | X1 merged |
+| S1 | M | design note, then crossed beams in the crystal through the chi(2) stepper (today `Instruments/CrossCorrelator.cs` forms the trace analytically) | equals today's instrument in the thin-crystal limit to 1e-6 | |
+| G5 | L | rate-equation gain with spectrally resolved ASE on the device (inversion and saturation update) | a regenerative-amplifier scan equals the CPU to 1e-9 on PoCL | W3 |
+| G7 | L | spatial chi(2) and spatial mixed / single precision on the device, with the plasma term of spatial crystals (G4: per-point intensity, area 1, `uf_chi2_plasma_*` per row) | parity 1e-9 (double) on PoCL; energy 1e-6 on the Apple GPU | G4, G1 merged |
+| G9 | L | native Metal back-end, FP32 (Objective-C runtime via P/Invoke, MSL generated from the OpenCL source), so the engine survives Apple removing OpenCL | Metal equals OpenCL single precision to FP32 rounding on the G1 cases | G2 merged |
+| W2, S2 | M | (Sonnet, after W1 / S1) tapers; air scatter, stripe filter, face reflections, fibre-array detection | against their analytic values | W1; S1 |
+
+Open items from the physics WPs to fold in where they fit (not rows yet): P3 residual 3 % and the 15 % gain difference at w = 40 um; the
+spatial model's silent loss at omega <= 0 (P11); carrier-resolved `fieldHarmonic` 3 books about twice the drift energy and has no run-time
+warning (P13); no finite-collision, spatial or two-gas ionisation test (P13); filament FROG retrieval now stops at its iteration limit (P13);
+`leakMirror` GDD referenced to each packet grid's centre; `Spanning` doubles N for a 5 nm detuning; `output_ax_*` / `output_spectrum` labels
+versus grid units; fixed stepper can exceed `MaxSteps` for large N (P7); no QPM-wall snapshot test (P7); P/P_cr uses the bare n2 for cubic
+crystals (X1); a possible pi slip of the Gouy correction through multi-focus elements (P8); `transforms` fitted centre wavelength 3 sigma off
+(untraced); the Laegsgaard shock time of the supercontinuum example from a secondary source; shock time and area table untested on the GPU and
+in the carrier-resolved path (P10).
+
+Last in session 3 (V1): full `/verify`, CI green, update pull request #4.
 
 ## Alpha 3 on `main` (owner action)
 
-Owner decision of 2026-11-29: release this as v1.0.0 alpha 3 on `main` until Windows is verified, then bump to 1.0.0. Sessions do not tag, release or
-publish. Needed first: CI green, the Windows list below, version strings (`python/pyproject.toml` says `1.0.0`; the alpha spelling is in
-`docs/releasing.md`), `CHANGELOG.md` heading. Then the owner merges the pull request, creates the tag and approves the `pypi` environment.
+Owner decision of 2026-11-29: release this as alpha 3, tag `v1.0.0a3` (tags `v1.0.0a1` and `v1.0.0a2` exist), until Windows is verified; then the
+final `v1.0.0`. The files keep `1.0.0` (the alpha is only the tag; `build/check_version.py v1.0.0a3` checks it). Sessions do not tag, release or
+publish. Before the tag: CI green on `dev/2026-11` (the five failing jobs of 2026-11-29 were one lint failure, fixed), `dev/wp-docs-1` merged
+(version text and the known-limitations page), pull request #4 merged by the owner, then `git tag v1.0.0a3 && git push origin v1.0.0a3` and
+the `pypi` environment approval (`docs/releasing.md` step 8).
 
 ## Findings the owner should know
 
