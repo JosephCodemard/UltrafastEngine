@@ -60,7 +60,8 @@ CPU (`cuda: small problem (4096 samples < gpuMinPoints 8192); ran on the CPU`).
 | `ionization` (photo-ionisation, avalanche, recombination, Drude index at the carrier or at every frequency) in 1-D envelope elements: rates from a table of ln W / ln I (exact for MPI, 4e-6 in the ionised density for PPT / Keldysh), the density integrated in time order by one work-item ([ionisation](../reference/ionization.md)) | yes |
 | `timeResponse` callbacks (user code), position-dependent properties, ionisation in spatial elements, cubic Kerr anisotropy (XPW, 1-D and spatial) | CPU |
 | χ(2) crystals in the 1-D coupled-wave model: SHG, SFG / DFG / OPA (three waves), χ(3) SPM / XPM, self-steepening, averaged or domain-resolved QPM (the stepper lands on every domain wall, as on the CPU), crossing beams | yes |
-| spatial (radial / cartesian) χ(2) crystals, carrier-resolved field propagation, amplifiers, ionisation | CPU |
+| `ionization` in 1-D χ(2) crystals: each field's MPI or Keldysh rate evaluated in closed form (no table, so the device equals the CPU to rounding), each field's density history by one work-item, the Drude index and the loss on every field at its own carrier; double precision only ([ionisation in χ(2) crystals](../reference/ionization.md#limits)) | yes |
+| spatial (radial / cartesian) χ(2) crystals (with or without ionisation), carrier-resolved field propagation, amplifiers | CPU |
 
 The built-in GPU FFT needs power-of-two lengths (the grid planner always picks them); with cuFFT any even length
 works for the time axis. Cartesian transverse grids must be powers of two on the device.
@@ -122,8 +123,8 @@ not, and are listed as not usable).
 Apple GPUs have no double-precision arithmetic and CUDA does not exist on macOS: `ultrafast devices` lists the Apple GPU as
 `single precision only (no FP64): not usable`, and runs in double precision never use it. With
 `"compute": {"backend": "opencl", "precision": "single"}` the 1-D envelope and χ(2) elements run on it in single precision
-(the element notes say `single precision only, used because compute.precision is "single"`); spatial elements and elements
-with gas, user-defined or plasma responses stay on the CPU. Otherwise the CPU with Apple's Accelerate FFT (`"fft": "auto"`)
+(the element notes say `single precision only, used because compute.precision is "single"`); spatial elements, elements
+with gas, user-defined or plasma responses and χ(2) crystals with ionisation stay on the CPU. Otherwise the CPU with Apple's Accelerate FFT (`"fft": "auto"`)
 is the fast path on a Mac: [single precision](../reference/speed.md#single-precision-on-the-gpu) has the timings.
 
 The `opencl` back-end on macOS loads Apple's `OpenCL.framework` **and** every vendor library named by an `.icd` file
@@ -198,6 +199,7 @@ Source: `plugins/gpu/src/`.
 | `OpenClDevice.cs`, `CudaDevice.cs` | the two runtimes (function pointers to the C APIs; cuFFT / cuBLAS optional) |
 | `EnvelopeStepper.cs` | `DeviceStepper`: ERK4(3)-IP and RK4IP exactly as `Steppers.AdaptiveErk43Ip` / `FixedRk4Ip`, and the 1-D operator (mirrors `EnvelopeProblem.NonlinearFast`) |
 | `SpatialStepper.cs` | the spatial operator (mirrors `SpatialEnvelopeProblem.Nonlinear`) |
+| `Chi2Stepper.cs` | the 1-D χ(2) coupled-wave operator (mirrors `Chi2Problem.Nonlinear`), with the plasma term of `Chi2PlasmaDeviceSpec` (kernels `uf_chi2_plasma_rate`, `_scan`, `_add`: rates in closed form, density history per field, Drude index and loss per carrier) |
 | `GpuBackend.cs` | `cuda` / `opencl` back-ends: discovery, device choice, `WhyNot(problem)`, slots, CPU fall-back on device errors |
 | `GpuSelfTest.cs` | standard problems, self-test and benchmark |
 
@@ -206,7 +208,8 @@ the engine's centred spectral transforms become plain FFTs; the time→frequency
 unnormalised, frequency→time exponent -1 with 1/N, as `SpectralTransform`. A new physics term must be added to the
 CPU operator, to `DeviceSpec()` (or make it return null), to the kernel and to `GpuTests`. Literals in the shared kernels are
 written `RL(1.0)` and kernels are declared `UF(uf_name)`, so the single-precision program stays free of `double`; a kernel that
-exists only in double goes inside `#ifndef UF_SINGLE` (and its element must then be rejected by `EnvelopeStepper.SupportsReduced`).
+exists only in double goes inside `#ifndef UF_SINGLE` (and its element must then be rejected by `EnvelopeStepper.SupportsReduced`
+or `Chi2Stepper.SupportsReduced`).
 
 Single precision (`DevicePrecision.Single`): the state is a compensated pair of float buffers (hi + lo) updated with error-free
 transformations (two-sum, fma two-product), the linear propagator carries a norm correction, the embedded error is

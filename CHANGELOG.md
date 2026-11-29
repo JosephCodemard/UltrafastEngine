@@ -5,6 +5,9 @@
 The first version published on PyPI is the **alpha** `1.0.0a1` (`pip install --pre "ultrafast-engine[hosted]"`; the import name is `ultrafast`); later alphas fix what use in the lab shows, and `1.0.0` follows when they have settled. The files carry `1.0.0`; the alpha is the tag `v1.0.0a1` (decision E17). The version numbers 2.0.0-alpha.1 to 2.2.0 below were
 internal development stages and were never released; they are kept as the development history. Plugins and the engine carry the same version.
 
+**GPU (2026-11-29, WP G4)**
+- **Photo-ionisation in 1-D χ(2) crystals runs on the GPU** (it used to send the crystal back to the CPU): each field's MPI or Keldysh rate is evaluated in closed form in the kernel (no table), each field's density history by one work-item, and the Drude index and the loss act on every field at its own carrier, as in `Chi2Problem.Nonlinear`. The six 1-D runs of `Chi2IonizationTests` equal the CPU to 1e-15 on PoCL with the same steps (`GpuTests.Chi2Plasma_*`). Such a crystal runs in double under `compute.precision` `mixed` / `single`, and an FP32-only device does not take it. Spatial χ(2) with a plasma stays on the CPU (spatial χ(2) is WP G7).
+
 **Zemax (2026-11-29, WP Z3)**
 - **Paraxial ABCD matrices from OpticStudio operands** (`"paraxial"` in `export.json`): a marginal and a chief ray (`PARX` / `PARY`, `PARA` / `PARB` / `PARC`) give the reduced matrix between any two surfaces and the effective focal length, printed in the export notes and kept in the sample file; the fake-path test matches the closed-form thick-lens matrix to 1e-12. Needs a nonzero field point; checklist step 4c for the real operands.
 

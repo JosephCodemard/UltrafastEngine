@@ -686,6 +686,132 @@ KERNEL void uf_plasma_dadd(G cplx* R, G const cplx* P, G const cplx* S, int n, i
     for (int i = GID; i < len; i += GSZ) R[i] = cadd(R[i], cmul(S[i % n], P[i]));
 }
 
+/* ---- plasma in chi(2) crystals (Crystals.Chi2Problem.Nonlinear; Crystals.Chi2PlasmaDeviceSpec: 24 doubles per field in prm) ----
+   The rates in closed form with the CPU models' arithmetic (no table): MPI W = sigma_K I^K (MpiRate.Rate); Keldysh (KeldyshRate.Rate,
+   IonizationMath.Elliptic and Dawson). Slots: 0 kind, 1 sigma_K, 2 K, 3 omega, 4 m*, 5 Ug, 6 rho_n, 7 n0 (rate), 8 A_eff, 9 density,
+   10 U, 11 avalanche sigma, 12 U mean, 13 rho0, 14 Drude d, 15 omega tau_c, 16 k, 17 avalanche, 18 tau_rec, 19 beta, 20 e, 21 hbar,
+   22 eps0, 23 c. */
+DEVFN void uf_elliptic(double m, double* K, double* E)
+{
+    if (m >= 1.0) { *K = 1.0e308; *E = 1.0; return; }   /* not reached: the rate returns 0 before (gamma >= 1e6) */
+    double a = 1.0, b = sqrt(1.0 - m), c = sqrt(m), sum = 0.5 * c * c, pw = 0.5;
+    for (int i = 0; i < 60 && fabs(c) > 1e-16; i++) {
+        double an = 0.5 * (a + b), bn = sqrt(a * b);
+        c = 0.5 * (a - b); pw *= 2.0; sum += pw * c * c;
+        a = an; b = bn;
+    }
+    *K = 3.141592653589793 / (2.0 * a);
+    *E = *K * (1.0 - sum);
+}
+
+DEVFN double uf_dawson(double x)
+{
+    const double H = 0.4, A1 = 2.0 / 3.0, A2 = 0.4, A3 = 2.0 / 7.0;
+    double xx = fabs(x);
+    if (xx < 0.2) { double x2 = x * x; return x * (1.0 - A1 * x2 * (1.0 - A2 * x2 * (1.0 - A3 * x2))); }
+    int n0 = 2 * (int)(0.5 * xx / H + 0.5);
+    double xp = xx - n0 * H, e1 = exp(2.0 * xp * H), e2 = e1 * e1, d1 = n0 + 1, d2 = d1 - 2.0, sum = 0.0;
+    for (int i = 0; i < 6; i++, d1 += 2.0, d2 -= 2.0, e1 *= e2) { double t = (2 * i + 1) * H; sum += exp(-t * t) * (e1 / d1 + 1.0 / (d2 * e1)); }
+    return 0.5641895835 * (x > 0.0 ? 1.0 : (x < 0.0 ? -1.0 : 0.0)) * exp(-xp * xp) * sum;
+}
+
+DEVFN double uf_ion_rate(G const double* q, double I)
+{
+    if (q[0] == 0.0) return q[1] * pow(fmax(I, 0.0), q[2]);
+    const double PI_ = 3.141592653589793;
+    double Ef = sqrt(2.0 * fmax(I, 0.0) / (q[7] * q[23] * q[22]));
+    if (Ef <= 0.0) return 0.0;
+    double w = q[3], ms = q[4], ug = q[5], hb = q[21];
+    double g = w * sqrt(ms * ug) / (q[20] * Ef);
+    if (!(g < 1e6)) return 0.0;
+    double Gm = g * g / (1.0 + g * g), X = 1.0 / (1.0 + g * g), kG, eG, kX, eX;
+    uf_elliptic(Gm, &kG, &eG);
+    uf_elliptic(X, &kX, &eX);
+    double x = 2.0 / PI_ * ug / (hb * w) * eX / sqrt(Gm);
+    double nx = floor(x + 1.0);
+    double dec = PI_ * (kG - eG) / eX;
+    double sum = 0.0;
+    for (int k = 0; k < 20000; k++) {
+        double t = exp(-k * dec) * uf_dawson(sqrt(PI_ * PI_ * (2.0 * nx - 2.0 * x + k) / (4.0 * kX * eX)));
+        sum += t;
+        if (k > 10 && t < 1e-12 * sum) break;
+    }
+    double Q = sqrt(PI_ / (2.0 * kX)) * sum;
+    double logW = log(2.0 * w / (9.0 * PI_)) + 1.5 * log(w * ms / (hb * sqrt(Gm))) + log(fmax(Q, 1e-300)) - nx * dec;
+    return exp(logW) / q[6];
+}
+
+/* uf_chi2_plasma_rate: per sample (natural order) the intensity I_j = |A_j|^2 / A_j and the rate W_j of every field, and the total
+   intensity It = (0 + I_0) + I_1 (+ I_2), as Chi2Problem.Nonlinear. */
+KERNEL void uf_chi2_plasma_rate(G const cplx* T, int n, int K, G const double* prm, G double* I, G double* W, G double* It)
+{
+    for (int i = GID; i < n; i += GSZ) {
+        double s = 0.0;
+        for (int j = 0; j < K; j++) {
+            G const double* q = prm + 24 * j;
+            double ij = cabs2(T[j * n + i]) / q[8];
+            I[j * n + i] = ij; s += ij;
+            W[j * n + i] = uf_ion_rate(q, ij);
+        }
+        It[i] = s;
+    }
+}
+
+/* uf_chi2_plasma_scan: one work-item; per field the density history of PlasmaResponse.History (one channel: depletion, avalanche with
+   the field's own intensity and density, recombination) in time order (centred c = natural d - n/2). rho[d], loss[d]: the sums over the
+   fields of the density made before sample d and of the ionisation power density there. peak[0]: running maximum of rho. */
+KERNEL void uf_chi2_plasma_scan(G const double* I, G const double* W, int n, int K, G const double* prm, double dt, G double* rho, G double* loss, G double* peak)
+{
+    if (GID != 0) return;
+    int h = n >> 1;
+    for (int j = 0; j < K; j++) {
+        G const double* q = prm + 24 * j;
+        double dens = q[9], uj = q[10], sigma = q[11], umean = q[12], r = q[13], tr = q[18], beta = q[19], ion = 0.0;
+        int aval = q[17] != 0.0, rec = tr < 1.0e308;   /* tau_rec infinite: no recombination (PlasmaResponse.History) */
+        for (int c = 0; c < n; c++) {
+            int d = c + h; if (d >= n) d -= n;
+            double it = I[j * n + d];
+            double avail = fmax(0.0, dens - ion);
+            double g = W[j * n + d] * avail;
+            ion = fmin(dens, ion + g * dt);
+            double av = aval ? sigma * it / umean * r : 0.0;
+            if (j == 0) { rho[d] = 0.0 + r; loss[d] = 0.0 + g * uj; }
+            else { rho[d] += r; loss[d] += g * uj; }
+            double drho = g + av - (rec ? r / tr : 0.0) - beta * r * r;
+            r = fmax(0.0, r + drho * dt);
+        }
+    }
+    double pk = 0.0;
+    for (int d = 0; d < n; d++) pk = fmax(pk, rho[d]);
+    peak[0] = fmax(peak[0], pk);
+}
+
+/* uf_chi2_plasma_add: the Drude index and the loss on every field at its own carrier (Chi2Problem.Nonlinear, PlasmaResponse.Drude):
+   dn = -d rho + i (d rho / (omega tau_c) + loss / It / (2 k)) (imaginary parts only with absorb), R_a += i k dn A_a; per-group maximum
+   of k (|Re dn| + Im dn) -> part[GRP]. */
+KERNEL void uf_chi2_plasma_add(G const cplx* T, int n, int K, G const double* prm, int absorb, G const double* rho, G const double* loss,
+                               G const double* It, G cplx* R, G double* part)
+{
+    LOC double sm[256];
+    double pm = 0.0;
+    for (int i = GID; i < n; i += GSZ) {
+        double r = rho[i], l = loss[i], it = It[i];
+        if (!(r > 0.0 || l > 0.0)) continue;
+        for (int a = 0; a < K; a++) {
+            G const double* q = prm + 24 * a;
+            double d = q[14], ka = q[16];
+            double re = -d * r, im = absorb ? d * r / q[15] : 0.0;
+            if (absorb && it > 0.0) im += l / it / (2.0 * ka);
+            R[a * n + i] = cadd(R[a * n + i], cmul(C2(-ka * im, ka * re), T[a * n + i]));
+            pm = fmax(pm, ka * (fabs(re) + im));
+        }
+    }
+    sm[LID] = pm;
+    SYNC();
+    for (int s = LSZ / 2; s > 0; s >>= 1) { if (LID < s) sm[LID] = fmax(sm[LID], sm[LID + s]); SYNC(); }
+    if (LID == 0) part[GRP] = sm[0];
+}
+
 /* ---------------------------------------------------------------- ensembles of 1-D envelope problems (EnsembleStepper) */
 /* B members, component-major: component c, member b, sample i at (c B + b) n + i, so member b = (g / n) mod B. Per-member values
    come from prm: h at prm[b]; the factor f multiplies it (0.5 for half steps). */

@@ -787,3 +787,31 @@ takes them for single runs, so G2 is the proof and the words.
 ## Stage 57 -- WP Q2: coverage in CI  (2026-11-29, `dev/wp-Q2`, macOS arm64)
 
 New job `coverage` in `.github/workflows/ci.yml`: `dotnet-coverage` (installed as a dotnet tool, version 18.*, no package reference) around the net10.0 C# suite, `pytest-cov` around the Python tests (pyNLO and LightPipes cross-checks deselected), Cobertura XML uploaded as the artefact `coverage-report`, summary line and table from the new `build/coverage_summary.py` (no threshold; an empty report fails the step). Measured locally: Python 90.2 % lines (506 passed). `dotnet-coverage` 18.12.0 ran the C# suite (730 passed) but wrote an empty report on macOS arm64 ("Profiler was not started"), so the C# number is open until the first Linux CI run; Docker was not running to check on Linux. Choices: non-slow C# suite (instrumentation slows it about 3 times; the job has 120 minutes); line coverage only for Python. Status `done locally; CI run pending`: confirm the job is green and put the C# number into the Coverage table of `docs/testing.md`.
+
+
+## Stage 58 -- WP G4: photo-ionisation in 1-D χ(2) crystals on the device  (2026-11-29, `dev/wp-G4`, macOS arm64, Apple M3, PoCL)
+
+A crystal with `ionization` used to fall back to the CPU (`Chi2Problem.DeviceUnsupportedReason`). Now `Chi2DeviceSpec.Plasma`
+(`Chi2PlasmaDeviceSpec`: 24 doubles per field) carries each field's rate parameters, its density-history constants (avalanche cross
+section from the new `PlasmaResponse.AvalancheCrossSection`, `MeanEnergyJ`, which `History` now uses too) and its Drude coefficient;
+`Chi2Stepper` runs three double-only kernels after `uf_chi2`: `uf_chi2_plasma_rate` (per-sample I_j and W_j, total intensity),
+`uf_chi2_plasma_scan` (one work-item: each field's history, densities and losses summed in the CPU's order, peak of the
+before-sample density) and `uf_chi2_plasma_add` (Drude index and loss on every field at its own carrier, step-size peak).
+
+* **Decision (owner away): no rate table.** The row asked for a per-field rate table, as the envelope path has. The envelope table is
+  off by up to 1e-2 at the Keldysh channel kinks (its test allows 1e-4 in the field), which cannot meet 1e-9. Crystals have only two
+  rate models (`ForSolid`: MPI and Keldysh), so the kernel evaluates both in closed form, porting `KeldyshRate.Rate`, `Elliptic` and
+  `Dawson`. Measured: field 1e-15 (7e-13 for a gain-amplified OPA), same steps, for every case. Other rate models or several channels
+  per field keep the crystal on the CPU with the reason.
+* Precision: plasma kernels exist in double only, so `Chi2Stepper.SupportsReduced` is false with a plasma; `mixed` / `single` run it
+  in double with a note, and `WhyNot` refuses an FP32-only device.
+* Tests: `GpuTests.Chi2Plasma_IonisationDrudeAndLossInCrystals_MatchTheCpu` (the six 1-D runs of `Chi2IonizationTests`, now built by
+  `Chi2IonizationTests.OneDimensionalCases` with the same values, plus a BBO OPA with Keldysh, finite recombination, β and a prepared
+  absorbing plasma), `Chi2Plasma_RunsInDoubleUnderReducedPrecision`, and a chi(2) plasma probe added to the fake FP32-only device test.
+* **Spatial: open, moved to G7.** Spatial χ(2) does not run on the device at all, so its plasma waits for G7 (the kernels take one
+  row; spatial needs area 1 per point and a loop over rows).
+* Physics review (`physics-reviewer`): no bugs. On its advice: the OPA case (third field's block, recombination, absorption), the
+  memory estimate of the per-group peaks, and the peak-report catch narrowed to `GpuException`. Final run: C# 741 passed, 0 failed, 9 skipped; `GpuTests` 27 passed on PoCL; mkdocs strict and style lint green. Left as is: the density scan is one
+  work-item per evaluation (it costs n K serial updates per evaluation, as the envelope plasma path).
+* For the owner (RTX 3060 Ti): NVRTC compile of the new kernels (`uf_elliptic`, `uf_dawson`, `uf_ion_rate`, `uf_chi2_plasma_*`) and
+  `GpuTests Chi2Plasma` on CUDA and OpenCL (`dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll Chi2Plasma FakeFp32`).
