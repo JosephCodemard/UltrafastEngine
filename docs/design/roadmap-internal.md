@@ -192,7 +192,7 @@ as a guide only, never shipped or required; closely ported logic carries attribu
 | Z1 | Opus | M | — | our own ZOS-API connection core (net48): standalone application, extension and interactive modes, `ZOSAPI_NetHelper` initialisation, licence and version checks, clean shutdown; `ZosOpticStudio.cs` split into connection, system access and analyses | builds against the stubs; fake-path tests unchanged; checklist steps written | done 2026-11-25 |
 | Z2 | Opus | M | Z1 | Zernike aberrations (Zernike standard coefficients) → engine wavefront element | fake-path test against known coefficients | done 2026-11-26 |
 | Z3 | Sonnet | S | Z1 | paraxial ABCD matrices from operands | fake-path test against a thick lens | done 2026-11-29 |
-| Z4 | Sonnet | M | Z1 | prism pairs and Martinez stretchers → dispersive engine elements (GDD and TOD from the ray-traced optical path against wavelength) | against the analytic prism-pair and grating-stretcher GDD | open |
+| Z4 | Sonnet | M | Z1 | prism pairs and Martinez stretchers → dispersive engine elements (GDD and TOD from the ray-traced optical path against wavelength) | against the analytic prism-pair and grating-stretcher GDD | done 2026-11-29 |
 | Z5 | Sonnet | S | Z1 | crystal surfaces (orientation and material mapped to engine crystals) | fake-path test | open |
 | Z6 | Sonnet | S | Z1 | menu-integrated OpticStudio extension (Programming tab) | builds; checklist step | open |
 | Z7 | — | — | Z1-Z6 | the owner runs `HARDWARE-CHECKLIST.md` on OpticStudio | checklist ticked; fixes as new WPs | open (owner) |

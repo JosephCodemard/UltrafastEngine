@@ -113,6 +113,8 @@ namespace UltrafastEngine.Zemax
             {
                 if (s >= 2)
                 {
+                    // a stage ends or starts at surface s - 1: no merged gap element may cross the border
+                    if (cfg.Stages.Any(st => st.FromSurface == s - 1 || st.ToSurface == s - 1)) { FlushLinear(); FlushPass(); }
                     var med = media[s - 1];
                     double L = Math.Abs(d.GapLength(jc, s));
                     if (med.Nonlinear)
@@ -164,6 +166,9 @@ namespace UltrafastEngine.Zemax
                     if (cfg.Zernike.Position == "start") sys.Elements.Insert(0, el); else sys.Elements.Add(el);
                 }
             }
+
+            // stages: GDD / TOD / FOD of a stretch of the system as one Taylor element (prism pair, stretcher, ...)
+            if (cfg.Stages.Count > 0) DispersionStages.Apply(sys, d, cfg, notes);
 
             // paraxial ABCD of the optics (surfaces 2..last-1) as a note; the data stays in the sample file (ParaxialData.Matrix)
             if (cfg.Paraxial != null && d.Paraxial != null && d.LastSurface >= 3)
