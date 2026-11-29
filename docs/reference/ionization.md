@@ -71,7 +71,7 @@ and across the spectrum of the pulse Δn(ω) = −ρ e² / (2 n₀ ε₀ m_e ω 
 441, 47 (2007)), the first-order expansion in the density. The propagators apply it as a spectral operator,
 dA/dz(ω) += i (ω/c) R(ω) FFT[Δn_ω₀(t) A(t)](ω), with R(ω) = ω₀ (ω₀ + iν) / (ω (ω + iν)) (R = 1 at the carrier, 0 at
 ω ≤ 0). The blue-shifted leading edge of a broad pulse then sees less plasma than the carrier does, and the electrons
-born in the field take the drift energy they gain from it (U_p of the field at birth, in the loss budget as part of the
+born in the field take the drift energy they gain from it (see **Birth phase** below; in the loss budget as part of the
 absorption). The operator is the same in the envelope, the carrier-resolved and the spatial models. It treats the
 density as slowly varying against the optical cycle (the product ρ(t) A(t) is formed first, then the 1/(ω + iν) factor).
 `"frequencyResolved": false` applies the carrier value instead; the difference is first order in the bandwidth, and for
@@ -84,6 +84,23 @@ its energy from the inverse-bremsstrahlung absorption that the Drude imaginary p
 same number), so it adds no second loss to the field (`Plasma_Avalanche_DoesNotAbsorbTheFieldASecondTime`). With
 `absorption: false` both the inverse-bremsstrahlung term and the ionisation loss are left out (`Physics/Ionization.cs`,
 `PlasmaResponse.Run`): ionisation then takes no energy from the pulse, and only the real part of the Drude index acts.
+
+**Birth phase.** An electron born at rest at phase φ0 of a linearly polarised field E0 cos(ω0 t) keeps the drift
+velocity (e E0 / m ω0) sin φ0, a drift energy 2 U_p sin²φ0, U_p = e² E0² / (4 m ω0²) (Corkum, Phys. Rev. Lett. 71, 1994
+(1993)). The frequency-resolved Drude operator acting on a smooth density gives every electron the mean over a uniform
+birth phase, U_p (with collisions U_p κ (2κ − 1) beside the inverse bremsstrahlung, κ = 1 / (1 + 1/(ω0 τ_c)²); κ = 1 in
+gases at ω0 τ_c ≫ 1). A tunnelling electron is born near a crest of the field, so with the quasi-static rate W(E0 |cos φ|)
+the mean is f U_p,
+
+f(E0) = ∫ 2 sin²φ W(E0 cos φ) dφ / ∫ W(E0 cos φ) dφ  (φ from 0 to π/2),
+
+which tends to 3F/κ³ in the tunnel limit (atomic units, F the field, κ = √(2 Ip)). For argon at 10¹⁴ W/cm², f = 0.11 (3F/κ³ = 0.13):
+at 2 µm the electrons keep about 4 eV of the 37 eV U_p. The envelope and spatial models take f from the quasi-static
+rate of the model (ADK; for PPT the same ADK rate that carrier-resolved mode uses) and give the rest, (1 − f) U_p per
+electron (κ (1 − f) U_p with collisions: the birth phase enters as −κ U_p cos 2φ0), back to the field as a term at the carrier (`Physics/Ionization.cs`, `BirthPhase` and `PlasmaResponse.Run`;
+tabulated against ln I once per rate). MPI and Keldysh rates have no static limit: f = 1. With `"frequencyResolved":
+false` the operator books no drift energy, and nothing is given back. The drift energy comes from the real part of the
+Drude index, so `absorption: false` keeps it.
 
 Every element reports `peakElectronDensityM3` and `peakIonizationFraction`.
 
@@ -110,12 +127,14 @@ as on the CPU. With `compute.precision` `mixed` or `single` such a crystal runs 
 single-precision-only device does not take it.
 
 **Carrier-resolved mode** (`physics.fieldMode: "carrier"`). PPT and ADK use the quasi-static rate at the instantaneous
-field, so the sub-cycle steps of ionisation are resolved; the Drude operator is the one above. The drift energy U_p
-assumes electrons born with a uniform phase of the optical cycle, which is what the cycle-averaged rates of the envelope
-and spatial models and the MPI rate say. In carrier-resolved mode PPT and ADK electrons are born near the crests of the
-field, where the drift velocity is small, so the carrier-resolved model books less than U_p per electron; the two models
-then differ by up to U_p per electron (about 6 eV against 15.8 eV for argon at 800 nm and 10¹⁴ W/cm²; tested only with
-MPI, where they agree).
+field, so the sub-cycle steps of ionisation are resolved, and the birth phase with them: the drift energy comes out of
+the Drude operator, which is the one above. The ionisation energy of these births is made at the crests and is divided by
+the instantaneous intensity, so each electron costs Ip. The bursts of births at the crests are narrow (0.25 rad of the
+cycle for argon at 10¹⁴ W/cm²): on the default grid (`physics.fieldHarmonic` 3, about 8 samples per cycle at 2 µm) the
+births sit up to half a sample off the crest and keep about twice the drift energy; the error falls as dt², to 7 % of
+it at `fieldHarmonic` 12 and 2 % at 24 (`BirthPhaseTests.CarrierResolvedAdk_TakesTheCorkumDriftEnergyPerElectron`). Raise
+`fieldHarmonic` for a run where the drift energy matters. The envelope model with f and the carrier-resolved model then
+agree to 3 % in the energy per electron.
 
 ### In χ(2) crystals
 
@@ -161,12 +180,16 @@ focused; for paraxial beams it agrees with the envelope model.
 * `IonizationTests`: Dawson and elliptic functions; PPT multiphoton order and tunnel limit; Keldysh order; electron
   density = ρ_n ∫ W dt; blue shift and losses; filament clamping; a prepared plasma of fixed density against the Drude
   filter exp(i (ω/c) Δn(ω) L) in the envelope, carrier-resolved and radial models to 1e-8, with 15 rad of phase; the
-  narrow-band limit; the drift energy U_p of the electrons born in the field to 2 %; envelope against carrier-resolved
+  narrow-band limit; the drift energy U_p of the electrons born in the field to 2 % (MPI, a uniform birth phase); envelope against carrier-resolved
   with ionisation for a 10 fs, 2 µm pulse (same MPI rate: 1 % in the energy loss, 2 % in the blue shift,
   `Plasma_EnvelopeAgreesWithCarrierResolved_ForA10FsMidInfraredPulse`); the avalanche does not absorb twice
   (`Plasma_Avalanche_DoesNotAbsorbTheFieldASecondTime`); the skip leaves the result unchanged
   (`NegligibleIonisation_IsSkipped_AndTheResultDoesNotChange`); UPPE against the envelope model for paraxial beams, and
   plasma clamping of the focus (`Uppe_AgreesWithEnvelopeForParaxialBeams_AndPlasmaClampsTheFocus`).
+* `BirthPhaseTests`: f against its tunnel limit 3F/κ³ and the table against the quadrature (1e-4); carrier-resolved ADK
+  (argon, 2 µm, 30 fs, 10¹⁴ W/cm²) against Corkum's f U_p per electron (3 % at `fieldHarmonic` 24, the error falling as
+  dt²) and Ip per electron (1 %); the envelope model against the carrier-resolved one (3 % in the energy per electron,
+  2 % in the density) and against Ip + f U_p (2 %).
 * `Chi2IonizationTests`: a d = 0 crystal with the default Keldysh plasma equals a bulk element of the same index, gap,
   mass and density (0.2 %); each field ionises at its own carrier (no plasma from the fundamental at the harmonic's
   rate); density against ρ_n (1 − exp(−∫ σ_K I^K dt)) to 0.5 %; the Drude phase of a prepared plasma to 0.5 %; the
@@ -182,6 +205,10 @@ focused; for paraxial beams it agrees with the envelope model.
 
 * The envelope model has no negative frequencies: a pulse broadened to zero frequency is cut (see
   [Nonlinear physics](nonlinear.md#limits)).
+* The birth phase uses the quasi-static rate also for PPT at γ ≳ 1, where the electrons of a real atom are born over a
+  wider part of the cycle (non-adiabatic ionisation; Yudin & Ivanov, Phys. Rev. A 64, 013409 (2001)): there f is a lower
+  bound of the drift energy and the old uniform value (f = 1) an upper bound. The electrons' excess energy at birth in
+  the multiphoton regime is not included.
 * A density that changes within a cycle (the carrier-resolved ionisation steps) is resolved in the rate, not in the
   Drude response.
 * Spatial elements and carrier-resolved propagation with ionisation run on the CPU.

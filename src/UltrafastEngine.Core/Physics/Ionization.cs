@@ -206,6 +206,82 @@ namespace UltrafastEngine.Physics
         }
     }
 
+    /// <summary>
+    /// Birth phase of tunnelling electrons (Corkum, Phys. Rev. Lett. 71, 1994 (1993)): an electron born at rest at phase φ0 of a linearly
+    /// polarised field E0 cos(ωt) keeps the drift velocity (e E0 / m ω) sin φ0, a drift energy 2 U_p sin²φ0. A rate that is cycle averaged
+    /// (the envelope and spatial models) gives no birth phase; electrons born with the quasi-static rate W(E0 |cos φ0|) of the model have the
+    /// mean drift energy f U_p,
+    /// <code>f(E0) = ∫ 2 sin²φ W(E0 cos φ) dφ / ∫ W(E0 cos φ) dφ   (φ from 0 to π/2),</code>
+    /// f = 1 for a uniform birth phase, f → 3F/κ³ (atomic units, κ = √(2 Ip)) in the tunnel limit (the ADK exponent at the crest is a
+    /// Gaussian of variance 3F/(2κ³) in φ). Rates without a static limit (MPI, Keldysh) have f = 1.
+    /// <see cref="Table"/> holds ln f on <see cref="TableN"/> nodes of ln I (I = n0 c ε0 E0² / 2, the cycle-averaged intensity), from
+    /// <see cref="PlasmaDeviceSpec.LnIMin"/> to <see cref="PlasmaDeviceSpec.LnIMax"/>; <see cref="FromTable"/> interpolates it linearly
+    /// (the device kernel does the same arithmetic).
+    /// </summary>
+    public static class BirthPhase
+    {
+        public const int TableN = 1024;
+        public static double DLnI => (PlasmaDeviceSpec.LnIMax - PlasmaDeviceSpec.LnIMin) / (TableN - 1);
+        private static readonly Dictionary<string, double[]> Cache = new Dictionary<string, double[]>();
+
+        /// <summary>True when the rate has a quasi-static limit (its birth phase follows the field).</summary>
+        public static bool Applies(IIonizationRate rate) => rate != null && !double.IsNaN(rate.StaticRate(1));
+
+        /// <summary>The mean drift energy of the electrons born in a field of amplitude E0 (V/m), in units of U_p (quadrature of the definition
+        /// above; 1 for a rate without a static limit, NaN when the rate at E0 underflows).</summary>
+        public static double DriftFraction(IIonizationRate rate, double fieldAmplitudeVPerM)
+        {
+            if (!Applies(rate)) return 1;
+            double e0 = fieldAmplitudeVPerM, w0 = rate.StaticRate(e0);
+            if (!(w0 > 0) || double.IsInfinity(w0)) return double.NaN;
+            double LnW(double phi) { double w = rate.StaticRate(e0 * Math.Cos(phi)); return w > 0 ? Math.Log(w / w0) : double.NegativeInfinity; }
+            // the weight falls monotonically from the crest: integrate up to where it is e^-60 of its peak
+            double hi = Math.PI / 2;
+            if (!(LnW(hi * (1 - 1e-9)) > -60))
+            {
+                double lo = 0;
+                for (int it = 0; it < 80; it++) { double m = 0.5 * (lo + hi); if (LnW(m) > -60) lo = m; else hi = m; }
+            }
+            const int M = 2000;   // Simpson intervals (even): more than 100 points per standard deviation of the birth phase
+            double h = hi / M, num = 0, den = 0;
+            for (int j = 0; j <= M; j++)
+            {
+                double phi = j * h, w = Math.Exp(LnW(phi)), s = Math.Sin(phi), c = j == 0 || j == M ? 1 : (j % 2 == 1 ? 4 : 2);
+                num += c * 2 * s * s * w; den += c * w;
+            }
+            return num / den;
+        }
+
+        /// <summary>ln f at the <see cref="TableN"/> nodes for a rate in a medium of index n0 (cached per rate). A node whose rate underflows
+        /// takes f ∝ E0 from the next node above (the tunnel limit; such a field ionises nothing).</summary>
+        public static double[] Table(IIonizationRate rate, double n0)
+        {
+            string key = rate.GetType().FullName + "|" + rate.Description + "|" + n0.ToString("R", CultureInfo.InvariantCulture) + "|" +
+                string.Join("|", new[] { 1e15, 1e17, 1e18 }.Select(x => rate.Rate(x).ToString("R", CultureInfo.InvariantCulture)));
+            lock (Cache) if (Cache.TryGetValue(key, out var hit)) return hit;
+            var tab = new double[TableN];
+            double d = DLnI; bool applies = Applies(rate);
+            for (int i = TableN - 1; i >= 0; i--)
+            {
+                double f = applies ? DriftFraction(rate, Au.FieldFromIntensity(Math.Exp(PlasmaDeviceSpec.LnIMin + i * d), n0)) : 1;
+                tab[i] = f > 0 && !double.IsNaN(f) ? Math.Log(f) : i < TableN - 1 ? tab[i + 1] - 0.5 * d : 0;
+            }
+            lock (Cache) { if (Cache.Count > 64) Cache.Clear(); Cache[key] = tab; }
+            return tab;
+        }
+
+        /// <summary>f at intensity I (W/m^2) from a table (linear in ln f between nodes; the end values outside the range).</summary>
+        public static double FromTable(double[] lnF, double intensity)
+        {
+            if (!(intensity > 0)) return Math.Exp(lnF[0]);
+            double x = (Math.Log(intensity) - PlasmaDeviceSpec.LnIMin) / DLnI;
+            if (x <= 0) return Math.Exp(lnF[0]);
+            if (x >= TableN - 1) return Math.Exp(lnF[TableN - 1]);
+            int i = (int)x; double t = x - i;
+            return Math.Exp(lnF[i] + t * (lnF[i + 1] - lnF[i]));
+        }
+    }
+
     /// <summary>A response that reports values after an element (peak electron density, ...).</summary>
     public interface IReportingResponse
     {
@@ -224,7 +300,7 @@ namespace UltrafastEngine.Physics
     /// </summary>
     public sealed class PlasmaResponse : IDispersiveResponse, IReportingResponse
     {
-        public sealed class Channel { public string Name; public IIonizationRate Rate; public double DensityM3; }
+        public sealed class Channel { public string Name; public IIonizationRate Rate; public double DensityM3; internal double[] DriftLnF; }
         public List<Channel> Channels { get; } = new List<Channel>();
         public double CollisionTimeS { get; set; } = 350e-15;
         public double RecombinationTimeS { get; set; } = double.PositiveInfinity;
@@ -275,8 +351,12 @@ namespace UltrafastEngine.Physics
 
         /// <summary>The electron density and the energy taken by ionisation along the time axis of <paramref name="ctx"/>: rho[i] is the density made before
         /// sample i (what acts on the field there), lossWPerM3[i] the ionisation power density sum_s W_s U_s (ρ_s - ρ_s,ionised) at sample i. The peak density
-        /// is recorded for <see cref="Report"/>. Shared by <see cref="Run"/> and the chi(2) crystals.</summary>
-        public void History(ResponseContext ctx, double[] rho, double[] lossWPerM3)
+        /// is recorded for <see cref="Report"/>. Shared by <see cref="Run"/> and the chi(2) crystals. With <paramref name="driftDeficit"/>, its sample i gets
+        /// sum_s g_s (1 - f_s(I)): the births of the channels whose cycle-averaged rate stands for a quasi-static one (<see cref="BirthPhase"/>) weighted by
+        /// the drift energy a uniform birth phase would give them and the field's crests do not (0 for MPI, Keldysh and in carrier-resolved mode).
+        /// With <paramref name="lossQuasiStaticWPerM3"/> (carrier-resolved mode), the ionisation power of the channels on their quasi-static rate goes there
+        /// instead of to <paramref name="lossWPerM3"/>: it is made at the crests of the field and must be divided by the instantaneous intensity.</summary>
+        public void History(ResponseContext ctx, double[] rho, double[] lossWPerM3, double[] driftDeficit = null, double[] lossQuasiStaticWPerM3 = null)
         {
             int n = ctx.N; double w0 = ctx.Omega0, c = PhysicalConstants.SpeedOfLightMPerS;
             double n0 = double.IsNaN(ctx.N0) ? N0 : ctx.N0;
@@ -293,10 +373,13 @@ namespace UltrafastEngine.Physics
                 {
                     var ch = Channels[k];
                     // carrier-resolved: quasi-static rate at the instantaneous field |E| = sqrt(I_inst / (n0 c eps0))
-                    double W = ctx.CarrierResolved && ctx.InstantIntensity != null && !double.IsNaN(ch.Rate.StaticRate(1)) ? ch.Rate.StaticRate(Math.Sqrt(Math.Max(0, ctx.InstantIntensity[i]) / (n0 * c * Au.Eps0))) : ch.Rate.Rate(I);
+                    bool quasiStatic = ctx.CarrierResolved && ctx.InstantIntensity != null && !double.IsNaN(ch.Rate.StaticRate(1));
+                    double W = quasiStatic ? ch.Rate.StaticRate(Math.Sqrt(Math.Max(0, ctx.InstantIntensity[i]) / (n0 * c * Au.Eps0))) : ch.Rate.Rate(I);
                     double avail = Math.Max(0, ch.DensityM3 - ionised[k]);
                     double g = W * avail;
-                    gen += g; loss += g * ch.Rate.EnergyJ;
+                    gen += g;
+                    if (quasiStatic && lossQuasiStaticWPerM3 != null) lossQuasiStaticWPerM3[i] += g * ch.Rate.EnergyJ; else loss += g * ch.Rate.EnergyJ;
+                    if (driftDeficit != null && !quasiStatic && g > 0 && DriftTable(k) is double[] tab) driftDeficit[i] += g * (1 - BirthPhase.FromTable(tab, I));
                     ionised[k] = Math.Min(ch.DensityM3, ionised[k] + g * dt);
                 }
                 double aval = Avalanche ? sigma * I / uMean * r : 0;
@@ -306,6 +389,15 @@ namespace UltrafastEngine.Physics
                 if (r > peak) peak = r;
             }
             lock (_lock) if (peak > _peakRho) _peakRho = peak;
+        }
+
+        /// <summary>The <see cref="BirthPhase"/> table (ln f against ln I) of channel k, null for a rate without a static limit (built once, at this
+        /// response's index <see cref="N0"/>).</summary>
+        public double[] DriftTable(int k)
+        {
+            var ch = Channels[k];
+            if (!BirthPhase.Applies(ch.Rate)) return null;
+            lock (_lock) return ch.DriftLnF ?? (ch.DriftLnF = BirthPhase.Table(ch.Rate, N0));
         }
 
         /// <summary>The avalanche cross section σ = k0 ω0 τ_c / (n0 ρ_c (1 + ω0²τ_c²)) (m^2) at carrier ω0 and background index n0, as <see cref="History"/> uses it.</summary>
@@ -330,8 +422,19 @@ namespace UltrafastEngine.Physics
             double wt = w0 * CollisionTimeS, k0 = w0 / c;
             double drude = 1 / (2 * n0 * rhoC) / (1 + 1 / (wt * wt));
             var rho = new double[n]; var loss = new double[n];
-            History(ctx, rho, loss);
+            // Birth phase (docs/reference/ionization.md#plasma): with dJ/dt = (e²/m) ρ E - ν J (the time-domain form of the frequency-resolved
+            // operator), an electron born at phase φ0 books U_p [κ (2κ - 1) - κ cos 2φ0] beside the inverse bremsstrahlung, κ = 1 / (1 + 1/(ω0 τ_c)²)
+            // (Corkum's 2 U_p sin²φ0 at κ = 1). A smooth density (cycle-averaged rate) averages cos 2φ0 to 0; births from a quasi-static rate have
+            // <cos 2φ0> = 1 - f (BirthPhase), so they book κ (1 - f) U_p less (U_p κ = drude I / c). That amount goes back to the field here, at the carrier:
+            // Im Δn -= Σ g (1 - f) drude I / c / (2 k0 I). Only on the split (frequency-resolved) path: the carrier-value operator books no drift energy.
+            var deficit = dispRe != null && !ctx.CarrierResolved && Channels.Any(ch => BirthPhase.Applies(ch.Rate)) ? new double[n] : null;
+            // Carrier-resolved mode: the field loses k0 Im Δn E² per unit length, and E² / A_eff is the instantaneous intensity. The ionisation power of a
+            // cycle-averaged rate is smooth and divided by the cycle-averaged intensity (the mean of E² / A_eff); that of a quasi-static rate is made at the
+            // crests, where E² / A_eff is twice the mean, so it is divided by the instantaneous intensity (else each electron would cost 2 Ip).
+            var lossStatic = ctx.CarrierResolved && ctx.InstantIntensity != null && Channels.Any(ch => BirthPhase.Applies(ch.Rate)) ? new double[n] : null;
+            History(ctx, rho, loss, deficit, lossStatic);
             var dRe = dispRe ?? dnRe; var dIm = dispIm ?? dnIm;
+            if (deficit != null) { double coef = drude / c / (2 * k0); for (int i = 0; i < n; i++) dnIm[i] -= deficit[i] * coef; }
             for (int i = 0; i < n; i++)
             {
                 double I = ctx.Intensity[i];
@@ -343,6 +446,7 @@ namespace UltrafastEngine.Physics
                     // The avalanche takes its energy from the inverse-bremsstrahlung absorption already booked in the Drude
                     // imaginary part: aval * uMean / (I 2 k0) = sigma rho / (2 k0) = drude rho / wt. Adding it again would count it twice.
                     if (I > 0) dnIm[i] += loss[i] / I / (2 * k0);
+                    if (lossStatic != null && lossStatic[i] > 0 && ctx.InstantIntensity[i] > 0) dnIm[i] += lossStatic[i] / ctx.InstantIntensity[i] / (2 * k0);
                 }
             }
         }
@@ -394,6 +498,12 @@ namespace UltrafastEngine.Physics
                         TableCache[key] = tab;
                     }
                 Array.Copy(tab, 0, s.LnRate, k * nt, nt);
+            }
+            if (FrequencyResolved && Channels.Any(ch => BirthPhase.Applies(ch.Rate)))
+            {
+                s.DriftLnF = new double[BirthPhase.TableN * Channels.Count];
+                for (int k = 0; k < Channels.Count; k++) { var tab = DriftTable(k); if (tab != null) Array.Copy(tab, 0, s.DriftLnF, k * BirthPhase.TableN, BirthPhase.TableN); }
+                s.DriftCoefficient = s.Drude / c / (2 * k0);
             }
             if (FrequencyResolved)
             {

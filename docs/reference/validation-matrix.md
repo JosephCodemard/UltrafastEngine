@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **784 tests** in 84 classes. **519** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **28** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **787 tests** in 85 classes. **522** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **28** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -10,6 +10,7 @@ Every C# test of the engine: **784 tests** in 84 classes. **519** of them check 
 | [Inter-pulse ASE (both directions, spectrally resolved) and the stress-birefringence pattern](#asestresstests) | `AseStressTests` | 9 | 9 |
 | [Beam sources and masks: Hermite-Gauss, Laguerre-Gauss, Bessel, Airy, measured near fields, axicon, zone plate, vortex, slits](#beamsourcetests) | `BeamSourceTests` | 15 | 14 |
 | [Gaussian beam tracking: thermal lenses and spatio-temporal couplings](#beamtrackingtests) | `BeamTrackingTests` | 17 | 16 |
+| [Photo-ionisation and plasma](#birthphasetests) | `BirthPhaseTests` | 3 | 3 |
 | [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 12 | 8 |
 | [Branched systems: ports, graph compiler, interference, loops](#branchingtests) | `BranchingTests` | 19 | 8 |
 | [Grids: the co-moving frame and the carrier](#carrierframetests) | `CarrierFrameTests` | 5 | 5 |
@@ -185,6 +186,16 @@ Gaussian beam tracking: thermal lenses and spatio-temporal couplings.
 | `TwoGratings_GiveTreacysGdd_AndTheGratingPairsSpatialChirp` | Treacy grating pair (IEEE JQE 5, 454 (1969)), Kostenbauder ray-pulse matrices | 0.1 %, 0.2 % |
 | `TwoGratings_ReproduceTreacysThirdOrderDispersion` | Treacy, IEEE JQE 5, 454 (1969): TOD of the exact grating-pair phase | 0.5 % |
 | `ZeroDispersionStretcher_4f_LeavesNoGddAndNoCouplings` | Martinez zero-dispersion stretcher: GDD = 0 | < 10⁻⁶ of k0 f F² |
+
+## BirthPhaseTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CarrierResolvedAdk_TakesTheCorkumDriftEnergyPerElectron` | Corkum, Phys. Rev. Lett. 71, 1994 (1993): drift energy 2 U_p sin²φ0 per electron born at phase φ0; carrier-resolved ADK resolves φ0 from the field | drift 3 % at fieldHarmonic 24, error falls about 4x per doubling; Ip 1 % |
+| `DriftFraction_TendsToTheTunnelLimit_AndIsOneForAUniformBirthPhase` | tunnel limit of the Corkum birth-phase average: f = <2 sin²φ0> -> 3F/κ³ (ADK exponent at the crest, Gaussian of variance 3F/(2κ³)); f = 1 without a static rate | the ratio tends to 1 linearly in F (2 % at F = 0.002 a.u.); table 1e-4 |
+| `EnvelopeAdk_TakesTheSameDriftEnergyAsTheCarrierResolvedModel` | the envelope model with the quasi-static birth-phase weighting books the drift energy of the carrier-resolved model (Corkum 1993) | 3 % in the energy per electron; 2 % in the density |
 
 ## BranchedElementsTests
 

@@ -1,6 +1,6 @@
 # Air at a focus: rotational Raman, ionisation and pulse retrieval
 
-A 0.4 mJ, 40 fs pulse at 800 nm focused (w0 = 100 µm) in the middle of 1 m of air gains B = 6.65 rad, loses 8.8 % of its energy to photo-ionisation and shifts its spectral centroid from 800 nm to 815 nm; a simulated SHG-FROG of the output retrieves a 50.3 fs pulse (51.3 fs simulated).
+A 0.4 mJ, 40 fs pulse at 800 nm focused (w0 = 100 µm) in the middle of 1 m of air gains B = 6.65 rad, loses 8.1 % of its energy to photo-ionisation and shifts its spectral centroid from 800 nm to 815 nm; a simulated SHG-FROG of the output retrieves a 50.3 fs pulse (51.3 fs simulated).
 
 **The story.** At a focus in air the Kerr response has two parts: the instantaneous electronic one and the delayed rotational Raman
 response of N2 and O2 ([Gases](../../../reference/gases.md)). At the same time photo-ionisation (PPT rates, Drude plasma) makes free
@@ -28,8 +28,8 @@ carrier only, and print the same key numbers.
     ```
 
     ```
-    energy 0.0003649 J (T = 91.22 %), FWHM 51.25 fs (TL 15.38 fs), peak 7.027E+09 W, B = 6.65 rad
-    pcgpa: error 9.75E-06 after 48 iterations, FWHM 50.32 fs
+    energy 0.0003676 J (T = 91.90 %), FWHM 50.93 fs (TL 15.3 fs), peak 7.121E+09 W, B = 6.65 rad
+    pcgpa: error 0.000186 after 300 iterations, FWHM 50.14 fs
     ```
 
 === "Python"
@@ -72,24 +72,25 @@ carrier only, and print the same key numbers.
     ```
 
     ```
-    energy 0.0003649 J (T = 91.22 %), FWHM 51.25 fs (TL 15.38 fs), peak 7.027E+09 W, B = 6.65 rad
-      electrons: 1.87E+22 /m^3, ionisation fraction 0.00075, centroid 815 nm
-    pcgpa: error 9.75E-06 after 48 iterations, FWHM 50.32 fs
-    carrier-only plasma: centroid 813 nm, energy loss 7.5 % (frequency-resolved: 8.8 %)
+    energy 0.0003676 J (T = 91.90 %), FWHM 50.93 fs (TL 15.3 fs), peak 7.121E+09 W, B = 6.65 rad
+      electrons: 1.95E+22 /m^3, ionisation fraction 0.00079, centroid 815 nm
+    pcgpa: error 0.000186 after 300 iterations, FWHM 50.14 fs
+    carrier-only plasma: centroid 813 nm, energy loss 7.5 % (frequency-resolved: 8.1 %)
     ```
 
 **What it shows.**
 
-* `summary.json` → `elements[0].values`: `peakElectronDensityM3` (1.9e22 m⁻³) and `peakIonizationFraction` (7.5e-4).
-* The spectrum broadens (B = 6.65 rad) and its centroid moves to the red (815 nm). The simulated FWHM is 51.25 fs, longer than the
-  40 fs input; the transform limit of the broadened spectrum is 15.4 fs.
-* The FROG and its retrieval: `retrieved/retrieval.json` (G = 9.7e-6, FWHM 50.3 fs against 51.3 fs simulated, within 2 %);
+* `summary.json` → `elements[0].values`: `peakElectronDensityM3` (2.0e22 m⁻³) and `peakIonizationFraction` (7.9e-4).
+* The spectrum broadens (B = 6.65 rad) and its centroid moves to the red (815 nm). The simulated FWHM is 50.93 fs, longer than the
+  40 fs input; the transform limit of the broadened spectrum is 15.3 fs.
+* The FROG and its retrieval: `retrieved/retrieval.json` (G = 1.9e-4 when it stops at the 300-iteration limit, FWHM 50.1 fs against 50.9 fs simulated, within 2 %);
   `retrieved/retrieved_spectrum.csv` can be the input of another run
   (`"pulse": {"shape": "spectrum", "spectrum": {"csv": "retrieved/retrieved_spectrum.csv"}, "energyJ": 3.7e-4}`). The SHG-FROG cannot
   tell E(t) from E*(-t), so the sign of the chirp of the retrieved pulse is ambiguous (the retrieval notes say so).
 * **Frequency-resolved plasma.** With `"ionization": {"frequencyResolved": false}` the Drude index is applied at the carrier only, as
-  versions before this one did: the centroid moves to 813 nm and the energy loss drops from 8.8 % to 7.5 %, because the electrons
-  born in the field also take their drift energy U_p in the frequency-resolved model
+  versions before this one did: the centroid moves to 813 nm and the energy loss drops from 8.1 % to 7.5 %, because the electrons
+  born in the field also take their drift energy in the frequency-resolved model: f U_p, with f the share that tunnelling near
+  the crests of the field leaves them (birth phase)
   ([Ionisation](../../../reference/ionization.md#plasma)).
 
 **Limits.** The peak power is 0.8 of the critical power of air, and the engine warns that self-focusing is not modelled in 1-D. For a
