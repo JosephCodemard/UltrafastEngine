@@ -1,0 +1,12 @@
+{
+  "title": "A nonlinear medium you define: n(x, y, z, t, I, F)",
+  "summary": "A 10 mm doped-glass rod whose index is an expression of position, time, intensity and fluence gives B = 0.418 rad and a 351 um beam after 200 mm; the same medium written as a Python function agrees exactly, and an n2 gradient across the rod steers the beam by +3.4 um.",
+  "group": "GettingStarted",
+  "script": "run.json",
+  "plugins": [],
+  "figures": [
+    "hero.png"
+  ],
+  "wave": 2,
+  "python": true
+}

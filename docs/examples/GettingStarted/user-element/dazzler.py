@@ -60,7 +60,7 @@ def main():
     clipped = uf.run(system(gdd, tod, window_nm=40), spec, elements={"dazzler": dazzler})
     for name, r in (("no shaper", plain), ("shaper (GDD + TOD)", shaped), ("shaper + 40 nm window", clipped)):
         o = r.summary["output"]
-        print(f"{name:22s}: FWHM {o['fwhmS'] * 1e15:7.1f} fs (TL {o['transformLimitFwhmS'] * 1e15:5.1f} fs), "
+        print(f"{name:22s}: FWHM {o['fwhmS'] * 1e15:6.3G} fs (TL {o['transformLimitFwhmS'] * 1e15:5.3G} fs), "
               f"energy {o['energyJ'] * 1e9:.3f} nJ")
     try:
         import matplotlib.pyplot as plt
