@@ -1,3 +1,9 @@
+// Chi2Problem.cs -- coupled-wave chi(2) propagation (plus chi(3) SPM / XPM and photo-ionisation with its plasma) of 2 or 3 fields that
+// share one time grid, 1-D (assumed Gaussian modes) or spatial (a transverse basis); and what a device back-end needs to run the 1-D model.
+//
+// Classes: Chi2Problem (IPropagationProblem: Nonlinear(state, z, rate), CouplingAt(z), DeviceSpec(), DeviceUnsupportedReason, Plasmas),
+//   Chi2Field (one field), Chi2DeviceSpec (1-D model for a device), Chi2PlasmaDeviceSpec (its plasma term: per-field rate parameters,
+//   density-history constants, Drude coefficients)
 using System;
 using System.Collections.Generic;
 using System.Linq;

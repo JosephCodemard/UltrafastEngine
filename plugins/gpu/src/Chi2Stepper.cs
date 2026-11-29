@@ -71,7 +71,7 @@ namespace UltrafastEngine.Plugins.Gpu
         }
 
         public static long MemoryNeeded(Chi2DeviceSpec p) => 16L * p.K * p.N * 16 + 8L * p.K * p.N
-            + (p.Plasma != null ? 8L * (2L * p.K * p.N + 3L * p.N + p.Plasma.Parameters.Length + 1 + 1024) : 0);
+            + (p.Plasma != null ? 8L * (2L * p.K * p.N + 3L * p.N + p.Plasma.Parameters.Length + 1 + p.N) : 0);   // p.N bounds the work groups of the per-group peaks
 
         protected override double NextBreakpoint(double z) => _p.NextBreakpoint(z);
 
@@ -122,7 +122,8 @@ namespace UltrafastEngine.Plugins.Gpu
         {
             if (_pl != null && _plPeak != null && _pl.ReportPeakDensity != null)
             {
-                try { var pk = new double[1]; S.Read(_plPeak, pk); _pl.ReportPeakDensity(pk[0]); } catch { }
+                try { var pk = new double[1]; S.Read(_plPeak, pk); _pl.ReportPeakDensity(pk[0]); }
+                catch (GpuException) { }   // a failed device: the CPU fall-back records the density itself
             }
             _fft?.Dispose(); if (_mixed) _fftOp?.Dispose();
             base.Dispose();

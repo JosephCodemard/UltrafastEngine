@@ -308,7 +308,18 @@ namespace UltrafastEngine.Tests
         {
             // WP G4: photo-ionisation in a chi(2) crystal used to send the element back to the CPU
             var devices = AllDevices();
-            foreach (var (name, sys, spec) in Chi2IonizationTests.OneDimensionalCases())
+            // beyond the physics tests' runs: three waves (the third field's block), finite recombination with beta, a prepared plasma with absorption
+            JsonObject Gp(double lam, double fwhm, double e) => O("shape", "gaussian", "centerWavelengthM", lam, "durationFwhmS", fwhm, "energyJ", e);
+            var ion = O("bandGapEv", 6.5, "effectiveMass", 0.5, "neutralDensityM3", 2e28, "collisionTimeS", 2e-15, "recombinationTimeS", 150e-15,
+                "recombinationBetaM3PerS", 2e-15, "electronDensityM3", 1e23, "skipNegligible", false);
+            var opa = O("id", "x", "type", "crystal", "crystal", "BBO", "lengthM", 2e-3, "interaction", O("process", "opa", "type", "I"),
+                "beam", O("kind", "gaussian", "w0M", 60e-6), "aux", A(O("role", "pump", "pulse", Gp(515e-9, 300e-15, 40e-6), "beam", O("kind", "gaussian", "radiusM", 60e-6), "delayS", 0.0)),
+                "ionization", ion, "output", "signal");
+            var opaSys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "opa", "elements", A(opa)));
+            var cases = Chi2IonizationTests.OneDimensionalCases().ToList();
+            cases.Add(("BBO OPA (three waves), Keldysh, recombination, prepared plasma with absorption", opaSys,
+                c => Specs.RunSpec.FromJson(O("format", "ultrafast-run", "version", 2, "pulse", Gp(800e-9, 300e-15, 1e-9), "compute", c))));
+            foreach (var (name, sys, spec) in cases)
             {
                 var c = Simulation.Run(sys, spec(O("backend", "cpu")));
                 var rc = c.Records[0];

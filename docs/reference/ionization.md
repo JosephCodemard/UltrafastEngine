@@ -102,6 +102,13 @@ one more FFT. With an MPI rate (a straight line in the table) the device equals 
 kinks where a multiphoton channel closes; there the table is off by up to 1e-2 locally and the ionised density of a
 pulse by up to 4e-6, far below the uncertainty of the rate models themselves.
 
+**On a GPU in a χ(2) crystal** (1-D coupled waves) the plasma term runs on the device too. There the rates are not
+tabulated: the kernel evaluates the MPI and the Keldysh formulas themselves (the same arithmetic as the CPU models), so
+the kinks cost nothing and the device equals the CPU to rounding (1e-15 in the field, the same steps). Each field's
+density history is integrated by one work-item, and the Drude index and the loss act on every field at its own carrier,
+as on the CPU. With `compute.precision` `mixed` or `single` such a crystal runs in double (the note says so), and a
+single-precision-only device does not take it.
+
 **Carrier-resolved mode** (`physics.fieldMode: "carrier"`). PPT and ADK use the quasi-static rate at the instantaneous
 field, so the sub-cycle steps of ionisation are resolved; the Drude operator is the one above. The drift energy U_p
 assumes electrons born with a uniform phase of the optical cycle, which is what the cycle-averaged rates of the envelope
@@ -167,6 +174,9 @@ focused; for paraxial beams it agrees with the envelope model.
   against the 1-D density (1 %).
 * `GpuTests.Plasma_IonisationDrudeAndAvalanche_MatchTheCpu`: the device plasma term against the CPU (1e-16 for MPI,
   4e-6 in the density for PPT and Keldysh).
+* `GpuTests.Chi2Plasma_IonisationDrudeAndLossInCrystals_MatchTheCpu`: the six 1-D runs of `Chi2IonizationTests` and a
+  three-wave OPA with recombination and a prepared absorbing plasma, on the device against the CPU: field, energy, energy
+  taken, conversion, peak density to 1e-9 and the same steps (measured 1e-15, 7e-13 for the OPA, on PoCL); `Chi2Plasma_RunsInDoubleUnderReducedPrecision`.
 
 ## Limits
 
@@ -178,7 +188,8 @@ focused; for paraxial beams it agrees with the envelope model.
 * In χ(2) crystals: multiphoton steps that mix colours (one photon of each field) are not included, so the plasma is a
   lower bound where both fields are strong; each field's avalanche follows its own intensity; a prepared density
   (`electronDensityM3`) is counted once; the Drude response is applied at each field's carrier, not frequency by
-  frequency; the plasma is made by the pulse as it is at each z (no memory between steps), as in bulk elements. A crystal
-  with a plasma runs on the CPU (`chi2` device kernels are used only without a plasma).
+  frequency; the plasma is made by the pulse as it is at each z (no memory between steps), as in bulk elements. A 1-D
+  crystal with a plasma runs on a GPU in double precision; a spatial one runs on the CPU (spatial χ(2) is not on the
+  device yet).
 * The solid ionisation data (band gaps, masses, densities, times) are `unverified` catalogue values;
   `physics.strictMaterials` refuses them ([strict mode](materials.md#strict-mode)).
