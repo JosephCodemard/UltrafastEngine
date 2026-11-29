@@ -956,3 +956,7 @@ before-sample density) and `uf_chi2_plasma_add` (Drude index and loss on every f
   (documented; not changed, as the default grid is sized for the Kerr harmonics).
 * Tests `BirthPhaseTests` (3): argon, 2 µm, 30 fs, 10¹⁴ W/cm², ADK. Envelope 19.69 eV per electron against Ip + f U_p = 19.59 eV; carrier-resolved
   (`fieldHarmonic` 24) within 3 %; the uniform phase would give 51 eV. GPU parity unchanged (PPT 6e-5, as before).
+* Physics review: no bug; the refund κ (1 − f) U_p is exact with collisions (an electron born at φ0 books U_p [κ (2κ − 1) − κ cos 2φ0], numpy
+  model of dJ/dt = (e²/m) ρ E − ν J); comment and docs corrected to say so. Left open: no test at finite collision time, no spatial or two-channel
+  (air) birth-phase test (the GPU PPT parity case runs with the refund); the table is built at the response's n0; no run-time warning for
+  carrier-resolved ionisation on the default `fieldHarmonic`; avalanche electrons still get U_p from the operator (not reviewed, older than P13).

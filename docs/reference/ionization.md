@@ -88,7 +88,8 @@ same number), so it adds no second loss to the field (`Plasma_Avalanche_DoesNotA
 **Birth phase.** An electron born at rest at phase φ0 of a linearly polarised field E0 cos(ω0 t) keeps the drift
 velocity (e E0 / m ω0) sin φ0, a drift energy 2 U_p sin²φ0, U_p = e² E0² / (4 m ω0²) (Corkum, Phys. Rev. Lett. 71, 1994
 (1993)). The frequency-resolved Drude operator acting on a smooth density gives every electron the mean over a uniform
-birth phase, U_p. A tunnelling electron is born near a crest of the field, so with the quasi-static rate W(E0 |cos φ|)
+birth phase, U_p (with collisions U_p κ (2κ − 1) beside the inverse bremsstrahlung, κ = 1 / (1 + 1/(ω0 τ_c)²); κ = 1 in
+gases at ω0 τ_c ≫ 1). A tunnelling electron is born near a crest of the field, so with the quasi-static rate W(E0 |cos φ|)
 the mean is f U_p,
 
 f(E0) = ∫ 2 sin²φ W(E0 cos φ) dφ / ∫ W(E0 cos φ) dφ  (φ from 0 to π/2),
@@ -96,7 +97,7 @@ f(E0) = ∫ 2 sin²φ W(E0 cos φ) dφ / ∫ W(E0 cos φ) dφ  (φ from 0 to π/
 which tends to 3F/κ³ in the tunnel limit (atomic units, F the field, κ = √(2 Ip)). For argon at 10¹⁴ W/cm², f = 0.11 (3F/κ³ = 0.13):
 at 2 µm the electrons keep about 4 eV of the 37 eV U_p. The envelope and spatial models take f from the quasi-static
 rate of the model (ADK; for PPT the same ADK rate that carrier-resolved mode uses) and give the rest, (1 − f) U_p per
-electron, back to the field as a term at the carrier (`Physics/Ionization.cs`, `BirthPhase` and `PlasmaResponse.Run`;
+electron (κ (1 − f) U_p with collisions: the birth phase enters as −κ U_p cos 2φ0), back to the field as a term at the carrier (`Physics/Ionization.cs`, `BirthPhase` and `PlasmaResponse.Run`;
 tabulated against ln I once per rate). MPI and Keldysh rates have no static limit: f = 1. With `"frequencyResolved":
 false` the operator books no drift energy, and nothing is given back. The drift energy comes from the real part of the
 Drude index, so `absorption: false` keeps it.

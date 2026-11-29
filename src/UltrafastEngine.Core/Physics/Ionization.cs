@@ -422,9 +422,10 @@ namespace UltrafastEngine.Physics
             double wt = w0 * CollisionTimeS, k0 = w0 / c;
             double drude = 1 / (2 * n0 * rhoC) / (1 + 1 / (wt * wt));
             var rho = new double[n]; var loss = new double[n];
-            // Birth phase (docs/reference/ionization.md#plasma): the frequency-resolved Drude operator gives the electrons born from a cycle-averaged
-            // rate the drift energy of a uniform birth phase, U_p κ per electron (κ = 1 / (1 + 1/(ω0 τ_c)²), U_p κ = drude I / c). Electrons born with
-            // a quasi-static rate keep f U_p κ (BirthPhase); the rest, (1 - f) U_p κ per electron, goes back to the field here, at the carrier:
+            // Birth phase (docs/reference/ionization.md#plasma): with dJ/dt = (e²/m) ρ E - ν J (the time-domain form of the frequency-resolved
+            // operator), an electron born at phase φ0 books U_p [κ (2κ - 1) - κ cos 2φ0] beside the inverse bremsstrahlung, κ = 1 / (1 + 1/(ω0 τ_c)²)
+            // (Corkum's 2 U_p sin²φ0 at κ = 1). A smooth density (cycle-averaged rate) averages cos 2φ0 to 0; births from a quasi-static rate have
+            // <cos 2φ0> = 1 - f (BirthPhase), so they book κ (1 - f) U_p less (U_p κ = drude I / c). That amount goes back to the field here, at the carrier:
             // Im Δn -= Σ g (1 - f) drude I / c / (2 k0 I). Only on the split (frequency-resolved) path: the carrier-value operator books no drift energy.
             var deficit = dispRe != null && !ctx.CarrierResolved && Channels.Any(ch => BirthPhase.Applies(ch.Rate)) ? new double[n] : null;
             // Carrier-resolved mode: the field loses k0 Im Δn E² per unit length, and E² / A_eff is the instantaneous intensity. The ionisation power of a
