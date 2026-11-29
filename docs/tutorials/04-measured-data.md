@@ -84,7 +84,7 @@ ultrafast run plate.ufs run-measured.json -o results-4a
 ```
   measured data:
     spectrum               spectrometer   chi^2 2.462E+04  (481 points)  rms error 3.58 %
-    ac                     autocorrelator chi^2 824.3      (201 points)  rms error 2.03 %
+    ac                     autocorrelator chi^2 835.9      (201 points)  rms error 2.04 %
     power                  energyMeter    chi^2 63.1       (1 points)
       energyJ: measured 2.623E-07 +- 7.9E-09, simulated 1.998E-07 (-7.9 sigma)
 ```
@@ -119,18 +119,18 @@ ultrafast-plot results-4b
 
 ```
 fit: calibrate parameters against the measured instruments ...
-  fit: chi^2 2.553E+04 -> 581.1 (683 points, reduced 0.853), 4 iterations, 16 runs
+  fit: chi^2 2.554E+04 -> 581.4 (683 points, reduced 0.854), 4 iterations, 16 runs
   energy                                 2.64066E-07 +- 1.29E-09     (start 2E-07)
-  chirp                                     116.593 +- 3.09         (start 0)
+  chirp                                     116.818 +- 3.09         (start 0)
   spectrum                           rms error 3.58 % -> 0.46 %
-  ac                                 rms error 2.05 % -> 0.92 %
-  power                              chi^2 63.1 -> 0.0344
+  ac                                 rms error 2.06 % -> 0.92 %
+  power                              chi^2 63.1 -> 0.0311
 ```
 
 | | true (used to make the data) | fitted |
 |---|---|---|
 | energy | 260 nJ | 264.1 ± 1.3 nJ |
-| chirp | +120 fs² | +116.6 ± 3.1 fs² |
+| chirp | +120 fs² | +116.8 ± 3.1 fs² |
 
 The reduced χ² is 0.86, so the model explains the data down to the noise. The chirp is found within 1.1 error bars.
 The energy is 1.6 % high, with an error bar of 0.5 %: the power meter's reading in the data is itself about 1 % high

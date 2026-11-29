@@ -16,7 +16,7 @@ opposite phase:
 ```
 accumulated dispersion: GDD = 4711 fs^2, TOD = 3111 fs^3
 no shaper             : FWHM   522.8 fs (TL  25.0 fs), energy 1.000 nJ
-shaper (GDD + TOD)    : FWHM    25.0 fs (TL  25.0 fs), energy 1.000 nJ
+shaper (GDD + TOD)    : FWHM    25.1 fs (TL  25.0 fs), energy 1.000 nJ
 shaper + 40 nm window : FWHM    46.2 fs (TL  46.2 fs), energy 0.775 nJ
 ```
 
