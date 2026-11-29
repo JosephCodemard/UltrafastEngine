@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **731 tests** in 79 classes. **472** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **27** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **729 tests** in 78 classes. **468** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **27** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -18,7 +18,6 @@ Every C# test of the engine: **731 tests** in 79 classes. **472** of them check 
 | [Multi-pass cell modes (Kerr-matched Herriott and quasi-concentric cells)](#cellmodetests) | `CellModeTests` | 7 | 7 |
 | [Ionisation in chi(2) crystals](#chi2ionizationtests) | `Chi2IonizationTests` | 7 | 7 |
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#chi2tests) | `Chi2Tests` | 16 | 8 |
-| [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#componenttests) | `ComponentTests` | 22 | 16 |
 | [CPU FFTs and compute back-ends](#computetests) | `ComputeTests` | 5 | 1 |
 | [Core sweep: element keys that override the material's must be read from the element itself](#coresweeptests) | `CoreSweepTests` | 5 | 5 |
@@ -70,7 +69,7 @@ Every C# test of the engine: **731 tests** in 79 classes. **472** of them check 
 | [Pulse retrieval (FROG, d-scan)](#retrievaltests) | `RetrievalTests` | 2 | 2 |
 | [Regressions from the review: M^2, second moments, packets at ports, steady-state loops](#reviewregressiontests) | `ReviewRegressionTests` | 8 | 8 |
 | [Identical elements (sameAs) with transverse models](#sameastests) | `SameAsTests` | 1 | 1 |
-| [Schemas, validation and migrations](#schematests) | `SchemaTests` | 6 | 1 |
+| [Schemas, validation and migrations](#schematests) | `SchemaTests` | 8 | 1 |
 | [Single-shot time-to-space cross-correlator (window, resolution, position to delay)](#singleshotcorrelatortests) | `SingleShotCorrelatorTests` | 8 | 8 |
 | [Small-scale self-focusing](#smallscaletests) | `SmallScaleTests` | 4 | 3 |
 | [Position-dependent properties of spatial elements](#spatialpropertytests) | `SpatialPropertyTests` | 4 | 2 |
@@ -323,17 +322,6 @@ Ionisation in chi(2) crystals.
 | `Shg_PlaneWave_MatchesArmstrongTanhSquared` | Armstrong et al., Phys. Rev. 127, 1918 (1962): tanh² SHG | 1e-09, 0.02 % |
 | `Shg_RadialModelAgreesWithGaussianOverlapAtLowConversion` | Gaussian-mode overlap of low-conversion SHG | 1 % |
 | `UserElement_CSharpCallbackAppliesSpectralPhase` | -- | -- |
-
-## CliRetrieveTests
-
-Retrieval from the command line.
-
-| test | reference | tolerance |
-|---|---|---|
-| `Cli_Dscan_RetrievesWithAFundamentalSpectrumFile` | known spectral phase (GDD -40 fs^2, TOD 400 fs^3) | residual 1 %, duration 5 % |
-| `Cli_MultiFrog_RetrievesTwoPulsesFromASpecFile` | Kida et al. 2014 double FROG; known GDD +195 and +580 fs^2 | trace errors 1.5e-2, GDD 6 % with sign |
-| `Cli_Pcgpa_And_Epie_RetrieveAnShgFrogFile` | known chirped pulse (the FROG of the engine's own frog instrument) | FROG error 5e-3, duration 3 % |
-| `Cli_Xfrog_UsesAMeasuredReferenceFile` | known chirped pulse, reference given as a spectrum file | FROG error 1e-2, duration 3 %, GDD 8 % with its sign |
 
 ## ComponentTests
 
@@ -1155,6 +1143,8 @@ Schemas, validation and migrations.
 | `ExamplesUseOnlyDeclaredOptions` | -- | -- |
 | `Migration_V1Cameras_BecomeTheUnifiedCamera` | -- | -- |
 | `Schemas_AreGeneratedForEveryElementAndInstrument` | -- | -- |
+| `StudyCommand_WrongKey_IsAnErrorUnderStrictOptions` | -- | -- |
+| `StudyKeys_AreCheckedAgainstTheStudySpec` | -- | -- |
 | `UnitInKeyRenames_OldNamesStillWork_AndNewOnesAreDeclared` | 1.0.0 renames (the unit goes into the key): the old names are rewritten on load with a note, give an identical run, and the new names pass the strict key check | exact |
 | `UnknownKey_IsReportedWithSuggestion` | -- | -- |
 

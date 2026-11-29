@@ -1,6 +1,6 @@
 """Generate python/src/ultrafast/types.py (TypedDicts for editor autocompletion) from the JSON Schemas.
 
-    python3 python/tools/gen_types.py            # regenerate after `ultrafast schema system/run -o schemas/...`
+    python3 python/tools/gen_types.py            # regenerate after `ultrafast schema system/run/study -o schemas/...`
     python3 python/tools/gen_types.py --check    # exit 1 if types.py is out of date
 
 Every element type becomes a TypedDict (``PlateElement``, ``MirrorElement``, ...), every nested object of the
@@ -18,6 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SYS = ROOT / "schemas" / "ufs.schema.json"
 RUN = ROOT / "schemas" / "run.schema.json"
+STUDY = ROOT / "schemas" / "study.schema.json"
 OUT = ROOT / "python" / "src" / "ultrafast" / "types.py"
 
 
@@ -131,8 +132,9 @@ def _doc(s: str) -> str:
 def generate() -> str:
     sysd = json.loads(SYS.read_text(encoding="utf-8"))
     rund = json.loads(RUN.read_text(encoding="utf-8"))
+    studyd = json.loads(STUDY.read_text(encoding="utf-8"))
     defs = dict(sysd.get("definitions", {}))
-    for k, v in rund.get("definitions", {}).items():
+    for k, v in list(rund.get("definitions", {}).items()) + list(studyd.get("definitions", {}).items()):
         defs.setdefault(k, v)
     g = Gen(defs, "")
     out = [
@@ -175,7 +177,19 @@ def generate() -> str:
     out.append(g.typed_dict("System", {"properties": sp}, doc=sysd.get("description") or "An ultrafast-system file (.ufs)."))
     out += ["", ""]
     out.append(g.typed_dict("RunSpec", {"properties": rund.get("properties", {})}, doc=rund.get("description") or "A run spec."))
-    out += ["", "", "__all__ = [" + ", ".join(repr(n) for n in sorted(set(g.names.values()) | {"System", "RunSpec", "Element"})) + "]", ""]
+    out += ["", ""]
+    sprops = dict(studyd.get("properties", {}))
+    out.append(g.typed_dict("Study", {"properties": sprops}, doc=studyd.get("description") or "A study."))
+    # keyword options of ultrafast.study() / ultrafast.scan(): the study keys that are not their own arguments
+    own = {"system", "run", "parameters", "outputs", "mode", "output", "format", "$schema"}
+    out += ["", ""]
+    out.append(g.typed_dict("StudyOptions", {"properties": {k: v for k, v in sprops.items() if k not in own}},
+                            doc="Keyword options of ``ultrafast.study()``: the study keys that are not arguments of their own."))
+    out += ["", ""]
+    out.append(g.typed_dict("ScanOptions", {"properties": {k: v for k, v in sprops.items() if k not in own | {"fidelity", "cache", "parallel"}}},
+                            doc="Keyword options of ``ultrafast.scan()``: the study keys that are not arguments of their own."))
+    names = set(g.names.values()) | {"System", "RunSpec", "Element", "Study", "StudyOptions", "ScanOptions"}
+    out += ["", "", "__all__ = [" + ", ".join(repr(n) for n in sorted(names)) + "]", ""]
     return "\n".join(out)
 
 

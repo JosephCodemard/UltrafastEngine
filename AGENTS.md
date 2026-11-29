@@ -27,8 +27,8 @@ skills, hooks) -- see [docs/claude-code.md](docs/claude-code.md).
 
 * No NuGet packages. The core targets `net10.0` and `net48`: guard newer APIs with `#if NET`.
 * Every element type and option is declared in `src/UltrafastEngine.Core/Schema/BuiltIn*.cs`. After changing one,
-  regenerate (tests check all five):
-  `ultrafast schema system -o schemas/ufs.schema.json`, `ultrafast schema run -o schemas/run.schema.json`,
+  regenerate (tests check all six):
+  `ultrafast schema system -o schemas/ufs.schema.json`, `ultrafast schema run -o schemas/run.schema.json`, `ultrafast schema study -o schemas/study.schema.json`,
   `ultrafast reference -o docs/reference/options.md`, `python3 python/tools/gen_types.py`,
   `python3 python/tools/gen_api_docs.py`.
 * SI units, with the unit in the key name (`lengthM`, `energyJ`, `gddFs2`).

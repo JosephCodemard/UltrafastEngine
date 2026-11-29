@@ -37,8 +37,8 @@ namespace UltrafastEngine.Cli
         Write a commented starter run spec.
   ultrafast plugins [list|install <folder|zip>|remove <id>|paths]
         Installed plugins (fitting, zemax, ...), where they are searched, and installing / removing them.
-  ultrafast schema [system|run] [-o file.schema.json]
-        JSON Schema of system files / run specs (for editor autocompletion; see docs/reference/schema.md).
+  ultrafast schema [system|run|study] [-o file.schema.json]
+        JSON Schema of system files / run specs / studies (for editor autocompletion; see docs/reference/schema.md).
   ultrafast reference [-o options.md]
         Markdown reference of every option (generated from the engine; docs/reference/options.md).
   ultrafast migrate <file.ufs|run.json> [-o out]
@@ -327,7 +327,8 @@ Docs: docs/index.md   Examples: docs/examples/";
         private static int SchemaCommand(string[] a)
         {
             string which = Positional(a).FirstOrDefault() ?? "system";
-            var schema = which.StartsWith("r", StringComparison.OrdinalIgnoreCase) ? Schema.SchemaGenerator.RunSchema() : Schema.SchemaGenerator.SystemSchema();
+            var schema = which.StartsWith("r", StringComparison.OrdinalIgnoreCase) ? Schema.SchemaGenerator.RunSchema()
+                : which.StartsWith("st", StringComparison.OrdinalIgnoreCase) ? Schema.SchemaGenerator.StudySchema() : Schema.SchemaGenerator.SystemSchema();
             string text = schema.ToJson(true);
             string o = Opt(a, "-o");
             if (o == null) Console.WriteLine(text); else { File.WriteAllText(o, text); Console.WriteLine("wrote " + o); }

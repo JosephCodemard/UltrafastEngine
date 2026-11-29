@@ -53,6 +53,35 @@ A run: the pulse, the instruments and numerical settings. More: [run-spec.md](ru
 | `compute` | object (`compute`) |  |  | Compute back-end and threads |
 | `coherence` | object (`coherence`) |  |  | Partially coherent beam: a run over coherent modes (docs/reference/transverse.md#partial-coherence) |
 
+## Study
+
+Top-level keys of a parameter study (`study.json`).
+
+A parameter study: what to vary, what to record and how (docs/reference/studies.md). More: [studies.md](studies.md)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `format` | string |  |  | "ultrafast-study" (optional, not checked) |
+| `system` | any |  |  | The system file (path) or the system object **Required.** |
+| `run` | any |  |  | The run spec (path) or the run object **Required.** |
+| `mode` | `"scan"` \| `"optimize"` \| `"sensitivity"` \| `"coherence"` |  | scan | What the study does |
+| `sampling` | `"grid"` \| `"random"` \| `"lhs"` \| `"sobol"` |  | grid | Scan sampler |
+| `samples` | integer |  | 64 | Points for random, lhs, sobol (ignored by grid); sensitivity sobol |
+| `seed` | integer |  | 1 | Seed of the samplers |
+| `parallel` | integer |  | 1 | Points run at the same time |
+| `freezeGrid` | boolean |  | true | Use one grid for every point (comparable results) |
+| `prefixCache` | boolean |  | true | Restart each point from the cached unchanged part of the system |
+| `ensemble` | any |  | up to 64 with a GPU back-end | Device ensembles (docs/reference/studies.md#speed): true / false, or the largest number of points per launch |
+| `cache` | string |  |  | Folder of the point cache (a repeated or interrupted study computes only the missing points) |
+| `fidelity` | string |  |  | Replaces the run's fidelity (quick, standard or full; docs/reference/fidelity.md) |
+| `output` | string |  |  | Folder for the result files (study.json, study.csv, ...) |
+| `parameters` | array of `studyParameter` |  |  | What to vary (not needed for mode coherence) |
+| `outputs` | array |  |  | Outputs to record, e.g. "pulse:end/fwhmS" (not needed for mode coherence) |
+| `arrayOutputs` | array |  |  | Whole arrays to keep per point, as "instrument/array" (written to study.npz) |
+| `objective` | object (`studyObjective`) |  |  | Optimize mode: what to minimise, maximise or hit |
+| `sensitivity` | object (`studySensitivity`) |  |  | Sensitivity mode settings |
+| `coherence` | object (`studyCoherence`) |  |  | Coherence mode settings |
+
 ## Pulse
 
 `run.pulse`.
@@ -2133,6 +2162,51 @@ A camera sensor.
 Also accepts: `sensorFlat` (see *Common key groups*).
 
 No parameters of its own.
+
+### `studyCoherence`
+
+Settings of a coherence study (docs/reference/studies.md#modes).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `trials` | integer |  | 10 | Runs with independent quantum noise (at least 2) |
+| `at` | string |  | end | Where the coherence is taken (an element id, a probe id or end) |
+
+### `studyObjective`
+
+Objective of an optimize study (docs/reference/studies.md#modes).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `output` | string |  |  | The output to optimise (added to outputs) **Required.** |
+| `goal` | `"min"` \| `"max"` \| `"target"` |  | min | Minimise, maximise or reach target |
+| `target` | number |  |  | Value to reach (goal target) |
+| `maxEvaluations` | integer |  | 200 | Largest number of runs |
+| `tolerance` | number |  | 1e-4 | Convergence tolerance on the scaled box |
+
+### `studyParameter`
+
+One varied parameter of a study (docs/reference/studies.md#parameters).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `path` | string |  |  | What changes: element:ID/key, material:NAME/property, type:NAME/property, pulse/key, run/a/b, system/a/b **Required.** |
+| `min` | number |  |  | Lower bound (with max; not needed with values) |
+| `max` | number |  |  | Upper bound |
+| `values` | array |  |  | Explicit values (instead of min and max) |
+| `scale` | `"linear"` \| `"log"` |  | linear | Spacing between min and max |
+| `points` | integer |  | 5 | Points per parameter on a grid |
+| `nominal` | number |  | the middle of the range | Value of the reference run and of local sensitivities |
+
+### `studySensitivity`
+
+Settings of a sensitivity study (docs/reference/studies.md#modes).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `method` | `"local"` \| `"sobol"` |  | local | Central differences, or Sobol indices |
+| `stepFraction` | number |  | 0.01 | Relative step of the central differences |
+| `samples` | integer |  |  | Samples of the Sobol method (default: the study's samples) |
 
 ### `transverse`
 

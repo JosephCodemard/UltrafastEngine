@@ -128,8 +128,11 @@ namespace UltrafastEngine
                 run = RunSpec.FromJson(ro, baseDirectory);
             }
             var so = r.GetObject("study") ?? r;
+            var studyWarnings = Schema.Validator.CheckStudy(so, ReferenceEquals(so, r));
+            if (studyWarnings.Count > 0 && Environment.GetEnvironmentVariable("ULTRAFAST_STRICT_OPTIONS") == "1") throw new JsonException(string.Join("\n", studyWarnings));
             var spec = StudySpec.FromJson(so);
             var res = Studies.Run(sys, run, spec);
+            res.Notes.InsertRange(0, studyWarnings);
             var outDir = r.GetString("output");
             if (outDir != null) res.Write(Abs(outDir, baseDirectory));
             return res.ToJson();

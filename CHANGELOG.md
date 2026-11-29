@@ -7,6 +7,8 @@ internal development stages and were never released; they are kept as the develo
 
 **Retrieval (2026-11-28, WP P6)**
 - **`ultrafast retrieve multiFrog spec.json`** (alias `doubleFrog`): several traces that share pulses from the command line; **`--reference gate.csv`** gives an XFROG trace its measured gate (wavelength, intensity, phase); `uf.retrieve(..., reference=...)` in Python. The command's logic moved to `Api/RetrieveCli.cs` (the tests run it); new `CliRetrieveTests` (one per mode).
+**Studies (2026-11-28, WP P5)**
+- **`schemas/study.schema.json`**, generated from the option registry like the other two (`ultrafast schema study`), and the keys of a study checked: a wrong key, type or `mode` is a note in the result, and an error under `ULTRAFAST_STRICT_OPTIONS=1`. Python `study()` and `scan()` take typed keyword options (`ultrafast.types.Study`, `StudyOptions`, `StudyParameter`, ...). Tests `SchemaTests.Study*`, `test_schema.py`.
 
 **Materials (2026-11-28, WP P4)**
 - **Built-in metals `Ag`, `Au`, `Al`**: complex index n + ik tables (Rakić et al., Appl. Opt. 37, 5271 (1998), Brendel-Bormann fit, fetched from refractiveindex.info, status `verified`), new catalogue model `tabulatedNk`. A mirror with `"after": "Ag"` now has complex Fresnel reflection (reflectance and s-p phase); tested against the textbook equations for the Stokes vector of circular light at 45° (`MetalMirrorTests`).

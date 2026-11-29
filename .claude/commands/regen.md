@@ -1,5 +1,5 @@
 ---
-description: Regenerate the six generated files (schemas, options.md, materials-catalogue.md, Python types and API docs) and check them
+description: Regenerate the generated files (schemas, options.md, materials-catalogue.md, Python types and API docs) and check them
 allowed-tools: Bash(dotnet build:*), Bash(dotnet src/UltrafastEngine.Cli/bin/*), Bash(python3 python/tools/*), Bash(git diff:*), Bash(mypy:*)
 ---
 Regenerate everything derived from the schema declarations, the Python docstrings and the test attributes:
@@ -9,6 +9,7 @@ dotnet build src/UltrafastEngine.Cli -c Release -f net10.0 2>&1 | grep -E "rror\
 U="dotnet src/UltrafastEngine.Cli/bin/Release/net10.0/ultrafast.dll"
 $U schema system -o schemas/ufs.schema.json
 $U schema run -o schemas/run.schema.json
+$U schema study -o schemas/study.schema.json
 $U reference -o docs/reference/options.md
 $U reference materials -o docs/reference/materials-catalogue.md
 python3 python/tools/gen_types.py

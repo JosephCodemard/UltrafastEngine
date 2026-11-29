@@ -4,7 +4,7 @@ Every option the engine reads is declared once, in the **option registry** (`Ult
 JSON type, SI unit, default and meaning. This page describes what the registry produces, the checks a run makes against it, the format
 versions and the renamed keys. From that single source the engine produces:
 
-* the **JSON Schemas** `schemas/ufs.schema.json` and `schemas/run.schema.json`, for editor completion and checking;
+* the **JSON Schemas** `schemas/ufs.schema.json`, `schemas/run.schema.json` and `schemas/study.schema.json`, for editor completion and checking;
 * the **unknown-key warnings** of every run (typos no longer go unnoticed);
 * the **[option reference](options.md)** (generated Markdown);
 * the Python TypedDicts (`ultrafast.types`), the Python API reference ([python-api.md](python-api.md)) and the
@@ -38,6 +38,7 @@ JSONC mode (VS Code: `"files.associations": {"*.ufs": "jsonc"}`).
 ```bash
 ultrafast schema system -o ufs.schema.json     # regenerate (includes the plugins installed here)
 ultrafast schema run -o run.schema.json
+ultrafast schema study -o study.schema.json
 ultrafast reference -o docs/reference/options.md
 ```
 
@@ -52,13 +53,14 @@ WARNING: Instrument 'spec' (spectrometer): "resolutionM" should be a number (m).
 
 * unknown keys (with the closest known key as a suggestion), wrong JSON types, values outside an enumeration,
   missing required keys and deprecated keys;
+* a study (`study.json`) is checked the same way, with its parameters, objective, sensitivity and coherence objects;
 * nested objects (`sampling`, `imaging`, `sensor`, `pump`, `interaction`, aux beams, ...) and model objects whose
   kind declares its parameters are checked too;
 * keys starting with `_` (for example `_comment`), `$schema`, and `comment`, `description`, `notes` are free text everywhere;
 * top-level keys of a system file are not checked.
 
 They are warnings because the engine ignores keys it does not know. Set `ULTRAFAST_STRICT_OPTIONS=1` to make them
-errors (recommended in CI). The test `SchemaTests.ExamplesUseOnlyDeclaredOptions` runs every example file through
+errors (recommended in CI). The test `SchemaTests.ExamplesUseOnlyDeclaredOptions` runs every example file (system, run and study) through
 the checks, and the whole test suite runs clean in strict mode.
 
 ## Format versions and migrations

@@ -6,12 +6,17 @@ import json
 import os
 import warnings
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple, TypedDict, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, List, Literal, Mapping, Optional, Sequence, Tuple, TypedDict, Union
 
 import numpy as np
 
 from . import _native as N
 from . import measured as _measured
+
+if TYPE_CHECKING:  # typed keys of a study (schemas/study.schema.json, python/tools/gen_types.py)
+    from typing_extensions import Unpack
+
+    from . import types as T
 
 PathLike = Union[str, os.PathLike]
 JsonLike = Union[Mapping[str, Any], str, os.PathLike]
@@ -168,14 +173,17 @@ def _preflight(system: Any, run_spec: Any, memory: str, copies: int = 1) -> None
         warnings.warn(msg, MemoryWarning, stacklevel=3)
 
 
-def study(system: Any, run_spec: Any, parameters: Sequence[Mapping[str, Any]] = (), outputs: Sequence[str] = (), mode: str = "scan",
-          output: Optional[PathLike] = None, **options: Any) -> dict:
+def study(system: Any, run_spec: Any, parameters: "Sequence[T.StudyParameter]" = (), outputs: Sequence[str] = (),
+          mode: Literal["scan", "optimize", "sensitivity", "coherence"] = "scan",
+          output: Optional[PathLike] = None, **options: "Unpack[T.StudyOptions]") -> dict:
     """Parameter study (docs/reference/studies.md): ``mode`` "scan" (``sampling`` grid | random | lhs | sobol,
     ``samples``), "optimize" (``objective={"output": ..., "goal": "min" | "max" | "target", "target": ...}``) or
     "sensitivity" (``sensitivity={"method": "local" | "sobol"}``) or "coherence" (``coherence={"trials": 10, "at": "end"}``:
     repeated runs with independent quantum noise, result in ``analysis["coherence"]``). Parameters are ``{"path": "element:ID/key", "min",
     "max"}``; outputs are names like ``"pulse:end/fwhmS"``, ``"record:plate/BIntegralRad"``, ``"instrument:ac/fwhmS"``.
-    Returns the study result (rows, analysis); ``output`` also writes study.json / study.csv."""
+    Returns the study result (rows, analysis); ``output`` also writes study.json / study.csv. The keyword options are the other keys
+    of a study (``T.StudyOptions``, from schemas/study.schema.json); a key the engine does not know is an error under
+    ``ULTRAFAST_STRICT_OPTIONS=1`` and a note in the result otherwise."""
     req: Dict[str, Any] = {"command": "study", "system": _as_source(system), "run": _as_source(run_spec),
                            "parameters": list(parameters), "outputs": list(outputs), "mode": mode}
     req.update(options)
@@ -243,8 +251,9 @@ class Scan:
         return f"<Scan {'x'.join(str(n) for n in self.shape)} points, outputs {self.outputs}, {state}>"
 
 
-def scan(system: Any, run_spec: Any, axes: Mapping[str, Sequence[float]], outputs: Sequence[str], fidelity: Optional[str] = None,
-         cache: Optional[PathLike] = None, parallel: int = 1, memory: str = "warn", **options: Any) -> Scan:
+def scan(system: Any, run_spec: Any, axes: Mapping[str, Sequence[float]], outputs: Sequence[str],
+         fidelity: Optional[Literal["quick", "standard", "full"]] = None,
+         cache: Optional[PathLike] = None, parallel: int = 1, memory: str = "warn", **options: "Unpack[T.ScanOptions]") -> Scan:
     """Lazy grid scan over named axes (docs/reference/studies.md). ``axes`` maps a study path (``"element:plate/lengthM"``,
     ``"pulse/chirp/gddFs2"``, ...) to its values; every combination is run. ``outputs`` are study output names
     (``"pulse:end/fwhmS"``). Returns a :class:`Scan`; reading ``scan["pulse:end/fwhmS"]`` runs it and gives an array with one
