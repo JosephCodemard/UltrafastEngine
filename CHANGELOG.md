@@ -5,6 +5,8 @@
 The first version published on PyPI is the **alpha** `1.0.0a1` (`pip install --pre "ultrafast-engine[hosted]"`; the import name is `ultrafast`); later alphas fix what use in the lab shows, and `1.0.0` follows when they have settled. The files carry `1.0.0`; the alpha is the tag `v1.0.0a1` (decision E17). The version numbers 2.0.0-alpha.1 to 2.2.0 below were
 internal development stages and were never released; they are kept as the development history. Plugins and the engine carry the same version.
 
+**CI (2026-11-29, WP Q2)**
+- **Coverage job**: `dotnet-coverage` (a dotnet tool) for the C# suite and `pytest-cov` for Python; reports uploaded as the artefact `coverage-report`, one summary line per suite, no threshold. `build/coverage_summary.py`; numbers in `docs/testing.md`.
 **GPU (2026-11-29, WP G2)**
 - **FP32-only OpenCL devices (Apple silicon, integrated GPUs) are named in the install and GPU docs, and `auto` never downgrades silently**: it picks such a device only with `compute.precision: "single"` and the element note says so; a double run skips it and says why. Tested with a fake FP32-only device (no hardware).
 **Retrieval (2026-11-29, WP P12)**
