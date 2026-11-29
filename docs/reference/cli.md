@@ -71,7 +71,7 @@ The same calculators, and the beam and nonlinear ones that need no engine, are i
 | `ULTRAFAST_CUDA_LIB_DIR`, `ULTRAFAST_CUDA_NO_VENDOR=1`, `ULTRAFAST_OPENCL_LIBRARY`, `ULTRAFAST_OPENCL_ALLOW_CPU=1` | GPU library locations; `ALLOW_CPU` lets `backend: auto` use an OpenCL CPU device ([gpu plugin](../plugins/gpu.md)) |
 | `ULTRAFAST_HOME` | folder of user plugins and the user material library; default `~/.ultrafast` |
 | `ULTRAFAST_PLUGIN_PATH`, `ULTRAFAST_NO_PLUGINS=1` | extra plugin folders; run the bare core ([plugins](plugins.md)) |
-| `ULTRAFAST_MATERIALS`, `ULTRAFAST_RII_PATH`, `ULTRAFAST_HITRAN_DIR` | user catalogue folder (default `~/.ultrafast/materials`), a local refractiveindex.info `data` folder, the HITRAN line files (default `~/.ultrafast/hitran`) |
+| `ULTRAFAST_MATERIALS`, `ULTRAFAST_RII_PATH`, `ULTRAFAST_HITRAN_DIR` | user catalogue folder (default `$ULTRAFAST_HOME/materials`, else `~/.ultrafast/materials`), a local refractiveindex.info `data` folder, the HITRAN line files (default `~/.ultrafast/hitran`) |
 | `ULTRAFAST_PLOT_STYLE` | default plot style |
 | `ULTRAFAST_PYTHON` | the Python interpreter that `ultrafast twin` starts (default `python3`, `python` on Windows; [twin plugin](../plugins/twin.md)) |
 | `ULTRAFAST_LIBRARY` | path of the native library the Python package loads (a source build) |
@@ -88,7 +88,7 @@ The same calculators, and the beam and nonlinear ones that need no engine, are i
 | 2 | an error in a file or a model: a missing file, invalid JSON, a failed compile or run (`ULTRAFAST_DEBUG=1` adds the stack trace) |
 | 3 | `ultrafast validate` printed `INVALID`, or `ultrafast devices --selftest` found a device that disagrees with the CPU |
 
-Unknown-key warnings do not change the exit code unless `ULTRAFAST_STRICT_OPTIONS=1` makes them errors.
+Code 3 is kept apart from 2 on purpose: 2 means the command could not do its job (no file, no result), 3 means it did its job and the answer is "this file is invalid" (or "this device disagrees"), which scripts can test for separately. Unknown-key warnings do not change the exit code unless `ULTRAFAST_STRICT_OPTIONS=1` makes them errors.
 
 ## Validation
 

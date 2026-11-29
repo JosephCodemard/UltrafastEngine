@@ -73,6 +73,10 @@ class AmplifierElement(TypedDict, total=False):
     """Crystal temperature [K]"""
     dopingDensityM3: float
     """Doping density (overrides the medium's) [1/m^3]"""
+    n2: float
+    """Nonlinear index of the host for the gain element's own self-phase modulation (default: the host material's) [m^2/W]"""
+    pumpDurationS: float
+    """cw pump: pumping time before a single shot (default 8 upper-state lifetimes) [s]"""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -167,7 +171,7 @@ class AopdfElement(TypedDict, total=False):
 
 
 class ApertureElement(TypedDict, total=False):
-    """A hard or soft aperture (clips; acts on a carried transverse profile). (docs/reference/elements.md#aperture)"""
+    """A hard or soft aperture (clips; acts on a carried transverse profile). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -275,7 +279,7 @@ class BeamSplitterElement(TypedDict, total=False):
 
 
 class BulkElement(TypedDict, total=False):
-    """Propagation in a material, nonlinear when it has a beam and n2. (docs/reference/elements.md#bulk)"""
+    """Propagation in a material, nonlinear when it has a beam and n2. (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -289,8 +293,8 @@ class BulkElement(TypedDict, total=False):
     """Traced group delay of y [s]"""
     transmission: Union[float, List[float]]
     """Per-wavelength internal transmission (else the material's attenuation)"""
-    dispersionSource: Literal["data", "material"]
-    """Use traced data or the material index Default: data."""
+    dispersionSource: Literal["auto", "data", "material"]
+    """auto: the traced data unless the material index was overridden; data: always the traced group delay; material: always the material index Default: auto."""
     airPathM: float
     """Air path whose data are relative to air [m]"""
     air: Any
@@ -360,7 +364,7 @@ class BulkElement(TypedDict, total=False):
 
 
 class ChirpedMirrorElement(TypedDict, total=False):
-    """Chirped (dispersive) mirror: GDD/TOD/FOD per bounce. (docs/reference/elements.md#chirpedmirror)"""
+    """Chirped (dispersive) mirror: GDD/TOD/FOD per bounce. (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -468,7 +472,7 @@ class CrystalElement(TypedDict, total=False):
     n2: float
     """n2 of the crystal [m^2/W]"""
     seedNoise: bool
-    """Seed generated fields with vacuum noise Default: true."""
+    """Seed generated fields with vacuum noise (opt-in: runs are deterministic by default) Default: false."""
     noiseSeed: int
     """Noise random seed"""
     spectralMargin: float
@@ -510,7 +514,7 @@ class CrystalElement(TypedDict, total=False):
 
 
 class CustomElement(TypedDict, total=False):
-    """A spectral filter: any filter model (transmission and phase). (docs/reference/elements.md#filter)"""
+    """A spectral filter: any filter model (transmission and phase). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -718,7 +722,7 @@ class DichroicElement(TypedDict, total=False):
 
 
 class DispersionElement(TypedDict, total=False):
-    """Linear dispersion: sampled group delay, spectral phase or Taylor coefficients. (docs/reference/elements.md#dispersion)"""
+    """Linear dispersion: sampled group delay, spectral phase or Taylor coefficients. (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -957,7 +961,7 @@ class FiberElement(TypedDict, total=False):
 
 
 class FilterElement(TypedDict, total=False):
-    """A spectral filter: any filter model (transmission and phase). (docs/reference/elements.md#filter)"""
+    """A spectral filter: any filter model (transmission and phase). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -1046,6 +1050,10 @@ class GainElement(TypedDict, total=False):
     """Crystal temperature [K]"""
     dopingDensityM3: float
     """Doping density (overrides the medium's) [1/m^3]"""
+    n2: float
+    """Nonlinear index of the host for the gain element's own self-phase modulation (default: the host material's) [m^2/W]"""
+    pumpDurationS: float
+    """cw pump: pumping time before a single shot (default 8 upper-state lifetimes) [s]"""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -1079,7 +1087,7 @@ class GainElement(TypedDict, total=False):
 
 
 class GapElement(TypedDict, total=False):
-    """Free space (air by default); linear unless nonlinear: true. (docs/reference/elements.md#bulk)"""
+    """Free space (air by default); linear unless nonlinear: true. (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -1093,8 +1101,8 @@ class GapElement(TypedDict, total=False):
     """Traced group delay of y [s]"""
     transmission: Union[float, List[float]]
     """Per-wavelength internal transmission (else the material's attenuation)"""
-    dispersionSource: Literal["data", "material"]
-    """Use traced data or the material index Default: data."""
+    dispersionSource: Literal["auto", "data", "material"]
+    """auto: the traced data unless the material index was overridden; data: always the traced group delay; material: always the material index Default: auto."""
     airPathM: float
     """Air path whose data are relative to air [m]"""
     air: Any
@@ -1164,7 +1172,7 @@ class GapElement(TypedDict, total=False):
 
 
 class GratingElement(TypedDict, total=False):
-    """A diffracting surface (one grating). (docs/reference/elements.md#surfaces)"""
+    """A diffracting surface (one grating). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -1179,7 +1187,7 @@ class GratingElement(TypedDict, total=False):
     aoiDeg: Union[float, List[float]]
     """Angle of incidence in degrees [deg]"""
     coating: Union[float, str, Dict[str, Any], List[Any]]
-    """Coating name (from coatings) or inline coating; none = bare Fresnel A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Coating name (from coatings) or inline coating; none = bare Fresnel A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     ripple: Any
     """Phase / amplitude ripple of the coating: {phaseRmsRad, amplitudeRms, maxDelayS (5e-12), seed, components (64)} -- a random ripple whose pedestal lies within +-maxDelayS (docs/reference/coatings.md#coating-ripple). Measured ripple: a table coating"""
     delayedScatter: Any
@@ -1269,7 +1277,7 @@ class GratingElement(TypedDict, total=False):
 
 
 class GratingPairElement(TypedDict, total=False):
-    """Treacy grating pair (exact dispersion; negative separation = stretcher). (docs/reference/elements.md#gratingpair)"""
+    """Treacy grating pair (exact dispersion; negative separation = stretcher). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -1322,7 +1330,7 @@ class GratingPairElement(TypedDict, total=False):
 
 
 class InterfaceElement(TypedDict, total=False):
-    """A refracting surface: Fresnel or coating, clipping, polarisation basis. (docs/reference/elements.md#surfaces)"""
+    """A refracting surface: Fresnel or coating, clipping, polarisation basis. (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -1337,7 +1345,7 @@ class InterfaceElement(TypedDict, total=False):
     aoiDeg: Union[float, List[float]]
     """Angle of incidence in degrees [deg]"""
     coating: Union[float, str, Dict[str, Any], List[Any]]
-    """Coating name (from coatings) or inline coating; none = bare Fresnel A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Coating name (from coatings) or inline coating; none = bare Fresnel A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     ripple: Any
     """Phase / amplitude ripple of the coating: {phaseRmsRad, amplitudeRms, maxDelayS (5e-12), seed, components (64)} -- a random ripple whose pedestal lies within +-maxDelayS (docs/reference/coatings.md#coating-ripple). Measured ripple: a table coating"""
     delayedScatter: Any
@@ -1474,7 +1482,7 @@ class LeakMirrorElement(TypedDict, total=False):
 
 
 class LensElement(TypedDict, total=False):
-    """Thin lens on a carried transverse profile (chromatic with a material). (docs/reference/elements.md#lens)"""
+    """Thin lens on a carried transverse profile (chromatic with a material). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -1590,7 +1598,7 @@ class MaskElement(TypedDict, total=False):
 
 
 class MirrorElement(TypedDict, total=False):
-    """A reflecting surface: coating, AOI, s/p phases, curvature. (docs/reference/elements.md#surfaces)"""
+    """A reflecting surface: coating, AOI, s/p phases, curvature. (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -1605,7 +1613,7 @@ class MirrorElement(TypedDict, total=False):
     aoiDeg: Union[float, List[float]]
     """Angle of incidence in degrees [deg]"""
     coating: Union[float, str, Dict[str, Any], List[Any]]
-    """Coating name (from coatings) or inline coating; none = bare Fresnel A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Coating name (from coatings) or inline coating; none = bare Fresnel A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     ripple: Any
     """Phase / amplitude ripple of the coating: {phaseRmsRad, amplitudeRms, maxDelayS (5e-12), seed, components (64)} -- a random ripple whose pedestal lies within +-maxDelayS (docs/reference/coatings.md#coating-ripple). Measured ripple: a table coating"""
     delayedScatter: Any
@@ -1797,11 +1805,11 @@ class NdFilterElement(TypedDict, total=False):
     medium: str
     """Surrounding medium Default: Air."""
     coating: Union[float, str, Dict[str, Any], List[Any]]
-    """Coating of both surfaces A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Coating of both surfaces A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     coatingFront: Union[float, str, Dict[str, Any], List[Any]]
-    """Front coating A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Front coating A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     coatingBack: Union[float, str, Dict[str, Any], List[Any]]
-    """Back coating A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Back coating A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     wedgeDeg: float
     """Wedge angle (tilts the ghosts) [deg] Default: 0."""
     ghosts: Any
@@ -1926,19 +1934,19 @@ class OscillatorElement(TypedDict, total=False):
     seedEnergyJ: float
     """Energy of the starting pulse [J]"""
     roundTrips: Any
-    """Maximum round trips, or {max}"""
+    """Maximum round trips, or an object {max, tolerance, checkEvery, snapshots} (the three keys are also read on the element itself)"""
     checkEvery: int
-    """Convergence check interval Default: 25."""
+    """Convergence check interval, in round trips Default: 25."""
     tolerance: float
-    """Convergence tolerance"""
+    """Convergence tolerance Default: 1e-5."""
     gridPoints: int
     """Samples the oscillator iterates on Default: 4096."""
     relaxation: float
-    """cavity: inversion relaxation per round trip Default: 0.2."""
+    """cavity: inversion relaxation per round trip (also read inside the gain object) Default: 0.2."""
     passesPerRoundTrip: int
-    """cavity: crystal passes per round trip Default: 2."""
+    """cavity: crystal passes per round trip (also read inside the gain object) Default: 2."""
     snapshots: int
-    """Evolution snapshots kept"""
+    """Evolution snapshots kept Default: 120."""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -1989,11 +1997,11 @@ class PlateElement(TypedDict, total=False):
     medium: str
     """Surrounding medium Default: Air."""
     coating: Union[float, str, Dict[str, Any], List[Any]]
-    """Coating of both surfaces A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Coating of both surfaces A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     coatingFront: Union[float, str, Dict[str, Any], List[Any]]
-    """Front coating A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Front coating A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     coatingBack: Union[float, str, Dict[str, Any], List[Any]]
-    """Back coating A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Back coating A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     wedgeDeg: float
     """Wedge angle (tilts the ghosts) [deg] Default: 0."""
     ghosts: Any
@@ -2077,7 +2085,7 @@ class PlateElement(TypedDict, total=False):
 
 
 class PolarizerElement(TypedDict, total=False):
-    """A linear polariser. (docs/reference/elements.md#polarizer)"""
+    """A linear polariser. (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -2230,7 +2238,7 @@ class PrismElement(TypedDict, total=False):
 
 
 class ProbeElement(TypedDict, total=False):
-    """A named place in the beam (does nothing; snapshots and instruments). (docs/reference/elements.md#probe)"""
+    """A named place in the beam (does nothing; snapshots and instruments). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -2312,7 +2320,7 @@ class ResonatorElement(TypedDict, total=False):
 
 
 class RotatorElement(TypedDict, total=False):
-    """Rotates the polarisation (and the image). (docs/reference/elements.md#rotator)"""
+    """Rotates the polarisation (and the image). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -2607,7 +2615,7 @@ class ThinFilmPolarizerElement(TypedDict, total=False):
     low: str
     """Low-index film Default: SiO2_film."""
     coatingBack: Union[float, str, Dict[str, Any], List[Any]]
-    """Back-surface coating A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Back-surface coating A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     transmissionP: float
     """ideal: Tp Default: 0.98."""
     transmissionS: float
@@ -2730,7 +2738,7 @@ class TransformElement(TypedDict, total=False):
 
 
 class UserElement(TypedDict, total=False):
-    """Your own function of the main beam's spectrum (Python, C#, C). (docs/reference/elements.md#user)"""
+    """Your own function of the main beam's spectrum (Python, C#, C). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -3805,7 +3813,7 @@ class AuxBeamShape(TypedDict, total=False):
     w0M: float
     """Radius (alternative key) [m]"""
     order: int
-    """superGaussian order Default: 6."""
+    """superGaussian order Default: 4."""
     radiusOfCurvatureM: float
     """Wavefront radius of curvature [m]"""
     decenterXM: float
@@ -4829,13 +4837,13 @@ class PulseSpectrum(TypedDict, total=False):
 class Pump(TypedDict, total=False):
     """A pump for gain media."""
     kind: Literal["cw", "pulsed", "none"]
-    """Pump type Default: cw."""
+    """Pump type (default: pulsed when energyJ is given, else cw) Default: cw."""
     powerW: float
     """cw power [W]"""
     energyJ: float
     """Pump pulse energy [J]"""
     pumpDurationS: float
-    """Pump pulse duration [s]"""
+    """cw pump: pumping time before a single shot (default 8 upper-state lifetimes); also read as an element key [s]"""
     wavelengthM: float
     """Pump wavelength [m]"""
     radiusM: float
@@ -4843,7 +4851,7 @@ class Pump(TypedDict, total=False):
     profile: Literal["tophat", "gaussian", "superGaussian"]
     """Pump profile Default: tophat."""
     order: int
-    """superGaussian order"""
+    """superGaussian order Default: 4."""
     passes: int
     """1, or 2 (reflected back) Default: 1."""
     delayS: float
@@ -4963,7 +4971,7 @@ class Sensor(TypedDict, total=False):
 
 
 class Stepper(TypedDict, total=False):
-    """Nonlinear solver (docs/reference/solvers.md)."""
+    """Nonlinear solver (docs/reference/nonlinear.md#steppers)."""
     method: Literal["adaptive", "rk4ip"]
     """Adaptive ERK4(3)-IP or fixed-step RK4IP Default: adaptive."""
     tolerance: float
@@ -5063,7 +5071,7 @@ class StudySensitivity(TypedDict, total=False):
 
 
 class Transverse(TypedDict, total=False):
-    """Spatial model of an element (docs/reference/spatial-models.md)."""
+    """Spatial model of an element (docs/reference/transverse.md)."""
     model: Literal["none", "radial", "cartesian"]
     """Representation Default: none."""
     points: int
@@ -5097,7 +5105,7 @@ class Transverse(TypedDict, total=False):
     frequencyBlock: int
     """Streaming: a linear spatial element propagates the stored frequencies in blocks of this many, so its propagator holds a block instead of all of them and a block-sized work buffer is added (saves memory for blocks under half the stored frequencies); the result does not depend on it. 0 = all at once Default: 0."""
     absorbingBoundary: Any
-    """Linear elements: absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures) Default: false."""
+    """Absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures) Default: false."""
     comment: Any
     """Free text."""
     description: Any
@@ -5113,6 +5121,7 @@ Element = Union["AmplifierElement", "AopdfElement", "ApertureElement", "BeamSpli
 System = TypedDict('System', {
     'format': Literal["ultrafast-system"],  # Must be "ultrafast-system".
     'version': int,  # Format version (older versions are migrated on load).
+    'topology': Literal["sequential", "branched"],  # sequential: one chain of elements; branched: splitters and ports, linked by "from" / "to" (docs/refe
     'name': str,  # Name of the system
     'description': str,  # Free text
     'source': Dict[str, Any],  # Provenance of the file (written by exporters, e.g. the zemax plugin); free-form

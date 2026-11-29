@@ -52,6 +52,9 @@ namespace UltrafastEngine.Tests
                 files++;
                 var o = JsonValue.Parse(f.Value).AsObject();
                 var qs = o.GetObject("quantities");
+                var al = o.GetArray("aliases");
+                // the empty alias of Air is deliberate: an empty material name means air (EveryBuiltInName_ResolvesToACatalogueEntry_AndBuilds); no other entry may have one
+                if (al != null && o.GetString("id") != "Air") foreach (var a in al) if (string.IsNullOrWhiteSpace(a.AsString())) bad.Add(f.Key + ": an empty alias");
                 foreach (var q in qs)
                 {
                     var qo = q.Value.AsObject();

@@ -70,7 +70,7 @@ namespace UltrafastEngine.Schema
         public string Description = "";
         /// <summary>"core" or the plugin id that provides the component.</summary>
         public string Origin = "core";
-        /// <summary>Documentation page (relative to docs/), e.g. "reference/elements.md#bulk".</summary>
+        /// <summary>Documentation page (relative to docs/), e.g. "reference/system-file.md".</summary>
         public string Doc;
         public List<ParamSpec> Params = new List<ParamSpec>();
         /// <summary>Common parameter groups this component also accepts ("elementCommon", "instrumentCommon", "beamSize" ...).</summary>

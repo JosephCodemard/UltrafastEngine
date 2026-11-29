@@ -150,7 +150,7 @@ TOOLS: Dict[str, Tool] = {
                                            "force": {"type": "boolean", "description": "Overwrite an existing twin.json (default false)."}},
          "required": ["folder"], "additionalProperties": False}, "twin_init", 300),
     "plot": Tool(
-        "Draw a figure of a finished run (from the run tool's result folder) and return it as a PNG. Styles: ultrafast (default), ultrafast-dark, paper, science.",
+        "Draw a figure of a finished run (from the run tool's result folder) and return it as a PNG. Styles: ultrafast (default), ultrafast-dark, paper, science. The image is capped at 200 dpi to keep the PNG small (the paper styles' 600 dpi is for files written by plotting code, not this tool).",
         {"type": "object", "properties": {"result": {"type": "string", "description": "The 'name' given to the run tool."}, "figure": {"type": "string", "enum": _FIGURES},
                                            "style": {"type": "string", "enum": ["ultrafast", "ultrafast-dark", "paper", "science"]},
                                            "column": {"type": "string", "enum": ["single", "double"], "description": "Paper styles: figure width."},

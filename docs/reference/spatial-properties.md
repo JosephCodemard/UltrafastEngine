@@ -7,7 +7,7 @@ this gives n(t, r, θ, z, I).
 **Which elements use them.** The keys are declared for every element ([`elementCommon`](options.md#elementcommon)), but only
 these read them: `bulk` / `gap` (also `medium`), the glass of `plate` / `window` and `ndFilter`, the substrate of
 `thinFilmPolarizer`, the crystal of `faradayRotator`, and `gain` / `amplifier` (with a transverse model only). Other elements,
-`crystal` and `fiber` among them, ignore them without a warning.
+`crystal` and `fiber` among them, ignore them and the compiler says so in a warning.
 
 ## Keys
 

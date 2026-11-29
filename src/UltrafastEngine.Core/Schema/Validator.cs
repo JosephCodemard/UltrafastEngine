@@ -22,6 +22,18 @@ namespace UltrafastEngine.Schema
         {
             var w = new List<string>();
             if (sys == null) return w;
+            // top-level keys: whatever the system spec does not declare was kept in Extra
+            var sysSpec = OptionRegistry.Get("system", "");
+            if (sys.Extra.Count > 0 && sysSpec != null)
+            {
+                var names = sysSpec.AllParams().Select(p => p.Name).ToList();
+                foreach (var kv in sys.Extra)
+                {
+                    if (Universal.Contains(kv.Key) || kv.Key.StartsWith("_", StringComparison.Ordinal)) continue;
+                    var sug = OptionRegistry.Suggest(kv.Key, names);
+                    w.Add("System file: unknown parameter \"" + kv.Key + "\"" + (sug != null ? " (did you mean \"" + sug + "\"?)" : "") + " -- it is ignored.");
+                }
+            }
             foreach (var e in sys.Elements)
             {
                 var spec = OptionRegistry.Get("element", e.Type);

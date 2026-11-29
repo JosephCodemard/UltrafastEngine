@@ -170,13 +170,54 @@ namespace UltrafastEngine.Schema
             add(new ComponentSpec("modelCommon", "core", "Keys every model object accepts.")
                 .Str("kind", "Model kind", required: true).Str("name", "Callback / library name").Str("source", "Provenance label").Str("reference", "Literature reference"));
             add(new ComponentSpec("model:beam", "gaussian", "Gaussian beam w(z) = w0 sqrt(1 + ((z - zWaist)/zR)^2).").DocAt(D + "beam")
-                .Num("w0M", "m", "Waist 1/e^2 radius").Num("w0xM", "m", "Waist in x").Num("w0yM", "m", "Waist in y")
+                .Num("w0M", "m", "Waist 1/e^2 radius").Num("w0xM", "m", "Waist in x (w0XM is read too, like zWaistXM)").Num("w0yM", "m", "Waist in y (w0YM is read too)")
                 .Num("zWaistM", "m", "Waist position from the element start", "0").Num("zWaistXM", "m", "Waist position x").Num("zWaistYM", "m", "Waist position y")
                 .Num("m2", "", "Beam quality", "1").Num("m2x", "", "M^2 in x").Num("m2y", "", "M^2 in y")
                 .Num("wavelengthM", "m", "Wavelength (filled in from the carrier)").Num("n", "", "Index of the medium (filled in from the material)")
                 .Num("zRayleighM", "m", "Rayleigh range (instead of wavelength)").Num("zRayleighXM", "m", "Rayleigh range x").Num("zRayleighYM", "m", "Rayleigh range y"));
             add(new ComponentSpec("model:beam", "constant", "Constant beam size.").Num("radiusM", "m", "1/e^2 radius").Num("radiusXM", "m", "x radius").Num("radiusYM", "m", "y radius").Num("areaM2", "m^2", "Effective area"));
             add(new ComponentSpec("model:beam", "sampled", "Beam radii sampled along z (e.g. from OpticStudio).").Arr("zM", "m", "Positions").Arr("radiusM", "m", "Radii").Arr("radiusXM", "m", "x radii").Arr("radiusYM", "m", "y radii"));
+            // coating kinds (CoatingFactory, Physics/Interfaces.cs): not registry models, declared so the schema and options.md document their keys
+            const string C = "reference/coatings.md#coating-kinds";
+            add(new ComponentSpec("model:coating", "none", "Bare surface (Fresnel only); also \"bare\".").DocAt(C));
+            add(new ComponentSpec("model:coating", "stack", "A thin-film stack from explicit layers (transfer matrix).").DocAt(C)
+                .P("layers", ParamType.Array, "", "List of {material, thicknessM | qwot}; qwot = optical thickness in quarter waves at the design wavelength", required: true)
+                .Num("designWavelengthM", "m", "Design wavelength for qwot (default: the carrier)").Str("name", "Label").P("lidt", ParamType.Any, "", "Damage threshold {fluenceJPerCm2, pulseDurationS}"));
+            add(new ComponentSpec("model:coating", "quarterWave", "A stack from a design string such as \"(HL)^14 H\".").DocAt(C)
+                .Str("design", "Design string: H, L, M layers, groups and powers", required: true).Num("designWavelengthM", "m", "Design wavelength (default: the carrier)")
+                .Str("H", "High-index material", "Ta2O5").Str("L", "Low-index material", "SiO2_film").Str("M", "Medium-index material").Str("name", "Label").P("lidt", ParamType.Any, "", "Damage threshold"));
+            add(new ComponentSpec("model:coating", "ideal", "A specified coating: reflectance R (default 1), equal for s and p unless Rs / Rp are given.").DocAt(C)
+                .Num("R", "", "Reflectance", "1").Num("Rs", "", "s reflectance").Num("Rp", "", "p reflectance").Num("T", "", "Transmittance (default 1 - R)").Num("Ts", "", "s transmittance").Num("Tp", "", "p transmittance")
+                .Num("phaseRad", "rad", "Reflection phase", "0").P("lidt", ParamType.Any, "", "Damage threshold"));
+            add(new ComponentSpec("model:coating", "ar", "An anti-reflection coating: as ideal with R = 0.0025.").DocAt(C)
+                .Num("R", "", "Reflectance", "0.0025").Num("Rs", "", "s reflectance").Num("Rp", "", "p reflectance").Num("T", "", "Transmittance (default 1 - R)").P("lidt", ParamType.Any, "", "Damage threshold"));
+            add(new ComponentSpec("model:coating", "gdd", "A dispersive mirror: reflectance and a polynomial phase about a reference wavelength.").DocAt(C)
+                .Num("R", "", "Reflectance", "0.999").Num("gddS2", "s^2", "GDD", "0").Num("todS3", "s^3", "TOD", "0").Num("fodS4", "s^4", "FOD", "0")
+                .Num("referenceWavelengthM", "m", "Wavelength of the expansion (default: the carrier)").P("lidt", ParamType.Any, "", "Damage threshold"));
+            add(new ComponentSpec("model:coating", "gddRipple", "A dispersive mirror with a sinusoidal GDD (and reflectance) ripple; also \"chirped\".").DocAt(C)
+                .Num("R", "", "Reflectance", "0.998").Num("gddS2", "s^2", "GDD").Num("gddFs2", "fs^2", "GDD (alternative)").Num("todS3", "s^3", "TOD").Num("todFs3", "fs^3", "TOD (alternative)")
+                .Num("rippleGddS2", "s^2", "GDD ripple amplitude").Num("rippleGddFs2", "fs^2", "GDD ripple amplitude (alternative)").Num("reflectanceRipple", "", "Reflectance ripple amplitude")
+                .Num("ripplePeriodNm", "nm", "Ripple period in wavelength").Num("ripplePeriodThz", "THz", "Ripple period in frequency").Num("ripplePeriodRadPerS", "rad/s", "Ripple period in angular frequency")
+                .Num("ripplePhaseRad", "rad", "Ripple phase").Num("referenceWavelengthM", "m", "Reference wavelength (default: the carrier)").P("lidt", ParamType.Any, "", "Damage threshold"));
+            add(new ComponentSpec("model:coating", "table", "Tabulated reflectance / transmittance / phase against wavelength (keys as in docs/reference/coatings.md).").DocAt(C)
+                .Arr("wavelengthsM", "m", "Wavelengths").Arr("wavelengthsNm", "nm", "Wavelengths (alternative)").Arr("wavelengthsUm", "um", "Wavelengths (alternative)").Str("name", "Label").P("lidt", ParamType.Any, "", "Damage threshold"));
+            add(new ComponentSpec("model:coating", "efficiency", "A power efficiency for s and p (gratings, special surfaces), used in reflect and diffract modes.").DocAt(C)
+                .Num("efficiency", "", "Efficiency of both polarisations", "1").Num("s", "", "s efficiency").Num("p", "", "p efficiency").P("lidt", ParamType.Any, "", "Damage threshold"));
+            // spatial field kinds (Models/SpatialFields.cs): indexProfile, absorptionProfile, n2Scale, dopingProfile
+            const string F = "reference/spatial-properties.md#field-kinds";
+            add(new ComponentSpec("model:field", "constant", "A constant value.").DocAt(F).Num("value", "", "Value", required: true));
+            add(new ComponentSpec("model:field", "expression", "An expression in x, y, z, r, theta and params.").DocAt(F)
+                .Str("expr", "Expression, e.g. \"-2e-4*(r/1e-3)^2\"", required: true).Free("params", ParamType.Object, "Named constants used in expr"));
+            add(new ComponentSpec("model:field", "gaussian", "amplitude exp(-(r / radiusM)^2) + background (super-Gaussian of the given order).").DocAt(F)
+                .Num("amplitude", "", "Peak value", "1").Num("radiusM", "m", "1/e radius", required: true).Int("order", "Super-Gaussian order", "1")
+                .Num("centerXM", "m", "Centre x", "0").Num("centerYM", "m", "Centre y", "0").Num("background", "", "Value far from the centre", "0"));
+            add(new ComponentSpec("model:field", "superGaussian", "As gaussian with order 4.").DocAt(F)
+                .Num("amplitude", "", "Peak value", "1").Num("radiusM", "m", "Radius", required: true).Int("order", "Order", "4")
+                .Num("centerXM", "m", "Centre x", "0").Num("centerYM", "m", "Centre y", "0").Num("background", "", "Value far from the centre", "0"));
+            add(new ComponentSpec("model:field", "table", "Values on axes (x, y, z, r in any combination), interpolated.").DocAt(F)
+                .Str("axes", "Axes of the table, e.g. \"r\" or \"xy\"", "r").P("values", ParamType.Array, "", "Values (C order over the axes)", required: true)
+                .P("outside", ParamType.Any, "", "A number, or the edge values continue (default)"));
+            add(new ComponentSpec("model:field", "callback", "A host-language function f(x, y, z) registered by name.").DocAt(F).Str("name", "Registered callback name", required: true));
             add(new ComponentSpec("model:index", "sellmeier", "Sellmeier: n^2 = A + sum B lambda^2 / (lambda^2 - C) (lambda in um, C in um^2).").DocAt(D + "kinds-per-category")
                 .Arr("B", "", "B coefficients").Arr("C", "um^2", "C coefficients").Num("A", "", "Constant term", "1"));
             add(new ComponentSpec("model:index", "constant", "Constant index.").Num("value", "", "Index"));

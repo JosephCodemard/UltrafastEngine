@@ -32,8 +32,9 @@ The keys that matter; every key is in [options: `oscillator`](options.md#oscilla
 | `gridPoints` | samples the oscillator iterates on (default 4096; a power of two, at least 64) |
 | `output` | `parametric`: the output pulse (run-spec pulse keys) |
 
-`checkEvery`, `tolerance` and `snapshots` take effect only inside the `roundTrips` object, and `relaxation` and
-`passesPerRoundTrip` only inside the `gain` object, although the option reference also lists them on the element.
+`checkEvery`, `tolerance` and `snapshots` are read on the element or inside the `roundTrips` object (the object wins), and
+`relaxation` and `passesPerRoundTrip` on the element or inside the `gain` object (the object wins); the option reference lists them on the element
+(`ReferenceAuditTests.Oscillator_ElementLevelConvergenceKeys_AreRead`).
 
 ## Model
 

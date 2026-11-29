@@ -33,7 +33,7 @@ namespace UltrafastEngine.Models
             return required ? s.GetRequired(key) : s.GetDouble(key, fallback);
         }
 
-        public static readonly string[] Categories = { "index", "attenuation", "timeResponse", "filter", "beam", "delayedResponse", "aperture" };
+        public static readonly string[] Categories = { "index", "attenuation", "timeResponse", "filter", "beam", "delayedResponse", "aperture", "field" };
 
         public void Register<T>(string category, string kind, Func<ModelSpec, ModelRegistry, T> factory) where T : class
         {

@@ -1,16 +1,13 @@
-"""Make the images of docs/reference/plotting.md: the four styles, the schematics before and after WP-2, the 3-D spectrogram, the evolution GIF.
+"""Make the images of docs/reference/plotting.md: the four styles, the schematics, the 3-D spectrogram, the evolution GIF.
 
     PYTHONPATH=python/src python python/tools/make_plotting_docs.py [--out docs/assets/plotting]
 
-Needs the engine (it runs three small systems) and matplotlib. The "before" schematics are drawn with the plotting module of the commit
-before WP-2 (``git show c17caab:python/src/ultrafast/plotting/diagrams.py``), so the comparison is always against the real old code.
+Needs the engine (it runs three small systems) and matplotlib.
 All files stay under the 300 kB PNG / 2.5 MB GIF budget (``ultrafast.plotting.animate.check_budget``).
 """
 from __future__ import annotations
 
 import argparse
-import importlib.util
-import subprocess
 import sys
 from pathlib import Path
 
@@ -23,17 +20,6 @@ from ultrafast import build as b  # noqa: E402
 from ultrafast import plotting as up  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-BEFORE_COMMIT = "c17caab"
-
-
-def _before_module():
-    """The diagrams module as it was before WP-2, loaded next to the current plotting package."""
-    src = subprocess.run(["git", "show", f"{BEFORE_COMMIT}:python/src/ultrafast/plotting/diagrams.py"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout
-    spec = importlib.util.spec_from_loader("ultrafast.plotting.diagrams_before", loader=None)
-    mod = importlib.util.module_from_spec(spec)
-    mod.__package__ = "ultrafast.plotting"
-    exec(compile(src, "diagrams_before.py", "exec"), mod.__dict__)
-    return mod
 
 
 def _systems():
@@ -62,7 +48,6 @@ def main() -> int:
     out = Path(ap.parse_args().out)
     out.mkdir(parents=True, exist_ok=True)
     res = _systems()
-    old = _before_module()
 
     # styles: the same two panels in the four styles
     for name in ("ultrafast", "ultrafast-dark", "paper", "science"):
@@ -74,12 +59,10 @@ def main() -> int:
             up.spectrum(res["glass"], a1)
             up.temporal(res["glass"], a2)
             fig.savefig(out / f"style-{name}.png", dpi=100)
-    # schematics, before and after
+    # schematics
     for key in ("mzi", "cavity", "cell46"):
         for theme_name, dark in (("", False),) + ((("-dark", True),) if key == "cavity" else ()):
             up.set_theme(dark=dark)
-            old_fig = old.system(res[key])
-            old_fig.savefig(out / f"graph-{key}{theme_name}-before.png", dpi=80)
             up.system(res[key], params=(key == "cavity")).savefig(out / f"graph-{key}{theme_name}-after.png", dpi=80)
             up.set_theme(dark=False)
     up.spectrogram_3d(res["glass"], "output").savefig(out / "spectrogram-3d.png", dpi=90)

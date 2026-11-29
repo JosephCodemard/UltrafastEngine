@@ -35,7 +35,7 @@ oscillator. About 6 s.
     ```
 
     ```
-    energy 0.0001985 J (T = 19,847,939,989.03 %), FWHM 1081 fs (TL 1081 fs), peak 1.663E+08 W, B = 0.0221 rad
+    energy 0.0001985 J (gain x1.985E+08), FWHM 1081 fs (TL 1081 fs), peak 1.663E+08 W, B = 0.0221 rad
     ```
 
 === "Python"
@@ -64,7 +64,7 @@ oscillator. About 6 s.
     res = uf.run(system, spec)                     # uf.run("system.ufs", "run.json") runs the two files as they are
     res.write("results")                           # the same files as the CLI: ultrafast-plot results draws the figures
     out, tot = res.summary["output"], res.summary["totals"]
-    print(f"energy {out['energyJ']:.4G} J (T = {100 * tot['energyTransmission']:,.2f} %), FWHM {out['fwhmS'] * 1e15:.4G} fs "
+    print(f"energy {out['energyJ']:.4G} J (gain x{tot['energyTransmission']:.4G}), FWHM {out['fwhmS'] * 1e15:.4G} fs "
           f"(TL {out['transformLimitFwhmS'] * 1e15:.4G} fs), peak {out['peakPowerW']:.4G} W, B = {tot['bIntegralRad']:.3G} rad")
     osc, amp = res.elements()[0]["values"], res.elements()[2]["values"]
     print(f"  oscillator: {osc['averagePowerW']:.2f} W, {osc['outputEnergyJ'] * 1e9:.1f} nJ, {osc['outputFwhmS'] * 1e15:.0f} fs, "
@@ -77,7 +77,7 @@ oscillator. About 6 s.
     ```
 
     ```
-    energy 0.0001985 J (T = 19,847,939,989.03 %), FWHM 1081 fs (TL 1081 fs), peak 1.663E+08 W, B = 0.0221 rad
+    energy 0.0001985 J (gain x1.985E+08), FWHM 1081 fs (TL 1081 fs), peak 1.663E+08 W, B = 0.0221 rad
       oscillator: 1.08 W, 13.5 nJ, 871 fs, 1.29 nm (soliton: theory 873 fs), QML parameter 6.3, 1700 round trips
       stretched 131 ps; amplified 277 uJ, 2.77 W, gain 2.9E+04, f_th = 15 cm, 1.18 nm
       compressed 198 uJ, 1.08 ps, Strehl 0.99997

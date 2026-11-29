@@ -144,7 +144,7 @@ def estimate_memory(system: Any, run_spec: Any) -> dict:
     the solver's working arrays and the delayed-light tail. Returns ``{"totalBytes", "estimate": {"pulseBytes", "profileBytes",
     "workspaceBytes", "tailBytes", "instrumentBytes", ...}, "summary": str, "availableBytes" (-1: unknown), "limitBytes"
     (``compute.memoryLimitBytes``, 0: none), "exceedsLimit": bool, "warning": str (empty: none)}``. The figure is a planning estimate
-    (within about a factor of two); a scan or fit holds one such run per parallel worker."""
+    (in the tests: between a tenth of and all of what a finished run retains); a scan or fit holds one such run per parallel worker."""
     return command({"command": "memory", "system": _as_source(system), "run": _as_source(run_spec)})
 
 

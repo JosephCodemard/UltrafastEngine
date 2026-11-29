@@ -599,6 +599,7 @@ namespace UltrafastEngine.Engine
             ResolveProfileFile(c.Run.Physics.Transverse, c.Run.BaseDirectory ?? c.Sys.BaseDirectory);
             ce.BeamIn = c.Track?.Clone();
             if (!ce.Enabled) { ce.Notes.Add("disabled"); ce.BeamOut = ce.BeamIn; return ce; }
+            WarnUnreadSpatialProperties(c, e);
             string type = e.Type.ToLowerInvariant();
             switch (type)
             {
@@ -1280,6 +1281,18 @@ namespace UltrafastEngine.Engine
         }
 
         /// <summary>indexProfile / absorptionProfile / n2Scale of an element (docs/reference/spatial-properties.md).</summary>
+        private static readonly HashSet<string> ReadsSpatialProperties = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { "bulk", "medium", "gap", "plate", "window", "ndFilter", "thinFilmPolarizer", "faradayRotator", "gain", "amplifier" };
+
+        /// <summary>indexProfile / absorptionProfile / n2Scale are declared on every element but read by a few: say so where another element has one.</summary>
+        private static void WarnUnreadSpatialProperties(Ctx c, SystemElement e)
+        {
+            if (ReadsSpatialProperties.Contains(e.Type)) return;
+            foreach (var key in new[] { "indexProfile", "absorptionProfile", "n2Scale" })
+                if (e.Json.Has(key))
+                    c.Out.Warnings.Add("element '" + e.Id + "' (" + e.Type + "): \"" + key + "\" is not used by this element type and is ignored; only bulk / gap, plate, ndFilter, thinFilmPolarizer, faradayRotator, gain and amplifier read it (docs/reference/spatial-properties.md).");
+        }
+
         private static SpatialProperties ReadSpatialProperties(Ctx c, SystemElement e)
         {
             ISpatialField F(string key)

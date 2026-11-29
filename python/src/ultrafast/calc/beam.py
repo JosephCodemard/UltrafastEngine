@@ -54,8 +54,9 @@ class SingleLensMatch(TypedDict):
     solutions: List[LensMatchSolution]
 
 
-class TwoLensMatch(TypedDict):
+class TwoLensMatch(TypedDict, total=False):
     solutions: List[LensMatchSolution]
+    note: str      # only when there is no solution: the range that was searched
 
 
 class TelescopeDesign(TypedDict):
@@ -224,7 +225,7 @@ def two_lens_match(waist_in_m: float, waist_out_m: float, wavelength_m: float, *
 
     The first lens is placed ``d1`` after the input waist; the function scans ``d1`` in ``[0, max_distance_m]`` (default 20 times the sum of the
     focal lengths, the separation and the input Rayleigh range) and returns every root of ``w_out(d1) = waist_out_m`` with the output waist
-    ``d2`` behind the second lens (negative: virtual). Each solution can be checked with :func:`propagate_q`."""
+    ``d2`` behind the second lens (negative: virtual). With no root in the range the result is ``{"solutions": [], "note": ...}``, and the note says what was searched. Each solution can be checked with :func:`propagate_q`."""
     w1, w2, lam, mm = _pos(waist_in_m, "waist_in_m"), _pos(waist_out_m, "waist_out_m"), _pos(wavelength_m, "wavelength_m"), _m2(m2)
     f1, f2, sep = float(focal_length_1_m), float(focal_length_2_m), float(separation_m)
     if f1 == 0 or f2 == 0:
@@ -252,6 +253,9 @@ def two_lens_match(waist_in_m: float, waist_out_m: float, wavelength_m: float, *
                     a, fa = m, fm
             d = 0.5 * (a + b)
             sols.append({"distanceInputM": d, "distanceOutputM": _second_waist(d, f1, f2, sep, zr1, mm, lam)[1]})
+    if not sols:
+        return {"solutions": [], "note": f"no distance d1 in [0, {dmax:.4g}] m gives the output waist {w2:.4g} m; try a larger max_distance_m, "
+                                         "other focal lengths or a different separation_m."}
     return {"solutions": sols}
 
 

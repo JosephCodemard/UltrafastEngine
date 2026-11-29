@@ -18,8 +18,8 @@ file's `coatings` (or inline on the element). This page also lists the loss mech
 | `planeOfIncidenceDeg` | surfaces | angle of the s direction from x (90, the default, folds in the x-z plane) |
 | `physics.polarization` | run spec | `"jones"` (default) or `"scalar"` ([Polarisation](#polarisation)) |
 
-The element keys are in the generated [option reference](options.md#elements) (`interface`, `mirror`, `plate`). The coating
-kinds below are not declared in the registry, so this page is their only reference.
+The element keys are in the generated [option reference](options.md#elements) (`interface`, `mirror`, `plate`); the coating
+kinds below are declared there too (`model:coating`), so the option reference and the schema list their keys.
 
 ## Model
 

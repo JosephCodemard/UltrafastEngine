@@ -29,7 +29,7 @@ tuned). Pulse: Gaussian, `centerWavelengthM` = 800e-9, `durationFwhmS` = 30e-15,
     ```
 
     ```
-    energy 0.00181 J (T = 90,517,222.70 %), FWHM 41.13 fs (TL 34.25 fs), peak 3.983E+10 W, B = 1.8 rad
+    energy 0.00181 J (gain x9.052E+05), FWHM 41.13 fs (TL 34.25 fs), peak 3.983E+10 W, B = 1.8 rad
     ```
 
 === "Python"

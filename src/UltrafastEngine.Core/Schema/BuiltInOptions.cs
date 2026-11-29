@@ -25,8 +25,8 @@ namespace UltrafastEngine.Schema
         {
             add(new ComponentSpec("system", "", "An optical system: a chain of elements.").DocAt("reference/system-file.md")
                 .Str("format", "\"ultrafast-system\"")
-                .Int("version", "Format version", "2")
-                .Str("name", "Name of the system").Str("description", "Free text")
+                .Int("version", "Format version", Migrations.SystemVersion.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                .Enum("topology", new[] { "sequential", "branched" }, "sequential: one chain of elements; branched: splitters and ports, linked by \"from\" / \"to\" (docs/reference/branches.md)", "sequential").Str("name", "Name of the system").Str("description", "Free text")
                 .Free("source", ParamType.Object, "Provenance of the file (written by exporters, e.g. the zemax plugin); free-form")
                 .Obj("sampling", "Wavelengths of all per-wavelength arrays in the file", "samplingWavelengths")
                 .Obj("environment", "Air of the laboratory and the index reference of quoted data", "environment")
@@ -180,7 +180,7 @@ namespace UltrafastEngine.Schema
                 .Num("bandGapEv", "eV", "Band gap (solids)").Num("effectiveMass", "", "Reduced mass / m_e (solids)").Num("neutralDensityM3", "1/m^3", "Density of ionisable atoms / valence electrons")
                 .Num("sigmaK", "(m^2/W)^K/s", "MPI cross section").Int("photons", "MPI order K")
                 .Num("collisionTimeS", "s", "Electron collision time").Num("recombinationTimeS", "s", "Recombination / trapping time").Num("recombinationBetaM3PerS", "m^3/s", "Two-body recombination")
-                .Num("electronDensityM3", "1/m^3", "Free-electron density present before the pulse (a prepared plasma)", "0").Bool("skipNegligible", "Leave the plasma term out of an element when a conservative bound (rates at 4 x the entry peak intensity over 4 x the effective pulse duration, avalanche included) keeps its Drude phase below 1e-6 rad and its absorbed energy below 1e-9 of the pulse; the element note gives the density bound. 1-D elements only; never with a prepared plasma", "true").Bool("frequencyResolved", "Apply the Drude index at every frequency of the pulse (1/(omega (omega + i nu))); false: at the carrier only", "true").Bool("avalanche", "Avalanche (impact) ionisation", "true for solids").Bool("absorption", "Plasma and ionisation losses", "true").Str("species", "Gas species (when the material does not say)"));
+                .Num("electronDensityM3", "1/m^3", "Free-electron density present before the pulse (a prepared plasma)", "0").Bool("skipNegligible", "Leave the plasma term out of an element when a conservative bound (rates at 4 x the entry peak intensity over 4 x the effective pulse duration, avalanche included) keeps its Drude phase below 1e-6 rad and its absorbed energy below 1e-9 of the pulse; the element note gives the density bound. 1-D elements only; never with a prepared plasma", "true").Bool("frequencyResolved", "Apply the Drude index at every frequency of the pulse (1/(omega (omega + i nu))); false: at the carrier only", "true").Bool("avalanche", "Avalanche (impact) ionisation", "true for solids; false for gases, unless collisionTimeS is given, which switches it on").Bool("absorption", "Plasma and ionisation losses", "true").Str("species", "Gas species (when the material does not say)"));
             add(new ComponentSpec("coherence", "", "A Gaussian-Schell beam as an incoherent sum of Hermite-Gauss modes (docs/reference/transverse.md#partial-coherence).")
                 .Enum("model", new[] { "gaussianSchell" }, "Coherence model", "gaussianSchell")
                 .Num("m2", "", "Beam quality M^2 >= 1", required: true)
@@ -208,7 +208,7 @@ namespace UltrafastEngine.Schema
                 .Num("excludeWithinS", "s", "measured: trace points closer than this to t = 0 are ignored (the main pulse is already there)", "0")
                 .Str("outside", "measured: \"zero\" (no pedestal beyond the trace) or \"hold\" (the end values continue)", "zero")
                 .Int("seed", "Random seed", "1"));
-            add(new ComponentSpec("stepper", "", "Nonlinear solver (docs/reference/solvers.md).")
+            add(new ComponentSpec("stepper", "", "Nonlinear solver (docs/reference/nonlinear.md#steppers).")
                 .Enum("method", new[] { "adaptive", "rk4ip" }, "Adaptive ERK4(3)-IP or fixed-step RK4IP", "adaptive")
                 .Num("tolerance", "", "Adaptive: local relative error per step", "1e-6")
                 .Num("maxPhasePerStepRad", "rad", "Fixed: max nonlinear phase per step; adaptive: initial step", "0.01")
@@ -221,7 +221,7 @@ namespace UltrafastEngine.Schema
                 .Enum("keepProfiles", new[] { "all", "used" }, "Transverse profiles kept in the result: all (after every element) or used (only where an instrument or the end reads one, and before such an element); used saves memory on large grids", "all")
                 .Int("zSnapshots", "Field snapshots along z inside every propagating nonlinear element (bulk, fibre ...): N positions z = k L / N, k = 1..N (the last is the element output), written as el_<id>_zsnap_* arrays in result.npz; 0 = off. Counted in the memory estimate (N x grid points x 40 B per element)", "0")
                 .Items("zSnapshotElements", "string", "Element ids that take the z snapshots (default: every nonlinear propagating element)"));
-            add(new ComponentSpec("transverse", "", "Spatial model of an element (docs/reference/spatial-models.md).")
+            add(new ComponentSpec("transverse", "", "Spatial model of an element (docs/reference/transverse.md).")
                 .Enum("model", new[] { "none", "radial", "cartesian" }, "Representation", "none")
                 .Int("points", "Radial samples (cartesian: nx = ny if omitted)", "64")
                 .Int("nx", "Cartesian samples in x").Int("ny", "Cartesian samples in y")
@@ -235,7 +235,7 @@ namespace UltrafastEngine.Schema
                 .Enum("equation", new[] { "envelope", "uppe" }, "Nonlinear coupling: paraxial envelope, or UPPE (n omega / c k_z per plane wave)", "envelope")
                 .Int("spectralSamples", "Frequencies at which the transverse profile is stored and (linear elements) propagated; fewer is faster for narrowband pulses", "48")
                 .Int("frequencyBlock", "Streaming: a linear spatial element propagates the stored frequencies in blocks of this many, so its propagator holds a block instead of all of them and a block-sized work buffer is added (saves memory for blocks under half the stored frequencies); the result does not depend on it. 0 = all at once", "0")
-                .P("absorbingBoundary", ParamType.Any, "", "Linear elements: absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures)", "false"));
+                .P("absorbingBoundary", ParamType.Any, "", "Absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures)", "false"));
             add(new ComponentSpec("initialProfile", "", "Initial transverse field.")
                 .Enum("kind", new[] { "gaussian", "superGaussian", "flatTop", "tophat", "hermiteGauss", "laguerreGauss", "besselGauss", "airy", "measured", "tiles" }, "Shape: Gaussian, super-Gaussian (order), flatTop (super-Gaussian of order 10), tophat (hard edge, uniform), Hermite-Gauss (modeX, modeY), Laguerre-Gauss (modeP, modeL), Bessel-Gauss (coneAngleRad), Airy (radiusM = scale, truncation), measured (file)", "gaussian")
                 .Int("modeX", "hermiteGauss: order in x", "0").Int("modeY", "hermiteGauss: order in y", "0")

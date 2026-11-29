@@ -32,7 +32,7 @@ the pump is read from `../shg-lbo/results`.
     ```
 
     ```
-    energy 4.371E-05 J (T = 87,416.80 %), FWHM 389 fs (TL 23.7 fs), peak 1.076E+08 W, B = 0.286 rad
+    energy 4.371E-05 J (gain x874.2), FWHM 389 fs (TL 23.7 fs), peak 1.076E+08 W, B = 0.286 rad
     ```
 
 === "Python"

@@ -1,10 +1,9 @@
 // MemoryEstimate.cs -- how much managed memory a run will hold, worked out from the compiled run before it starts.
 //
 // A run keeps the pulse after every element (res.At: Ax and Ay, N complex samples each) and, with outputs.keepProfiles = "all", the
-// transverse profile of every spatial element (M points x spectralSamples frequencies, doubled for vector fields, which a cubic-anisotropic
-// Kerr medium forces). The estimate adds the solver's working arrays (1-D: a few dozen N-sample arrays; spatial: M x frequency-block
-// arrays) and the delayed-light tail grid.
-// It is a planning figure (within a factor of about 2 of the managed peak in the tests), not an exact count; see docs/reference/memory.md.
+// transverse profile of every spatial element (M points x spectralSamples frequencies, doubled for vector fields). The estimate adds the
+// solver's working arrays (1-D: a few dozen N-sample arrays; spatial: M x frequency-block arrays) and the delayed-light tail grid.
+// It is a planning figure (between a tenth of and all of what a finished run retains, in the tests), not an exact count; see docs/reference/memory.md.
 //
 //   class MemoryEstimate
 //     static MemoryEstimate Of(CompiledRun cr)            the estimate (bytes by part) of a compiled run
@@ -34,6 +33,8 @@ namespace UltrafastEngine.Engine
         public const int Workspace1DArrays = 24;
         /// <summary>Spatial solver working arrays of M x (frequency block) complex samples.</summary>
         public const int WorkspaceSpatialArrays = 8;
+        /// <summary>Time-domain arrays a nonlinear spatial element holds: the field in flight, the ERK4(3) stage derivatives and the error / trial states, each M x N complex samples (x 2 for vector fields).</summary>
+        public const int NonlinearSpatialArrays = 10;
         /// <summary>The warning fires above this fraction of the free physical memory.</summary>
         public const double WarnFraction = 0.8;
 
@@ -56,19 +57,23 @@ namespace UltrafastEngine.Engine
             m.KeptPulses = on.Count + 1;
             m.PulseBytes = m.KeptPulses * 2L * n * ComplexBytes;
             // transverse profiles
-            long workspaceSpatial = 0, profileBytesOne = 0;
+            long workspaceSpatial = 0, profileBytesOne = 0, nonlinearSpatial = 0;
+            bool yInInput = cr.Input?.Ay != null && cr.Input.Ay.Length > 0 && cr.Input.Ay.Sum(c => c.Real * c.Real + c.Imaginary * c.Imaginary) > 1e-12 * Math.Max(1e-300, cr.Input.Ax.Sum(c => c.Real * c.Real + c.Imaginary * c.Imaginary));
             foreach (var e in on)
             {
                 var tv = SpecOf(cr, e);
                 if (tv == null || !tv.IsSpatial) continue;
                 m.SpatialElements++;
                 long pts = tv.Model == "radial" ? tv.Points : (long)tv.Nx * tv.Ny;
-                bool cubic = e.Active is SpatialBulkElement sb && sb.Medium != null && sb.Medium.IsActive && sb.Medium.HasCubicAnisotropy;   // XPW forces vector fields
-                int pol = tv.Polarization == "vector" || (cubic && tv.Polarization != "scalar") ? 2 : 1;
+                bool cubicXpw = e.Active is SpatialBulkElement sbx && sbx.Medium != null && sbx.Medium.IsActive && sbx.Medium.HasCubicAnisotropy;   // XPW forces vector fields
+                int pol = tv.Polarization == "vector" || (tv.Polarization == "auto" && yInInput) || (cubicXpw && tv.Polarization != "scalar") ? 2 : 1;   // auto: vector when the pulse has a y component
                 long one = pts * tv.SpectralSamples * ComplexBytes * pol;
                 if (one > profileBytesOne) { profileBytesOne = one; m.ProfilePoints = (int)pts; m.ProfileFrequencies = tv.SpectralSamples; m.ProfilePolarisations = pol; }
                 long block = tv.FrequencyBlock > 0 ? Math.Min(tv.FrequencyBlock, tv.SpectralSamples) : tv.SpectralSamples;
                 workspaceSpatial = Math.Max(workspaceSpatial, WorkspaceSpatialArrays * pts * block * ComplexBytes * pol);
+                // a nonlinear spatial element integrates the field on the whole time grid: M x N per array, not M x block
+                if (e.Active is SpatialBulkElement sb && sb.Medium != null)
+                    nonlinearSpatial = Math.Max(nonlinearSpatial, NonlinearSpatialArrays * pts * n * ComplexBytes * pol);
             }
             if (m.SpatialElements > 0)
             {
@@ -76,7 +81,7 @@ namespace UltrafastEngine.Engine
                 m.KeptProfiles = (m.KeepProfiles == "used" ? used : m.SpatialElements) + 1;   // + the profile of the pulse in flight
                 m.ProfileBytes = m.KeptProfiles * profileBytesOne;                              // bounded by the largest element's profile
             }
-            m.WorkspaceBytes = Math.Max(Workspace1DArrays * n * ComplexBytes, workspaceSpatial);
+            m.WorkspaceBytes = Math.Max(Math.Max(Workspace1DArrays * n * ComplexBytes, workspaceSpatial), nonlinearSpatial);
             // delayed-light tail: the ledger and a snapshot (two polarisations) at every probe, instrument location and the end
             if (cr.Run.Grid.TailEnabled && cr.Graph?.IsBranched != true)
             {
@@ -104,6 +109,7 @@ namespace UltrafastEngine.Engine
         private static TransverseSpec SpecOf(CompiledRun cr, CompiledElement e)
         {
             if (cr.Run.Fidelity != null && cr.Run.Fidelity.CollapsedElements.Contains(e.Id)) return null;
+            if (e.Active is SpatialBulkElement sb) return sb.Spec;   // already resolved: element, then override, then physics.transverse
             var json = e.Source?.Json;
             JsonValue v = json != null && json.Has("transverse") ? json["transverse"] : cr.Run.Physics.Transverse;
             if (v == null || v.IsNull) return null;

@@ -222,7 +222,7 @@ class _NoMethod(Exception):
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="ultrafast-mcp", description="Local MCP server (stdio) for UltrafastEngine; sandboxed to one workspace folder (docs/agents.md).")
     ap.add_argument("--workspace", default=".", help="the only folder the server reads from and writes to (default: the current folder)")
-    ap.add_argument("--budget-s", type=float, default=300.0, help="time budget of one run or scan, seconds (default 300); the worker is killed after it")
+    ap.add_argument("--budget-s", type=float, default=300.0, help="time budget of one tool call that runs the engine (run, scan, compare_to_measured, study, backward, fit, twin_*), seconds (default 300); the worker is killed after it")
     ap.add_argument("--memory-limit-gb", type=float, default=8.0, help="refuse a run or scan whose estimated memory is above this (default 8)")
     a = ap.parse_args(argv)
     if a.budget_s <= 0 or a.memory_limit_gb <= 0:

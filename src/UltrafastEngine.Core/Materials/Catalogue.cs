@@ -109,7 +109,7 @@ namespace UltrafastEngine.Materials
 
         private static State S { get { lock (Gate) return _state ?? (_state = Load(UserFolder)); } }
 
-        /// <summary>The folder with the user's own catalogue files ($ULTRAFAST_MATERIALS, else ~/.ultrafast/materials); may not exist.</summary>
+        /// <summary>The folder with the user's own catalogue files ($ULTRAFAST_MATERIALS, else $ULTRAFAST_HOME/materials, else ~/.ultrafast/materials); may not exist.</summary>
         public static string UserFolder
         {
             get
@@ -117,6 +117,8 @@ namespace UltrafastEngine.Materials
                 if (_userFolderOverride != null) return _userFolderOverride;
                 var env = Environment.GetEnvironmentVariable("ULTRAFAST_MATERIALS");
                 if (env != null) return env;   // an empty value switches the user catalogue off
+                var uhome = Environment.GetEnvironmentVariable("ULTRAFAST_HOME");   // the same folder as the refractiveindex.info pages (Commands.UserMaterialsFolder)
+                if (!string.IsNullOrEmpty(uhome)) return System.IO.Path.Combine(uhome, "materials");
                 var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
                 return string.IsNullOrEmpty(home) ? "" : System.IO.Path.Combine(home, ".ultrafast", "materials");
             }

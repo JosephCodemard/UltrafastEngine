@@ -33,7 +33,7 @@ noise. Instruments: spectrometer, autocorrelator and power meter at the laser, t
     ```
 
     ```
-    energy 8.253E-10 J (T = 82,528.83 %), FWHM 74.26 fs (TL 71.94 fs), peak 9841 W, B = 0 rad
+    energy 8.253E-10 J (gain x825.3), FWHM 74.26 fs (TL 71.94 fs), peak 9841 W, B = 0 rad
     ```
 
     The line is the pulse after the window and the chirped mirrors; the laser's own output (74.1 fs) is in `elements[0]` of `summary.json`.

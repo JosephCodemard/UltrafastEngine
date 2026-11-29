@@ -304,3 +304,11 @@ def test_summaries_carry_the_main_lobe_fields(chirped):
     for p in [chirped.summary["output"]] + [e["pulse"] for e in chirped.summary["elements"]]:
         assert p["mainLobeFwhmS"] == pytest.approx(p["fwhmS"], rel=1e-9) and p["satellitePeakCount"] == 0
         assert 0.9 < p["mainLobeEnergyFraction"] <= 1
+
+
+def test_animate_evolution_warns_above_the_gif_budget(chirped, tmp_path, monkeypatch):
+    from ultrafast.plotting import animate as an
+    monkeypatch.setattr(an, "GIF_BUDGET_BYTES", 1000)
+    with pytest.warns(UserWarning, match="budget"):
+        out = up.animate_evolution(chirped, tmp_path / "big.gif", fps=4)
+    assert out["overBudget"]
