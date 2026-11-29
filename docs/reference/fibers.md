@@ -85,7 +85,7 @@ Lægsgaard's γ is taken as 1.
 
 **The shock time it implies.** Expand to first order in the slope a = d ln A_eff / dω at ω0. Without dispersion the
 intensity then obeys ∂P/∂z = −3 γ0 (1/ω0 − a/3) P ∂P/∂t, so the area slope steepens the pulse with τ_eff = 1/ω0 − a/3.
-The γ(ω) = n2 ω / (c A_eff(ω)) form (Agrawal, *Nonlinear Fiber Optics*, section 2.3) gives τ_shock = 1/ω0 − a instead,
+The γ(ω) = n2 ω / (c A_eff(ω)) form (Agrawal, *Nonlinear Fiber Optics*, section 2.3) gives τ_shock = 1/ω0 − a instead, <!-- style: ignore -->
 but it does not conserve the photon number. The expansion drops the mixed terms in a/ω0, which grow with the SPM
 chirp: at 0.1 of the shock distance the engine is within 0.5 % of τ_eff, and at 0.5 of it the peak delay is 11 % short.
 An independent split-step integration of the same equation gives the same numbers.
