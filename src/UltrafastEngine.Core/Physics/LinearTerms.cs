@@ -27,9 +27,10 @@ namespace UltrafastEngine.Physics
     /// budget: terms are applied one after the other and the energy removed by each is attributed to its
     /// mechanism.
     ///
-    /// CO-MOVING FRAME: <see cref="Evaluate"/> returns the transfer function with the term's carrier phase and
-    /// carrier group delay removed; the removed group delay is reported by <see cref="GroupDelayAt"/>(omega0) and
-    /// accumulated by the engine as the pulse's lab-frame arrival time.
+    /// CO-MOVING FRAME: <see cref="Evaluate"/> returns the transfer function with the term's carrier phase (at the
+    /// axis carrier <see cref="OmegaAxis.Omega0"/>) and the group delay at the pulse carrier (<see cref="OmegaAxis.FrameOmega"/>)
+    /// removed; the removed group delay is reported by <see cref="GroupDelayAt"/>(FrameOmega) and accumulated by the
+    /// engine as the pulse's lab-frame arrival time.
     ///
     /// To add a new kind of linear physics, derive from <see cref="PhaseTerm"/> (scalar phase + amplitude),
     /// <see cref="GroupDelayTerm"/> (when group delay is the natural quantity, e.g. from ray tracing) or
@@ -145,6 +146,7 @@ namespace UltrafastEngine.Physics
         {
             double w0 = axis.Omega0;
             FrameReference(w0, out double phi0, out double tau0);
+            if (axis.FrameOmega != w0) FrameReference(axis.FrameOmega, out _, out tau0);   // the frame moves with the pulse carrier (WP P9)
             phX = FramePhase(axis, (w, o) => { Phase(w, o); return true; }, tau0, phi0);
             phY = FramePhase(axis, PhaseY, tau0, phi0); // same reference -> relative x/y phase kept
             ampX = new double[axis.N];
@@ -225,7 +227,7 @@ namespace UltrafastEngine.Physics
         {
             var tau = new double[axis.N];
             GroupDelay(axis.Omega, tau);
-            double tau0 = GroupDelayAt(axis.Omega0);
+            double tau0 = GroupDelayAt(axis.FrameOmega);
             var amp = new double[axis.N];
             PowerTransmission(axis.Omega, amp);
             for (int i = 0; i < amp.Length; i++) amp[i] = Math.Sqrt(SafeAmp(amp[i]));
@@ -307,7 +309,7 @@ namespace UltrafastEngine.Physics
             int n = axis.N;
             var xx = new Complex[n]; var xy = new Complex[n]; var yx = new Complex[n]; var yy = new Complex[n];
             Jones(axis.Omega, xx, xy, yx, yy);
-            double tau0 = GroupDelayAt(axis.Omega0);
+            double tau0 = GroupDelayAt(axis.FrameOmega);
             var r0 = RefValue(axis.Omega0);
             double phi0 = r0.Phase;
             var s = new Complex[n];

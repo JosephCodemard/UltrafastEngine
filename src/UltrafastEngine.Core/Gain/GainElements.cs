@@ -602,7 +602,7 @@ namespace UltrafastEngine.Gain
             var axis = OmegaAxis.FromGrid(g);
             var bulk = new BulkTerm(S.Host, S.LengthM);
             // the host's carrier phase and delay, per pass; a regenerative amplifier's count is not known yet, so its phase is not stated
-            { var host = bulk.DispersionAt(p.Grid.OmegaCenter); ctx.Own = new DispersionPoint { FramePhaseRad = host.FramePhaseRad * Passes, FrameDelayS = host.FrameDelayS * Passes }; ctx.PhaseLost = Geometry == "regenerative"; }
+            { var host = Executor.Reported(bulk, p.Grid); ctx.Own = new DispersionPoint { FramePhaseRad = host.FramePhaseRad * Passes, FrameDelayS = host.FrameDelayS * Passes }; ctx.PhaseLost = Geometry == "regenerative"; }
             Executor.Combine(new LinearTerm[] { bulk }, axis, out var phHost, out _, out _, out _);
             var gc = new GainCrystal(S.Medium, S.LengthM, S.Slices, S.Pump, wmode, null, S.Doping);
             if (S.Ase) gc.Ase = new Random(S.AseSeed);

@@ -329,7 +329,7 @@ namespace UltrafastEngine.Engine
                 double eBefore = pulse.TotalEnergyJ();
                 if (!seg.Medium.ReplaceKerr && seg.Medium.N2 > 0)
                 {
-                    double lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / grid.OmegaCenter, n0 = seg.Material.IndexAt(grid.OmegaCenter);
+                    double lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / grid.ReportOmega, n0 = seg.Material.IndexAt(grid.ReportOmega);
                     double pcr = PhysicalConstants.CriticalPowerFactor * lam * lam / (8 * Math.PI * n0 * seg.Medium.N2);
                     rec.CriticalPowerRatio = PulseMetrics.TemporalPower(pulse).Max() / pcr;
                     if (rec.CriticalPowerRatio > 0.3 && seg.KerrLens == null)
@@ -363,7 +363,7 @@ namespace UltrafastEngine.Engine
                 var stats = new StepStatistics();
                 double deadFraction = 0;
                 var pulseBefore = pulse;
-                double tauEl = seg.Background.Sum(b => b.GroupDelayAt(grid.OmegaCenter));
+                double tauEl = seg.Background.Sum(b => b.GroupDelayAt(grid.FrameOmega));
                 var zs = ZSnapshotSink.For(cr, el, seg.LengthM, res); st.ZSnap = zs;
                 pulse = seg.CarrierResolved
                     ? PropagateField(cr, pulse, seg, arrival, tauEl, el.Id, stats, rec, prog, zs)
@@ -380,7 +380,7 @@ namespace UltrafastEngine.Engine
                 {
                     double inv = 0; int ns = 100;
                     for (int k = 0; k < ns; k++) inv += seg.LengthM / ns / seg.Beam.EffectiveArea(seg.LengthM * (k + 0.5) / ns);
-                    tail.CrossPhase(pulseBefore, pulse, grid.OmegaCenter / PhysicalConstants.SpeedOfLightMPerS * seg.Medium.N2 * inv);
+                    tail.CrossPhase(pulseBefore, pulse, grid.ReportOmega / PhysicalConstants.SpeedOfLightMPerS * seg.Medium.N2 * inv);
                 }
                 double eAfter = pulse.TotalEnergyJ();
                 // energy change inside a nonlinear segment: absorption if the medium absorbs (linear attenuation or
@@ -633,7 +633,7 @@ namespace UltrafastEngine.Engine
                 break;
             }
             if (a == 0 && b == 0) return g;
-            var ng = GridResampler.Derive(g, a, b, g.OmegaCenter);
+            var ng = GridResampler.Derive(g, a, b, g.OmegaCenter).WithFrameOf(g);
             notes?.Add(string.Format(CultureInfo.InvariantCulture, "grid re-planned for the rest of the system: N = {0}, window {1:G4} ps, dt {2:G4} fs (carrier {3:F2} nm)",
                 ng.N, ng.N * ng.DTime * 1e12, ng.DTime * 1e15, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / ng.OmegaCenter * 1e9));
             return ng;
@@ -697,15 +697,16 @@ namespace UltrafastEngine.Engine
             }
         }
 
-        /// <summary>Dispersion of a term as reported: the carrier phase and delay removed from the frame are those at the grid centre (where
-        /// the pulse sits); the group delay dispersion (GDD, TOD) is that at the requested carrier wavelength.</summary>
+        /// <summary>Dispersion of a term as reported: the carrier phase removed from the field is the one at the grid centre (the phase
+        /// anchor of <see cref="OmegaAxis"/>); the group delay removed (the frame), the arrival time and the dispersion (GDD, TOD) are those
+        /// at the pulse carrier, <see cref="FrequencyGrid.FrameOmega"/> (WP P9).</summary>
         internal static DispersionPoint Reported(LinearTerm t, FrequencyGrid g)
         {
             var d = t.DispersionAt(g.OmegaCenter);
-            double w = g.ReportOmega;
+            double w = g.FrameOmega;
             if (w == g.OmegaCenter) return d;
             var r = t.DispersionAt(w);
-            d.GddS2 = r.GddS2; d.TodS3 = r.TodS3;
+            d.GroupDelayS = r.GroupDelayS; d.FrameDelayS = r.FrameDelayS; d.GddS2 = r.GddS2; d.TodS3 = r.TodS3;
             return d;
         }
 
