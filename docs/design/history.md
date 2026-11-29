@@ -997,3 +997,11 @@ run of `medium.ufs` and a Python tab that edits the loaded system (`System.load(
 `fidelity="full"`. The two examples whose last digit depends on sampling now print three digits (`dazzler.py`: 523 fs; `custom_response.py`: T 0.994,
 centroid 802 nm, rms width 48.0 nm). `build/example_check.py GettingStarted`, the snippet tests, `example_lint.py`, `style_lint.py` and
 `mkdocs build --strict` are green; `docs/gallery.md` regenerated.
+
+## Stage 71 -- WP D2-Interop: Interop examples to the template  (2026-11-29, `dev/wp-D2-Interop`, macOS arm64)
+
+`cpp` and `zemax-workflow` have `example.json` and READMEs in the template. Neither gets a Python tab (`"python"` stays unset): the C++ example is
+the C API (tabs for the Windows and Linux / macOS build, no numbers because it needs a native publish and CMake), and the Zemax export is a CLI /
+OpticStudio step. The Zemax README keeps the three-step flow, runs the fake argon cell (`zemax-demo mpc`, then `run`: 18 elements = 9 argon passes,
+8 mirrors, 1 dispersion; T = 99.20 % = 0.999^8; B = 2.23 rad against the export's estimate 2.08 rad; FWHM 147.6 fs) and states that the real export
+needs OpticStudio and never touches the ZOS-API DLLs. `example_lint.py`, `style_lint.py` and `mkdocs build --strict` are green.
