@@ -20,7 +20,7 @@ Every key with its default is in [options: `fiber`](options.md#fiber-also-fibre-
 | group | keys |
 |---|---|
 | dispersion | `betasSkPerM` or `betasPsKm`, `referenceWavelengthM`, `dispersion`, `material`, `effectiveIndex` |
-| nonlinearity | `gamma`, or `n2` with `effectiveAreaM2` / `modeFieldDiameterM`; `raman`, `ramanFraction` |
+| nonlinearity | `gamma`, or `n2` with `effectiveAreaM2` / `modeFieldDiameterM`; `effectiveArea` (a table), `shockTimeS`; `raman`, `ramanFraction` |
 | loss and gain | `lossDbPerKm`, `loss`, `gainDbPerM`, `gain` |
 | passed to the inner bulk element | `nonlinear`, `selfSteepening`, `timeResponse`, `replaceKerr`, `transverse`, `ionization` |
 
@@ -57,6 +57,53 @@ not change the result; `n2` without an area is an error. `gamma` can be an expre
 is normalised on the time grid, so the delayed fraction is exactly fR at any time step
 ([Raman models](nonlinear.md#raman-models)). Self-steepening follows the run setting (`physics.selfSteepening`) or the
 element's `selfSteepening`.
+
+### Frequency-dependent effective area
+
+The mode of a small-core fibre grows with the wavelength, so the nonlinearity felt by each frequency is different.
+`effectiveArea` gives the area as a table:
+
+```json
+"effectiveArea": { "wavelengthsNm": [700, 835, 1000, 1300], "areasM2": [1.6e-12, 1.9e-12, 2.3e-12, 3.1e-12] }
+```
+
+(or `modeFieldDiametersM` instead of `areasM2`, A_eff = π MFD² / 4; `wavelengthsM` or `wavelengthsNm`). The area is
+interpolated linearly in ω and held at its end values outside the table. Its value at the carrier is the area of the
+fibre: with `n2` it sets γ0 = n2 ω0 / (c A_eff(ω0)); with `gamma`, γ0 is `gamma` and the table gives only the shape.
+`effectiveArea` replaces `effectiveAreaM2` / `modeFieldDiameterM`; giving both is an error.
+
+The engine uses the photon-number-conserving form of Lægsgaard (Opt. Express 15, 16110 (2007)). With the weights
+w(ω) = [A_eff(ω0) / A_eff(ω)]^(1/4), the field that makes the intensity is the pseudo-field C(ω) = w(ω) A(ω), and the
+nonlinear rate of the propagated field A is
+
+dA(ω)/dz|_NL = w(ω) · (1 + τ_shock (ω − ω0)) · F{ i γ0 C(t) [(1 − fR)|C|² + fR h_R ∗ |C|²] }.
+
+This is the same as propagating C with γ(ω) = n2 ω / (c √(A_eff(ω) A_eff(ω0))), the form of Lægsgaard and of
+gnlse-python. The state, the outputs and every reported energy stay those of the physical field A (|A|² is power).
+Without Raman and loss the photon number Σ |A(ω)|² / ω is conserved exactly. The ratio n_eff(ω0) / n_eff(ω) of
+Lægsgaard's γ is taken as 1.
+
+**The shock time it implies.** Expand to first order in the slope a = d ln A_eff / dω at ω0. Without dispersion the
+intensity then obeys ∂P/∂z = −3 γ0 (1/ω0 − a/3) P ∂P/∂t, so the area slope steepens the pulse with τ_eff = 1/ω0 − a/3.
+The γ(ω) = n2 ω / (c A_eff(ω)) form (Agrawal, *Nonlinear Fiber Optics*, section 2.3) gives τ_shock = 1/ω0 − a instead,
+but it does not conserve the photon number. The expansion drops the mixed terms in a/ω0, which grow with the SPM
+chirp: at 0.1 of the shock distance the engine is within 0.5 % of τ_eff, and at 0.5 of it the peak delay is 11 % short.
+An independent split-step integration of the same equation gives the same numbers.
+
+### Shock time
+
+`shockTimeS` sets the shock time τ of the self-steepening factor, which becomes 1 + τ (ω − ω0) instead of
+ω / ω0 = 1 + (ω − ω0) / ω0. Fibre codes and papers often quote it: τ_shock = 0.56 fs in the supercontinuum benchmark
+of Dudley, Genty and Coen (Rev. Mod. Phys. 78, 1135 (2006), Fig. 3), against 1/ω0 = 0.443 fs at 835 nm. A published
+τ_shock usually holds the dispersion of the mode area already, so do not also give an `effectiveArea` table, or the slope
+counts twice (the element says so in a note). `selfSteepening: false` removes the factor (and τ with it); the area
+weights w(ω) stay, because they belong to the mode, not to the self-steepening. Far from ω0 the factor 1 + τ (ω − ω0)
+can reach zero when τ > 1/ω0 (at ω = ω0 − 1/τ). It is a first-order model: keep the spectrum well inside that frequency.
+
+**Where they run.** Both act on the 1-D envelope and carrier-resolved field paths (the carrier-resolved path uses
+ω0 (1 + τ (ω − ω0)) in place of ω). The GPU plugin takes `shockTimeS`. An `effectiveArea` table keeps the element on the
+CPU (the note says why). With a `transverse` (spatial) model, the mode is the propagated field itself, so either key is
+an error there.
 
 ### Loss and gain
 
@@ -129,10 +176,27 @@ engine's `"linAgrawal"` follows the paper.
 In C#, `FiberTests.FundamentalSoliton_PropagatesUnchanged_AndMetricsAreRight` checks a fundamental soliton and the
 reported lengths.
 
+### Effective area and shock time
+
+`FiberModeAreaTests` checks the following:
+
+* A constant `effectiveArea` table equals `effectiveAreaM2` to 1e-12, and `shockTimeS` = 1/ω0 equals the default to 1e-10.
+* The photon number is conserved to 1e-6 by a higher-order soliton when the area doubles across the spectrum.
+* A user shock time of 3 fs (dispersionless, Raman off) at 0.6 of the shock distance delays the intensity peak by
+  3 γ τ P0 z to 1 %. The steepest edge follows the kinematic solution to 3 %; that solution diverges at the
+  Anderson-Lisak shock distance z_s = √(e/2) T0 / (3 γ P0 τ) of a Gaussian (Phys. Rev. A 27, 1393 (1983)).
+* A linear area slope a = −1 fs steepens with 1/ω0 − a/3 (1 %), the same as `shockTimeS` = 1/ω0 − a/3.
+* The Dudley benchmark with its published τ_shock = 0.56 fs has N = 8.7, and its strongest blue feature lies at the
+  652 nm phase-matching resonance (2 %).
+* An area table keeps the element off the GPU, and the shock time reaches it as the device factor.
+
 ## Limits
 
 * One guided mode (no mode coupling); the effective area is constant along the fibre (use several
-  elements for a taper of the area, or a `gamma` expression).
+  elements for a taper of the area, or a `gamma` expression). A `gamma` expression and an `effectiveArea` table combine
+  as A_eff(ω, z) = A(z) · A_eff(ω) / A_eff(ω0).
+* The frequency-dependent area uses the Lægsgaard approximation: the overlap of four modes is replaced by the product of
+  their areas to the power 1/4, and n_eff(ω0) / n_eff(ω) is taken as 1.
 * The gain is unsaturated and has no pump dynamics.
 * No fibre database: give the fibre's data.
 * `dispersiveWaveWavelengthM` is a phase-matching estimate for Taylor dispersion only.
