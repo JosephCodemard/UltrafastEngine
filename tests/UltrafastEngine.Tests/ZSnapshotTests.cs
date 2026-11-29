@@ -97,6 +97,23 @@ namespace UltrafastEngine.Tests
             Assert.True(Arr(r, "power_w").Length == 3 * n, "three snapshots of the grid");
         }
 
+        [Test(Reference = "linear Gaussian pulse in a beta2 medium: rms width sqrt(1 + (z / L_D)^2) of the input (Agrawal 3.2.?), the lab-frame field at each z", Tolerance = "1 % at every snapshot")]
+        public void DispersionAlongZ_FollowsTheGaussianBroadening()
+        {
+            double beta2 = 1e-24, L = 0.01, fwhm = 100e-15, t0 = fwhm / 1.6651, ld = t0 * t0 / beta2; int ns = 5;
+            var sys = PropagationTests.FlatKerrSystem(L, 1e-30, PropagationTests.Beta2Material(beta2, 1e-30), "custom");
+            var r = Go(sys, Spec(O("shape", "gaussian", "centerWavelengthM", Lam, "durationFwhmS", fwhm, "peakPowerW", 1e3),
+                O("physics", O("selfSteepening", false, "raman", false), "outputs", O("zSnapshots", ns))));
+            int n = r.Output.Grid.N; var t = Arr(r, "time_s"); var pw = Arr(r, "power_w");
+            double Rms(double[] p, int off) { double s0 = 0, m = 0, v = 0; for (int i = 0; i < n; i++) { s0 += p[off + i]; m += p[off + i] * t[i]; } m /= s0; for (int i = 0; i < n; i++) v += p[off + i] * (t[i] - m) * (t[i] - m); return Math.Sqrt(v / s0); }
+            double w0 = Rms(PulseMetrics.TemporalPower(r.Input), 0);
+            for (int k = 0; k < ns; k++)
+            {
+                double z = L * (k + 1) / ns;
+                Assert.Close(Math.Sqrt(1 + (z / ld) * (z / ld)), Rms(pw, k * n) / w0, 0.01, 0, "temporal rms width at snapshot " + k);
+            }
+        }
+
         [Test(Reference = "hand count: snapshots x grid points x 40 B per selecting element; element list restricts; off when 0", Tolerance = "exact")]
         public void MemoryEstimate_CountsTheSnapshots()
         {

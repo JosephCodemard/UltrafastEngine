@@ -147,7 +147,7 @@ namespace UltrafastEngine.Physics
         public string Representation { get; set; } = "envelope";
         public List<string> Notes { get; } = new List<string>();
         /// <summary>Optional (CPU steppers): positions (m, ascending, the last may be the element length) at which <see cref="OnSnapshot"/> is called with the
-        /// propagated state (a copy) of the interaction-picture solution; the steppers end a step exactly on each position.</summary>
+        /// propagated state (a copy; the lab-frame solution at that z, as RK4IP step ends are); the steppers end a step exactly on each position.</summary>
         public double[] SnapshotZ { get; set; }
         /// <summary>Called as (index into <see cref="SnapshotZ"/>, z, state copy).</summary>
         public Action<int, double, Complex[]> OnSnapshot { get; set; }
@@ -1034,7 +1034,7 @@ namespace UltrafastEngine.Physics
                 {
                     // end the step exactly on the next snapshot position (stretching it by up to WallSnapFraction rather than leaving a sliver)
                     double zs = snapZ[snapIdx];
-                    if (zs < z + h * (1 + WallSnapFraction)) h = Math.Max(zs - z, Math.Min(st.MinStepM, L - z));
+                    if (zs < z + h * (1 + WallSnapFraction)) h = zs - z;
                 }
                 bool onWall = false;
                 if (bp != null)
@@ -1044,6 +1044,7 @@ namespace UltrafastEngine.Physics
                     // sliver step before it (down to 1e-9 m), and the result depended on the last bits of the step size
                     if (zb < z + h * (1 + WallSnapFraction)) { h = zb - z; onWall = true; }
                 }
+                if (snapZ != null && snapIdx < snapZ.Length && snapZ[snapIdx] < z + h * (1 - 1e-9)) { h = snapZ[snapIdx] - z; onWall = false; }   // a wall stretch must not carry the step past a snapshot
                 double zEnd = onWall ? z + h * (1 - 1e-9) : z + h; // evaluate end-of-step stages on this side of a wall
                 ComplexKernels.Exp(p.LinearRate, 0.5 * h, half);
                 Mul(half, a, aI);

@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **739 tests** in 80 classes. **478** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **27** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **740 tests** in 80 classes. **479** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **27** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -83,7 +83,7 @@ Every C# test of the engine: **739 tests** in 80 classes. **478** of them check 
 | [Fitting plugin: transforms, backward propagation, fits](#transformtests) | `TransformTests` | 25 | 4 |
 | [The test framework and the generated validation matrix](#validationmatrixtests) | `ValidationMatrixTests` | 2 | 0 |
 | [Run validity and pulse metrics](#validitytests) | `ValidityTests` | 11 | 7 |
-| [Outputs: z snapshots](#zsnapshottests) | `ZSnapshotTests` | 6 | 6 |
+| [Outputs: z snapshots](#zsnapshottests) | `ZSnapshotTests` | 7 | 7 |
 | [Zemax plugin: ZOS-API connection](#zemaxconnectiontests) | `ZemaxConnectionTests` | 7 | 0 |
 | [Zemax plugin: export and replay](#zemaxtests) | `ZemaxTests` | 8 | 2 |
 
@@ -1351,6 +1351,7 @@ Outputs: z snapshots.
 | test | reference | tolerance |
 |---|---|---|
 | `CarrierResolved_LastSnapshotEqualsTheOutput` | the carrier-resolved field model takes the same snapshots; its last one is the output | 1e-12 relative |
+| `DispersionAlongZ_FollowsTheGaussianBroadening` | linear Gaussian pulse in a beta2 medium: rms width sqrt(1 + (z / L_D)^2) of the input (Agrawal 3.2.?), the lab-frame field at each z | 1 % at every snapshot |
 | `LastSnapshot_EqualsTheElementOutput` | the snapshot at z = L is the element output (same array) | 1e-12 relative, adaptive and fixed steppers |
 | `MemoryEstimate_CountsTheSnapshots` | hand count: snapshots x grid points x 40 B per selecting element; element list restricts; off when 0 | exact |
 | `Snapshots_DoNotChangeTheResult` | the stepper's own state at z = L (before the Post terms) equals the output of an element with none: the snapshot run reproduces the run without snapshots | adaptive 1e-5, fixed 1e-12 relative |

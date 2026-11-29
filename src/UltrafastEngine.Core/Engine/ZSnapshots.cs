@@ -52,6 +52,7 @@ namespace UltrafastEngine.Engine
         public void Finish(ElementRecord rec, PulseField output)
         {
             if (_ax.Count != _n) { rec.Notes.Add("outputs.zSnapshots: the stepper returned " + _ax.Count + " of " + _n + " snapshots; none are written"); return; }
+            if (_ax[0].Length != output.Ax.Length) { rec.Notes.Add("outputs.zSnapshots: the element changed the grid; no snapshots are written"); return; }
             // z = L is the element output (after the Post terms): exact by construction
             _ax[_n - 1] = (Complex[])output.Ax.Clone();
             bool y = _ay.Any(a => a != null);
