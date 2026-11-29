@@ -4,7 +4,7 @@ The complete list of tests, with the analytic result, published value or other c
 generated [validation matrix](reference/validation-matrix.md). This page is the overview by subject.
 
 Continuous integration (`.github/workflows/ci.yml`) runs on Linux: it builds net10.0 and net48, compiles the CLI for every platform, and runs the C#
-tests on both runtimes, the Python tests with pyNLO, the strict docs build and `python build/example_check.py`, which reruns every example and tutorial and
+tests on both runtimes, the Python tests with pyNLO, the a coverage job (see [Coverage](#coverage)), the strict docs build and `python build/example_check.py`, which reruns every example and tutorial and
 checks the numbers they quote. OpticStudio cannot run there: the Zemax binding stays a manual check.
 
 ## Running
@@ -126,6 +126,22 @@ Framework 4.8/Mono). In Visual Studio set it as start-up project and press Ctrl+
 | cross-code | Raman soliton self-frequency shift, T0 = 50 fs, N = 1, 3 to 6 m (`test_raman_shift.py`, slow): engine vs **pyNLO** rate (1 %), vs the exact-gain rate of a fixed-width soliton `-γ f_R ∫ (h_R * P) P' dt / E` (3 %), Gordon's first-moment rate 20-30 % low; the exact rate reduces to Gordon's for a narrow response (1 %) | 0.3 % ... 3 % |
 | cross-code | branched arms vs **pyNLO** (`test_pynlo_branched.py`): a fibre after a splitter, before one, and in both arms of a Mach-Zehnder | 0.5 % |
 | cross-code | DFG 1064 + 1550 → 3.39 µm in MgO:PPLN vs **pyNLO** three-wave mixing (energies, idler spectrum) | 0.1-0.7 % small signal, 0.5 % at gain 50 |
+
+## Coverage
+
+The CI job `coverage` measures how much of the code the tests run and keeps the reports; it applies no threshold, so it never
+fails a build on a number. The C# suite (net10.0, the slow tests not included) runs under `dotnet-coverage`, installed as a dotnet tool and not
+as a package reference; the Python tests run under `pytest-cov` with the pyNLO and LightPipes cross-checks left out. The job
+prints one line per suite (`coverage: Python tests: lines 90.2 %, ...`), appends a table to the job summary and uploads the Cobertura XML files as the
+artefact `coverage-report`. The line comes from `python build/coverage_summary.py`; an empty report makes that step fail, so a profiler
+that did not attach cannot pass as 100 %.
+
+| suite | lines | how measured |
+|---|---|---|
+| Python tests (`python/src/ultrafast`) | 90.2 % | measured locally on macOS arm64, 506 passed, line coverage only |
+| C# tests | not yet measured | `dotnet-coverage` cannot attach its profiler on the maintainer's Mac (empty report); the first CI run on Linux gives the number |
+
+To measure Python yourself: `pip install pytest-cov` and, in `python/`, `python -m pytest tests -k "not pynlo and not lightpipes" --cov=ultrafast --cov-report=term`.
 
 ## pyNLO
 

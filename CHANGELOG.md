@@ -8,6 +8,8 @@ internal development stages and were never released; they are kept as the develo
 **Zemax (2026-11-29, WP Z3)**
 - **Paraxial ABCD matrices from OpticStudio operands** (`"paraxial"` in `export.json`): a marginal and a chief ray (`PARX` / `PARY`, `PARA` / `PARB` / `PARC`) give the reduced matrix between any two surfaces and the effective focal length, printed in the export notes and kept in the sample file; the fake-path test matches the closed-form thick-lens matrix to 1e-12. Needs a nonzero field point; checklist step 4c for the real operands.
 
+**CI (2026-11-29, WP Q2)**
+- **Coverage job**: `dotnet-coverage` (a dotnet tool) for the C# suite and `pytest-cov` for Python; reports uploaded as the artefact `coverage-report`, one summary line per suite, no threshold. `build/coverage_summary.py`; numbers in `docs/testing.md`.
 **GPU (2026-11-29, WP G2)**
 - **FP32-only OpenCL devices (Apple silicon, integrated GPUs) are named in the install and GPU docs, and `auto` never downgrades silently**: it picks such a device only with `compute.precision: "single"` and the element note says so; a double run skips it and says why. Tested with a fake FP32-only device (no hardware).
 **Retrieval (2026-11-29, WP P12)**
