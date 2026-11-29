@@ -663,3 +663,10 @@ Docs only; no engine code changed. Method: a script (scratch, not kept) checked 
   `SinglePrecisionOnlyDevice_TakesSingleRunsOnly_...`. `tools/bench` case `single` (accuracy and timings; table in `speed.md`).
 * For the owner (RTX 3060 Ti): NVRTC compile of the `_f32` module, the float `KArg` packing on CUDA, `GpuTests` (single and
   mixed) on CUDA and OpenCL, re-measure the mixed table and run `tools/bench -- single` for a single-precision CUDA row.
+* Physics review (`physics-reviewer`): one bug fixed -- the norm correction gave 0/0 where |e|² rounds below 1e-7 (strong
+  absorption, or bins the linear rate switches off); it now applies only where |e|² >= 1/2 (Sterbenz), tested by a Beer-Lambert
+  plate at αL = 40 in one step. Added on its advice: Beer-Lambert at αL = 0.5 (energy to 1e-6; measured 3e-9), the vector
+  Kerr + Raman plate with both steppers, regression guards ten times above the measured errors and the pulse-averaged B. Left open:
+  the 70 dB limit for single comes from the mixed / emulation study, not from a single-precision floor measurement; the phase of
+  the propagator keeps a coherent 1e-7 relative error (comment in `Kernels.cs`). Final run: C# 717 passed, 0 failed, 9 skipped;
+  `GpuTests` 24 passed; mkdocs strict and style lint green; Python type tests green.
