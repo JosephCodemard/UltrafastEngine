@@ -940,6 +940,12 @@ before-sample density) and `uf_chi2_plasma_add` (Drude index and loss on every f
   model still blocks omega <= 0 without a flag; no test of the general (non-fast) envelope path, XPW or the GPU mask at 1.5 cycles; no
   comparison with a full-field run in a dispersive medium.
 
+## Stage 66 -- WP D2-Diagnostics: Diagnostics examples to the template with a CLI and a Python tab  (2026-11-29, `dev/wp-D2-Diagnostics`, macOS arm64)
+
+* All seven examples have the template README (`**Run it**` with CLI and Python tabs, snippet marker), `example.json` (`wave` 2, `python` true), old numbers dropped from titles. `delayed-light`, `instrument-tour` and `measured-data` run their `.ufs` and run spec (`instrument-tour` rebuilds all 28 instruments with `b.instrument`; `measured-data` runs the compare and the fit in one snippet, the fit as a plain `fit=` dict because `ultrafast_fitting` is not on the snippet's path; the fit takes about 10 s, not the 2 minutes the old README said). The four script examples keep `python <script>.py` in the CLI tab and a plot-free builder core in the Python tab; the `sys.path` edits were removed from the scripts.
+* Numbers: `measured-data` fit values and predictions re-quoted (energy 142.5 -> 143.0 nJ, predictions moved by up to 1 sigma, the old true values 23.84 fs and 25.13 fs are now 23.75 and 25.12 fs, and the old "3 sigma" remark is gone); `instrument-tour` fibre centroid 799.78 -> 799.80 nm; `modelled-autocorrelator` last digits depended on the sampling, so it quotes three digits (42.6, 22.2).
+* Checks: `example_lint`, `example_check Diagnostics`, the snippet tests, `gallery.py`, `style_lint`, `mkdocs build --strict`.
+
 ## Stage XX -- WP P13: birth phase of tunnelling electrons in the drift energy
 
 * **Physics.** An electron born at rest at phase φ0 of E0 cos(ω0 t) keeps the drift energy 2 U_p sin²φ0 (Corkum, PRL 71, 1994 (1993)). The

@@ -118,23 +118,23 @@ ultrafast.plotting draws a Mach-Zehnder and a resonator with a loop as determini
 
 ## Diagnostics
 
-### [28 -- Delayed light: a plate ghost, a mirror-substrate echo and a coating pedestal on the tail grid](examples/Diagnostics/delayed-light/README.md)
+### [Delayed light on the tail grid](examples/Diagnostics/delayed-light/README.md)
 
-A 100 fs pulse passes a fused-silica window with a wavelength-dependent AR coating and reflects from an HR mirror on a 12.7 mm substrate.
+A 100 fs pulse crosses a fused-silica window and reflects from an HR mirror on a 12.7 mm substrate; the delayed light (a window ghost at +48.8 ps, a mirror echo at +124 ps and a coating pedestal within 5 ps) sits 52 to 59 dB below the peak and is carried on the tail grid while the nonlinear grid stays 4.3 ps long.
 
-![28 -- Delayed light: a plate ghost, a mirror-substrate echo and a coating pedestal on the tail grid: figure](examples/Diagnostics/delayed-light/hero.png)
+![Delayed light on the tail grid: figure](examples/Diagnostics/delayed-light/hero.png)
 
-### [17 -- A tour of every instrument](examples/Diagnostics/instrument-tour/README.md)
+### [A tour of every instrument](examples/Diagnostics/instrument-tour/README.md)
 
-Every instrument kind used once along one beam line.
+Every instrument kind is used once along one beam line: a 30 fs, 50 nJ pulse at 800 nm crosses a Kerr plate, air, chirped mirrors, a waveplate, a polariser and a parametric amplifier, and the readings agree with the numbers worked out by hand (an 8:1 interferometric autocorrelation, a Kerr-lens radius of curvature of 20.8 m, a 70-fold gain to 3.5 µJ).
 
-![17 -- A tour of every instrument: figure](examples/Diagnostics/instrument-tour/hero.png)
+![A tour of every instrument: figure](examples/Diagnostics/instrument-tour/hero.png)
 
-### [21 -- Measured data: compare, calibrate, predict](examples/Diagnostics/measured-data/README.md)
+### [Measured data: compare, calibrate, predict](examples/Diagnostics/measured-data/README.md)
 
-You have a few-cycle line in the lab and some recorded diagnostics.
+A few-cycle line is compared with four recordings (rms errors 0.9 to 4.7 % with our first guesses), its three uncertain numbers are fitted to all of them at once (chi² 9346 to 1611; chirp 464 ± 9 fs² against a true 450 fs²), and the fit predicts what instruments with no data would read, with error bars.
 
-![21 -- Measured data: compare, calibrate, predict: figure](examples/Diagnostics/measured-data/hero.png)
+![Measured data: compare, calibrate, predict: figure](examples/Diagnostics/measured-data/hero.png)
 
 ## Components
 

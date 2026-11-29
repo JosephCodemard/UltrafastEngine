@@ -84,13 +84,13 @@ Every instrument, modelled instruments, delayed light and measured data compared
 
 | example | old no. | interface | what it shows | run |
 |---|---|---|---|---|
-| [instrument-tour](Diagnostics/instrument-tour/README.md) | 17 | CLI | every instrument kind once along one beam line, plus spectrometers and an autocorrelator looking through a pinhole, a fibre (far field) and a slit | `ultrafast run tour.ufs run.json` |
-| [modelled-autocorrelator](Diagnostics/modelled-autocorrelator/README.md) | 33 | Python | a splitter, a delay stage and a crystal against the `autocorrelator` instrument | `python autocorrelator.py` |
-| [modelled-instruments](Diagnostics/modelled-instruments/README.md) | 34 | Python | an interferometric autocorrelator, a Fourier-transform spectrometer and a FROG built from elements | `python instruments.py` |
-| [third-order-cross-correlator](Diagnostics/third-order-cross-correlator/README.md) | 39 | Python | SHG, a delay and THG in a Branched system: the layout of a SEQUOIA or TOCC | `python tocc.py` |
-| [noncollinear-correlators](Diagnostics/noncollinear-correlators/README.md) | 40 | Python | beams crossing in a crystal: a background-free autocorrelator with its geometric smearing, and crossed THG with the output angles | `python correlators.py` |
-| [measured-data](Diagnostics/measured-data/README.md) | 21 | CLI | recorded spectrum (CSV), autocorrelation, d-scan (NPZ) and power reading: compare, calibrate 3 unknowns with error bars, predict unmeasured instruments | `ultrafast run line.ufs run-compare.json`, `ultrafast run line.ufs run-fit.json` |
-| [delayed-light](Diagnostics/delayed-light/README.md) | 28 | CLI | a plate ghost with a wavelength-dependent AR table, a mirror-substrate echo and a coating-ripple pedestal on the delayed-light tail grid (`grid.tail`), read by a cross-correlator; window warnings for the same system on a manual grid | `ultrafast run cell.ufs run.json` |
+| [instrument-tour](Diagnostics/instrument-tour/README.md) | 17 | CLI + Python | every instrument kind once along one beam line, plus spectrometers and an autocorrelator looking through a pinhole, a fibre (far field) and a slit | `ultrafast run tour.ufs run.json` |
+| [modelled-autocorrelator](Diagnostics/modelled-autocorrelator/README.md) | 33 | CLI + Python | a splitter, a delay stage and a crystal against the `autocorrelator` instrument | `python autocorrelator.py` |
+| [modelled-instruments](Diagnostics/modelled-instruments/README.md) | 34 | CLI + Python | an interferometric autocorrelator, a Fourier-transform spectrometer and a FROG built from elements | `python instruments.py` |
+| [third-order-cross-correlator](Diagnostics/third-order-cross-correlator/README.md) | 39 | CLI + Python | SHG, a delay and THG in a Branched system: the layout of a SEQUOIA or TOCC | `python tocc.py` |
+| [noncollinear-correlators](Diagnostics/noncollinear-correlators/README.md) | 40 | CLI + Python | beams crossing in a crystal: a background-free autocorrelator with its geometric smearing, and crossed THG with the output angles | `python correlators.py` |
+| [measured-data](Diagnostics/measured-data/README.md) | 21 | CLI + Python | recorded spectrum (CSV), autocorrelation, d-scan (NPZ) and power reading: compare, calibrate 3 unknowns with error bars, predict unmeasured instruments | `ultrafast run line.ufs run-compare.json`, `ultrafast run line.ufs run-fit.json` |
+| [delayed-light](Diagnostics/delayed-light/README.md) | 28 | CLI + Python | a plate ghost with a wavelength-dependent AR table, a mirror-substrate echo and a coating-ripple pedestal on the delayed-light tail grid (`grid.tail`), read by a cross-correlator; window warnings for the same system on a manual grid | `ultrafast run cell.ufs run.json` |
 
 ## Components
 
