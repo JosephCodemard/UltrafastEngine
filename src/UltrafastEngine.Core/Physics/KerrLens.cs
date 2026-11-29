@@ -8,12 +8,25 @@
 // (c = 1 "secondMoment", c = 4 "paraxial"). For a round beam this has the exact solution w^2 = w0^2 [1 + (1 - P / P_c)(z / zR)^2] with
 // P_c = lambda^2 / (2 pi c n n2) (the self-trapping power of the model; Marburger's P_cr is 6 % lower for c = 1).
 //
-// Main class: KerrLens (static). Integrate(GaussianBeam, n2, indexN, powerW, lengthM, c, ...) returns the beam along z as a SampledBeam.
-// Limits: one power for the whole element (the power at its entry), a Gaussian base beam, no feedback of the lens on the power.
+// The beam leaving the element (KerrLensExit: radius, slope dw/dz and Lambda per axis, and the Gouy phase of the element) is a Gaussian beam
+// again (thin parabolic lenses keep a Gaussian Gaussian and keep M^2): 1/q^ = n w'/w - i n Lambda / w^2 in reduced form. With beam tracking on,
+// the executor carries it to the later elements (Engine/CarriedBeam.cs).
+//
+// Main class: KerrLens (static). Integrate(GaussianBeam, n2, indexN, powerW, lengthM, c, out collapsedAtM, out KerrLensExit exit) returns the
+// beam along z as a SampledBeam. Limits: one power for the whole element (the power at its entry), a Gaussian base beam, no feedback of the
+// lens on the power.
 using System;
 
 namespace UltrafastEngine.Physics
 {
+    /// <summary>The beam at the exit of a Kerr-lensed element: 1/e^2 radius (m) and its slope dw/dz per axis, Lambda = w0^2 / zR (m) of the base
+    /// beam (M^2 lambda0 / (pi n)), and the on-axis Gouy phase of the element (rad, the convention of BeamState.GouyRad).</summary>
+    public struct KerrLensExit
+    {
+        public double RadiusXM, RadiusYM, SlopeX, SlopeY, LambdaXM, LambdaYM, GouyRad;
+        public bool Collapsed;
+    }
+
     public static class KerrLens
     {
         /// <summary>The factor c of the thin-lens formula: 1 for "secondMoment", 4 for "paraxial".</summary>
@@ -23,6 +36,11 @@ namespace UltrafastEngine.Physics
         /// <paramref name="powerW"/> in a medium of nonlinear index <paramref name="n2"/> (m^2/W) and linear index <paramref name="indexN"/>. <paramref name="collapsedAtM"/> is the z where
         /// the model collapses (radius below 1e-3 of the entry radius) or NaN; the radius is then held at that floor.</summary>
         public static SampledBeam Integrate(GaussianBeam b, double n2, double indexN, double powerW, double lengthM, double lensFactor, out double collapsedAtM, int intervals = 800)
+            => Integrate(b, n2, indexN, powerW, lengthM, lensFactor, out collapsedAtM, out _, intervals);
+
+        /// <summary>As the other overload, and <paramref name="exit"/> holds the beam at the exit (radius, slope, Lambda per axis) and the
+        /// on-axis Gouy phase the element adds, -1/2 sum over the axes of the integral of Lambda / w^2 dz (the sign of <see cref="Optics.BeamState.GouyRad"/>).</summary>
+        public static SampledBeam Integrate(GaussianBeam b, double n2, double indexN, double powerW, double lengthM, double lensFactor, out double collapsedAtM, out KerrLensExit exit, int intervals = 800)
         {
             collapsedAtM = double.NaN;
             double lamX = b.W0X * b.W0X / b.ZrX, lamY = b.W0Y * b.W0Y / b.ZrY;   // Lambda = w0^2 / zR
@@ -65,6 +83,11 @@ namespace UltrafastEngine.Physics
                 }
                 z[k] = k * dzOut; rx[k] = wx; ry[k] = wy;
             }
+            // Gouy phase: d psi / dz = Lambda / w^2 per axis (trapezoid on the output samples; the free beam gives atan(z / zR))
+            double psi = 0;
+            for (int k = 1; k <= intervals; k++)
+                psi += 0.5 * dzOut * (lamX / (rx[k - 1] * rx[k - 1]) + lamX / (rx[k] * rx[k]) + lamY / (ry[k - 1] * ry[k - 1]) + lamY / (ry[k] * ry[k]));
+            exit = new KerrLensExit { RadiusXM = wx, RadiusYM = wy, SlopeX = vx, SlopeY = vy, LambdaXM = lamX, LambdaYM = lamY, GouyRad = -0.5 * psi, Collapsed = dead };
             return SampledBeam.FromArrays(z, rx, ry);
         }
 

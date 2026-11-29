@@ -114,7 +114,7 @@ namespace UltrafastEngine.Instruments
                 var els = ctx.Run.Compiled.Elements;
                 int k = id == "end" ? els.Count - 1 : els.FindIndex(e => string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase));
                 // the tracked Gaussian beam at this location (physics.beamTracking)
-                var tracked = id == "input" ? ctx.Run.Compiled.BeamAtInput : (k >= 0 ? els[k].BeamOut : null);
+                var tracked = id == "input" ? ctx.Run.Compiled.BeamAtInput : (k >= 0 ? ctx.Run.TrackedBeamAt(els[k].Id, els[k].BeamOut) : null);
                 if (tracked != null) { beam = tracked.ToModel(1.0); z = 0; source = "the tracked Gaussian beam (" + tracked.Describe() + ")"; }
                 for (int j = k; j >= 0 && beam == null; j--)
                 {

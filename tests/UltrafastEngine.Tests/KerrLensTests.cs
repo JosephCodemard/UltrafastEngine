@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using UltrafastEngine.Lasers;
 using UltrafastEngine.Materials;
 using UltrafastEngine.Numerics;
 using UltrafastEngine.Physics;
 using UltrafastEngine.Results;
+using UltrafastEngine.Serialization;
 using static UltrafastEngine.Tests.U;
 
 namespace UltrafastEngine.Tests
@@ -114,5 +117,113 @@ namespace UltrafastEngine.Tests
             Assert.Close(1.0, peak, 1e-12, 0, "peak");
             Assert.Close(1 / Math.Sqrt(2), w, 1e-3, 0, "Gaussian pulse: sum P^2 / sum P = peak / sqrt 2");
         }
+            // ============================================================== the Kerr-lensed beam carried to later elements (Engine/CarriedBeam.cs)
+
+        // A Herriott cell unfolded into a sequence: from just after mirror 1, vacuum gap, fused-silica plate (kerrLens) at the centre, vacuum gap,
+        // mirror 2, and back; roundTrips times. The plate's n2 is set on the element, so cellMode can use the same number.
+        private const double CellR = 0.35, CellD = 0.68, PlateT = 3e-3, PlateN2 = 2.7e-20;
+
+        private static Systems.SystemDescription Herriott(int roundTrips, string lens)
+        {
+            var els = new List<JsonObject>();
+            double gap = CellD / 2 - PlateT / 2;
+            JsonObject Gap(string id) => O("id", id, "type", "gap", "material", "Vacuum", "lengthM", gap);
+            JsonObject Plate(string id)
+            {
+                var o = O("id", id, "type", "bulk", "material", "FusedSilica", "lengthM", PlateT, "n2", PlateN2, "selfSteepening", false, "raman", false);
+                if (lens != null) o.Set("kerrLens", lens);
+                return o;
+            }
+            JsonObject Mirror(string id) => O("id", id, "type", "mirror", "radiusOfCurvatureM", CellR, "before", "Vacuum");
+            for (int k = 0; k < roundTrips; k++)
+            {
+                els.Add(Gap("a" + k)); els.Add(Plate("p" + k)); els.Add(Gap("b" + k)); els.Add(Mirror("m2_" + k));
+                els.Add(Gap("c" + k)); els.Add(Plate("q" + k)); els.Add(Gap("d" + k)); els.Add(Mirror("m1_" + k));
+            }
+            return Sys(els.ToArray());
+        }
+
+        private static RunResult RunCell(int roundTrips, string lens, double energyJ, double w0, double zWaist) =>
+            Go(Herriott(roundTrips, lens), Spec(Gauss(Lam, 1e-12, energyJ), O("inputBeam", O("kind", "gaussian", "w0M", w0, "zWaistM", zWaist), "physics", O("beamTracking", "on"))));
+
+        private static JsonObject CellMode(double powerW)
+        {
+            double n = MaterialLibrary.BuiltIn("FusedSilica").IndexAt(2 * Math.PI * C / Lam);
+            return Commands.Execute(O("command", "cellMode", "wavelengthM", Lam, "mirrorRadiusM", CellR, "separationM", CellD, "peakPowerW", powerW, "slices", 400,
+                                      "plates", A(O("thicknessM", PlateT, "index", n, "n2M2PerW", PlateN2))));
+        }
+
+        [Test(Reference = "the Kerr-matched eigenmode of the cell (CellModeSolver: self-consistent round trip with thin Kerr slices; Kogelnik-Li at P = 0); it must reproduce itself pass after pass", Tolerance = "1 % (spot radius on every mirror, 5 round trips)")]
+        public void CarriedBeam_HerriottCellWithAKerrPlatePerPass_StaysOnTheKerrMatchedMode()
+        {
+            // the pulse's peak power, read from a first run (it does not depend on the beam): 1 ps, 16 uJ: P = 15 MW, 3.5 x P_c of the plate (no collapse in 3 mm: the collapse length is ~ 5 cm)
+            const double energy = 16e-6; const int trips = 5;
+            var empty = Mode(CellMode(0), "emptyCell");
+            double p = Records(RunCell(1, "peak", energy, empty.GetDouble("waistRadiusM", 0), empty.GetDouble("waistDistanceFromLaunchM", 0))).First(x => x.Id == "p0").Values["kerrLensPowerW"];
+            var cm = CellMode(p);
+            Assert.True(cm.GetBool("matched", false), "cellMode finds a matched mode");
+            var mode = Mode(cm, "mode");
+            double shift = cm.GetDouble("shiftOfWaistRadius", 0);
+            Assert.True(Math.Abs(shift) > 0.05, "the Kerr lens moves the matched waist by more than 5 % (found " + shift + "), so 1 % is a real test");
+            var r = RunCell(trips, "peak", energy, mode.GetDouble("waistRadiusM", 0), mode.GetDouble("waistDistanceFromLaunchM", 0));
+            double w1 = mode.GetDouble("radiusAtMirror1M", 0), w2 = mode.GetDouble("radiusAtMirror2M", 0);
+            double worstCompiled = 0, worstCarried = 0;
+            foreach (var rec in r.Records)
+            {
+                if (rec.Type == "bulk") Assert.Close(p, rec.Values["kerrLensPowerW"], 0.01, 0, rec.Id + ": the peak power stays that of the first plate (SPM and dispersion lower it by 0.1 % per round trip; a 1 % weaker lens moves the mode by < 0.1 %)");
+                if (rec.Type != "mirror") continue;
+                double expected = rec.Id.StartsWith("m1", StringComparison.Ordinal) ? w1 : w2;
+                worstCarried = Math.Max(worstCarried, Math.Abs(rec.Values["trackedBeamRadiusXM"] / expected - 1));
+                Assert.Close(expected, rec.Values["trackedBeamRadiusXM"], 0.01, 0, rec.Id + ": spot radius on the mirror (x)");
+                Assert.Close(expected, rec.Values["trackedBeamRadiusYM"], 0.01, 0, rec.Id + ": spot radius on the mirror (y)");
+                // what the beam would be without the carried lens: the compile-time tracked beam
+                var compiled = r.Compiled.Elements.First(e => e.Id == rec.Id).BeamOut;
+                worstCompiled = Math.Max(worstCompiled, Math.Abs(compiled.RadiusX / expected - 1));
+            }
+            // observed: carried beam within 2e-4 of the matched mode on every mirror; the compile-time beam misses it by up to 16 %; waist shift 7.4 %
+            Assert.Less(worstCarried, 0.01, "worst mirror radius of the carried beam");
+            Assert.Greater(worstCompiled, 0.03, "the compile-time tracked beam (no carried lens) misses the matched mode by more than 3 % somewhere");
+        }
+
+        [Test(Reference = "P -> 0: the carried beam is the tracked beam (exit q from the lensed radius and slope, then each element's ray matrix)", Tolerance = "1e-7 (RK4 against the ABCD law)")]
+        public void CarriedBeam_AtLowPower_IsTheTrackedBeam()
+        {
+            var empty = Mode(CellMode(0), "emptyCell");
+            var r = RunCell(2, "peak", 1e-16, empty.GetDouble("waistRadiusM", 0), empty.GetDouble("waistDistanceFromLaunchM", 0));
+            Assert.True(r.CarriedBeams.Count > 0, "a beam is carried");
+            foreach (var rec in r.Records.Skip(1))
+            {
+                var compiled = r.Compiled.Elements.First(e => e.Id == rec.Id).BeamOut;
+                Assert.Close(compiled.RadiusX, rec.Values["trackedBeamRadiusXM"], 1e-7, 0, rec.Id + ": radius");
+                Assert.Close(1 / compiled.CurvatureX, 1 / rec.Values["trackedCurvatureXM"], 1e-6, 1e-9, rec.Id + ": curvature");
+            }
+        }
+
+        [Test(Reference = "no Kerr lens: the run is the one without kerrLens, bit for bit", Tolerance = "exact")]
+        public void CarriedBeam_KerrLensOff_OrNoPower_IsBitIdentical()
+        {
+            var empty = Mode(CellMode(0), "emptyCell");
+            double w0 = empty.GetDouble("waistRadiusM", 0), zw = empty.GetDouble("waistDistanceFromLaunchM", 0);
+            // kerrLens off, and kerrLens on at zero power (a pulse of no energy), against the run without the key
+            foreach (var (lens, energy) in new[] { ("off", 16e-6), ("peak", 0.0) })
+            {
+                var plain = RunCell(2, null, energy, w0, zw);
+                var other = RunCell(2, lens, energy, w0, zw);
+                string tag = "kerrLens " + lens + ", " + energy + " J: ";
+                Assert.True(plain.CarriedBeams.Count == 0 && other.CarriedBeams.Count == 0, tag + "nothing is carried");
+                for (int i = 0; i < plain.Output.Ax.Length; i++)
+                    Assert.True(plain.Output.Ax[i] == other.Output.Ax[i], tag + "output field sample " + i);
+                for (int k = 0; k < plain.Records.Count; k++)
+                {
+                    var a = plain.Records[k]; var b = other.Records[k];
+                    var compiled = plain.Compiled.Elements.First(e => e.Id == a.Id).BeamOut;
+                    Assert.True(a.Values["trackedBeamRadiusXM"] == compiled.RadiusX && b.Values["trackedBeamRadiusXM"] == compiled.RadiusX
+                                && a.Values["trackedCurvatureXM"] == b.Values["trackedCurvatureXM"] && a.BIntegralRad == b.BIntegralRad, tag + a.Id + ": the same beam and B, bit for bit");
+                }
+            }
+        }
+
+        private static IEnumerable<Engine.ElementRecord> Records(RunResult r) => r.Records;
+        private static JsonObject Mode(JsonObject r, string key) => r.GetObject(key);
     }
 }
