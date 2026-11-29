@@ -975,3 +975,15 @@ a polarimeter's Stokes parameters; the scalar readings are in `res.summary["inst
   model of dJ/dt = (e²/m) ρ E − ν J); comment and docs corrected to say so. Left open: no test at finite collision time, no spatial or two-channel
   (air) birth-phase test (the GPU PPT parity case runs with the refund); the table is built at the response's n0; no run-time warning for
   carrier-resolved ionisation on the default `fieldHarmonic`; avalanche electrons still get U_p from the operator (not reviewed, older than P13).
+
+## Stage XX -- WP D2-DigitalTwin: DigitalTwin examples to the template with a CLI and a Python tab  (2026-11-29, `dev/wp-D2-DigitalTwin`, macOS arm64)
+
+Converted `DigitalTwin/transforms`, `build-the-twin`, `dependence-models` and `explore-the-twin`: README to the template, `example.json`
+(`"python": true`), CLI and Python tabs. `transforms` is CLI-run: its Python tab runs the fit with a plain `fit=` dict (`ultrafast_fitting` is not
+importable in snippets), pins `fidelity="full"`, then runs the fitted line (`results-fit/fitted-system.ufs`) on a new seed and the backward run;
+a relative `measured_spectrum_csv` path is resolved against the system file's folder, so the snippet passes an absolute path for the backward run.
+The three twin examples are Python-only: the CLI tab runs the script, the Python tab is its core (`uf.plugins.load_python_plugins()` makes
+`ultrafast_twin` importable). Fitted values are quoted with their uncertainty; `transforms` fits the centre wavelength 0.03 nm (3 sigma) above the
+true value (cause not traced); the `dependence-models` chi² table is printed to three digits (`%.3G`) because the network fits end in local minima.
+`build/example_check.py DigitalTwin`, the snippet tests, `example_lint.py`, `style_lint.py` and `mkdocs build --strict` are green (the `filament`
+lint problem is older and not in this group).
