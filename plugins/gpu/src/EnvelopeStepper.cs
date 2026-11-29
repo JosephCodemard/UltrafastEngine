@@ -284,7 +284,7 @@ namespace UltrafastEngine.Plugins.Gpu
         private readonly GpuBuffer _U, _tn, _Fl;
         // plasma (PlasmaDeviceSpec): intensity, rates per channel, table, channel data, Drude term, product for the spectral Drude term,
         // spectral factor, work space and the peak density
-        private readonly GpuBuffer _plI, _plW, _plTab, _plDens, _plU, _plD, _plP, _plS, _plIon, _plPeak, _plEnergy;
+        private readonly GpuBuffer _plI, _plW, _plTab, _plDens, _plU, _plD, _plP, _plS, _plIon, _plPeak, _plEnergy, _plLnF, _plDef;
         private readonly PlasmaDeviceSpec _pl;
         private readonly double _dtResp, _lambda0;
         private readonly double _cc0;
@@ -367,6 +367,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 _plU = Buf(K * 8L);   // the scan's per-channel ionised density
                 _plIon = _plU;
                 _plPeak = Buf(8L); S.Write(_plPeak, new double[] { 0.0 });
+                if (_pl.DriftLnF != null) { _plLnF = Buf(_pl.DriftLnF.Length * 8L); S.Write(_plLnF, _pl.DriftLnF); _plDef = Buf((long)K * _n * 8L); }   // birth phase: ln f table, 1 - f per sample
                 if (_pl.FrequencyResolved)
                 {
                     _plD = Buf(_n * 16L); _plP = Buf(Len * 16L);
@@ -391,6 +392,7 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 int K = Math.Max(1, p.Plasma.Channels);
                 plasma = 8L * (p.N + (long)K * p.N + p.Plasma.LnRate.Length + 3L * K + 1) + (p.Responses == null ? 16L * p.N : 0)
+                       + (p.Plasma.DriftLnF != null ? 8L * (p.Plasma.DriftLnF.Length + (long)K * p.N) : 0)
                        + (p.Plasma.FrequencyResolved ? 16L * (2L * p.N + len) : 0);
             }
             return 16L * (len * 15 + nsig * p.N * 2 + 2 * p.N + rot) + 8L * 3 * p.N + 8L * user + (user > 0 ? 16L * p.N : 0) + plasma;
@@ -468,10 +470,12 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 // the plasma term (PlasmaResponse.Run): rates in parallel, then the density scan in time order by one work-item
                 int K = _pl.Channels;
-                S.Launch("uf_plasma_rate", _gN, _T, _n, _p.Scalar ? 1 : 0, invA, K, _plTab, PlasmaDeviceSpec.TableN, PlasmaDeviceSpec.LnIMin, _pl.DLnI, _plI, _plW);
+                int drift = _plLnF != null ? 1 : 0;
+                S.Launch("uf_plasma_rate", _gN, _T, _n, _p.Scalar ? 1 : 0, invA, K, _plTab, PlasmaDeviceSpec.TableN, PlasmaDeviceSpec.LnIMin, _pl.DLnI, _plI, _plW,
+                    drift, _plLnF ?? _plTab, BirthPhase.TableN, BirthPhase.DLnI, _plDef ?? _plW);
                 S.Launch("uf_plasma_scan", 1, _plI, _plW, _n, K, _plDens, _plEnergy, _dtResp, _pl.Drude, _pl.OmegaTauC, _pl.K0, _pl.Sigma, _pl.UMean,
                     _pl.Avalanche ? 1 : 0, _pl.Absorption ? 1 : 0, _pl.RecombinationRatePerS, _pl.RecombinationBetaM3PerS, _pl.InitialDensityM3,
-                    _pl.FrequencyResolved ? 1 : 0, _U, _user != null ? 1 : 0, _plD ?? _U, _plIon, _plPeak);
+                    _pl.FrequencyResolved ? 1 : 0, _U, _user != null ? 1 : 0, _plD ?? _U, _plIon, _plPeak, drift, _plDef ?? _plW, _pl.DriftCoefficient);
                 disp = _pl.FrequencyResolved;
             }
             bool anyU = _user != null || _pl != null;

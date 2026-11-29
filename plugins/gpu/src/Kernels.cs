@@ -614,7 +614,7 @@ KERNEL void uf_rot_mul(G cplx* Q, G const cplx* K, int m, int nsig)
    uf_plasma_rate: intensity and the ionisation rate of each channel per sample (natural order), from the ln W / ln I table
    (Catmull-Rom, the same arithmetic as PlasmaDeviceSpec.RateFromTable). */
 KERNEL void uf_plasma_rate(G const cplx* T, int n, int scalar, double invA, int K, G const double* lnw, int tn, double lnI0, double dlnI,
-                           G double* I, G double* W)
+                           G double* I, G double* W, int drift, G const double* lnf, int fn, double dlnf, G double* D)
 {
     for (int i = GID; i < n; i += GSZ) {
         double it = (cabs2(T[i]) + (scalar ? 0.0 : cabs2(T[n + i]))) * invA;
@@ -636,6 +636,15 @@ KERNEL void uf_plasma_rate(G const cplx* T, int n, int scalar, double invA, int 
                 }
             }
             W[k * n + i] = w;
+            if (drift) {   /* birth phase (Physics.BirthPhase.FromTable): D = 1 - f(I), ln f linear between nodes */
+                int o = k * fn; double lf = lnf[o];
+                if (it > 0.0) {
+                    double x = (log(it) - lnI0) / dlnf;
+                    if (x >= (double)(fn - 1)) lf = lnf[o + fn - 1];
+                    else if (x > 0.0) { int j = (int)x; double t = x - (double)j; lf = lnf[o + j] + t * (lnf[o + j + 1] - lnf[o + j]); }
+                }
+                D[k * n + i] = 1.0 - exp(lf);
+            }
         }
     }
 }
@@ -646,7 +655,8 @@ KERNEL void uf_plasma_rate(G const cplx* T, int n, int scalar, double invA, int 
    running maximum of the density. */
 KERNEL void uf_plasma_scan(G const double* I, G const double* W, int n, int K, G const double* dens, G const double* uj, double dt,
                            double drude, double wt, double k0, double sigma, double umean, int aval, int absorb, double recRate, double recBeta,
-                           double rho0, int fres, G cplx* U, int accumulate, G cplx* Dd, G double* ion, G double* peak)
+                           double rho0, int fres, G cplx* U, int accumulate, G cplx* Dd, G double* ion, G double* peak,
+                           int drift, G const double* D, double dcoef)
 {
     if (GID != 0) return;
     int h = n >> 1;
@@ -654,16 +664,17 @@ KERNEL void uf_plasma_scan(G const double* I, G const double* W, int n, int K, G
     for (int k = 0; k < K; k++) ion[k] = 0.0;
     for (int c = 0; c < n; c++) {
         int d = c + h; if (d >= n) d -= n;
-        double it = I[d], gen = 0.0, loss = 0.0;
+        double it = I[d], gen = 0.0, loss = 0.0, def = 0.0;
         for (int k = 0; k < K; k++) {
             double avail = fmax(0.0, dens[k] - ion[k]);
             double g = W[k * n + d] * avail;
             gen += g; loss += g * uj[k];
+            if (drift && g > 0.0) def += g * D[k * n + d];
             ion[k] = fmin(dens[k], ion[k] + g * dt);
         }
         double av = aval ? sigma * it / umean * rho : 0.0;
-        double dre = -drude * rho, dim = 0.0, cim = 0.0;
-        if (absorb) { dim = drude * rho / wt; if (it > 0.0) cim = loss / it / (2.0 * k0); }
+        double dre = -drude * rho, dim = 0.0, cim = drift ? -def * dcoef : 0.0;   /* the drift energy the crests do not give (PlasmaResponse.Run) */
+        if (absorb) { dim = drude * rho / wt; if (it > 0.0) cim += loss / it / (2.0 * k0); }
         cplx u = accumulate ? U[d] : C2(0.0, 0.0);
         if (fres) { Dd[d] = C2(dre, dim); u = C2(u.x, u.y + cim); }
         else u = C2(u.x + dre, u.y + dim + cim);

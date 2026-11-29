@@ -57,6 +57,11 @@ namespace UltrafastEngine.Physics
         public bool Avalanche, Absorption, FrequencyResolved;
         /// <summary>i (omega / c) R(omega, omega0) per bin, centred order (0 for omega &lt;= 0); null unless <see cref="FrequencyResolved"/>.</summary>
         public System.Numerics.Complex[] SpectralRate;
+        /// <summary>Birth phase (<see cref="BirthPhase"/>): ln f on <see cref="BirthPhase.TableN"/> nodes per channel (channel-major; 0 for a rate without a
+        /// static limit), or null when no channel has one or the Drude term is at the carrier. <see cref="DriftCoefficient"/> = drude / (2 k0 c): the
+        /// carrier loss is reduced by DriftCoefficient sum_s g_s (1 - f_s), as in PlasmaResponse.Run.</summary>
+        public double[] DriftLnF;
+        public double DriftCoefficient;
         /// <summary>Called by the device back-end with the peak electron density it found (the CPU path records it itself).</summary>
         public Action<double> ReportPeakDensity;
 

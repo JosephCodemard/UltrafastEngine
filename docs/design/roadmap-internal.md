@@ -157,7 +157,7 @@ here; Apple's `OpenCL.framework` (Apple GPU, FP32 only) checks the single-precis
 | P10 ⚛ | Opus | M | — | frequency-dependent effective area and a user-set shock time (Lægsgaard form; `future-plugins.md` C1) | constant table equals today to 1e-12; published dispersive-wave case | done 2026-11-29: `fiber.effectiveArea`, `fiber.shockTimeS`; constant table 1e-12; photon number 1e-6; slope steepens with 1/ω0 − a/3 (not Agrawal 1/ω0 − a); Dudley Fig. 3 with 0.56 fs (published spectrum not compared quantitatively) |
 | P11 ⚛ | Opus | L | P9 | carrier-resolved path for pulses near one optical cycle (SPM reaching zero frequency) | the three KNOWN checks of `media.py` pass | done 2026-11-29 (positive-frequency projection, decision Ph6: the rows now check that equation, the formula needs light at omega <= 0; carrier path validated against the simple wave; field bookings and a double booking fixed; history Stage XX) |
 | P12 | Sonnet | M | — | `multiFrog` two-trace case ending in the time-reversed twin (`docs/papers/kida-2014-double-frog/repro_2.py`) | fixed (initial guess / step order) or documented as a limitation with the cause | done 2026-11-29 (documented; option `initialPhaseSpreadRad`) |
-| P13 ⚛ | Opus | M | — | birth phase of tunnelling electrons in the drift energy | against Corkum, PRL 71, 1994 (1993) | open |
+| P13 ⚛ | Opus | M | — | birth phase of tunnelling electrons in the drift energy | against Corkum, PRL 71, 1994 (1993) | done 2026-11-29 (f U_p from the quasi-static rate, CPU and GPU, decision Ph7; carrier-resolved mode cost 2 Ip per tunnelling electron: fixed; its drift energy needs `fieldHarmonic` ≥ 12; history Stage XX) |
 
 #### W. Waveguides and gain
 
@@ -259,7 +259,7 @@ Suggested first wave (all independent): A2, B1, C1a-f, G0, P1, Q1, AG1, Z1.
 | Delayed-response window planning for generic `timeResponse` and gas rotational revivals | core | S | planner window covers the response memory; test with a 10 ps revival |
 | Non-collinear OPA crossed-beam overlap test | internal | S | gain loss against the analytic Gaussian-overlap average |
 | `cellMode`: an element option or run mode, astigmatic injection, pulse (not only peak-power) Kerr lens, stability check | core | M | |
-| Birth phase of tunnelling electrons (drift energy assumes a uniform birth phase) | core | M | needs a reference calculation (Corkum 1993) |
+| ~~Birth phase of tunnelling electrons (drift energy assumes a uniform birth phase)~~ | core | M | done 2026-11-29 (WP P13) |
 | Single-shot cross-correlator: crystal propagation, air scatter, stripe filter, face reflections, fibre array | core | L | |
 | XPW / cubic Kerr in the spatial and carrier-resolved models and on the GPU | core | L | 1-D result recovered for a plane wave |
 | Retrieval: multi-trace from the CLI; XFROG with a measured reference file | core | S | |

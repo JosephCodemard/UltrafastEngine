@@ -5,6 +5,10 @@
 The first version published on PyPI is the **alpha** `1.0.0a1` (`pip install --pre "ultrafast-engine[hosted]"`; the import name is `ultrafast`); later alphas fix what use in the lab shows, and `1.0.0` follows when they have settled. The files carry `1.0.0`; the alpha is the tag `v1.0.0a1` (decision E17). The version numbers 2.0.0-alpha.1 to 2.2.0 below were
 internal development stages and were never released; they are kept as the development history. Plugins and the engine carry the same version.
 
+**Birth phase of tunnelling electrons (2026-11-29, WP P13)**
+- **Drift energy**: the envelope and spatial models give an electron born from a PPT or ADK rate the drift energy f U_p, the mean of Corkum's 2 U_p sin²φ0 over the quasi-static rate (argon at 10¹⁴ W/cm²: f = 0.11), instead of U_p (a uniform birth phase); the rest goes back to the field, on the CPU and the GPU. Runs with PPT or ADK ionisation lose less energy to the plasma; MPI and Keldysh are unchanged (`BirthPhaseTests`, [ionisation](docs/reference/ionization.md#plasma)).
+- **Carrier-resolved mode**: a tunnelling electron costs Ip, not 2 Ip (the ionisation power made at the crests is divided by the instantaneous intensity); its drift energy needs `physics.fieldHarmonic` of 12 or more.
+
 **Docs (2026-11-29, WP D2-GettingStarted)**
 - The remaining GettingStarted examples (`calculators`, `custom-index-python`, `custom-nonlinear-medium`, `user-element`) follow the example template with `example.json`, a CLI tab and a Python tab; two scripts print three digits where the last depends on sampling.
 

@@ -955,6 +955,27 @@ a polarimeter's Stokes parameters; the scalar readings are in `res.summary["inst
 0.40). Neither example is chaotic: numbers are quoted to the printed precision. `build/example_check.py Components`, the snippet tests,
 `example_lint.py`, `style_lint.py` and `mkdocs build --strict` are green.
 
+## Stage 68 -- WP P13: birth phase of tunnelling electrons in the drift energy
+
+* **Physics.** An electron born at rest at phase φ0 of E0 cos(ω0 t) keeps the drift energy 2 U_p sin²φ0 (Corkum, PRL 71, 1994 (1993)). The
+  frequency-resolved Drude operator on a smooth density books U_p per electron (a uniform birth phase, `Plasma_FrequencyResolved_TakesTheDriftEnergy*`).
+  New `BirthPhase` (`Physics/Ionization.cs`): f(E0) = ∫ 2 sin²φ W(E0 cos φ) dφ / ∫ W dφ over the quasi-static rate (Simpson, 2000 intervals up to
+  e^-60 of the crest weight), tabulated as ln f on 1024 nodes of ln I per rate; tunnel limit 3F/κ³ checked. `PlasmaResponse.Run` gives
+  (1 − f) U_p κ per electron back at the carrier (Im Δn −= Σ g (1 − f) drude / (2 k0 c), κ the collision factor of `drude`), only on the
+  frequency-resolved path and not in carrier-resolved mode; the GPU kernels `uf_plasma_rate` / `uf_plasma_scan` mirror it (`PlasmaDeviceSpec.DriftLnF`).
+  **Decision Ph7:** PPT takes the ADK quasi-static weighting that carrier-resolved mode uses; no γ widening, no switch back.
+* **Bug found (carrier-resolved mode):** the ionisation power of quasi-static births was divided by the cycle-averaged intensity, but those
+  births sit at the crests where E²/A_eff is twice the mean, so each tunnelling electron cost 2 Ip (37 eV per electron against 19.6 expected).
+  Now divided by the instantaneous intensity (MPI and other cycle-averaged rates unchanged). Second finding: the carrier-resolved drift energy
+  converges as dt² with `fieldHarmonic` (3.7 / 0.94 / 0.25 / 0.08 eV over Corkum's 3.8 eV at 3 / 6 / 12 / 24): the default grid doubles it
+  (documented; not changed, as the default grid is sized for the Kerr harmonics).
+* Tests `BirthPhaseTests` (3): argon, 2 µm, 30 fs, 10¹⁴ W/cm², ADK. Envelope 19.69 eV per electron against Ip + f U_p = 19.59 eV; carrier-resolved
+  (`fieldHarmonic` 24) within 3 %; the uniform phase would give 51 eV. GPU parity unchanged (PPT 6e-5, as before).
+* Physics review: no bug; the refund κ (1 − f) U_p is exact with collisions (an electron born at φ0 books U_p [κ (2κ − 1) − κ cos 2φ0], numpy
+  model of dJ/dt = (e²/m) ρ E − ν J); comment and docs corrected to say so. Left open: no test at finite collision time, no spatial or two-channel
+  (air) birth-phase test (the GPU PPT parity case runs with the refund); the table is built at the response's n0; no run-time warning for
+  carrier-resolved ionisation on the default `fieldHarmonic`; avalanche electrons still get U_p from the operator (not reviewed, older than P13).
+
 ## Stage XX -- WP D2-GettingStarted: GettingStarted (rest) examples to the template with a CLI and a Python tab  (2026-11-29, `dev/wp-D2-GettingStarted`, macOS arm64)
 
 Converted `calculators`, `custom-index-python`, `custom-nonlinear-medium` and `user-element` (`quickstart` and `spm-plate` were the D1 pattern): README to
