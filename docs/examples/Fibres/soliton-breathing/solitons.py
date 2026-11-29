@@ -45,10 +45,10 @@ def main():
     e3 = r[3]
     zi = np.argmax(e3["peak"][:45])
     k = np.argmin(np.abs(e3["z"] - Z0))
-    print("N = 3: largest compression in the first period: peak %.1f x the input at z = %.2f m = %.2f z0; the peak is back to %.3f x at z0 = %.3f m (grid step %.3f m)"
+    print("N = 3: largest compression in the first period: peak %.1f x the input at z = %.2f m = %.2f z0; the peak is back to %.2f x at z0 = %.3f m (grid step %.3f m)"
           % (e3["peak"][zi] / peak_power(3), e3["z"][zi], e3["z"][zi] / Z0, e3["peak"][k] / peak_power(3), Z0, e3["z"][1]))
     i2 = np.argmin(np.abs(e3["z"] - 2 * Z0))
-    print("N = 3: after two periods the peak is %.3f x the input" % (e3["peak"][i2] / peak_power(3)))
+    print("N = 3: after two periods the peak is %.2f x the input" % (e3["peak"][i2] / peak_power(3)))
     assert np.max(np.abs(e1["peak"] / peak_power(1) - 1)) < 0.01
     assert abs(e3["peak"][k] / peak_power(3) - 1) < 0.03 and abs(e3["peak"][i2] / peak_power(3) - 1) < 0.03
     assert e3["peak"][zi] > 3 * peak_power(3) and e3["peak"][k] < 1.03 * peak_power(3)
