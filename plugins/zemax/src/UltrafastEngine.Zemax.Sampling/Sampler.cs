@@ -39,6 +39,8 @@ namespace UltrafastEngine.Zemax
         public CoatingOperandSpec CoatingOperand { get; set; }
         /// <summary>Read the Zernike Standard Coefficients at the carrier (null: not read).</summary>
         public ZernikeExport Zernike { get; set; }
+        /// <summary>Read the paraxial marginal and chief rays at the carrier (null: not read).</summary>
+        public ParaxialExport Paraxial { get; set; }
         public Action<string> Log { get; set; } = Console.WriteLine;
     }
 
@@ -85,6 +87,7 @@ namespace UltrafastEngine.Zemax
                     ReadBeam(os, last, opt, res);
                 }
                 if (opt.Zernike != null) ReadZernike(os, opt, res, log);
+                if (opt.Paraxial != null) ReadParaxial(os, opt, res, log);
                 var queue = new Queue<double>(opt.KeepCurrentWavelengths ? original.Select(w => w.Um) : opt.WavelengthsUm ?? throw new ArgumentException("no wavelengths to sample"));
                 int batchSize = Math.Max(1, opt.BatchSize), batchNo = 0;
                 while (queue.Count > 0)
@@ -292,6 +295,20 @@ namespace UltrafastEngine.Zemax
                     d.NollWaves.Length, z.Field, opt.CarrierUm * 1e3, z.Sampling, Math.Sqrt(d.NollWaves.Skip(3).Sum(v => v * v))));
             }
             catch (Exception ex) { res.Warnings.Add("Zernike Standard Coefficients failed (" + ex.Message + "): no wavefront element exported."); }
+        }
+
+        /// <summary>Paraxial marginal and chief rays at the carrier (WDE set to the carrier alone, wave 1). A failure is a warning.</summary>
+        private static void ReadParaxial(IOpticStudio os, SamplerOptions opt, ZemaxSample res, Action<string> log)
+        {
+            try
+            {
+                os.SetWavelengths(new[] { opt.CarrierUm });
+                var d = ParaxialReader.Read(os, 1, opt.Paraxial.Field);
+                d.WavelengthUm = opt.CarrierUm;
+                res.Paraxial = d;
+                if (d.LastSurface >= 3) log("  " + ParaxialReader.Describe(d));
+            }
+            catch (Exception ex) { res.Warnings.Add("paraxial rays failed (" + ex.Message + "): no ABCD matrices exported."); }
         }
 
         /// <summary>Sample wavelengths (um), evenly spaced in frequency between the limits (nm).</summary>

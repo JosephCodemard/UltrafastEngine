@@ -195,5 +195,78 @@ namespace UltrafastEngine.Tests
             Assert.Close(0.03, c.Zernike.NollWaves[7], 0, 0, "Z8 survives the sample file");
             Assert.Close(5.0, c.Zernike.EntrancePupilRadius, 0, 0, "pupil radius survives the sample file");
         }
+
+        // ------------------------------------------------------------------------------------------ paraxial ABCD (WP Z3)
+
+        private const string ParaxialCfg = @"{ ""sampling"": {""minWavelengthM"": 0.98e-6, ""maxWavelengthM"": 1.08e-6, ""count"": 8, ""carrierWavelengthM"": 1.03e-6}, ""paraxial"": PEXTRA }";
+
+        [Test(Reference = "thick lens ray matrix (Siegman, Lasers, ch. 15; Hecht, Optics, 6.1): M = R2 T(t) R1 with R_i = [[1, 0], [-P_i, 1]], T = [[1, t / n], [0, 1]]", Tolerance = "1e-12")]
+        public void Paraxial_ThickLensMatrixFromOperandsEqualsTheClosedForm()
+        {
+            var os = new FakeOpticStudio("lens");
+            var cfg = Cfg(ParaxialCfg.Replace("PEXTRA", "true"));
+            var sample = Sampler.Sample(os, cfg.ToSamplerOptions(os, _ => { }));
+            Assert.True(sample.Paraxial != null && sample.Warnings.Count == 0, "paraxial rays read, no warning");
+            double n = FakeOpticStudio.SilicaIndex(1.03), R1 = 50e-3, R2 = -60e-3, t = 8e-3;
+            double P1 = (n - 1) / R1, P2 = -(n - 1) / R2;
+            double A = 1 - P1 * t / n, B = t / n, Cc = -P1 - P2 + P1 * P2 * t / n, D = 1 - P2 * t / n;
+            foreach (var axis in new[] { "x", "y" })
+            {
+                var m = sample.Paraxial.Matrix(axis, 2, 3);
+                Assert.Close(A, m.A, 1e-12, 1e-14, axis + " A");
+                Assert.Close(B, m.B, 1e-12, 1e-16, axis + " B (m)");
+                Assert.Close(Cc, m.C, 1e-12, 1e-12, axis + " C (1/m)");
+                Assert.Close(D, m.D, 1e-12, 1e-14, axis + " D");
+                Assert.Close(1, m.Determinant, 1e-12, 0, axis + " determinant (same medium on both sides)");
+            }
+            // lensmaker's equation with thickness: 1 / f = (n - 1) [1 / R1 - 1 / R2 + (n - 1) t / (n R1 R2)]
+            double f = 1 / ((n - 1) * (1 / R1 - 1 / R2 + (n - 1) * t / (n * R1 * R2)));
+            Assert.Close(f, sample.Paraxial.Matrix("y", 2, 3).EffectiveFocalLengthM, 1e-12, 0, "effective focal length");
+            // the rear focal point is the image plane (40 mm behind the back vertex is not the focus: the back focal distance is -A / C)
+            double bfl = sample.Paraxial.Matrix("y", 2, 3).BackFocalDistanceM;
+            Assert.Close(f * (1 - P1 * t / n), bfl, 1e-12, 0, "back focal distance f (1 - P1 t / n)");
+            // composing the matrices of the two surfaces gives the same lens (surface 2 alone, the glass gap, surface 3 alone)
+            var m2 = sample.Paraxial.Matrix("x", 2, 2);
+            Assert.Close(-P1, m2.C, 1e-12, 1e-12, "front surface alone: C = -(n - 1) / R1");
+            var whole = sample.Paraxial.Matrix("x", 2, 3);
+            var composed = m2.Then(new Abcd(1, t / n, 0, 1)).Then(sample.Paraxial.Matrix("x", 3, 3)); // surface 2, the 8 mm glass gap, surface 3
+            Assert.Close(whole.C, composed.C, 1e-12, 1e-12, "matrices compose through the gap");
+            Assert.Close(whole.A, composed.A, 1e-12, 1e-14, "A composes through the gap");
+            Assert.True(os.OperandCalls > 0 && sample.Paraxial.Field == 1, "read through operands");
+        }
+
+        [Test]
+        public void Paraxial_ExportNoteSampleFileRecordReplayAndErrors()
+        {
+            var cfg = Cfg(ParaxialCfg.Replace("PEXTRA", @"{ ""field"": 0.5 }"));
+            var rec = new RecordingOpticStudio(new FakeOpticStudio("lens"));
+            var a = Sampler.Sample(rec, cfg.ToSamplerOptions(rec, _ => { }));
+            var notes = new System.Collections.Generic.List<string>();
+            SystemBuilder.Build(a, cfg, notes);
+            Assert.True(notes.Any(x => x.StartsWith("paraxial ABCD") && x.Contains("f = ")), "the export notes carry the matrix and focal length");
+            string path = Path.Combine(Path.GetTempPath(), "uf_session_" + Guid.NewGuid().ToString("N") + ".json");
+            rec.Save(path);
+            var b = Sampler.Sample(new ReplayOpticStudio(path), cfg.ToSamplerOptions(rec, _ => { }));
+            File.Delete(path);
+            a.Created = b.Created = "x";
+            Assert.Equal(a.ToJson().ToJson(false), b.ToJson().ToJson(false), "replayed sample with paraxial rays");
+            var c = ZemaxSample.FromJson(JsonValue.Parse(a.ToJson().ToJson(false)).AsObject());
+            Assert.Close(a.Paraxial.Matrix("y", 2, 3).C, c.Paraxial.Matrix("y", 2, 3).C, 1e-15, 0, "sample file keeps the rays");
+            Assert.Close(0.5, c.Paraxial.Field, 0, 0, "field survives");
+            // the matrix does not depend on which field point is used for the chief ray
+            var full = Sampler.Sample(new FakeOpticStudio("lens"), Cfg(ParaxialCfg.Replace("PEXTRA", "true")).ToSamplerOptions(new FakeOpticStudio("lens"), _ => { }));
+            Assert.Close(full.Paraxial.Matrix("y", 2, 3).A, a.Paraxial.Matrix("y", 2, 3).A, 1e-12, 1e-14, "A independent of the chief ray's field");
+            Assert.Throws<ArgumentException>(() => a.Paraxial.Matrix("y", 1, 3), "surface 1 has no ray before it");
+            Assert.Throws<ArgumentException>(() => a.Paraxial.Matrix("z", 2, 3), "bad axis");
+            Assert.Throws<JsonException>(() => Cfg(@"{ ""paraxial"": {""field"": 0} }"), "field must be nonzero");
+            // a system without paraxial operands (the fake's slab) warns and exports nothing
+            var os = new FakeOpticStudio("slab");
+            var s2 = Sampler.Sample(os, Cfg(ParaxialCfg.Replace("PEXTRA", "true")).ToSamplerOptions(os, _ => { }));
+            Assert.True(s2.Paraxial == null && s2.Warnings.Any(w => w.Contains("paraxial")), "failed read warns");
+            // zero field: the two rays are the same ray, which is said
+            var os0 = new FakeOpticStudio("lens") { FieldAngleRad = 0 };
+            var s3 = Sampler.Sample(os0, Cfg(ParaxialCfg.Replace("PEXTRA", "true")).ToSamplerOptions(os0, _ => { }));
+            Assert.Throws<InvalidOperationException>(() => s3.Paraxial.Matrix("y", 2, 3), "dependent rays");
+        }
     }
 }

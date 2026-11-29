@@ -101,6 +101,22 @@ Run `export export.json -o system.ufs --save-sample sample.ufsample.json`, then 
 
 Then tilt the lens by 2 deg about x (coordinate breaks): Z5 / Z6 (astigmatism) appear; check them against the analysis window the same way.
 
+## 4c. Paraxial ABCD matrices (Z3)
+
+Use a thick biconvex lens in air with the object at infinity, **a field point at 5 degrees** and a stop at surface 1 (for example surface 1 plane,
+20 mm gap, front R = +50 mm, 8 mm of N-BK7 or fused silica, back R = -60 mm, 40 mm to the image). Add `"paraxial": { "field": 1 }` to `export.json`,
+run `export export.json -o system.ufs --save-sample sample.ufsample.json`, then check:
+
+| check | expect |
+|---|---|
+| the log line `paraxial ABCD (reduced, surfaces 2..N-1 ...)` | present, no "paraxial rays failed" warning (a missing operand name says which one) |
+| `f` in that line | equals EFFL (or the system's effective focal length in the System Data window) and the lensmaker value with thickness: 1/f = (n-1) [1/R1 - 1/R2 + (n-1) t / (n R1 R2)] |
+| A, B, C, D | A = 1 - P1 t/n, B = t/n, C = -(P1 + P2 - P1 P2 t/n), D = 1 - P2 t/n with P1 = (n-1)/R1 and P2 = -(n-1)/R2, n at the carrier; determinant 1 |
+| x and y | the same numbers for a rotationally symmetric lens |
+| PARC sign and the units of PARX / PARY | heights in lens units; PARC > 0 for a ray going forward. Print `PARB / PARC` at the image for the chief ray: it should be the paraxial slope tan(u) times n |
+| a system with a folding mirror | the matrix after the mirror: the slope sign convention (`M / |PARC|` in the mirror's local axes) matters; paste the three numbers from `sample.ufsample.json` (`paraxial`) so the code can be confirmed or fixed |
+| field 0 only | the message "the marginal and chief paraxial rays are not independent" (not a crash) |
+
 ## 5. Run
 
 ```
@@ -130,4 +146,5 @@ shows the expected focal length. Close the file without saving.
 * Environment temperature in deg C and pressure in atm; the fallback to 20 C / 1 atm when the read fails.
 * RENA/RENB/RENC return the local surface normal; RAID returns degrees; GBPW has GBPS's parameter layout; coating operand codes (only with `coatingSource: "zemaxOperand"`).
 * ZERN parameters [Term, Wave, Samp (1 = 32x32, 2 = 64x64...), Field, Type (1 = Standard), Epsilon, Vertex]; ENPD / EXPD return diameters in lens units; positive OPD = wavefront ahead of the reference sphere (`opdSign` -1) (step 4b).
+* Paraxial rays (step 4c): the operand names PARX, PARY, PARA, PARB, PARC and their argument order (Surf, Wave, Hx, Hy, Px, Py); that PARA / PARB / PARC are direction cosines and PARX / PARY heights in lens units; the slope convention after mirrors (the code takes the cosine over |PARC| and the absolute index).
 * Gradient 1: n0 is taken at the primary wavelength, the glass dispersion from the catalogue.
