@@ -28,6 +28,7 @@ Defaults and types: [options](options.md#compute), [outputs](options.md#outputs)
 | solver workspace | the larger of 24 arrays of N complex samples (1-D) and 8 arrays of M × (frequency block) complex samples, × 2 for vector fields (linear spatial) | `transverse.frequencyBlock` cuts the spatial part. The state of a nonlinear spatial element is not counted (Limits) |
 | delayed-light tail | (6 + places) × 2 × N_long × 16 B | only with `grid.tail`, and not counted in a branched system. Places: the end, every instrument and every probe. N_long is the long grid, capped by `grid.maxN` |
 | instrument read-outs | 16 arrays of N doubles per instrument | a lower bound; spectrograms and traces with two axes need more |
+| z snapshots | `outputs.zSnapshots` × N × 40 B per element that takes them | the x polarisation; only propagating nonlinear elements ([Results](results.md#field-along-z-zsnapshots)); `zSnapshotElements` limits them |
 
 A single profile on a 1920 × 1080 grid with 48 stored frequencies is 1920 × 1080 × 48 × 16 B = 1.6 GB, so `"all"`
 over ten spatial elements is the difference between a run and no run. In a branched system (`topology: branched`)

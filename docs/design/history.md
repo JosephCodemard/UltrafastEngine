@@ -707,3 +707,12 @@ Docs only; no engine code changed. Method: a script (scratch, not kept) checked 
 * Decision (owner away): `trials` and `at` at the top level of a coherence study (read by the engine as a fallback) are not declared, so they are now
   reported as unknown; the documented form is `"coherence": {"trials", "at"}`. The study schema root rejects unknown keys (the run schema root does not).
 
+
+## Stage XX -- WP P7: field snapshots along z  (2026-11-29, `dev/wp-P7`, macOS arm64)
+
+* `outputs.zSnapshots: N` (and `zSnapshotElements`): the CPU steppers (`Steppers.AdaptiveErk43Ip`, `FixedRk4Ip`) end a step exactly on z_k = k L / N and call `StepStatistics.OnSnapshot`;
+  `Engine/ZSnapshots.cs` (`ZSnapshotSink`) converts the state (envelope: x and, if present, y; carrier-resolved: `FieldGridMapping.ToEnvelope`) and writes the `el_<id>_zsnap_*` arrays on the element record.
+* Decisions (owner away): the snapshot at z = L is replaced by the element output after its Post terms, so it equals the output exactly (a narrow-line background or an exit interface after the medium
+  appears only there); fixed `rk4ip` rounds the step count up to a multiple of N; with a GPU back-end the element runs on the CPU with a note; study points set `zSnapshots` to 0; spatial and active elements are not covered
+  (a named one is a warning). Memory estimate: 40 B per sample per snapshot (x polarisation).
+* Tests (`ZSnapshotTests`, 6): last snapshot equals the output to 1e-12 (adaptive, rk4ip, carrier-resolved), snapshots leave the output unchanged (1e-5 adaptive, 1e-12 fixed), SPM rms broadening at each z against Agrawal 4.1.15 (1 %).

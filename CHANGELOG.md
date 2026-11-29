@@ -5,6 +5,9 @@
 The first version published on PyPI is the **alpha** `1.0.0a1` (`pip install --pre "ultrafast-engine[hosted]"`; the import name is `ultrafast`); later alphas fix what use in the lab shows, and `1.0.0` follows when they have settled. The files carry `1.0.0`; the alpha is the tag `v1.0.0a1` (decision E17). The version numbers 2.0.0-alpha.1 to 2.2.0 below were
 internal development stages and were never released; they are kept as the development history. Plugins and the engine carry the same version.
 
+**Field along z (2026-11-29, WP P7)**
+- **`outputs.zSnapshots: N`** records the field at N positions along z inside every propagating nonlinear element (`el_<id>_zsnap_*` arrays: z, spectral envelope, temporal power); `zSnapshotElements` limits it. The last snapshot is the element output to 1e-12; SPM broadening along z matches Agrawal's Gaussian formula. Counted in the memory estimate (N x grid points x 40 B per element).
+
 **Retrieval (2026-11-28, WP P6)**
 - **`ultrafast retrieve multiFrog spec.json`** (alias `doubleFrog`): several traces that share pulses from the command line; **`--reference gate.csv`** gives an XFROG trace its measured gate (wavelength, intensity, phase); `uf.retrieve(..., reference=...)` in Python. The command's logic moved to `Api/RetrieveCli.cs` (the tests run it); new `CliRetrieveTests` (one per mode).
 **Studies (2026-11-28, WP P5)**

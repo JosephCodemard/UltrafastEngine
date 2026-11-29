@@ -196,6 +196,8 @@ A run with `"fit"` takes (parameters + 2) runs per iteration. See [Fitting plugi
 |---|---|---|
 | `json`, `npz`, `csv` | true | which files `WriteAll` / `ultrafast run` produce; `json` writes `summary.json` and `provenance.json` |
 | `keepProfiles` | `all` | `all` or `used`: which transverse profiles stay in the result |
+| `zSnapshots` | 0 | N: field snapshots along z inside every propagating nonlinear element (see [Results](results.md#field-along-z-zsnapshots)) |
+| `zSnapshotElements` | all | element ids that take the z snapshots |
 | `maxPoints` | 0 | cap exported traces (cropped to the energy support first, then decimated); 0 = full grid incl. complex fields |
 
 ## Validation

@@ -8,7 +8,7 @@
 //
 //   class MemoryEstimate
 //     static MemoryEstimate Of(CompiledRun cr)            the estimate (bytes by part) of a compiled run
-//     long TotalBytes; PulseBytes, ProfileBytes, WorkspaceBytes, TailBytes, InstrumentBytes
+//     long TotalBytes; PulseBytes, ProfileBytes, WorkspaceBytes, TailBytes, InstrumentBytes, SnapshotBytes (outputs.zSnapshots)
 //     string Summary(); JsonObject ToJson()
 //     string Check(long limitBytes, out bool isError)      the message when the estimate is above the limit / above 80 % of the free memory (null if fine)
 //     static long AvailableBytes()                         free physical memory (container-aware on .NET), -1 when unknown
@@ -42,8 +42,10 @@ namespace UltrafastEngine.Engine
 
         public int GridN, KeptPulses, SpatialElements, KeptProfiles, ProfilePoints, ProfileFrequencies, ProfilePolarisations = 1;
         public string KeepProfiles = "all";
-        public long PulseBytes, ProfileBytes, WorkspaceBytes, TailBytes, InstrumentBytes;
-        public long TotalBytes => PulseBytes + ProfileBytes + WorkspaceBytes + TailBytes + InstrumentBytes;
+        public long PulseBytes, ProfileBytes, WorkspaceBytes, TailBytes, InstrumentBytes, SnapshotBytes;
+        /// <summary>Elements that take outputs.zSnapshots, and the snapshots each takes.</summary>
+        public int SnapshotElements, Snapshots;
+        public long TotalBytes => PulseBytes + ProfileBytes + WorkspaceBytes + TailBytes + InstrumentBytes + SnapshotBytes;
 
         public static MemoryEstimate Of(CompiledRun cr)
         {
@@ -88,6 +90,14 @@ namespace UltrafastEngine.Engine
             }
             // instrument read-outs: arrays of the grid's length (spectra, traces); two-dimensional ones (spectrograms) come on top
             m.InstrumentBytes = cr.Run.Instruments.Count * 16L * n * sizeof(double);
+            // z snapshots (outputs.zSnapshots): N x grid points x 40 B for every propagating nonlinear element that takes them
+            var zo = cr.Run.Outputs;
+            if (zo != null && zo.ZSnapshots > 0)
+            {
+                m.Snapshots = zo.ZSnapshots;
+                m.SnapshotElements = on.Count(e => e.Active == null && e.Nonlinear != null && e.Nonlinear.LengthM > 0 && ZSnapshotSink.Selects(zo, e.Id));
+                m.SnapshotBytes = m.SnapshotElements * ZSnapshotSink.BytesPerElement(cr.Grid.N, zo.ZSnapshots);
+            }
             return m;
         }
 
@@ -115,11 +125,12 @@ namespace UltrafastEngine.Engine
             parts.Add(Human(WorkspaceBytes) + " solver workspace");
             if (TailBytes > 0) parts.Add(Human(TailBytes) + " delayed-light tail");
             if (InstrumentBytes > 0) parts.Add(Human(InstrumentBytes) + " instrument read-outs");
+            if (SnapshotBytes > 0) parts.Add(Human(SnapshotBytes) + " z snapshots (" + SnapshotElements + " elements x " + Snapshots + " positions, outputs.zSnapshots)");
             return "Estimated memory of one run: " + Human(TotalBytes) + " (" + string.Join("; ", parts) + "). docs/reference/memory.md.";
         }
 
         public JsonObject ToJson() => new JsonObject().Set("totalBytes", (double)TotalBytes).Set("pulseBytes", (double)PulseBytes).Set("profileBytes", (double)ProfileBytes)
-            .Set("workspaceBytes", (double)WorkspaceBytes).Set("tailBytes", (double)TailBytes).Set("instrumentBytes", (double)InstrumentBytes)
+            .Set("workspaceBytes", (double)WorkspaceBytes).Set("tailBytes", (double)TailBytes).Set("instrumentBytes", (double)InstrumentBytes).Set("snapshotBytes", (double)SnapshotBytes)
             .Set("gridN", GridN).Set("keptPulses", KeptPulses).Set("spatialElements", SpatialElements).Set("keptProfiles", KeptProfiles)
             .Set("keepProfiles", KeepProfiles).Set("availableBytes", (double)AvailableBytes());
 
@@ -144,6 +155,7 @@ namespace UltrafastEngine.Engine
             var a = new List<string>();
             if (SpatialElements > 0 && KeepProfiles == "all") a.Add("set outputs.keepProfiles to \"used\" (keeps the transverse profile only where an instrument reads it)");
             if (SpatialElements > 0) a.Add("set transverse.frequencyBlock (streams the frequencies) or lower transverse.spectralSamples / points");
+            if (SnapshotBytes > 0) a.Add("lower outputs.zSnapshots or list fewer elements in outputs.zSnapshotElements");
             a.Add("lower grid.maxN or the bandwidth (grid.auto), or use fidelity \"quick\"");
             return "To reduce it: " + string.Join("; ", a) + ".";
         }
