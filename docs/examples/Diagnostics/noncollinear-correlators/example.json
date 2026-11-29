@@ -1,0 +1,12 @@
+{
+  "title": "Beams crossing in a crystal",
+  "summary": "A background-free autocorrelator with beams crossing at 3° in thin BBO reads 85.1 fs on a one-dimensional model and 89.9 fs on a Cartesian grid, which adds the geometric smearing of 29.1 fs; a crossed third-harmonic stage leaves its three colours at 0°, 3° and 2°.",
+  "group": "Diagnostics",
+  "script": "correlators.py",
+  "plugins": [],
+  "figures": [
+    "correlators.png"
+  ],
+  "wave": 2,
+  "python": true
+}
