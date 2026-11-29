@@ -998,6 +998,18 @@ run of `medium.ufs` and a Python tab that edits the loaded system (`System.load(
 centroid 802 nm, rms width 48.0 nm). `build/example_check.py GettingStarted`, the snippet tests, `example_lint.py`, `style_lint.py` and
 `mkdocs build --strict` are green; `docs/gallery.md` regenerated.
 
+## Stage 71 -- WP D2-Interop: Interop examples to the template  (2026-11-29, `dev/wp-D2-Interop`, macOS arm64)
+
+`cpp` and `zemax-workflow` have `example.json` and READMEs in the template. Neither gets a Python tab (`"python"` stays unset): the C++ example is
+the C API (tabs for the Windows and Linux / macOS build, no numbers because it needs a native publish and CMake), and the Zemax export is a CLI /
+OpticStudio step. The Zemax README keeps the three-step flow, runs the fake argon cell (`zemax-demo mpc`, then `run`: 18 elements = 9 argon passes,
+8 mirrors, 1 dispersion; T = 99.20 % = 0.999^8; B = 2.23 rad against the export's estimate 2.08 rad; FWHM 147.6 fs) and states that the real export
+needs OpticStudio and never touches the ZOS-API DLLs. `example_lint.py`, `style_lint.py` and `mkdocs build --strict` are green.
+
+## Stage 72 -- WP D2-Fibres: Fibres examples to the template with a CLI and a Python tab  (2026-11-29, `dev/wp-D2-Fibres`, macOS arm64)
+
+The three Fibres examples are script examples: the CLI tab runs the script, the Python tab is its plot-free core with `fidelity="full"` pinned (an explicit grid is shrunk by quick fidelity). The evolution figures need 30 to 90 runs, so the snippets keep only what the quoted lines need (`raman-soliton-shift` keeps its 24 lengths because its rate to three decimals depends on the sampling). The N = 3 soliton's return of the peak (1.003 x / 1.000 x in the old README, 1.001 x now) is quoted with two digits in the script and in the page. `build/example_check.py Fibres` (0 not reproduced), the snippet tests, `example_lint.py`, `style_lint.py`, `gallery.py` and `mkdocs build --strict` are green.
+
 ## Stage XX -- WP D2-Computing: Computing examples to the template with a CLI and a Python tab  (2026-11-29, `dev/wp-D2-Computing`, macOS arm64)
 
 Converted `4f-correlator`, `optical-convolution`, `matrix-vector` and `parallelism-and-time`: README to the template, `example.json` (`"wave": 2, "python": true`),
