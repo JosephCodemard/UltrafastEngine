@@ -254,7 +254,7 @@ namespace UltrafastEngine.Plugins.Gpu
             bool raman = s.RamanKernelFreq != null && s.RamanFraction > 0 && s.N2 != 0;
             var inv = CultureInfo.InvariantCulture;
             return string.Join("|", Name, SelectDevice(IsAuto).ToString(inv), s.N.ToString(inv), s.Scalar ? "s" : "v", raman ? "R" + Hash(s.RamanKernelFreq) + Hash(s.RamanAnisoFreq) : "-",
-                s.RotationalKernelFreq != null ? "Q" + Hash(s.RotationalKernelFreq) : "-", s.SelfSteepening ? "S" + Hash(s.OmegaOffset) + s.OmegaCenter.ToString("R", inv) : "-",
+                s.RotationalKernelFreq != null ? "Q" + Hash(s.RotationalKernelFreq) : "-", s.SelfSteepening ? "S" + Hash(s.OmegaOffset) + s.OmegaCenter.ToString("R", inv) : "-", s.PositiveMask != null ? "P" + Hash(s.PositiveMask) : "-",
                 s.DTime.ToString("R", inv), st.Tolerance.ToString("R", inv), st.MaxNonlinearPhasePerStepRad.ToString("R", inv), st.MaxStepM.ToString("R", inv),
                 st.MinStepM.ToString("R", inv), st.MaxSteps.ToString(inv), st.MaxAreaChangePerStep.ToString("R", inv));
         }

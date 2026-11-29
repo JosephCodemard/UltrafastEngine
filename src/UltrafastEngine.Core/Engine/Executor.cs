@@ -361,13 +361,17 @@ namespace UltrafastEngine.Engine
                 }
                 seg = DropNegligiblePlasma(seg, pulse, rec);
                 var stats = new StepStatistics();
-                double deadFraction = 0;
+                double lowFraction = double.NaN;
                 var pulseBefore = pulse;
                 double tauEl = seg.Background.Sum(b => b.GroupDelayAt(grid.FrameOmega));
                 var zs = ZSnapshotSink.For(cr, el, seg.LengthM, res); st.ZSnap = zs;
+                double bookedBefore = rec.LossJ.Values.Sum();
                 pulse = seg.CarrierResolved
                     ? PropagateField(cr, pulse, seg, arrival, tauEl, el.Id, stats, rec, prog, zs)
-                    : PropagateEnvelope(cr, pulse, seg, AxisOf(grid), arrival, tauEl, el.Id, stats, prog, out deadFraction, zs);
+                    : PropagateEnvelope(cr, pulse, seg, AxisOf(grid), arrival, tauEl, el.Id, stats, prog, out lowFraction, zs);
+                // the field path books what leaves the band (harmonics, low frequencies, input at omega <= 0) itself: that is not numerical
+                // error (WP P11: it was booked twice, once by name and once again as 'numerical')
+                eBefore -= rec.LossJ.Values.Sum() - bookedBefore;
                 if (lensPowerBefore > 0)
                 {
                     double pAfter = KerrLens.EffectivePowerW(PulseMetrics.TemporalPower(pulse), seg.KerrLens);
@@ -386,15 +390,13 @@ namespace UltrafastEngine.Engine
                 // energy change inside a nonlinear segment: absorption if the medium absorbs (linear attenuation or
                 // an imaginary index response); otherwise Raman (energy given to the medium) plus solver error
                 bool absorbs = seg.Background.Any(b => b.Mechanism == "absorption") || seg.Medium.ExtraResponses.Count > 0;
-                // energy the nonlinear step moved into frequency bins where the medium has no index (omega <= 0): the envelope model
-                // cannot follow it (the analytic signal has no negative frequencies), so it is dropped there -- book it and say so
-                double eDead = absorbs || seg.Medium.EffectiveRamanFraction > 0 ? 0 : Math.Min(Math.Max(0, eBefore - eAfter), deadFraction * eBefore);   // with Raman or absorption the deficit cannot be told apart
-                if (eDead > 1e-7 * eBefore)
+                // WP P11: the envelope solver projects the nonlinear drive onto omega > 0 (EnvelopeProblem), so nothing is dropped at
+                // omega <= 0 any more (before, that light was lost and booked as 'spectrum at non-positive frequency'); the model is at its edge
+                if (lowFraction > 1e-7)
                 {
-                    AddLoss(rec, "spectrum at non-positive frequency", eDead);
-                    string msg = string.Format(CultureInfo.InvariantCulture, "Element '{0}': nonlinear broadening reached zero frequency of the envelope grid; {1:G3} of the pulse energy was dropped there (an envelope model has no negative frequencies). The pulse is too short for its carrier (a few cycles) or too strongly broadened: the result is not reliable; use a carrier-resolved model (a time response with carrierResolved) or less nonlinearity.", el.Id, eDead / eBefore);
-                    res.Flag("zeroFrequency", el.Id, eDead / eBefore, 1e-7, msg);
-                    eBefore -= eDead;
+                    string msg = string.Format(CultureInfo.InvariantCulture, "Element '{0}': nonlinear broadening reached zero frequency; {1:G3} of the output energy lies below half the carrier frequency. The element propagated the positive-frequency (analytic-signal) equation, which keeps that energy, but it leaves out the third harmonic and the coupling to the conjugate field, which change the pulse shape at the percent level for a pulse of 1.5 cycles; compare with physics.fieldMode \"carrier\" (with the medium's dispersion) before relying on the shape.", el.Id, lowFraction);
+                    res.Flag("zeroFrequency", el.Id, lowFraction, 1e-7, msg);
+                    rec.Notes.Add("the spectrum reached zero frequency: nonlinear drive projected onto omega > 0 (positive-frequency equation), no energy dropped");
                 }
                 AddLoss(rec, absorbs ? "absorption" : (seg.Medium.EffectiveRamanFraction > 0 ? "raman+numerical" : "numerical"), eBefore - eAfter);
                 rec.Steps = stats; rec.BIntegralRad = stats.BIntegralRad;
@@ -819,9 +821,10 @@ namespace UltrafastEngine.Engine
             return tot > 0 && edge > 1e-10 * tot;
         }
 
-        private static PulseField PropagateEnvelope(CompiledRun cr, PulseField p, NonlinearSegment seg, OmegaAxis axis, double arrival, double tauEl, string id, StepStatistics stats, Action<double> prog, out double deadFraction, ZSnapshotSink zs = null)
+        private static PulseField PropagateEnvelope(CompiledRun cr, PulseField p, NonlinearSegment seg, OmegaAxis axis, double arrival, double tauEl, string id, StepStatistics stats, Action<double> prog, out double lowFraction, ZSnapshotSink zs = null)
         {
             var g = p.Grid; int n = g.N;
+            lowFraction = double.NaN;
             Combine(seg.Background, axis, out var phX, out var ampX, out var phY, out var ampY);
             bool scalar = phY == null && p.Ay.All(c => c == Complex.Zero) && !seg.Medium.HasCubicAnisotropy;   // the orthogonal wave (XPW) needs the y component
             var prob = new EnvelopeProblem(g, seg.Medium, seg.Beam, seg.LengthM, phX, ampX, phY, ampY, scalar, arrival, tauEl, id);
@@ -835,23 +838,16 @@ namespace UltrafastEngine.Engine
             Array.Copy(outS, 0, ax, 0, n);
             if (!scalar) Array.Copy(outS, n, ay, 0, n);
             // fraction of the energy that the linear background alone would have kept but the run did not: it went into bins with amplitude 0 (omega <= 0)
-            deadFraction = 0;
             if (ReachedZeroFrequency(g, ampX, ax, ay))
             {
-                double expected = 0, got = 0;
+                // WP P11: the share of the output below half the carrier frequency (the drive never reaches omega <= 0 now)
+                double low = 0, all = 0;
                 for (int i = 0; i < n; i++)
                 {
-                    expected += (p.Ax[i].Real * p.Ax[i].Real + p.Ax[i].Imaginary * p.Ax[i].Imaginary) * ampX[i] * ampX[i];
-                    got += ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary;
-                    if (!scalar)
-                    {
-                        double a2 = (ampY ?? ampX)[i]; a2 *= a2;
-                        expected += (p.Ay[i].Real * p.Ay[i].Real + p.Ay[i].Imaginary * p.Ay[i].Imaginary) * a2;
-                        got += ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary;
-                    }
+                    double e2 = ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary + (scalar ? 0 : ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary);
+                    all += e2; if (g.OmegaAbsolute[i] < 0.5 * g.OmegaCenter) low += e2;
                 }
-                double tot = 0; for (int i = 0; i < n; i++) tot += p.Ax[i].Real * p.Ax[i].Real + p.Ax[i].Imaginary * p.Ax[i].Imaginary + p.Ay[i].Real * p.Ay[i].Real + p.Ay[i].Imaginary * p.Ay[i].Imaginary;
-                if (tot > 0 && expected > got) deadFraction = (expected - got) / tot;
+                lowFraction = all > 0 ? low / all : 0;
             }
             return p.WithSpectrum(ax, ay);
         }
@@ -863,10 +859,17 @@ namespace UltrafastEngine.Engine
             // chi(2): the drive is dealiased above 2/3 of the field band -> make room for the second harmonic
             if (seg.Medium.ExtraResponses.Any(r => r is Chi2Response)) harmonic = Math.Max(harmonic, 4.5);
             var map = new FieldGridMapping(g, harmonic);
-            if (map.DroppedBins > 0) rec.Notes.Add(map.DroppedBins + " envelope bins at non-positive absolute frequency were dropped for carrier-resolved propagation");
+            // WP P11: input light at omega <= 0 has no place in the real field; book what ToField leaves out instead of losing it silently
+            double eIn = p.TotalEnergyJ(), dropped = map.DroppedFraction(p.Ax) * EnergyNormalization.ComputeEnergyJFromFreqDomain(p.Ax, new Complex[n], g);
+            if (map.DroppedBins > 0)
+                rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0} envelope bins at non-positive absolute frequency have no place in the real field; they held {1:G3} of the input energy", map.DroppedBins, eIn > 0 ? dropped / eIn : 0));
+            if (dropped > 1e-12 * eIn) AddLoss(rec, "spectrum at non-positive frequency", dropped);
             double w0 = g.OmegaCenter, wTop = w0 + g.N / 2 * g.DOmega;
-            if (3 * w0 < wTop)   // WP fix-3: the third harmonic is in band, so the output (and its temporal envelope) holds it
-                rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "the third harmonic ({0:G4} um) lies inside the envelope band and is kept in the output: the temporal envelope then beats with it, so read the fundamental's phase through a spectral band{1}", 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / (3 * w0) * 1e6,
+            // WP fix-3 / P11: the third harmonic spans 3 x the input band, so test its lower edge, not only 3 w0
+            double wLoIn = LowestLitOmega(p);
+            if (3 * wLoIn < wTop)
+                rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "the third harmonic ({0:G4} um and up{1}) reaches into the envelope band and is kept in the output: the temporal envelope then beats with it, so read the fundamental's phase through a spectral band{2}", 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / (3 * wLoIn) * 1e6,
+                    3 * w0 < wTop ? "; its carrier is in band too" : "; its carrier is above the band",
                     seg.Medium.EnableSelfSteepening ? "" : "; with selfSteepening off the drive of every frequency uses omega0, so the third harmonic is a third of its physical value (turn selfSteepening on for harmonics)"));
             var pos = map.PositiveAxis();
             Combine(seg.Background, pos, out var phX, out var ampX, out _, out _);
@@ -892,9 +895,22 @@ namespace UltrafastEngine.Engine
             }
             var q = p.WithSpectrum(ax, ay);
             double inBand = EnergyNormalization.ComputeEnergyJFromFreqDomain(ax, new Complex[n], g);
-            double outOfBand = fieldE - inBand;
-            if (outOfBand > 1e-12 * fieldE) { AddLoss(rec, "harmonics (out of band)", outOfBand); rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0:G3} J generated outside the envelope band (harmonics) and not tracked further", outOfBand)); }
+            // WP P11: light below the band's lower edge (one-cycle broadening, difference frequencies) is not a harmonic: book it apart
+            double below = 0; int jLo = Math.Max(half, map.FieldIndex(0));
+            for (int j = half; j < Math.Min(jLo, e1.Length); j++) below += (j == half ? 1 : 2) * (e1[j].Real * e1[j].Real + e1[j].Imaginary * e1[j].Imaginary);
+            below = below / map.Field.N * map.Field.DTime;
+            double outOfBand = fieldE - inBand - below;
+            if (below > 1e-12 * fieldE) { AddLoss(rec, "low frequencies (out of band)", below); rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0:G3} J generated below the envelope band (under {1:G4} um) and not tracked further", below, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / map.Field.OmegaAbsolute[jLo] * 1e6)); }
+            if (outOfBand > 1e-12 * fieldE) { AddLoss(rec, "harmonics (out of band)", outOfBand); rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0:G3} J generated above the envelope band (harmonics) and not tracked further", outOfBand)); }
             return q;
+        }
+
+        /// <summary>The lowest absolute frequency (&gt; 0) at which the pulse's spectrum is above 1e-6 of its peak.</summary>
+        internal static double LowestLitOmega(PulseField p)
+        {
+            var s = p.SpectralIntensity(); double mx = s.Max(), lo = p.Grid.OmegaCenter;
+            for (int i = 0; i < s.Length; i++) { double w = p.Grid.OmegaAbsolute[i]; if (w > 0 && s[i] > 1e-6 * mx && w < lo) lo = w; }
+            return lo;
         }
 
         public static double OutsideFraction(PulseField p, double lo, double hi)

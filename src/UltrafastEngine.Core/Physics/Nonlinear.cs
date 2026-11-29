@@ -184,6 +184,14 @@ namespace UltrafastEngine.Physics
         private readonly double[] _tLab;
         /// <summary>Laegsgaard area weights w(omega) = [A_eff(omega0) / A_eff(omega)]^(1/4) per frequency bin, or null (constant area).</summary>
         private readonly double[] _areaW;
+        /// <summary>WP P11: indices of the bins at absolute omega &lt;= 0, where the nonlinear drive is set to zero (the
+        /// positive-frequency projection P+), or null when the grid has none. The real field has no light there: on a grid
+        /// reaching zero frequency the envelope at omega &gt; 0 is the analytic signal, and with P+ the element propagates
+        /// the positive-frequency equation, which keeps the energy (photon number with self-steepening) instead of
+        /// losing what the drive puts below zero frequency.</summary>
+        private readonly int[] _nonPositive;
+        /// <summary>The bins at absolute omega &lt;= 0 that get no nonlinear drive (null: none on this grid).</summary>
+        public IReadOnlyList<int> NonPositiveBins => _nonPositive;
 
         public int Length { get; }
         public double LengthM { get; }
@@ -209,6 +217,23 @@ namespace UltrafastEngine.Physics
                 (_ramanKernelFreq, _ramanAnisoFreq) = RamanKernels(medium.Raman, grid, !scalar);
             _tLab = new double[n];
             _areaW = AreaWeights(medium.AreaRatio, grid.OmegaAbsolute);
+            _nonPositive = NonPositiveIndices(grid.OmegaAbsolute);
+        }
+
+        /// <summary>The indices with omega &lt;= 0, or null when there are none.</summary>
+        internal static int[] NonPositiveIndices(double[] omegaAbsolute)
+        {
+            var l = new List<int>();
+            for (int i = 0; i < omegaAbsolute.Length; i++) if (omegaAbsolute[i] <= 0) l.Add(i);
+            return l.Count > 0 ? l.ToArray() : null;
+        }
+
+        /// <summary>P+: no nonlinear drive at omega &lt;= 0 (both polarisations).</summary>
+        private void ProjectPositive(Complex[] rate)
+        {
+            if (_nonPositive == null) return;
+            int n = _g.N;
+            foreach (int i in _nonPositive) { rate[i] = Complex.Zero; if (!_scalar) rate[n + i] = Complex.Zero; }
         }
 
         /// <summary>The Laegsgaard weights [A_eff(omega0) / A_eff(omega)]^(1/4) at the given absolute frequencies, or null for a constant area.</summary>
@@ -422,8 +447,18 @@ namespace UltrafastEngine.Physics
                 RamanAnisoFreq = kerr && _m.EffectiveRamanFraction > 0 && !_scalar ? _ramanAnisoFreq : null,
                 SelfSteepening = _m.EnableSelfSteepening, OmegaOffset = _g.OmegaOffsetFromReport(),
                 OmegaCenter = double.IsNaN(_m.ShockTimeS) ? _g.ReportOmega : 1.0 / _m.ShockTimeS,   // the device factor is 1 + OmegaOffset / OmegaCenter
-                DTime = _g.DTime, LinearRate = LinearRate, LengthM = LengthM, AreaAt = AreaAt
+                DTime = _g.DTime, LinearRate = LinearRate, LengthM = LengthM, AreaAt = AreaAt,
+                PositiveMask = PositiveMask()
             };
+        }
+
+        /// <summary>1 at omega &gt; 0, 0 at omega &lt;= 0 (centred order), or null when the grid has no bin at omega &lt;= 0.</summary>
+        private double[] PositiveMask()
+        {
+            if (_nonPositive == null) return null;
+            var m = Enumerable.Repeat(1.0, _g.N).ToArray();
+            foreach (int i in _nonPositive) m[i] = 0;
+            return m;
         }
 
         private static void ConvolveInPlace(double[] signal, Complex[] kFreq, double dt, Complex[] c, double[] result)
@@ -518,6 +553,7 @@ namespace UltrafastEngine.Physics
                 }
             Array.Copy(nx, 0, rate, 0, n);
             if (!_scalar) Array.Copy(ny, 0, rate, n, n);
+            ProjectPositive(rate);
             return _k0 * peak;
         }
 
@@ -671,6 +707,7 @@ namespace UltrafastEngine.Physics
                 for (int i = 0; i < n; i++) { nxF[i] *= _areaW[i]; if (nyF != null) nyF[i] *= _areaW[i]; }
             Array.Copy(nxF, 0, rate, 0, n);
             if (!_scalar) Array.Copy(nyF, 0, rate, n, n);
+            ProjectPositive(rate);
             return _k0 * peak;
         }
     }
@@ -686,6 +723,8 @@ namespace UltrafastEngine.Physics
         /// <summary>With <see cref="OmegaCenter"/>: the self-steepening factor 1 + OmegaOffset / OmegaCenter of the rate (OmegaCenter = 1 / tau for a
         /// user-set shock time tau, else the reference frequency).</summary>
         public bool SelfSteepening;
+        /// <summary>WP P11: 1 at omega &gt; 0 and 0 at omega &lt;= 0 (centred order), multiplied into the rate factor; null when the grid has no bin at omega &lt;= 0.</summary>
+        public double[] PositiveMask;
         public Complex[] RamanKernelFreq, RamanAnisoFreq, LinearRate;
         /// <summary>Orientational (gas rotational Raman) response: the padded kernel spectrum of
         /// <see cref="IPaddedKernelResponse"/> (length <see cref="AnisotropicKernels.PaddedLength"/>(N)), or null.</summary>
@@ -748,6 +787,18 @@ namespace UltrafastEngine.Physics
                 e[nf - j] = Complex.Conjugate(e[j]);
             }
             return e;
+        }
+
+        /// <summary>The share of sum |a|^2 that <see cref="ToField"/> leaves out (envelope bins at absolute omega &lt;= 0 or beyond the field grid).</summary>
+        public double DroppedFraction(Complex[] envSpectrum)
+        {
+            double tot = 0, d = 0; int nf = Field.N;
+            for (int i = 0; i < Envelope.N; i++)
+            {
+                double e2 = envSpectrum[i].Real * envSpectrum[i].Real + envSpectrum[i].Imaginary * envSpectrum[i].Imaginary;
+                tot += e2; int j = FieldIndex(i); if (j <= nf / 2 || j >= nf) d += e2;
+            }
+            return tot > 0 ? d / tot : 0;
         }
 
         public Complex[] ToEnvelope(Complex[] fieldSpectrum)

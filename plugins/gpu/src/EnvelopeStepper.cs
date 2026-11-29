@@ -322,11 +322,12 @@ namespace UltrafastEngine.Plugins.Gpu
                 _Kb = Buf(_n * (long)ob); S.WriteComplex(_Kb, Natural(_raman == 2 ? p.RamanAnisoFreq : p.RamanKernelFreq, 1), _op);
             }
             else { _K = _C; _Kb = _C; }
-            if (p.SelfSteepening)
+            if (p.SelfSteepening || p.PositiveMask != null)   // WP P11: no drive at omega <= 0 (PositiveMask, centred order)
             {
                 var f = new double[_n];
                 var om = Natural(p.OmegaOffset);
-                for (int i = 0; i < _n; i++) f[i] = 1.0 + om[i] / p.OmegaCenter;
+                var pm = p.PositiveMask == null ? null : Natural(p.PositiveMask);
+                for (int i = 0; i < _n; i++) f[i] = (p.SelfSteepening ? 1.0 + om[i] / p.OmegaCenter : 1.0) * (pm == null ? 1.0 : pm[i]);
                 _F = Buf(_n * 8L); S.WriteReal(_F, f, Single);   // applied to the rate, in the state's precision
             }
             if (p.RotationalKernelFreq != null)

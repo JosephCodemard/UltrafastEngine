@@ -203,7 +203,7 @@ dE(ω)/dz = L(ω) E + i (ω/c) F[Δn_re e] − (|ω|/c) F[Δn_im e],
 
 The factor 2/3 makes the cycle-averaged SPM identical to the envelope model; self-steepening and third-harmonic
 generation emerge from the field; user models see `t_lab` with optical-cycle resolution and the field `E`. Energy
-generated outside the envelope band is reported (`harmonics (out of band)`).
+generated outside the envelope band is reported (`harmonics (out of band)` above it, `low frequencies (out of band)` below it).
 
 **Third harmonic inside the envelope band.** When the envelope band reaches 3ω0 (half bandwidth above 2ω0, as for a 2 ps
 pulse at 8 µm on 4096 points over 16 ps), the third harmonic stays in the output spectrum, and the temporal envelope a(t)
@@ -211,10 +211,20 @@ beats with it at 2ω0. A phase read at one instant of a(t) then includes the har
 medium the unfiltered phase at the peak of a Gaussian is (1 + (1 − fR)/3) × k0 n2 I0 L with self-steepening off (the
 delayed Raman share follows the cycle-averaged intensity and makes no harmonic). The fundamental's own SPM
 phase equals the envelope result; read it through a spectral band around ω0. The element notes when the third harmonic
-is in band. With self-steepening on, the harmonic grows as |A3/A1| = (1 − fR) k0 n2 I0 L (undepleted, phase-matched; limited by
+is in band (when 3 × the lowest input frequency is inside the band, even if 3ω0 is above it). With self-steepening on, the harmonic grows as |A3/A1| = (1 − fR) k0 n2 I0 L (undepleted, phase-matched; limited by
 Δk in a dispersive medium); with
 `selfSteepening: false` every frequency is driven with the prefactor ω0/c, so the third harmonic is a third of its
 physical value: keep self-steepening on when harmonics matter.
+
+**Pulses near one optical cycle.** The field model is exact for the real field, so it holds pulses of any number of
+cycles. Without dispersion and Raman, with self-steepening on, its Kerr equation is de/dz + κ e² ∂e/∂t = 0 with
+κ = 2 n2 / (c A_eff), whose solution is the simple wave e(z, t) = e0(t − κ e² z): each optical cycle steepens and the
+carrier breaks (a carrier shock) near B = k0 n2 I0 z ≈ 1/4. For 10 fs at 2 µm and B = 0.1 the engine follows this
+solution to 5e-4 of the nonlinear change (the envelope model, without the harmonic, is 70 % off;
+`OneCycleTests.CarrierResolved_OneCyclePulse_FollowsTheSimpleWaveSolution`). A dispersionless full-field run far past
+B = 1/4 is therefore not meaningful; give the medium its dispersion, which phase-mismatches the harmonics. Input
+light at ω ≤ 0 has no place in the real field and is booked as `spectrum at non-positive frequency`; light generated
+below the envelope band is booked as `low frequencies (out of band)`, light above it as `harmonics (out of band)`.
 
 **Broadband χ(2).** The time response `{"kind": "chi2", "deffPmPerV": 2, "periodM": 30e-6}` adds the second-order
 polarisation P = 2ε0 d_eff E² as Δn = d_eff E / n0 (E the real field in V/m). Second-harmonic, sum-frequency,
@@ -258,14 +268,20 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
 | Kerr lens: exact solution for c = 1 and 4 at P/P_c = 0, 0.5, 1, 2; collapse distance z_R / √(P/P_c − 1); the ratio 4/3.77 | Ermakov equation; Marburger (1975) | 1e-6, 1 % | `KerrLensTests` |
 | Kerr-lensed beam carried on: a Herriott cell with a Kerr plate per pass stays on the matched mode; tracked beam at low power; bit-identical at zero power | `cellMode` (self-consistent round trip); the ABCD law | 1 % (observed 2e-4), 1e-7, exact | `KerrLensTests.CarriedBeam_*` |
 | carrier-resolved, 3ω0 in the envelope band: fundamental SPM phase; third harmonic | k0 n2 I0 L and the envelope model; undepleted phase-matched THG \|A3/A1\| = k0 n2 I0 L (1/3 of it, × (1 − fR), with self-steepening off) | 0.1 %, 1 % | `FiberTests.CarrierResolved_GridHoldingTheThirdHarmonic_FundamentalSpmEqualsTheEnvelopeAndTheHarmonicIsPhaseMatched` |
+| 1.5-cycle SPM reaching zero frequency (envelope solver) | energy and photon number of the positive-frequency equation; an independent RK4 of it | 1e-6, 1e-5; 1e-4 of the peak | `OneCycleTests.PositiveFrequencyEquation_*` |
+| carrier-resolved, 1.5 cycles, no dispersion | simple wave e = e0(t − κ e² z) | 2 % of the nonlinear change (observed 5e-4) | `OneCycleTests.CarrierResolved_OneCyclePulse_FollowsTheSimpleWaveSolution` |
 | broadband χ(2): carrier-resolved SHG | low-conversion P = K P² | 0.1 %, 5 % | `LaserTests.Chi2Response_CarrierResolvedShg_MatchesLowConversionFormula` |
 
 ## Limits
 
-* **Spectrum reaching zero frequency.** The envelope model has no field at ω ≤ 0. A pulse of a few cycles (10 fs at
-  2 µm is 1.5 cycles) broadened by SPM (B = 3) puts part of its spectrum there; the engine drops that part, books it as
-  `spectrum at non-positive frequency` (not `numerical`) and warns. Use longer pulses or less nonlinearity; the result is
-  outside the model's range.
+* **Spectrum reaching zero frequency.** A pulse of a few cycles (10 fs at 2 µm is 1.5 cycles) broadened by SPM (B = 3)
+  reaches ω = 0. The real field has no light at ω ≤ 0, so the envelope solver gives the nonlinear drive no share there
+  (the projection P₊): on such a grid the envelope at ω > 0 is the analytic signal of the field, and the element
+  propagates the positive-frequency equation dA/dz = i k0 n2 P₊[ … ]. It keeps the energy (with self-steepening, the
+  photon number); nothing is dropped. It still leaves out the third harmonic and the coupling to the conjugate field,
+  which change the pulse shape of a 1.5-cycle pulse at the per-cent level, and the run warns (`zeroFrequency`). The
+  formula a0 exp(iB a0²) is not the answer there: it puts 0.19 % of the energy at ω ≤ 0, and removing that part alone
+  changes |A|² by 6 % of the peak (`OneCycleTests`, the 1.5-cycle rows of the component checks).
 * **Delayed responses longer than the window.** The index change of a delayed response (Raman, orientational) lasts its
   memory after the pulse (the time after which 1e-4 of its weight remains: 9.2 τ for exp(−t/τ); a revival extends it
   to the revival). The auto grid adds it to the window, and so does a user `timeResponse` that declares `memoryS`

@@ -70,7 +70,7 @@ The figures `ultrafast.plotting.evolution`, `elements` and `animate_evolution` p
 ## Validity (`validity`)
 
 One entry per element and check that crossed its threshold: `{code, elementId, value, threshold, message}`. Codes and thresholds: `zeroFrequency`
-(more than 1e-7 of the energy at ω ≤ 0 on the envelope grid: nonlinear broadening reached zero frequency), `criticalPower` (peak power above 0.3 P_cr in a 1-D element),
+(nonlinear broadening reached zero frequency of the envelope grid; the value is the share of the output energy below ω0 / 2; the element ran the positive-frequency equation, see [Nonlinear: limits](nonlinear.md#limits)), `criticalPower` (peak power above 0.3 P_cr in a 1-D element),
 `kerrLensCollapse` (the Kerr lens collapses the beam inside the element), `lidt` (`lidtMargin` below 1: peak fluence above the scaled LIDT), `windowEdge` (`edgeEnergyFraction` above 1e-3). Each check also gives one
 human warning in `warnings`, which names every element where it fired (a 46-pass cell gives one warning listing the passes, not only the first).
 `physics.strictValidity: true` or the environment variable `ULTRAFAST_STRICT_VALIDITY=1` turns any entry into an error after the run

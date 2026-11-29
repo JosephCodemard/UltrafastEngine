@@ -10,8 +10,8 @@ from typing import Any, Dict, List, Optional
 
 # (id, regex over the warning text, meaning, action, docs)
 ENTRIES: List[Dict[str, Any]] = [
-    {"id": "zeroFrequency", "re": r"zero frequency|reach(ed|es) zero", "meaning": "Nonlinear broadening reached zero frequency of the envelope grid, where the envelope model stops being valid (the pulse is close to one optical cycle in bandwidth).",
-     "action": "Treat the result as unreliable. Use a longer pulse, lower energy or shorter element; a carrier-resolved model is the physics that applies for near single-cycle pulses.", "docs": "reference/results.md#validity-validity"},
+    {"id": "zeroFrequency", "re": r"zero frequency|reach(ed|es) zero", "meaning": "Nonlinear broadening reached zero frequency of the envelope grid (the pulse is close to one optical cycle in bandwidth). The element propagated the positive-frequency equation: the energy is kept, but the third harmonic and the coupling to the conjugate field are left out, and they change the pulse shape at the per-cent level.",
+     "action": "Read the shape to about 1 %. For more, compare with physics.fieldMode \"carrier\" and the medium's dispersion (a dispersionless medium forms a carrier shock near B = 1/4), or use a longer pulse or less nonlinearity.", "docs": "reference/results.md#validity-validity"},
     {"id": "criticalPower", "re": r"critical power|P_cr|self-focus", "meaning": "The peak power is above 0.3 of the critical power for self-focusing in a 1-D (plane-wave) element, so beam collapse can matter and the 1-D result may be wrong.",
      "action": "Use a spatial (transverse) model for that element, or reduce the peak power or lengthen the pulse. The warning is about the model, not a crash.", "docs": "reference/transverse.md"},
     {"id": "kerrLensCollapse", "re": r"kerr.?lens.*collapse|collapse", "meaning": "A Kerr-lens element is near or past collapse: the intensity grows without bound in the model.",
