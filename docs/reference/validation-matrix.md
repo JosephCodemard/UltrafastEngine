@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **727 tests** in 78 classes. **468** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **27** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **729 tests** in 78 classes. **468** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **27** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -69,7 +69,7 @@ Every C# test of the engine: **727 tests** in 78 classes. **468** of them check 
 | [Pulse retrieval (FROG, d-scan)](#retrievaltests) | `RetrievalTests` | 2 | 2 |
 | [Regressions from the review: M^2, second moments, packets at ports, steady-state loops](#reviewregressiontests) | `ReviewRegressionTests` | 8 | 8 |
 | [Identical elements (sameAs) with transverse models](#sameastests) | `SameAsTests` | 1 | 1 |
-| [Schemas, validation and migrations](#schematests) | `SchemaTests` | 6 | 1 |
+| [Schemas, validation and migrations](#schematests) | `SchemaTests` | 8 | 1 |
 | [Single-shot time-to-space cross-correlator (window, resolution, position to delay)](#singleshotcorrelatortests) | `SingleShotCorrelatorTests` | 8 | 8 |
 | [Small-scale self-focusing](#smallscaletests) | `SmallScaleTests` | 4 | 3 |
 | [Position-dependent properties of spatial elements](#spatialpropertytests) | `SpatialPropertyTests` | 4 | 2 |
@@ -1143,6 +1143,8 @@ Schemas, validation and migrations.
 | `ExamplesUseOnlyDeclaredOptions` | -- | -- |
 | `Migration_V1Cameras_BecomeTheUnifiedCamera` | -- | -- |
 | `Schemas_AreGeneratedForEveryElementAndInstrument` | -- | -- |
+| `StudyCommand_WrongKey_IsAnErrorUnderStrictOptions` | -- | -- |
+| `StudyKeys_AreCheckedAgainstTheStudySpec` | -- | -- |
 | `UnitInKeyRenames_OldNamesStillWork_AndNewOnesAreDeclared` | 1.0.0 renames (the unit goes into the key): the old names are rewritten on load with a note, give an identical run, and the new names pass the strict key check | exact |
 | `UnknownKey_IsReportedWithSuggestion` | -- | -- |
 

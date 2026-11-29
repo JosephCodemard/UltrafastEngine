@@ -33,6 +33,29 @@ namespace UltrafastEngine.Schema
             try { return RunSchemaCore(); } finally { _origins = null; }
         }
 
+        public static JsonObject StudySchema(IEnumerable<string> origins = null)
+        {
+            _origins = origins == null ? null : new HashSet<string>(origins, StringComparer.OrdinalIgnoreCase);
+            try { return StudySchemaCore(); } finally { _origins = null; }
+        }
+
+        private static JsonObject StudySchemaCore()
+        {
+            var defs = new JsonObject();
+            var root = new JsonObject().Set("$schema", Draft).Set("$id", "https://ultrafastengine.dev/schemas/study.schema.json")
+                .Set("title", "UltrafastEngine study (study.json)")
+                .Set("description", "A parameter study: scan, optimisation, sensitivity or coherence (docs/reference/studies.md). SI units.");
+            var study = OptionRegistry.Get("study", "");
+            var props = Properties(study, defs);
+            props.Set("$schema", new JsonObject().Set("type", "string").Set("description", "Path or URL of this schema (editor support)."));
+            props.Set("format", new JsonObject().Set("const", "ultrafast-study").Set("description", "\"ultrafast-study\" (optional)."));
+            foreach (var u in new[] { "comment", "description", "notes" }) if (!props.Has(u)) props.Set(u, new JsonObject().Set("description", "Free text."));
+            root.Set("type", "object").Set("required", JsonValue.FromArray(new[] { "system", "run" })).Set("properties", props)
+                .Set("patternProperties", new JsonObject().Set("^_", new JsonObject())).Set("additionalProperties", false);
+            root.Set("definitions", defs);
+            return root;
+        }
+
         private static JsonObject SystemSchemaCore()
         {
             var defs = new JsonObject();
@@ -209,6 +232,7 @@ namespace UltrafastEngine.Schema
                             o.Set("items", new JsonObject().Set("$ref", "#/definitions/" + dn));
                         }
                     }
+                    else if (p.ItemType != null) o.Set("items", new JsonObject().Set("type", p.ItemType));
                     break;
                 case ParamType.Model:
                     var kinds = p.ModelCategory != null ? ModelKinds(p.ModelCategory) : new List<string>();

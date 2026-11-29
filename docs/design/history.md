@@ -684,3 +684,16 @@ Docs only; no engine code changed. Method: a script (scratch, not kept) checked 
 * Review (physics-reviewer) open points: the test compares sign-blind invariants (|S3|, sqrt(S1^2 + S2^2)), so the sign of k (exp(-i omega t))
   is not pinned by it (the sign follows from ThinFilm.ComplexIndex, whose k = alpha lambda / 4 pi inverts alpha = 4 pi k / lambda); no warning
   outside the table (Au ends at 6.2 um); no pinned n, k values or interpolation tests. Left for a later pass.
+
+## Stage XX -- WP P5: study schema and typed Python study / scan  (2026-11-28, `dev/wp-P5`, macOS arm64)
+
+* The keys of a study were only in `docs/reference/studies.md`. They are now `ComponentSpec`s (`study`, `studyParameter`, `studyObjective`,
+  `studySensitivity`, `studyCoherence` in `BuiltInOptions.cs`), so the registry produces `schemas/study.schema.json` (`SchemaGenerator.StudySchema`,
+  `ultrafast schema study`), the options reference and the Python types. `build/wp/regen.sh`, `/regen`, AGENTS.md and docs/agents.md list the new file.
+* New: `ParamSpec.ItemType` / `ComponentSpec.Items` (lists of strings or numbers with typed items); `Validator.CheckStudy`, called by `Commands.Study`:
+  the warnings go to the first notes of the result, and are an error under `ULTRAFAST_STRICT_OPTIONS=1`.
+* Python: `gen_types.py` also writes `Study`, `StudyOptions` (the study keys that are not arguments of `study()`) and `ScanOptions`; `study()` and `scan()`
+  take `**options: Unpack[...]` (type checking only; `typing_extensions` is imported under `TYPE_CHECKING`).
+* Decision (owner away): `trials` and `at` at the top level of a coherence study (read by the engine as a fallback) are not declared, so they are now
+  reported as unknown; the documented form is `"coherence": {"trials", "at"}`. The study schema root rejects unknown keys (the run schema root does not).
+

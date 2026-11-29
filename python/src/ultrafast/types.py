@@ -4984,6 +4984,80 @@ class Stepper(TypedDict, total=False):
     """Free text."""
 
 
+class StudyCoherence(TypedDict, total=False):
+    """Settings of a coherence study (docs/reference/studies.md#modes)."""
+    trials: int
+    """Runs with independent quantum noise (at least 2) Default: 10."""
+    at: str
+    """Where the coherence is taken (an element id, a probe id or end) Default: end."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class StudyObjective(TypedDict, total=False):
+    """Objective of an optimize study (docs/reference/studies.md#modes)."""
+    output: str
+    """The output to optimise (added to outputs)"""
+    goal: Literal["min", "max", "target"]
+    """Minimise, maximise or reach target Default: min."""
+    target: float
+    """Value to reach (goal target)"""
+    maxEvaluations: int
+    """Largest number of runs Default: 200."""
+    tolerance: float
+    """Convergence tolerance on the scaled box Default: 1e-4."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class StudyParameter(TypedDict, total=False):
+    """One varied parameter of a study (docs/reference/studies.md#parameters)."""
+    path: str
+    """What changes: element:ID/key, material:NAME/property, type:NAME/property, pulse/key, run/a/b, system/a/b"""
+    min: float
+    """Lower bound (with max; not needed with values)"""
+    max: float
+    """Upper bound"""
+    values: List[float]
+    """Explicit values (instead of min and max)"""
+    scale: Literal["linear", "log"]
+    """Spacing between min and max Default: linear."""
+    points: int
+    """Points per parameter on a grid Default: 5."""
+    nominal: float
+    """Value of the reference run and of local sensitivities Default: the middle of the range."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class StudySensitivity(TypedDict, total=False):
+    """Settings of a sensitivity study (docs/reference/studies.md#modes)."""
+    method: Literal["local", "sobol"]
+    """Central differences, or Sobol indices Default: local."""
+    stepFraction: float
+    """Relative step of the central differences Default: 0.01."""
+    samples: int
+    """Samples of the Sobol method (default: the study's samples)"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 class Transverse(TypedDict, total=False):
     """Spatial model of an element (docs/reference/spatial-models.md)."""
     model: Literal["none", "radial", "cartesian"]
@@ -5075,4 +5149,99 @@ RunSpec = TypedDict('RunSpec', {
 """The pulse, instruments and numerical settings of a run (docs/reference/run-spec.md). SI units."""
 
 
-__all__ = ['Aberration', 'Air', 'AmplifierElement', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'FaradayRotatorElement', 'FiberDispersion', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_condition', 'Fitting_dependence', 'Fitting_fit', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']
+Study = TypedDict('Study', {
+    'format': Literal["ultrafast-study"],  # "ultrafast-study" (optional).
+    'system': Any,  # The system file (path) or the system object
+    'run': Any,  # The run spec (path) or the run object
+    'mode': Literal["scan", "optimize", "sensitivity", "coherence"],  # What the study does Default: scan.
+    'sampling': Literal["grid", "random", "lhs", "sobol"],  # Scan sampler Default: grid.
+    'samples': int,  # Points for random, lhs, sobol (ignored by grid); sensitivity sobol Default: 64.
+    'seed': int,  # Seed of the samplers Default: 1.
+    'parallel': int,  # Points run at the same time Default: 1.
+    'freezeGrid': bool,  # Use one grid for every point (comparable results) Default: true.
+    'prefixCache': bool,  # Restart each point from the cached unchanged part of the system Default: true.
+    'ensemble': Any,  # Device ensembles (docs/reference/studies.md#speed): true / false, or the largest number of points pe
+    'cache': str,  # Folder of the point cache (a repeated or interrupted study computes only the missing points)
+    'fidelity': str,  # Replaces the run's fidelity (quick, standard or full; docs/reference/fidelity.md)
+    'output': str,  # Folder for the result files (study.json, study.csv, ...)
+    'parameters': List["StudyParameter"],  # What to vary (not needed for mode coherence)
+    'outputs': List[str],  # Outputs to record, e.g. "pulse:end/fwhmS" (not needed for mode coherence)
+    'arrayOutputs': List[str],  # Whole arrays to keep per point, as "instrument/array" (written to study.npz)
+    'objective': Union["StudyObjective", str],  # Optimize mode: what to minimise, maximise or hit
+    'sensitivity': Union["StudySensitivity", str],  # Sensitivity mode settings
+    'coherence': Union["StudyCoherence", str],  # Coherence mode settings
+    '$schema': str,  # Path or URL of this schema (editor support).
+    'comment': Any,  # Free text.
+    'description': Any,  # Free text.
+    'notes': Any,  # Free text.
+}, total=False)
+"""A parameter study: scan, optimisation, sensitivity or coherence (docs/reference/studies.md). SI units."""
+
+
+class StudyOptions(TypedDict, total=False):
+    """Keyword options of ``ultrafast.study()``: the study keys that are not arguments of their own."""
+    sampling: Literal["grid", "random", "lhs", "sobol"]
+    """Scan sampler Default: grid."""
+    samples: int
+    """Points for random, lhs, sobol (ignored by grid); sensitivity sobol Default: 64."""
+    seed: int
+    """Seed of the samplers Default: 1."""
+    parallel: int
+    """Points run at the same time Default: 1."""
+    freezeGrid: bool
+    """Use one grid for every point (comparable results) Default: true."""
+    prefixCache: bool
+    """Restart each point from the cached unchanged part of the system Default: true."""
+    ensemble: Any
+    """Device ensembles (docs/reference/studies.md#speed): true / false, or the largest number of points per launch Default: up to 64 with a GPU back-end."""
+    cache: str
+    """Folder of the point cache (a repeated or interrupted study computes only the missing points)"""
+    fidelity: str
+    """Replaces the run's fidelity (quick, standard or full; docs/reference/fidelity.md)"""
+    arrayOutputs: List[str]
+    """Whole arrays to keep per point, as "instrument/array" (written to study.npz)"""
+    objective: Union["StudyObjective", str]
+    """Optimize mode: what to minimise, maximise or hit"""
+    sensitivity: Union["StudySensitivity", str]
+    """Sensitivity mode settings"""
+    coherence: Union["StudyCoherence", str]
+    """Coherence mode settings"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class ScanOptions(TypedDict, total=False):
+    """Keyword options of ``ultrafast.scan()``: the study keys that are not arguments of their own."""
+    sampling: Literal["grid", "random", "lhs", "sobol"]
+    """Scan sampler Default: grid."""
+    samples: int
+    """Points for random, lhs, sobol (ignored by grid); sensitivity sobol Default: 64."""
+    seed: int
+    """Seed of the samplers Default: 1."""
+    freezeGrid: bool
+    """Use one grid for every point (comparable results) Default: true."""
+    prefixCache: bool
+    """Restart each point from the cached unchanged part of the system Default: true."""
+    ensemble: Any
+    """Device ensembles (docs/reference/studies.md#speed): true / false, or the largest number of points per launch Default: up to 64 with a GPU back-end."""
+    arrayOutputs: List[str]
+    """Whole arrays to keep per point, as "instrument/array" (written to study.npz)"""
+    objective: Union["StudyObjective", str]
+    """Optimize mode: what to minimise, maximise or hit"""
+    sensitivity: Union["StudySensitivity", str]
+    """Sensitivity mode settings"""
+    coherence: Union["StudyCoherence", str]
+    """Coherence mode settings"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+__all__ = ['Aberration', 'Air', 'AmplifierElement', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'FaradayRotatorElement', 'FiberDispersion', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_condition', 'Fitting_dependence', 'Fitting_fit', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']

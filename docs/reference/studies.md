@@ -30,6 +30,8 @@ r = uf.study(system, spec, parameters=[{"path": "element:plate/lengthM", "min": 
 
 ## Keys
 
+The keys are declared once in the option registry, like those of the system file and the run spec: [`schemas/study.schema.json`](schema.md) gives editor completion (`"$schema": "../../schemas/study.schema.json"`), the full list is in [options](options.md#study), and Python types them (`ultrafast.types.Study`, `StudyParameter`, `StudyObjective`). A key that is not declared (`paralel`), a wrong type or an unknown `mode` is reported with a suggestion; with `ULTRAFAST_STRICT_OPTIONS=1` it is an error, otherwise it is the first note of the result.
+
 `format` (`"ultrafast-study"`) is optional and not checked. Defaults:
 
 | key | default | meaning |

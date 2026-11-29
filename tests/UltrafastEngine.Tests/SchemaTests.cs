@@ -29,7 +29,7 @@ namespace UltrafastEngine.Tests
             var root = RepoRoot();
             if (root == null) Assert.Skip("repository not found");
             var problems = new List<string>();
-            int files = 0;
+            int files = 0, studies = 0;
             foreach (var dir in new[] { Path.Combine(root, "docs") })   // examples live in docs/examples
             {
                 if (!Directory.Exists(dir)) continue;
@@ -41,13 +41,54 @@ namespace UltrafastEngine.Tests
                     try
                     {
                         if (fmt == "ultrafast-system") { files++; problems.AddRange(Validator.CheckSystem(SystemDescription.FromJson(o, Path.GetDirectoryName(f))).Select(w => Path.GetFileName(f) + ": " + w)); }
+                        else if (fmt == "ultrafast-study") { files++; studies++; problems.AddRange(Validator.CheckStudy(o, true).Select(w => Path.GetFileName(f) + ": " + w)); }
                         else if (fmt == "ultrafast-run") { files++; problems.AddRange(Validator.CheckRun(RunSpec.FromJson(o, Path.GetDirectoryName(f))).Select(w => Path.GetFileName(f) + ": " + w)); }
                     }
                     catch (Exception ex) { problems.Add(f + ": " + ex.Message); }
                 }
             }
             Assert.Greater(files, 30, "example files found");
+            Assert.Greater(studies, 1, "example study files found");
             Assert.True(problems.Count == 0, problems.Count + " undeclared options:\n  " + string.Join("\n  ", problems.Take(80)));
+        }
+
+        /// <summary>A wrong key anywhere in a study is reported (and is an error under ULTRAFAST_STRICT_OPTIONS=1, see the Commands check below).</summary>
+        [Test(Category = "schema")]
+        public void StudyKeys_AreCheckedAgainstTheStudySpec()
+        {
+            var good = O("system", "a.ufs", "run", "b.json", "mode", "optimize", "parallel", 2,
+                "parameters", A(O("path", "element:p/lengthM", "min", 1e-3, "max", 2e-3, "scale", "log")), "outputs", A("pulse:end/fwhmS"),
+                "objective", O("output", "pulse:end/fwhmS", "goal", "min"));
+            Assert.Equal(0, Validator.CheckStudy(good).Count, string.Join("; ", Validator.CheckStudy(good)));
+            var bad = O("system", "a.ufs", "run", "b.json", "paralel", 2, "mode", "scann",
+                "parameters", A(O("path", "element:p/lengthM", "mn", 1e-3, "max", 2e-3)), "outputs", A("pulse:end/fwhmS"),
+                "objective", O("output", "x", "gaol", "max"), "coherence", O("trial", 3));
+            var w = Validator.CheckStudy(bad);
+            Assert.True(w.Any(x => x.Contains("\"paralel\"") && x.Contains("did you mean \"parallel\"")), string.Join("; ", w));
+            Assert.True(w.Any(x => x.Contains("\"mode\"")), "mode value: " + string.Join("; ", w));
+            Assert.True(w.Any(x => x.Contains("parameters[0]") && x.Contains("\"mn\"")), "parameter key: " + string.Join("; ", w));
+            Assert.True(w.Any(x => x.Contains("objective") && x.Contains("\"gaol\"")), "objective key: " + string.Join("; ", w));
+            Assert.True(w.Any(x => x.Contains("coherence") && x.Contains("\"trial\"")), "coherence key: " + string.Join("; ", w));
+            // an API request carries "command" (and "study"): not unknown keys
+            Assert.Equal(0, Validator.CheckStudy(O("command", "study", "system", "a", "run", "b", "outputs", A("x"), "parameters", A()), true).Count, "request keys");
+        }
+
+        [Test(Category = "schema")]
+        public void StudyCommand_WrongKey_IsAnErrorUnderStrictOptions()
+        {
+            var sys = O("format", "ultrafast-system", "elements", A(O("id", "p", "type", "bulk", "material", "FusedSilica", "lengthM", 1e-3)));
+            var run = O("format", "ultrafast-run", "pulse", O("centerWavelengthM", 800e-9, "durationFwhmS", 30e-15, "energyJ", 1e-9));
+            var req = O("command", "study", "system", sys, "run", run, "mode", "scan", "paralel", 1, "outputs", A("pulse:end/fwhmS"),
+                "parameters", A(O("path", "element:p/lengthM", "min", 1e-3, "max", 2e-3, "points", 2)));
+            string old = Environment.GetEnvironmentVariable("ULTRAFAST_STRICT_OPTIONS");
+            try
+            {
+                Environment.SetEnvironmentVariable("ULTRAFAST_STRICT_OPTIONS", "1");
+                string msg = null;
+                try { Commands.Execute(req, null); } catch (JsonException e) { msg = e.Message; }
+                Assert.True(msg != null && msg.Contains("\"paralel\""), "strict study error: " + msg);
+            }
+            finally { Environment.SetEnvironmentVariable("ULTRAFAST_STRICT_OPTIONS", old); }
         }
 
         [Test(Category = "schema")]
@@ -96,6 +137,7 @@ namespace UltrafastEngine.Tests
             string Norm(string t) => t.Replace("\r\n", "\n").Trim();
             Assert.Equal(Norm(SchemaGenerator.SystemSchema(Shipped).ToJson(true)), Norm(File.ReadAllText(Path.Combine(root, "schemas", "ufs.schema.json"))), "schemas/ufs.schema.json is current (ultrafast schema system -o schemas/ufs.schema.json)");
             Assert.Equal(Norm(SchemaGenerator.RunSchema(Shipped).ToJson(true)), Norm(File.ReadAllText(Path.Combine(root, "schemas", "run.schema.json"))), "schemas/run.schema.json is current (ultrafast schema run -o schemas/run.schema.json)");
+            Assert.Equal(Norm(SchemaGenerator.StudySchema(Shipped).ToJson(true)), Norm(File.ReadAllText(Path.Combine(root, "schemas", "study.schema.json"))), "schemas/study.schema.json is current (ultrafast schema study -o schemas/study.schema.json)");
             Assert.Equal(Norm(ReferenceGenerator.Markdown(Shipped)), Norm(File.ReadAllText(Path.Combine(root, "docs", "reference", "options.md"))), "docs/reference/options.md is current (ultrafast reference -o docs/reference/options.md)");
             Assert.Equal(Norm(UltrafastEngine.Materials.CatalogueReference.Markdown()), Norm(File.ReadAllText(Path.Combine(root, "docs", "reference", "materials-catalogue.md"))), "docs/reference/materials-catalogue.md is current (ultrafast reference materials -o docs/reference/materials-catalogue.md)");
         }

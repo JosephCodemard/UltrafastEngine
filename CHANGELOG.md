@@ -5,6 +5,9 @@
 The first version published on PyPI is the **alpha** `1.0.0a1` (`pip install --pre "ultrafast-engine[hosted]"`; the import name is `ultrafast`); later alphas fix what use in the lab shows, and `1.0.0` follows when they have settled. The files carry `1.0.0`; the alpha is the tag `v1.0.0a1` (decision E17). The version numbers 2.0.0-alpha.1 to 2.2.0 below were
 internal development stages and were never released; they are kept as the development history. Plugins and the engine carry the same version.
 
+**Studies (2026-11-28, WP P5)**
+- **`schemas/study.schema.json`**, generated from the option registry like the other two (`ultrafast schema study`), and the keys of a study checked: a wrong key, type or `mode` is a note in the result, and an error under `ULTRAFAST_STRICT_OPTIONS=1`. Python `study()` and `scan()` take typed keyword options (`ultrafast.types.Study`, `StudyOptions`, `StudyParameter`, ...). Tests `SchemaTests.Study*`, `test_schema.py`.
+
 **Materials (2026-11-28, WP P4)**
 - **Built-in metals `Ag`, `Au`, `Al`**: complex index n + ik tables (Rakić et al., Appl. Opt. 37, 5271 (1998), Brendel-Bormann fit, fetched from refractiveindex.info, status `verified`), new catalogue model `tabulatedNk`. A mirror with `"after": "Ag"` now has complex Fresnel reflection (reflectance and s-p phase); tested against the textbook equations for the Stokes vector of circular light at 45° (`MetalMirrorTests`).
 

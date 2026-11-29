@@ -68,9 +68,9 @@ A run, scan or fit is estimated to need more than 80 % of the free memory (docs/
 
 Memory one run of ``system`` with ``run_spec`` is estimated to hold, without running it (docs/reference/memory.md).
 
-### `study(system: Any, run_spec: Any, parameters: Sequence[Mapping[str, Any]] = (), outputs: Sequence[str] = (), mode: str = 'scan', output: Optional[PathLike] = None, **options) -> dict`
+### `study(system: Any, run_spec: Any, parameters: 'Sequence[T.StudyParameter]' = (), outputs: Sequence[str] = (), mode: Literal['scan', 'optimize', 'sensitivity', 'coherence'] = 'scan', output: Optional[PathLike] = None, **options) -> dict`
 
-Parameter study (docs/reference/studies.md): ``mode`` "scan" (``sampling`` grid | random | lhs | sobol, ``samples``), "optimize" (``objective={"output": ..., "goal": "min" | "max" | "target", "target": ...}``) or "sensitivity" (``sensitivity={"method": "local" | "sobol"}``) or "coherence" (``coherence={"trials": 10, "at": "end"}``: repeated runs with independent quantum noise, result in ``analysis["coherence"]``). Parameters are ``{"path": "element:ID/key", "min", "max"}``; outputs are names like ``"pulse:end/fwhmS"``, ``"record:plate/BIntegralRad"``, ``"instrument:ac/fwhmS"``. Returns the study result (rows, analysis); ``output`` also writes study.json / study.csv.
+Parameter study (docs/reference/studies.md): ``mode`` "scan" (``sampling`` grid | random | lhs | sobol, ``samples``), "optimize" (``objective={"output": ..., "goal": "min" | "max" | "target", "target": ...}``) or "sensitivity" (``sensitivity={"method": "local" | "sobol"}``) or "coherence" (``coherence={"trials": 10, "at": "end"}``: repeated runs with independent quantum noise, result in ``analysis["coherence"]``). Parameters are ``{"path": "element:ID/key", "min", "max"}``; outputs are names like ``"pulse:end/fwhmS"``, ``"record:plate/BIntegralRad"``, ``"instrument:ac/fwhmS"``. Returns the study result (rows, analysis); ``output`` also writes study.json / study.csv. The keyword options are the other keys of a study (``T.StudyOptions``, from schemas/study.schema.json); a key the engine does not know is an error under ``ULTRAFAST_STRICT_OPTIONS=1`` and a note in the result otherwise.
 
 ### class `Scan`
 
@@ -84,7 +84,7 @@ A parameter scan on a grid of axes (made by :func:`scan`). Nothing is computed u
 * `notes() -> List[str]`
 * `errors() -> List[dict]`
 
-### `scan(system: Any, run_spec: Any, axes: Mapping[str, Sequence[float]], outputs: Sequence[str], fidelity: Optional[str] = None, cache: Optional[PathLike] = None, parallel: int = 1, memory: str = 'warn', **options) -> Scan`
+### `scan(system: Any, run_spec: Any, axes: Mapping[str, Sequence[float]], outputs: Sequence[str], fidelity: Optional[Literal['quick', 'standard', 'full']] = None, cache: Optional[PathLike] = None, parallel: int = 1, memory: str = 'warn', **options) -> Scan`
 
 Lazy grid scan over named axes (docs/reference/studies.md). ``axes`` maps a study path (``"element:plate/lengthM"``, ``"pulse/chirp/gddFs2"``, ...) to its values; every combination is run. ``outputs`` are study output names (``"pulse:end/fwhmS"``). Returns a :class:`Scan`; reading ``scan["pulse:end/fwhmS"]`` runs it and gives an array with one dimension per axis.
 
