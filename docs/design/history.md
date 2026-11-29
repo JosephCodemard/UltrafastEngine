@@ -1006,11 +1006,20 @@ OpticStudio step. The Zemax README keeps the three-step flow, runs the fake argo
 8 mirrors, 1 dispersion; T = 99.20 % = 0.999^8; B = 2.23 rad against the export's estimate 2.08 rad; FWHM 147.6 fs) and states that the real export
 needs OpticStudio and never touches the ZOS-API DLLs. `example_lint.py`, `style_lint.py` and `mkdocs build --strict` are green.
 
-## Stage 72 -- WP D2-Fibres: Fibres examples to the template with a CLI and a Python tab  (2026-11-29, `dev/wp-D2-Fibres`, macOS arm64)
+## Stage 72 -- WP D2-AdaptiveOptics: AdaptiveOptics examples to the template  (2026-11-29, `dev/wp-D2-AdaptiveOptics`, macOS arm64)
+
+The eight examples (`aberrated-high-power`, `component-gallery`, `dm-correction`, `scatterer-focusing`, `sensorless-correction`, `slm-beam-shaping`,
+`temporal-shaping`, `tiled-array`) are in the template with `example.json` (`wave` 2, `python` true). All are Python-only: the CLI tab runs the script
+and its optional figure script, the Python tab is the script without the docstring (it loads the `ao` plugin with `uf.plugins.load_python_plugins()`).
+`aberrated-high-power` (about 55 s at full fidelity) is marked `<!-- snippet slow -->`. `component-gallery` was rewritten from its old Setup / Results
+layout. No number changed: all 98 quoted values reproduce, and the stochastic ones (SPGD, the random diffuser, the random pistons) are seeded and
+already quoted to two or three digits. `example_check.py AdaptiveOptics`, the snippet tests, `example_lint.py`, `style_lint.py` and
+`mkdocs build --strict` are green. This was the last D2 group.
+## Stage 73 -- WP D2-Fibres: Fibres examples to the template with a CLI and a Python tab  (2026-11-29, `dev/wp-D2-Fibres`, macOS arm64)
 
 The three Fibres examples are script examples: the CLI tab runs the script, the Python tab is its plot-free core with `fidelity="full"` pinned (an explicit grid is shrunk by quick fidelity). The evolution figures need 30 to 90 runs, so the snippets keep only what the quoted lines need (`raman-soliton-shift` keeps its 24 lengths because its rate to three decimals depends on the sampling). The N = 3 soliton's return of the peak (1.003 x / 1.000 x in the old README, 1.001 x now) is quoted with two digits in the script and in the page. `build/example_check.py Fibres` (0 not reproduced), the snippet tests, `example_lint.py`, `style_lint.py`, `gallery.py` and `mkdocs build --strict` are green.
 
-## Stage 73 -- WP D2-Computing: Computing examples to the template with a CLI and a Python tab  (2026-11-29, `dev/wp-D2-Computing`, macOS arm64)
+## Stage 74 -- WP D2-Computing: Computing examples to the template with a CLI and a Python tab  (2026-11-29, `dev/wp-D2-Computing`, macOS arm64)
 
 Converted `4f-correlator`, `optical-convolution`, `matrix-vector` and `parallelism-and-time`: README to the template, `example.json` (`"wave": 2, "python": true`),
 CLI tab (runs the script, checks included) and Python tab (the builder core: system written out with `b.gap`, `b.lens`, `b.mask`, no plotting; scene and

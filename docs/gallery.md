@@ -194,7 +194,7 @@ A deformable mirror removes the hot spots of an aberrated 2 GW beam and cuts the
 
 ### [The ao elements side by side](examples/AdaptiveOptics/component-gallery/README.md)
 
-Each element of the `ao` plugin does one simple thing here, and the result is compared with the number a textbook gives.
+Each element of the `ao` plugin does one simple thing here (a poked actuator, a blazed grating, a programmed double pulse, a programmed chirp) and the result is compared with the number a textbook gives.
 
 ![The ao elements side by side: figure](examples/AdaptiveOptics/component-gallery/hero.png)
 
@@ -258,7 +258,7 @@ A digital twin fitted to spectra at five pulse energies recovers the hidden filt
 
 ### [Which model of an unknown law should a twin use?](examples/DigitalTwin/dependence-models/README.md)
 
-A twin that learns how a lab changes with pulse energy needs a model of that law.
+Five models of a saturating energy law are fitted to the same five training energies and judged only on two energies they were not fitted to: only the Chebyshev series passes both (chi² per point 1 and 1.1), and the validation report flags every other model.
 
 ![Which model of an unknown law should a twin use?: figure](examples/DigitalTwin/dependence-models/hero.png)
 
@@ -270,11 +270,11 @@ A fitted twin answers what-if questions with credible bands, ranks the next meas
 
 ![Explore the twin without beam time: animation](examples/DigitalTwin/explore-the-twin/animation.gif)
 
-### [26 -- Transforms: fit what the design does not know, then reuse it](examples/DigitalTwin/transforms/README.md)
+### [Transforms: fit what the design does not know, then reuse it](examples/DigitalTwin/transforms/README.md)
 
-A CPA line on paper: a stretcher (+100 000 fs², −300 000 fs³) and a compressor that undoes it exactly.
+A transform element (residual dispersion, gain narrowing, post-pulse, ASE pedestal) is fitted to a spectrum, a d-scan, a cross-correlator trace and a power reading (chi² 94 000 to 4175; GDD 818 ± 35 fs² against a true 800 fs²), then the fitted line is run on a new seed and the measured output field is propagated back to the seed (105 fs and 0.998 mJ against 100 fs and 1 mJ).
 
-![26 -- Transforms: fit what the design does not know, then reuse it: figure](examples/DigitalTwin/transforms/hero.png)
+![Transforms: fit what the design does not know, then reuse it: figure](examples/DigitalTwin/transforms/hero.png)
 
 ## Fibres
 
@@ -306,12 +306,12 @@ Self-phase modulation in a normal-dispersion fibre and a compressor found from t
 
 ### [C++ example](examples/Interop/cpp/README.md)
 
-`devices.cpp` lists the compute devices (CPU, CUDA, OpenCL), self-tests them (`--selftest`) and runs a system on the fastest suitable one (`uf_devices_json`, `uf_set_default_backend("auto")`; docs/plugins/gpu.md).
+Drive the engine from C or C++ through the C API (ultrafast.h): load a system and a run spec, register a C++ time-response callback and a progress callback, run, read the summary JSON and an array, and list or self-test the compute devices (CPU, CUDA, OpenCL).
 
 ![C++ example: figure](examples/Interop/cpp/hero.png)
 
-### [07 -- The OpticStudio workflow](examples/Interop/zemax-workflow/README.md)
+### [The OpticStudio workflow](examples/Interop/zemax-workflow/README.md)
 
-OpticStudio (Windows)                         anywhere (Windows / macOS / Linux / Python) ---------------------                         ------------------------------------------- your .zos  --UltrafastEngine.Zemax export-->  system.ufs  --ultrafast run / Python-->  results (ray tracing + merit operands)        ^ |  --save-sample              |  ultrafast zemax-build (re-export without Zemax) v                             | raw sample (.ufsample.json) --------+
+Export an OpticStudio system to a system file, run it anywhere and re-export it without Zemax.
 
-![07 -- The OpticStudio workflow: figure](examples/Interop/zemax-workflow/hero.png)
+![The OpticStudio workflow: figure](examples/Interop/zemax-workflow/hero.png)
