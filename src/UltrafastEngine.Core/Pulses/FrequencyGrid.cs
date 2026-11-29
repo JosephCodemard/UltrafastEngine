@@ -40,7 +40,8 @@ namespace UltrafastEngine.Pulses
         private double _parentStep;
         /// <summary>Gives this grid (derived from <paramref name="parent"/> for the same light: a re-planned grid, a tail grid, a cavity
         /// window) the parent's requested carrier, so the frame does not change along one grid lineage. A grid whose centre is further
-        /// than a step from that carrier (a new carrier) keeps its own. Returns this grid.</summary>
+        /// than a step from that carrier (a new carrier) keeps its own. Returns this grid. It changes the grid in place: call it on a
+        /// freshly created grid, before any <see cref="Physics.OmegaAxis"/> is built from it (an axis copies the frame once).</summary>
         public FrequencyGrid WithFrameOf(FrequencyGrid parent)
         {
             if (parent == null || double.IsNaN(parent.RequestedOmega)) return this;
