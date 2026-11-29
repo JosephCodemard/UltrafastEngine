@@ -64,7 +64,7 @@ A 60 fs, 0.1 µJ pulse at 800 nm crosses 0.2 mm of fused silica whose index is m
 
 ### [Air at a focus: rotational Raman, ionisation and pulse retrieval](examples/Nonlinear/filament/README.md)
 
-A 0.4 mJ, 40 fs pulse at 800 nm focused (w0 = 100 µm) in the middle of 1 m of air gains B = 6.65 rad, loses 8.8 % of its energy to photo-ionisation and shifts its spectral centroid from 800 nm to 815 nm; a simulated SHG-FROG of the output retrieves a 50.3 fs pulse (51.3 fs simulated).
+A 0.4 mJ, 40 fs pulse at 800 nm focused (w0 = 100 µm) in the middle of 1 m of air gains B = 6.65 rad, loses 8.1 % of its energy to photo-ionisation and shifts its spectral centroid from 800 nm to 815 nm; a simulated SHG-FROG of the output retrieves a 50.3 fs pulse (51.3 fs simulated).
 
 ![Air at a focus: rotational Raman, ionisation and pulse retrieval: figure](examples/Nonlinear/filament/hero.png)
 

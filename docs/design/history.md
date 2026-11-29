@@ -985,3 +985,7 @@ run of `medium.ufs` and a Python tab that edits the loaded system (`System.load(
 `fidelity="full"`. The two examples whose last digit depends on sampling now print three digits (`dazzler.py`: 523 fs; `custom_response.py`: T 0.994,
 centroid 802 nm, rms width 48.0 nm). `build/example_check.py GettingStarted`, the snippet tests, `example_lint.py`, `style_lint.py` and
 `mkdocs build --strict` are green; `docs/gallery.md` regenerated.
+
+## Stage XX -- WP D2-Fibres: Fibres examples to the template with a CLI and a Python tab  (2026-11-29, `dev/wp-D2-Fibres`, macOS arm64)
+
+The three Fibres examples are script examples: the CLI tab runs the script, the Python tab is its plot-free core with `fidelity="full"` pinned (an explicit grid is shrunk by quick fidelity). The evolution figures need 30 to 90 runs, so the snippets keep only what the quoted lines need (`raman-soliton-shift` keeps its 24 lengths because its rate to three decimals depends on the sampling). The N = 3 soliton's return of the peak (1.003 x / 1.000 x in the old README, 1.001 x now) is quoted with two digits in the script and in the page. `build/example_check.py Fibres` (0 not reproduced), the snippet tests, `example_lint.py`, `style_lint.py`, `gallery.py` and `mkdocs build --strict` are green.

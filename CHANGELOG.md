@@ -9,6 +9,9 @@ internal development stages and were never released; they are kept as the develo
 - **Drift energy**: the envelope and spatial models give an electron born from a PPT or ADK rate the drift energy f U_p, the mean of Corkum's 2 U_p sin²φ0 over the quasi-static rate (argon at 10¹⁴ W/cm²: f = 0.11), instead of U_p (a uniform birth phase); the rest goes back to the field, on the CPU and the GPU. Runs with PPT or ADK ionisation lose less energy to the plasma; MPI and Keldysh are unchanged (`BirthPhaseTests`, [ionisation](docs/reference/ionization.md#plasma)).
 - **Carrier-resolved mode**: a tunnelling electron costs Ip, not 2 Ip (the ionisation power made at the crests is divided by the instantaneous intensity); its drift energy needs `physics.fieldHarmonic` of 12 or more.
 
+**Docs (2026-11-29, WP D2-Fibres)**
+- The three Fibres examples (`spm-compression`, `raman-soliton-shift`, `soliton-breathing`) follow the example template with `example.json`, a CLI tab (the script) and a Python tab (its plot-free core); `solitons.py` prints the return of the N = 3 peak with two digits (1.00 x), as the third digit depends on the solver.
+
 **Docs (2026-11-29, WP D2-GettingStarted)**
 - The remaining GettingStarted examples (`calculators`, `custom-index-python`, `custom-nonlinear-medium`, `user-element`) follow the example template with `example.json`, a CLI tab and a Python tab; two scripts print three digits where the last depends on sampling.
 
