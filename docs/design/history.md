@@ -890,3 +890,8 @@ before-sample density) and `uf_chi2_plasma_add` (Drude index and loss on every f
 * Physics review: two bugs fixed (the single-pass gain element booked its delay at the centre; a crystal's output grid lost the frame) and
   the amplifier's between-pass GDD / TOD taken about the pulse carrier, the fitting backward clock moved. Kept and recorded: the carrier
   constants still at the centre (`ResponseOmega0`, Kerr-lens n0, crystal internal frame) and merge grids of other colours (`limitations.md`).
+
+## Stage XX -- WP fix-5: example READMEs follow the P9 frame  (2026-11-29, `dev/wp-fix-5`, macOS arm64)
+
+* `build/example_check.py` after P9 found seven pages whose quoted numbers no longer reproduced: AdaptiveOptics/temporal-shaping (TOD found -4018 -> -4170 fs^3, last sweeps 0.95 0.99 1.00), DigitalTwin/transforms (chi^2 4164 -> 4175; TOD and FOD fit values, FOD sits inside an error bar of 8.9e5 so it is noise), Fibres/soliton-breathing (residual 0.03 -> 0.04 %), GettingStarted/user-element (shaped FWHM 25.1 fs), Nonlinear/filament (retrieval error 9.75e-6), Nonlinear/supercontinuum (FWHM 33.55 -> 33.6 fs, B = 118 rad is chaotic: three digits only), tutorial 04 (small chi^2 shifts; its generated data files were regenerated).
+* All shifts are small (at most a few percent, the fit values within their error bars) and the same size as the carrier-versus-lattice-centre offset P9 removed; none looks like a physics change. The `--against` run on the pre-P9 engine could not be done here (the temporary worktree build failed), so this attribution is by size and by the P9 paragraph, not by a before/after diff.

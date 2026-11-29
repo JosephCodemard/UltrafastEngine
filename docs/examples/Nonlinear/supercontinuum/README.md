@@ -36,7 +36,7 @@ result ([GPU](../../../plugins/gpu.md)). Installing FFTW (Windows / Linux) speed
     ```
 
     ```
-    energy 5.165E-10 J (T = 91.05 %), FWHM 33.55 fs (TL 2.347 fs), peak ... W, B = 118 rad
+    energy 5.165E-10 J (T = 91.05 %), FWHM 33.6 fs (TL 2.347 fs), peak ... W, B = 118 rad
     ```
 
 === "Python"
@@ -87,7 +87,7 @@ result ([GPU](../../../plugins/gpu.md)). Installing FFTW (Windows / Linux) speed
     ```
 
     ```
-    energy 5.165E-10 J (T = 91.05 %), FWHM 33.55 fs (TL 2.347 fs), peak ... W, B = 118 rad
+    energy 5.165E-10 J (T = 91.05 %), FWHM 33.6 fs (TL 2.347 fs), peak ... W, B = 118 rad
       soliton number N = 8.65, L_D = 6.8 cm, L_NL = 0.9 mm, fission 7.9 mm, dispersive wave 652 nm
       spectrum above -40 dB: 492 to 1307 nm; Raman soliton arrives 3.34 ps after the pump pulse
       50 fs pump: mean coherence 0.98
