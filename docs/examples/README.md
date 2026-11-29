@@ -98,8 +98,8 @@ Coatings, polarisation, waveplates, beam tracking through curved optics.
 
 | example | old no. | interface | what it shows | run |
 |---|---|---|---|---|
-| [polarization-coatings](Components/polarization-coatings/README.md) | 05 | CLI | quarter-wave mirror at 45 deg, Brewster window, waveplate, polariser, polarimeters | `ultrafast run beamline.ufs run.json` |
-| [components](Components/components/README.md) | 23 | CLI | Gaussian beam tracking through curved mirrors and a lens; thick waveplate, TFP, Faraday rotator, ND filter, wavefront error, GDD ripple | `ultrafast run components.ufs run.json` |
+| [polarization-coatings](Components/polarization-coatings/README.md) | 05 | CLI + Python | quarter-wave mirror at 45 deg, Brewster window, waveplate, polariser, polarimeters | `ultrafast run beamline.ufs run.json` |
+| [components](Components/components/README.md) | 23 | CLI + Python | Gaussian beam tracking through curved mirrors and a lens; thick waveplate, TFP, Faraday rotator, ND filter, wavefront error, GDD ripple | `ultrafast run components.ufs run.json` |
 
 ## DigitalTwin
 

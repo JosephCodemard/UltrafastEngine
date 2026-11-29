@@ -138,17 +138,17 @@ A few-cycle line is compared with four recordings (rms errors 0.9 to 4.7 % with 
 
 ## Components
 
-### [23 -- Optical components and beam tracking](examples/Components/components/README.md)
+### [Optical components and beam tracking](examples/Components/components/README.md)
 
-One beam line with the optical-component models (Optical components).
+One beam line with the optical-component models: two off-axis mirrors make a 1.0 mm beam astigmatic (1.156 / 1.134 mm), a lens focuses it to 0.14 mm in a fused-silica plate, and the polarisation optics, Faraday rotator, wavefront error and chirped mirrors each read as worked out by hand (B = 0.46 rad, 20 % of the energy transmitted).
 
-![23 -- Optical components and beam tracking: figure](examples/Components/components/hero.png)
+![Optical components and beam tracking: figure](examples/Components/components/hero.png)
 
-### [05 -- Polarisation, coatings and Fresnel losses](examples/Components/polarization-coatings/README.md)
+### [Polarisation, coatings and Fresnel losses](examples/Components/polarization-coatings/README.md)
 
-Jones calculus with s/p decomposition at every surface.
+A 30 degree linear pulse meets a 45 degree dielectric mirror, a Brewster window, a half-wave plate and a thin-film polariser; the s/p decomposition at every surface turns it slightly elliptical, rotates it towards x (azimuth 26.8 degrees) and leaves 91.7 % of the energy.
 
-![05 -- Polarisation, coatings and Fresnel losses: figure](examples/Components/polarization-coatings/hero.png)
+![Polarisation, coatings and Fresnel losses: figure](examples/Components/polarization-coatings/hero.png)
 
 ## Computing
 
