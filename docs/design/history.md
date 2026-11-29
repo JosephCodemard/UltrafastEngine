@@ -762,3 +762,7 @@ takes them for single runs, so G2 is the proof and the words.
   the fastest; `compute.device` chooses. Ranking by compute units would guess wrong between an iGPU and a throttled-FP64 consumer card.
 * For the owner (RTX 3060 Ti): nothing new for G2 (it has FP64, so it never takes the FP32-only path); the G1 list stands.
 
+
+## Stage 54 -- WP P12: multiFrog two-trace case documented, wide-start option  (2026-11-29, `dev/wp-P12`, macOS arm64)
+
+`repro_2.py` (reference SHG + XFROG, no test SHG) ends in a wrong-direction local minimum for every default seed. Experiments: more iterations change nothing (stagnation); widening the random start phase helps (0.1 rad: 0 of 12; 3 rad: 2 of 12; 30 rad: 11 of 24 right). The wrong direction is not an exact twin (reversing both pulses does not reverse the XFROG delay), so it is a trap of the projection steps. Decision: keep the default start (the three-trace results and tests depend on it), add `initialPhaseSpreadRad` to `MultiTraceRetrieval`, document the limitation and the multistart remedy in `docs/reference/retrieval.md` and the Kida README, pin it in `DoubleFrog_TwoTraces_NeedsWideStartsAndSeveralSeeds`. Step order was not changed.

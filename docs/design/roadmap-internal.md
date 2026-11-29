@@ -156,7 +156,7 @@ here; Apple's `OpenCL.framework` (Apple GPU, FP32 only) checks the single-precis
 | P9 ⚛ | Opus | M | — | carrier frame: the window frame follows the pulse carrier | Schulte result independent of `snapCarrier` to 1e-3; 10 fs soliton exact on the default grid | open |
 | P10 ⚛ | Opus | M | — | frequency-dependent effective area and a user-set shock time (Lægsgaard form; `future-plugins.md` C1) | constant table equals today to 1e-12; published dispersive-wave case | open |
 | P11 ⚛ | Opus | L | P9 | carrier-resolved path for pulses near one optical cycle (SPM reaching zero frequency) | the three KNOWN checks of `media.py` pass | open |
-| P12 | Sonnet | M | — | `multiFrog` two-trace case ending in the time-reversed twin (`docs/papers/kida-2014-double-frog/repro_2.py`) | fixed (initial guess / step order) or documented as a limitation with the cause | open |
+| P12 | Sonnet | M | — | `multiFrog` two-trace case ending in the time-reversed twin (`docs/papers/kida-2014-double-frog/repro_2.py`) | fixed (initial guess / step order) or documented as a limitation with the cause | done 2026-11-29 (documented; option `initialPhaseSpreadRad`) |
 | P13 ⚛ | Opus | M | — | birth phase of tunnelling electrons in the drift energy | against Corkum, PRL 71, 1994 (1993) | open |
 
 #### W. Waveguides and gain

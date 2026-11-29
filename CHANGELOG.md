@@ -7,6 +7,8 @@ internal development stages and were never released; they are kept as the develo
 
 **GPU (2026-11-29, WP G2)**
 - **FP32-only OpenCL devices (Apple silicon, integrated GPUs) are named in the install and GPU docs, and `auto` never downgrades silently**: it picks such a device only with `compute.precision: "single"` and the element note says so; a double run skips it and says why. Tested with a fake FP32-only device (no hardware).
+**Retrieval (2026-11-29, WP P12)**
+- **`multiFrog` two-trace limitation documented with its cause** (reference SHG + XFROG only: the near-flat start is trapped in a wrong-direction local minimum); new option `initialPhaseSpreadRad` (default 0.1) widens the random start phase, 30 rad reaches the truth for about 11 of 24 seeds. Test `DoubleFrog_TwoTraces_NeedsWideStartsAndSeveralSeeds`.
 **Retrieval (2026-11-28, WP P6)**
 - **`ultrafast retrieve multiFrog spec.json`** (alias `doubleFrog`): several traces that share pulses from the command line; **`--reference gate.csv`** gives an XFROG trace its measured gate (wavelength, intensity, phase); `uf.retrieve(..., reference=...)` in Python. The command's logic moved to `Api/RetrieveCli.cs` (the tests run it); new `CliRetrieveTests` (one per mode).
 **Studies (2026-11-28, WP P5)**
