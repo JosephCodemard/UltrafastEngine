@@ -19,18 +19,94 @@ climb to 0.94-0.95, and the example counts the engine runs (camera exposures) ea
 its diffraction-limited value; the unknown is a vector of six mode coefficients, converted to mirror commands by
 `DmBench.zernike_commands`. `ultrafast.algorithms.sensorless` provides `modal_search` and `spgd`.
 
-```bash
-python sensorless.py
-python make_figures.py          # optional: hero.png, animation.gif (about 20 s)
-```
+**Run it** in the example folder. The CLI tab runs the example's script (which also checks its results); the Python tab is its core, with the same output.
 
-```
-hidden aberration {4: -0.25, 5: 0.2, 6: -0.15, 7: 0.2, 8: -0.1, 9: 0.1} waves rms; the camera peak fluence is the only measurement
-Strehl ratio before: 0.39
-modal Strehl 0.94 after 36 engine runs; coefficient error rms 0.011 waves (truth [0.25, -0.2, 0.15, -0.2, 0.1, -0.1])
-spgd  Strehl 0.95 after 240 engine runs; coefficient error rms 0.006 waves (truth [0.25, -0.2, 0.15, -0.2, 0.1, -0.1])
-checks passed
-```
+=== "CLI"
+
+    ```bash
+    python sensorless.py            # about 35 s
+    python make_figures.py          # optional: figures
+    ```
+
+    ```
+    hidden aberration {4: -0.25, 5: 0.2, 6: -0.15, 7: 0.2, 8: -0.1, 9: 0.1} waves rms; the camera peak fluence is the only measurement
+    Strehl ratio before: 0.39
+    modal Strehl 0.94 after 36 engine runs; coefficient error rms 0.011 waves (truth [0.25, -0.2, 0.15, -0.2, 0.1, -0.1])
+    spgd  Strehl 0.95 after 240 engine runs; coefficient error rms 0.006 waves (truth [0.25, -0.2, 0.15, -0.2, 0.1, -0.1])
+    checks passed
+    ```
+
+=== "Python"
+
+    <!-- snippet -->
+    ```python
+    import time
+
+    import numpy as np
+
+    import ultrafast as uf
+    from ultrafast.algorithms import sensorless
+
+    uf.plugins.load_python_plugins()
+    from ultrafast_ao import DmBench                                      # noqa: E402
+
+    ABERRATION = {4: -0.25, 5: 0.20, 6: -0.15, 7: 0.20, 8: -0.10, 9: 0.10}   # waves rms at 1030 nm; the correction must be minus this
+    MODES = sorted(ABERRATION)
+
+
+    def setup():
+        bench = DmBench(aberration=ABERRATION)
+        ref = bench.reference_peak()
+        counter = {"runs": 0}
+
+        def metric(a):
+            counter["runs"] += 1
+            return bench.peak_fluence(bench.zernike_commands(dict(zip(MODES, a)))) / ref
+        return bench, metric, counter
+
+
+    def run(spgd_iterations=80):
+        bench, metric, counter = setup()
+        a0 = np.zeros(len(MODES))
+        out = {"bench": bench, "strehl_start": metric(a0), "truth": np.array([-ABERRATION[j] for j in MODES])}
+        counter["runs"] = 0
+        t0 = time.time()
+        modal = sensorless.modal_search(metric, a0, bias=0.15, sweeps=2)
+        out["modal"] = {"result": modal, "runs": counter["runs"], "seconds": time.time() - t0}
+        counter["runs"] = 0
+        t0 = time.time()
+        sp = sensorless.spgd(metric, a0, iterations=spgd_iterations, amplitude=0.05, seed=3, keep_iterates=True)
+        out["spgd"] = {"result": sp, "runs": counter["runs"], "seconds": time.time() - t0}
+        out["metric"] = metric
+        return out
+
+
+    def main():
+        r = run()
+        print("hidden aberration %s waves rms; the camera peak fluence is the only measurement" % ABERRATION)
+        print("Strehl ratio before: %.2f" % r["strehl_start"])
+        for k in ("modal", "spgd"):
+            d = r[k]
+            x = d["result"].x
+            print("%-5s Strehl %.2f after %d engine runs; coefficient error rms %.3f waves (truth %s)"
+                  % (k, d["result"].history[-1], d["runs"], np.sqrt(np.mean((x - r["truth"]) ** 2)), np.round(r["truth"], 2).tolist()))
+        assert r["strehl_start"] < 0.5
+        assert r["modal"]["result"].history[-1] > 0.85, "modal search should restore most of the focus"
+        assert r["spgd"]["result"].history[-1] > 0.85, "SPGD should climb to a good focus"
+        assert np.sqrt(np.mean((r["modal"]["result"].x - r["truth"]) ** 2)) < 0.08
+        print("checks passed")
+
+
+    main()
+    ```
+
+    ```
+    hidden aberration {4: -0.25, 5: 0.2, 6: -0.15, 7: 0.2, 8: -0.1, 9: 0.1} waves rms; the camera peak fluence is the only measurement
+    Strehl ratio before: 0.39
+    modal Strehl 0.94 after 36 engine runs; coefficient error rms 0.011 waves (truth [0.25, -0.2, 0.15, -0.2, 0.1, -0.1])
+    spgd  Strehl 0.95 after 240 engine runs; coefficient error rms 0.006 waves (truth [0.25, -0.2, 0.15, -0.2, 0.1, -0.1])
+    checks passed
+    ```
 
 **What it shows.** Modal search needs 36 runs and finds the coefficients to 0.011 waves rms: a peak-type metric is nearly
 quadratic and separable in the modes close to the optimum, which is exactly what it assumes. SPGD needs 240 runs for the same

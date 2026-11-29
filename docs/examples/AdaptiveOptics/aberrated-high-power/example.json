@@ -9,5 +9,6 @@
   "figures": [
     "hero.png"
   ],
-  "wave": 1
+  "wave": 2,
+  "python": true
 }

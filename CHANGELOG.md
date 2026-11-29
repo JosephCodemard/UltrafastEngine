@@ -84,6 +84,9 @@ internal development stages and were never released; they are kept as the develo
 **Docs (2026-11-26, WP D2-Branched)**
 - The five Branched examples (`cavity-and-coherence`, `f2f-cep`, `interferometers`, `pump-probe`, `system-schematics`) follow the example template with a CLI and a Python tab and have `example.json`; every quoted number reproduces (`pump-probe` probe energy 49.987 -> 50.027 nJ, 0.08 %).
 
+**Docs (2026-11-29, WP D2-AdaptiveOptics)**
+- The eight AdaptiveOptics examples (`aberrated-high-power`, `component-gallery`, `dm-correction`, `scatterer-focusing`, `sensorless-correction`, `slm-beam-shaping`, `temporal-shaping`, `tiled-array`) follow the example template and have `example.json`; all are Python-only: the CLI tab runs the script, the Python tab is the script without plotting. Every quoted number reproduces unchanged (`component-gallery` was rewritten into the template). This completes WP D2.
+
 **Docs (2026-11-29, WP D2-Interop)**
 - The two Interop examples (`cpp`, `zemax-workflow`) follow the example template and have `example.json`; both are CLI / build-only (no Python tab: a C API example and an OpticStudio export). The Zemax README runs the fake argon cell (18 elements, B = 2.23 rad, T = 99.20 %) and says the export itself needs OpticStudio; the C++ README has Windows and Linux / macOS build tabs and quotes no numbers.
 
