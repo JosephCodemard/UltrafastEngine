@@ -498,6 +498,12 @@ namespace UltrafastEngine.Physics
                     }
                 Array.Copy(tab, 0, s.LnRate, k * nt, nt);
             }
+            if (FrequencyResolved && Channels.Any(ch => BirthPhase.Applies(ch.Rate)))
+            {
+                s.DriftLnF = new double[BirthPhase.TableN * Channels.Count];
+                for (int k = 0; k < Channels.Count; k++) { var tab = DriftTable(k); if (tab != null) Array.Copy(tab, 0, s.DriftLnF, k * BirthPhase.TableN, BirthPhase.TableN); }
+                s.DriftCoefficient = s.Drude / c / (2 * k0);
+            }
             if (FrequencyResolved)
             {
                 s.SpectralRate = new Complex[omegaAbsolute.Length];

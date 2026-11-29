@@ -939,3 +939,20 @@ before-sample density) and `uf_chi2_plasma_add` (Drude index and loss on every f
   "per-cent level" wording (now the tested 6 %), the shock-time qualification, the informational row. Left open (`limitations.md`): the spatial
   model still blocks omega <= 0 without a flag; no test of the general (non-fast) envelope path, XPW or the GPU mask at 1.5 cycles; no
   comparison with a full-field run in a dispersive medium.
+
+## Stage XX -- WP P13: birth phase of tunnelling electrons in the drift energy
+
+* **Physics.** An electron born at rest at phase φ0 of E0 cos(ω0 t) keeps the drift energy 2 U_p sin²φ0 (Corkum, PRL 71, 1994 (1993)). The
+  frequency-resolved Drude operator on a smooth density books U_p per electron (a uniform birth phase, `Plasma_FrequencyResolved_TakesTheDriftEnergy*`).
+  New `BirthPhase` (`Physics/Ionization.cs`): f(E0) = ∫ 2 sin²φ W(E0 cos φ) dφ / ∫ W dφ over the quasi-static rate (Simpson, 2000 intervals up to
+  e^-60 of the crest weight), tabulated as ln f on 1024 nodes of ln I per rate; tunnel limit 3F/κ³ checked. `PlasmaResponse.Run` gives
+  (1 − f) U_p κ per electron back at the carrier (Im Δn −= Σ g (1 − f) drude / (2 k0 c), κ the collision factor of `drude`), only on the
+  frequency-resolved path and not in carrier-resolved mode; the GPU kernels `uf_plasma_rate` / `uf_plasma_scan` mirror it (`PlasmaDeviceSpec.DriftLnF`).
+  **Decision Ph7:** PPT takes the ADK quasi-static weighting that carrier-resolved mode uses; no γ widening, no switch back.
+* **Bug found (carrier-resolved mode):** the ionisation power of quasi-static births was divided by the cycle-averaged intensity, but those
+  births sit at the crests where E²/A_eff is twice the mean, so each tunnelling electron cost 2 Ip (37 eV per electron against 19.6 expected).
+  Now divided by the instantaneous intensity (MPI and other cycle-averaged rates unchanged). Second finding: the carrier-resolved drift energy
+  converges as dt² with `fieldHarmonic` (3.7 / 0.94 / 0.25 / 0.08 eV over Corkum's 3.8 eV at 3 / 6 / 12 / 24): the default grid doubles it
+  (documented; not changed, as the default grid is sized for the Kerr harmonics).
+* Tests `BirthPhaseTests` (3): argon, 2 µm, 30 fs, 10¹⁴ W/cm², ADK. Envelope 19.69 eV per electron against Ip + f U_p = 19.59 eV; carrier-resolved
+  (`fieldHarmonic` 24) within 3 %; the uniform phase would give 51 eV. GPU parity unchanged (PPT 6e-5, as before).
