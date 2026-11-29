@@ -1,0 +1,10 @@
+{
+  "title": "Delayed light on the tail grid",
+  "summary": "A 100 fs pulse crosses a fused-silica window and reflects from an HR mirror on a 12.7 mm substrate; the delayed light (a window ghost at +48.8 ps, a mirror echo at +124 ps and a coating pedestal within 5 ps) sits 52 to 59 dB below the peak and is carried on the tail grid while the nonlinear grid stays 4.3 ps long.",
+  "group": "Diagnostics",
+  "script": "run.json",
+  "plugins": [],
+  "figures": ["hero.png"],
+  "wave": 2,
+  "python": true
+}

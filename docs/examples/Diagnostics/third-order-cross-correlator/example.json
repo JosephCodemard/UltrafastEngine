@@ -1,0 +1,12 @@
+{
+  "title": "A third-order cross-correlator",
+  "summary": "A SHG crystal, a stage that delays the second harmonic and a THG crystal form a third-order cross-correlator whose trace is 122.8 fs wide, against 122.5 fs for Gaussians (a 100 fs pulse).",
+  "group": "Diagnostics",
+  "script": "tocc.py",
+  "plugins": [],
+  "figures": [
+    "tocc.png"
+  ],
+  "wave": 2,
+  "python": true
+}

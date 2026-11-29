@@ -76,6 +76,9 @@ internal development stages and were never released; they are kept as the develo
 
 **Docs (2026-11-26, WP D2-Branched)**
 - The five Branched examples (`cavity-and-coherence`, `f2f-cep`, `interferometers`, `pump-probe`, `system-schematics`) follow the example template with a CLI and a Python tab and have `example.json`; every quoted number reproduces (`pump-probe` probe energy 49.987 -> 50.027 nJ, 0.08 %).
+
+**Docs (2026-11-29, WP D2-Diagnostics)**
+- The seven Diagnostics examples (`delayed-light`, `instrument-tour`, `measured-data`, `modelled-autocorrelator`, `modelled-instruments`, `noncollinear-correlators`, `third-order-cross-correlator`) follow the example template with a CLI and a Python tab and have `example.json`; numbers re-checked: the `measured-data` fit predictions moved by up to 1 sigma (output FWHM 25.13 -> 25.18 fs, compressor GDD still to remove -85.7 -> -86.3 fs²), the fibre centroid in `instrument-tour` reads 799.80 nm (was 799.78), the modelled autocorrelator quotes three digits.
 **Fixes (2026-11-26, WP fix-2)**
 - **`spatial-kerr` numbers explained, Kerr lens pinned.** Its Kerr-run numbers moved (B 1.40 -> 1.55 rad, wavefront R -81 -> -70 mm, transform limit 207 -> 199 fs) in 8dfff5d (2026-10-26), which scaled the sampled Raman kernel to unit sum on the grid: on the example's 25 fs grid the directly sampled silica kernel had summed to 0.585, so the Kerr index was 0.925 n2. The new numbers are right: the exit radius follows the virial law of a Gaussian beam (97.5 um predicted, 97.4 um). New tests `SpatialTests.SpatialKerr_*` (virial law on the solver and through the compiler, on-axis B, Kerr-lens moment focal length). The carrier-resolved path now uses the same band-limited Raman kernel as the envelope paths (`FiberTests.RamanKernel_OnACoarseGrid_HasTheResponseSpectrum`). `mpc-argon` 61.0 / 61.9 nm are two definitions (summary vs spectrometer), `ner-measured-input` never gave 240 fs at any commit: no engine change.
 

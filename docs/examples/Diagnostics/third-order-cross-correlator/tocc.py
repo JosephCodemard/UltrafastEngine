@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """A third-order cross-correlator (the SEQUOIA / TOCC layout): SHG, a delay on the second harmonic, THG, a detector."""
 import os
-import sys
 
 import numpy as np
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "..", "python", "src"))
-import ultrafast as uf  # noqa: E402
-from ultrafast import build as b  # noqa: E402
+import ultrafast as uf
+from ultrafast import build as b
 
 TAU, ENERGY = 100e-15, 1e-6
 beam = b.gaussian_beam(w0_m=300e-6)
