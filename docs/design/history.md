@@ -975,3 +975,13 @@ a polarimeter's Stokes parameters; the scalar readings are in `res.summary["inst
   model of dJ/dt = (e²/m) ρ E − ν J); comment and docs corrected to say so. Left open: no test at finite collision time, no spatial or two-channel
   (air) birth-phase test (the GPU PPT parity case runs with the refund); the table is built at the response's n0; no run-time warning for
   carrier-resolved ionisation on the default `fieldHarmonic`; avalanche electrons still get U_p from the operator (not reviewed, older than P13).
+
+## Stage 69 -- WP D2-GettingStarted: GettingStarted (rest) examples to the template with a CLI and a Python tab  (2026-11-29, `dev/wp-D2-GettingStarted`, macOS arm64)
+
+Converted `calculators`, `custom-index-python`, `custom-nonlinear-medium` and `user-element` (`quickstart` and `spm-plate` were the D1 pattern): README to
+the template (titles without the old numbers), `example.json` (`"wave": 2, "python": true`), CLI and Python tabs. Three are Python-only (no system
+file; a callback is the point): the CLI tab runs the script, the Python tab is its builder core without plotting. `custom-nonlinear-medium` has a CLI
+run of `medium.ufs` and a Python tab that edits the loaded system (`System.load(...).to_dict()`) to attach callbacks. Snippets that read instruments pin
+`fidelity="full"`. The two examples whose last digit depends on sampling now print three digits (`dazzler.py`: 523 fs; `custom_response.py`: T 0.994,
+centroid 802 nm, rms width 48.0 nm). `build/example_check.py GettingStarted`, the snippet tests, `example_lint.py`, `style_lint.py` and
+`mkdocs build --strict` are green; `docs/gallery.md` regenerated.
