@@ -10,8 +10,7 @@ coordinator session; WP-level state lives in each worktree's own `HANDOFF.md`.
 * Open Claude Code in `UltrafastEngine/` (branch `dev/2026-11`, pushed, clean). Model for the coordinator: **Sonnet** (see "Models and
   usage" below), then paste:
 
-  > You are the coordinator of the UltrafastEngine 1.0.0 work packages. The owner is away: never ask a question and never wait for an
-  > answer; decide, record, continue. Read `docs/design/HANDOFF.md`, then `docs/design/coordinator.md` and section 0 of
+  > You are the coordinator of the UltrafastEngine 1.0.0 work packages. Read `docs/design/HANDOFF.md`, then `docs/design/coordinator.md` and section 0 of
   > `docs/design/roadmap-internal.md`. Run the loop of coordinator.md with **at most three WP agents at once**, each on the model its row
   > names (Haiku for `test-runner`), starting with "Next" below. Keep your context small: never read agent transcripts, full diffs or
   > generated files. When the queue is done or the day ends, do "End of the session" in coordinator.md and update this HANDOFF.md.
@@ -36,6 +35,20 @@ Final checkpoint of the session (`dev/2026-11` after every merge, before the exa
 passed, 0 failed, 9 skipped (20 GPU tests on PoCL); Python 542 passed, 3 skipped, with pyNLO; mkdocs strict, style lint, example lint
 (43 folders), skill sync and mypy green. CI's "Docs and example check" job (Linux, re-runs every example) failed on the D2 merges and is
 fixed by `41aa926`; confirm it is green on the next push (Next, 1).
+
+## Session of 2026-11-28/29 (interim note, updated as the session ran)
+
+Merged into `dev/2026-11` and pushed: fix-1 (no engine bug: the P1 test ignored the dt of the merged grid), X1 (XPW in the spatial model),
+fix-3 (the 33 % was the in-band third harmonic, not zero-frequency bins; note and limitations entry), P3, P4 (Ag, Au, Al from Rakić 1998,
+`tabulatedNk`), P5 (study schema), P6 (multiFrog / XFROG from the CLI), P7 (`outputs.zSnapshots`), P12 (two-trace multiFrog: limitation plus
+`initialPhaseSpreadRad`), G1 (single precision on the GPU; CUDA compiled, not run), G2, G4 (1-D plasma on the device; spatial moved to G7), Z3, Q2.
+Checkpoints green (last: C# 737 passed, Python 544 passed).
+
+**C4 is not merged.** Its branch `dev/wp-C4` (`4170815`, worktree `../uf-wp-C4`) holds all 41 findings, but `dev/2026-11` is not merged into it
+(the permission classifier refused the agent's `git merge dev/2026-11`; the coordinator asked the owner), the full C# suite and `/example-check`
+were not run, and the Python run stopped on `test_readme_snippets.py::test_readme_snippet_runs[Branched/cavity-and-coherence#1]` (not
+investigated; its changes to six example READMEs print `gain x...` instead of `T = ... %`). Next step: merge `dev/2026-11` into it, run the
+suites, fix, merge. D2 groups wait for C4 (same example READMEs).
 
 ## In progress at the end of the session
 
