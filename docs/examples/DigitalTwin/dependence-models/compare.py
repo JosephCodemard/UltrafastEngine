@@ -56,7 +56,7 @@ def main():
     print("%-13s %6s %24s %26s  %s" % ("model", "params", "held-out 1.4 uJ (inside)", "held-out 3.0 uJ (outside)", "verdict"))
     for key, d in r.items():
         a, b = d["rows"]["E1.4uJ"], d["rows"]["E3.0uJ"]
-        print("%-13s %6d %12.2f %-11s %14.2f %-11s %s" % (key, d["params"], a["reducedChi2"], a["status"], b["reducedChi2"], b["status"], d["report"]["verdict"]))
+        print("%-13s %6d %9.3G %-11s %12.3G %-11s %s" % (key, d["params"], a["reducedChi2"], a["status"], b["reducedChi2"], b["status"], d["report"]["verdict"]))
     ok = lambda d, n: d["rows"][n]["status"] == "ok"        # noqa: E731
     assert not ok(r["proportional"], "E1.4uJ") and not ok(r["proportional"], "E3.0uJ"), "a straight line cannot follow the saturation"
     assert ok(r["quadratic"], "E1.4uJ") and not ok(r["quadratic"], "E3.0uJ"), "a quadratic interpolates but does not extrapolate"
