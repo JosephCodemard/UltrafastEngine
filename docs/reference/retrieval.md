@@ -98,6 +98,15 @@ is `{"command": "retrieve", "method": "multiFrog", "traces": [...], "options": {
 An XFROG term without `gate` uses the reference stored in its trace as a known gate. Tested on six random starts for both pulses
 (`MultiTraceRetrievalTests`).
 
+**Limitation: two traces only.** With the reference SHG-FROG and the XFROG trace but no SHG-FROG of the test pulse, the default start (flat phase
+plus a random phase of 0.1 rad) ends in a wrong-direction local minimum (both chirps of the wrong sign, G of 1e-3 to 4e-3) in six of six seeds
+and more iterations do not help: the iteration stagnates, it does not converge slowly. The wrong direction is not an exact twin (reversing both pulses
+does not reverse the XFROG delay axis), so the minimum is a real trap of the projection steps, not an ambiguity of the data. The option
+`initialPhaseSpreadRad` (default 0.1) widens the random start phase: at 30 rad about 11 of 24 seeds reach the truth (G below 1e-3). Use it with
+several `seed`s and keep the run with the smallest G whose chirp signs agree across traces; better, add the SHG-FROG of the test pulse,
+after which every default start succeeds. The paper (p. 3009) finds the twin at random for this subset, so the engine is more biased than
+the paper; the start and step order of the paper are not published, and changing the default start would change the three-trace results, so it is left.
+
 ## Wavefront from two intensities: Gerchberg-Saxton
 
 A beam's phase from its near-field and far-field intensities (Gerchberg & Saxton, Optik 35, 237 (1972)):
@@ -129,6 +138,7 @@ Options and defaults:
 | `maxIterations` | 300 (pcgpa, ePIE), 60 (d-scan), 600 (multiFrog) | all but Gerchberg-Saxton |
 | `tolerance` | 1e-5 (stop when the trace error falls below it) | pcgpa, ePIE, multiFrog |
 | `seed` | 1 | ePIE, multiFrog, Gerchberg-Saxton |
+| `initialPhaseSpreadRad` | 0.1 | multiFrog (width of the random start phase; see the two-trace limitation) |
 | `stepSize` | 0.5 | ePIE |
 | `nodes` | 16 | d-scan |
 | `iterations`, `restarts` | 500, 12 | Gerchberg-Saxton |

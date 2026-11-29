@@ -707,3 +707,7 @@ Docs only; no engine code changed. Method: a script (scratch, not kept) checked 
 * Decision (owner away): `trials` and `at` at the top level of a coherence study (read by the engine as a fallback) are not declared, so they are now
   reported as unknown; the documented form is `"coherence": {"trials", "at"}`. The study schema root rejects unknown keys (the run schema root does not).
 
+
+## Stage XX -- WP P12: multiFrog two-trace case documented, wide-start option  (2026-11-29, `dev/wp-P12`, macOS arm64)
+
+`repro_2.py` (reference SHG + XFROG, no test SHG) ends in a wrong-direction local minimum for every default seed. Experiments: more iterations change nothing (stagnation); widening the random start phase helps (0.1 rad: 0 of 12; 3 rad: 2 of 12; 30 rad: 11 of 24 right). The wrong direction is not an exact twin (reversing both pulses does not reverse the XFROG delay), so it is a trap of the projection steps. Decision: keep the default start (the three-trace results and tests depend on it), add `initialPhaseSpreadRad` to `MultiTraceRetrieval`, document the limitation and the multistart remedy in `docs/reference/retrieval.md` and the Kida README, pin it in `DoubleFrog_TwoTraces_NeedsWideStartsAndSeveralSeeds`. Step order was not changed.

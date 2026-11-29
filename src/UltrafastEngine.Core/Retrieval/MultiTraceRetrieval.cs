@@ -9,7 +9,7 @@
 //   MultiTraceResult    one RetrievalResult per named pulse, the FROG error of every trace, iterations, notes
 //   MultiTraceRetrieval.Run(terms, options)
 // Options: points (grid, default next power of two >= the longest delay axis, at most 512), dtS, maxIterations (600), tolerance (1e-5),
-//          seed (1), carriersRadS ({name: rad/s} for a pulse whose carrier no SHG / PG / SD trace fixes).
+//          seed (1), initialPhaseSpreadRad (0.1; width of the random start phase, see the two-trace limitation in docs/reference/retrieval.md), carriersRadS ({name: rad/s} for a pulse whose carrier no SHG / PG / SD trace fixes).
 //
 // Algorithm: all pulses live on one N-point time grid (step dt), each with its own carrier. In every sweep each trace in turn projects the
 // current signal onto its measured magnitudes and updates the pulses it involves: SHG / PG / SD by the principal-component step of PCGPA
@@ -111,7 +111,7 @@ namespace UltrafastEngine.Retrieval
                 if (t.Gate == "x" && string.IsNullOrEmpty(t.Spec.Gate)) t.Ref = ResampleRef(d, time);
             }
             // initial guesses: Gaussians of the width of a trace's delay marginal, with a small seeded random phase
-            var rnd = new Random(options.GetInt("seed", 1));
+            var rnd = new Random(options.GetInt("seed", 1)); double phSpread = options.GetDouble("initialPhaseSpreadRad", 0.1);
             var field = new Dictionary<string, Complex[]>();
             foreach (var nm in names)
             {
@@ -119,7 +119,7 @@ namespace UltrafastEngine.Retrieval
                 var dm = new double[N]; for (int r = 0; r < N; r++) for (int k = 0; k < N; k++) dm[r] += t.Imeas[r * N + k];
                 double fw = Results.PulseMetrics.Fwhm(time, dm); if (double.IsNaN(fw) || fw <= 0) fw = 10 * Dt;
                 double tau = fw / Math.Sqrt(2) / 1.665;
-                var e = time.Select(x => Complex.FromPolarCoordinates(Math.Exp(-x * x / (2 * tau * tau)), 0.1 * (rnd.NextDouble() - 0.5))).ToArray();
+                var e = time.Select(x => Complex.FromPolarCoordinates(Math.Exp(-x * x / (2 * tau * tau)), phSpread * (rnd.NextDouble() - 0.5))).ToArray();
                 field[nm] = Normalise(e);
             }
             int maxIt = options.GetInt("maxIterations", 600); double tol = options.GetDouble("tolerance", 1e-5);
