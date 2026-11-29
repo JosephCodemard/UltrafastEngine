@@ -55,31 +55,38 @@ Final checkpoint (`dev/2026-11` at `161a9b7`): net10.0 and net48 build, 0 errors
 3 skipped; mkdocs strict, style lint and example lint green; the last completed CI run (P8 merge) succeeded; later runs were cancelled by
 pushes or are pending: check `gh run list --branch dev/2026-11` first.
 
-## In progress at the end of the session
+## Done in the session of 2026-11-29 (merged into `dev/2026-11` and pushed)
 
-**C4 is not merged.** Branch `dev/wp-C4` (`4170815`, worktree `../uf-wp-C4`, the only WP worktree left) holds all 41 findings, but:
-`dev/2026-11` is not merged into it (the permission classifier refused the agent's `git merge dev/2026-11`; the owner was asked and has not
-answered), the full C# suite and `/example-check` were not run, and the Python run stopped on
-`test_readme_snippets.py::test_readme_snippet_runs[Branched/cavity-and-coherence#1]` (not investigated; C4 changes six example READMEs to
-print `gain x...` instead of `T = ... %`). Next: merge `dev/2026-11` into it (owner or a permitted agent), run the suites and the
-example check, fix, `build/wp/merge.sh C4 ...`. The D2 groups wait for C4 (same example READMEs).
+| WP | result |
+|---|---|
+| C4 | the 41 code findings of the reference audit (after merging `dev/2026-11` into it) |
+| fix-4 | CI failures of the HANDOFF commit: one style-lint hit (stopped five jobs); component group-delay references moved to `reportOmega0` (P9 made the arrival time follow the requested carrier) |
+| fix-5 | seven example READMEs re-quoted after P9 (not diffed against a pre-P9 run: the baseline build failed) |
+| P10 | `fiber.effectiveArea` (Laegsgaard photon-number form) and `fiber.shockTimeS`; the C1 design said 1/w0 - a, the conserving form is 1/w0 - a/3; supercontinuum example uses the 0.56 fs of Dudley 2006 (secondary source only) |
+| P11 | acceptance of the three KNOWN rows could not be met as written (the formula has 0.19 % of its energy at w <= 0); drive kept off w <= 0 on CPU and GPU, rows check an independent solver, carrier-resolved path checked at 1.5 cycles; fix-3's three findings closed; energy booked twice fixed. Open: the spatial model loses light at w <= 0 without a warning |
+| P13 | tunnelling electrons carry f U_p of drift energy (Corkum phase average, f = 0.11 argon at 1e14 W/cm2), carrier-resolved ionisation cost Ip not 2 Ip. Open: default `fieldHarmonic` 3 books about twice the drift energy in carrier-resolved mode (7 % at 12 samples per cycle); no finite-collision, spatial or two-gas test; filament FROG retrieval now stops at its iteration limit (not investigated) |
+| D2 | all groups: Diagnostics, Components, GettingStarted, DigitalTwin, Fibres, Computing, Interop, AdaptiveOptics (64 example folders, `example_lint` 0 problems) |
+
+Checkpoint (`dev/2026-11` at `0a61141`): net10.0 and net48 build, 0 errors; C# `--slow` 786 passed, 0 failed, 1 skipped; Python with pyNLO and
+`ULTRAFAST_SLOW=1` 580 passed, 1 skipped; component scripts 1695/1695; mkdocs strict, style lint, example lint green. CI on that commit was
+still running when this was written: `gh run list --branch dev/2026-11` first. Every push cancels the run before it.
 
 ## Next (in this order; at most three at once; models as in the rows)
 
-1. **C4** (see above); read the CI result of `dev/2026-11` first.
-2. **P10** (Opus), **P11** (Opus, after P9; fix-3's findings: the note checks only the carrier, the field path books light below the band
-   and drops input at omega <= 0 without a loss entry), **P13** (Opus). Engine lane, one at a time.
-3. **D2** groups left (Sonnet, one at a time, after C4): Diagnostics, Components, GettingStarted (rest), DigitalTwin, Fibres, Computing,
-   Interop, AdaptiveOptics; then D6 (landing pages; PROJECT_STATUS says 60 example folders, there are 64), D3, D4, D5.
-4. **X2** (Opus), **X3** (GPU spatial XPW); **G6**, **G7** (spatial χ(2) on the device, with the plasma term), **G8** (Sonnet / Opus per rows);
-   **W3**, W1, W2; **S1**, S2; **Z5**, **Z6** (Sonnet); Q3, Q4 (Sonnet; Q4 needs `brew install mono`, ask first).
-5. Open items found this session, not yet rows: P3 residual 3 % (idler not in the overlap?) and the 15 % gain difference at w = 40 um
-   (diffraction?); `leakMirror` GDD referenced to each packet grid's centre; `Spanning` doubles N for a 5 nm detuning; `output_ax_*` and
-   `output_spectrum` labels versus grid units; fixed stepper can exceed `MaxSteps` for large N (P7); no QPM-wall snapshot test (P7);
-   P/P_cr uses the bare n2 for cubic crystals (X1); a possible pi slip of the Gouy correction through multi-focus elements (P8);
-   `PROJECT_STATUS.md` rows duplicated by earlier merges.
-6. V1 last: full `/verify`, CI green, pull request `dev/2026-11` to `main` (open, do not merge). A pull request was opened at the end of
-   this session as a draft of that state; update it.
+1. CI green on `dev/2026-11`, then the owner decides alpha 3 (see below); pull request #4 is the vehicle (open, do not merge without the owner).
+2. **D6** (landing pages; PROJECT_STATUS says 60 example folders, there are 64), D3, D4, D5 (Sonnet).
+3. **X2** (Opus), **X3** (GPU spatial XPW); **G6**, **G7**, **G8**; **W3**, W1, W2; **S1**, S2; **Z5**, **Z6**; Q3, Q4 (Q4 needs `brew install mono`, ask first).
+4. Open items not yet rows: P3 residual 3 % and the 15 % gain difference at w = 40 um; `leakMirror` GDD referenced to each packet grid's centre;
+   `Spanning` doubles N for a 5 nm detuning; `output_ax_*` / `output_spectrum` labels versus grid units; fixed stepper can exceed `MaxSteps`
+   for large N (P7); no QPM-wall snapshot test (P7); P/P_cr uses the bare n2 for cubic crystals (X1); a possible pi slip of the Gouy
+   correction through multi-focus elements (P8); `PROJECT_STATUS.md` rows duplicated by earlier merges; the P10, P11, P13 open items above;
+   `transforms` fitted centre wavelength 3 sigma off (untraced); the C# coverage number from the first CI run (Q2).
+
+## Alpha 3 on `main` (owner action)
+
+Owner decision of 2026-11-29: release this as v1.0.0 alpha 3 on `main` until Windows is verified, then bump to 1.0.0. Sessions do not tag, release or
+publish. Needed first: CI green, the Windows list below, version strings (`python/pyproject.toml` says `1.0.0`; the alpha spelling is in
+`docs/releasing.md`), `CHANGELOG.md` heading. Then the owner merges the pull request, creates the tag and approves the `pypi` environment.
 
 ## Findings the owner should know
 
