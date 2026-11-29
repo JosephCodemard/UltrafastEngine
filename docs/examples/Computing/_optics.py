@@ -93,7 +93,8 @@ def system_lens(setup: Setup, scene_file: str):
 def run_intensity(system, setup: Setup, power_w: float = 1.0) -> np.ndarray:
     """The intensity (fluence of the cw source) at the end of the system, as a map [x][y]."""
     res = uf.run(system, b.run_spec(b.cw(setup.wavelength, power_w),
-                                    instruments=[b.instrument("beamProfile", at="end", name="out")]))
+                                    instruments=[b.instrument("beamProfile", at="end", name="out")],
+                                    fidelity="full"))      # quick fidelity would drop the instrument
     return np.array(res.instrument("out")["fluence_map_j_m2"])
 
 

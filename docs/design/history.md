@@ -997,3 +997,12 @@ run of `medium.ufs` and a Python tab that edits the loaded system (`System.load(
 `fidelity="full"`. The two examples whose last digit depends on sampling now print three digits (`dazzler.py`: 523 fs; `custom_response.py`: T 0.994,
 centroid 802 nm, rms width 48.0 nm). `build/example_check.py GettingStarted`, the snippet tests, `example_lint.py`, `style_lint.py` and
 `mkdocs build --strict` are green; `docs/gallery.md` regenerated.
+
+## Stage XX -- WP D2-Computing: Computing examples to the template with a CLI and a Python tab  (2026-11-29, `dev/wp-D2-Computing`, macOS arm64)
+
+Converted `4f-correlator`, `optical-convolution`, `matrix-vector` and `parallelism-and-time`: README to the template, `example.json` (`"wave": 2, "python": true`),
+CLI tab (runs the script, checks included) and Python tab (the builder core: system written out with `b.gap`, `b.lens`, `b.mask`, no plotting; scene and
+kernel helpers come from the example's script and `_optics.py` through `sys.path[:0] = [".", ".."]`). `_optics.run_intensity` pins `fidelity="full"` (quick
+fidelity drops the `beamProfile` instrument); `python/tests/test_readme_snippets.py` now copies the group's `_*.py` into the temporary tree. Errors against numpy
+stay printed as bounds, wall times are not quoted as results. `build/example_check.py Computing`, the snippet tests, `example_lint.py` (the one
+remaining problem, `user-element/dazzler.png` untracked, is not from this WP), `style_lint.py` and `mkdocs build --strict` are green.

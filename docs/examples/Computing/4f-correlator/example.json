@@ -1,0 +1,13 @@
+{
+  "title": "4f correlator",
+  "summary": "A scene of five letters on a clutter background and a matched filter for the letter T in the Fourier plane of a 4f system: one pass of light puts a peak at the centre of both T copies, and the engine's map agrees with the correlation theorem in numpy to the pixel.",
+  "group": "Computing",
+  "script": "correlator.py",
+  "plugins": [],
+  "figures": [
+    "hero.png",
+    "animation.gif"
+  ],
+  "wave": 2,
+  "python": true
+}
