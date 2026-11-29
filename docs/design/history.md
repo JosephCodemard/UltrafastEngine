@@ -809,4 +809,12 @@ New job `coverage` in `.github/workflows/ci.yml`: `dotnet-coverage` (installed a
   silica at the centre, 1 ps at 16 uJ, P = 15 MW = 3.5 P_c of the model; launched on the `cellMode` matched mode at the engine's own
   `kerrLensPowerW` with 400 slices: every mirror radius within 1 %, observed 2e-4, for five round trips; the compile-time beam misses it by
   16 %, the matched waist moves 7.4 %), `CarriedBeam_AtLowPower_IsTheTrackedBeam` (1e-7), `CarriedBeam_KerrLensOff_OrNoPower_IsBitIdentical`
-  (field, radii and B, bit for bit).
+  (field, radii and B, bit for bit), `CarriedBeam_GouyPhaseOfTheLensedElement_IsTheAnalyticOne` (-atan(sqrt(1 - p) L / zR) / sqrt(1 - p), 1e-6),
+  `CarriedBeam_AtLowPower_HasTheTrackersGouyPhase` (1e-6 rad).
+* **Physics review** (`physics-reviewer` subagent on the diff): no sign, unit or factor errors (q construction, curvature sign, Lambda, the
+  reduced-coordinate lens against `cellMode`, Gouy sign checked). Fixed: the Gouy phase was untested (two tests added); the Herriott tolerance
+  tightened from 1 % to 2e-3 (a 10 % lens error moves the mode by ~1 %). Recorded, not fixed: the Gouy correction through an element takes the
+  branch of 1/2 arg(A + B/q) nearest the tracker's, so an element with several foci (a duct longer than its period) whose carried and tracked
+  Gouy phases differ by more than pi/2 per axis is off by pi; Lambda uses n at the requested carrier and the lens n at the grid centre (equal
+  unless the grid is offset). The Herriott test compares two implementations of the same thin lens c n2 I0; its absolute value rests on the
+  exact Ermakov tests.

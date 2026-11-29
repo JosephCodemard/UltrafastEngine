@@ -153,7 +153,7 @@ namespace UltrafastEngine.Tests
                                       "plates", A(O("thicknessM", PlateT, "index", n, "n2M2PerW", PlateN2))));
         }
 
-        [Test(Reference = "the Kerr-matched eigenmode of the cell (CellModeSolver: self-consistent round trip with thin Kerr slices; Kogelnik-Li at P = 0); it must reproduce itself pass after pass", Tolerance = "1 % (spot radius on every mirror, 5 round trips)")]
+        [Test(Reference = "the Kerr-matched eigenmode of the cell (CellModeSolver: self-consistent round trip with thin Kerr slices; Kogelnik-Li at P = 0); it must reproduce itself pass after pass", Tolerance = "2e-3 (spot radius on every mirror, 5 round trips; acceptance 1 %)")]
         public void CarriedBeam_HerriottCellWithAKerrPlatePerPass_StaysOnTheKerrMatchedMode()
         {
             // the pulse's peak power, read from a first run (it does not depend on the beam): 1 ps, 16 uJ: P = 15 MW, 3.5 x P_c of the plate (no collapse in 3 mm: the collapse length is ~ 5 cm)
@@ -174,14 +174,14 @@ namespace UltrafastEngine.Tests
                 if (rec.Type != "mirror") continue;
                 double expected = rec.Id.StartsWith("m1", StringComparison.Ordinal) ? w1 : w2;
                 worstCarried = Math.Max(worstCarried, Math.Abs(rec.Values["trackedBeamRadiusXM"] / expected - 1));
-                Assert.Close(expected, rec.Values["trackedBeamRadiusXM"], 0.01, 0, rec.Id + ": spot radius on the mirror (x)");
-                Assert.Close(expected, rec.Values["trackedBeamRadiusYM"], 0.01, 0, rec.Id + ": spot radius on the mirror (y)");
+                Assert.Close(expected, rec.Values["trackedBeamRadiusXM"], 2e-3, 0, rec.Id + ": spot radius on the mirror (x)");
+                Assert.Close(expected, rec.Values["trackedBeamRadiusYM"], 2e-3, 0, rec.Id + ": spot radius on the mirror (y)");
                 // what the beam would be without the carried lens: the compile-time tracked beam
                 var compiled = r.Compiled.Elements.First(e => e.Id == rec.Id).BeamOut;
                 worstCompiled = Math.Max(worstCompiled, Math.Abs(compiled.RadiusX / expected - 1));
             }
             // observed: carried beam within 2e-4 of the matched mode on every mirror; the compile-time beam misses it by up to 16 %; waist shift 7.4 %
-            Assert.Less(worstCarried, 0.01, "worst mirror radius of the carried beam");
+            Assert.Less(worstCarried, 2e-3, "worst mirror radius of the carried beam (tighter than the 1 % acceptance: a 10 % error in the lens strength moves the mode by ~1 %)");
             Assert.Greater(worstCompiled, 0.03, "the compile-time tracked beam (no carried lens) misses the matched mode by more than 3 % somewhere");
         }
 
@@ -197,6 +197,34 @@ namespace UltrafastEngine.Tests
                 Assert.Close(compiled.RadiusX, rec.Values["trackedBeamRadiusXM"], 1e-7, 0, rec.Id + ": radius");
                 Assert.Close(1 / compiled.CurvatureX, 1 / rec.Values["trackedCurvatureXM"], 1e-6, 1e-9, rec.Id + ": curvature");
             }
+        }
+
+        [Test(Reference = "round beam at its waist: w^2 = w0^2 [1 + (1 - p)(z/zR)^2], so the Gouy phase of the two axes is -atan(sqrt(1 - p) L / zR) / sqrt(1 - p) (-L / zR at p = 1)", Tolerance = "1e-6")]
+        public void CarriedBeam_GouyPhaseOfTheLensedElement_IsTheAnalyticOne()
+        {
+            double n = 1.45, n2 = 2.7e-20, w0 = 100e-6, L = 0.06;
+            var b = Beam(w0, n);
+            foreach (double frac in new[] { 0.0, 0.5, 1.0 })
+            {
+                double p = frac * ModelCriticalPowerW(n2, n, 1.0);
+                KerrLens.Integrate(b, n2, n, p, L, 1.0, out _, out KerrLensExit exit);
+                double a = 1 - frac, x = L / b.ZrX;
+                double expected = a > 0 ? -Math.Atan(Math.Sqrt(a) * x) / Math.Sqrt(a) : -x;
+                Assert.Close(expected, exit.GouyRad, 1e-6, 0, "Gouy phase at P/Pc = " + frac);
+            }
+        }
+
+        [Test(Reference = "P -> 0: the carried beam's accumulated Gouy phase (the path's carrier phase) is the tracker's", Tolerance = "1e-6 rad")]
+        public void CarriedBeam_AtLowPower_HasTheTrackersGouyPhase()
+        {
+            var empty = Mode(CellMode(0), "emptyCell");
+            var r = RunCell(2, "peak", 1e-16, empty.GetDouble("waistRadiusM", 0), empty.GetDouble("waistDistanceFromLaunchM", 0));
+            foreach (var kv in r.CarriedBeams)
+            {
+                var compiled = r.Compiled.Elements.First(e => e.Id == kv.Key).BeamOut;
+                Assert.Close(compiled.GouyRad, kv.Value.GouyRad, 0, 1e-6, kv.Key + ": Gouy phase");
+            }
+            Assert.True(r.CarriedBeams.Count >= 15, "the beam is carried through the cell");
         }
 
         [Test(Reference = "no Kerr lens: the run is the one without kerrLens, bit for bit", Tolerance = "exact")]
