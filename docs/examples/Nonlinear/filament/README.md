@@ -29,7 +29,7 @@ carrier only, and print the same key numbers.
 
     ```
     energy 0.0003649 J (T = 91.22 %), FWHM 51.25 fs (TL 15.38 fs), peak 7.027E+09 W, B = 6.65 rad
-    pcgpa: error 9.73E-06 after 48 iterations, FWHM 50.32 fs
+    pcgpa: error 9.75E-06 after 48 iterations, FWHM 50.32 fs
     ```
 
 === "Python"
@@ -74,7 +74,7 @@ carrier only, and print the same key numbers.
     ```
     energy 0.0003649 J (T = 91.22 %), FWHM 51.25 fs (TL 15.38 fs), peak 7.027E+09 W, B = 6.65 rad
       electrons: 1.87E+22 /m^3, ionisation fraction 0.00075, centroid 815 nm
-    pcgpa: error 9.73E-06 after 48 iterations, FWHM 50.32 fs
+    pcgpa: error 9.75E-06 after 48 iterations, FWHM 50.32 fs
     carrier-only plasma: centroid 813 nm, energy loss 7.5 % (frequency-resolved: 8.8 %)
     ```
 

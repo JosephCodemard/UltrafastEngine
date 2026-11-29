@@ -29,8 +29,8 @@ double pulse (aopdf replica, 150 fs): peaks at [-75.0, 75.0] fs, height ratio 1.
 stretched (GDD 6000 fs^2): FWHM 555 fs (stationary phase: GDD x bandwidth = 554 fs)
 pixel gaps (fill factor 0.8, pixel 500 um): side pulse at 4.28 ps (2 pi / pixel bandwidth = 4.27 ps), energy ratio 0.0159 (formula 0.0159)
 gain narrowing: FWHM 15.0 fs (broad input) -> 39.3 fs (narrowed) -> 29.3 fs (restored by the AOPDF amplitude table)
-closed loop, unknown chirp GDD 900 fs^2 and TOD 4000 fs^3: peak power per sweep (fraction of the transform limit): 0.34 0.41 0.53 0.67 0.85 0.91 0.97 1.00 1.00
-  found GDD -900 fs^2, TOD -4018 fs^3
+closed loop, unknown chirp GDD 900 fs^2 and TOD 4000 fs^3: peak power per sweep (fraction of the transform limit): 0.34 0.41 0.53 0.67 0.85 0.91 0.95 0.99 1.00
+  found GDD -900 fs^2, TOD -4170 fs^3
 checks passed
 ```
 
@@ -47,7 +47,7 @@ checks passed
   pulse to 39 fs; an AOPDF amplitude table that is the inverse of the filter, limited to a factor 4 so that it stays passive,
   brings it back to 29 fs, not 15 fs: the limit on the correction is the dynamic range, not the device.
 * **Closed loop**: the unknown chirp is 900 fs² of GDD and 4000 fs³ of TOD; eight sweeps of modal search on the peak power find
-  -900 fs² and -4018 fs³ (the peak power reaches 1.00 of the transform limit).
+  -900 fs² and -4170 fs³ (the peak power reaches 1.00 of the transform limit).
 
 **Limits.** The shaper is the 1-D spectral transfer function (no spatial chirp), with a field-overlap model of the spot
 (the Weiner test checks the implementation, not the choice). FROG or d-scan is not wired in as the closed-loop metric; any function
