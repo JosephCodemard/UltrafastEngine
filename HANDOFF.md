@@ -1,6 +1,6 @@
 # HANDOFF -- WP P9 (carrier frame)
 
-State (2026-11-29): core change done, builds; tests and docs not yet written.
+State (2026-11-29): core change, tests (CarrierFrameTests, Stretcher test updated) and docs done; open: physics review, regen, full suite, history, roadmap status.
 
 * Design (decided): linear terms remove phi(Omega0 = lattice centre) + tau(FrameOmega)(omega - Omega0), FrameOmega = grid.FrameOmega
   (= ReportOmega, the requested carrier). Phase anchor unchanged, so PathLedger / MultiPort formulas with omega0 = OmegaCenter stay exact.

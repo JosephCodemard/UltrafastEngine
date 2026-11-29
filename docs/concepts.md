@@ -20,7 +20,8 @@ e(t) = sqrt(2) Re{a(t) exp(-i omega0 t)} so that the cycle average of e^2 is the
 ## Co-moving frame and lab time
 
 Each element's carrier phase and carrier group delay are removed before it is applied, i.e. the pulse is
-propagated in a frame moving with the carrier group velocity -- otherwise a metres-long system (tens of ns of
+propagated in a frame moving with the group velocity at the pulse carrier (the requested `centerWavelengthM`, also when the
+lattice centre is snapped half a step away) -- otherwise a metres-long system (tens of ns of
 delay) would never fit an FFT window. The removed delay is not lost: the engine accumulates it as the **arrival
 time** (`arrivalTimeS` per element and in `totals`). Time-domain models receive both the co-moving time `t` and
 the lab time `t_lab = t + t_arrival(z)`, so effects fixed in the lab (a pump pulse, a modulated medium, a plasma
@@ -43,7 +44,7 @@ an execution plan:
 2. turn each element into *linear terms* (dispersion, Fresnel/coating, clip, scatter, absorption, filter,
    polarisation optics...) and, where the medium is nonlinear and a beam size is known, a *nonlinear segment*;
 3. size the time/frequency grid from the pulse and the largest group-delay spread anywhere in the system
-   (and the expected nonlinear broadening), put the grid centre on a bin of the frequency lattice (within half a bin of the carrier) and build the input pulse at the requested carrier itself (an offset of the lattice), so the spectral centre, the Kerr phase n2 ω/c and the angles of gratings and prisms all refer to the wavelength you gave. A **cw source** is a single line, which cannot be an offset of the lattice: its grid is shifted instead, so that a bin sits exactly on the requested carrier (`snapCarrier: true` written in the spec restores the snapped lattice, which carrier-resolved models need). A pulse at the requested carrier travels with the group delay at that carrier, which differs from the lattice centre's (the frame's) by GDD x offset: a sub-sample drift of the pulse in the window. With `grid.tail` the default of `snapCarrier` is `false` (the carrier stays where you put it, because a small main window has a coarse frequency step) unless you write it.
+   (and the expected nonlinear broadening), put the grid centre on a bin of the frequency lattice (within half a bin of the carrier) and build the input pulse at the requested carrier itself (an offset of the lattice), so the spectral centre, the Kerr phase n2 ω/c and the angles of gratings and prisms all refer to the wavelength you gave. A **cw source** is a single line, which cannot be an offset of the lattice: its grid is shifted instead, so that a bin sits exactly on the requested carrier (`snapCarrier: true` written in the spec restores the snapped lattice, which carrier-resolved models need). The co-moving frame moves with the group delay at the requested carrier, where the pulse is, not at the lattice centre: a dispersive pulse stays centred in the window whether or not the carrier is snapped. Each element's carrier phase is still taken at the lattice centre; the path ledger restores both exactly. With `grid.tail` the default of `snapCarrier` is `false` (the carrier stays where you put it, because a small main window has a coarse frequency step) unless you write it.
 
 It then **executes**: linear terms are applied exactly (one complex multiplication per frequency, any length),
 each with its own energy accounting; nonlinear segments are integrated in the interaction picture with the
