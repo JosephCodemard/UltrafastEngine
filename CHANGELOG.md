@@ -12,6 +12,9 @@ internal development stages and were never released; they are kept as the develo
 **Docs (2026-11-29, WP D2-Fibres)**
 - The three Fibres examples (`spm-compression`, `raman-soliton-shift`, `soliton-breathing`) follow the example template with `example.json`, a CLI tab (the script) and a Python tab (its plot-free core); `solitons.py` prints the return of the N = 3 peak with two digits (1.00 x), as the third digit depends on the solver.
 
+**Docs (2026-11-29, WP D2-Computing)**
+- The four Computing examples (`4f-correlator`, `optical-convolution`, `matrix-vector`, `parallelism-and-time`) follow the example template with `example.json`, a CLI tab (the script) and a Python tab (its builder core); `_optics.run_intensity` pins `fidelity="full"`, and the snippet test copies a group's `_*.py` support modules.
+
 **Docs (2026-11-29, WP D2-GettingStarted)**
 - The remaining GettingStarted examples (`calculators`, `custom-index-python`, `custom-nonlinear-medium`, `user-element`) follow the example template with `example.json`, a CLI tab and a Python tab; two scripts print three digits where the last depends on sampling.
 
