@@ -25,7 +25,7 @@ Check what your machine has with `./setup.sh --doctor`.
 
 ## Install from PyPI (1.0.0 alpha)
 
-The first public release is the **alpha** `1.0.0a1`: it is complete and tested, but it has not been used outside the maintainer's lab, so expect fixes in `1.0.0a2`, `a3`, ... before `1.0.0`. `pip` installs pre-releases only with `--pre`. From `1.0.0a2` on, the plain install brings everything needed to simulate and plot (`1.0.0a1` needs the extra `[hosted]`: `pip install --pre "ultrafast-engine[hosted]"`):
+The releases are **alphas** (`1.0.0a1` and `1.0.0a2` are published, `1.0.0a3` is next): complete and tested on macOS arm64 and Linux, but little used outside the maintainer's lab and not yet checked on real Windows hardware ([known limitations](capabilities.md#known-limitations-of-the-alpha)), so expect fixes in later alphas before `1.0.0`. `pip` installs pre-releases only with `--pre`. From `1.0.0a2` on, the plain install brings everything needed to simulate and plot (`1.0.0a1` needs the extra `[hosted]`: `pip install --pre "ultrafast-engine[hosted]"`):
 
 ```bash
 python -m venv .venv && . .venv/bin/activate          # Windows: .venv\Scripts\activate

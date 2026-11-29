@@ -5,7 +5,7 @@ documentation index: [llms.txt](llms.txt).
 
 ## What this is
 
-UltrafastEngine 1.0.0 (first public release: alpha 1.0.0a1): a C# engine for nonlinear ultrafast pulse propagation through optical systems, with a
+UltrafastEngine 1.0.0 (published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 is next; the files carry 1.0.0): a C# engine for nonlinear ultrafast pulse propagation through optical systems, with a
 CLI (`ultrafast`), a C API, a Python package (`ultrafast`) and plugins (fitting, zemax, gpu). Inputs are a system file
 (`.ufs`) and a run spec (`run.json`), both JSON with comments; outputs are `summary.json`, `result.npz`, CSVs.
 

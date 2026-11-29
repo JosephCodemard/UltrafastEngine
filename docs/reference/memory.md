@@ -109,7 +109,7 @@ least 1, when that many propagations of this size would not fit together. Detail
 * **The state of a nonlinear spatial element is counted as ten arrays.** Such an element integrates M × N complex
   samples (× 2 for vector fields) and the stepper holds several such arrays: 134 MB per array at 128 × 128 × 512, 8.6 GB
   at 256 × 256 × 2^13. The estimate takes 10 arrays (the field, the ERK4(3) stages and the error and trial states), a count
-  rather than a measurement of the peak (the garbage collector decides that), so treat it as a planning figure and
+  rather than a measurement of the peak (the garbage collector decides that; the real figure can be several times higher, up to ten times for some elements), so treat it as a planning figure and
   size large runs by hand as well ([Transverse](transverse.md#small-scale-self-focusing)).
 * The spatial model is read from the compiled element, so an element key, a run-level override and `physics.transverse` all count.
 * The estimate counts profiles of the largest spatial element only, and with `"used"` a bound, not the exact set.

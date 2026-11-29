@@ -1,8 +1,11 @@
 # Changelog
 
-## 1.0.0 (unreleased) -- first public release, as the alpha 1.0.0a1
+## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
-The first version published on PyPI is the **alpha** `1.0.0a1` (`pip install --pre "ultrafast-engine[hosted]"`; the import name is `ultrafast`); later alphas fix what use in the lab shows, and `1.0.0` follows when they have settled. The files carry `1.0.0`; the alpha is the tag `v1.0.0a1` (decision E17). The version numbers 2.0.0-alpha.1 to 2.2.0 below were
+**Docs (2026-11-29, WP docs-1)**
+- Version wording: alphas `1.0.0a1` and `1.0.0a2` are published and `1.0.0a3` is next (decision E17); new section [Known limitations of the alpha](docs/capabilities.md#known-limitations-of-the-alpha) in the capabilities page.
+
+The first version published on PyPI was the **alpha** `1.0.0a1` (`pip install --pre "ultrafast-engine[hosted]"`; the import name is `ultrafast`); later alphas fix what use in the lab shows, and `1.0.0` follows when they have settled. The files carry `1.0.0`; the alpha is the tag `v1.0.0a1` (decision E17). The version numbers 2.0.0-alpha.1 to 2.2.0 below were
 internal development stages and were never released; they are kept as the development history. Plugins and the engine carry the same version.
 
 **Birth phase of tunnelling electrons (2026-11-29, WP P13)**

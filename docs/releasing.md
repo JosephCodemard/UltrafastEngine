@@ -129,7 +129,7 @@ and **required reviewers are recommended**: with them the upload waits in the Gi
   Wheels only, **no sdist** (E5). Linux native wheels carry a `manylinux` tag but are built on the runner's glibc, so they are left out of the upload until they are built in a manylinux
   container; Windows and macOS native wheels and the platform-independent wheel go up.
 * `testpypi`: a tag `vX.Y.ZrcN` uploads to TestPyPI (environment `testpypi`). `pypi`: a tag `vX.Y.Z` or `vX.Y.ZaN` uploads to PyPI (environment `pypi`).
-  **The first public release is the alpha `v1.0.0a1`** (`pip install --pre ultrafast-engine`); the files keep `1.0.0`, so the same files build the later alphas, the candidates and the final release.
+  **The public releases so far are the alphas `v1.0.0a1` and `v1.0.0a2`; `v1.0.0a3` is next** (`pip install --pre ultrafast-engine`); the files keep `1.0.0`, so the same files build every alpha, the candidates and the final release.
 
 **One-time setup and release steps for a maintainer:**
 
@@ -143,8 +143,8 @@ and **required reviewers are recommended**: with them the upload waits in the Gi
    (`pip install --pre --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ "ultrafast-engine[hosted]"`) and run the quickstart,
    one strict example, `ultrafast devices` (`python -c "import ultrafast as uf; print(uf.devices())"`) and the MCP handshake (`ultrafast-mcp --workspace .` and one `tools/list`).
 7. Build the macOS NativeAOT wheel on your Mac (`./build.sh --components cpp python-native --platform osx-arm64`) and attach it with `gh release upload`.
-8. **Alpha:** tag `v1.0.0a1` on `main` (`git tag v1.0.0a1 && git push origin v1.0.0a1`) and approve the `pypi` environment. Afterwards `pip install --pre "ultrafast-engine[hosted]"` in a clean environment. Problems found in use are fixed in `v1.0.0a2`, `a3`, ... (alphas are never re-uploaded).
-   **Final:** when the alphas have settled, set `date-released` in `CITATION.cff`, tag `v1.0.0`, approve the `pypi` environment; then `pip install "ultrafast-engine[hosted]"` works without `--pre`.
+8. **Alpha:** tag the next alpha on `main` (for `a3`: `git tag v1.0.0a3 && git push origin v1.0.0a3`) and approve the `pypi` environment. Afterwards `pip install --pre ultrafast-engine` in a clean environment. Problems found in use are fixed in the next alpha (alphas are never re-uploaded).
+   **Final:** when the alphas have settled and the Windows checks (GPU back-ends, .NET Framework 4.8, OpticStudio) have run, set `date-released` in `CITATION.cff`, tag `v1.0.0`, approve the `pypi` environment; then `pip install "ultrafast-engine[hosted]"` works without `--pre`.
 9. A version cannot be re-uploaded to PyPI. If an upload is wrong, fix forward with the next version (a `rcN+1` on TestPyPI; the next alpha or `1.0.1` on PyPI).
 
 ## Single-folder packages (`--cli --python ...`)

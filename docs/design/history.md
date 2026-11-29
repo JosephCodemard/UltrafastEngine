@@ -1027,3 +1027,8 @@ kernel helpers come from the example's script and `_optics.py` through `sys.path
 fidelity drops the `beamProfile` instrument); `python/tests/test_readme_snippets.py` now copies the group's `_*.py` into the temporary tree. Errors against numpy
 stay printed as bounds, wall times are not quoted as results. `build/example_check.py Computing`, the snippet tests, `example_lint.py` (the one
 remaining problem, `user-element/dazzler.png` untracked, is not from this WP), `style_lint.py` and `mkdocs build --strict` are green.
+
+## Stage XX -- WP docs-1: version wording (a1, a2 published, a3 next) and known limitations of the alpha  (2026-11-29, `dev/wp-docs-1`, macOS arm64)
+
+* Version: README, roadmap (`ROADMAP.md` synced), index, install, releasing (step 8 generic, `a3` as the example), `python/README.md`, `AGENTS.md`, `PROJECT_STATUS.md`, `CHANGELOG.md` heading and decision E17a now say: `1.0.0a1` and `1.0.0a2` published, `1.0.0a3` next from `main`, files keep `1.0.0`, final after the Windows checks. Version strings in pyproject and props untouched.
+* New section "Known limitations of the alpha" in `docs/capabilities.md` (linked from index, install, README, roadmap): Windows/OpticStudio unverified, Zemax against a fake only, moved example numbers, chaotic cases, the 0.56 fs shock time source, memory estimate, carrier-resolved Raman 2 omega0 term, `selfSteepening: false` harmonics, spatial omega <= 0, carrier-resolved ionisation on `fieldHarmonic` 3, two-trace multiFrog. Each claim checked against `limitations.md`, history stages 55, 63-65 and 67 or the reference pages; `memory.md` now says the estimate can be up to ten times low.
