@@ -72,6 +72,8 @@ def test_readme_snippet_runs(readme, snippet, tmp_path):
     dst = tmp_path / src.relative_to(REPO)
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns("results", "results-*", "__pycache__", "*.npz"))
     _make_quick(dst)
+    for support in src.parent.glob("_*.py"):                  # support modules shared by the group (Computing/_optics.py)
+        shutil.copy(support, dst.parent / support.name)
     # an example that reads the files of another one (build/examples_cli.py DEPENDS) gets that folder next to it
     for dep in examples_cli.DEPENDS.get(src.relative_to(EXAMPLES).as_posix(), []):
         dep_dst = tmp_path / "docs" / "examples" / dep

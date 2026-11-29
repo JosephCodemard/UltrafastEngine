@@ -1,0 +1,13 @@
+{
+  "title": "Matrix-vector multiplication by light",
+  "summary": "y = A x by light: one lens is the DFT matrix and a 4f system is a circulant matrix, and the camera's |y|\u00b2 agrees with |A x|\u00b2 from numpy to a relative l2 error below 0.02 (lens) and 0.005 (4f).",
+  "group": "Computing",
+  "script": "matrix_vector.py",
+  "plugins": [],
+  "figures": [
+    "hero.png",
+    "animation.gif"
+  ],
+  "wave": 2,
+  "python": true
+}

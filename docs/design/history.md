@@ -1015,3 +1015,15 @@ and its optional figure script, the Python tab is the script without the docstri
 layout. No number changed: all 98 quoted values reproduce, and the stochastic ones (SPGD, the random diffuser, the random pistons) are seeded and
 already quoted to two or three digits. `example_check.py AdaptiveOptics`, the snippet tests, `example_lint.py`, `style_lint.py` and
 `mkdocs build --strict` are green. This was the last D2 group.
+## Stage 72 -- WP D2-Fibres: Fibres examples to the template with a CLI and a Python tab  (2026-11-29, `dev/wp-D2-Fibres`, macOS arm64)
+
+The three Fibres examples are script examples: the CLI tab runs the script, the Python tab is its plot-free core with `fidelity="full"` pinned (an explicit grid is shrunk by quick fidelity). The evolution figures need 30 to 90 runs, so the snippets keep only what the quoted lines need (`raman-soliton-shift` keeps its 24 lengths because its rate to three decimals depends on the sampling). The N = 3 soliton's return of the peak (1.003 x / 1.000 x in the old README, 1.001 x now) is quoted with two digits in the script and in the page. `build/example_check.py Fibres` (0 not reproduced), the snippet tests, `example_lint.py`, `style_lint.py`, `gallery.py` and `mkdocs build --strict` are green.
+
+## Stage 73 -- WP D2-Computing: Computing examples to the template with a CLI and a Python tab  (2026-11-29, `dev/wp-D2-Computing`, macOS arm64)
+
+Converted `4f-correlator`, `optical-convolution`, `matrix-vector` and `parallelism-and-time`: README to the template, `example.json` (`"wave": 2, "python": true`),
+CLI tab (runs the script, checks included) and Python tab (the builder core: system written out with `b.gap`, `b.lens`, `b.mask`, no plotting; scene and
+kernel helpers come from the example's script and `_optics.py` through `sys.path[:0] = [".", ".."]`). `_optics.run_intensity` pins `fidelity="full"` (quick
+fidelity drops the `beamProfile` instrument); `python/tests/test_readme_snippets.py` now copies the group's `_*.py` into the temporary tree. Errors against numpy
+stay printed as bounds, wall times are not quoted as results. `build/example_check.py Computing`, the snippet tests, `example_lint.py` (the one
+remaining problem, `user-element/dazzler.png` untracked, is not from this WP), `style_lint.py` and `mkdocs build --strict` are green.
