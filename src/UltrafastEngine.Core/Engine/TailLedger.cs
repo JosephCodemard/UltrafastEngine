@@ -43,7 +43,7 @@ namespace UltrafastEngine.Engine
             while (k < ratio && (long)k * main.N < maxN) k *= 2;
             if ((long)k * main.N > maxN) k = Math.Max(2, maxN / main.N);
             Factor = k;
-            Long = FrequencyGrid.Create(main.N * k, main.DTime, main.OmegaCenter);
+            Long = FrequencyGrid.Create(main.N * k, main.DTime, main.OmegaCenter).WithFrameOf(main);
             _axis = OmegaAxis.FromGrid(Long);
             _offset = Long.N / 2 - main.N / 2;
             _window = new double[main.N];

@@ -104,9 +104,10 @@ namespace UltrafastEngine.Gain
                     Executor.Combine(Materials.Select(t => (LinearTerm)new BulkTerm(t.M, t.L)), axis, out ph, out _, out _, out _);
                 }
                 double a = Math.Sqrt(1 - Loss);
+                var off = g.OmegaOffsetFromReport();   // the GDD / TOD about the pulse carrier: no group delay left at the frame (WP P9)
                 for (int i = 0; i < n; i++)
                 {
-                    double W = g.OmegaOffset[i];
+                    double W = off[i];
                     _h[i] = Complex.FromPolarCoordinates(a, ph[i] + 0.5 * GddS2 * W * W + TodS3 * W * W * W / 6);
                 }
                 _kerr = Materials.Sum(t => t.M.N2 * t.L) * g.OmegaCenter / PhysicalConstants.SpeedOfLightMPerS;
@@ -409,7 +410,7 @@ namespace UltrafastEngine.Gain
             var axis = OmegaAxis.FromGrid(g);
             var bulk = new BulkTerm(S.Host, S.LengthM);
             Executor.Combine(new LinearTerm[] { bulk }, axis, out var phHost, out _, out _, out _);
-            ctx.Own = bulk.DispersionAt(w0);
+            ctx.Own = Executor.Reported(bulk, g);   // booked at the frame the host term removed (the pulse carrier, WP P9)
             // transverse grid
             ITransverseBasis basis = null; TransverseProfile prof = null;
             if (spatial)
@@ -602,7 +603,7 @@ namespace UltrafastEngine.Gain
             var axis = OmegaAxis.FromGrid(g);
             var bulk = new BulkTerm(S.Host, S.LengthM);
             // the host's carrier phase and delay, per pass; a regenerative amplifier's count is not known yet, so its phase is not stated
-            { var host = bulk.DispersionAt(p.Grid.OmegaCenter); ctx.Own = new DispersionPoint { FramePhaseRad = host.FramePhaseRad * Passes, FrameDelayS = host.FrameDelayS * Passes }; ctx.PhaseLost = Geometry == "regenerative"; }
+            { var host = Executor.Reported(bulk, p.Grid); ctx.Own = new DispersionPoint { FramePhaseRad = host.FramePhaseRad * Passes, FrameDelayS = host.FrameDelayS * Passes }; ctx.PhaseLost = Geometry == "regenerative"; }
             Executor.Combine(new LinearTerm[] { bulk }, axis, out var phHost, out _, out _, out _);
             var gc = new GainCrystal(S.Medium, S.LengthM, S.Slices, S.Pump, wmode, null, S.Doping);
             if (S.Ase) gc.Ase = new Random(S.AseSeed);

@@ -128,7 +128,8 @@ other face. With equal arms all the light then goes back towards the source.
 
 ### Interference
 
-The field is stored in a co-moving frame: each element removes its carrier phase and group delay. A ledger keeps them for
+The field is stored in a co-moving frame: each element removes its carrier phase (at the lattice centre ω₀) and its group
+delay (at the pulse carrier, which on a snapped lattice is up to half a step from ω₀). A ledger keeps them for
 each path. An element runs once per packet per input port, and packets arriving at one port merge when they share a
 source and fit one time window:
 

@@ -720,13 +720,13 @@ namespace UltrafastEngine.Physics
             return a;
         }
 
-        /// <summary>Positive-frequency axis of the field grid (omega &gt; 0), carrier at CarrierBin - 1.</summary>
+        /// <summary>Positive-frequency axis of the field grid (omega &gt; 0), carrier at CarrierBin - 1; its frame is the envelope's (the pulse carrier).</summary>
         public OmegaAxis PositiveAxis()
         {
             int nf = Field.N;
             var w = new double[nf / 2 - 1];
             for (int k = 0; k < w.Length; k++) w[k] = Field.OmegaAbsolute[nf / 2 + 1 + k];
-            return new OmegaAxis(w, CarrierBin - 1);
+            return new OmegaAxis(w, CarrierBin - 1, Envelope.FrameOmega);
         }
     }
 

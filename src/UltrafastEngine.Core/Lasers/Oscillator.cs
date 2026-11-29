@@ -179,7 +179,7 @@ namespace UltrafastEngine.Lasers
             if (S.Model == "parametric" || p.Grid.N <= no) return Run(ctx, p);
             // iterate on a smaller window (same time step and carrier): the central part of the run's window;
             // the result is embedded back exactly (zero padding in time)
-            var big = p.Grid; var small = FrequencyGrid.Create(no, big.DTime, big.OmegaCenter);
+            var big = p.Grid; var small = FrequencyGrid.Create(no, big.DTime, big.OmegaCenter).WithFrameOf(big);
             int off = big.N / 2 - no / 2;
             Complex[] Crop(Complex[] a) { var t = SpectralTransform.FreqToTime(a); var c = new Complex[no]; Array.Copy(t, off, c, 0, no); return SpectralTransform.TimeToFreq(c); }
             Complex[] Embed(Complex[] a) { var t = SpectralTransform.FreqToTime(a); var c = new Complex[big.N]; Array.Copy(t, 0, c, off, no); return SpectralTransform.TimeToFreq(c); }

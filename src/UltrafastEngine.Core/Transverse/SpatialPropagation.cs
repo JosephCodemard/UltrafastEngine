@@ -463,7 +463,7 @@ namespace UltrafastEngine.Transverse
             }
             if (Medium != null && Medium.IsActive && Medium.N2 > 0 && !Medium.ReplaceKerr)
             {
-                double lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / g.OmegaCenter, n0 = Material.IndexAt(g.OmegaCenter);
+                double lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / g.ReportOmega, n0 = Material.IndexAt(g.ReportOmega);
                 ctx.Record.Values["peakPowerOverCritical"] = PulseMetrics.TemporalPower(p).Max() / (PhysicalConstants.CriticalPowerFactor * lam * lam / (8 * Math.PI * n0 * Medium.N2));
             }
             if (basis.Kind == "cartesian")
@@ -503,7 +503,7 @@ namespace UltrafastEngine.Transverse
             basis = prof.Basis;
             var axis = OmegaAxis.FromGrid(g);
             Executor.Combine(Bg(ctx), axis, out var phX, out var ampX, out var phY, out var ampY);
-            double tauEl = Bg(ctx).Sum(b => b.GroupDelayAt(g.OmegaCenter));
+            double tauEl = Bg(ctx).Sum(b => b.GroupDelayAt(g.FrameOmega));
             var own = new DispersionPoint(); foreach (var b in Bg(ctx)) own += Engine.Executor.Reported(b, g);
             ctx.Own = own;
             double e0 = p.TotalEnergyJ();

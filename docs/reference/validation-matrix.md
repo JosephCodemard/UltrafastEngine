@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **759 tests** in 80 classes. **494** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **28** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **760 tests** in 81 classes. **497** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **28** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -12,6 +12,7 @@ Every C# test of the engine: **759 tests** in 80 classes. **494** of them check 
 | [Gaussian beam tracking: thermal lenses and spatio-temporal couplings](#beamtrackingtests) | `BeamTrackingTests` | 17 | 16 |
 | [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 12 | 8 |
 | [Branched systems: ports, graph compiler, interference, loops](#branchingtests) | `BranchingTests` | 19 | 8 |
+| [Grids: the co-moving frame and the carrier](#carrierframetests) | `CarrierFrameTests` | 5 | 5 |
 | [Material catalogue: values pinned, provenance, user catalogues](#cataloguesnapshottests) | `CatalogueSnapshotTests` | 1 | 1 |
 | [Material catalogue: values pinned, provenance, user catalogues](#cataloguetests) | `CatalogueTests` | 16 | 4 |
 | [Resonators, partial coherence, thermal stress birefringence, amplifier thermal lens](#cavityandcoherencetests) | `CavityAndCoherenceTests` | 9 | 8 |
@@ -85,7 +86,7 @@ Every C# test of the engine: **759 tests** in 80 classes. **494** of them check 
 | [Run validity and pulse metrics](#validitytests) | `ValidityTests` | 11 | 7 |
 | [Outputs: z snapshots](#zsnapshottests) | `ZSnapshotTests` | 7 | 7 |
 | [Zemax plugin: ZOS-API connection](#zemaxconnectiontests) | `ZemaxConnectionTests` | 7 | 0 |
-| [Zemax plugin: export and replay](#zemaxtests) | `ZemaxTests` | 14 | 5 |
+| [Zemax plugin: export and replay](#zemaxtests) | `ZemaxTests` | 10 | 3 |
 
 ## AoDeviceTests
 
@@ -226,6 +227,18 @@ Branched systems: ports, graph compiler, interference, loops.
 | `TwoSourcesOnOnePort_AreAnError_NamingThePort` | -- | -- |
 | `UnusedPorts_RaiseAlerts_AndBecomeVirtual_UnlessDeclared` | -- | -- |
 | `Validate_PrintsTheGraph` | -- | -- |
+
+## CarrierFrameTests
+
+Grids: the co-moving frame and the carrier.
+
+| test | reference | tolerance |
+|---|---|---|
+| `DispersionAfterACrystal_KeepsThePulseCentred` | group delay of an analytic index removed at the pulse carrier after a crystal: centroid unchanged by the plate | 1e-3 fs |
+| `FundamentalSoliton_TenFs_OnTheDefaultGrid_StaysCentredAndKeepsItsShape` | fundamental soliton of the NLSE: \|A(z,T)\|^2 = P0 sech^2(T/T0), unchanged and centred in the co-moving frame | centroid 1e-3 fs; shape 1e-4 |
+| `GainElement_ArrivalAndCentroid_AreIndependentOfSnapCarrier` | invariance: arrival = host group delay at the requested carrier, whatever the lattice | 1e-9 (arrival), 1e-2 fs (centroid) |
+| `LinearDispersion_OnASnappedLattice_RemovesTheGroupDelayAtThePulseCarrier` | group delay dk/domega = k1 + b2 (omega - w0) of an analytic index: arrival L k1, GDD b2 L, centroid 0 | 1e-9 (arrival), 1e-6 (GDD), 1e-4 fs (centroid) |
+| `SchulteCell_ThreeBounces_IsIndependentOfSnapCarrier` | invariance: the physics does not depend on where the frequency lattice sits relative to the carrier (Schulte et al., Opt. Lett. 41, 4511 (2016) cell) | 1e-5 (asserted; acceptance 1e-3), arrival 1e-9 |
 
 ## CatalogueSnapshotTests
 
@@ -1397,10 +1410,6 @@ Zemax plugin: export and replay.
 | `Paraxial_ThickLensMatrixFromOperandsEqualsTheClosedForm` | thick lens ray matrix (Siegman, Lasers, ch. 15; Hecht, Optics, 6.1): M = R2 T(t) R1 with R_i = [[1, 0], [-P_i, 1]], T = [[1, t / n], [0, 1]] | 1e-12 |
 | `RecordReplay_ReproducesTheSampleExactly` | -- | -- |
 | `Slab_InterfacesAoiCoatingAndFresnel` | -- | -- |
-| `Stage_ConfigErrorsNonlinearElementsAndSampleFileRoundTrip` | -- | -- |
-| `Stage_MartinezStretcherEqualsTheTreacyPairOfNegativeSeparation` | Martinez, IEEE JQE 23, 59 (1987): the stretcher is a grating pair of effective separation a + b - 2 f along the axis (negative: stretching); Treacy, IEEE JQE 5, 454 (1969) | GDD 1e-5, TOD 1e-4, FOD 0.15 |
-| `Stage_PrismPairGddAndTodEqualTheForkPathFormula` | Fork, Martinez, Gordon, Opt. Lett. 9, 150 (1984): prism-pair phase path P = L cos(beta); GDD = lambda^3 P'' / (2 pi c^2), TOD = -lambda^4 (3 P'' + lambda P''') / (4 pi^2 c^3) | GDD 1e-4, TOD 1e-3 |
-| `Stage_ReplacesTheGapElementsWithOneTaylorElementThatRunsLikeTheTable` | -- | -- |
 | `Treacy_GroupPathMatchesTreacyAndBeatsPhasePath` | Treacy, IEEE JQE 5, 454 (1969) | 0.5 % |
 | `Zernike_DefocusAndAstigmatismGiveTheAnalyticPhaseAtPupilPoints` | Noll, J. Opt. Soc. Am. 66, 207 (1976): Z4 = sqrt(3) (2 rho^2 - 1), Z6 = sqrt(6) rho^2 cos 2 theta | 1e-12 |
 | `Zernike_ExportOptionsSignPositionTiltAndRadius` | -- | -- |

@@ -855,3 +855,25 @@ before-sample density) and `uf_chi2_plasma_add` (Drude index and loss on every f
 * Decisions (owner away): (1) no new ZOS-API call: the stage works on the sampled data, so the record / replay and sample file carry it. (2) An unfolded lens-pair Martinez was tried first and **rejected**: reflecting the geometry about the vertex plane changes the path by y^2 / f (the TOD came out 0.43 of the Treacy value); the folded two-mirror layout is exact (TOD 5e-6). An ideal thin lens would need its phase in the group delay, which the sampler does not read: noted in the docs (use real mirrors or glass). (3) Taylor element, not a table, for the stage; the table stays the default for the other gaps. (4) FOD is reported but is the least accurate (9 % on a 3 % band in the test, tolerance 15 %).
 * Tests (`ZemaxTests.Stage_*`): prism pair GDD to 1e-4 and TOD to 1e-3 against the Fork phase path P = L cos(beta) differentiated numerically from the closed-form Snell deviation, and the closed form -4 L n'^2 lambda^3 / (2 pi c^2) (-541.7 fs^2 at L = 500 mm), proportional to L; Martinez GDD 1e-5, TOD 1e-4 against the Treacy pair of separation (a + b - 2 f) cos(theta_d) (+2.58e6 fs^2), zero at a = b = f; the Taylor element and the table give the same engine GDD (2e-3) and TOD (2e-2); config errors, nonlinear element in a stage, sample file round trip.
 * Untested without OpticStudio: tilted planes, gratings and folded mirrors in sequential mode, negative glass path between infinite planes: `HARDWARE-CHECKLIST.md` step 4d.
+
+## Stage 61 -- WP P9: the co-moving frame follows the pulse carrier  (2026-11-29, `dev/wp-P9`, macOS arm64)
+
+* With `snapCarrier` (the default) the lattice centre sits up to half a step from the requested carrier, where the pulse is built; linear terms
+  removed the group delay at the lattice centre, so a dispersive pulse drifted by GDD x offset (a 10 fs soliton over 5 L_D on the default
+  grid: 1.13 fs, sampled peak 0.27 % low). **Decision:** terms now remove phi(lattice centre) + tau(pulse carrier)(omega - centre): the delay at
+  the pulse carrier, the carrier phase still at the centre. The removed part stays linear in omega, so the path ledger and `MultiPort`
+  formulas (omega0 = centre) are unchanged. `OmegaAxis.FrameOmega`, `FrequencyGrid.FrameOmega` (= `ReportOmega`) and
+  `FrequencyGrid.WithFrameOf` (re-planned grids, the tail grid, the oscillator window and a crystal's main-colour grid keep the frame);
+  `Executor.Reported` books GD, frame delay, GDD and TOD at the pulse carrier; the delayed-response clock (`tauEl`), the field solver's
+  positive axis, the gain elements and the fitting plugin follow.
+* **Schulte finding:** the 1.4 % / 0.4 % `snapCarrier` dependence of the 36-bounce cell is not the frame (moving the requested carrier by the
+  same amount unsnapped changes B by 1e-5; the frame fix leaves it). It is the transverse spectral sampling: 48 stored frequencies on lattice
+  bins interpolate the profile differently (1e-5 per bounce), amplified by the stepper at tolerance 1e-6. With every bin stored the two
+  lattices agree to 1e-7 in B. The cell is also about 1 % from converged B at tolerance 1e-6 and its outer-slope bandwidth moves in one-bin steps.
+  Recorded in `limitations.md`, `capabilities.md` and the paper README; `run.py` keeps `snapCarrier: false`.
+* Tests `CarrierFrameTests` (5): the soliton (centroid 0, sech² to 1e-4, equal to the unsnapped run), an analytic k(omega) plate (arrival L k1
+  to 1e-9, GDD b2 L, centroid 0), three Schulte bounces with every bin stored (1e-5), a gain element's arrival and a plate after a crystal;
+  all but the Schulte one fail on the old code. `PropagationTests.Stretcher_*` now expects arrival = tau0 (the delay at the pulse carrier).
+* Physics review: two bugs fixed (the single-pass gain element booked its delay at the centre; a crystal's output grid lost the frame) and
+  the amplifier's between-pass GDD / TOD taken about the pulse carrier, the fitting backward clock moved. Kept and recorded: the carrier
+  constants still at the centre (`ResponseOmega0`, Kerr-lens n0, crystal internal frame) and merge grids of other colours (`limitations.md`).

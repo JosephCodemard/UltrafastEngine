@@ -14,7 +14,8 @@
 //     PathLedger Clone()
 //     void Add(DispersionPoint own)                                 add one element's phase and delay
 //
-// The true field is the stored one times exp(i (PhaseRad + (omega - omega0) FrameDelayS)).
+// The true field is the stored one times exp(i (PhaseRad + (omega - omega0) FrameDelayS)), omega0 the lattice centre: PhaseRad is
+// taken there and FrameDelayS at the pulse carrier (FrequencyGrid.FrameOmega, WP P9); the removed part is linear in omega either way.
 // Reference: docs/reference/branches.md.
 
 using UltrafastEngine.Physics;
