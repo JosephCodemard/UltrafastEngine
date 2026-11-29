@@ -80,7 +80,8 @@ dA(ω)/dz|_NL = w(ω) · (1 + τ_shock (ω − ω0)) · F{ i γ0 C(t) [(1 − fR
 
 This is the same as propagating C with γ(ω) = n2 ω / (c √(A_eff(ω) A_eff(ω0))), the form of Lægsgaard and of
 gnlse-python. The state, the outputs and every reported energy stay those of the physical field A (|A|² is power).
-Without Raman and loss the photon number Σ |A(ω)|² / ω is conserved exactly. The ratio n_eff(ω0) / n_eff(ω) of
+Without loss, and with the default shock time 1/ω0, the photon number Σ |A(ω)|² / ω is conserved exactly, Raman included
+(a set `shockTimeS` other than 1/ω0 does not conserve it). The ratio n_eff(ω0) / n_eff(ω) of
 Lægsgaard's γ is taken as 1.
 
 **The shock time it implies.** Expand to first order in the slope a = d ln A_eff / dω at ω0. Without dispersion the
@@ -101,7 +102,7 @@ weights w(ω) stay, because they belong to the mode, not to the self-steepening.
 can reach zero when τ > 1/ω0 (at ω = ω0 − 1/τ). It is a first-order model: keep the spectrum well inside that frequency.
 
 **Where they run.** Both act on the 1-D envelope and carrier-resolved field paths (the carrier-resolved path uses
-ω0 (1 + τ (ω − ω0)) in place of ω). The GPU plugin takes `shockTimeS`. An `effectiveArea` table keeps the element on the
+ω0 (1 + τ (ω − ω0)), clamped at 0 below ω0 − 1/τ, in place of ω). The GPU plugin takes `shockTimeS`. An `effectiveArea` table keeps the element on the
 CPU (the note says why). With a `transverse` (spatial) model, the mode is the propagated field itself, so either key is
 an error there.
 
@@ -181,13 +182,14 @@ reported lengths.
 `FiberModeAreaTests` checks the following:
 
 * A constant `effectiveArea` table equals `effectiveAreaM2` to 1e-12, and `shockTimeS` = 1/ω0 equals the default to 1e-10.
-* The photon number is conserved to 1e-6 by a higher-order soliton when the area doubles across the spectrum.
+* The photon number is conserved to 1e-6 by a higher-order soliton with Raman when the area doubles across the spectrum.
 * A user shock time of 3 fs (dispersionless, Raman off) at 0.6 of the shock distance delays the intensity peak by
   3 γ τ P0 z to 1 %. The steepest edge follows the kinematic solution to 3 %; that solution diverges at the
   Anderson-Lisak shock distance z_s = √(e/2) T0 / (3 γ P0 τ) of a Gaussian (Phys. Rev. A 27, 1393 (1983)).
 * A linear area slope a = −1 fs steepens with 1/ω0 − a/3 (1 %), the same as `shockTimeS` = 1/ω0 − a/3.
 * The Dudley benchmark with its published τ_shock = 0.56 fs has N = 8.7, and its strongest blue feature lies at the
-  652 nm phase-matching resonance (2 %).
+  652 nm phase-matching resonance (2 %); these two do not depend on τ. The Raman soliton peaks at 1145 nm (1190 nm with 1/ω0),
+  a value of this engine, not read off the published figure.
 * An area table keeps the element off the GPU, and the shock time reaches it as the device factor.
 
 ## Limits

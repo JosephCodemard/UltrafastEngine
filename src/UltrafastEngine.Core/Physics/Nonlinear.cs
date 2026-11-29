@@ -887,10 +887,11 @@ namespace UltrafastEngine.Physics
             {
                 if (g.OmegaAbsolute[j] > wCut) { rate[j] = Complex.Zero; continue; }
                 double w = g.OmegaAbsolute[j];
-                double ws = _m.EnableSelfSteepening ? (double.IsNaN(_m.ShockTimeS) ? w : w0 * EnvelopeProblem.SteepeningFactor(w, w0, _m.ShockTimeS)) : Math.Sign(w) * w0;
+                // a user shock time: w0 (1 + tau (w - w0)), clamped at 0 (it would change sign below w0 - 1/tau, which the field grid reaches)
+                double ws = _m.EnableSelfSteepening ? (double.IsNaN(_m.ShockTimeS) ? w : Math.Max(0.0, w0 * EnvelopeProblem.SteepeningFactor(w, w0, _m.ShockTimeS))) : Math.Sign(w) * w0;
                 var v = Complex.ImaginaryOne * (ws / c) * GR[j];
                 if (GI != null) v -= (Math.Abs(ws) / c) * GI[j];
-                rate[j] = _areaW != null ? v * _areaW[j] : v;
+                rate[j] = v;
             }
             rate[nf / 2] = Complex.Zero;
             if (disp != null)
@@ -898,6 +899,7 @@ namespace UltrafastEngine.Physics
                 var ec = new Complex[nf]; for (int i = 0; i < nf; i++) ec[i] = e[i];
                 DispersiveResponses.AddRate(disp, ec, g.OmegaAbsolute, rate, 0, nf / 2 + 1, wCut);
             }
+            if (_areaW != null) for (int j = nf / 2 + 1; j < nf; j++) rate[j] *= _areaW[j];   // the output weight of the Laegsgaard form, on every term
             return peak * w0 / c * 0.75; // cycle-average of (2/3)*2*I -> I : report envelope-equivalent peak
         }
     }

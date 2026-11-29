@@ -96,14 +96,15 @@ namespace UltrafastEngine.Tests
             Assert.Greater(MaxDiff(a0.Input.Ax, a0.Output.Ax), 0.1, "the fibre is strongly nonlinear (the comparison is not trivial)");
         }
 
-        /// <summary>The Laegsgaard form conserves the photon number sum |A(w)|^2 / w without Raman and loss, whatever A_eff(omega)
-        /// (d/dz sum |C|^2/(w g) = 2 Re(i gamma0/w0 int |C|^4 dt) = 0 with g = sqrt(A0/A)): a higher-order soliton in a fibre whose area
-        /// doubles across the spectrum keeps it to the stepper's accuracy (1e-6), and the output differs from the constant-area run.</summary>
+        /// <summary>The Laegsgaard form conserves the photon number sum |A(w)|^2 / w without loss, whatever A_eff(omega), Raman included
+        /// (d/dz sum |C|^2/(w g) = 2 Re(i gamma0/w0 int C* F^-1{F{C (h * |C|^2)}} dt) = 0 for a real response h, with g = sqrt(A0/A)): a
+        /// higher-order soliton with Blow-Wood Raman in a fibre whose area doubles across the spectrum keeps it to the stepper's accuracy
+        /// (1e-6), and the output differs from the constant-area run.</summary>
         [Test(Reference = "Laegsgaard, Opt. Express 15, 16110 (2007): photon-number-conserving pseudo-field form", Tolerance = "1e-6")]
         public void PhotonNumber_IsConserved_WithAStronglyVaryingEffectiveArea()
         {
             var pulse = O("shape", "sech2", "centerWavelengthM", Lam, "durationFwhmS", 50e-15, "peakPowerW", 6000.0);
-            JsonObject Fiber(JsonObject area) { var el = O("id", "f", "type", "fiber", "lengthM", 0.3, "betasPsKm", new[] { -20.0, 0.12 }, "n2", 2.6e-20, "raman", "none"); foreach (var kv in area) el.Set(kv.Key, kv.Value); return el; }
+            JsonObject Fiber(JsonObject area) { var el = O("id", "f", "type", "fiber", "lengthM", 0.3, "betasPsKm", new[] { -20.0, 0.12 }, "n2", 2.6e-20, "raman", "silica"); foreach (var kv in area) el.Set(kv.Key, kv.Value); return el; }
             var table = O("effectiveArea", O("wavelengthsNm", new[] { 1000.0, 1300.0, 1550.0, 1800.0, 2400.0 }, "modeFieldDiametersM", new[] { 4.0e-6, 5.0e-6, 6.0e-6, 7.2e-6, 9.0e-6 }));
             var r = Run(Fiber(table), pulse, 8192, 10e-12);
             double nIn = PhotonNumber(r.Input), nOut = PhotonNumber(r.Output);
@@ -193,6 +194,16 @@ namespace UltrafastEngine.Tests
             Assert.Close(res, lamBest, 0.02, 0, "blue spectral peak (dispersive wave)");
             var r0 = Run(Pcf(), pulse, 8192, 12.5e-12, 1e-6);
             Assert.Greater(MaxDiff(r0.Output.Ax, r.Output.Ax), 0.05, "0.56 fs against 1/omega0 changes the supercontinuum");
+            // the shock-time-sensitive number: the Raman soliton (strongest density above 1000 nm) is 1145 nm with 0.56 fs, 1190 nm with 1/omega0
+            double Red(PulseField p)
+            {
+                var ww = p.Grid.OmegaAbsolute; var ss = p.SpectralIntensity(); double bb = 0, lb = 0;
+                for (int i = 0; i < ww.Length; i++) { if (!(ww[i] > 0)) continue; double lam = 2 * Math.PI * C / ww[i]; if (lam < 1000e-9 || lam > 1400e-9) continue; double sl = ss[i] * ww[i] * ww[i]; if (sl > bb) { bb = sl; lb = lam; } }
+                return lb;
+            }
+            double red = Red(r.Output), red0 = Red(r0.Output);
+            Assert.Close(1145e-9, red, 0.01, 0, "Raman soliton with tau_shock = 0.56 fs (this engine; not read off the published figure)");
+            Assert.Greater(red0 - red, 25e-9, "a larger shock time slows the soliton self-frequency shift here");
         }
 
         /// <summary>The area table runs only on the CPU (the device problem has no Laegsgaard weights); the shock time reaches the device
