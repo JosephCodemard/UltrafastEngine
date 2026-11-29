@@ -218,7 +218,9 @@ namespace UltrafastEngine.Schema
             add(new ComponentSpec("outputs", "", "Files written by the CLI / WriteAll.")
                 .Bool("json", "summary.json and provenance.json", "true").Bool("npz", "result.npz", "true").Bool("csv", "CSV files", "true")
                 .Int("maxPoints", "Cap exported traces (0 = full grid incl. complex fields)", "0")
-                .Enum("keepProfiles", new[] { "all", "used" }, "Transverse profiles kept in the result: all (after every element) or used (only where an instrument or the end reads one, and before such an element); used saves memory on large grids", "all"));
+                .Enum("keepProfiles", new[] { "all", "used" }, "Transverse profiles kept in the result: all (after every element) or used (only where an instrument or the end reads one, and before such an element); used saves memory on large grids", "all")
+                .Int("zSnapshots", "Field snapshots along z inside every propagating nonlinear element (bulk, fibre ...): N positions z = k L / N, k = 1..N (the last is the element output), written as el_<id>_zsnap_* arrays in result.npz; 0 = off. Counted in the memory estimate (N x grid points x 40 B per element)", "0")
+                .Items("zSnapshotElements", "string", "Element ids that take the z snapshots (default: every nonlinear propagating element)"));
             add(new ComponentSpec("transverse", "", "Spatial model of an element (docs/reference/spatial-models.md).")
                 .Enum("model", new[] { "none", "radial", "cartesian" }, "Representation", "none")
                 .Int("points", "Radial samples (cartesian: nx = ny if omitted)", "64")

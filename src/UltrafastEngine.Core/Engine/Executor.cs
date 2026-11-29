@@ -195,6 +195,14 @@ namespace UltrafastEngine.Engine
                     res.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "The output pulse has {0} separate peaks above half maximum: its FWHM ({1}) spans them all and holds {2:P1} of the energy; the main lobe around the highest peak is {3}{4:G4} fs wide and holds {5:P1} (mainLobeFwhmS, mainLobeEnergyFraction){6}; see also rmsWidthS, temporalStrehl or the temporal trace.", so.PeakCount, double.IsNaN(so.FwhmS) ? "undefined: the pulse reaches the edge of the time window" : (so.FwhmS * 1e15).ToString("G4", CultureInfo.InvariantCulture) + " fs", so.FwhmEnergyFraction, so.MainLobeAtWindowEdge ? "at least " : "", so.MainLobeFwhmS * 1e15, so.MainLobeEnergyFraction, so.MainLobeAtWindowEdge ? "; the main lobe reaches the edge of the time window, so its width is only a lower bound: enlarge the window" : ""));
             }
 
+            if (measure && cr.Run.Outputs != null && cr.Run.Outputs.ZSnapshots > 0)
+            {
+                var got = new HashSet<string>(res.Records.Where(r => r.Arrays.Any(a => a.Name.EndsWith("_zsnap_z_m", StringComparison.Ordinal))).Select(r => r.Id), StringComparer.OrdinalIgnoreCase);
+                foreach (var id in cr.Run.Outputs.ZSnapshotElements.Where(i => !got.Contains(i)))
+                    res.Warnings.Add("outputs.zSnapshotElements names '" + id + "', which took no z snapshots: only bulk, fibre and other propagating nonlinear elements of non-zero length do (not spatial, active or linear elements). Name such an element or remove the id.");
+                if (got.Count == 0 && cr.Run.Outputs.ZSnapshotElements.Count == 0)
+                    res.Warnings.Add("outputs.zSnapshots is " + cr.Run.Outputs.ZSnapshots + " but no element took snapshots: only propagating nonlinear elements (bulk, fibre ...) do. Remove the option or add such an element.");
+            }
             if (measure) MeasureInstruments(cr, res, cancel);
             Specs.Fidelity.Assess(res);
             res.FinishValidity();
@@ -214,6 +222,8 @@ namespace UltrafastEngine.Engine
             public string InputPort; public Dictionary<string, PulseField> LastOutputs; public Dictionary<string, double> LastByproductTilts;
             /// <summary>outputs.keepProfiles = "used": the element ids whose profile is read later (null = keep all); LastId the previous element.</summary>
             public HashSet<string> KeepProfiles; public List<string> Pending = new List<string>();
+            /// <summary>outputs.zSnapshots: the sink of the nonlinear element being run (set by PropagateEnvelope / PropagateField, finished after the element).</summary>
+            public ZSnapshotSink ZSnap;
         }
 
         /// <summary>Element ids whose output profile is read after the run: where an instrument is, the element before each (instruments that look
@@ -334,9 +344,10 @@ namespace UltrafastEngine.Engine
                 double deadFraction = 0;
                 var pulseBefore = pulse;
                 double tauEl = seg.Background.Sum(b => b.GroupDelayAt(grid.OmegaCenter));
+                var zs = ZSnapshotSink.For(cr, el, seg.LengthM, res); st.ZSnap = zs;
                 pulse = seg.CarrierResolved
-                    ? PropagateField(cr, pulse, seg, arrival, tauEl, el.Id, stats, rec, prog)
-                    : PropagateEnvelope(cr, pulse, seg, AxisOf(grid), arrival, tauEl, el.Id, stats, prog, out deadFraction);
+                    ? PropagateField(cr, pulse, seg, arrival, tauEl, el.Id, stats, rec, prog, zs)
+                    : PropagateEnvelope(cr, pulse, seg, AxisOf(grid), arrival, tauEl, el.Id, stats, prog, out deadFraction, zs);
                 if (lensPowerBefore > 0)
                 {
                     double pAfter = KerrLens.EffectivePowerW(PulseMetrics.TemporalPower(pulse), seg.KerrLens);
@@ -387,6 +398,7 @@ namespace UltrafastEngine.Engine
             }
             if (splitNarrow) pulse = ApplyLinear(tail, pulse, narrowHalf, AxisOf(pulse.Grid), rec, ref own, AxisOf, cr.Run.Grid.TailExactSteps);
             pulse = ApplyLinear(tail, pulse, el.Post, AxisOf(pulse.Grid), rec, ref own, AxisOf, cr.Run.Grid.TailExactSteps);
+            st.ZSnap?.Finish(rec, pulse); st.ZSnap = null;
             if (tail != null && !ReferenceEquals(pulse.Grid, tail.Main))
             {
                 res.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "Element '{0}' changed the grid or carrier: the delayed-light tail ({1:G3} J) is dropped from here on.", el.Id, tail.TailEnergyJ));
@@ -777,7 +789,7 @@ namespace UltrafastEngine.Engine
             return tot > 0 && edge > 1e-10 * tot;
         }
 
-        private static PulseField PropagateEnvelope(CompiledRun cr, PulseField p, NonlinearSegment seg, OmegaAxis axis, double arrival, double tauEl, string id, StepStatistics stats, Action<double> prog, out double deadFraction)
+        private static PulseField PropagateEnvelope(CompiledRun cr, PulseField p, NonlinearSegment seg, OmegaAxis axis, double arrival, double tauEl, string id, StepStatistics stats, Action<double> prog, out double deadFraction, ZSnapshotSink zs = null)
         {
             var g = p.Grid; int n = g.N;
             Combine(seg.Background, axis, out var phX, out var ampX, out var phY, out var ampY);
@@ -787,6 +799,7 @@ namespace UltrafastEngine.Engine
             Array.Copy(p.Ax, 0, state, 0, n);
             if (!scalar) Array.Copy(p.Ay, 0, state, n, n);
             stats.Representation = scalar ? "envelope (x only)" : "envelope (x, y)";
+            zs?.Attach(stats, s => { var sx = new Complex[n]; Array.Copy(s, 0, sx, 0, n); Complex[] sy = null; if (!scalar) { sy = new Complex[n]; Array.Copy(s, n, sy, 0, n); } return (sx, sy); });
             var outS = Steppers.Propagate(prob, state, cr.Run.Stepper, stats, prog);
             var ax = new Complex[n]; var ay = new Complex[n];
             Array.Copy(outS, 0, ax, 0, n);
@@ -813,7 +826,7 @@ namespace UltrafastEngine.Engine
             return p.WithSpectrum(ax, ay);
         }
 
-        private static PulseField PropagateField(CompiledRun cr, PulseField p, NonlinearSegment seg, double arrival, double tauEl, string id, StepStatistics stats, ElementRecord rec, Action<double> prog)
+        private static PulseField PropagateField(CompiledRun cr, PulseField p, NonlinearSegment seg, double arrival, double tauEl, string id, StepStatistics stats, ElementRecord rec, Action<double> prog, ZSnapshotSink zs = null)
         {
             var g = p.Grid; int n = g.N;
             double harmonic = cr.Run.Physics.FieldHarmonic;
@@ -830,6 +843,7 @@ namespace UltrafastEngine.Engine
             var prob = new FieldProblem(map, seg.Medium, seg.Beam, seg.LengthM, phX, ampX, arrival, tauEl, id) { N0 = seg.Material.IndexAt(g.OmegaCenter) };
             var e0 = map.ToField(p.Ax);
             stats.Representation = "carrier-resolved field (" + map.Field.N + " points, x" + map.Oversample + ")";
+            zs?.Attach(stats, s => (map.ToEnvelope(s), null));
             var e1 = Steppers.Propagate(prob, e0, cr.Run.Stepper, stats, prog);
             // energy that left the envelope band (harmonics)
             // the state carries the positive frequencies (the negative half is not propagated): energy = DC + 2 x positive half

@@ -161,6 +161,11 @@ namespace UltrafastEngine.Specs
         /// <summary>"all" (default): the transverse profile after every element stays in the result; "used": only where an instrument
         /// or the end reads it (and before such an element; probes keep their 1-D snapshots), so a long chain on a large grid holds one or two profiles, not one per element.</summary>
         public string KeepProfiles { get; set; } = "all";
+        /// <summary>Field snapshots along z inside every propagating nonlinear element (bulk, fibre ...): N equally spaced positions z = k L / N, k = 1..N
+        /// (the last one is the element output); 0 = none. Stored as el_&lt;id&gt;_zsnap_* arrays.</summary>
+        public int ZSnapshots { get; set; }
+        /// <summary>Element ids that take the snapshots (empty = every nonlinear propagating element).</summary>
+        public List<string> ZSnapshotElements { get; } = new List<string>();
 
         public static OutputOptions FromJson(JsonObject o)
         {
@@ -170,6 +175,9 @@ namespace UltrafastEngine.Specs
             r.MaxPoints = o.GetInt("maxPoints", 0);
             r.KeepProfiles = o.GetString("keepProfiles", "all").ToLowerInvariant();
             if (r.KeepProfiles != "all" && r.KeepProfiles != "used") throw new JsonException("outputs.keepProfiles must be \"all\" or \"used\".");
+            r.ZSnapshots = o.GetInt("zSnapshots", 0);
+            if (r.ZSnapshots < 0) throw new JsonException("outputs.zSnapshots must be 0 (off) or a positive number of positions along z.");
+            var zl = o.GetArray("zSnapshotElements"); if (zl != null) foreach (var a in zl) r.ZSnapshotElements.Add(a.AsString());
             return r;
         }
     }

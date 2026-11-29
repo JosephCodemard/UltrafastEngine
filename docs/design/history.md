@@ -766,3 +766,12 @@ takes them for single runs, so G2 is the proof and the words.
 ## Stage 54 -- WP P12: multiFrog two-trace case documented, wide-start option  (2026-11-29, `dev/wp-P12`, macOS arm64)
 
 `repro_2.py` (reference SHG + XFROG, no test SHG) ends in a wrong-direction local minimum for every default seed. Experiments: more iterations change nothing (stagnation); widening the random start phase helps (0.1 rad: 0 of 12; 3 rad: 2 of 12; 30 rad: 11 of 24 right). The wrong direction is not an exact twin (reversing both pulses does not reverse the XFROG delay), so it is a trap of the projection steps. Decision: keep the default start (the three-trace results and tests depend on it), add `initialPhaseSpreadRad` to `MultiTraceRetrieval`, document the limitation and the multistart remedy in `docs/reference/retrieval.md` and the Kida README, pin it in `DoubleFrog_TwoTraces_NeedsWideStartsAndSeveralSeeds`. Step order was not changed.
+
+## Stage 55 -- WP P7: field snapshots along z  (2026-11-29, `dev/wp-P7`, macOS arm64)
+
+* `outputs.zSnapshots: N` (and `zSnapshotElements`): the CPU steppers (`Steppers.AdaptiveErk43Ip`, `FixedRk4Ip`) end a step exactly on z_k = k L / N and call `StepStatistics.OnSnapshot`;
+  `Engine/ZSnapshots.cs` (`ZSnapshotSink`) converts the state (envelope: x and, if present, y; carrier-resolved: `FieldGridMapping.ToEnvelope`) and writes the `el_<id>_zsnap_*` arrays on the element record.
+* Decisions (owner away): the snapshot at z = L is replaced by the element output after its Post terms, so it equals the output exactly (a narrow-line background or an exit interface after the medium
+  appears only there); fixed `rk4ip` rounds the step count up to a multiple of N; with a GPU back-end the element runs on the CPU with a note; study points set `zSnapshots` to 0; spatial and active elements are not covered
+  (a named one is a warning). Memory estimate: 40 B per sample per snapshot (x polarisation).
+* Tests (`ZSnapshotTests`, 6): last snapshot equals the output to 1e-12 (adaptive, rk4ip, carrier-resolved), snapshots leave the output unchanged (1e-5 adaptive, 1e-12 fixed), SPM rms broadening at each z against Agrawal 4.1.15 (1 %).

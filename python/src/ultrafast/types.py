@@ -4648,6 +4648,10 @@ class Outputs(TypedDict, total=False):
     """Cap exported traces (0 = full grid incl. complex fields) Default: 0."""
     keepProfiles: Literal["all", "used"]
     """Transverse profiles kept in the result: all (after every element) or used (only where an instrument or the end reads one, and before such an element); used saves memory on large grids Default: all."""
+    zSnapshots: int
+    """Field snapshots along z inside every propagating nonlinear element (bulk, fibre ...): N positions z = k L / N, k = 1..N (the last is the element output), written as el_<id>_zsnap_* arrays in result.npz; 0 = off. Counted in the memory estimate (N x grid points x 40 B per element) Default: 0."""
+    zSnapshotElements: List[str]
+    """Element ids that take the z snapshots (default: every nonlinear propagating element)"""
     comment: Any
     """Free text."""
     description: Any

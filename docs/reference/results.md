@@ -130,12 +130,34 @@ From C#, `RunResult` also keeps the full `PulseField` at every element (`At[id]`
 (`At["<id>#<field>"]`), the input and output pulses (each with its own `Grid`, and `Profile` when a transverse
 model ran) and the compiled plan.
 
+## Field along z (`zSnapshots`)
+
+`"outputs": {"zSnapshots": N}` records the field at N equally spaced positions z = k L / N (k = 1 ... N, L the element length) inside every
+propagating nonlinear element (`bulk`, fibre and other elements with a nonlinear step loop; not spatial, active or linear elements). The
+position z = 0 is the previous element's output. `"zSnapshotElements": ["id", ...]` limits it to those elements (an id that took none is a warning).
+Arrays in `result.npz`, per element `<id>`, all sampled on the run's grid:
+
+| array | shape | content |
+|---|---|---|
+| `el_<id>_zsnap_z_m` | N | positions (m from the element entry) |
+| `el_<id>_zsnap_time_s`, `..._omega_radPerS` | grid N | time axis; absolute angular frequency axis |
+| `el_<id>_zsnap_ax_re`, `..._ax_im` | N x grid N | spectral envelope Ax (sqrt(W), grid order); `ay_re`, `ay_im` too when the element carries a y component |
+| `el_<id>_zsnap_power_w` | N x grid N | temporal power |
+
+The stepper ends a step exactly on each position (the adaptive steppers shorten or stretch a step by up to 10 %; the fixed `rk4ip` rounds its
+step count up to a multiple of N), so the field is the solution at that z, not an interpolation. The snapshot at z = L is the element output
+(after the element's own post terms) to rounding. The field inside the element is the stepper's state, so an element whose output passes
+terms after the medium (a narrow-line background, an exit interface) shows them only in the last snapshot. In `fieldMode: "field"` the x
+envelope is taken from the carrier-resolved field at each position. Snapshots are taken on the CPU: with a GPU back-end the element runs on the CPU
+and a note says so. Study points and fits do not take them. Memory: N x grid points x 40 B per element, in the
+[memory estimate](memory.md#what-a-run-keeps). Tests: `ZSnapshotTests`.
+
 ## Validation
 
 `ValidityTests` checks the main-lobe width and energy fraction against the Gaussian value erf(√ln 20) = 0.9856, the double-pulse width, the window-edge case, the validity entries (one per pass of a multipass cell) and the pulse- and beam-averaged B-integral against their analytic fractions of the peak (2/3 for sech²).
 
 ## Limits
 
-* The summary keeps one record per element, not per step; use a `probe` or an instrument for a snapshot inside an element.
+* The summary keeps one record per element, not per step; use a `probe` or an instrument for the field after an element, or `outputs.zSnapshots` for the field along z inside it.
 * `mainLobeFwhmS` is a lower bound when the lobe touches the window edge; widen the grid.
 * Validity thresholds are fixed; `physics.strictValidity` only turns the entries into an error.
