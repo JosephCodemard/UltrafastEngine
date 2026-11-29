@@ -84,6 +84,9 @@ internal development stages and were never released; they are kept as the develo
 **Docs (2026-11-26, WP D2-Branched)**
 - The five Branched examples (`cavity-and-coherence`, `f2f-cep`, `interferometers`, `pump-probe`, `system-schematics`) follow the example template with a CLI and a Python tab and have `example.json`; every quoted number reproduces (`pump-probe` probe energy 49.987 -> 50.027 nJ, 0.08 %).
 
+**Docs (2026-11-29, WP D2-DigitalTwin)**
+- The four DigitalTwin examples (`transforms`, `build-the-twin`, `dependence-models`, `explore-the-twin`) follow the example template with a CLI and a Python tab and have `example.json`; numbers re-checked: the `transforms` fit moved inside its error bars (GDD 817.8 -> 818.5 fs², centre wavelength 1031.51 -> 1031.53 nm, now stated as 3 sigma above the true 1031.5 nm), the `dependence-models` chi² values are quoted to three digits (the network fits end in local minima that move with the platform).
+
 **Docs (2026-11-29, WP D2-Components)**
 - The two Components examples (`components`, `polarization-coatings`) follow the example template with a CLI and a Python tab and have `example.json`; numbers re-checked: the `components` B-integral reads 0.46 rad (the old text said 0.40), the Brewster-window loss per s surface is about 13 % (the old text said 15 %).
 

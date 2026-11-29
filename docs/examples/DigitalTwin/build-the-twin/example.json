@@ -11,5 +11,6 @@
     "hero.png",
     "animation.gif"
   ],
-  "wave": 1
+  "wave": 1,
+  "python": true
 }
