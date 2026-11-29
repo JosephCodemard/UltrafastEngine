@@ -71,7 +71,7 @@ example check, fix, `build/wp/merge.sh C4 ...`. The D2 groups wait for C4 (same 
    and drops input at omega <= 0 without a loss entry), **P13** (Opus). Engine lane, one at a time.
 3. **D2** groups left (Sonnet, one at a time, after C4): Diagnostics, Components, GettingStarted (rest), DigitalTwin, Fibres, Computing,
    Interop, AdaptiveOptics; then D6 (landing pages; PROJECT_STATUS says 60 example folders, there are 64), D3, D4, D5.
-4. **X2** (Opus), **X3** (GPU spatial XPW); **G6**, **G7** (spatial chi2 on the device, with the plasma term), **G8** (Sonnet / Opus per rows);
+4. **X2** (Opus), **X3** (GPU spatial XPW); **G6**, **G7** (spatial χ(2) on the device, with the plasma term), **G8** (Sonnet / Opus per rows);
    **W3**, W1, W2; **S1**, S2; **Z5**, **Z6** (Sonnet); Q3, Q4 (Sonnet; Q4 needs `brew install mono`, ask first).
 5. Open items found this session, not yet rows: P3 residual 3 % (idler not in the overlap?) and the 15 % gain difference at w = 40 um
    (diffraction?); `leakMirror` GDD referenced to each packet grid's centre; `Spanning` doubles N for a 5 nm detuning; `output_ax_*` and
