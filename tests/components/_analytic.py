@@ -141,3 +141,34 @@ def fresnel_rs_rp(n1, n2, theta1):
     rs = (n1 * c1 - n2 * ct) / (n1 * c1 + n2 * ct)
     rp = (n2 * c1 - n1 * ct) / (n2 * c1 + n1 * ct)
     return rs, rp
+
+
+def positive_frequency_spm(a_t, omega_abs, phi_per_w: float, steps: int = 800, omega_ref: float | None = None):
+    """SPM of the positive-frequency (analytic-signal) equation dA/dz = i P+[ |A|^2 A ] x f(omega), integrated over phi_per_w = gamma L
+    (rad/W) with classical RK4 in z. A(t) is the time-domain envelope in sqrt(W) on the engine's sample order (the transform pair of
+    `media.tfield`: A(t) = fftshift(fft(ifftshift(a)))); P+ sets the drive to zero at absolute omega <= 0, f = 1 (self-steepening off)
+    or omega / omega_ref. Without bins at omega <= 0 this is the envelope NLSE, A exp(i gamma |A|^2 L). The engine is not used: this is
+    the independent reference of the 1.5-cycle rows (WP P11). Energy (f = 1) and photon number (f = omega / omega_ref) are conserved."""
+    a_t = np.asarray(a_t, complex)
+    w = np.asarray(omega_abs, float)
+    keep = w > 0
+    f = np.ones_like(w) if omega_ref is None else w / omega_ref
+    to_t = lambda s: np.fft.fftshift(np.fft.fft(np.fft.ifftshift(s)))      # noqa: E731
+    to_s = lambda x: np.fft.fftshift(np.fft.ifft(np.fft.ifftshift(x)))     # noqa: E731
+    s = to_s(a_t)
+    s[~keep] = 0                                                           # the real field has no light at omega <= 0
+    h = phi_per_w / steps
+
+    def rate(sp):
+        x = to_t(sp)
+        r = to_s(1j * np.abs(x) ** 2 * x) * f
+        r[~keep] = 0
+        return r
+
+    for _ in range(steps):
+        k1 = rate(s)
+        k2 = rate(s + 0.5 * h * k1)
+        k3 = rate(s + 0.5 * h * k2)
+        k4 = rate(s + h * k3)
+        s = s + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+    return to_t(s)

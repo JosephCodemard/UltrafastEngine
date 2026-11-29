@@ -111,7 +111,7 @@ fraction of the input) and per element in `lossJ`. The main names:
 | `from <role> (aux)`, `to <field>` | energy brought in by aux beams and carried away as by-products ([Active elements](active-elements.md)) |
 | `ionisation and plasma absorption` | photo-ionisation in a crystal ([Ionisation](ionization.md)) |
 | `user` | a [user element](active-elements.md#user-elements) |
-| `raman+numerical`, `numerical`, `grid boundary`, `harmonics (out of band)`, `spectrum at non-positive frequency`, `delayed light (tail)` | energy changes inside nonlinear and spatial segments, numerical residuals, light leaving the grid |
+| `raman+numerical`, `numerical`, `grid boundary`, `harmonics (out of band)`, `low frequencies (out of band)`, `spectrum at non-positive frequency`, `delayed light (tail)` | energy changes inside nonlinear and spatial segments, numerical residuals, light leaving the grid |
 
 Gain, ASE, oscillator and aux entries are **negative** (energy brought in). With these negative entries included, the
 budget closes on input − output energy (for passive losses: `SystemTests.LossBudget_ClipFresnelScatterAddUp`).

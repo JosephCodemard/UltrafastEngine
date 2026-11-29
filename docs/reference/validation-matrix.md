@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **780 tests** in 83 classes. **515** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **28** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **784 tests** in 84 classes. **519** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **28** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -62,6 +62,7 @@ Every C# test of the engine: **780 tests** in 83 classes. **515** of them check 
 | [Multi-trace FROG retrieval (double FROG)](#multitraceretrievaltests) | `MultiTraceRetrievalTests` | 2 | 2 |
 | [Nonlinear ellipse rotation and the vector Kerr / Raman tensor](#nertests) | `NerTests` | 10 | 10 |
 | [Non-collinear OPA and DFG: angle from the arms, output tilts, parametric gain](#noncollinearopatests) | `NoncollinearOpaTests` | 7 | 7 |
+| [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 4 | 4 |
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 8 | 5 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
@@ -714,7 +715,7 @@ Grid, carrier and solver accuracy.
 | `FiberDispersionTable_Coarse_ReproducesBeta2_BetweenThePoints` | definition D = -2 pi c beta2 / lambda^2 (Agrawal, Nonlinear Fiber Optics); beta2(w) = b3 (w - wz) + b4 (w - wz)^2 / 2 | 2e-4 relative to beta2 (a linear interpolation of the 53-point table gave ~1e-3) |
 | `Fiber_ElementLevelSelfSteepeningFalse_SwitchesItOff_AndBulkToo` | self-steepening switch: with it off the pulse stays symmetric in time (centroid shift 0); with it on the centroid moves (Agrawal, Nonlinear Fiber Optics, sec. 4.4) | off: centroid shift < 1 % of the on value |
 | `Grating_TrackedAngularDispersion_IsTheGratingEquation_OnAnyGrid` | grating equation: d theta / d lambda = m / (period cos beta) (Treacy, IEEE JQE 5, 454 (1969), eq. 2) | 1e-6 relative |
-| `PulseBroadenedToZeroFrequency_IsReportedAndBooked` | energy conservation of the envelope model: a pulse broadened to zero frequency loses energy there, and says so | exact booking |
+| `PulseBroadenedToZeroFrequency_KeepsItsEnergyAndWarns` | energy conservation of the positive-frequency envelope equation: a pulse broadened to zero frequency keeps its energy, and the run says it is at the model's edge | 1e-6 |
 | `Pulse_IsCentredOnTheRequestedCarrier_NotTheSnappedOne` | definition of the carrier: the input spectrum is centred on the requested wavelength | 1e-6 relative |
 | `PureSpm_PhaseIsGammaPL_OnEveryGrid_At515_1030_And2000nm` | pure SPM in a dispersion-free fibre: A_out = A_in exp(i gamma \|A_in\|^2 L) | 2e-5 relative |
 | `ResponseMemory_OfSmoothResponses_IsTheOriginalValue` | no change for smooth responses: the memory of every built-in delayed response and of every catalogue material is the value of the original scan, so their grids are unchanged | exact (bit-identical); dense scan 0.1 % of 9.21 tau |
@@ -1052,6 +1053,17 @@ Non-collinear OPA and DFG: angle from the arms, output tilts, parametric gain.
 | `Nopa_OutputTilts_ConserveTransverseMomentum` | transverse momentum at the exit face: w_p sin t_p = w_s sin t_s + w_i sin t_i | 1e-6 |
 | `Nopa_PlaneWaveGain_FollowsTheMismatchedParametricGain` | Cerullo & De Silvestri, Rev. Sci. Instrum. 74, 1 (2003): G = 1 + (Gamma/g)^2 sinh^2(g L), g^2 = Gamma^2 - (dk/2)^2 | 2 % |
 | `SequentialAndBranched_GiveTheSameNopa` | one crystal as a Sequential and as a Branched system | 1e-9 |
+
+## OneCycleTests
+
+Grid, carrier and solver accuracy.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CarrierResolved_BooksInputAtNonPositiveFrequencyAndLightBelowTheBand` | energy closure: input = output + booked losses; sum \|a\|^2 of the bins at omega <= 0 | 1e-9, 1e-3 |
+| `CarrierResolved_OneCyclePulse_FollowsTheSimpleWaveSolution` | exact simple-wave solution e = e0(t - kappa e^2 z) of de/dz + kappa e^2 de/dt = 0 (real-field Kerr, no dispersion) | 2 % of the nonlinear change |
+| `PositiveFrequencyEquation_EqualsAnIndependentIntegration` | independent RK4 integration of the positive-frequency equation dA/dz = i gamma P+[\|A\|^2 A] | 1e-4 of the peak amplitude |
+| `PositiveFrequencyEquation_OneCyclePulse_KeepsEnergyAndPhotonNumber` | conservation laws of dA/dz = i gamma P+[\|A\|^2 A] f(omega): energy (f = 1), photon number (f = omega / omega0) | 1e-6, 1e-5 |
 
 ## OpenBugRegressionTests
 

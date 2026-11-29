@@ -71,16 +71,17 @@ namespace UltrafastEngine.Tests
             }
         }
 
-        [Test(Reference = "energy conservation of the envelope model: a pulse broadened to zero frequency loses energy there, and says so", Tolerance = "exact booking")]
-        public void PulseBroadenedToZeroFrequency_IsReportedAndBooked()
+        [Test(Reference = "energy conservation of the positive-frequency envelope equation: a pulse broadened to zero frequency keeps its energy, and the run says it is at the model's edge", Tolerance = "1e-6")]
+        public void PulseBroadenedToZeroFrequency_KeepsItsEnergyAndWarns()
         {
-            // 1.5 cycles (10 fs at 2 um), B = 3: the SPM spectrum reaches omega = 0, where an envelope model has no index and no field
+            // 1.5 cycles (10 fs at 2 um), B = 3: the SPM spectrum reaches omega = 0. Before WP P11 the drive below zero frequency was
+            // dropped and booked as 'spectrum at non-positive frequency'; the drive is now projected onto omega > 0 (OneCycleTests)
             var sys = Sys(O("id", "f", "type", "fiber", "lengthM", 1.0, "betas", A(0.0), "gamma", 3e-3, "raman", "none"));
             var r = Go(sys, Spec(O("shape", "gaussian", "centerWavelengthM", 2e-6, "durationFwhmS", 10e-15, "peakPowerW", 1e3), O("physics", O("selfSteepening", false))));
             Assert.True(r.Warnings.Any(w => w.Contains("zero frequency")), "a warning about the spectrum reaching zero frequency");
             var rec = r.Records.First(x => x.Id == "f");
-            Assert.True(rec.LossJ.ContainsKey("spectrum at non-positive frequency"), "the lost energy is booked under its own mechanism");
-            Assert.True(!rec.LossJ.ContainsKey("numerical") || rec.LossJ["numerical"] < 0.05 * rec.LossJ["spectrum at non-positive frequency"], "not as numerical error");
+            Assert.False(rec.LossJ.ContainsKey("spectrum at non-positive frequency"), "nothing is dropped at omega <= 0");
+            Assert.Close(r.Input.TotalEnergyJ(), r.Output.TotalEnergyJ(), 1e-6, 0, "the energy is kept");
             // 100 fs at 2 um with the same B: no warning
             var r2 = Go(sys, Spec(O("shape", "gaussian", "centerWavelengthM", 2e-6, "durationFwhmS", 100e-15, "peakPowerW", 1e2), O("physics", O("selfSteepening", false))));
             Assert.False(r2.Warnings.Any(w => w.Contains("zero frequency")), "no warning for a many-cycle pulse");

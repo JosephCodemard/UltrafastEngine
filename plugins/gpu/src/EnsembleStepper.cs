@@ -72,11 +72,12 @@ namespace UltrafastEngine.Plugins.Gpu
                 _Kr = Buf(_m * 16L); S.Write(_Kr, p0.RotationalKernelFreq);
             }
             else { _Q = _Cr; _m = 1; }
-            if (p0.SelfSteepening)
+            if (p0.SelfSteepening || p0.PositiveMask != null)   // WP P11: no drive at omega <= 0 (PositiveMask, centred order)
             {
                 var f = new double[_n];
                 var om = DeviceStepper.Natural(p0.OmegaOffset);
-                for (int i = 0; i < _n; i++) f[i] = 1.0 + om[i] / p0.OmegaCenter;
+                var pm = p0.PositiveMask == null ? null : DeviceStepper.Natural(p0.PositiveMask);
+                for (int i = 0; i < _n; i++) f[i] = (p0.SelfSteepening ? 1.0 + om[i] / p0.OmegaCenter : 1.0) * (pm == null ? 1.0 : pm[i]);
                 _F = Buf(_n * 8L); S.Write(_F, f);
             }
             _P = Buf(_block * 8L); _D = Buf(_block * 8L);
