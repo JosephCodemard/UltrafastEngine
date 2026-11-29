@@ -77,6 +77,12 @@ those elements. Both are off by default, warn with the expected difference from 
 more than 70 dB of dynamic range: [Speed](../reference/speed.md#mixed-precision-on-the-gpu),
 [single precision](../reference/speed.md#single-precision-on-the-gpu).
 
+A device without double precision (Apple silicon, many integrated Intel and AMD GPUs) is never chosen silently: `"auto"` and `"opencl"`
+take it only with `"precision": "single"`, and the element note then says `single precision only, used because compute.precision is "single"`.
+With `"precision": "double"` (the default) it is skipped, and when no other device can run the element `auto` notes
+`no device with double precision (single-precision-only devices are used with compute.precision "single")` and uses the CPU. With an FP64
+device and an FP32-only one in the same machine, a single run takes the first device that can run it: pick the one you want with `compute.device`.
+
 Parameter studies run their points as one device ensemble (all points' 1-D elements in the same launches; study key `ensemble`):
 [Parameter studies](../reference/studies.md), measured gains in [Speed](../reference/speed.md#device-ensembles-for-studies).
 
@@ -154,7 +160,7 @@ Mac (`GpuTests`, `ultrafast devices --selftest`). An ICD loader (`libOpenCL.dyli
 | `NVRTC ... not found` | install the CUDA toolkit or the NVRTC wheel and set `ULTRAFAST_CUDA_LIB_DIR`; meanwhile use `opencl` |
 | `CUDA_ERROR_UNSUPPORTED_PTX_VERSION` | the driver is older than the toolkit's NVRTC: update the driver |
 | `no usable ... device (double precision is required)` | the GPU has no fp64 (Apple, many Intel iGPUs); OpenCL devices without fp64 run `compute.precision: "single"` |
-| `no device with double precision (single-precision-only devices are used with compute.precision "single")` | the only device is FP32-only: set `"precision": "single"` or run on the CPU |
+| `no device with double precision (single-precision-only devices are used with compute.precision "single")` | the only device is FP32-only (Apple silicon, an integrated GPU): set `"precision": "single"` or run on the CPU |
 | `not enough device memory` | smaller grid / fewer transverse points, or `deviceSlots: 1` for parallel studies |
 | `cuda failed (...); ran on the CPU` | the run finished on the CPU; send the message with `ultrafast devices --selftest --json` in a bug report |
 
