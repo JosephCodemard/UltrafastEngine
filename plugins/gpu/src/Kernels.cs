@@ -3,7 +3,8 @@ namespace UltrafastEngine.Plugins.Gpu
     /// <summary>
     /// The device kernels: one source compiled at run time as OpenCL C (-D UF_OPENCL) or CUDA C++ (NVRTC, -D UF_CUDA).
     /// Every kernel loops over its items with a grid stride, so any launch size is valid; reductions write one partial
-    /// result per work group (the host finishes them). Complex numbers are double pairs (re, im). All arrays are in
+    /// result per work group (the host finishes them). Complex numbers are pairs (re, im) of <c>real</c>: double in the default
+    /// program, float in the single-precision program (<see cref="SingleSuffix"/>; compute.precision single and mixed). All arrays are in
     /// natural FFT order (index 0 = zero frequency / the first time sample after the swap of halves): the host swaps
     /// halves when it uploads and downloads, so the engine's centred spectral transforms become plain FFTs here.
     /// </summary>
@@ -12,11 +13,21 @@ namespace UltrafastEngine.Plugins.Gpu
         /// <summary>The whole kernel source (header + body), compiled once per device context.</summary>
         public const string Source = Header + Body;
 
+        /// <summary>Suffix of the kernels of the single-precision program (the same <see cref="Body"/> compiled with -D UF_SINGLE:
+        /// real = float, no double anywhere, so it builds on FP32-only devices such as Apple GPUs).</summary>
+        public const string SingleSuffix = "_f32";
+        /// <summary>The compiler define of the single-precision program.</summary>
+        public const string SingleDefine = "UF_SINGLE";
+
         /// <summary>Macros and complex helpers shared by every program (the built-in kernels and the per-problem kernels
         /// generated for user responses, <see cref="UserResponseKernel"/>).</summary>
         public const string Header = @"
 #ifdef UF_OPENCL
+#ifndef UF_SINGLE
 #pragma OPENCL EXTENSION cl_khr_fp64 : enable
+#else
+#pragma OPENCL FP_CONTRACT OFF
+#endif
 #define KERNEL __kernel
 #define G __global
 #define LOC __local
@@ -28,8 +39,15 @@ namespace UltrafastEngine.Plugins.Gpu
 #define NGRP ((int)get_num_groups(0))
 #define SYNC() barrier(CLK_LOCAL_MEM_FENCE)
 #define DEVFN inline
+#ifdef UF_SINGLE
+typedef float real;
+typedef float2 cplx;
+#define C2(a, b) ((float2)((a), (b)))
+#else
+typedef double real;
 typedef double2 cplx;
 #define C2(a, b) ((double2)((a), (b)))
+#endif
 typedef float2 cplxf;
 #define F2(a, b) ((float2)((a), (b)))
 #else
@@ -44,9 +62,15 @@ typedef float2 cplxf;
 #define NGRP ((int)gridDim.x)
 #define SYNC() __syncthreads()
 #define DEVFN __device__ inline
+#ifdef UF_SINGLE
+typedef float real;
+struct alignas(8) uf_cplx { float x, y; };
+#else
+typedef double real;
 struct alignas(16) uf_cplx { double x, y; };
+#endif
 typedef uf_cplx cplx;
-DEVFN cplx uf_c2(double a, double b) { cplx r; r.x = a; r.y = b; return r; }
+DEVFN cplx uf_c2(real a, real b) { cplx r; r.x = a; r.y = b; return r; }
 #define C2(a, b) uf_c2((a), (b))
 struct alignas(8) uf_cplxf { float x, y; };
 typedef uf_cplxf cplxf;
@@ -54,21 +78,26 @@ DEVFN cplxf uf_f2(float a, float b) { cplxf r; r.x = a; r.y = b; return r; }
 #define F2(a, b) uf_f2((a), (b))
 #endif
 
+/* One source, two programs: real = double (the default program) or float (-D UF_SINGLE: compute.precision single and mixed).
+   RL(x) writes a literal in the program's precision (x or xf), so the single program has no double anywhere (Apple GPUs have
+   no FP64); UF(name) names a kernel of the program (name, or name_f32 in the single program, so both live in one context). */
+#ifdef UF_SINGLE
+#define RL(x) x##f
+#define UF(n) n##_f32
+#else
+#define RL(x) x
+#define UF(n) n
+#endif
+/* compensated (Kahan) accumulation: s += v with the lost low part carried in c */
+#define KAHAN(s, c, v) { real y_ = (v) - (c); real t_ = (s) + y_; (c) = (t_ - (s)) - y_; (s) = t_; }
+
 DEVFN cplx cmul(cplx a, cplx b) { return C2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
 DEVFN cplx cadd(cplx a, cplx b) { return C2(a.x + b.x, a.y + b.y); }
 DEVFN cplx csub(cplx a, cplx b) { return C2(a.x - b.x, a.y - b.y); }
-DEVFN cplx csc(cplx a, double s) { return C2(a.x * s, a.y * s); }
+DEVFN cplx csc(cplx a, real s) { return C2(a.x * s, a.y * s); }
 DEVFN cplx cconj(cplx a) { return C2(a.x, -a.y); }
-DEVFN cplx cimul(cplx a, double s) { return C2(-a.y * s, a.x * s); }   /* i s a */
-DEVFN double cabs2(cplx a) { return a.x * a.x + a.y * a.y; }
-/* single precision (compute.precision = mixed): every literal carries f, so nothing is promoted to double */
-DEVFN cplxf cmulf(cplxf a, cplxf b) { return F2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
-DEVFN cplxf caddf(cplxf a, cplxf b) { return F2(a.x + b.x, a.y + b.y); }
-DEVFN cplxf csubf(cplxf a, cplxf b) { return F2(a.x - b.x, a.y - b.y); }
-DEVFN cplxf cscf(cplxf a, float s) { return F2(a.x * s, a.y * s); }
-DEVFN cplxf cconjf(cplxf a) { return F2(a.x, -a.y); }
-DEVFN cplxf cimulf(cplxf a, float s) { return F2(-a.y * s, a.x * s); }
-DEVFN float cabs2f(cplxf a) { return a.x * a.x + a.y * a.y; }
+DEVFN cplx cimul(cplx a, real s) { return C2(-a.y * s, a.x * s); }   /* i s a */
+DEVFN real cabs2(cplx a) { return a.x * a.x + a.y * a.y; }
 ";
 
         /// <summary>The built-in kernels.</summary>
@@ -76,66 +105,113 @@ DEVFN float cabs2f(cplxf a) { return a.x * a.x + a.y * a.y; }
 
 /* ---------------------------------------------------------------- element-wise */
 
-KERNEL void uf_exp(G const cplx* L, double h, G cplx* dst, int len)
+/* The linear propagator e = exp(L h) of the interaction picture. In single precision the rounded pair (m cos, m sin) has
+   |e|^2 = exp(2 Re(L) h) (1 + q) with |q| up to 1e-7, the same q for a sample at every step of the same h: applied twice per
+   step it would change the energy coherently (6e-6 over the 3500 steps of a 20-pass cell). So uf_exp also stores the norm
+   correction hr = (exp(2 Re L h) - |e|^2) / (2 |e|^2), computed with error-free products, at dst[len + i].x, and every product
+   with the propagator (LINMUL: uf_mul, uf_axpy_mul, uf_rk_beta, whose first argument is always the propagator in this program)
+   adds e hr v inside fused multiply-adds before the last rounding, so |e| is right to O(1e-14). The phase keeps the float
+   rounding of Im(L) h (relative 6e-8 of the linear phase per step, the same sign every step: about 1e-7 of the accumulated
+   dispersion phase, e.g. 1e-3 rad at a window edge with 1e4 rad); it does not change the energy or the spectrum of a linear
+   step. The double program has neither (e is exact to 1e-16). */
+#ifdef UF_SINGLE
+DEVFN cplx cmul_lin(cplx e, real hr, cplx v)
+{
+    real cx = (v.x * e.x - v.y * e.y) * hr, cy = (v.x * e.y + v.y * e.x) * hr;
+    return C2(fma(v.x, e.x, fma(-v.y, e.y, cx)), fma(v.x, e.y, fma(v.y, e.x, cy)));
+}
+#define LINMUL(E, i, len, v) cmul_lin(E[i], E[(len) + (i)].x, (v))
+#else
+#define LINMUL(E, i, len, v) cmul(E[i], (v))
+#endif
+
+KERNEL void UF(uf_exp)(G const cplx* L, real h, G cplx* dst, int len)
 {
     for (int i = GID; i < len; i += GSZ) {
-        double re = L[i].x * h, im = L[i].y * h;
-        double m = re < -700.0 ? 0.0 : exp(re);
-        dst[i] = C2(m * cos(im), m * sin(im));
+        real re = L[i].x * h, im = L[i].y * h;
+        real m = re < -RL(700.0) ? RL(0.0) : exp(re);
+        real ex = m * cos(im), ey = m * sin(im);
+        dst[i] = C2(ex, ey);
+#ifdef UF_SINGLE
+        real hr = 0.0f;
+        real ch = ex * ex, cl = fma(ex, ex, -ch), sh = ey * ey, sl = fma(ey, ey, -sh);
+        real big = fmax(ch, sh), sm = fmin(ch, sh);
+        /* only where |e|^2 >= 1/2: there big - 1 is exact (Sterbenz) and q = |e|^2 - 1 is exact to O(1e-14). A sample losing more
+           than half its energy in a half step (strong absorption, or a bin the linear rate switches off, ln = -690) keeps hr = 0:
+           its norm error is 1e-7 of an energy that is already small, and the formula would give 0/0 when |e|^2 rounds below 1e-7 */
+        if (m > 0.0f && big >= 0.5f) {
+            real q = ((big - 1.0f) + sm) + (cl + sl);
+            hr = 0.5f * (expm1(2.0f * re) - q) / (1.0f + q);
+        }
+        dst[len + i] = C2(hr, 0.0f);
+#endif
     }
 }
 
-KERNEL void uf_mul(G const cplx* a, G const cplx* b, G cplx* dst, int len)
+/* dst = e b, e the propagator (uf_exp) */
+KERNEL void UF(uf_mul)(G const cplx* a, G const cplx* b, G cplx* dst, int len)
 {
-    for (int i = GID; i < len; i += GSZ) dst[i] = cmul(a[i], b[i]);
+    for (int i = GID; i < len; i += GSZ) dst[i] = LINMUL(a, i, len, b[i]);
 }
 
 /* dst = y + s x */
-KERNEL void uf_axpy(G const cplx* y, double s, G const cplx* x, G cplx* dst, int len)
+KERNEL void UF(uf_axpy)(G const cplx* y, real s, G const cplx* x, G cplx* dst, int len)
 {
     for (int i = GID; i < len; i += GSZ) dst[i] = C2(y[i].x + s * x[i].x, y[i].y + s * x[i].y);
 }
 
-/* dst = e (y + s x) */
-KERNEL void uf_axpy_mul(G const cplx* e, G const cplx* y, double s, G const cplx* x, G cplx* dst, int len)
+/* dst = e (y + s x), e the propagator */
+KERNEL void UF(uf_axpy_mul)(G const cplx* e, G const cplx* y, real s, G const cplx* x, G cplx* dst, int len)
 {
-    for (int i = GID; i < len; i += GSZ) dst[i] = cmul(e[i], C2(y[i].x + s * x[i].x, y[i].y + s * x[i].y));
+    for (int i = GID; i < len; i += GSZ) dst[i] = LINMUL(e, i, len, C2(y[i].x + s * x[i].x, y[i].y + s * x[i].y));
 }
 
-KERNEL void uf_scale(G cplx* a, double s, int len)
+KERNEL void UF(uf_scale)(G cplx* a, real s, int len)
 {
     for (int i = GID; i < len; i += GSZ) a[i] = csc(a[i], s);
 }
 
 /* a[i] *= f[i mod n] (real factor per frequency, shared by all components) */
-KERNEL void uf_scale_real(G cplx* a, G const double* f, int n, int len)
+KERNEL void UF(uf_scale_real)(G cplx* a, G const real* f, int n, int len)
 {
     for (int i = GID; i < len; i += GSZ) a[i] = csc(a[i], f[i % n]);
 }
 
-/* beta = half (aI + h/6 (k1 + 2 k2 + 2 k3)) */
-KERNEL void uf_rk_beta(G const cplx* hf, G const cplx* aI, G const cplx* k1, G const cplx* k2, G const cplx* k3, double h, G cplx* beta, int len)
+/* beta = half (aI + h/6 (k1 + 2 k2 + 2 k3)), half the propagator */
+KERNEL void UF(uf_rk_beta)(G const cplx* hf, G const cplx* aI, G const cplx* k1, G const cplx* k2, G const cplx* k3, real h, G cplx* beta, int len)
 {
-    double c = h / 6.0;
+    real c = h / RL(6.0);
     for (int i = GID; i < len; i += GSZ) {
-        cplx s = C2(aI[i].x + c * (k1[i].x + 2.0 * k2[i].x + 2.0 * k3[i].x), aI[i].y + c * (k1[i].y + 2.0 * k2[i].y + 2.0 * k3[i].y));
-        beta[i] = cmul(hf[i], s);
+        cplx s = C2(aI[i].x + c * (k1[i].x + RL(2.0) * k2[i].x + RL(2.0) * k3[i].x), aI[i].y + c * (k1[i].y + RL(2.0) * k2[i].y + RL(2.0) * k3[i].y));
+        beta[i] = LINMUL(hf, i, len, s);
     }
 }
 
 /* the embedded error of ERK4(3)-IP: per group sum |a4 - a3|^2 -> part[o + g], |a4|^2 -> part[o + NGRP + g],
-   with a3 = beta + h/30 (2 k4 + 3 k5) */
-KERNEL void uf_rk_err(G const cplx* beta, G const cplx* a4, G const cplx* k4, G const cplx* k5, double h, int len, G double* part, int o)
+   with a3 = beta + h/30 (2 k4 + 3 k5). Since a4 = beta + h/6 k4, a4 - a3 = h/10 (k4 - k5) exactly: the single-precision program
+   uses that form (the difference of two states would cancel to the 1e-7 rounding floor of |a|, so a tolerance below it could
+   never be met) and compensated (Kahan) sums; the double program keeps the CPU's arithmetic. */
+KERNEL void UF(uf_rk_err)(G const cplx* beta, G const cplx* a4, G const cplx* k4, G const cplx* k5, real h, int len, G real* part, int o)
 {
-    LOC double sa[256];
-    LOC double sb[256];
-    double na = 0.0, nb = 0.0, c = h / 30.0;
+    LOC real sa[256];
+    LOC real sb[256];
+    real na = RL(0.0), nb = RL(0.0);
+#ifdef UF_SINGLE
+    real ca = 0.0f, cb = 0.0f, c = h / 10.0f;
     for (int i = GID; i < len; i += GSZ) {
-        double dx = a4[i].x - (beta[i].x + c * (2.0 * k4[i].x + 3.0 * k5[i].x));
-        double dy = a4[i].y - (beta[i].y + c * (2.0 * k4[i].y + 3.0 * k5[i].y));
+        real dx = c * (k4[i].x - k5[i].x), dy = c * (k4[i].y - k5[i].y);
+        KAHAN(na, ca, dx * dx + dy * dy);
+        KAHAN(nb, cb, cabs2(a4[i]));
+    }
+#else
+    real c = h / 30.0;
+    for (int i = GID; i < len; i += GSZ) {
+        real dx = a4[i].x - (beta[i].x + c * (2.0 * k4[i].x + 3.0 * k5[i].x));
+        real dy = a4[i].y - (beta[i].y + c * (2.0 * k4[i].y + 3.0 * k5[i].y));
         na += dx * dx + dy * dy;
         nb += cabs2(a4[i]);
     }
+#endif
     sa[LID] = na; sb[LID] = nb;
     SYNC();
     for (int s = LSZ / 2; s > 0; s >>= 1) { if (LID < s) { sa[LID] += sa[LID + s]; sb[LID] += sb[LID + s]; } SYNC(); }
@@ -143,11 +219,65 @@ KERNEL void uf_rk_err(G const cplx* beta, G const cplx* a4, G const cplx* k4, G 
 }
 
 /* RK4IP final combination: a = half (aI + h/6 (k1 + 2 k2 + 2 k3)) + h/6 k4 */
-KERNEL void uf_rk_final(G const cplx* beta, G const cplx* k4, double h, G cplx* a, int len)
+KERNEL void UF(uf_rk_final)(G const cplx* beta, G const cplx* k4, real h, G cplx* a, int len)
 {
-    double c = h / 6.0;
+    real c = h / RL(6.0);
     for (int i = GID; i < len; i += GSZ) a[i] = C2(beta[i].x + c * k4[i].x, beta[i].y + c * k4[i].y);
 }
+
+#ifdef UF_SINGLE
+/* Compensated state (single precision only). The state is the unevaluated sum a + alo of two float pairs: rounding the state to
+   float at every step is a random walk of about 3e-8 / sqrt(spectral samples) per step in the energy (8e-7 after 1200 steps of
+   a pure Kerr plate, whose exact energy is constant), so the three state updates of a step -- aI = e A, beta = e (aI + S),
+   a = beta + T -- are done with error-free transformations (Knuth's two-sum, fma two-product; Ogita, Rump and Oishi, SIAM J. Sci.
+   Comput. 26, 1955 (2005)), as Kahan's compensated summation of the increments: the state stays exact to O(1e-14) while the
+   stages k and every other kernel are plain float. */
+#define TWO_SUM(a, b, s, e) { s = (a) + (b); real bb_ = s - (a); e = ((a) - (s - bb_)) + ((b) - bb_); }
+
+/* (hi, lo) = e (u + ul) (1 + hr): the product e u error-free, the small terms e ul and e u hr in float */
+DEVFN void lin_dd(cplx e, real hr, cplx u, cplx ul, G cplx* hi, G cplx* lo, int i)
+{
+    real p1 = e.x * u.x, q1 = fma(e.x, u.x, -p1), p2 = e.y * u.y, q2 = fma(e.y, u.y, -p2);
+    real p3 = e.x * u.y, q3 = fma(e.x, u.y, -p3), p4 = e.y * u.x, q4 = fma(e.y, u.x, -p4);
+    real sx, ex, sy, ey;
+    TWO_SUM(p1, -p2, sx, ex); TWO_SUM(p3, p4, sy, ey);
+    real wx = (e.x * ul.x - e.y * ul.y) + sx * hr, wy = (e.x * ul.y + e.y * ul.x) + sy * hr;
+    real lx = ((ex + q1) - q2) + wx, ly = ((ey + q3) + q4) + wy;
+    real hx, hy, tx, ty;
+    TWO_SUM(sx, lx, hx, tx); TWO_SUM(sy, ly, hy, ty);
+    hi[i] = C2(hx, hy); lo[i] = C2(tx, ty);
+}
+
+/* (dst, dlo) = e (a + alo), e the propagator (uf_exp) */
+KERNEL void uf_lin_c_f32(G const cplx* e, G const cplx* a, G const cplx* alo, G cplx* dst, G cplx* dlo, int len)
+{
+    for (int i = GID; i < len; i += GSZ) lin_dd(e[i], e[len + i].x, a[i], alo[i], dst, dlo, i);
+}
+
+/* (beta, blo) = half ((aI + aIlo) + h/6 (k1 + 2 k2 + 2 k3)) */
+KERNEL void uf_rk_beta_c_f32(G const cplx* hf, G const cplx* aI, G const cplx* aIlo, G const cplx* k1, G const cplx* k2, G const cplx* k3, float h,
+                             G cplx* beta, G cplx* blo, int len)
+{
+    float c = h / 6.0f;
+    for (int i = GID; i < len; i += GSZ) {
+        float sx = c * (k1[i].x + 2.0f * k2[i].x + 2.0f * k3[i].x) + aIlo[i].x, sy = c * (k1[i].y + 2.0f * k2[i].y + 2.0f * k3[i].y) + aIlo[i].y;
+        float ux, uy, tx, ty;
+        TWO_SUM(aI[i].x, sx, ux, tx); TWO_SUM(aI[i].y, sy, uy, ty);
+        lin_dd(hf[i], hf[len + i].x, C2(ux, uy), C2(tx, ty), beta, blo, i);
+    }
+}
+
+/* (a, alo) = (beta + blo) + h/6 k4 */
+KERNEL void uf_rk_final_c_f32(G const cplx* beta, G const cplx* blo, G const cplx* k4, float h, G cplx* a, G cplx* alo, int len)
+{
+    float c = h / 6.0f;
+    for (int i = GID; i < len; i += GSZ) {
+        float sx = c * k4[i].x + blo[i].x, sy = c * k4[i].y + blo[i].y, hx, hy, tx, ty;
+        TWO_SUM(beta[i].x, sx, hx, tx); TWO_SUM(beta[i].y, sy, hy, ty);
+        a[i] = C2(hx, hy); alo[i] = C2(tx, ty);
+    }
+}
+#endif
 
 /* ---------------------------------------------------------------- FFT (radix-4 Stockham, as StockhamFft.cs) */
 
@@ -159,7 +289,7 @@ DEVFN int faddr(int b, int q, int inner, int os, int st) { return (b / inner) * 
 /* one radix-4 pass over batch transforms of length n: sub-transforms of length len, stride s; twiddle W^k = tw[k]
    (k < n); sg = +1 for the exp(-i ...) transform, -1 for exp(+i ...); scale multiplies the output (1/N on the last
    pass) */
-KERNEL void uf_fft4(G const cplx* x, G cplx* y, G const cplx* tw, int n, int len, int s, int step, double sg, int batch, double scale,
+KERNEL void UF(uf_fft4)(G const cplx* x, G cplx* y, G const cplx* tw, int n, int len, int s, int step, real sg, int batch, real scale,
                     int inner, int os, int st, int bfast)
 {
     int quarter = n >> 2, m = len >> 2, total = quarter * batch;
@@ -183,7 +313,7 @@ KERNEL void uf_fft4(G const cplx* x, G cplx* y, G const cplx* tw, int n, int len
 }
 
 /* final radix-2 pass (log2 n odd): s = n/2 */
-KERNEL void uf_fft2(G const cplx* x, G cplx* y, int n, int batch, double scale, int inner, int os, int st, int bfast)
+KERNEL void UF(uf_fft2)(G const cplx* x, G cplx* y, int n, int batch, real scale, int inner, int os, int st, int bfast)
 {
     int hn = n >> 1, total = hn * batch;
     for (int g = GID; g < total; g += GSZ) {
@@ -197,14 +327,14 @@ KERNEL void uf_fft2(G const cplx* x, G cplx* y, int n, int batch, double scale, 
 }
 
 /* copy the elements of a strided batch (for the odd-pass case of strided transforms) */
-KERNEL void uf_fft_copy(G const cplx* x, G cplx* y, int n, int batch, int inner, int os, int st)
+KERNEL void UF(uf_fft_copy)(G const cplx* x, G cplx* y, int n, int batch, int inner, int os, int st)
 {
     int total = n * batch;
     for (int g = GID; g < total; g += GSZ) { int b = g % batch, q = g / batch; int i = faddr(b, q, inner, os, st); y[i] = x[i]; }
 }
 
 /* multiply element q of each transform by (-1)^q: the swap of halves of an even-length transform */
-KERNEL void uf_alt_sign(G cplx* x, int n, int batch, int inner, int os, int st)
+KERNEL void UF(uf_alt_sign)(G cplx* x, int n, int batch, int inner, int os, int st)
 {
     int total = (n >> 1) * batch;
     for (int g = GID; g < total; g += GSZ) { int b = g % batch, q = 2 * (g / batch) + 1; int i = faddr(b, q, inner, os, st); x[i] = C2(-x[i].x, -x[i].y); }
@@ -214,24 +344,24 @@ KERNEL void uf_alt_sign(G cplx* x, int n, int batch, int inner, int os, int st)
 
 /* Raman inputs as complex signals (imaginary part 0), each n long: C0 = I, and for the vector anisotropic model
    C1 = I, C2 = Ix, C3 = Iy, C4 = Re(Ax Ay*) (all / Aeff). T holds Ax (and Ay at offset n) in time. */
-KERNEL void uf_env_raman_in(G const cplx* T, int n, int scalar, int nsig, double invA, G cplx* C)
+KERNEL void UF(uf_env_raman_in)(G const cplx* T, int n, int scalar, int nsig, real invA, G cplx* C)
 {
     for (int i = GID; i < n; i += GSZ) {
         cplx ax = T[i];
-        cplx ay = scalar ? C2(0.0, 0.0) : T[n + i];
-        double ix = cabs2(ax) * invA, iy = cabs2(ay) * invA;
-        C[i] = C2(ix + iy, 0.0);
+        cplx ay = scalar ? C2(RL(0.0), RL(0.0)) : T[n + i];
+        real ix = cabs2(ax) * invA, iy = cabs2(ay) * invA;
+        C[i] = C2(ix + iy, RL(0.0));
         if (nsig > 1) {
-            C[n + i] = C2(ix + iy, 0.0);
-            C[2 * n + i] = C2(ix, 0.0);
-            C[3 * n + i] = C2(iy, 0.0);
-            C[4 * n + i] = C2((ax.x * ay.x + ax.y * ay.y) * invA, 0.0);
+            C[n + i] = C2(ix + iy, RL(0.0));
+            C[2 * n + i] = C2(ix, RL(0.0));
+            C[3 * n + i] = C2(iy, RL(0.0));
+            C[4 * n + i] = C2((ax.x * ay.x + ax.y * ay.y) * invA, RL(0.0));
         }
     }
 }
 
 /* multiply spectrum 0 by the Raman kernel K and spectra 1.. by the anisotropic kernel Kb */
-KERNEL void uf_env_raman_mul(G cplx* C, G const cplx* K, G const cplx* Kb, int n, int nsig)
+KERNEL void UF(uf_env_raman_mul)(G cplx* C, G const cplx* K, G const cplx* Kb, int n, int nsig)
 {
     int total = n * nsig;
     for (int g = GID; g < total; g += GSZ) {
@@ -239,6 +369,170 @@ KERNEL void uf_env_raman_mul(G cplx* C, G const cplx* K, G const cplx* Kb, int n
         C[g] = cmul(C[g], s == 0 ? K[i] : Kb[i]);
     }
 }
+
+/* Kerr + Raman rate in time (EnvelopeProblem.NonlinearFast): R = N(A) (x at 0, y at n); P = |Ax|^2 + |Ay|^2,
+   D = |Im(Ax* Nx + Ay* Ny)| / (k0 P) for the B-integral; per-group max of P -> part[po + g].
+   raman: 0 none, 1 scalar (C0), 2 vector (C0..C4); C already convolved (multiply by dt).
+   rot: 0 none, 1 scalar, 2 vector -- the orientational index changes (EnvelopeProblem.Nonlinear), Q already convolved
+   (centred order, padded length m): dnx += Q0, dny += Q1, coupling dnxy = Q2. */
+KERNEL void UF(uf_env_kerr)(G const cplx* T, G const cplx* C, int n, int scalar, int raman, real invA, real k0, real n2,
+                        real fR, real dt, real cc, G cplx* R, G real* P, G real* D, G real* part, int po,
+                        G const cplx* Q, int rot, int m, G const cplx* U, int user, G const cplx* Dd, int disp)
+{
+    LOC real sm[256];
+    real pm = RL(0.0);
+    int h = n >> 1;
+    for (int i = GID; i < n; i += GSZ) {
+        cplx ax = T[i];
+        cplx ay = scalar ? C2(RL(0.0), RL(0.0)) : T[n + i];
+        real ix = cabs2(ax) * invA, iy = cabs2(ay) * invA;
+        real rx = RL(0.0), ry = RL(0.0), rxy = RL(0.0);
+        if (raman == 1) { rx = fR * C[i].x * dt; ry = rx; }
+        else if (raman == 2) {
+            real iso = (C[i].x - C[n + i].x) * dt;
+            rx = fR * (iso + C[2 * n + i].x * dt);
+            ry = fR * (iso + C[3 * n + i].x * dt);
+            rxy = C[4 * n + i].x * dt;
+        }
+        real dnx = n2 * ((RL(1.0) - fR) * (ix + RL(2.0) / RL(3.0) * iy) + rx);
+        real dny = n2 * ((RL(1.0) - fR) * (iy + RL(2.0) / RL(3.0) * ix) + ry);
+        real qxy = RL(0.0);
+        if (rot != 0) {
+            int c = i + h; if (c >= n) c -= n;
+            dnx += Q[c].x;
+            if (rot == 2) { dny += Q[m + c].x; qxy = Q[2 * m + c].x; }
+        }
+        /* extra time-domain responses (user expressions, ...): complex dn = U, the same for x and y */
+        real ui = RL(0.0);
+        if (user) { cplx u = U[i]; dnx += u.x; dny += u.x; ui = u.y; }
+        cplx nx = user ? cmul(C2(-k0 * ui, k0 * dnx), ax) : cimul(ax, k0 * dnx);
+        cplx ny = C2(RL(0.0), RL(0.0));
+        if (!scalar) {
+            ny = user ? cmul(C2(-k0 * ui, k0 * dny), ay) : cimul(ay, k0 * dny);
+            if (cc != RL(0.0)) {
+                nx = cadd(nx, cimul(cmul(cmul(ay, ay), cconj(ax)), k0 * cc));
+                ny = cadd(ny, cimul(cmul(cmul(ax, ax), cconj(ay)), k0 * cc));
+            }
+            if (rot == 2) {
+                nx = cadd(nx, cimul(ay, k0 * qxy));
+                ny = cadd(ny, cimul(ax, k0 * qxy));
+            }
+            if (raman == 2) {
+                real d = n2 * fR * rxy;
+                nx = cadd(nx, cimul(ay, k0 * d));
+                ny = cadd(ny, cimul(ax, k0 * d));
+            }
+            R[n + i] = ny;
+        }
+        R[i] = nx;
+        real p = cabs2(ax) + cabs2(ay);
+        /* the peak index change includes the frequency-resolved Drude term (applied to the rate in the spectral domain) */
+        cplx nxp = nx, nyp = ny;
+        if (disp) { cplx dd = Dd[i]; cplx f = C2(-k0 * dd.y, k0 * dd.x); nxp = cadd(nx, cmul(f, ax)); if (!scalar) nyp = cadd(ny, cmul(f, ay)); }
+        cplx s = cmul(cconj(ax), nxp);
+        if (!scalar) s = cadd(s, cmul(cconj(ay), nyp));
+        P[i] = p;
+        D[i] = p > RL(0.0) ? fabs(s.y / (k0 * p)) : RL(0.0);
+        pm = fmax(pm, p);
+    }
+    sm[LID] = pm;
+    SYNC();
+    for (int s2 = LSZ / 2; s2 > 0; s2 >>= 1) { if (LID < s2) sm[LID] = fmax(sm[LID], sm[LID + s2]); SYNC(); }
+    if (LID == 0) part[po + GRP] = sm[0];
+}
+
+/* peak of D over samples with P >= 1e-6 max P (PeakIndexChange); pmax from part[po .. po + npg); result per group
+   -> part[ko + g] */
+KERNEL void UF(uf_peak)(G const real* P, G const real* D, int n, G real* part, int po, int npg, int ko)
+{
+    LOC real sm[256];
+    real pmax = RL(0.0);
+    for (int g = 0; g < npg; g++) pmax = fmax(pmax, part[po + g]);
+    real thr = RL(1e-6) * pmax, best = RL(0.0);
+    if (pmax > RL(0.0)) for (int i = GID; i < n; i += GSZ) if (P[i] >= thr) best = fmax(best, D[i]);
+    sm[LID] = best;
+    SYNC();
+    for (int s = LSZ / 2; s > 0; s >>= 1) { if (LID < s) sm[LID] = fmax(sm[LID], sm[LID + s]); SYNC(); }
+    if (LID == 0) part[ko + GRP] = sm[0];
+}
+
+/* power-weighted mean of D over the same samples (EnvelopeProblem.PeakIndexChange, out mean): per group sum P and sum P D over
+   P >= 1e-6 max P -> part[ko + g] and part[ko + npg + g]; the host divides (the pulse-averaged B-integral). Single precision:
+   compensated (Kahan) sums per work item, then the pairwise tree of the group. */
+KERNEL void UF(uf_pmean)(G const real* P, G const real* D, int n, G real* part, int po, int npg, int ko)
+{
+    LOC real sa[256];
+    LOC real sb[256];
+    real pmax = RL(0.0);
+    for (int g = 0; g < npg; g++) pmax = fmax(pmax, part[po + g]);
+    real thr = RL(1e-6) * pmax, a = RL(0.0), b = RL(0.0);
+#ifdef UF_SINGLE
+    real ca = 0.0f, cb = 0.0f;
+    if (pmax > 0.0f) for (int i = GID; i < n; i += GSZ) if (P[i] >= thr) { KAHAN(a, ca, P[i]); KAHAN(b, cb, P[i] * D[i]); }
+#else
+    if (pmax > 0.0) for (int i = GID; i < n; i += GSZ) if (P[i] >= thr) { a += P[i]; b += P[i] * D[i]; }
+#endif
+    sa[LID] = a; sb[LID] = b;
+    SYNC();
+    for (int s = LSZ / 2; s > 0; s >>= 1) { if (LID < s) { sa[LID] += sa[LID + s]; sb[LID] += sb[LID + s]; } SYNC(); }
+    if (LID == 0) { part[ko + GRP] = sa[0]; part[ko + npg + GRP] = sb[0]; }
+}
+
+/* ---------------------------------------------------------------- chi(2) coupled waves (Crystals.Chi2Problem, 1-D) */
+
+/* T: the K fields in time (field j at j n). Three-wave: dA1 = i w1 g0 A3 A2* e-, dA2 = i w2 g0 A3 A1* e-, dA3 = i w3 g0 A1 A2 e+;
+   degenerate SHG (shg = 1, K = 2): dAF = i wF g0 AH AF* e-, dAH = i wF g0 AF^2 e+; e+ = (epx, epy), e- its conjugate.
+   chi(3) (n2 != 0): dA_a += i (w_a / c) dn_a A_a, dn_a = n2 sum_b xf[a K + b] |A_b|^2 / xa[a K + b]; per-group max of
+   (w_a / c) dn_a -> part[po + g]. */
+KERNEL void UF(uf_chi2)(G const cplx* T, int n, int K, int shg, real g0, real epx, real epy, real w0, real w1, real w2,
+                    real n2, real k0a, real k0b, real k0c, G const real* xf, G const real* xa, G cplx* R, G real* part, int po)
+{
+    LOC real sm[256];
+    real pm = RL(0.0);
+    cplx ep = C2(epx, epy), em = C2(epx, -epy);
+    for (int i = GID; i < n; i += GSZ) {
+        cplx t0 = T[i], t1 = T[n + i], t2 = K > 2 ? T[2 * n + i] : C2(RL(0.0), RL(0.0));
+        cplx r0, r1, r2 = C2(RL(0.0), RL(0.0));
+        if (shg) {
+            cplx c = C2(RL(0.0), w0 * g0);
+            r0 = cmul(cmul(cmul(c, t1), cconj(t0)), em);
+            r1 = cmul(cmul(cmul(c, t0), t0), ep);
+        } else {
+            r0 = cmul(cmul(cmul(C2(RL(0.0), w0 * g0), t2), cconj(t1)), em);
+            r1 = cmul(cmul(cmul(C2(RL(0.0), w1 * g0), t2), cconj(t0)), em);
+            r2 = cmul(cmul(cmul(C2(RL(0.0), w2 * g0), t0), t1), ep);
+        }
+        if (n2 != RL(0.0)) {
+            real p0 = cabs2(t0), p1 = cabs2(t1), p2 = cabs2(t2);
+            for (int a = 0; a < K; a++) {
+                real dn = xf[a * K] * (p0 / xa[a * K]) + xf[a * K + 1] * (p1 / xa[a * K + 1]);
+                if (K > 2) dn += xf[a * K + 2] * (p2 / xa[a * K + 2]);
+                dn *= n2;
+                real ka = a == 0 ? k0a : (a == 1 ? k0b : k0c);
+                cplx ta = a == 0 ? t0 : (a == 1 ? t1 : t2);
+                cplx add = cmul(C2(RL(0.0), ka * dn), ta);
+                if (a == 0) r0 = cadd(r0, add); else if (a == 1) r1 = cadd(r1, add); else r2 = cadd(r2, add);
+                pm = fmax(pm, ka * dn);
+            }
+        }
+        R[i] = r0; R[n + i] = r1;
+        if (K > 2) R[2 * n + i] = r2;
+    }
+    sm[LID] = pm;
+    SYNC();
+    for (int s = LSZ / 2; s > 0; s >>= 1) { if (LID < s) sm[LID] = fmax(sm[LID], sm[LID + s]); SYNC(); }
+    if (LID == 0) part[po + GRP] = sm[0];
+}
+
+/* a[i] *= f[i mod flen] */
+KERNEL void UF(uf_scale_real_mod)(G cplx* a, G const real* f, int flen, int len)
+{
+    for (int i = GID; i < len; i += GSZ) a[i] = csc(a[i], f[i % flen]);
+}
+
+#ifndef UF_SINGLE
+/* ---------------------------------------------------------------- double precision only (not in the single-precision program) */
+
 
 /* Running fluence of the total intensity per row (the response variable F, ExpressionTimeResponse.Fluence):
    F(c) = sum_{k=1..c} (I(k) + I(k-1)) dt / 2 over the CENTRED time order; I = (|Ax|^2 + |Ay|^2) / A (1-D: A = Aeff;
@@ -314,11 +608,7 @@ KERNEL void uf_rot_mul(G cplx* Q, G const cplx* K, int m, int nsig)
     for (int g = GID; g < total; g += GSZ) Q[g] = cmul(Q[g], K[g % m]);
 }
 
-/* Kerr + Raman rate in time (EnvelopeProblem.NonlinearFast): R = N(A) (x at 0, y at n); P = |Ax|^2 + |Ay|^2,
-   D = |Im(Ax* Nx + Ay* Ny)| / (k0 P) for the B-integral; per-group max of P -> part[po + g].
-   raman: 0 none, 1 scalar (C0), 2 vector (C0..C4); C already convolved (multiply by dt).
-   rot: 0 none, 1 scalar, 2 vector -- the orientational index changes (EnvelopeProblem.Nonlinear), Q already convolved
-   (centred order, padded length m): dnx += Q0, dny += Q1, coupling dnxy = Q2. */
+
 
 /* ---- plasma (PlasmaResponse, envelope mode; Physics.PlasmaDeviceSpec) ----
    uf_plasma_rate: intensity and the ionisation rate of each channel per sample (natural order), from the ln W / ln I table
@@ -394,149 +684,6 @@ KERNEL void uf_plasma_dprod(G const cplx* T, G const cplx* Dd, int n, int len, G
 KERNEL void uf_plasma_dadd(G cplx* R, G const cplx* P, G const cplx* S, int n, int len)
 {
     for (int i = GID; i < len; i += GSZ) R[i] = cadd(R[i], cmul(S[i % n], P[i]));
-}
-
-KERNEL void uf_env_kerr(G const cplx* T, G const cplx* C, int n, int scalar, int raman, double invA, double k0, double n2,
-                        double fR, double dt, double cc, G cplx* R, G double* P, G double* D, G double* part, int po,
-                        G const cplx* Q, int rot, int m, G const cplx* U, int user, G const cplx* Dd, int disp)
-{
-    LOC double sm[256];
-    double pm = 0.0;
-    int h = n >> 1;
-    for (int i = GID; i < n; i += GSZ) {
-        cplx ax = T[i];
-        cplx ay = scalar ? C2(0.0, 0.0) : T[n + i];
-        double ix = cabs2(ax) * invA, iy = cabs2(ay) * invA;
-        double rx = 0.0, ry = 0.0, rxy = 0.0;
-        if (raman == 1) { rx = fR * C[i].x * dt; ry = rx; }
-        else if (raman == 2) {
-            double iso = (C[i].x - C[n + i].x) * dt;
-            rx = fR * (iso + C[2 * n + i].x * dt);
-            ry = fR * (iso + C[3 * n + i].x * dt);
-            rxy = C[4 * n + i].x * dt;
-        }
-        double dnx = n2 * ((1.0 - fR) * (ix + 2.0 / 3.0 * iy) + rx);
-        double dny = n2 * ((1.0 - fR) * (iy + 2.0 / 3.0 * ix) + ry);
-        double qxy = 0.0;
-        if (rot != 0) {
-            int c = i + h; if (c >= n) c -= n;
-            dnx += Q[c].x;
-            if (rot == 2) { dny += Q[m + c].x; qxy = Q[2 * m + c].x; }
-        }
-        /* extra time-domain responses (user expressions, ...): complex dn = U, the same for x and y */
-        double ui = 0.0;
-        if (user) { cplx u = U[i]; dnx += u.x; dny += u.x; ui = u.y; }
-        cplx nx = user ? cmul(C2(-k0 * ui, k0 * dnx), ax) : cimul(ax, k0 * dnx);
-        cplx ny = C2(0.0, 0.0);
-        if (!scalar) {
-            ny = user ? cmul(C2(-k0 * ui, k0 * dny), ay) : cimul(ay, k0 * dny);
-            if (cc != 0.0) {
-                nx = cadd(nx, cimul(cmul(cmul(ay, ay), cconj(ax)), k0 * cc));
-                ny = cadd(ny, cimul(cmul(cmul(ax, ax), cconj(ay)), k0 * cc));
-            }
-            if (rot == 2) {
-                nx = cadd(nx, cimul(ay, k0 * qxy));
-                ny = cadd(ny, cimul(ax, k0 * qxy));
-            }
-            if (raman == 2) {
-                double d = n2 * fR * rxy;
-                nx = cadd(nx, cimul(ay, k0 * d));
-                ny = cadd(ny, cimul(ax, k0 * d));
-            }
-            R[n + i] = ny;
-        }
-        R[i] = nx;
-        double p = cabs2(ax) + cabs2(ay);
-        /* the peak index change includes the frequency-resolved Drude term (applied to the rate in the spectral domain) */
-        cplx nxp = nx, nyp = ny;
-        if (disp) { cplx dd = Dd[i]; cplx f = C2(-k0 * dd.y, k0 * dd.x); nxp = cadd(nx, cmul(f, ax)); if (!scalar) nyp = cadd(ny, cmul(f, ay)); }
-        cplx s = cmul(cconj(ax), nxp);
-        if (!scalar) s = cadd(s, cmul(cconj(ay), nyp));
-        P[i] = p;
-        D[i] = p > 0.0 ? fabs(s.y / (k0 * p)) : 0.0;
-        pm = fmax(pm, p);
-    }
-    sm[LID] = pm;
-    SYNC();
-    for (int s2 = LSZ / 2; s2 > 0; s2 >>= 1) { if (LID < s2) sm[LID] = fmax(sm[LID], sm[LID + s2]); SYNC(); }
-    if (LID == 0) part[po + GRP] = sm[0];
-}
-
-/* peak of D over samples with P >= 1e-6 max P (PeakIndexChange); pmax from part[po .. po + npg); result per group
-   -> part[ko + g] */
-KERNEL void uf_peak(G const double* P, G const double* D, int n, G double* part, int po, int npg, int ko)
-{
-    LOC double sm[256];
-    double pmax = 0.0;
-    for (int g = 0; g < npg; g++) pmax = fmax(pmax, part[po + g]);
-    double thr = 1e-6 * pmax, best = 0.0;
-    if (pmax > 0.0) for (int i = GID; i < n; i += GSZ) if (P[i] >= thr) best = fmax(best, D[i]);
-    sm[LID] = best;
-    SYNC();
-    for (int s = LSZ / 2; s > 0; s >>= 1) { if (LID < s) sm[LID] = fmax(sm[LID], sm[LID + s]); SYNC(); }
-    if (LID == 0) part[ko + GRP] = sm[0];
-}
-
-/* power-weighted mean of D over the same samples (EnvelopeProblem.PeakIndexChange, out mean): per group sum P and sum P D over
-   P >= 1e-6 max P -> part[ko + g] and part[ko + npg + g]; the host divides (the pulse-averaged B-integral) */
-KERNEL void uf_pmean(G const double* P, G const double* D, int n, G double* part, int po, int npg, int ko)
-{
-    LOC double sa[256];
-    LOC double sb[256];
-    double pmax = 0.0;
-    for (int g = 0; g < npg; g++) pmax = fmax(pmax, part[po + g]);
-    double thr = 1e-6 * pmax, a = 0.0, b = 0.0;
-    if (pmax > 0.0) for (int i = GID; i < n; i += GSZ) if (P[i] >= thr) { a += P[i]; b += P[i] * D[i]; }
-    sa[LID] = a; sb[LID] = b;
-    SYNC();
-    for (int s = LSZ / 2; s > 0; s >>= 1) { if (LID < s) { sa[LID] += sa[LID + s]; sb[LID] += sb[LID + s]; } SYNC(); }
-    if (LID == 0) { part[ko + GRP] = sa[0]; part[ko + npg + GRP] = sb[0]; }
-}
-
-/* ---------------------------------------------------------------- chi(2) coupled waves (Crystals.Chi2Problem, 1-D) */
-
-/* T: the K fields in time (field j at j n). Three-wave: dA1 = i w1 g0 A3 A2* e-, dA2 = i w2 g0 A3 A1* e-, dA3 = i w3 g0 A1 A2 e+;
-   degenerate SHG (shg = 1, K = 2): dAF = i wF g0 AH AF* e-, dAH = i wF g0 AF^2 e+; e+ = (epx, epy), e- its conjugate.
-   chi(3) (n2 != 0): dA_a += i (w_a / c) dn_a A_a, dn_a = n2 sum_b xf[a K + b] |A_b|^2 / xa[a K + b]; per-group max of
-   (w_a / c) dn_a -> part[po + g]. */
-KERNEL void uf_chi2(G const cplx* T, int n, int K, int shg, double g0, double epx, double epy, double w0, double w1, double w2,
-                    double n2, double k0a, double k0b, double k0c, G const double* xf, G const double* xa, G cplx* R, G double* part, int po)
-{
-    LOC double sm[256];
-    double pm = 0.0;
-    cplx ep = C2(epx, epy), em = C2(epx, -epy);
-    for (int i = GID; i < n; i += GSZ) {
-        cplx t0 = T[i], t1 = T[n + i], t2 = K > 2 ? T[2 * n + i] : C2(0.0, 0.0);
-        cplx r0, r1, r2 = C2(0.0, 0.0);
-        if (shg) {
-            cplx c = C2(0.0, w0 * g0);
-            r0 = cmul(cmul(cmul(c, t1), cconj(t0)), em);
-            r1 = cmul(cmul(cmul(c, t0), t0), ep);
-        } else {
-            r0 = cmul(cmul(cmul(C2(0.0, w0 * g0), t2), cconj(t1)), em);
-            r1 = cmul(cmul(cmul(C2(0.0, w1 * g0), t2), cconj(t0)), em);
-            r2 = cmul(cmul(cmul(C2(0.0, w2 * g0), t0), t1), ep);
-        }
-        if (n2 != 0.0) {
-            double p0 = cabs2(t0), p1 = cabs2(t1), p2 = cabs2(t2);
-            for (int a = 0; a < K; a++) {
-                double dn = xf[a * K] * (p0 / xa[a * K]) + xf[a * K + 1] * (p1 / xa[a * K + 1]);
-                if (K > 2) dn += xf[a * K + 2] * (p2 / xa[a * K + 2]);
-                dn *= n2;
-                double ka = a == 0 ? k0a : (a == 1 ? k0b : k0c);
-                cplx ta = a == 0 ? t0 : (a == 1 ? t1 : t2);
-                cplx add = cmul(C2(0.0, ka * dn), ta);
-                if (a == 0) r0 = cadd(r0, add); else if (a == 1) r1 = cadd(r1, add); else r2 = cadd(r2, add);
-                pm = fmax(pm, ka * dn);
-            }
-        }
-        R[i] = r0; R[n + i] = r1;
-        if (K > 2) R[2 * n + i] = r2;
-    }
-    sm[LID] = pm;
-    SYNC();
-    for (int s = LSZ / 2; s > 0; s >>= 1) { if (LID < s) sm[LID] = fmax(sm[LID], sm[LID + s]); SYNC(); }
-    if (LID == 0) part[po + GRP] = sm[0];
 }
 
 /* ---------------------------------------------------------------- ensembles of 1-D envelope problems (EnsembleStepper) */
@@ -681,10 +828,8 @@ KERNEL void uf_ens_peak(G const double* P, G const double* D, int n, int B, G co
     }
 }
 
-/* ---------------------------------------------------------------- mixed precision (compute.precision = mixed) */
-/* The stepper state and the linear step stay double; the nonlinear operator (intensities, Kerr / Raman / chi(2) products and the
-   FFTs inside it) runs in single precision. Scalar arguments arrive as doubles (the launch API has int and double) and are
-   rounded on entry. */
+/* ---------------------------------------------------------------- mixed precision (compute.precision = mixed): conversions between the double state and the
+   single-precision operator, which runs the kernels of the single-precision program (names ending in _f32) */
 
 KERNEL void uf_d2f(G const cplx* a, G cplxf* b, int len)
 {
@@ -694,159 +839,6 @@ KERNEL void uf_d2f(G const cplx* a, G cplxf* b, int len)
 KERNEL void uf_f2d(G const cplxf* a, G cplx* b, int len)
 {
     for (int i = GID; i < len; i += GSZ) b[i] = C2((double)a[i].x, (double)a[i].y);
-}
-
-/* radix-4 Stockham pass in single precision over contiguous rows (as uf_fft4 with inner 1) */
-KERNEL void uf_fft4f(G const cplxf* x, G cplxf* y, G const cplxf* tw, int n, int len, int s, int step, double sgd, int batch, double scaled)
-{
-    float sg = (float)sgd, scale = (float)scaled;
-    int quarter = n >> 2, m = len >> 2, total = quarter * batch;
-    for (int g = GID; g < total; g += GSZ) {
-        int b = g / quarter, j = g - b * quarter;
-        int p = j / s, q = j - p * s;
-        int k1 = p * step;
-        cplxf w1 = tw[k1], w2 = tw[2 * k1], w3 = tw[3 * k1];
-        w1.y *= sg; w2.y *= sg; w3.y *= sg;
-        int o = b * n;
-        cplxf a = x[o + q + s * p], bb = x[o + q + s * (p + m)], c = x[o + q + s * (p + 2 * m)], d = x[o + q + s * (p + 3 * m)];
-        cplxf apc = caddf(a, c), amc = csubf(a, c), bpd = caddf(bb, d), bmd = csubf(bb, d);
-        cplxf jb = F2(sg * bmd.y, -sg * bmd.x);
-        int o0 = o + q + s * 4 * p;
-        y[o0] = cscf(caddf(apc, bpd), scale);
-        y[o0 + s] = cscf(cmulf(w1, caddf(amc, jb)), scale);
-        y[o0 + 2 * s] = cscf(cmulf(w2, csubf(apc, bpd)), scale);
-        y[o0 + 3 * s] = cscf(cmulf(w3, csubf(amc, jb)), scale);
-    }
-}
-
-KERNEL void uf_fft2f(G const cplxf* x, G cplxf* y, int n, int batch, double scaled)
-{
-    float scale = (float)scaled;
-    int hn = n >> 1, total = hn * batch;
-    for (int g = GID; g < total; g += GSZ) {
-        int b = g / hn, q = g - b * hn;
-        int i0 = b * n + q, i1 = i0 + hn;
-        cplxf p0 = x[i0], p1 = x[i1];
-        y[i0] = cscf(caddf(p0, p1), scale);
-        y[i1] = cscf(csubf(p0, p1), scale);
-    }
-}
-
-KERNEL void uf_scalef(G cplxf* a, double sd, int len)
-{
-    float s = (float)sd;
-    for (int i = GID; i < len; i += GSZ) a[i] = cscf(a[i], s);
-}
-
-KERNEL void uf_env_raman_in_f(G const cplxf* T, int n, int scalar, int nsig, double invAd, G cplxf* C)
-{
-    float invA = (float)invAd;
-    for (int i = GID; i < n; i += GSZ) {
-        cplxf ax = T[i];
-        cplxf ay = scalar ? F2(0.0f, 0.0f) : T[n + i];
-        float ix = cabs2f(ax) * invA, iy = cabs2f(ay) * invA;
-        C[i] = F2(ix + iy, 0.0f);
-        if (nsig > 1) {
-            C[n + i] = F2(ix + iy, 0.0f);
-            C[2 * n + i] = F2(ix, 0.0f);
-            C[3 * n + i] = F2(iy, 0.0f);
-            C[4 * n + i] = F2((ax.x * ay.x + ax.y * ay.y) * invA, 0.0f);
-        }
-    }
-}
-
-KERNEL void uf_env_raman_mul_f(G cplxf* C, G const cplxf* K, G const cplxf* Kb, int n, int nsig)
-{
-    int total = n * nsig;
-    for (int g = GID; g < total; g += GSZ) { int s = g / n, i = g - s * n; C[g] = cmulf(C[g], s == 0 ? K[i] : Kb[i]); }
-}
-
-/* uf_env_kerr in single precision; P and D (for the B-integral) are written in double from the single-precision values */
-KERNEL void uf_env_kerr_f(G const cplxf* T, G const cplxf* C, int n, int scalar, int raman, double invAd, double k0d, double n2d,
-                          double fRd, double dtd, double ccd, G cplxf* R, G double* P, G double* D, G double* part, int po)
-{
-    LOC double sm[256];
-    float invA = (float)invAd, k0 = (float)k0d, n2 = (float)n2d, fR = (float)fRd, dt = (float)dtd, cc = (float)ccd;
-    double pm = 0.0;
-    for (int i = GID; i < n; i += GSZ) {
-        cplxf ax = T[i];
-        cplxf ay = scalar ? F2(0.0f, 0.0f) : T[n + i];
-        float ix = cabs2f(ax) * invA, iy = cabs2f(ay) * invA;
-        float rx = 0.0f, ry = 0.0f, rxy = 0.0f;
-        if (raman == 1) { rx = fR * C[i].x * dt; ry = rx; }
-        else if (raman == 2) {
-            float iso = (C[i].x - C[n + i].x) * dt;
-            rx = fR * (iso + C[2 * n + i].x * dt);
-            ry = fR * (iso + C[3 * n + i].x * dt);
-            rxy = C[4 * n + i].x * dt;
-        }
-        float dnx = n2 * ((1.0f - fR) * (ix + 2.0f / 3.0f * iy) + rx);
-        float dny = n2 * ((1.0f - fR) * (iy + 2.0f / 3.0f * ix) + ry);
-        cplxf nx = cimulf(ax, k0 * dnx);
-        cplxf ny = F2(0.0f, 0.0f);
-        if (!scalar) {
-            ny = cimulf(ay, k0 * dny);
-            if (cc != 0.0f) {
-                nx = caddf(nx, cimulf(cmulf(cmulf(ay, ay), cconjf(ax)), k0 * cc));
-                ny = caddf(ny, cimulf(cmulf(cmulf(ax, ax), cconjf(ay)), k0 * cc));
-            }
-            if (raman == 2) { float d = n2 * fR * rxy; nx = caddf(nx, cimulf(ay, k0 * d)); ny = caddf(ny, cimulf(ax, k0 * d)); }
-            R[n + i] = ny;
-        }
-        R[i] = nx;
-        double p = (double)cabs2f(ax) + (double)cabs2f(ay);
-        cplxf s = cmulf(cconjf(ax), nx);
-        if (!scalar) s = caddf(s, cmulf(cconjf(ay), ny));
-        P[i] = p;
-        D[i] = p > 0.0 ? fabs((double)s.y / (k0d * p)) : 0.0;
-        pm = fmax(pm, p);
-    }
-    sm[LID] = pm;
-    SYNC();
-    for (int s2 = LSZ / 2; s2 > 0; s2 >>= 1) { if (LID < s2) sm[LID] = fmax(sm[LID], sm[LID + s2]); SYNC(); }
-    if (LID == 0) part[po + GRP] = sm[0];
-}
-
-/* uf_chi2 in single precision */
-KERNEL void uf_chi2_f(G const cplxf* T, int n, int K, int shg, double g0d, double epx, double epy, double w0d, double w1d, double w2d,
-                      double n2d, double k0a, double k0b, double k0c, G const double* xf, G const double* xa, G cplxf* R, G double* part, int po)
-{
-    LOC double sm[256];
-    double pm = 0.0;
-    float n2 = (float)n2d;
-    cplxf ep = F2((float)epx, (float)epy), em = F2((float)epx, (float)-epy);
-    float c0 = (float)(w0d * g0d), c1 = (float)(w1d * g0d), c2 = (float)(w2d * g0d);
-    float ka[3]; ka[0] = (float)k0a; ka[1] = (float)k0b; ka[2] = (float)k0c;
-    float f[9], ar[9];
-    for (int q = 0; q < K * K; q++) { f[q] = (float)xf[q]; ar[q] = (float)xa[q]; }
-    for (int i = GID; i < n; i += GSZ) {
-        cplxf t[3]; t[0] = T[i]; t[1] = T[n + i]; t[2] = K > 2 ? T[2 * n + i] : F2(0.0f, 0.0f);
-        cplxf r[3]; r[2] = F2(0.0f, 0.0f);
-        if (shg) {
-            r[0] = cmulf(cmulf(cmulf(F2(0.0f, c0), t[1]), cconjf(t[0])), em);
-            r[1] = cmulf(cmulf(cmulf(F2(0.0f, c0), t[0]), t[0]), ep);
-        } else {
-            r[0] = cmulf(cmulf(cmulf(F2(0.0f, c0), t[2]), cconjf(t[1])), em);
-            r[1] = cmulf(cmulf(cmulf(F2(0.0f, c1), t[2]), cconjf(t[0])), em);
-            r[2] = cmulf(cmulf(cmulf(F2(0.0f, c2), t[0]), t[1]), ep);
-        }
-        if (n2 != 0.0f) {
-            float p[3]; for (int b = 0; b < 3; b++) p[b] = cabs2f(t[b]);
-            for (int a = 0; a < K; a++) {
-                float dn = 0.0f;
-                for (int b = 0; b < K; b++) dn += f[a * K + b] * (p[b] / ar[a * K + b]);
-                dn *= n2;
-                r[a] = caddf(r[a], cmulf(F2(0.0f, ka[a] * dn), t[a]));
-                pm = fmax(pm, (double)(ka[a] * dn));
-            }
-        }
-        R[i] = r[0]; R[n + i] = r[1];
-        if (K > 2) R[2 * n + i] = r[2];
-    }
-    sm[LID] = pm;
-    SYNC();
-    for (int s = LSZ / 2; s > 0; s >>= 1) { if (LID < s) sm[LID] = fmax(sm[LID], sm[LID + s]); SYNC(); }
-    if (LID == 0) part[po + GRP] = sm[0];
 }
 
 /* ---------------------------------------------------------------- spatial (SpatialEnvelopeProblem) */
@@ -870,11 +862,6 @@ KERNEL void uf_matmul(G const double* A, G const double* B, G double* C, int row
     }
 }
 
-/* a[i] *= f[i mod flen] */
-KERNEL void uf_scale_real_mod(G cplx* a, G const double* f, int flen, int len)
-{
-    for (int i = GID; i < len; i += GSZ) a[i] = csc(a[i], f[i % flen]);
-}
 
 KERNEL void uf_sp_raman_in(G const cplx* T, int block, int vector, int nsig, G cplx* C)
 {
@@ -978,6 +965,7 @@ KERNEL void uf_rowpeak(G const double* P, G const double* D, int n, int M, G dou
         SYNC();
     }
 }
+#endif
 ";
     }
 }

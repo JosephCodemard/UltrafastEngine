@@ -111,7 +111,7 @@ Capabilities that depend on outside software or are not needed by everyone are p
   backward propagation of a measured field to the input.
 * **zemax** (experimental) — exports a sequential OpticStudio system to a system file. Not tested against a real OpticStudio;
   see [Zemax plugin](plugins/zemax.md) for its status.
-* **gpu** — CUDA and OpenCL compute back-ends for 1-D and spatial envelope propagation (double precision by default; `compute.precision: "mixed"` evaluates the nonlinear operator of 1-D envelope and χ(2) elements in single precision), and native CPU
+* **gpu** — CUDA and OpenCL compute back-ends for 1-D and spatial envelope propagation (double precision by default; `compute.precision: "mixed"` evaluates the nonlinear operator of 1-D envelope and χ(2) elements in single precision, `"single"` also the state and the linear step, so FP32-only GPUs such as Apple's run them), and native CPU
   FFTs (Apple Accelerate, FFTW) ([GPU](plugins/gpu.md)).
 * **hitran** — gas absorption and dispersion from HITRAN line lists (Voigt lines, TIPS partition sums) in air gaps and
   `environment.air`, checked against HAPI for H₂O, CO₂ and O₂ ([HITRAN](plugins/hitran.md)).
@@ -188,5 +188,5 @@ the same way ([Plugin system](reference/plugins.md)).
 * The 1.0.0 alpha is the first release on PyPI (`pip install --pre ultrafast-engine`, platform-independent wheel; the NativeAOT library and a NuGet package are built from source or come with the release assets).
 * GPU back-ends (`gpu` plugin: CUDA, OpenCL) run 1-D envelope and spatial envelope propagation (with the rotational Raman
   of gases and `expression` / two-photon / extra-Kerr time responses); response callbacks, position-dependent properties, carrier-resolved fields, spatial χ(2) models, amplifiers and ionisation in spatial elements run on the CPU (1-D χ(2) crystals and ionisation in 1-D envelope elements run on the device). Apple GPUs
-  are not used (no double precision); macOS uses the Accelerate FFT on the CPU ([GPU](plugins/gpu.md)).
+  (no double precision) run only with `compute.precision: "single"`, and only 1-D envelope and χ(2) elements; otherwise macOS uses the Accelerate FFT on the CPU ([GPU](plugins/gpu.md)).
 * The zemax plugin has never been run against a real OpticStudio ([status](plugins/zemax.md)).

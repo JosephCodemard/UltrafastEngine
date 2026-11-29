@@ -72,9 +72,13 @@ namespace UltrafastEngine.Numerics
         public int GpuMinPoints;
         /// <summary>Concurrent element propagations per device (0: back-end default).</summary>
         public int DeviceSlots;
-        /// <summary>"double" (default) or "mixed": GPU back-ends evaluate the nonlinear operator in single precision (docs/reference/speed.md).</summary>
+        /// <summary>"double" (default), "mixed" (GPU back-ends: the nonlinear operator in single precision) or "single" (GPU back-ends:
+        /// the state, the linear step and the nonlinear operator in single precision; FP32-only devices usable); docs/reference/speed.md.</summary>
         public string Precision = "double";
         public bool Mixed => string.Equals(Precision, "mixed", StringComparison.OrdinalIgnoreCase);
+        public bool Single => string.Equals(Precision, "single", StringComparison.OrdinalIgnoreCase);
+        /// <summary>True for "mixed" and "single".</summary>
+        public bool Reduced => Mixed || Single;
         public Serialization.JsonObject Options;
     }
 

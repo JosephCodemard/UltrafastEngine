@@ -5,7 +5,7 @@ The `gpu` plugin runs nonlinear propagation on a graphics card. It adds two comp
 | back-end | devices | needs |
 |---|---|---|
 | `cuda` | NVIDIA GPUs (compute capability 5.0 or newer) | the NVIDIA driver and NVRTC (the CUDA run-time compiler, from the CUDA toolkit or `pip install nvidia-cuda-nvrtc-cu12`); cuFFT and cuBLAS are used when found |
-| `opencl` | any OpenCL 1.2 device with double precision: NVIDIA, AMD and Intel GPUs | the GPU driver (it installs the OpenCL runtime) |
+| `opencl` | any OpenCL 1.2 device with double precision: NVIDIA, AMD and Intel GPUs; with `compute.precision: "single"` also devices without it (Apple GPUs) | the GPU driver (it installs the OpenCL runtime) |
 
 Nothing is linked at build time: the plugin loads on every machine and reports what it found. Without a GPU the
 back-ends say why they are unavailable and every run stays on the CPU. Results on the device agree with the CPU to
@@ -71,8 +71,11 @@ launches of a few µs each. An explicit `"cuda"` / `"opencl"` uses the device fo
 `gpuMinPoints` is set. `"auto"` never picks an OpenCL device that is a CPU (PoCL, Intel's CPU runtime) unless
 `ULTRAFAST_OPENCL_ALLOW_CPU=1`. What speed-up to expect: [Speed](../reference/speed.md#what-gains-from-a-gpu).
 
-`"compute": {"precision": "mixed"}` evaluates the nonlinear operator of 1-D envelope and χ(2) elements in single precision (off by default;
-refused when an instrument asks for more than 70 dB of dynamic range): [Speed](../reference/speed.md#mixed-precision-on-the-gpu).
+`"compute": {"precision": "mixed"}` evaluates the nonlinear operator of 1-D envelope and χ(2) elements in single precision;
+`"single"` also keeps the state and the linear step in single precision, so a GPU without double precision (Apple silicon) can run
+those elements. Both are off by default, warn with the expected difference from double and are refused when an instrument asks for
+more than 70 dB of dynamic range: [Speed](../reference/speed.md#mixed-precision-on-the-gpu),
+[single precision](../reference/speed.md#single-precision-on-the-gpu).
 
 Parameter studies run their points as one device ensemble (all points' 1-D elements in the same launches; study key `ensemble`):
 [Parameter studies](../reference/studies.md), measured gains in [Speed](../reference/speed.md#device-ensembles-for-studies).
@@ -110,9 +113,12 @@ not, and are listed as not usable).
 
 ### macOS
 
-Apple GPUs have no double-precision arithmetic and CUDA does not exist on macOS, so the GPU back-ends do not run on
-the Apple GPU: `ultrafast devices` lists it as `single precision only (no FP64): not usable`. The CPU uses Apple's
-Accelerate FFT automatically (`"fft": "auto"`), which is the fast path on a Mac.
+Apple GPUs have no double-precision arithmetic and CUDA does not exist on macOS: `ultrafast devices` lists the Apple GPU as
+`single precision only (no FP64): not usable`, and runs in double precision never use it. With
+`"compute": {"backend": "opencl", "precision": "single"}` the 1-D envelope and χ(2) elements run on it in single precision
+(the element notes say `single precision only, used because compute.precision is "single"`); spatial elements and elements
+with gas, user-defined or plasma responses stay on the CPU. Otherwise the CPU with Apple's Accelerate FFT (`"fft": "auto"`)
+is the fast path on a Mac: [single precision](../reference/speed.md#single-precision-on-the-gpu) has the timings.
 
 The `opencl` back-end on macOS loads Apple's `OpenCL.framework` **and** every vendor library named by an `.icd` file
 in `$OCL_ICD_VENDORS`, `/opt/homebrew/etc/OpenCL/vendors`, `/usr/local/etc/OpenCL/vendors` or `/etc/OpenCL/vendors`,
@@ -147,7 +153,8 @@ Mac (`GpuTests`, `ultrafast devices --selftest`). An ICD loader (`libOpenCL.dyli
 | `NVIDIA driver not found` | install / update the driver; on Linux check `ldconfig -p \| grep libcuda` |
 | `NVRTC ... not found` | install the CUDA toolkit or the NVRTC wheel and set `ULTRAFAST_CUDA_LIB_DIR`; meanwhile use `opencl` |
 | `CUDA_ERROR_UNSUPPORTED_PTX_VERSION` | the driver is older than the toolkit's NVRTC: update the driver |
-| `no usable ... device (double precision is required)` | the GPU has no fp64 (Apple, many Intel iGPUs) |
+| `no usable ... device (double precision is required)` | the GPU has no fp64 (Apple, many Intel iGPUs); OpenCL devices without fp64 run `compute.precision: "single"` |
+| `no device with double precision (single-precision-only devices are used with compute.precision "single")` | the only device is FP32-only: set `"precision": "single"` or run on the CPU |
 | `not enough device memory` | smaller grid / fewer transverse points, or `deviceSlots: 1` for parallel studies |
 | `cuda failed (...); ran on the CPU` | the run finished on the CPU; send the message with `ultrafast devices --selftest --json` in a bug report |
 
@@ -181,7 +188,7 @@ Source: `plugins/gpu/src/`.
 |---|---|
 | `NativeLib.cs` | run-time loading of vendor libraries (NativeLibrary on .NET 10, LoadLibrary / dlopen on .NET Framework / Mono) |
 | `GpuDevice.cs` | device abstraction: `GpuContext` (one device, compiled kernels), `GpuStream` (one per thread), buffers, `GpuFft` (vendor or built-in Stockham, contiguous or strided layouts) |
-| `Kernels.cs` | **one** kernel source, compiled as OpenCL C or CUDA C++ (NVRTC) through a few macros: element-wise RK operations, reductions, radix-4 Stockham FFT passes, the 1-D and spatial nonlinear operators, the Hankel matrix product |
+| `Kernels.cs` | **one** kernel source, compiled as OpenCL C or CUDA C++ (NVRTC) through a few macros: element-wise RK operations, reductions, radix-4 Stockham FFT passes, the 1-D and spatial nonlinear operators, the Hankel matrix product. The source is written in a `real` type and compiled twice: double (the default program) and float (`-D UF_SINGLE`, kernel names ending in `_f32`, no `double` anywhere, built when a run asks for `mixed` or `single`, and as the only program on an FP32-only device) |
 | `OpenClDevice.cs`, `CudaDevice.cs` | the two runtimes (function pointers to the C APIs; cuFFT / cuBLAS optional) |
 | `EnvelopeStepper.cs` | `DeviceStepper`: ERK4(3)-IP and RK4IP exactly as `Steppers.AdaptiveErk43Ip` / `FixedRk4Ip`, and the 1-D operator (mirrors `EnvelopeProblem.NonlinearFast`) |
 | `SpatialStepper.cs` | the spatial operator (mirrors `SpatialEnvelopeProblem.Nonlinear`) |
@@ -191,7 +198,14 @@ Source: `plugins/gpu/src/`.
 Conventions: on the device every spectrum is in natural FFT order (the host swaps halves on upload and download), so
 the engine's centred spectral transforms become plain FFTs; the time→frequency transform uses exponent +1,
 unnormalised, frequency→time exponent -1 with 1/N, as `SpectralTransform`. A new physics term must be added to the
-CPU operator, to `DeviceSpec()` (or make it return null), to the kernel and to `GpuTests`.
+CPU operator, to `DeviceSpec()` (or make it return null), to the kernel and to `GpuTests`. Literals in the shared kernels are
+written `RL(1.0)` and kernels are declared `UF(uf_name)`, so the single-precision program stays free of `double`; a kernel that
+exists only in double goes inside `#ifndef UF_SINGLE` (and its element must then be rejected by `EnvelopeStepper.SupportsReduced`).
+
+Single precision (`DevicePrecision.Single`): the state is a compensated pair of float buffers (hi + lo) updated with error-free
+transformations (two-sum, fma two-product), the linear propagator carries a norm correction, the embedded error is
+(h/10)(k4 - k5) and the reductions use Kahan sums; the stages and the nonlinear operator are plain float. Why each is needed is in the
+comments of `Kernels.cs` and in [speed](../reference/speed.md#single-precision-on-the-gpu).
 
 B-integral accounting: with the peak of the index change (`uf_peak`), the 1-D envelope stepper reduces Σ P and Σ P Δn over the same samples
 (`uf_pmean`, read back in the same transfer) and accumulates `bIntegralPulseAveragedRad` exactly as the CPU steppers do

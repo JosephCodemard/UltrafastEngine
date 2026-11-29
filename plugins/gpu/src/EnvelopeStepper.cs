@@ -11,7 +11,9 @@ namespace UltrafastEngine.Plugins.Gpu
     /// Interaction-picture Runge-Kutta integration on a device, the same schemes as the CPU
     /// (<see cref="Steppers.AdaptiveErk43Ip"/> and <see cref="Steppers.FixedRk4Ip"/>): identical stages, step control
     /// and B-integral accounting. Subclasses supply the nonlinear operator. Everything stays on the device; per step the
-    /// host reads back only the error and peak partial results (a few hundred doubles).
+    /// host reads back only the error and peak partial results (a few hundred numbers). With <see cref="Single"/>
+    /// (compute.precision single) the state, the linear operator and every stage are float pairs and the kernels of the
+    /// single-precision program run (<see cref="Kernels.SingleSuffix"/>); step control and the B-integral stay double on the host.
     /// </summary>
     public abstract class DeviceStepper : IDisposable
     {
@@ -23,16 +25,27 @@ namespace UltrafastEngine.Plugins.Gpu
         protected readonly int GLen;
         private readonly List<GpuBuffer> _all = new List<GpuBuffer>();
         protected readonly double LengthM;
+        /// <summary>True when the state and the linear step are in single precision (compute.precision single).</summary>
+        protected readonly bool Single;
+        /// <summary>Bytes of one complex state element (16, or 8 in single precision).</summary>
+        protected readonly int Eb;
 
         /// <param name="rows">number of contiguous spectra of length <paramref name="rowLen"/> in the state</param>
-        protected DeviceStepper(GpuStream s, int rows, int rowLen, Complex[] linearRate, double lengthM, int extraPart)
+        protected DeviceStepper(GpuStream s, int rows, int rowLen, Complex[] linearRate, double lengthM, int extraPart, bool single = false)
         {
             S = s; C = s.Context; Rows = rows; RowLen = rowLen; Len = rows * rowLen; LengthM = lengthM;
+            Single = single; Eb = single ? 8 : 16;
+            if (single) C.EnsureSingle();
             GLen = C.Groups(Len);
             PartHost = new double[Math.Max(2 * GLen, extraPart)];
             Part = Buf(PartHost.Length * 8L);
-            L = Buf(Len * 16L); S.Write(L, Natural(linearRate, rows));
+            L = Buf(Len * (long)Eb); S.WriteComplex(L, Natural(linearRate, rows), single);
         }
+
+        /// <summary>The kernel <paramref name="name"/> of the state's program (the single-precision one when <see cref="Single"/>).</summary>
+        protected string K(string name) => Single ? name + Kernels.SingleSuffix : name;
+        /// <summary>A <c>real</c> scalar argument in the state's precision.</summary>
+        protected KArg R(double v) => KArg.Real(v, Single);
 
         protected GpuBuffer Buf(long bytes) { var b = C.Alloc(bytes); _all.Add(b); return b; }
 
@@ -67,9 +80,47 @@ namespace UltrafastEngine.Plugins.Gpu
         /// <summary>The first breakpoint strictly after z (QPM domain walls; <see cref="IBreakpoints"/>), or +infinity.</summary>
         protected virtual double NextBreakpoint(double z) => double.PositiveInfinity;
 
-        private void Exp(double h, GpuBuffer dst) => S.Launch("uf_exp", GLen, L, h, dst, Len);
-        private void Mul(GpuBuffer a, GpuBuffer b, GpuBuffer dst) => S.Launch("uf_mul", GLen, a, b, dst, Len);
-        private void Axpy(GpuBuffer y, double s, GpuBuffer x, GpuBuffer dst) => S.Launch("uf_axpy", GLen, y, s, x, dst, Len);
+        // The state updates. In single precision the state is a compensated pair (hi, lo) of float buffers (Kernels.cs, uf_lin_c);
+        // in double the lo buffers are null and the plain kernels run.
+        private GpuBuffer Lo(long bytes) => Single ? Buf(bytes) : null;
+        private void StateMul(GpuBuffer half, GpuBuffer a, GpuBuffer aLo, GpuBuffer dst, GpuBuffer dstLo)
+        {
+            if (Single) S.Launch("uf_lin_c" + Kernels.SingleSuffix, GLen, half, a, aLo, dst, dstLo, Len);
+            else Mul(half, a, dst);
+        }
+        private void Beta(GpuBuffer half, GpuBuffer aI, GpuBuffer aILo, GpuBuffer k1, GpuBuffer k2, GpuBuffer k3, double h, GpuBuffer beta, GpuBuffer betaLo)
+        {
+            if (Single) S.Launch("uf_rk_beta_c" + Kernels.SingleSuffix, GLen, half, aI, aILo, k1, k2, k3, (float)h, beta, betaLo, Len);
+            else S.Launch("uf_rk_beta", GLen, half, aI, k1, k2, k3, h, beta, Len);
+        }
+        private void Final(GpuBuffer beta, GpuBuffer betaLo, GpuBuffer k4, double h, GpuBuffer a, GpuBuffer aLo)
+        {
+            if (Single) S.Launch("uf_rk_final_c" + Kernels.SingleSuffix, GLen, beta, betaLo, k4, (float)h, a, aLo, Len);
+            else S.Launch("uf_rk_final", GLen, beta, k4, h, a, Len);
+        }
+        private unsafe void UploadState(GpuBuffer a, GpuBuffer aLo, Complex[] v)
+        {
+            if (!Single) { S.Write(a, v); return; }
+            var hi = new float[2 * v.Length]; var lo = new float[2 * v.Length];
+            for (int i = 0; i < v.Length; i++)
+            {
+                float x = (float)v[i].Real, y = (float)v[i].Imaginary;
+                hi[2 * i] = x; hi[2 * i + 1] = y; lo[2 * i] = (float)(v[i].Real - x); lo[2 * i + 1] = (float)(v[i].Imaginary - y);
+            }
+            fixed (float* q = hi) S.Write(a, 0, q, 4L * hi.Length);
+            fixed (float* q = lo) S.Write(aLo, 0, q, 4L * lo.Length);
+        }
+        private Complex[] ReadState(GpuBuffer a, GpuBuffer aLo)
+        {
+            var res = new Complex[Len];
+            S.ReadComplex(a, res, Single);
+            if (Single) { var lo = new Complex[Len]; S.ReadComplex(aLo, lo, true); for (int i = 0; i < Len; i++) res[i] += lo[i]; }
+            return res;
+        }
+
+        private void Exp(double h, GpuBuffer dst) => S.Launch(K("uf_exp"), GLen, L, R(h), dst, Len);
+        private void Mul(GpuBuffer a, GpuBuffer b, GpuBuffer dst) => S.Launch(K("uf_mul"), GLen, a, b, dst, Len);
+        private void Axpy(GpuBuffer y, double s, GpuBuffer x, GpuBuffer dst) => S.Launch(K("uf_axpy"), GLen, y, R(s), x, dst, Len);
 
         private double AreaLimitedStep(double z, double h, double limit)
         {
@@ -96,10 +147,11 @@ namespace UltrafastEngine.Plugins.Gpu
         private Complex[] Adaptive(Complex[] a0In, StepperSettings st, StepStatistics stats, Action<double> progress)
         {
             double Lm = LengthM;
-            long bytes = Len * 16L;
-            GpuBuffer a = Buf(bytes), kN = Buf(bytes), half = Buf(bytes), aI = Buf(bytes), k1 = Buf(bytes), k2 = Buf(bytes), k3 = Buf(bytes),
+            long bytes = Len * (long)Eb;   // half: in single precision followed by the propagator's norm correction (uf_exp)
+            GpuBuffer a = Buf(bytes), kN = Buf(bytes), half = Buf(Single ? 2 * bytes : bytes), aI = Buf(bytes), k1 = Buf(bytes), k2 = Buf(bytes), k3 = Buf(bytes),
                       k4 = Buf(bytes), k5 = Buf(bytes), tmp = Buf(bytes), beta = Buf(bytes), a4 = Buf(bytes);
-            S.Write(a, Natural(a0In, Rows));
+            GpuBuffer aLo = Lo(bytes), aILo = Lo(bytes), betaLo = Lo(bytes), a4Lo = Lo(bytes);
+            UploadState(a, aLo, Natural(a0In, Rows));
             double pk = Nonlinear(a, 0, kN, true), rk = LastMeanToPeak;
             if (ReportsMean) stats.BIntegralPulseAveragedRad = 0;   // accumulated as in Steppers.AdaptiveErk43Ip
             double h = pk > 0 ? Math.Min(Lm, st.MaxNonlinearPhasePerStepRad / pk) : Lm;
@@ -121,17 +173,17 @@ namespace UltrafastEngine.Plugins.Gpu
                 }
                 double zEnd = onWall ? z + h * (1 - 1e-9) : z + h;   // end-of-step stages on this side of a wall
                 Exp(0.5 * h, half);
-                Mul(half, a, aI);
+                StateMul(half, a, aLo, aI, aILo);
                 Mul(half, kN, k1);
                 Axpy(aI, 0.5 * h, k1, tmp); Nonlinear(tmp, z + 0.5 * h, k2, false);
                 Axpy(aI, 0.5 * h, k2, tmp); Nonlinear(tmp, z + 0.5 * h, k3, false);
-                S.Launch("uf_axpy_mul", GLen, half, aI, h, k3, tmp, Len);
+                S.Launch(K("uf_axpy_mul"), GLen, half, aI, R(h), k3, tmp, Len);
                 Nonlinear(tmp, zEnd, k4, false);
-                S.Launch("uf_rk_beta", GLen, half, aI, k1, k2, k3, h, beta, Len);
-                S.Launch("uf_rk_final", GLen, beta, k4, h, a4, Len);
+                Beta(half, aI, aILo, k1, k2, k3, h, beta, betaLo);
+                Final(beta, betaLo, k4, h, a4, a4Lo);
                 double pk5 = Nonlinear(a4, zEnd, k5, true), rk5 = LastMeanToPeak;
-                S.Launch("uf_rk_err", GLen, beta, a4, k4, k5, h, Len, Part, 0);
-                S.Read(Part, PartHost, 0, 2 * GLen);
+                S.Launch(K("uf_rk_err"), GLen, beta, a4, k4, k5, R(h), Len, Part, 0);
+                S.ReadReal(Part, PartHost, 0, 2 * GLen, Single, 0);
                 double num = 0, den = 0;
                 for (int g = 0; g < GLen; g++) { num += PartHost[g]; den += PartHost[GLen + g]; }
                 double err = den > 0 ? Math.Sqrt(num) / Math.Sqrt(den) : 0.0;
@@ -143,7 +195,7 @@ namespace UltrafastEngine.Plugins.Gpu
                     if (ReportsMean) stats.BIntegralPulseAveragedRad += 0.5 * (pk * rk + pk5 * rk5) * h;
                     stats.MinStepM = Math.Min(stats.MinStepM, h); stats.MaxStepM = Math.Max(stats.MaxStepM, h);
                     z += h; pk = pk5; rk = rk5;
-                    { var t = a; a = a4; a4 = t; t = kN; kN = k5; k5 = t; }
+                    { var t = a; a = a4; a4 = t; t = kN; kN = k5; k5 = t; t = aLo; aLo = a4Lo; a4Lo = t; }
                     if (onWall && z < Lm * (1 - 1e-12)) { pk = Nonlinear(a, z + 1e-9 * h, kN, true); rk = LastMeanToPeak; }   // the other side of the wall
                     if (forced && err > st.Tolerance && !stats.Notes.Contains("tolerance not met at minimum step")) stats.Notes.Add("tolerance not met at minimum step");
                     if (progress != null && (z / Lm - lastReport >= 0.005 || z >= Lm * (1 - 1e-12))) { lastReport = z / Lm; progress(Math.Min(1.0, z / Lm)); }
@@ -153,17 +205,16 @@ namespace UltrafastEngine.Plugins.Gpu
                 h *= Math.Min(2.0, Math.Max(0.5, factor));
                 if (guard > st.MaxSteps + 10) break;
             }
-            var res = new Complex[Len];
-            S.Read(a, res);
-            return res;
+            return ReadState(a, aLo);
         }
 
         private Complex[] Fixed(Complex[] a0In, StepperSettings st, StepStatistics stats, Action<double> progress)
         {
-            long bytes = Len * 16L;
-            GpuBuffer a = Buf(bytes), k = Buf(bytes), half = Buf(bytes), aI = Buf(bytes), k1 = Buf(bytes), k2 = Buf(bytes), k3 = Buf(bytes),
+            long bytes = Len * (long)Eb;
+            GpuBuffer a = Buf(bytes), k = Buf(bytes), half = Buf(Single ? 2 * bytes : bytes), aI = Buf(bytes), k1 = Buf(bytes), k2 = Buf(bytes), k3 = Buf(bytes),
                       tmp = Buf(bytes), beta = Buf(bytes);
-            S.Write(a, Natural(a0In, Rows));
+            GpuBuffer aLo = Lo(bytes), aILo = Lo(bytes), betaLo = Lo(bytes);
+            UploadState(a, aLo, Natural(a0In, Rows));
             double peakRate = Nonlinear(a, 0, k, true);
             int steps = st.FixedSteps;
             if (steps <= 0)
@@ -185,23 +236,21 @@ namespace UltrafastEngine.Plugins.Gpu
             for (int s = 0; s < steps; s++)
             {
                 double z = s * h;
-                Mul(half, a, aI);
+                StateMul(half, a, aLo, aI, aILo);
                 double pk = Nonlinear(a, z, k, true), rk = LastMeanToPeak;
                 Mul(half, k, k1);
                 Axpy(aI, 0.5 * h, k1, tmp); Nonlinear(tmp, z + 0.5 * h, k2, false);
                 Axpy(aI, 0.5 * h, k2, tmp); Nonlinear(tmp, z + 0.5 * h, k3, false);
-                S.Launch("uf_axpy_mul", GLen, half, aI, h, k3, tmp, Len);
+                S.Launch(K("uf_axpy_mul"), GLen, half, aI, R(h), k3, tmp, Len);
                 Nonlinear(tmp, z + h, k, false);
-                S.Launch("uf_rk_beta", GLen, half, aI, k1, k2, k3, h, beta, Len);
-                S.Launch("uf_rk_final", GLen, beta, k, h, a, Len);
+                Beta(half, aI, aILo, k1, k2, k3, h, beta, betaLo);
+                Final(beta, betaLo, k, h, a, aLo);
                 stats.Accepted++; stats.BIntegralRad += pk * h;
                 if (ReportsMean) stats.BIntegralPulseAveragedRad += pk * rk * h;
                 stats.MinStepM = Math.Min(stats.MinStepM, h); stats.MaxStepM = Math.Max(stats.MaxStepM, h);
                 if (progress != null && ((s + 1) % every == 0 || s == steps - 1)) progress((s + 1.0) / steps);
             }
-            var res = new Complex[Len];
-            S.Read(a, res);
-            return res;
+            return ReadState(a, aLo);
         }
 
         public virtual void Dispose()
@@ -210,6 +259,11 @@ namespace UltrafastEngine.Plugins.Gpu
             _all.Clear();
         }
     }
+
+    /// <summary>Arithmetic of a device stepper: <c>Double</c> (everything in double), <c>Mixed</c> (state and linear step in double,
+    /// the nonlinear operator and its FFTs in single precision) or <c>Single</c> (the state, the linear step and the operator in
+    /// single precision; runs on FP32-only devices). compute.precision, docs/reference/speed.md.</summary>
+    public enum DevicePrecision { Double, Mixed, Single }
 
     /// <summary>
     /// The 1-D envelope problem (<see cref="EnvelopeProblem"/>: scalar or vector Kerr, scalar or vector Raman,
@@ -223,9 +277,10 @@ namespace UltrafastEngine.Plugins.Gpu
         private readonly GpuBuffer _T, _C, _K, _Kb, _F, _P, _D, _Q, _Kr;
         private readonly int _rot, _m, _nrot;
         private readonly string _user;              // kernel of the extra time-domain responses, or null
-        private readonly bool _mixed;               // nonlinear operator in single precision (compute.precision = mixed)
-        private readonly GpuFftF _fftStateF, _fftRamanF;
-        private readonly GpuBuffer _Tf, _Cf, _Kf, _Kbf, _Rf;
+        private readonly bool _op;                  // nonlinear operator in single precision (compute.precision mixed or single)
+        private readonly bool _mixed;               // ... with the state in double (mixed): converted on the way in and out
+        private readonly GpuFft _fftOp;             // the operator's state transform (= _fftState unless mixed)
+        private readonly GpuBuffer _Tf, _Rf, _PartOp;
         private readonly GpuBuffer _U, _tn, _Fl;
         // plasma (PlasmaDeviceSpec): intensity, rates per channel, table, channel data, Drude term, product for the spectral Drude term,
         // spectral factor, work space and the peak density
@@ -234,25 +289,37 @@ namespace UltrafastEngine.Plugins.Gpu
         private readonly double _dtResp, _lambda0;
         private readonly double _cc0;
 
-        /// <summary>Whether <paramref name="p"/> can run in mixed precision (not with orientational or user responses).</summary>
-        public static bool SupportsMixed(EnvelopeDeviceSpec p) => p.RotationalKernelFreq == null && p.Responses == null && p.Plasma == null && GpuFft.BuiltInSupports(p.N);
+        /// <summary>Whether <paramref name="p"/> can run in reduced (mixed or single) precision: not with orientational, user or
+        /// plasma responses (their kernels exist in double only), and on a power-of-two grid (the built-in FFT).</summary>
+        public static bool SupportsReduced(EnvelopeDeviceSpec p) => p.RotationalKernelFreq == null && p.Responses == null && p.Plasma == null && GpuFft.BuiltInSupports(p.N);
 
         public EnvelopeStepper(GpuStream s, EnvelopeDeviceSpec p, bool allowVendorFft = true, bool mixed = false)
-            : base(s, p.Scalar ? 1 : 2, p.N, p.LinearRate, p.LengthM, 6 * s.Context.Groups(p.N * (p.Scalar ? 1 : 2)) + 4)
+            : this(s, p, allowVendorFft, mixed ? DevicePrecision.Mixed : DevicePrecision.Double) { }
+
+        /// <param name="precision">the arithmetic asked for; a problem that <see cref="SupportsReduced"/> rejects runs in double
+        /// (see <see cref="Precision"/>)</param>
+        public EnvelopeStepper(GpuStream s, EnvelopeDeviceSpec p, bool allowVendorFft, DevicePrecision precision)
+            : base(s, p.Scalar ? 1 : 2, p.N, p.LinearRate, p.LengthM, 6 * s.Context.Groups(p.N * (p.Scalar ? 1 : 2)) + 4,
+                   precision == DevicePrecision.Single && SupportsReduced(p))
         {
             _p = p;
             _n = p.N; _comp = Rows;
+            _op = precision != DevicePrecision.Double && SupportsReduced(p);
+            _mixed = _op && !Single;
+            if (_op) C.EnsureSingle();
+            int ob = _op ? 8 : 16;   // bytes of one complex operator element
             bool ramanOn = p.RamanKernelFreq != null && p.RamanFraction > 0 && p.N2 != 0;
             _raman = !ramanOn ? 0 : (p.Scalar || p.RamanAnisoFreq == null ? 1 : 2);
             _nsig = _raman == 2 ? 5 : 1;
-            _fftState = new GpuFft(s, _n, _comp, allowVendorFft);
-            if (_raman > 0) _fftRaman = new GpuFft(s, _n, _nsig, allowVendorFft);
-            _T = Buf(Len * 16L);
-            _C = Buf(_nsig * _n * 16L);
+            _fftState = new GpuFft(s, _n, _comp, allowVendorFft && !Single, Single);
+            _fftOp = _mixed ? new GpuFft(s, _n, _comp, false, true) : _fftState;
+            if (_raman > 0) _fftRaman = new GpuFft(s, _n, _nsig, allowVendorFft && !_op, _op);
+            _T = Buf(Len * (long)Eb);
+            _C = Buf(_nsig * _n * (long)ob);
             if (_raman > 0)
             {
-                _K = Buf(_n * 16L); S.Write(_K, Natural(p.RamanKernelFreq, 1));
-                _Kb = Buf(_n * 16L); S.Write(_Kb, Natural(_raman == 2 ? p.RamanAnisoFreq : p.RamanKernelFreq, 1));
+                _K = Buf(_n * (long)ob); S.WriteComplex(_K, Natural(p.RamanKernelFreq, 1), _op);
+                _Kb = Buf(_n * (long)ob); S.WriteComplex(_Kb, Natural(_raman == 2 ? p.RamanAnisoFreq : p.RamanKernelFreq, 1), _op);
             }
             else { _K = _C; _Kb = _C; }
             if (p.SelfSteepening)
@@ -260,7 +327,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 var f = new double[_n];
                 var om = Natural(p.OmegaOffset);
                 for (int i = 0; i < _n; i++) f[i] = 1.0 + om[i] / p.OmegaCenter;
-                _F = Buf(_n * 8L); S.Write(_F, f);
+                _F = Buf(_n * 8L); S.WriteReal(_F, f, Single);   // applied to the rate, in the state's precision
             }
             if (p.RotationalKernelFreq != null)
             {
@@ -306,20 +373,8 @@ namespace UltrafastEngine.Plugins.Gpu
                 }
             }
             _gN = C.Groups(_n);
-            _mixed = mixed && SupportsMixed(p);
-            if (_mixed)
-            {
-                _fftStateF = new GpuFftF(s, _n, _comp);
-                _Tf = Buf(Len * 8L); _Rf = Buf(Len * 8L);
-                _Cf = Buf(_nsig * _n * 8L);
-                if (_raman > 0)
-                {
-                    _fftRamanF = new GpuFftF(s, _n, _nsig);
-                    _Kf = Buf(_n * 8L); WriteF(_Kf, Natural(p.RamanKernelFreq, 1));
-                    _Kbf = Buf(_n * 8L); WriteF(_Kbf, Natural(_raman == 2 ? p.RamanAnisoFreq : p.RamanKernelFreq, 1));
-                }
-                else { _Kf = _Cf; _Kbf = _Cf; }
-            }
+            if (_mixed) { _Tf = Buf(Len * 8L); _Rf = Buf(Len * 8L); _PartOp = Buf(PartHost.Length * 8L); }   // float partials apart from the double ones
+            else _PartOp = Part;
             _cc0 = p.N2 * (1 - p.RamanFraction) / 3.0;
         }
 
@@ -342,43 +397,42 @@ namespace UltrafastEngine.Plugins.Gpu
 
         protected override double AreaAt(double z) => _p.AreaAt(z);
 
-        /// <summary>Upload complex values rounded to single precision.</summary>
-        private unsafe void WriteF(GpuBuffer dst, Complex[] v)
-        {
-            var f = new float[2 * v.Length];
-            for (int i = 0; i < v.Length; i++) { f[2 * i] = (float)v[i].Real; f[2 * i + 1] = (float)v[i].Imaginary; }
-            fixed (float* q = f) S.Write(dst, 0, q, 4L * f.Length);
-        }
-
-        /// <summary>True when this stepper evaluates the nonlinear operator in single precision.</summary>
+        /// <summary>True when this stepper evaluates the nonlinear operator in single precision with the state in double (mixed).</summary>
         public bool Mixed => _mixed;
+        /// <summary>The arithmetic this stepper runs (Double when reduced precision was asked but the problem does not support it).</summary>
+        public DevicePrecision Precision => Single ? DevicePrecision.Single : _mixed ? DevicePrecision.Mixed : DevicePrecision.Double;
 
-        private double NonlinearMixed(GpuBuffer state, double z, GpuBuffer rate, bool wantPeak)
+        /// <summary>The operator in single precision (mixed and single): the same kernels as double, from the single-precision program.</summary>
+        private double NonlinearReduced(GpuBuffer state, double z, GpuBuffer rate, bool wantPeak)
         {
+            const string f = Kernels.SingleSuffix;
             double aeff = _p.AreaAt(z), invA = 1.0 / aeff;
             int po = 2 * GLen;
-            S.Launch("uf_d2f", GLen, state, _Tf, Len);
-            _fftStateF.Transform(_Tf, -1, true);
+            GpuBuffer T, Rt;
+            if (_mixed) { S.Launch("uf_d2f", GLen, state, _Tf, Len); T = _Tf; Rt = _Rf; }
+            else { S.Copy(state, 0, _T, 0, 8L * Len); T = _T; Rt = rate; }
+            _fftOp.Transform(T, -1, true);                         // A(t)
             if (_raman > 0)
             {
-                S.Launch("uf_env_raman_in_f", _gN, _Tf, _n, _p.Scalar ? 1 : 0, _nsig, invA, _Cf);
-                _fftRamanF.Transform(_Cf, +1, false);
-                S.Launch("uf_env_raman_mul_f", C.Groups((long)_n * _nsig), _Cf, _Kf, _Kbf, _n, _nsig);
-                _fftRamanF.Transform(_Cf, -1, true);
+                S.Launch("uf_env_raman_in" + f, _gN, T, _n, _p.Scalar ? 1 : 0, _nsig, (float)invA, _C);
+                _fftRaman.Transform(_C, +1, false);
+                S.Launch("uf_env_raman_mul" + f, C.Groups((long)_n * _nsig), _C, _K, _Kb, _n, _nsig);
+                _fftRaman.Transform(_C, -1, true);
             }
-            S.Launch("uf_env_kerr_f", _gN, _Tf, _Cf, _n, _p.Scalar ? 1 : 0, _raman, invA, _p.K0, _p.N2, _p.RamanFraction, _p.DTime, _cc0 / aeff, _Rf, _P, _D, Part, po);
-            if (wantPeak) S.Launch("uf_peak", _gN, _P, _D, _n, Part, po, _gN, po + _gN);
-            if (wantPeak) S.Launch("uf_pmean", _gN, _P, _D, _n, Part, po, _gN, po + 2 * _gN);   // sum P and sum P D: the pulse-averaged B
-            _fftStateF.Transform(_Rf, +1, false);
-            S.Launch("uf_f2d", GLen, _Rf, rate, Len);
-            if (_F != null) S.Launch("uf_scale_real", GLen, rate, _F, _n, Len);
+            S.Launch("uf_env_kerr" + f, _gN, T, _C, _n, _p.Scalar ? 1 : 0, _raman, (float)invA, (float)_p.K0, (float)_p.N2, (float)_p.RamanFraction, (float)_p.DTime,
+                (float)(_cc0 / aeff), Rt, _P, _D, _PartOp, po, _C, 0, 1, _C, 0, _C, 0);
+            if (wantPeak) S.Launch("uf_peak" + f, _gN, _P, _D, _n, _PartOp, po, _gN, po + _gN);
+            if (wantPeak) S.Launch("uf_pmean" + f, _gN, _P, _D, _n, _PartOp, po, _gN, po + 2 * _gN);   // sum P and sum P D: the pulse-averaged B
+            _fftOp.Transform(Rt, +1, false);
+            if (_mixed) S.Launch("uf_f2d", GLen, _Rf, rate, Len);
+            if (_F != null) S.Launch(K("uf_scale_real"), GLen, rate, _F, _n, Len);
             if (!wantPeak) return double.NaN;
             return PeakAndMean(po);
         }
 
         protected override double Nonlinear(GpuBuffer state, double z, GpuBuffer rate, bool wantPeak)
         {
-            if (_mixed) return NonlinearMixed(state, z, rate, wantPeak);
+            if (_op) return NonlinearReduced(state, z, rate, wantPeak);
             double aeff = _p.AreaAt(z), invA = 1.0 / aeff;
             int po = 2 * GLen;
             S.Copy(state, 0, _T, 0, 16L * Len);
@@ -444,7 +498,7 @@ namespace UltrafastEngine.Plugins.Gpu
         /// <see cref="DeviceStepper.LastMeanToPeak"/> = (sum P D / sum P) / peak, as EnvelopeProblem.PeakIndexChange does on the CPU.</summary>
         private double PeakAndMean(int po)
         {
-            S.Read(Part, PartHost, po + _gN, 3 * _gN);
+            S.ReadReal(_PartOp, PartHost, po + _gN, 3 * _gN, _op, 0);
             double pk = 0, sp = 0, spd = 0;
             for (int g = 0; g < _gN; g++) { pk = Math.Max(pk, PartHost[g]); sp += PartHost[_gN + g]; spd += PartHost[2 * _gN + g]; }
             LastMeanToPeak = pk > 0 && sp > 0 ? spd / sp / pk : 0;
@@ -457,7 +511,7 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 try { var pk = new double[1]; S.Read(_plPeak, pk); _pl.ReportPeakDensity(pk[0]); } catch { }
             }
-            _fftState?.Dispose(); _fftRaman?.Dispose(); _fftRot?.Dispose(); _fftStateF?.Dispose(); _fftRamanF?.Dispose();
+            _fftState?.Dispose(); _fftRaman?.Dispose(); _fftRot?.Dispose(); if (_mixed) _fftOp?.Dispose();
             base.Dispose();
         }
     }

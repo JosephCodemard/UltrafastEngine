@@ -707,3 +707,42 @@ Docs only; no engine code changed. Method: a script (scratch, not kept) checked 
 * Decision (owner away): `trials` and `at` at the top level of a coherence study (read by the engine as a fallback) are not declared, so they are now
   reported as unknown; the documented form is `"coherence": {"trials", "at"}`. The study schema root rejects unknown keys (the run schema root does not).
 
+
+## Stage 52 -- WP G1: single precision on the GPU  (2026-11-29, `dev/wp-g1`, macOS arm64, Apple M3)
+
+`compute.precision: "single"`: on the GPU back-ends the state, the linear step and the nonlinear operator of 1-D envelope and
+χ(2) elements run in FP32, so the Apple GPU (OpenCL, no FP64) runs them.
+
+* **One kernel source, two programs.** `Kernels.cs` is written in `real` / `cplx` with `RL()` literals and `UF()` kernel names
+  and compiled as double (unchanged arithmetic: parity with the CPU stays 1e-14 on PoCL) and as float (`-D UF_SINGLE`, names
+  `_f32`, no `double` anywhere; built on demand, and as the only program on an FP32-only device). Double-only kernels (plasma,
+  rotational, fluence, ensembles, spatial, the mixed conversions) sit under `#ifndef UF_SINGLE`. The old hand-written `_f`
+  kernels and `GpuFftF` are gone: `mixed` runs the `_f32` operator kernels (PoCL results unchanged within their ranges; the RTX
+  3060 Ti table is for G10). `KArg` gained a float kind (OpenCL and CUDA packing), `GpuFft` a single mode (no cuFFT in single).
+* **Why plain FP32 failed and what fixed it.** The first single runs missed the energy criterion (6e-6 on the 20-pass argon
+  cell, 2e-7 on an 11-step plate). Diagnosis on a pure Kerr plate (exact energy constant): the error grew like a random walk of
+  the state rounding, ~3e-8 / sqrt(spectral samples) per step (8e-7 after 1200 steps), plus a coherent part from the rounded
+  propagator norm (|m cos|² + |m sin|² ≠ e^{2 Re L h}, the same per sample at every step). Fixes: (1) the state is a compensated
+  pair of float buffers, the three state updates of a step done with two-sum / fma two-product (Kahan's compensated summation
+  of the increments; the stages and the operator stay plain float); (2) `uf_exp` stores the norm correction (expm1(2 Re L h) - q),
+  q = |e|² - 1 computed error-free, applied inside fmas; (3) the step error is (h/10)(k4 - k5), the exact form of a4 - a3, since
+  the difference of two float states has a 1e-7 floor; Kahan sums in the error and pulse-averaged-B reductions. Result: energy
+  below 1e-7 and spectrum L1 about 1e-6 on all four `speed.md` cases, on the Apple GPU and PoCL alike (step counts equal double).
+* **Devices.** An FP32-only OpenCL device is selectable only with `precision: "single"` (`GpuBackend.SingleCapable` /
+  `SingleOnly`); a double run never lands on it; spatial elements and elements with gas, user-defined or plasma responses go to
+  the CPU on it (in double on an FP64 device) with a note; the device note says it was used because of `single`. `auto` already
+  takes it for single runs (it is not a CPU device); the fake-device test, `auto` wording and the install docs remain G2's.
+* **Core.** `single` parsed and declared (regenerated), refused above 70 dB as `mixed` (the message names the precision), and every
+  `mixed` / `single` run on a GPU back-end warns with the expected error (`RunSpec.ReducedPrecisionWarning`, one constant per mode).
+* Tests: `GpuTests.SinglePrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria` (every single-capable device: here the Apple GPU
+  and PoCL), `SinglePrecision_IsRefusedForHighDynamicRange_AndEveryReducedRunWarnsWithTheExpectedError` (no device needed),
+  `SinglePrecisionOnlyDevice_TakesSingleRunsOnly_...`. `tools/bench` case `single` (accuracy and timings; table in `speed.md`).
+* For the owner (RTX 3060 Ti): NVRTC compile of the `_f32` module, the float `KArg` packing on CUDA, `GpuTests` (single and
+  mixed) on CUDA and OpenCL, re-measure the mixed table and run `tools/bench -- single` for a single-precision CUDA row.
+* Physics review (`physics-reviewer`): one bug fixed -- the norm correction gave 0/0 where |e|² rounds below 1e-7 (strong
+  absorption, or bins the linear rate switches off); it now applies only where |e|² >= 1/2 (Sterbenz), tested by a Beer-Lambert
+  plate at αL = 40 in one step. Added on its advice: Beer-Lambert at αL = 0.5 (energy to 1e-6; measured 3e-9), the vector
+  Kerr + Raman plate with both steppers, regression guards ten times above the measured errors and the pulse-averaged B. Left open:
+  the 70 dB limit for single comes from the mixed / emulation study, not from a single-precision floor measurement; the phase of
+  the propagator keeps a coherent 1e-7 relative error (comment in `Kernels.cs`). Final run: C# 717 passed, 0 failed, 9 skipped;
+  `GpuTests` 24 passed; mkdocs strict and style lint green; Python type tests green.
