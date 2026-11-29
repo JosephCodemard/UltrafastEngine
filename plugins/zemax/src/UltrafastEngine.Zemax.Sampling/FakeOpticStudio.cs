@@ -10,7 +10,9 @@ namespace UltrafastEngine.Zemax
     /// negative after a mirror; OPL without grating phase; 1-based wavelengths; a wavelength-count limit).
     ///   "treacy": grating pair (1200 l/mm, 40 deg) followed by a 10 mm fused-silica slab;
     ///   "mpc":    an argon-filled Herriott-type cell, 8 mirrors, 500 mm passes, focus mid-pass;
-    ///   "slab":   a single 5 mm fused-silica plate at 10 deg incidence with an AR-coated front.
+    ///   "lens":   a thick biconvex fused-silica lens (R1 = 50 mm, R2 = -60 mm, 8 mm) in air, object at infinity, for the paraxial
+///             operands PARX / PARY / PARA / PARB / PARC (the fake traces them surface by surface, independent of the ABCD code);
+///   "slab":   a single 5 mm fused-silica plate at 10 deg incidence with an AR-coated front.
     /// </summary>
     public sealed class FakeOpticStudio : IOpticStudio, ISurfaceEditor
     {
@@ -37,6 +39,7 @@ namespace UltrafastEngine.Zemax
             {
                 case "mpc": BuildMpc(); break;
                 case "slab": BuildSlab(); break;
+                case "lens": BuildLens(); break;
                 default: BuildTreacy(); break;
             }
         }
@@ -105,6 +108,60 @@ namespace UltrafastEngine.Zemax
             _normal = (s, um) => new[] { 0.0, 0, (s % 2 == 0) ? -1.0 : 1.0 };
             _idx = (s, um) => (s >= 2 && s <= P + 1) ? -1.0 : 1.0;
             _gbRadius = s => wm; _gbWaist = s => w0;
+        }
+
+        /// <summary>Surface radii of curvature (lens units, 0 = plane) for the paraxial operands of the "lens" kind.</summary>
+        public readonly Dictionary<int, double> Radii = new Dictionary<int, double>();
+        /// <summary>Field angle (rad) of normalised field 1 and semi-diameter of the pupil (lens units, at surface 1) of the fake's paraxial rays.</summary>
+        public double FieldAngleRad { get; set; } = 5 * Math.PI / 180;
+        public double PupilRadius { get; set; } = 5;
+
+        private void BuildLens()
+        {
+            Add(thickness: 1e10);
+            Add(comment: "start", thickness: 20);
+            Add(material: "F_SILICA", comment: "lens front", thickness: 8, semiDiameter: 12.7);
+            Add(comment: "lens back", thickness: 40, semiDiameter: 12.7);
+            Add(comment: "image");
+            Radii[2] = 50; Radii[3] = -60;
+            double[] z = { 0, 0, 20, 28, 68 };
+            var k0 = new[] { 0.0, 0, 1 };
+            _pos = (s, um) => new[] { 0.0, 0, z[s] };
+            _dir = (s, um) => k0;
+            _normal = (s, um) => k0;
+            _idx = (s, um) => s == 2 ? SilicaIndex(um) : 1.0;
+            _gbRadius = s => 1.0; _gbWaist = s => 1.0;
+        }
+
+        /// <summary>Paraxial ray of one axis after surface s: height and GEOMETRIC slope (normalised field h, pupil p). Spherical surfaces,
+        /// n' u' = n u - y (n' - n) / R, transfer y += u t.</summary>
+        private (double Y, double U) ParaxialRay(int s, double um, double h, double p)
+        {
+            double y = p * PupilRadius, u = h * Math.Tan(FieldAngleRad);
+            for (int k = 2; k <= s; k++)
+            {
+                y += u * Rows[k - 1].Thickness;
+                double nb = _idx(k - 1, um), na = _idx(k, um);
+                double power = Radii.TryGetValue(k, out var r) && r != 0 ? (na - nb) / r : 0;
+                u = (nb * u - y * power) / na;
+            }
+            return (y, u);
+        }
+
+        private double ParaxialOperand(string type, int s, int wave, double hx, double hy, double px, double py)
+        {
+            if (Kind != "lens") throw new NotSupportedException("fake OpticStudio '" + Kind + "' has no paraxial rays");
+            double um = _waves[wave - 1].Um;
+            var rx = ParaxialRay(s, um, hx, px); var ry = ParaxialRay(s, um, hy, py);
+            double c = 1 / Math.Sqrt(1 + rx.U * rx.U + ry.U * ry.U);
+            switch (type)
+            {
+                case "PARX": return rx.Y;
+                case "PARY": return ry.Y;
+                case "PARA": return rx.U * c;
+                case "PARB": return ry.U * c;
+                default: return c;
+            }
         }
 
         private void BuildSlab()
@@ -197,6 +254,7 @@ namespace UltrafastEngine.Zemax
         public double Operand(string type, int surface, int wave, double hx = 0, double hy = 0, double px = 0, double py = 0, double ex = 0, double ey = 0)
         {
             OperandCalls++;
+            if (type == "PARX" || type == "PARY" || type == "PARA" || type == "PARB" || type == "PARC") return ParaxialOperand(type, surface, wave, hx, hy, px, py);
             double um = _waves[wave - 1].Um;
             var p = _pos(surface, um); var d = _dir(surface, um);
             switch (type)

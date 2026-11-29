@@ -165,6 +165,13 @@ namespace UltrafastEngine.Zemax
                 }
             }
 
+            // paraxial ABCD of the optics (surfaces 2..last-1) as a note; the data stays in the sample file (ParaxialData.Matrix)
+            if (cfg.Paraxial != null && d.Paraxial != null && d.LastSurface >= 3)
+            {
+                try { notes.Add(ParaxialReader.Describe(d.Paraxial)); }
+                catch (Exception ex) { notes.Add("paraxial ABCD not available: " + ex.Message); }
+            }
+
             // materials
             foreach (var med in usedMedia.Values)
             {

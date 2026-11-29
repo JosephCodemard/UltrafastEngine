@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **739 tests** in 79 classes. **478** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **27** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **741 tests** in 79 classes. **479** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **27** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -84,7 +84,7 @@ Every C# test of the engine: **739 tests** in 79 classes. **478** of them check 
 | [The test framework and the generated validation matrix](#validationmatrixtests) | `ValidationMatrixTests` | 2 | 0 |
 | [Run validity and pulse metrics](#validitytests) | `ValidityTests` | 11 | 7 |
 | [Zemax plugin: ZOS-API connection](#zemaxconnectiontests) | `ZemaxConnectionTests` | 7 | 0 |
-| [Zemax plugin: export and replay](#zemaxtests) | `ZemaxTests` | 8 | 2 |
+| [Zemax plugin: export and replay](#zemaxtests) | `ZemaxTests` | 10 | 3 |
 
 ## AoDeviceTests
 
@@ -1371,6 +1371,8 @@ Zemax plugin: export and replay.
 |---|---|---|
 | `GaussianBeamProfile_ReconstructsAWaistInsideTheGap` | -- | -- |
 | `Mpc_PassesBeamsMirrorsAndCoatings` | -- | -- |
+| `Paraxial_ExportNoteSampleFileRecordReplayAndErrors` | -- | -- |
+| `Paraxial_ThickLensMatrixFromOperandsEqualsTheClosedForm` | thick lens ray matrix (Siegman, Lasers, ch. 15; Hecht, Optics, 6.1): M = R2 T(t) R1 with R_i = [[1, 0], [-P_i, 1]], T = [[1, t / n], [0, 1]] | 1e-12 |
 | `RecordReplay_ReproducesTheSampleExactly` | -- | -- |
 | `Slab_InterfacesAoiCoatingAndFresnel` | -- | -- |
 | `Treacy_GroupPathMatchesTreacyAndBeatsPhasePath` | Treacy, IEEE JQE 5, 454 (1969) | 0.5 % |

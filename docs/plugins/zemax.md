@@ -86,6 +86,7 @@ different export settings (no OpticStudio); `zemax-replay` re-runs the sampler o
 | index of each medium | `ILensDataEditor.GetIndex` (relative to air) |
 | Gaussian beam | **GBPS** (radius) and **GBPW** (waist) at every surface via temporary merit-function rows (removed again) |
 | wavefront (optional) | **ZERN** (Zernike Standard, one temporary row per term) at the carrier, **ENPD** / **EXPD** pupil diameters (`zernike`, see [Zernike aberrations](#zernike-aberrations)) |
+| paraxial rays (optional) | **PARX** / **PARY** (height), **PARA** / **PARB** / **PARC** (direction cosines) of a marginal and a chief ray at every surface, at the carrier (`paraxial`, see [Paraxial ABCD matrices](#paraxial-abcd-matrices)) |
 | coatings (optional) | merit operand (`coatingSource: "zemaxOperand"`, see below) or rules |
 | environment | System > Environment temperature and pressure |
 
@@ -126,6 +127,7 @@ See `plugins/zemax/src/UltrafastEngine.Zemax/examples/export.json` (fully commen
 | `coatingSource` | `rules` (default) or `zemaxOperand` |
 | `coatingOperand` | `type` (default `CODA`), `codes` {Rs, Rp, Ts, Tp, PhaseRs...}, `dataArgument`, `phaseInDegrees` -- **verify the data codes against your OpticStudio's operand help before use**; a sanity check (R + T <= 1) disables it if the values look wrong |
 | `zernike` | optional: `field` (1), `maxTerm` (37), `sampling` (64), `position` (`end` / `start`), `radiusM`, `opdSign` (-1), `removePiston` (true), `removeTilt` (false); see [Zernike aberrations](#zernike-aberrations) |
+| `paraxial` | optional: `true` or `{ "field": 1 }` (normalised field of the chief ray, nonzero); see [Paraxial ABCD matrices](#paraxial-abcd-matrices) |
 | `apertures`, `vectors`, `mergeLinear`, `vignetting` | switches (all true by default) |
 
 ## Zernike aberrations
@@ -172,6 +174,34 @@ Limits:
 * A radial transverse grid keeps only the rotationally symmetric terms (defocus, spherical). Use a cartesian
   transverse model for astigmatism and coma. A 1-D run only reports the Maréchal Strehl estimate (`beamRadiusM` is set
   from GBPS at surface 1 when the export has a `beam`).
+
+## Paraxial ABCD matrices
+
+With `"paraxial": true` (or `{ "field": 1 }`) in `export.json`, the export reads two paraxial rays at the carrier, through the
+operands `PARX` / `PARY` (height) and `PARA` / `PARB` / `PARC` (direction cosines): a **marginal** ray (field 0, pupil edge)
+and a **chief** ray (field `field`, pupil centre), for the x and the y axis. They are independent points of the ray space at
+every surface, so with `R_s = [[y_m, y_c], [n u_m, n u_c]]` (height in lens units, reduced slope n u after the surface, u the
+cosine over |PARC|, n the absolute index after the surface) the matrix between two planes is `M = R_b R_a^-1`.
+
+* The rays are written to the sample file (`paraxial`), so `zemax-build` and replay reproduce them without OpticStudio.
+* `ParaxialData.Matrix(axis, first, last)` (C#, `plugins/zemax/src/UltrafastEngine.Zemax.Sampling/Paraxial.cs`) returns the
+  reduced matrix in SI units (A and D dimensionless, B in m, C in 1/m) from just **before** surface `first` to just **after**
+  surface `last`, with both refractions and every gap in between. It has the engine's convention (reduced slope, so a gap
+  of length L in index n has B = L / n and the determinant is 1 in equal media). `Abcd.EffectiveFocalLengthM` is −1 / C and
+  `BackFocalDistanceM` is −A / C (reduced; multiply by the index of the last medium for a geometric distance).
+* The export log and notes print the matrix of surfaces 2 to last − 1 per axis, with the focal length.
+* No engine element is created: the engine has no ABCD element, and the beam tracker takes its matrices from the
+  elements themselves (lens, mirror, gap). The numbers are for checking a model and for sizing lenses by hand.
+
+Limits:
+
+* **A nonzero field point is needed.** With one on-axis field the chief ray is the optical axis and the two rays are
+  dependent; the matrix call says so. Define a small field (for example 1 degree) in OpticStudio, or give `paraxial.field` accordingly.
+* `first` must be at least 2: the ray before surface 1 is not read (the object may be at infinity).
+* Rotationally symmetric systems: each axis uses its own plane (field and pupil along that axis only). Tilted and decentred
+  surfaces, and anamorphic surfaces, are not covered by the x / y pair; coordinate breaks fold the local axes of the operands.
+* The operand names, the direction-cosine convention after mirrors and the units are not yet confirmed on OpticStudio
+  (`HARDWARE-CHECKLIST.md` step 4c). A failed read is a warning and the export goes on without the matrices.
 
 ## Debugging without OpticStudio
 
