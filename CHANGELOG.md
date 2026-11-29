@@ -5,6 +5,9 @@
 The first version published on PyPI is the **alpha** `1.0.0a1` (`pip install --pre "ultrafast-engine[hosted]"`; the import name is `ultrafast`); later alphas fix what use in the lab shows, and `1.0.0` follows when they have settled. The files carry `1.0.0`; the alpha is the tag `v1.0.0a1` (decision E17). The version numbers 2.0.0-alpha.1 to 2.2.0 below were
 internal development stages and were never released; they are kept as the development history. Plugins and the engine carry the same version.
 
+**Docs (2026-11-29, WP D2-GettingStarted)**
+- The remaining GettingStarted examples (`calculators`, `custom-index-python`, `custom-nonlinear-medium`, `user-element`) follow the example template with `example.json`, a CLI tab and a Python tab; two scripts print three digits where the last depends on sampling.
+
 **Pulses near one optical cycle (2026-11-29, WP P11)**
 - **Spectrum reaching zero frequency**: the envelope solver projects the nonlinear drive onto positive frequencies, so a 1.5-cycle pulse broadened to zero frequency keeps its energy (photon number with self-steepening) and nothing is dropped or booked as `spectrum at non-positive frequency`; the `zeroFrequency` warning now says that the third harmonic and the coupling to the conjugate field are left out (value: share of the output below omega0 / 2). The GPU envelope steppers apply the same projection. The three KNOWN rows of `tests/components/media.py` are checked against an independent solver of that equation (decision Ph6).
 - **Carrier-resolved path**: input light at omega <= 0 is booked (`spectrum at non-positive frequency`), light generated below the band as `low frequencies (out of band)`, energy leaving the band is no longer booked a second time as `numerical`, and the third-harmonic note tests the harmonic's band. Validated at 1.5 cycles against the exact simple-wave solution of the real-field Kerr equation (`OneCycleTests`).

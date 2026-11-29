@@ -10,17 +10,17 @@ ultrafast.calc answers pulse, beam, nonlinear and crystal design questions in on
 
 ![The calculators: five design questions in one call each: figure](examples/GettingStarted/calculators/hero.png)
 
-### [04 -- Your own n(t, I) in Python](examples/GettingStarted/custom-index-python/README.md)
+### [Your own n(t, I) in Python: a plasma response with memory](examples/GettingStarted/custom-index-python/README.md)
 
-`custom_response.py` adds a toy plasma (free-carrier) response with memory, and the multiphoton absorption that creates it, to the built-in Kerr effect of a fused-silica plate -- the kind of model the engine cannot know about, supplied as a vectorised NumPy function:
+A toy free-carrier response written as a NumPy function, with the multiphoton absorption that creates it, is added to the Kerr effect of a 2 mm fused-silica plate: the spectral centroid moves from 802 nm to 800 nm (a blue shift), the rms width from 48.0 nm to 34.4 nm and the transmission from 0.994 to 0.689.
 
-![04 -- Your own n(t, I) in Python: figure](examples/GettingStarted/custom-index-python/hero.png)
+![Your own n(t, I) in Python: a plasma response with memory: figure](examples/GettingStarted/custom-index-python/hero.png)
 
-### [18 -- A nonlinear medium you define: n(x, y, z, t, I, F)](examples/GettingStarted/custom-nonlinear-medium/README.md)
+### [A nonlinear medium you define: n(x, y, z, t, I, F)](examples/GettingStarted/custom-nonlinear-medium/README.md)
 
-A 10 mm "doped glass" rod on a radial grid.
+A 10 mm doped-glass rod whose index is an expression of position, time, intensity and fluence gives B = 0.418 rad and a 351 um beam after 200 mm; the same medium written as a Python function agrees exactly, and an n2 gradient across the rod steers the beam by +3.4 um.
 
-![18 -- A nonlinear medium you define: n(x, y, z, t, I, F): figure](examples/GettingStarted/custom-nonlinear-medium/hero.png)
+![A nonlinear medium you define: n(x, y, z, t, I, F): figure](examples/GettingStarted/custom-nonlinear-medium/hero.png)
 
 ### [Python quick start](examples/GettingStarted/quickstart/README.md)
 
@@ -28,11 +28,11 @@ Build a system in Python, run it, read the results and scan a parameter: two 3 m
 
 ![Python quick start: figure](examples/GettingStarted/quickstart/hero.png)
 
-### [12 -- A user element in Python: a programmable pulse shaper](examples/GettingStarted/user-element/README.md)
+### [A user element in Python: a programmable pulse shaper](examples/GettingStarted/user-element/README.md)
 
-`{"type": "user", "callback": "@dazzler", "params": {...}}` hands the main beam's spectrum to a function you register (`uf.run(..., elements={"dazzler": dazzler})` or `Run.element("dazzler", fn)`), and continues with the spectrum it returns.
+A Python callback registered as a user element pre-compensates 25 mm of SF11 plus 1 m of air (GDD 4711 fs^2, TOD 3111 fs^3): the 25 fs pulse that leaves the glass at 523 fs leaves it at 25.1 fs, and an added 40 nm window costs 22 % of the energy.
 
-![12 -- A user element in Python: a programmable pulse shaper: figure](examples/GettingStarted/user-element/hero.png)
+![A user element in Python: a programmable pulse shaper: figure](examples/GettingStarted/user-element/hero.png)
 
 ## LaserSystems
 

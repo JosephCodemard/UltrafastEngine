@@ -954,3 +954,13 @@ Converted `Components/components` and `Components/polarization-coatings`: README
 a polarimeter's Stokes parameters; the scalar readings are in `res.summary["instruments"]`. Stale prose numbers corrected (B-integral 0.46 rad, not
 0.40). Neither example is chaotic: numbers are quoted to the printed precision. `build/example_check.py Components`, the snippet tests,
 `example_lint.py`, `style_lint.py` and `mkdocs build --strict` are green.
+
+## Stage XX -- WP D2-GettingStarted: GettingStarted (rest) examples to the template with a CLI and a Python tab  (2026-11-29, `dev/wp-D2-GettingStarted`, macOS arm64)
+
+Converted `calculators`, `custom-index-python`, `custom-nonlinear-medium` and `user-element` (`quickstart` and `spm-plate` were the D1 pattern): README to
+the template (titles without the old numbers), `example.json` (`"wave": 2, "python": true`), CLI and Python tabs. Three are Python-only (no system
+file; a callback is the point): the CLI tab runs the script, the Python tab is its builder core without plotting. `custom-nonlinear-medium` has a CLI
+run of `medium.ufs` and a Python tab that edits the loaded system (`System.load(...).to_dict()`) to attach callbacks. Snippets that read instruments pin
+`fidelity="full"`. The two examples whose last digit depends on sampling now print three digits (`dazzler.py`: 523 fs; `custom_response.py`: T 0.994,
+centroid 802 nm, rms width 48.0 nm). `build/example_check.py GettingStarted`, the snippet tests, `example_lint.py`, `style_lint.py` and
+`mkdocs build --strict` are green; `docs/gallery.md` regenerated.

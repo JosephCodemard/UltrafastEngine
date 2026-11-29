@@ -1,0 +1,13 @@
+{
+  "title": "Your own n(t, I) in Python: a plasma response with memory",
+  "summary": "A toy free-carrier response written as a NumPy function, with the multiphoton absorption that creates it, is added to the Kerr effect of a 2 mm fused-silica plate: the spectral centroid moves from 802 nm to 800 nm (a blue shift), the rms width from 48.0 nm to 34.4 nm and the transmission from 0.994 to 0.689.",
+  "group": "GettingStarted",
+  "script": "custom_response.py",
+  "plugins": [],
+  "figures": [
+    "hero.png",
+    "custom_response.png"
+  ],
+  "wave": 2,
+  "python": true
+}
