@@ -26,27 +26,22 @@ namespace UltrafastEngine.Engine
         /// <summary>Kerr lens of the 1-D beam: null (off), "peak" or "pulseWeighted" (<see cref="KerrLens"/>); <see cref="KerrLensModel"/> is "secondMoment" or "paraxial".</summary>
         public string KerrLens { get; set; }
         public string KerrLensModel { get; set; } = "secondMoment";
-        /// <summary>The same segment with another beam (the executor replaces the beam by the self-focused one).</summary>
-        public NonlinearSegment WithBeam(IBeamModel beam)
+        /// <summary>True when <see cref="Beam"/> is the tracked Gaussian beam (the element has no beam of its own); <see cref="TrackedIndex"/> is the
+        /// index it was made for. The executor then replaces it by the Kerr-lensed beam carried from an earlier kerrLens element (Engine/CarriedBeam.cs).</summary>
+        public bool BeamFromTracking { get; set; }
+        public double TrackedIndex { get; set; } = 1.0;
+        private NonlinearSegment Copy(NonlinearMedium medium, IBeamModel beam, IEnumerable<LinearTerm> background)
         {
-            var s = new NonlinearSegment { Medium = Medium, Beam = beam, LengthM = LengthM, Material = Material, CarrierResolved = CarrierResolved, KerrLens = KerrLens, KerrLensModel = KerrLensModel };
-            s.Background.AddRange(Background);
-            return s;
-        }
-        /// <summary>The same segment with another nonlinear medium (the executor drops a negligible plasma term).</summary>
-        public NonlinearSegment WithMedium(NonlinearMedium medium)
-        {
-            var s = new NonlinearSegment { Medium = medium, Beam = Beam, LengthM = LengthM, Material = Material, CarrierResolved = CarrierResolved, KerrLens = KerrLens, KerrLensModel = KerrLensModel };
-            s.Background.AddRange(Background);
-            return s;
-        }
-        /// <summary>The same segment with another background (the executor takes narrow lines out of the solver).</summary>
-        public NonlinearSegment WithBackground(IEnumerable<LinearTerm> background)
-        {
-            var s = new NonlinearSegment { Medium = Medium, Beam = Beam, LengthM = LengthM, Material = Material, CarrierResolved = CarrierResolved, KerrLens = KerrLens, KerrLensModel = KerrLensModel };
+            var s = new NonlinearSegment { Medium = medium, Beam = beam, LengthM = LengthM, Material = Material, CarrierResolved = CarrierResolved, KerrLens = KerrLens, KerrLensModel = KerrLensModel, BeamFromTracking = BeamFromTracking, TrackedIndex = TrackedIndex };
             s.Background.AddRange(background);
             return s;
         }
+        /// <summary>The same segment with another beam (the executor replaces the beam by the self-focused one).</summary>
+        public NonlinearSegment WithBeam(IBeamModel beam) => Copy(Medium, beam, Background);
+        /// <summary>The same segment with another nonlinear medium (the executor drops a negligible plasma term).</summary>
+        public NonlinearSegment WithMedium(NonlinearMedium medium) => Copy(medium, Beam, Background);
+        /// <summary>The same segment with another background (the executor takes narrow lines out of the solver).</summary>
+        public NonlinearSegment WithBackground(IEnumerable<LinearTerm> background) => Copy(Medium, Beam, background);
     }
 
     /// <summary>Surface data used for fluence / damage diagnostics.</summary>
@@ -1188,8 +1183,10 @@ namespace UltrafastEngine.Engine
                 tv = Transverse.TransverseSpec.FromJson(null);
                 lock (c.Run.Fidelity.CollapsedElements) c.Run.Fidelity.CollapsedElements.Add(e.Id);
             }
-            if (tv.IsSpatial && wantNl && med.HasCubicAnisotropy)
-                throw new ModelException("element '" + e.Id + "': the cubic Kerr anisotropy (kerrAnisotropy " + med.KerrAnisotropy.ToString("G4", CultureInfo.InvariantCulture) + ") is implemented for the 1-D envelope model only; use no \"transverse\" model or set kerrAnisotropy 0");
+            if (tv.IsSpatial && wantNl && med.HasCubicAnisotropy && tv.Polarization == "scalar")
+                throw new ModelException("element '" + e.Id + "': the cubic Kerr anisotropy (kerrAnisotropy " + med.KerrAnisotropy.ToString("G4", CultureInfo.InvariantCulture) + ") generates the orthogonal polarisation (XPW), which transverse.polarization \"scalar\" would drop; use \"auto\" or \"vector\", or set kerrAnisotropy 0");
+            if (tv.IsSpatial && wantNl && med.HasCubicAnisotropy && tv.Polarization == "auto")
+                ce.Notes.Add("cubic Kerr anisotropy: the transverse grid holds both polarisations (vector), as the cross-polarised wave needs them");
             if (tv.IsSpatial)
             {
                 var sb = new Transverse.SpatialBulkElement { Spec = tv, Medium = wantNl ? med : null, Material = m, LengthM = ce.LengthM, Properties = props };
@@ -1209,13 +1206,13 @@ namespace UltrafastEngine.Engine
                 if (wantNl) ReportNonlinearCatalogue(c, e, m, med, n2r != null || n2InElement, kar != null || e.Json.Has("kerrAnisotropy"), rr != null);
                 return;
             }
-            IBeamModel beam = null;
+            IBeamModel beam = null; bool beamTracked = false;
             if (wantNl)
             {
                 var bspec = Model(c, e, "beam", out var bsrc);
                 if (bspec == null && c.Track != null)
                 {
-                    beam = TrackedBeam(c, m.IndexAt(c.Omega0));
+                    beam = TrackedBeam(c, m.IndexAt(c.Omega0)); beamTracked = true;
                     c.Out.Provenance.Record("element:" + e.Id, "beam", beam.Description + " (tracked)", ModelSource.EngineDefault, "Gaussian beam tracking");
                     ce.Notes.Add("beam: the tracked Gaussian beam (" + beam.Description + ")");
                 }
@@ -1240,7 +1237,7 @@ namespace UltrafastEngine.Engine
             if (props != null) ApplySpatialPropertiesIn1D(c, e, ce, props, beam, med, background, ref wantNl);
             if (wantNl)
             {
-                var seg = new NonlinearSegment { Medium = med, Beam = beam, LengthM = ce.LengthM, Material = m };
+                var seg = new NonlinearSegment { Medium = med, Beam = beam, LengthM = ce.LengthM, Material = m, BeamFromTracking = beamTracked, TrackedIndex = m.IndexAt(c.Omega0) };
                 string lensMode = Str(c, e, "kerrLens", "off");
                 if (lensMode != "off")
                 {

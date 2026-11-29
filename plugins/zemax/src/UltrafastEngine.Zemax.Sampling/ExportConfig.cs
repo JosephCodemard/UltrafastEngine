@@ -115,6 +115,8 @@ namespace UltrafastEngine.Zemax
     ///   "coatings": [ { "matchComment": "MPC_MIRROR", "coating": { "kind": "gdd", "R": 0.999, "gddS2": -150e-30 } } ],
     ///   "coatingSource": "rules" | "zemaxOperand",  "coatingOperand": { ... },
     ///   "zernike": { "field": 1, "maxTerm": 37 },              // optional: OpticStudio's wavefront -> a "wavefront" element
+    ///   "paraxial": { "field": 1 },                            // optional: paraxial rays -> reduced ABCD matrices (sample file, notes)
+    ///   "stages": [ { "id": "stretcher", "fromSurface": 2, "toSurface": 5, "fitDegree": 5 } ],  // optional: GDD / TOD / FOD of a stretch as one element
     ///   "apertures": true, "vectors": true, "mergeLinear": true }
     /// </code>
     /// </summary>
@@ -146,6 +148,10 @@ namespace UltrafastEngine.Zemax
         public bool Vignetting { get; set; } = true;
         /// <summary>Null: no Zernike read.</summary>
         public ZernikeExport Zernike { get; set; }
+        /// <summary>Null: no paraxial ABCD read.</summary>
+        public ParaxialExport Paraxial { get; set; }
+        /// <summary>Stretches of the system summarised as one Taylor dispersion element (GDD, TOD, FOD from the ray-traced group delay).</summary>
+        public List<StageExport> Stages { get; } = new List<StageExport>();
         public JsonObject Raw { get; set; } = new JsonObject();
 
         public static ExportConfig Load(string path) => FromJson(JsonValue.ParseFile(path).AsObject(), Path.GetDirectoryName(Path.GetFullPath(path)));
@@ -185,6 +191,10 @@ namespace UltrafastEngine.Zemax
             c.MergeLinear = o.GetBool("mergeLinear", true); c.Vignetting = o.GetBool("vignetting", true);
             var zk = o.Has("zernike") ? o["zernike"] : null;
             if (zk != null && !zk.IsNull && !(zk is JsonBool b0 && !b0.Value)) c.Zernike = zk is JsonBool ? new ZernikeExport() : ZernikeExport.FromJson(zk.AsObject());
+            var px = o.Has("paraxial") ? o["paraxial"] : null;
+            if (px != null && !px.IsNull && !(px is JsonBool b1 && !b1.Value)) c.Paraxial = px is JsonBool ? new ParaxialExport() : ParaxialExport.FromJson(px.AsObject());
+            int si = 0;
+            foreach (var st in o.GetArray("stages") ?? new JsonArray()) c.Stages.Add(StageExport.FromJson(st.AsObject(), si++));
             return c;
         }
 
@@ -201,6 +211,7 @@ namespace UltrafastEngine.Zemax
             BeamM2 = BeamM2,
             CoatingOperand = CoatingOperand,
             Zernike = Zernike,
+            Paraxial = Paraxial,
             Log = log
         };
 

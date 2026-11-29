@@ -40,7 +40,7 @@ namespace UltrafastEngine.Plugins.Fitting
             h.Get(c, out var xx, out _, out _, out var yy);
             var ref0 = xx.Magnitude >= yy.Magnitude ? xx : yy;
             double phi0 = ref0.Magnitude > 0 ? ref0.Phase : 0;
-            double tau0 = groupDelay(axis.Omega0);
+            double tau0 = groupDelay(axis.FrameOmega);   // the frame moves with the pulse carrier (core WP P9)
             if (double.IsNaN(tau0)) tau0 = 0;
             var s = new Complex[n];
             for (int i = 0; i < n; i++) s[i] = Complex.FromPolarCoordinates(1, -(phi0 + tau0 * (axis.Omega[i] - axis.Omega0)));

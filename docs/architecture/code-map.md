@@ -43,7 +43,8 @@ Paths are under `src/UltrafastEngine.Core/` unless stated. Line counts change; u
 | `Engine/Executor.cs` | `Executor`, `ElementRecord` | `Execute`; `RunElement` runs one element on one pulse; instruments; `ProfilesInUse` (`outputs.keepProfiles: "used"` drops unread profiles) |
 | `Engine/GraphExecutor.cs` | `Executor` (partial), `GraphCache` | `RunGraph`: queues at ports, loops, the graph budget, the study node cache |
 | `Engine/MultiPort.cs` | `BeamPacket`, `Packets`, `MergeContext`, `BeamSplitterElement`, `BeamTiltElement`, `DelayTerm` | beams at ports; how packets merge, with mode overlap; the splitter family |
-| `Engine/PathLedger.cs` | `PathLedger` | carrier phase, delay and totals of one path |
+| `Engine/PathLedger.cs` | `PathLedger` | carrier phase, delay and totals of one path; the carried Kerr-lensed beam |
+| `Engine/CarriedBeam.cs` | `CarriedBeam` | the beam leaving a `kerrLens` element, advanced through later elements by their ray matrices |
 | `Engine/Active.cs` | `IActiveElement`, `ActiveContext` | the interface of elements that do more than linear terms and a nonlinear segment |
 | `Engine/AuxBeams.cs` | `AuxBeamSpec`, `VirtualInput` | beams on ports with no beamline |
 | `Engine/TailLedger.cs` | `TailLedger` | delayed light outside the main window |
@@ -58,7 +59,7 @@ Paths are under `src/UltrafastEngine.Core/` unless stated. Line counts change; u
 | folder | what it holds |
 |---|---|
 | `Physics/` | `LinearTerms.cs` (`LinearTerm`, `PhaseTerm`, `GroupDelayTerm`, `JonesTerm`, `DispersionPoint`); `Nonlinear.cs` (`EnvelopeProblem`, `FieldProblem`, steppers); `DispersiveResponses.cs`; `DeviceResponses.cs` (time-domain responses as C source for the gpu plugin: `IDeviceTimeResponse`, `DeviceResponses.Build`); `Numerics/Ensemble.cs` (study points as one device ensemble: `EnsembleGate`, `IEnsembleBackend`; the gpu plugin's `EnsembleStepper.cs`); `Ionization.cs` (rates, `PlasmaResponse` with its Drude operator) |
-| `Transverse/` | `SpatialPropagation.cs` (the spatial nonlinear solver; `ExecuteLinear` streams the stored frequencies in blocks, `transverse.frequencyBlock`); `TransverseBasis.cs` (`RadialBasis`, `CartesianBasis`); `TransverseProfile.cs` (`TransverseProfile`, `TransverseOps`: expand, collapse, regrid, `Curvature`, `BeamQuality`); `BeamShapes.cs` (initial profiles) |
+| `Transverse/` | `SpatialPropagation.cs` (the spatial nonlinear solver, scalar or vector, with the cubic Kerr anisotropy (XPW) of the 1-D solver; `ExecuteLinear` streams the stored frequencies in blocks, `transverse.frequencyBlock`); `TransverseBasis.cs` (`RadialBasis`, `CartesianBasis`); `TransverseProfile.cs` (`TransverseProfile`, `TransverseOps`: expand, collapse, regrid, `Curvature`, `BeamQuality`); `BeamShapes.cs` (initial profiles) |
 | `Optics/` | `BeamTracking.cs`; `DispersiveSurface.cs` (gratings, prisms); `SurfaceOptics.cs` (lenses, curved mirrors); `MaskElement.cs`; `ModulatorElement.cs` (pixelated phase / amplitude device: cell grid, fill factor, quantisation, cross-talk, chromatic rules `opd` / `fixedPhase` / `index`, `PhaseScale`); `ComponentTerms.cs` (Zernike, figure); `MirrorSubstrate.cs`, `DelayedTerms.cs` |
 | `Crystals/` | χ(2): `CrystalElement`, phase matching |
 | `Pulses/PulseCalculator.cs` | `PulseCalculator.Solve` (ops `shapes`, `limit`, `analyze`, `measure`), `TbpOf`: time-bandwidth product, transform limit, stretch factor, Gaussian GDD; CLI `ultrafast pulse`, C API `uf_pulse_calc`, Python `ultrafast.calc.pulse` |

@@ -6,7 +6,7 @@ PY=/Users/josephcodemard/Documents/Projects/UltrafastEngine/UltrafastEngine/.ven
 [ -x "$PY" ] || PY=python3
 dotnet build src/UltrafastEngine.Cli -c Release -f net10.0 2>&1 | grep -E " error |rror\(s\)" | head -5
 U="dotnet src/UltrafastEngine.Cli/bin/Release/net10.0/ultrafast.dll"
-$U schema system -o schemas/ufs.schema.json && $U schema run -o schemas/run.schema.json
+$U schema system -o schemas/ufs.schema.json && $U schema run -o schemas/run.schema.json && $U schema study -o schemas/study.schema.json
 $U reference -o docs/reference/options.md && $U reference materials -o docs/reference/materials-catalogue.md
 $PY python/tools/gen_types.py && $PY python/tools/gen_api_docs.py
 dotnet build tests/UltrafastEngine.Tests -c Release -f net10.0 2>&1 | grep -E " error |rror\(s\)" | head -5

@@ -146,6 +146,11 @@ namespace UltrafastEngine.Physics
         public double BIntegralPulseAveragedRad { get; set; } = double.NaN;
         public string Representation { get; set; } = "envelope";
         public List<string> Notes { get; } = new List<string>();
+        /// <summary>Optional (CPU steppers): positions (m, ascending, the last may be the element length) at which <see cref="OnSnapshot"/> is called with the
+        /// propagated state (a copy; the lab-frame solution at that z, as RK4IP step ends are); the steppers end a step exactly on each position.</summary>
+        public double[] SnapshotZ { get; set; }
+        /// <summary>Called as (index into <see cref="SnapshotZ"/>, z, state copy).</summary>
+        public Action<int, double, Complex[]> OnSnapshot { get; set; }
     }
 
     // ============================================================================== envelope problem
@@ -483,9 +488,13 @@ namespace UltrafastEngine.Physics
         /// transverse components of the cubic axes [100], [010], [001] (the delta_ijkl part of chi(3) of an m3m crystal; the isotropic part is
         /// scaled by 1 - sigma elsewhere, so that n2 is the index change for light polarised along [100]).</summary>
         private void AddCubic(Complex axi, Complex ayi, double aeff, double electronicShare, ref Complex nxi, ref Complex nyi)
+            => AddCubicTerm(_k0 * _m.N2 * electronicShare * _m.KerrAnisotropy / aeff, _m.CubicAxes, axi, ayi, ref nxi, ref nyi);
+
+        /// <summary>dA_x,y += i k sum_a u_a,x|y |u_a.A|^2 (u_a.A) at one sample. Shared by the 1-D problem (A in sqrt(W),
+        /// k = k0 n2 (1 - fR) sigma / A_eff in 1/(m W)) and the spatial problem (E in sqrt(W/m^2), k = k0 n2 s (1 - fR) sigma in m/W,
+        /// s the local n2 scale).</summary>
+        internal static void AddCubicTerm(double k, double[,] u, Complex axi, Complex ayi, ref Complex nxi, ref Complex nyi)
         {
-            double k = _k0 * _m.N2 * electronicShare * _m.KerrAnisotropy / aeff;
-            var u = _m.CubicAxes;
             for (int a = 0; a < 3; a++)
             {
                 double ux = u[a, 0], uy = u[a, 1];
@@ -711,13 +720,13 @@ namespace UltrafastEngine.Physics
             return a;
         }
 
-        /// <summary>Positive-frequency axis of the field grid (omega &gt; 0), carrier at CarrierBin - 1.</summary>
+        /// <summary>Positive-frequency axis of the field grid (omega &gt; 0), carrier at CarrierBin - 1; its frame is the envelope's (the pulse carrier).</summary>
         public OmegaAxis PositiveAxis()
         {
             int nf = Field.N;
             var w = new double[nf / 2 - 1];
             for (int k = 0; k < w.Length; k++) w[k] = Field.OmegaAbsolute[nf / 2 + 1 + k];
-            return new OmegaAxis(w, CarrierBin - 1);
+            return new OmegaAxis(w, CarrierBin - 1, Envelope.FrameOmega);
         }
     }
 
@@ -888,6 +897,11 @@ namespace UltrafastEngine.Physics
         public static Complex[] Propagate(IPropagationProblem p, Complex[] a0, StepperSettings st, StepStatistics stats, Action<double> progress = null)
         {
             var b = ComputeBackends.Current;
+            if (b != null && !(b is CpuBackend) && stats.OnSnapshot != null)
+            {
+                stats.Notes.Add(b.Name + ": z snapshots (outputs.zSnapshots) are taken by the CPU stepper; ran on the CPU");
+                return PropagateCpu(p, a0, st, stats, progress);
+            }
             if (b != null && !(b is CpuBackend))
             {
                 if (b is AutoBackend) return b.Propagate(p, a0, st, stats, progress);
@@ -937,6 +951,13 @@ namespace UltrafastEngine.Physics
                 double hs = StaticLimit(p, st); if (!double.IsInfinity(hs)) fromMax = Math.Max(fromMax, (long)Math.Ceiling(p.LengthM / hs));
                 steps = (int)Math.Min(st.MaxSteps, Math.Max(1, Math.Max(fromB, Math.Max(fromA, fromMax))));
             }
+            int nSnap = stats.OnSnapshot != null && stats.SnapshotZ != null ? stats.SnapshotZ.Length : 0;
+            int perSnap = 0;
+            if (nSnap > 0)
+            {
+                // equally spaced snapshots: a whole number of steps between them, so every snapshot lies on a step boundary
+                perSnap = Math.Max(1, (int)Math.Ceiling(steps / (double)nSnap)); steps = perSnap * nSnap;
+            }
             double h = p.LengthM / steps;
             var half = ExpL(p.LinearRate, 0.5 * h);
             var a = (Complex[])a0.Clone();
@@ -963,6 +984,7 @@ namespace UltrafastEngine.Physics
                 k = new Complex[n];
                 stats.Accepted++; stats.BIntegralRad += pk * h; stats.BIntegralPulseAveragedRad += pk * rk * h;
                 stats.MinStepM = Math.Min(stats.MinStepM, h); stats.MaxStepM = Math.Max(stats.MaxStepM, h);
+                if (nSnap > 0 && (s + 1) % perSnap == 0) { int ks = (s + 1) / perSnap - 1; stats.OnSnapshot(ks, stats.SnapshotZ[ks], (Complex[])a.Clone()); }
                 if (progress != null && ((s + 1) % every == 0 || s == steps - 1)) progress((s + 1.0) / steps);
             }
             return a;
@@ -999,6 +1021,7 @@ namespace UltrafastEngine.Physics
             stats.BIntegralPulseAveragedRad = 0;   // accumulated below (NaN when the problem does not report its mean-to-peak ratio)
             int guard = 0;
             double lastReport = 0;
+            var snapZ = stats.OnSnapshot != null ? stats.SnapshotZ : null; int snapIdx = 0;
             while (z < L * (1 - 1e-12))
             {
                 if (++guard > st.MaxSteps) { stats.Notes.Add("maximum step count reached at z = " + z.ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + " m; finished with the last step size"); }
@@ -1007,6 +1030,12 @@ namespace UltrafastEngine.Physics
                 h = Math.Min(h, StaticLimit(p, st));
                 h = AreaLimitedStep(p, z, h, st.MaxAreaChangePerStep);
                 h = Math.Max(h, Math.Min(st.MinStepM, L - z));
+                if (snapZ != null && snapIdx < snapZ.Length)
+                {
+                    // end the step exactly on the next snapshot position (stretching it by up to WallSnapFraction rather than leaving a sliver)
+                    double zs = snapZ[snapIdx];
+                    if (zs < z + h * (1 + WallSnapFraction)) h = zs - z;
+                }
                 bool onWall = false;
                 if (bp != null)
                 {
@@ -1015,6 +1044,7 @@ namespace UltrafastEngine.Physics
                     // sliver step before it (down to 1e-9 m), and the result depended on the last bits of the step size
                     if (zb < z + h * (1 + WallSnapFraction)) { h = zb - z; onWall = true; }
                 }
+                if (snapZ != null && snapIdx < snapZ.Length && snapZ[snapIdx] < z + h * (1 - 1e-9)) { h = snapZ[snapIdx] - z; onWall = false; }   // a wall stretch must not carry the step past a snapshot
                 double zEnd = onWall ? z + h * (1 - 1e-9) : z + h; // evaluate end-of-step stages on this side of a wall
                 ComplexKernels.Exp(p.LinearRate, 0.5 * h, half);
                 Mul(half, a, aI);
@@ -1048,6 +1078,11 @@ namespace UltrafastEngine.Physics
                     { var t = a; a = a4; a4 = t; t = kN; kN = k5; k5 = t; }   // a <- a4, kN <- k5 (buffers swapped, not copied)
                     if (onWall && z < L * (1 - 1e-12)) { pk = p.Nonlinear(a, z + 1e-9 * h, kN); rk = MeanToPeak(p); } // the other side of the wall
                     if (forced && err > st.Tolerance && !stats.Notes.Contains("tolerance not met at minimum step")) stats.Notes.Add("tolerance not met at minimum step");
+                    while (snapZ != null && snapIdx < snapZ.Length && z >= snapZ[snapIdx] - 1e-9 * L)
+                    {
+                        // the state a is the solution at z (taken after the wall re-evaluation above changes only the rate, not a)
+                        stats.OnSnapshot(snapIdx, snapZ[snapIdx], (Complex[])a.Clone()); snapIdx++;
+                    }
                     if (progress != null && (z / L - lastReport >= 0.005 || z >= L * (1 - 1e-12))) { lastReport = z / L; progress(Math.Min(1.0, z / L)); }
                 }
                 else stats.Rejected++;

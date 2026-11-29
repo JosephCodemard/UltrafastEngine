@@ -102,6 +102,45 @@ namespace UltrafastEngine.Tests
             Assert.Close(expected, v["energy_signal_J"] / es, 0.02, 0, "signal gain");
         }
 
+        [Test(Category = "physics", Reference = "crossed Gaussian beams, phase matched by a grating: signal gain cosh^2(int G(z) dz) with G(z) = G0 exp(-(z - L/2)^2 tan^2(a) / (w_s^2 + w_p^2)), the Gaussian overlap of the two inputs", Tolerance = "5 %")]
+        public void Nopa_CrossedBeams_GainLossFollowsTheGaussianOverlapAverage()
+        {
+            // a grating cancels the crossed-geometry mismatch of the dispersion-free crystal, so the gain depends on the overlap alone
+            double w = 100e-6, L = 5e-3, ep = 2e-6, es = 1e-15, fwhm = 1e-12, alphaDeg = 3.0;
+            var el = O("id", "opa", "type", "crystal", "crystal", Ideal(), "lengthM", L, "cut", O("thetaDeg", 90, "phiDeg", 0),
+                "interaction", O("process", "opa", "type", "0", "noncollinearDeg", alphaDeg, "qpm", O("model", "averaged")), "overlap", "gaussian", "chi3", false,
+                "beam", O("kind", "gaussian", "w0M", w),
+                "aux", A(O("role", "pump", "pulse", Gauss(1030e-9, fwhm, ep), "beam", O("kind", "gaussian", "radiusM", w), "delayS", 0.0)), "output", "signal");
+            var v = Go(Sys(el), Spec(Gauss(1550e-9, fwhm, es), O("physics", O("selfSteepening", false)))).Records[0].Values;
+            double ws = 2 * Math.PI * C / 1550e-9, wp = 2 * Math.PI * C / 1030e-9, wi = wp - ws;
+            double slope = Math.Tan(v["angleToSignalDeg_pump"] * Math.PI / 180), wsum = Math.Sqrt(2) * w;
+            // the idler takes 1 / w_i^2 = 1 / w_s^2 + 1 / w_p^2 (equal radii: w / sqrt 2); Gaussian overlap of the three modes
+            double wir = w / Math.Sqrt(2);
+            double overlap = Math.Pow(2 / Math.PI, 1.5) / (w * w * wir) * Math.PI / (2 / (w * w) + 1 / (wir * wir));
+            // effective coefficient as the engine reports it (the grating factor 2 / pi included), indices of the three directions
+            double th = Math.PI / 2, ap = v["angleToSignalDeg_pump"] * Math.PI / 180, ai = v["angleToSignalDeg_idler"] * Math.PI / 180;
+            double g0 = v["deffPmPerV"] * 1e-12 * Math.Sqrt(2 / (Eps0 * Math.Pow(C, 3) * Ne(th) * Ne(th + ai) * Ne(th + ap))) * overlap;
+            double u = slope * L / (2 * wsum);
+            double mean = Math.Sqrt(Math.PI) * wsum / (slope * L) * Erf(u);   // mean of exp(-(z - L/2)^2 slope^2 / wsum^2) over the crystal
+            Assert.Greater(u, 0.9, "the beams separate by about a radius at the faces");
+            double p0 = PeakPower(ep, fwhm);
+            double Gain(double p, double f) => Math.Pow(Math.Cosh(g0 * Math.Sqrt(ws * wi * p) * f * L), 2);
+            double expected = PulseAverage(p => Gain(p, mean), p0, fwhm), uncrossed = PulseAverage(p => Gain(p, 1.0), p0, fwhm);
+            Assert.Greater(expected, 3.0, "a real gain");
+            Assert.Less(expected, 0.7 * uncrossed, "the crossing costs gain");
+            // the engine lands 3 % below (4 % in gain - 1): its coupling follows the two inputs only, the idler's own direction is not in the overlap
+            Assert.Close(expected, v["energy_signal_J"] / es, 0.05, 0, "signal gain with the crossing");
+            Assert.Less(v["energy_signal_J"] / es, 0.7 * uncrossed, "and the loss is the predicted one, not a small effect");
+        }
+
+        /// <summary>Error function (Abramowitz &amp; Stegun 7.1.26 is too coarse for 2 %: series to machine precision).</summary>
+        private static double Erf(double x)
+        {
+            double sum = x, term = x;
+            for (int n = 1; n < 100; n++) { term *= -x * x / n; sum += term / (2 * n + 1); }
+            return 2 / Math.Sqrt(Math.PI) * sum;
+        }
+
         // ------------------------------------------------------------------------------------------ geometry
 
         [Test(Reference = "the arms, externalAngleDeg and noncollinearDeg state the same geometry", Tolerance = "1e-6")]

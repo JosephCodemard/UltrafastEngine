@@ -152,6 +152,13 @@ input energy) of a Gaussian pulse is (B σ sin(4β) / 4)² / √3, with B = k0 n
 **22.5°**. The SPM index goes as n2 [1 − (σ/2) sin²(2β)]. In the [011] cut (lab x = [100], y = [01−1]) the drive is
 sin β cos β (sin²β / 2 − cos²β), zero at 54.7°. Only the electronic share 1 − fR is anisotropic.
 
+With a [`transverse`](transverse.md#vector-fields-and-the-uppe-coupling) model the same term is evaluated at every point of
+the grid, with the local intensity, and `polarization: "auto"` holds both components even for an x-polarised input (the
+record notes it; `"scalar"` is an error). Because the XPW field goes as I E, its energy follows ∫ I³: over a Gaussian beam
+∫ I³ dA / ∫ I dA = I0² / 3, so the low-conversion XPW fraction of a Gaussian beam and pulse is
+(B0 σ sin(4β) / 4)² / (3√3), with B0 = k0 n2 I0 L on the axis: a third of the 1-D value, which uses the peak intensity
+I0 = P / A_eff for the whole beam. The XPW beam is √3 narrower than the input (exp(−6r²/w²) in intensity).
+
 ### Critical power
 
 The reported ratio of peak power to critical power (`criticalPowerRatio` in the element table, `peakPowerOverCritical`
@@ -180,6 +187,9 @@ seen by the nonlinear step, the B-integral and the reported peak intensity use t
 * The `n2` is the element's total (Kerr plus the delayed fraction at its adiabatic value); for pulses shorter than a
   delayed response the lens is somewhat weaker.
 * Off by default; with `off` every result is unchanged.
+* With beam tracking on and no `beam` on the element, the beam leaving the element is carried to the later elements
+  ([Components: Kerr-lensed beam](components.md#kerr-lensed-beam-after-a-kerrlens-element)); an element with its own `beam` keeps the
+  effect inside itself.
 
 ## Carrier-resolved field model
 
@@ -193,6 +203,17 @@ dE(ω)/dz = L(ω) E + i (ω/c) F[Δn_re e] − (|ω|/c) F[Δn_im e],
 The factor 2/3 makes the cycle-averaged SPM identical to the envelope model; self-steepening and third-harmonic
 generation emerge from the field; user models see `t_lab` with optical-cycle resolution and the field `E`. Energy
 generated outside the envelope band is reported (`harmonics (out of band)`).
+
+**Third harmonic inside the envelope band.** When the envelope band reaches 3ω0 (half bandwidth above 2ω0, as for a 2 ps
+pulse at 8 µm on 4096 points over 16 ps), the third harmonic stays in the output spectrum, and the temporal envelope a(t)
+beats with it at 2ω0. A phase read at one instant of a(t) then includes the harmonic: in a phase-matched (dispersionless)
+medium the unfiltered phase at the peak of a Gaussian is (1 + (1 − fR)/3) × k0 n2 I0 L with self-steepening off (the
+delayed Raman share follows the cycle-averaged intensity and makes no harmonic). The fundamental's own SPM
+phase equals the envelope result; read it through a spectral band around ω0. The element notes when the third harmonic
+is in band. With self-steepening on, the harmonic grows as |A3/A1| = (1 − fR) k0 n2 I0 L (undepleted, phase-matched; limited by
+Δk in a dispersive medium); with
+`selfSteepening: false` every frequency is driven with the prefactor ω0/c, so the third harmonic is a third of its
+physical value: keep self-steepening on when harmonics matter.
 
 **Broadband χ(2).** The time response `{"kind": "chi2", "deffPmPerV": 2, "periodM": 30e-6}` adds the second-order
 polarisation P = 2ε0 d_eff E² as Δn = d_eff E / n0 (E the real field in V/m). Second-harmonic, sum-frequency,
@@ -232,7 +253,10 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
 | window for a delayed response: a 20 fs revival at 10.1 ps found and held; a callback with `memoryS`; built-in responses keep their memory | four times the window at the same step | 1e-6 (centroid shift, rms broadening); exact | `GridSolverTests.DelayedResponseWithANarrowRevival_TheWindowHoldsTheRevival`, `GridSolverTests.TimeResponseCallback_DeclaredMemory_IsHeldByTheWindow`, `GridSolverTests.ResponseMemory_OfSmoothResponses_IsTheOriginalValue` |
 | pulse- and beam-averaged B-integral | 1/√2, 1/2 (Gaussian), 2/3 (sech²) | 1e-6, 1e-4 | `ValidityTests.BIntegral_PulseAndBeamAveraged_AreTheAnalyticFractionsOfThePeak`, `ValidityTests.BIntegral_PulseAveraged_OfASech2Pulse_IsTwoThirdsOfThePeak_AlsoWhenEstimated` |
 | XPW fraction in the [001] and [011] cuts, SPM index against β | cubic χ(3) tensor (Boyd, *Nonlinear Optics*, sec. 4.2; Minkovski et al., Opt. Lett. 29, 2237 (2004)) | 3 %, 0.3 % | `MaterialsCrystalsTests.CubicKerr_*` |
+| XPW on the transverse grid: plane wave against the 1-D vector envelope; Gaussian beam (B0 σ sin 4β / 4)² / (3√3), a third of 1-D | identity; ∫ I³ dA / ∫ I dA = I0² / 3 | 1e-9 (observed 0); 0.5 %, 0.2 % (observed 1e-4) | `SpatialTests.SpatialXpw_*` |
 | Kerr lens: exact solution for c = 1 and 4 at P/P_c = 0, 0.5, 1, 2; collapse distance z_R / √(P/P_c − 1); the ratio 4/3.77 | Ermakov equation; Marburger (1975) | 1e-6, 1 % | `KerrLensTests` |
+| Kerr-lensed beam carried on: a Herriott cell with a Kerr plate per pass stays on the matched mode; tracked beam at low power; bit-identical at zero power | `cellMode` (self-consistent round trip); the ABCD law | 1 % (observed 2e-4), 1e-7, exact | `KerrLensTests.CarriedBeam_*` |
+| carrier-resolved, 3ω0 in the envelope band: fundamental SPM phase; third harmonic | k0 n2 I0 L and the envelope model; undepleted phase-matched THG \|A3/A1\| = k0 n2 I0 L (1/3 of it, × (1 − fR), with self-steepening off) | 0.1 %, 1 % | `FiberTests.CarrierResolved_GridHoldingTheThirdHarmonic_FundamentalSpmEqualsTheEnvelopeAndTheHarmonicIsPhaseMatched` |
 | broadband χ(2): carrier-resolved SHG | low-conversion P = K P² | 0.1 %, 5 % | `LaserTests.Chi2Response_CarrierResolvedShg_MatchesLowConversionFormula` |
 
 ## Limits
@@ -251,11 +275,12 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
   whole pulse, not of each time slice (only the `transverse` model resolves that). The lens uses the power at the
   element's entry: if the power changes by more than 20 % inside the element (dispersion, absorption) the run warns; split
   the element. Above P_c the model collapses; the run warns with the collapse distance and holds the radius at 1e-3 of its
-  entry value; use a [transverse model](transverse.md) there. The beam leaving the element is **not** carried to later
-  elements (their beams are the compile-time tracked ones); for a multipass cell use `cellMode`, which includes the same
-  thin lens self-consistently.
-* **Cubic anisotropy** is implemented for the 1-D envelope model (vector solver, CPU). A `transverse` model or
-  carrier-resolved propagation with σ ≠ 0 is an error, never silently ignored.
+  entry value; use a [transverse model](transverse.md) there. With beam tracking the beam leaving the element is carried to
+  the later elements ([Components](components.md#kerr-lensed-beam-after-a-kerrlens-element)); `cellMode` gives the matched mode
+  of a multipass cell to launch.
+* **Cubic anisotropy** is implemented for the 1-D envelope model and the spatial (`transverse`) model, both vector and on
+  the CPU (a GPU back-end runs such an element on the CPU and notes why). Carrier-resolved propagation, or
+  `transverse.polarization: "scalar"`, with σ ≠ 0 is an error, never silently ignored.
 * **Carrier-resolved model.** It is scalar (x): a y component is propagated linearly with a warning. It runs on the CPU.
 * **Phase-mismatched χ(2) crystals.** The integrator keeps the mismatch phase Δk·dz below 0.5 rad per step, so the
   generated field of a thick, strongly mismatched crystal (Δk L = 370 rad) follows sin²(Δk L / 2).

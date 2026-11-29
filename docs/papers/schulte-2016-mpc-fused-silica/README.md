@@ -83,8 +83,13 @@ All hard checks pass (`checks.json`).
 The default engine run (`snapCarrier` true, which snaps the carrier to the frequency lattice) gives different numbers from the earlier README on the **same** trial launch:
 354 W: 13.27 nm (README 13.5), TL 154.7 fs (153), 375 W: AC 204.9 fs (207), GDD -26700 fs2 (-26900), compressed 152.6 fs (154), B 17.48 rad (17.41). With
 `snapCarrier: false` the earlier README numbers are reproduced (13.46 nm, 152.6 fs, 207.1 fs, -26900 fs2, 153.7 fs, 17.41 rad). So the only change visible
-on this cell is the carrier snapping (up to half a lattice step in the carrier frequency: 1.4 % in the bandwidth, 0.4 % in B). The stream-1 note says the input pulse is built at the
-requested carrier; here the lattice carrier of the default grid still matters at the percent level. We therefore set `snapCarrier: false` in `run.py` and report both.
+on this cell is the carrier snapping (up to half a lattice step in the carrier frequency: 1.4 % in the bandwidth, 0.4 % in B). WP P9 (2026-11-29) traced it: it is
+not the carrier or the co-moving frame (moving the requested carrier by the same amount without snapping changes B by 1e-5, and the frame now follows
+the pulse carrier anyway). It is the transverse spectral sampling: the 48 stored frequencies of the radial profile sit on lattice bins, so the two
+lattices interpolate the profile differently by about 1e-5 per bounce, and the 36 bounces at stepper tolerance 1e-6 amplify that to 0.4 %. With
+every bin stored (`spectralSamples` 512) snapped and unsnapped runs agree to 1e-7 in B. The same runs show the numerical uncertainty of the quoted
+numbers: B is 17.29 / 17.40 / 17.41 rad with 512 / 96 / 48 stored frequencies, and 17.41 / 17.54 / 17.60 rad at tolerance 1e-6 / 1e-7 / 1e-8; the
+outer-slope bandwidth moves in steps of one bin (about 0.1 nm, 0.7 %). We keep `snapCarrier: false` in `run.py` so the numbers above stay comparable.
 The round-aperture and stepper fixes do not change this cell (no aperture; the adaptive stepper at 1e-6).
 
 ## Kerr-matched mode against what the radial model needed

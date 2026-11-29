@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **727 tests** in 78 classes. **469** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **27** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **773 tests** in 82 classes. **508** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **28** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -12,12 +12,14 @@ Every C# test of the engine: **727 tests** in 78 classes. **469** of them check 
 | [Gaussian beam tracking: thermal lenses and spatio-temporal couplings](#beamtrackingtests) | `BeamTrackingTests` | 17 | 16 |
 | [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 12 | 8 |
 | [Branched systems: ports, graph compiler, interference, loops](#branchingtests) | `BranchingTests` | 19 | 8 |
+| [Grids: the co-moving frame and the carrier](#carrierframetests) | `CarrierFrameTests` | 5 | 5 |
 | [Material catalogue: values pinned, provenance, user catalogues](#cataloguesnapshottests) | `CatalogueSnapshotTests` | 1 | 1 |
 | [Material catalogue: values pinned, provenance, user catalogues](#cataloguetests) | `CatalogueTests` | 16 | 4 |
 | [Resonators, partial coherence, thermal stress birefringence, amplifier thermal lens](#cavityandcoherencetests) | `CavityAndCoherenceTests` | 9 | 8 |
 | [Multi-pass cell modes (Kerr-matched Herriott and quasi-concentric cells)](#cellmodetests) | `CellModeTests` | 7 | 7 |
 | [Ionisation in chi(2) crystals](#chi2ionizationtests) | `Chi2IonizationTests` | 7 | 7 |
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#chi2tests) | `Chi2Tests` | 16 | 8 |
+| [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#componenttests) | `ComponentTests` | 22 | 16 |
 | [CPU FFTs and compute back-ends](#computetests) | `ComputeTests` | 5 | 1 |
 | [Core sweep: element keys that override the material's must be read from the element itself](#coresweeptests) | `CoreSweepTests` | 5 | 5 |
@@ -25,7 +27,7 @@ Every C# test of the engine: **727 tests** in 78 classes. **469** of them check 
 | [Delayed light: the tail ledger, ghosts, echoes, coating ripple, scatter, detectors](#delayedlighttests) | `DelayedLightTests` | 34 | 12 |
 | [Cameras, wavefront sensor, Wigner and space-time probes](#diagnosticstests) | `DiagnosticsTests` | 5 | 4 |
 | [Diffraction by apertures](#diffractiontests) | `DiffractionTests` | 8 | 6 |
-| [Fibres: solitons, dispersion, loss and gain, Raman, noise and coherence](#fibertests) | `FiberTests` | 11 | 11 |
+| [Fibres: solitons, dispersion, loss and gain, Raman, noise and coherence](#fibertests) | `FiberTests` | 12 | 12 |
 | [Fidelity switch](#fidelitytests) | `FidelityTests` | 6 | 0 |
 | [Cw sources, nonlinear absorbing boundary, Gerchberg-Saxton, near-field maps](#fieldtoolstests) | `FieldToolsTests` | 6 | 5 |
 | [Fitting plugin: conditions, dependence, surfaces](#fittingconditionstests) | `FittingConditionsTests` | 15 | 9 |
@@ -36,7 +38,7 @@ Every C# test of the engine: **727 tests** in 78 classes. **469** of them check 
 | [Gain media, pumping, thermal lens and position-dependent properties](#gaintests) | `GainTests` | 10 | 6 |
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 20 | 15 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 27 | 22 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
 | [Component sheet: instruments and chi(2) crystals at 515 nm / 1030 nm / 2 um](#instrumentcrystalcomponenttests) | `InstrumentCrystalComponentTests` | 4 | 4 |
@@ -44,7 +46,7 @@ Every C# test of the engine: **727 tests** in 78 classes. **469** of them check 
 | [Instrument fixes: band edges, IAC peak, cross-correlator resolution and arms](#instrumentfixestests) | `InstrumentFixesTests` | 5 | 5 |
 | [Instruments: autocorrelators, spectrometer, compressor, polarimeter, d-scan](#instrumenttests) | `InstrumentTests` | 4 | 3 |
 | [Photo-ionisation and plasma](#ionizationtests) | `IonizationTests` | 15 | 13 |
-| [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 6 | 6 |
+| [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 11 | 11 |
 | [Lasers: Haus master equation, absorbers, cavities, apertures, carrier-resolved χ(2)](#lasertests) | `LaserTests` | 12 | 7 |
 | [Lens sampling warning](#lenssamplingtests) | `LensSamplingTests` | 1 | 1 |
 | [Component sheet: linear elements and splitters at 515 nm / 1030 nm / 2 um, 1 ps / 10 fs, Sequential = Branched](#linearcomponenttests) | `LinearComponentTests` | 5 | 4 |
@@ -52,12 +54,13 @@ Every C# test of the engine: **727 tests** in 78 classes. **469** of them check 
 | [Materials and crystals: d_eff of explicit cuts, delayed-response split, CS2, cubic chi(3)](#materialscrystalstests) | `MaterialsCrystalsTests` | 14 | 14 |
 | [Measured input spectra, comparisons and satellite room](#measuredspectrumtests) | `MeasuredSpectrumTests` | 13 | 0 |
 | [Sampling apertures, measured data and fits](#measurementtests) | `MeasurementTests` | 13 | 2 |
-| [Memory safety: estimate and limit](#memoryestimatetests) | `MemoryEstimateTests` | 7 | 7 |
+| [Memory safety: estimate and limit](#memoryestimatetests) | `MemoryEstimateTests` | 8 | 8 |
+| [Metal mirrors: Ag, Au, Al from the Rakic table, complex Fresnel reflection, ellipticity of circular light](#metalmirrortests) | `MetalMirrorTests` | 3 | 2 |
 | [Modelled instruments: IAC, FTS, FROG from elements; study node cache and array outputs](#modelledinstrumentstests) | `ModelledInstrumentsTests` | 4 | 3 |
 | [Modulator: pixelated phase and amplitude devices (SLM, DM surface), quantisation, fill factor, chromatic rules](#modulatortests) | `ModulatorTests` | 24 | 24 |
-| [Multi-trace FROG retrieval (double FROG)](#multitraceretrievaltests) | `MultiTraceRetrievalTests` | 1 | 1 |
+| [Multi-trace FROG retrieval (double FROG)](#multitraceretrievaltests) | `MultiTraceRetrievalTests` | 2 | 2 |
 | [Nonlinear ellipse rotation and the vector Kerr / Raman tensor](#nertests) | `NerTests` | 10 | 10 |
-| [Non-collinear OPA and DFG: angle from the arms, output tilts, parametric gain](#noncollinearopatests) | `NoncollinearOpaTests` | 6 | 6 |
+| [Non-collinear OPA and DFG: angle from the arms, output tilts, parametric gain](#noncollinearopatests) | `NoncollinearOpaTests` | 7 | 7 |
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 8 | 5 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
@@ -69,21 +72,22 @@ Every C# test of the engine: **727 tests** in 78 classes. **469** of them check 
 | [Pulse retrieval (FROG, d-scan)](#retrievaltests) | `RetrievalTests` | 2 | 2 |
 | [Regressions from the review: M^2, second moments, packets at ports, steady-state loops](#reviewregressiontests) | `ReviewRegressionTests` | 8 | 8 |
 | [Identical elements (sameAs) with transverse models](#sameastests) | `SameAsTests` | 1 | 1 |
-| [Schemas, validation and migrations](#schematests) | `SchemaTests` | 6 | 1 |
+| [Schemas, validation and migrations](#schematests) | `SchemaTests` | 8 | 1 |
 | [Single-shot time-to-space cross-correlator (window, resolution, position to delay)](#singleshotcorrelatortests) | `SingleShotCorrelatorTests` | 8 | 8 |
 | [Small-scale self-focusing](#smallscaletests) | `SmallScaleTests` | 4 | 3 |
 | [Position-dependent properties of spatial elements](#spatialpropertytests) | `SpatialPropertyTests` | 4 | 2 |
 | [Large spatial runs: frequency streaming, profile retention, cylindrical lens, full-panel budget](#spatialstreamingtests) | `SpatialStreamingTests` | 7 | 7 |
-| [Spatial (transverse) models](#spatialtests) | `SpatialTests` | 9 | 8 |
+| [Spatial (transverse) models](#spatialtests) | `SpatialTests` | 11 | 10 |
 | [FFTs, SIMD kernels and studies](#speedstudytests) | `SpeedStudyTests` | 6 | 2 |
-| [Branched systems: glass in beam splitters and polarising splitters](#splitterglasstests) | `SplitterGlassTests` | 6 | 5 |
+| [Branched systems: glass in beam splitters and polarising splitters](#splitterglasstests) | `SplitterGlassTests` | 7 | 6 |
 | [Study grid union and point cache](#studycachetests) | `StudyCacheTests` | 3 | 0 |
 | [Coherent tile source: N sub-beams with piston, tilt and delay; combined far field, grating lobes, phase and delay errors](#tilesourcetests) | `TileSourceTests` | 11 | 11 |
 | [Fitting plugin: transforms, backward propagation, fits](#transformtests) | `TransformTests` | 25 | 4 |
 | [The test framework and the generated validation matrix](#validationmatrixtests) | `ValidationMatrixTests` | 2 | 0 |
 | [Run validity and pulse metrics](#validitytests) | `ValidityTests` | 11 | 7 |
+| [Outputs: z snapshots](#zsnapshottests) | `ZSnapshotTests` | 7 | 7 |
 | [Zemax plugin: ZOS-API connection](#zemaxconnectiontests) | `ZemaxConnectionTests` | 7 | 0 |
-| [Zemax plugin: export and replay](#zemaxtests) | `ZemaxTests` | 8 | 2 |
+| [Zemax plugin: export and replay](#zemaxtests) | `ZemaxTests` | 14 | 5 |
 
 ## AoDeviceTests
 
@@ -225,6 +229,18 @@ Branched systems: ports, graph compiler, interference, loops.
 | `UnusedPorts_RaiseAlerts_AndBecomeVirtual_UnlessDeclared` | -- | -- |
 | `Validate_PrintsTheGraph` | -- | -- |
 
+## CarrierFrameTests
+
+Grids: the co-moving frame and the carrier.
+
+| test | reference | tolerance |
+|---|---|---|
+| `DispersionAfterACrystal_KeepsThePulseCentred` | group delay of an analytic index removed at the pulse carrier after a crystal: centroid unchanged by the plate | 1e-3 fs |
+| `FundamentalSoliton_TenFs_OnTheDefaultGrid_StaysCentredAndKeepsItsShape` | fundamental soliton of the NLSE: \|A(z,T)\|^2 = P0 sech^2(T/T0), unchanged and centred in the co-moving frame | centroid 1e-3 fs; shape 1e-4 |
+| `GainElement_ArrivalAndCentroid_AreIndependentOfSnapCarrier` | invariance: arrival = host group delay at the requested carrier, whatever the lattice | 1e-9 (arrival), 1e-2 fs (centroid) |
+| `LinearDispersion_OnASnappedLattice_RemovesTheGroupDelayAtThePulseCarrier` | group delay dk/domega = k1 + b2 (omega - w0) of an analytic index: arrival L k1, GDD b2 L, centroid 0 | 1e-9 (arrival), 1e-6 (GDD), 1e-4 fs (centroid) |
+| `SchulteCell_ThreeBounces_IsIndependentOfSnapCarrier` | invariance: the physics does not depend on where the frequency lattice sits relative to the carrier (Schulte et al., Opt. Lett. 41, 4511 (2016) cell) | 1e-5 (asserted; acceptance 1e-3), arrival 1e-9 |
+
 ## CatalogueSnapshotTests
 
 Material catalogue: values pinned, provenance, user catalogues.
@@ -322,6 +338,17 @@ Ionisation in chi(2) crystals.
 | `Shg_PlaneWave_MatchesArmstrongTanhSquared` | Armstrong et al., Phys. Rev. 127, 1918 (1962): tanh² SHG | 1e-09, 0.02 % |
 | `Shg_RadialModelAgreesWithGaussianOverlapAtLowConversion` | Gaussian-mode overlap of low-conversion SHG | 1 % |
 | `UserElement_CSharpCallbackAppliesSpectralPhase` | -- | -- |
+
+## CliRetrieveTests
+
+Retrieval from the command line.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Cli_Dscan_RetrievesWithAFundamentalSpectrumFile` | known spectral phase (GDD -40 fs^2, TOD 400 fs^3) | residual 1 %, duration 5 % |
+| `Cli_MultiFrog_RetrievesTwoPulsesFromASpecFile` | Kida et al. 2014 double FROG; known GDD +195 and +580 fs^2 | trace errors 1.5e-2, GDD 6 % with sign |
+| `Cli_Pcgpa_And_Epie_RetrieveAnShgFrogFile` | known chirped pulse (the FROG of the engine's own frog instrument) | FROG error 5e-3, duration 3 % |
+| `Cli_Xfrog_UsesAMeasuredReferenceFile` | known chirped pulse, reference given as a spectrum file | FROG error 1e-2, duration 3 %, GDD 8 % with its sign |
 
 ## ComponentTests
 
@@ -473,6 +500,7 @@ Fibres: solitons, dispersion, loss and gain, Raman, noise and coherence.
 
 | test | reference | tolerance |
 |---|---|---|
+| `CarrierResolved_GridHoldingTheThirdHarmonic_FundamentalSpmEqualsTheEnvelopeAndTheHarmonicIsPhaseMatched` | SPM phase k0 n2 I0 L; undepleted phase-matched THG \|A3/A1\| = k0 n2 I0 L (chi(3) at 3 w0 is 1/3 of SPM) | 0.1 %, 1 % |
 | `Coherence_LostInLongPulseSupercontinuum` (slow) | Dudley, Genty & Coen, Rev. Mod. Phys. 78, 1135 (2006): coherence of MI supercontinuum | -- |
 | `DispersionCurve_EqualsTaylorCoefficients` | D(λ) = −(2πc/λ²) β2 | 1 % |
 | `DispersiveWave_ResonanceMatchesPhaseMatching` | dispersive-wave phase matching (Akhmediev & Karlsson 1995) | 0.3 %, 1 % |
@@ -633,10 +661,13 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `BIntegral_PulseAndBeamAveraged_OnTheDevice_MatchTheCpu` | cross-check: the CPU stepper's power-weighted B (sum P dn / sum P per step, uf_pmean on the device) | 1e-5 (same scheme; the adaptive step sequence may differ by a step or two between device and host reductions, which moves the sums at the 1e-6 level) |
 | `CallbackResponses_StayOnTheCpu_WithTheReason` | -- | -- |
 | `Chi2CoupledWaves_ShgQpmAndOpa_MatchTheCpu` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear, Steppers.AdaptiveErk43Ip with domain walls) | 1e-09 |
+| `Chi2Plasma_IonisationDrudeAndLossInCrystals_MatchTheCpu` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear with PlasmaResponse.History) on the 1-D runs of Chi2IonizationTests; the device evaluates the MPI and Keldysh rates in closed form | 1e-09 |
+| `Chi2Plasma_RunsInDoubleUnderReducedPrecision` | the precision rule: a crystal with a plasma runs in double under compute.precision mixed (its kernels exist in double only) | 1e-09 |
 | `ConcurrentRuns_ShareTheDevice_AndMatchTheCpu` | -- | -- |
 | `DevicesCommand_ListsTheCpuAndTheDevice_AndTheSelfTestPasses` | -- | -- |
 | `Envelope_ScalarAndVector_MatchTheCpu_AdaptiveAndFixed` | cross-check: the CPU solver | 1e-09 |
 | `ExpressionResponses_CompiledToKernels_MatchTheCpu` | cross-check: the CPU solver (CompiledExpression.Evaluate, ExpressionTimeResponse, TwoPhotonAbsorptionResponse, ExtraKerrResponse) | 1e-09 |
+| `FakeFp32OnlyDevice_IsTakenOnlyForSingleRuns_AlsoUnderAuto` | G2: an FP32-only device is taken only with compute.precision single (also under auto); a double run says why it does not use it | -- |
 | `Fft_BuiltInAndVendor_MatchTheManagedFft` | cross-check: the managed CPU FFT | -- |
 | `GasRotationalRaman_ScalarAndVector_MatchTheCpu` | cross-check: the CPU solver (RotationalRamanResponse.Convolve, EnvelopeProblem.Nonlinear) | 1e-09 |
 | `GasRotationalRaman_Spatial_RadialAndCartesian_MatchTheCpu` | cross-check: the CPU solver (SpatialEnvelopeProblem.Nonlinear with the orientational response) | 1e-09 |
@@ -645,6 +676,10 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `MixedPrecision_IsRefusedForHighDynamicRangeInstruments_AndIgnoredOnTheCpu` | -- | -- |
 | `MixedPrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria` | acceptance of the FP32 study (docs/reference/speed.md): energy 1e-6, spectrum L1 1e-4 against double precision | 1e-6, 1e-4 |
 | `Plasma_IonisationDrudeAndAvalanche_MatchTheCpu` | cross-check: the CPU solver (PlasmaResponse.Run, DispersiveResponses.AddRate); the device takes the rate from a ln W / ln I table (PlasmaDeviceSpec) | 1e-12 with an exact table (MPI); 1e-4 field, 1e-3 peak density and B for PPT / Keldysh (table at channel kinks, step path) |
+| `SinglePrecisionOnlyDevice_TakesSingleRunsOnly_OtherElementsAndRunsStayOnTheCpu` | G1: a device without FP64 (the Apple GPU) is used only with compute.precision single, and only for 1-D envelope and chi(2) elements | -- |
+| `SinglePrecision_BeerLambertAndVectorPlate_BothSteppers_MatchDouble` | Beer-Lambert law exp(-alpha L) (analytic); cross-check: the CPU in double for a vector Kerr + Raman plate with both steppers | 1e-6 (energy), 1e-5 (field at e^-40) |
+| `SinglePrecision_IsRefusedForHighDynamicRange_AndEveryReducedRunWarnsWithTheExpectedError` | G1: the 70 dB limit of the FP32 study (docs/reference/speed.md) holds for single as for mixed; every reduced-precision run on a GPU back-end warns with the expected error, with or without a device | -- |
+| `SinglePrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria` | acceptance of G1 (docs/reference/speed.md): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run, on every device that runs single precision (on a Mac: the Apple GPU and PoCL) | 1e-6, 1e-4 |
 | `SmallOrUnsupportedProblems_StayOnTheCpu_WithANote` | -- | -- |
 | `Spatial_RadialAndCartesian_MatchTheCpu` | cross-check: the CPU solver | 1e-09 |
 | `Spatial_UppeCoupling_MatchesTheCpu` | cross-check: the CPU solver | -- |
@@ -773,6 +808,11 @@ Kerr lens of the 1-D beam.
 
 | test | reference | tolerance |
 |---|---|---|
+| `CarriedBeam_AtLowPower_HasTheTrackersGouyPhase` | P -> 0: the carried beam's accumulated Gouy phase (the path's carrier phase) is the tracker's | 1e-6 rad |
+| `CarriedBeam_AtLowPower_IsTheTrackedBeam` | P -> 0: the carried beam is the tracked beam (exit q from the lensed radius and slope, then each element's ray matrix) | 1e-7 (RK4 against the ABCD law) |
+| `CarriedBeam_GouyPhaseOfTheLensedElement_IsTheAnalyticOne` | round beam at its waist: w^2 = w0^2 [1 + (1 - p)(z/zR)^2], so the Gouy phase of the two axes is -atan(sqrt(1 - p) L / zR) / sqrt(1 - p) (-L / zR at p = 1) | 1e-6 |
+| `CarriedBeam_HerriottCellWithAKerrPlatePerPass_StaysOnTheKerrMatchedMode` | the Kerr-matched eigenmode of the cell (CellModeSolver: self-consistent round trip with thin Kerr slices; Kogelnik-Li at P = 0); it must reproduce itself pass after pass | 2e-3 (spot radius on every mirror, 5 round trips; acceptance 1 %) |
+| `CarriedBeam_KerrLensOff_OrNoPower_IsBitIdentical` | no Kerr lens: the run is the one without kerrLens, bit for bit | exact |
 | `ElementN2_OverridesTheMaterial` | B = k0 n2 I L is linear in n2; the element key n2 overrides the material's (docs/reference/system-file.md) | 1e-3 (the pulse reshapes slightly at B = 0.1) |
 | `Integrate_RoundBeamAtItsWaist_FollowsTheExactSolution` | Ermakov equation w'' = w0^4 (1 - P/P_c) / (zR^2 w^3): w^2 = w0^2 [1 + (1 - P/P_c)(z/zR)^2] | 1e-6 (RK4) |
 | `KerrLens_AtLowPower_ChangesNothing` | P -> 0: the lens vanishes | 1e-5 |
@@ -843,7 +883,7 @@ Materials and crystals: d_eff of explicit cuts, delayed-response split, CS2, cub
 | `Cs2_RefractiveIndex_AtSodiumD_MatchesKedenburgAndTheHandbook` | CS2 at 20 C, sodium D line: n = 1.6276 (Kedenburg et al. 2012; refractiveindex.info, CC0); CRC Handbook n_D(20 C) = 1.6319 for the liquid | 0.003 |
 | `CubicKerr_RotatingCrystalAndInputTogether_ChangesNothing` | covariance: crystal azimuth and input angle rotate together | 1e-9 |
 | `CubicKerr_SpmIndex_DependsOnTheAngleToTheCubicAxis` | cubic chi(3): index change along beta from [100] is n2 [1 - (sigma/2) sin^2(2 beta)] | 0.3 % |
-| `CubicKerr_WithATransverseModel_IsRejected` | cubic anisotropy needs the envelope model: a spatial model throws instead of ignoring it | exact |
+| `CubicKerr_WithAScalarTransverseModel_IsRejected` | cubic anisotropy needs both polarisations: a scalar spatial model throws instead of dropping the XPW | exact |
 | `CubicKerr_WithZeroAnisotropy_EqualsTheIsotropicKerr` | sigma = 0 is the isotropic Maker-Terhune Kerr tensor: identical output | 1e-12 |
 | `CubicKerr_Xpw_FollowsSin4BetaSquared_ForTheCutAlong001` | cubic chi(3) tensor (Boyd, Nonlinear Optics, sec. 4.2; Minkovski et al., Opt. Lett. 29, 2237 (2004)): XPW fraction (B sigma sin 4beta / 4)^2 / sqrt(3) | 3 % (O(B) corrections) |
 | `CubicKerr_Xpw_In011Cut_FollowsTheTensorProjection` | cubic chi(3) tensor in the [011] cut: P_perp ~ sin b cos b (sin^2 b / 2 - cos^2 b) | 3 % |
@@ -898,12 +938,23 @@ Memory safety: estimate and limit.
 | test | reference | tolerance |
 |---|---|---|
 | `Estimate_CartesianVector_MatchesTheHandCount` | hand count: nx x ny points, vector fields doubled, frequency block limits the workspace | exact |
+| `Estimate_CubicKerrSpatialElement_CountsTwoPolarisations` | hand count: a cubic-anisotropic Kerr medium (XPW) makes polarization auto vector, so its profiles are doubled | exact |
 | `Estimate_OneDimensional_MatchesTheHandCount` | hand count: (elements + input) x 2 polarisations x N x 16 B; 24 N-sample solver arrays | exact |
 | `Estimate_Radial_MatchesTheHandCount_AllAndUsed` | hand count: profiles kept = spatial elements + 1 in flight (all) or instruments + 1 + 1 (used); M x spectralSamples x 16 B each | exact |
 | `FreeMemory_Above80Percent_Warns_NotBelow` | a warning above 80 % of the free memory, none below | exact |
 | `Limit_BelowTheEstimate_FailsAtCompile_AboveItPasses` | compute.memoryLimitBytes refuses the run before it starts, with advice | exact |
 | `RealRun_RetainedManagedMemory_IsBelowTheEstimate_AndNotFarBelow` | the estimate is a planning figure: the managed memory a finished run retains lies between a tenth of it and all of it | 0.1 x estimate < retained <= estimate |
 | `Study_PointsWithUsedProfiles_GiveTheSameOutputsAsAllProfiles` | study points run with outputs.keepProfiles "used": outputs identical to the run with every profile kept | exact |
+
+## MetalMirrorTests
+
+Metal mirrors: Ag, Au, Al from the Rakic table, complex Fresnel reflection, ellipticity of circular light.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Metals_AreCatalogueEntriesWithVerifiedStatus` | -- | -- |
+| `Metals_ReflectanceAtKnownWavelengths` | Rakic et al., Appl. Opt. 37, 5271 (1998); normal-incidence reflectance R = \|(N - 1)/(N + 1)\|^2 (Ag > 0.97 (10 um: > 0.98) and Au > 0.95 at 800 nm, Au < 0.55 at 450 nm, Al 0.85-0.92 at 800 nm) | bounds |
+| `SilverMirror_At45Degrees_EllipticityOfCircularLightMatchesFresnel` | Fresnel equations for N = n + ik: S1 = (Rs - Rp)/(Rs + Rp), S2 = -2 Im(rs* rp)/(Rs + Rp), \|S3\| = 2 \|Re(rs* rp)\|/(Rs + Rp) | 3e-3 (pulse bandwidth) |
 
 ## ModelledInstrumentsTests
 
@@ -954,6 +1005,7 @@ Multi-trace FROG retrieval (double FROG).
 | test | reference | tolerance |
 |---|---|---|
 | `DoubleFrog_SixStarts_AllGiveTheRightTimeDirectionForBothPulses` | Kida et al. 2014: double FROG removes the SHG-FROG time-direction ambiguity of both pulses | 6 % GDD, 5 % duration, sign exact |
+| `DoubleFrog_TwoTraces_NeedsWideStartsAndSeveralSeeds` | Kida et al. 2014: SHG(ref) + XFROG only leaves the time-direction ambiguity; multiFrog needs several starts | at least 4 of 24 wide starts right (observed 11); 0 of 6 default starts |
 
 ## NerTests
 
@@ -980,6 +1032,7 @@ Non-collinear OPA and DFG: angle from the arms, output tilts, parametric gain.
 |---|---|---|
 | `AngleFromTheArms_WithoutASignalInput_IsRefused` | the idler must leave with a signal and a pump to set the direction | exact |
 | `NoncollinearDfg_ConservesPhotons` | Manley-Rowe: one signal and one idler photon per pump photon | 1e-4 |
+| `Nopa_CrossedBeams_GainLossFollowsTheGaussianOverlapAverage` | crossed Gaussian beams, phase matched by a grating: signal gain cosh^2(int G(z) dz) with G(z) = G0 exp(-(z - L/2)^2 tan^2(a) / (w_s^2 + w_p^2)), the Gaussian overlap of the two inputs | 5 % |
 | `Nopa_CutFromTheArms_EqualsTheStatedAngle` | the arms, externalAngleDeg and noncollinearDeg state the same geometry | 1e-6 |
 | `Nopa_OutputTilts_ConserveTransverseMomentum` | transverse momentum at the exit face: w_p sin t_p = w_s sin t_s + w_i sin t_i | 1e-6 |
 | `Nopa_PlaneWaveGain_FollowsTheMismatchedParametricGain` | Cerullo & De Silvestri, Rev. Sci. Instrum. 74, 1 (2003): G = 1 + (Gamma/g)^2 sinh^2(g L), g^2 = Gamma^2 - (dk/2)^2 | 2 % |
@@ -1146,6 +1199,8 @@ Schemas, validation and migrations.
 | `ExamplesUseOnlyDeclaredOptions` | -- | -- |
 | `Migration_V1Cameras_BecomeTheUnifiedCamera` | -- | -- |
 | `Schemas_AreGeneratedForEveryElementAndInstrument` | -- | -- |
+| `StudyCommand_WrongKey_IsAnErrorUnderStrictOptions` | -- | -- |
+| `StudyKeys_AreCheckedAgainstTheStudySpec` | -- | -- |
 | `UnitInKeyRenames_OldNamesStillWork_AndNewOnesAreDeclared` | 1.0.0 renames (the unit goes into the key): the old names are rewritten on load with a note, give an identical run, and the new names pass the strict key check | exact |
 | `UnknownKey_IsReportedWithSuggestion` | -- | -- |
 
@@ -1214,6 +1269,8 @@ Spatial (transverse) models.
 | `SpatialKerr_SilicaPlate_BeamSizeFollowsTheVirialLaw` | Vlasov, Petrishchev & Talanov, Radiophys. Quantum Electron. 14, 1062 (1971): w^2 = w0^2 [1 + (1 - P/P_G)(z/zR)^2] | 2 % (reported radius from the sampled profile) |
 | `SpatialKerr_Solver_SecondMomentFollowsTheVirialLaw` | Vlasov, Petrishchev & Talanov (1971) virial law with P_G = lambda^2 / (2 pi n0 n2) | 1e-4 |
 | `SpatialKerr_ThinSilicaPlate_OnAxisBAndKerrLensFocalLengthMatchGaussianBeamTheory` | Gaussian-beam Kerr lens: B = k0 n2 I0 zR atan(L/zR); moment focal length f = pi w^4 / (sqrt2 n2 P0 L) | 0.3 % (B), 0.5 % (f) |
+| `SpatialXpw_GaussianBeam_LowConversionEfficiencyIsAThirdOfThePlaneWave` | cubic process in a Gaussian beam: XPW fraction (B0 sigma sin 4beta / 4)^2 / (3 sqrt 3), one third of the 1-D value (int I^3 dA / int I dA = I0^2 / 3) | 0.5 % (analytic), 0.2 % (ratio to 1-D); observed 1e-4 (O(B) corrections, diffraction) |
+| `SpatialXpw_PlaneWave_EqualsTheOneDimensionalResult` | identity: a plane wave on the transverse grid equals the 1-D vector envelope (cubic chi(3), Raman, self-steepening) | 1e-9 |
 | `ThinKerrLens_PhaseProfileMatchesAnalytic` | thin Kerr lens: k0 n2 I0 L exp(−2r²/w²) | 0.2 % |
 
 ## SpeedStudyTests
@@ -1236,6 +1293,7 @@ Branched systems: glass in beam splitters and polarising splitters.
 | test | reference | tolerance |
 |---|---|---|
 | `DelayedTail_CrossesTheGlass_InSequentialAndBranchedSystems` | linearity: delayed light (grid.tail) crosses the splitter's glass as it would a plate after it | 1e-9 |
+| `FedBeamOnAnotherCarrier_InASequentialSystem_EqualsTheBranchedSystem` | superposition: a fed beam on another carrier (1035 nm into a 1030 nm run) gives the same spectrum in a Sequential and a Branched system, with and without glass, on both ports; energy without glass against the Gaussian overlap, phaseRad 0 and pi | 1e-12 (no glass), 1e-11 (glass) |
 | `FedBeamThroughTheGlass_InASequentialSystem_EqualsTheBranchedSystem` | superposition: a fed beam on port b in a Sequential system equals the same splitter in a Branched system | 1e-9 |
 | `SequentialSplitterWithGlass_EqualsTheSplitterAndAPlate_OnEachPort` | linearity: a Sequential splitter with glass equals the splitter followed by a plate, on either continuing port | 1e-12 |
 | `SplitterWithGlass_EqualsTheSplitterAndAPlateInEachArm_InAMachZehnder` | linearity: glass after a lossless 2x2 split equals a plate in each arm (Mach-Zehnder output, interference included) | 1e-12 |
@@ -1329,6 +1387,20 @@ Run validity and pulse metrics.
 | `StrictValidity_RaisesAfterTheRun_WithTheResultAttached` | -- | -- |
 | `ZeroFrequency_IsReportedOnlyWhenTheSpectrumReachesIt` | -- | -- |
 
+## ZSnapshotTests
+
+Outputs: z snapshots.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CarrierResolved_LastSnapshotEqualsTheOutput` | the carrier-resolved field model takes the same snapshots; its last one is the output | 1e-12 relative |
+| `DispersionAlongZ_FollowsTheGaussianBroadening` | linear Gaussian pulse in a beta2 medium: rms width sqrt(1 + (z / L_D)^2) of the input (Agrawal 3.2.?), the lab-frame field at each z | 1 % at every snapshot |
+| `LastSnapshot_EqualsTheElementOutput` | the snapshot at z = L is the element output (same array) | 1e-12 relative, adaptive and fixed steppers |
+| `MemoryEstimate_CountsTheSnapshots` | hand count: snapshots x grid points x 40 B per selecting element; element list restricts; off when 0 | exact |
+| `Snapshots_DoNotChangeTheResult` | the stepper's own state at z = L (before the Post terms) equals the output of an element with none: the snapshot run reproduces the run without snapshots | adaptive 1e-5, fixed 1e-12 relative |
+| `SpmBroadeningAlongZ_FollowsTheAnalyticFormula` | Agrawal, Nonlinear Fiber Optics, eq. 4.1.15: rms spectral width of a Gaussian pulse in SPM, sqrt(1 + 4/(3 sqrt 3) phi(z)^2), phi linear in z; power unchanged without dispersion | 1 % in width at every z, 1e-6 in power |
+| `UnknownElement_WarnsWithTheFix` | an id in outputs.zSnapshotElements that is not a nonlinear propagating element is reported | exact |
+
 ## ZemaxConnectionTests
 
 Zemax plugin: ZOS-API connection.
@@ -1351,8 +1423,14 @@ Zemax plugin: export and replay.
 |---|---|---|
 | `GaussianBeamProfile_ReconstructsAWaistInsideTheGap` | -- | -- |
 | `Mpc_PassesBeamsMirrorsAndCoatings` | -- | -- |
+| `Paraxial_ExportNoteSampleFileRecordReplayAndErrors` | -- | -- |
+| `Paraxial_ThickLensMatrixFromOperandsEqualsTheClosedForm` | thick lens ray matrix (Siegman, Lasers, ch. 15; Hecht, Optics, 6.1): M = R2 T(t) R1 with R_i = [[1, 0], [-P_i, 1]], T = [[1, t / n], [0, 1]] | 1e-12 |
 | `RecordReplay_ReproducesTheSampleExactly` | -- | -- |
 | `Slab_InterfacesAoiCoatingAndFresnel` | -- | -- |
+| `Stage_ConfigErrorsNonlinearElementsAndSampleFileRoundTrip` | -- | -- |
+| `Stage_MartinezStretcherEqualsTheTreacyPairOfNegativeSeparation` | Martinez, IEEE JQE 23, 59 (1987): the stretcher is a grating pair of effective separation a + b - 2 f along the axis (negative: stretching); Treacy, IEEE JQE 5, 454 (1969) | GDD 1e-5, TOD 1e-4, FOD 0.15 |
+| `Stage_PrismPairGddAndTodEqualTheForkPathFormula` | Fork, Martinez, Gordon, Opt. Lett. 9, 150 (1984): prism-pair phase path P = L cos(beta); GDD = lambda^3 P'' / (2 pi c^2), TOD = -lambda^4 (3 P'' + lambda P''') / (4 pi^2 c^3) | GDD 1e-4, TOD 1e-3 |
+| `Stage_ReplacesTheGapElementsWithOneTaylorElementThatRunsLikeTheTable` | -- | -- |
 | `Treacy_GroupPathMatchesTreacyAndBeatsPhasePath` | Treacy, IEEE JQE 5, 454 (1969) | 0.5 % |
 | `Zernike_DefocusAndAstigmatismGiveTheAnalyticPhaseAtPupilPoints` | Noll, J. Opt. Soc. Am. 66, 207 (1976): Z4 = sqrt(3) (2 rho^2 - 1), Z6 = sqrt(6) rho^2 cos 2 theta | 1e-12 |
 | `Zernike_ExportOptionsSignPositionTiltAndRadius` | -- | -- |

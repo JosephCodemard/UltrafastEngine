@@ -108,7 +108,7 @@ Configuration, every tool, what is refused and how the sandbox works: [MCP refer
   `python/src/ultrafast`, `plugins/` (fitting, gpu, hitran, ao, twin; zemax is experimental), `tests/UltrafastEngine.Tests` (custom runner, no NuGet).
 * Zero NuGet dependencies; the core must build for `net10.0` and `net48` (no newer APIs without `#if NET`).
 * Every element/option lives in `src/UltrafastEngine.Core/Schema/BuiltIn*.cs`; after changing one, regenerate
-  `ultrafast schema system -o schemas/ufs.schema.json`, `ultrafast schema run -o schemas/run.schema.json`,
+  `ultrafast schema system -o schemas/ufs.schema.json`, `ultrafast schema run -o schemas/run.schema.json`, `ultrafast schema study -o schemas/study.schema.json`,
   `ultrafast reference -o docs/reference/options.md`, `python python/tools/gen_types.py` and
   `python python/tools/gen_api_docs.py`. Tests fail if any of these is stale.
 * Tests: `dotnet run --project tests/UltrafastEngine.Tests -f net10.0 -c Release` (`-- --slow` for all, `-- Name`

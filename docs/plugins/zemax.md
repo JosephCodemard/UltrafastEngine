@@ -86,6 +86,7 @@ different export settings (no OpticStudio); `zemax-replay` re-runs the sampler o
 | index of each medium | `ILensDataEditor.GetIndex` (relative to air) |
 | Gaussian beam | **GBPS** (radius) and **GBPW** (waist) at every surface via temporary merit-function rows (removed again) |
 | wavefront (optional) | **ZERN** (Zernike Standard, one temporary row per term) at the carrier, **ENPD** / **EXPD** pupil diameters (`zernike`, see [Zernike aberrations](#zernike-aberrations)) |
+| paraxial rays (optional) | **PARX** / **PARY** (height), **PARA** / **PARB** / **PARC** (direction cosines) of a marginal and a chief ray at every surface, at the carrier (`paraxial`, see [Paraxial ABCD matrices](#paraxial-abcd-matrices)) |
 | coatings (optional) | merit operand (`coatingSource: "zemaxOperand"`, see below) or rules |
 | environment | System > Environment temperature and pressure |
 
@@ -126,6 +127,8 @@ See `plugins/zemax/src/UltrafastEngine.Zemax/examples/export.json` (fully commen
 | `coatingSource` | `rules` (default) or `zemaxOperand` |
 | `coatingOperand` | `type` (default `CODA`), `codes` {Rs, Rp, Ts, Tp, PhaseRs...}, `dataArgument`, `phaseInDegrees` -- **verify the data codes against your OpticStudio's operand help before use**; a sanity check (R + T <= 1) disables it if the values look wrong |
 | `zernike` | optional: `field` (1), `maxTerm` (37), `sampling` (64), `position` (`end` / `start`), `radiusM`, `opdSign` (-1), `removePiston` (true), `removeTilt` (false); see [Zernike aberrations](#zernike-aberrations) |
+| `paraxial` | optional: `true` or `{ "field": 1 }` (normalised field of the chief ray, nonzero); see [Paraxial ABCD matrices](#paraxial-abcd-matrices) |
+| `stages[]` | optional: `id`, `fromSurface`, `toSurface`, `fitDegree` (5), `replace` (true): the stretch of the system summarised as one dispersive element; see [Dispersion stages](#dispersion-stages-prism-pairs-and-stretchers) |
 | `apertures`, `vectors`, `mergeLinear`, `vignetting` | switches (all true by default) |
 
 ## Zernike aberrations
@@ -172,6 +175,66 @@ Limits:
 * A radial transverse grid keeps only the rotationally symmetric terms (defocus, spherical). Use a cartesian
   transverse model for astigmatism and coma. A 1-D run only reports the Maréchal Strehl estimate (`beamRadiusM` is set
   from GBPS at surface 1 when the export has a `beam`).
+
+## Paraxial ABCD matrices
+
+With `"paraxial": true` (or `{ "field": 1 }`) in `export.json`, the export reads two paraxial rays at the carrier, through the
+operands `PARX` / `PARY` (height) and `PARA` / `PARB` / `PARC` (direction cosines): a **marginal** ray (field 0, pupil edge)
+and a **chief** ray (field `field`, pupil centre), for the x and the y axis. They are independent points of the ray space at
+every surface, so with `R_s = [[y_m, y_c], [n u_m, n u_c]]` (height in lens units, reduced slope n u after the surface, u the
+cosine over |PARC|, n the absolute index after the surface) the matrix between two planes is `M = R_b R_a^-1`.
+
+* The rays are written to the sample file (`paraxial`), so `zemax-build` and replay reproduce them without OpticStudio.
+* `ParaxialData.Matrix(axis, first, last)` (C#, `plugins/zemax/src/UltrafastEngine.Zemax.Sampling/Paraxial.cs`) returns the
+  reduced matrix in SI units (A and D dimensionless, B in m, C in 1/m) from just **before** surface `first` to just **after**
+  surface `last`, with both refractions and every gap in between. It has the engine's convention (reduced slope, so a gap
+  of length L in index n has B = L / n and the determinant is 1 in equal media). `Abcd.EffectiveFocalLengthM` is −1 / C and
+  `BackFocalDistanceM` is −A / C (reduced; multiply by the index of the last medium for a geometric distance).
+* The export log and notes print the matrix of surfaces 2 to last − 1 per axis, with the focal length.
+* No engine element is created: the engine has no ABCD element, and the beam tracker takes its matrices from the
+  elements themselves (lens, mirror, gap). The numbers are for checking a model and for sizing lenses by hand.
+
+Limits:
+
+* **A nonzero field point is needed.** With one on-axis field the chief ray is the optical axis and the two rays are
+  dependent; the matrix call says so. Define a small field (for example 1 degree) in OpticStudio, or give `paraxial.field` accordingly.
+* `first` must be at least 2: the ray before surface 1 is not read (the object may be at infinity).
+* Rotationally symmetric systems: each axis uses its own plane (field and pupil along that axis only). Tilted and decentred
+  surfaces, and anamorphic surfaces, are not covered by the x / y pair; coordinate breaks fold the local axes of the operands.
+* The operand names, the direction-cosine convention after mirrors and the units are not yet confirmed on OpticStudio
+  (`HARDWARE-CHECKLIST.md` step 4c). A failed read is a warning and the export goes on without the matrices.
+
+## Dispersion stages: prism pairs and stretchers
+
+A prism pair or a Martinez stretcher is smooth in frequency, so a few Taylor coefficients describe it, and those are the numbers one
+quotes. With `stages` in `export.json` the export fits the **traced group delay** of a stretch of the system and writes it as one
+`dispersion` element (`gddS2`, `todS3`, `fodS4`, `groupDelayAtCarrierS`, `referenceWavelengthM`):
+
+```json
+"stages": [ { "id": "stretcher", "fromSurface": 2, "toSurface": 9, "fitDegree": 5 } ]
+```
+
+* **What is fitted.** The group delay tau(omega) of the gaps `fromSurface + 1` to `toSurface` at every sampled wavelength, from each
+  wavelength's own chief ray (the group-path model of [From samples to a system file](#from-samples-to-a-system-file): exact through
+  prisms and gratings, spatial chirp measured to a plane perpendicular to the output ray). A polynomial of degree `fitDegree` (3 to 7)
+  in the scaled frequency about the carrier is fitted; GD, GDD, TOD and FOD are its derivatives at the carrier. The note and
+  `source.stages` carry the numbers, the fit residual and the band.
+* **What changes in the system file.** The stage's gap elements become one `stage_<id>` element at the place of the first of them.
+  Interfaces (losses, coatings, polarisation vectors, apertures) and vignetting elements stay. Gap elements never merge across a
+  stage border. `"replace": false` only reports the numbers.
+* **Why not the table.** The table form is zero outside the sampled band and carries the sampling noise; the Taylor element has
+  neither, and a prism pair or a stretcher is wanted as GDD and TOD anyway. Use the table when the group delay is not smooth (a
+  resonant coating, a grating with a cut-off).
+* **Limits.** The element carries the temporal phase only: the spatial chirp and the angular dispersion of the stretch are
+  not modelled in it (the interface elements keep the AOI). A nonlinear (`bulk`) element inside a stage is an error. The fit needs
+  at least `fitDegree + 2` wavelengths; a residual above 0.1 % of the delay spread is reported (narrow the band or raise the
+  degree). FOD is the least accurate coefficient (about 9 % for a 3 % band in the stretcher test).
+* **Checked against.** A fake prism pair (fused-silica Brewster prisms, `FakeOpticStudio("prisms", L)`) gives the Fork phase path
+  `P = L cos(beta)`: GDD = lambda^3 P'' / (2 pi c^2) and TOD agree to 1e-4 and 1e-3 (at the carrier GDD = -4 L n'^2 lambda^3 / (2 pi c^2),
+  -542 fs^2 for L = 500 mm at 800 nm). A fake Martinez stretcher (two gratings, two facing concave mirrors,
+  `FakeOpticStudio("martinez", a)`) gives the Treacy pair of separation (a + b - 2 f) cos(theta_d): GDD to 1e-5, TOD to 1e-4, and no
+  dispersion at a = b = f. Tests `ZemaxTests.Stage_*`. The operand reads are the ones of the plain export; the owner's check is
+  `HARDWARE-CHECKLIST.md` step 4d.
 
 ## Debugging without OpticStudio
 

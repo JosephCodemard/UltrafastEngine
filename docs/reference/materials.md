@@ -39,6 +39,7 @@ generated page [Material catalogue](materials-catalogue.md), which is the comple
 | `YVO4` / `YVO4-e`, `aBBO` / `aBBO-e` | vendor Sellmeier sets, vendor not recorded | **unverified** | air | **0** (not set) | birefringent |
 | `TGG` | one-pole Sellmeier fitted to Schlarb & Sugg 1994 (0.40-1.18 µm, residual 6.6e-4) | approximate | air | **0** (not set) | Faraday rotators; give your crystal's data |
 | `Ta2O5`, `TiO2`, `HfO2`, `Nb2O5`, `Al2O3_film`, `SiO2_film` | generic ion-beam-sputtered Cauchy fits (thin films) | approximate | | **0** (not set) | |
+| `Ag`, `Au`, `Al` | metals: tabulated n + ik, Rakić et al. 1998 (Brendel-Bormann fit; 0.25-12.4, 0.25-6.2, 0.06-248 µm); for a mirror, `"after": "Ag"` gives the complex Fresnel reflection, see [metal mirrors](#metal-mirrors) | verified | vacuum | **0** (not set) | opaque: no propagation through them |
 | `CS2`, `BaF2` | [below](#cs2-liquid-carbon-disulfide-and-baf2) | verified | | 3.0e-18 (total), 2.0e-20 | orientational (CS2); cubic Kerr anisotropy (BaF2) |
 
 The n2 values of the glasses and gases are typical values near 0.8-1 µm (status `approximate` in the catalogue; the n2 of every χ(2) crystal is `unverified`);
@@ -200,3 +201,24 @@ Python: `uf.materials.available()`, `uf.materials.show(name)`, `uf.materials.imp
   gases (scaled with density).
 * **The Sellmeier sets hold inside their validity range** (in the catalogue file, `validRangeUm`); outside it the formula is
   extrapolated.
+
+## Metal mirrors
+
+`Ag`, `Au` and `Al` are the bulk optical constants n + ik of silver, gold and aluminium, a table of 200 wavelengths each, from the
+Brendel-Bormann fit of A. D. Rakić, A. B. Djurišić, J. M. Elazar and M. L. Majewski, Appl. Opt. 37, 5271 (1998), fetched from the
+refractiveindex.info database (pages `main/Ag/nk/Rakic-BB`, `main/Au/nk/Rakic-BB`, `main/Al/nk/Rakic-BB`; CC0). Values between the rows
+are interpolated linearly in wavelength; outside the table the end values are held (no warning: gold ends at 6.2 µm, where k still grows, so do not use `Au` beyond it). The table is `verified` in the catalogue: it was
+written from the fetched page by script and compared row by row.
+
+Use a metal as the `after` medium of a `mirror`. The engine then takes the complex index N = n + ik (physics convention
+exp(-iωt), k > 0) and gives the complex Fresnel coefficients r_s and r_p of the surface, so the reflectance, the s-p phase difference and
+therefore the ellipticity of the reflected light are right at every wavelength of the pulse:
+
+```json
+{ "id": "m1", "type": "mirror", "after": "Ag", "aoiDeg": 45 }
+```
+
+Circular light on silver at 45° and 800 nm leaves slightly elliptical (S3 close to 1 but not equal): this is tested against the
+textbook Fresnel equations (`MetalMirrorTests`). Real mirrors are thin films whose index depends on the deposition process (a few per
+cent) and usually carry a protective overcoat: for those give the measured reflectance and phase as a coating
+([Coatings](coatings.md)). A metal is opaque here: it is meant for `after` of a mirror, not for a `gap` or a plate.

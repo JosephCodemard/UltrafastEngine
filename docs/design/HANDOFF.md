@@ -10,8 +10,7 @@ coordinator session; WP-level state lives in each worktree's own `HANDOFF.md`.
 * Open Claude Code in `UltrafastEngine/` (branch `dev/2026-11`, pushed, clean). Model for the coordinator: **Sonnet** (see "Models and
   usage" below), then paste:
 
-  > You are the coordinator of the UltrafastEngine 1.0.0 work packages. The owner is away: never ask a question and never wait for an
-  > answer; decide, record, continue. Read `docs/design/HANDOFF.md`, then `docs/design/coordinator.md` and section 0 of
+  > You are the coordinator of the UltrafastEngine 1.0.0 work packages. Read `docs/design/HANDOFF.md`, then `docs/design/coordinator.md` and section 0 of
   > `docs/design/roadmap-internal.md`. Run the loop of coordinator.md with **at most three WP agents at once**, each on the model its row
   > names (Haiku for `test-runner`), starting with "Next" below. Keep your context small: never read agent transcripts, full diffs or
   > generated files. When the queue is done or the day ends, do "End of the session" in coordinator.md and update this HANDOFF.md.
@@ -37,21 +36,50 @@ passed, 0 failed, 9 skipped (20 GPU tests on PoCL); Python 542 passed, 3 skipped
 (43 folders), skill sync and mypy green. CI's "Docs and example check" job (Linux, re-runs every example) failed on the D2 merges and is
 fixed by `41aa926`; confirm it is green on the next push (Next, 1).
 
+## Done in the session of 2026-11-28/29 (merged into `dev/2026-11` and pushed)
+
+| WP | result |
+|---|---|
+| fix-1 | no engine bug: the P1 comparison ignored the dt of the merged grid (the Branched merge halves dt); test and a `branches.md` note |
+| fix-3 | no engine bug: the 33 % was the in-band third harmonic, not zero-frequency bins; note in the run and a `limitations.md` entry (with `selfSteepening: false` harmonics come out a third of their size) |
+| X1 | XPW (cubic chi3) in the spatial model; plane wave equals 1-D bit for bit; Gaussian beam against the analytic factor to 1e-4; GPU spatial falls back to the CPU (X3) |
+| P3, P4 | crossed-beam OPA gain loss against the analytic overlap (3 % residual, cause open); Ag, Au, Al from Rakić 1998 (fetched, `verified`), `tabulatedNk` |
+| P5, P6 | `schemas/study.schema.json` and typed Python `study` / `scan`; `retrieve multiFrog` and the XFROG reference file from the CLI (`RetrieveCli` in Core) |
+| P7, P8, P9 | `outputs.zSnapshots`; the Kerr-lensed beam carried to later elements (`CarriedBeam`); linear terms remove the group delay at the pulse carrier (10 fs soliton exact; Schulte 0.4 % at 48 stored samples, cause in `limitations.md`) |
+| P12 | two-trace multiFrog is a documented limitation (flat start falls into a wrong local minimum) plus `initialPhaseSpreadRad` |
+| G1, G2, G4 | `compute.precision: "single"` (one `real`-typed kernel source, compensated state); FP32-only devices only for single, never silently; 1-D plasma term of `Chi2Problem` on the device (1e-15 on PoCL; spatial moved to G7) |
+| Z3, Z4 | paraxial ABCD from operands; prism pairs and Martinez stretchers as Taylor dispersion stages (fake path only; checklist steps 4c, 4d) |
+| Q2 | coverage job in CI (`dotnet-coverage`, `pytest-cov`); Python 90.2 % lines measured; the C# number is missing (the tool wrote an empty report on macOS arm64): read it from the first CI run and add it to `docs/testing.md` |
+
+Final checkpoint (`dev/2026-11` at `161a9b7`): net10.0 and net48 build, 0 errors; C# 755 passed, 0 failed, 9 skipped; Python 544 passed,
+3 skipped; mkdocs strict, style lint and example lint green; the last completed CI run (P8 merge) succeeded; later runs were cancelled by
+pushes or are pending: check `gh run list --branch dev/2026-11` first.
+
 ## In progress at the end of the session
 
-Only **X1**: worktree `../uf-wp-x1` with a committed `HANDOFF.md`, not started; merge `dev/2026-11` into it first. fix-2 and P2 were
-finished and merged at the end of the session (fix-2: spatial-kerr drift explained by the unit-sum Raman kernel of `8dfff5d`, analytic
-Kerr-lens tests, the carrier-resolved path on the same Raman kernel; P2: narrow Raman revivals and `memoryS` held by the grid planner).
+**C4 is not merged.** Branch `dev/wp-C4` (`4170815`, worktree `../uf-wp-C4`, the only WP worktree left) holds all 41 findings, but:
+`dev/2026-11` is not merged into it (the permission classifier refused the agent's `git merge dev/2026-11`; the owner was asked and has not
+answered), the full C# suite and `/example-check` were not run, and the Python run stopped on
+`test_readme_snippets.py::test_readme_snippet_runs[Branched/cavity-and-coherence#1]` (not investigated; C4 changes six example READMEs to
+print `gain x...` instead of `T = ... %`). Next: merge `dev/2026-11` into it (owner or a permitted agent), run the suites and the
+example check, fix, `build/wp/merge.sh C4 ...`. The D2 groups wait for C4 (same example READMEs).
 
 ## Next (in this order; at most three at once; models as in the rows)
 
-1. `test-runner` (Haiku) checkpoint on `dev/2026-11`.
-2. **C4** (Sonnet): the 41 code-side findings of the audits (each file's "Code findings for WP C4"); includes the registry default of `system.version` (2 against 3), undeclared `topology`, `seedNoise` default, biaxial crystal class inference, oscillator keys read at the wrong level, `detuneDeg` in the XY plane, the memory estimate missing the state of nonlinear spatial elements (10x too low).
-3. **fix-1** (Opus): a fed beam on another carrier gives different spectra in Sequential and Branched systems. **fix-3** (Opus):
-   carrier-resolved SPM 33 % high when the envelope grid reaches zero frequency (decide with P11: fix or refuse).
-4. **D2** groups left (Sonnet, one at a time): Diagnostics, Components, GettingStarted (rest), DigitalTwin, Fibres, Computing, Interop, AdaptiveOptics; then D6 (landing pages; PROJECT_STATUS says 60 example folders, there are 64), D3, D4, D5.
-5. **X1** (Opus), then X2; **G1** then G2 (single precision on OpenCL, Apple GPU), G4, G6, G8; **P3-P7**, P12 (Sonnet), P8-P11, P13 (Opus); **W3**, W1, W2; **S1**, S2; **Z3-Z6** (Sonnet); Q2, Q3, Q4 (Sonnet).
-6. V1 last: full `/verify`, CI green, pull request `dev/2026-11` to `main` (open, do not merge).
+1. **C4** (see above); read the CI result of `dev/2026-11` first.
+2. **P10** (Opus), **P11** (Opus, after P9; fix-3's findings: the note checks only the carrier, the field path books light below the band
+   and drops input at omega <= 0 without a loss entry), **P13** (Opus). Engine lane, one at a time.
+3. **D2** groups left (Sonnet, one at a time, after C4): Diagnostics, Components, GettingStarted (rest), DigitalTwin, Fibres, Computing,
+   Interop, AdaptiveOptics; then D6 (landing pages; PROJECT_STATUS says 60 example folders, there are 64), D3, D4, D5.
+4. **X2** (Opus), **X3** (GPU spatial XPW); **G6**, **G7** (spatial chi2 on the device, with the plasma term), **G8** (Sonnet / Opus per rows);
+   **W3**, W1, W2; **S1**, S2; **Z5**, **Z6** (Sonnet); Q3, Q4 (Sonnet; Q4 needs `brew install mono`, ask first).
+5. Open items found this session, not yet rows: P3 residual 3 % (idler not in the overlap?) and the 15 % gain difference at w = 40 um
+   (diffraction?); `leakMirror` GDD referenced to each packet grid's centre; `Spanning` doubles N for a 5 nm detuning; `output_ax_*` and
+   `output_spectrum` labels versus grid units; fixed stepper can exceed `MaxSteps` for large N (P7); no QPM-wall snapshot test (P7);
+   P/P_cr uses the bare n2 for cubic crystals (X1); a possible pi slip of the Gouy correction through multi-focus elements (P8);
+   `PROJECT_STATUS.md` rows duplicated by earlier merges.
+6. V1 last: full `/verify`, CI green, pull request `dev/2026-11` to `main` (open, do not merge). A pull request was opened at the end of
+   this session as a draft of that state; update it.
 
 ## Findings the owner should know
 
@@ -83,7 +111,10 @@ Run on `dev/2026-11` after pulling (`python` from `../.venv`, see `docs/design/h
 3. net48 under the real .NET Framework (CI uses Mono): `tests\UltrafastEngine.Tests\bin\Release\net48\UltrafastEngine.Tests.exe --slow`.
 4. The Python suite on Windows (line ends, paths): `python python\tools\build_engine.py`, then `python -m pytest python\tests`.
 5. OpticStudio: `plugins/zemax/HARDWARE-CHECKLIST.md` steps 3b (connection core) and 4b (Zernike read, OPD sign).
-6. Later, when built: G3 (single-precision cuFFT plan) and G10 (CUDA parity and speed for G1-G8).
+6. New this session (G1, G4): the `_f32` NVRTC module compiles and the float kernel arguments pack correctly; `GpuTests` (single, mixed and
+   `Chi2Plasma`, `FakeFp32`) on CUDA and OpenCL; `tools/bench -- single` and the mixed table in `speed.md`.
+7. OpticStudio: `HARDWARE-CHECKLIST.md` steps 4c (paraxial operands, mirror sign) and 4d (traced group delay of prism and Martinez stages).
+8. Later, when built: G3 (single-precision cuFFT plan) and G10 (CUDA parity and speed for G1-G8).
 
 ## Models and usage
 

@@ -157,7 +157,7 @@ error, and `tail` carries the satellites on a second, long, linear grid instead 
 | `backend` | `cpu` | compute back-end for the nonlinear steps; plugins add others. `uf.set_default_backend`, `uf_set_default_backend` and `ULTRAFAST_BACKEND` change the default of runs that name none ([Speed](speed.md)) |
 | `threads` | 0 | worker threads (0 = all cores) |
 | `fft` | `auto` (or `ULTRAFAST_FFT`) | CPU FFT provider: `auto`, `managed`, `fftw`, `accelerate` |
-| `device`, `gpuMinPoints`, `deviceSlots`, `precision` | -1, 8192 (1-D) / 32768 (spatial), 4, `double` | GPU device index, smallest problem sent to a GPU with backend `auto`, concurrent propagations per device, `double` or `mixed` |
+| `device`, `gpuMinPoints`, `deviceSlots`, `precision` | -1, 8192 (1-D) / 32768 (spatial), 4, `double` | GPU device index, smallest problem sent to a GPU with backend `auto`, concurrent propagations per device, `double`, `mixed` or `single` ([speed](speed.md#single-precision-on-the-gpu)) |
 | `memoryLimitBytes` | 0 | the run is refused before it starts when its estimated memory is above this; 0 = no limit ([Memory](memory.md)) |
 
 ## `instruments`
@@ -196,6 +196,8 @@ A run with `"fit"` takes (parameters + 2) runs per iteration. See [Fitting plugi
 |---|---|---|
 | `json`, `npz`, `csv` | true | which files `WriteAll` / `ultrafast run` produce; `json` writes `summary.json` and `provenance.json` |
 | `keepProfiles` | `all` | `all` or `used`: which transverse profiles stay in the result |
+| `zSnapshots` | 0 | N: field snapshots along z inside every propagating nonlinear element (see [Results](results.md#field-along-z-zsnapshots)) |
+| `zSnapshotElements` | all | element ids that take the z snapshots |
 | `maxPoints` | 0 | cap exported traces (cropped to the energy support first, then decimated); 0 = full grid incl. complex fields |
 
 ## Validation

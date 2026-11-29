@@ -50,6 +50,9 @@ namespace UltrafastEngine.Zemax
         /// <summary>Zernike Standard Coefficients at the carrier (null unless the export asked for "zernike").</summary>
         public ZernikeStandardData Zernike { get; set; }
 
+        /// <summary>Paraxial marginal and chief rays at the carrier (null unless the export asked for "paraxial"); the ABCD matrices come from it.</summary>
+        public ParaxialData Paraxial { get; set; }
+
         public List<string> Warnings { get; } = new List<string>();
 
         public int SampleCount => WavelengthsUm?.Length ?? 0;
@@ -98,6 +101,7 @@ namespace UltrafastEngine.Zemax
             o.Set("beamRadius", BeamRadius == null ? null : JsonValue.FromArray(BeamRadius)).Set("beamWaist", BeamWaist == null ? null : JsonValue.FromArray(BeamWaist));
             o.Set("inputBeam", new JsonObject().Set("waist", InputWaist).Set("waistToSurface1", InputWaistToSurface1).Set("m2", InputM2));
             if (Zernike != null) o.Set("zernike", ZernikeToJson(Zernike));
+            if (Paraxial != null) o.Set("paraxial", Paraxial.ToJson());
             o.Set("warnings", JsonValue.FromArray(Warnings));
             return o;
         }
@@ -134,6 +138,7 @@ namespace UltrafastEngine.Zemax
             var ib = o.GetObject("inputBeam");
             if (ib != null) { s.InputWaist = ib.GetDouble("waist", 0); s.InputWaistToSurface1 = ib.GetDouble("waistToSurface1", 0); s.InputM2 = ib.GetDouble("m2", 1); }
             if (o.Has("zernike") && !o["zernike"].IsNull) s.Zernike = ZernikeFromJson(o.GetObject("zernike"));
+            if (o.Has("paraxial") && !o["paraxial"].IsNull) s.Paraxial = ParaxialData.FromJson(o.GetObject("paraxial"));
             foreach (var w in o.GetArray("warnings") ?? new JsonArray()) s.Warnings.Add(w.AsString());
             return s;
         }

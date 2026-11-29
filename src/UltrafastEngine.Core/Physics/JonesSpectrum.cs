@@ -7,23 +7,30 @@ namespace UltrafastEngine.Physics
     /// <summary>
     /// A uniform, ascending angular-frequency axis on which linear terms are evaluated: the envelope grid
     /// (FrequencyGrid.OmegaAbsolute) or the positive half of the carrier-resolved field grid. The carrier
-    /// <see cref="Omega0"/> sits exactly on sample <see cref="CarrierIndex"/>.
+    /// <see cref="Omega0"/> sits exactly on sample <see cref="CarrierIndex"/>: it is where a term's carrier phase is taken.
+    /// <see cref="FrameOmega"/> is the frequency whose group delay a term removes (the co-moving frame): the pulse carrier
+    /// (<see cref="FrequencyGrid.FrameOmega"/>), which differs from <see cref="Omega0"/> by up to half a step on a snapped lattice
+    /// (WP P9). The removed part is phi(Omega0) + tau(FrameOmega) (omega - Omega0): linear in omega, so the path ledger
+    /// (Engine/PathLedger.cs) restores it with omega0 = Omega0.
     /// </summary>
     public sealed class OmegaAxis
     {
         public double[] Omega { get; }
         public double Omega0 { get; }
+        /// <summary>Frequency whose group delay is taken out of the field (rad/s); equal to <see cref="Omega0"/> unless given.</summary>
+        public double FrameOmega { get; }
         public int CarrierIndex { get; }
         public double DOmega { get; }
         public int N => Omega.Length;
 
-        public OmegaAxis(double[] omega, int carrierIndex)
+        public OmegaAxis(double[] omega, int carrierIndex, double frameOmega = double.NaN)
         {
             Omega = omega; CarrierIndex = carrierIndex; Omega0 = omega[carrierIndex];
+            FrameOmega = double.IsNaN(frameOmega) ? Omega0 : frameOmega;
             DOmega = omega.Length > 1 ? omega[1] - omega[0] : 1.0;
         }
 
-        public static OmegaAxis FromGrid(FrequencyGrid g) => new OmegaAxis(g.OmegaAbsolute, g.CarrierIndex);
+        public static OmegaAxis FromGrid(FrequencyGrid g) => new OmegaAxis(g.OmegaAbsolute, g.CarrierIndex, g.FrameOmega);
     }
 
     /// <summary>

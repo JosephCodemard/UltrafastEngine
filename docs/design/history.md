@@ -601,3 +601,292 @@ Docs only; no engine code changed. Method: a script (scratch, not kept) checked 
   Reference now says what it asserts (the later passes are only visible through the budget); no migration was needed for `w0XM`.
 * Open: the 10-array count of the nonlinear spatial state is a count, not a measured peak; a `transverse` run override cannot be exercised in a test
   without a model kind for it; ring-down energies of passes n >= 1 are not asserted individually.
+
+## Stage 45 -- WP fix-1: a fed beam on another carrier, Sequential against Branched  (2026-11-28, `dev/wp-fix-1`, macOS arm64)
+
+* Found by WP P1 (Stage 22): a 1035 nm beam fed on port b of a `beamSplitter` in a 1030 nm run gave a different spectrum in a
+  Sequential and the equivalent Branched system, even without glass. Minimal case: the P1 comparison without glass, which differed
+  by exactly 3 relative at the peak. Cause: not the engine. `Packets.Spanning` moves a merge of two carriers to a grid with half the
+  time step (the two full bands do not fit one grid), and the stored spectrum A~ (unnormalised transform) scales with 1 / dt, so
+  |A~|^2 reads 4 times higher per bin for the same light. Compared as |A~ dt|^2 the spectra agree to 7e-16 without glass and 3e-12
+  with it; energies to 1e-16. No engine change.
+* Test: `SplitterGlassTests.FedBeamOnAnotherCarrier_InASequentialSystem_EqualsTheBranchedSystem` (with and without glass, with a
+  delay and a phase; energy of c = t a - r b against the Gaussian overlap exp(-dw^2 tau^2 / (16 ln 2)) with cos 30 deg for the
+  polarisations, to 1e-12, measured 7e-15; with phaseRad = pi the cross term changes sign; port d and Ec + Ed = Ea + Eb). The P1
+  test now uses the same dt-normalised comparison (`SpectrumDiff`). `branches.md` says which outputs are in grid units.
+* Decision (owner away): `Spanning` and the raw spectral arrays are left as they are; changing either is a behaviour change.
+* Physics review: verdict confirmed. Open, not fix-1: (1) a `leakMirror`'s `gddFs2` / `leakGddFs2` is referenced to each packet
+  grid's own centre (`Compiler` phaseR / phaseT with `p.Grid.OmegaCenter`), so a beam fed on `back` on another carrier gets a
+  spurious relative group delay GDD (w_v - w0) (0.9 fs for 100 fs^2 at 5 nm; ~180 fs at 515 / 1030 nm), and after a merge the
+  result depends on the merge's grid; Sequential and Branched share it. (2) `Spanning` compares full bands, not where the light is,
+  so a 5 nm detuning doubles N for everything after the merge. (3) `output_ax_*` are labelled sqrt(W) and `output_spectrum`
+  "per unit omega" but are in grid units.
+
+## Stage 46 -- WP X1: XPW (cubic Kerr anisotropy) in the spatial model  (2026-11-28, `dev/wp-x1`, macOS arm64)
+
+* `SpatialEnvelopeProblem.Nonlinear` now evaluates the cubic (m3m) χ(3) term at every grid point with the 1-D arithmetic: the
+  isotropic electronic share is scaled by 1 − σ and the δ_ijkl term goes through `EnvelopeProblem.AddCubicTerm` (shared with the
+  1-D `AddCubic`, which keeps its expression), with k = k0 n2 s (1 − fR) σ (s the local `n2Scale`; no A_eff, |E|² is the intensity).
+  The term is inside the B-integral, self-steepening and the UPPE factor, as in 1-D. A scalar spatial problem with σ ≠ 0 throws.
+* Decisions (owner away): (1) `polarization: "auto"` becomes vector for a cubic medium even for an x-polarised input (the record
+  notes it), because the XPW starts from zero y; `"scalar"` is a compile error rather than a silent loss. (2) The GPU spatial path
+  falls back to the CPU with the reason "cubic Kerr anisotropy" (device kernels are WP X3). (3) The memory estimate counts both
+  polarisations for such an element. (4) Jullien et al. (2006) was not read, so it is not cited; the 1/3 factor is derived in the test.
+* Tests: `SpatialTests.SpatialXpw_PlaneWave_EqualsTheOneDimensionalResult` (uniform field on a periodic cartesian grid against the 1-D
+  vector problem, Raman, self-steepening, [011] cut at 17°, fixed RK4IP; tolerance 1e-9, observed identical to the last bit),
+  `SpatialXpw_GaussianBeam_LowConversionEfficiencyIsAThirdOfThePlaneWave` ((B0 σ sin 4β / 4)² / (3√3) from ∫ I³ dA / ∫ I dA = I0² / 3,
+  0.5 %, and spatial / 1-D = 1/3, 0.2 %; observed 1e-4 at β = 22.5° and 10°), `MemoryEstimateTests.Estimate_CubicKerrSpatialElement_CountsTwoPolarisations`;
+  `MaterialsCrystalsTests.CubicKerr_WithATransverseModel_IsRejected` became `..._WithAScalarTransverseModel_IsRejected`.
+* Isotropic media: a throwaway fingerprint (bit hashes of a radial and a cartesian vector problem with fused-silica Raman,
+  self-steepening and `n2Scale`, and of a vector radial plate through the compiler) was identical before and after the change.
+* Docs: `nonlinear.md` (cubic anisotropy, validation, limits), `transverse.md` (physics, vector fields, validation, limits), `memory.md`,
+  `plugins/gpu.md`, `limitations.md`, `testing.md`, `architecture/code-map.md`.
+* Physics review (`physics-reviewer`): no physics errors. Fixed: the Gaussian test now checks the run-time "vector" note, not the
+  compile note. Open: P/P_cr uses the bare n2, not the cubic-crystal value (limitations.md); untested combinations (σ with
+  `n2Scale`, UPPE, the [011] cut on the radial grid, circular input) share the 1-D-tested `CubicAxesInLab` / `AddCubicTerm` code.
+
+## Stage 47 -- WP fix-3: carrier-resolved SPM on a grid reaching zero frequency (no engine bug)  (2026-11-28, `dev/wp-fix-3`, macOS arm64)
+
+* Found by WP fix-2: the carrier-resolved SPM phase at the peak came out 33 % high (27 % with Raman) for a 2 ps Gaussian at 8 um
+  on 4096 points over 16 ps, and the envelope grid reaching non-positive frequency was blamed. **Decision: neither fix nor refuse;
+  the diagnosis was wrong.** A scan (20 um and 8 um; 512 ... 4096 points) shows the excess only when the half bandwidth exceeds
+  2 omega0 (8 um on 2048 points drops 425 non-positive bins and is exact). The cause is the third harmonic: in a dispersionless
+  medium (n = 1.4) it is phase-matched, it lies in the envelope band, `FieldGridMapping.ToEnvelope` keeps it, and at t = 0 it adds in
+  phase to a(t). Filtered to the fundamental band (offsets within omega0 / 2) the phase is k0 n2 I0 L within 1.5e-4, as in the
+  envelope solver. Nothing for P11 to fix here; the dropped bins hold no light unless the spectrum reaches zero frequency.
+* Second finding: with `selfSteepening: false` the field solver drives every frequency with omega0 / c (`ws` in
+  `FieldProblem.Nonlinear`), so the third harmonic is a third of its physical value (|A3/A1| = (1 - fR) phi / 3 instead of phi).
+  The meaning of the switch is unchanged (other tests use it); recorded in `limitations.md` and noted on the element.
+* Engine: `Executor.PropagateField` adds a note when 3 omega0 lies in the envelope band (and the self-steepening caveat when it is
+  off). Test `FiberTests.CarrierResolved_GridHoldingTheThirdHarmonic_FundamentalSpmEqualsTheEnvelopeAndTheHarmonicIsPhaseMatched`:
+  fundamental SPM = k0 n2 I0 L = envelope (0.1 %); undepleted phase-matched THG |A3/A1| = phi (1 %, observed 3e-4, self-steepening
+  on, phi = 0.01); (1 - fR) phi / 3 and the unfiltered (1 + (1 - fR)/3) phi with it off (1 %, observed 0.2 %). The docstring of
+  `RamanOn_LongPulse_*` is corrected. Recorded for P11: energy leaving the band below its lower edge is booked as
+  `harmonics (out of band)`, and input light at omega <= 0 is dropped by `ToField` without a loss entry.
+* Physics review: no bugs; the THG derivation re-derived. Closed: the note is checked present at 4096 points and absent at 2048,
+  an out-of-band control (2048 points: unfiltered phase = phi, 0.1 %), the phase of A3 (pi/2 ahead of the fundamental, 0.05 rad);
+  the (1 - fR) factor and "dispersionless" added to the `nonlinear.md` text. Kept: "um" in the note (engine messages are ASCII,
+  `docs/style.md`). Open: the note tests the carrier only, so a broad pulse whose 3 omega0 wing enters the band gets no note.
+
+## Stage 48 -- WP P3: non-collinear OPA crossed-beam overlap test  (2026-11-28, `dev/wp-p3`, macOS arm64)
+
+* Test only, no engine change: `NoncollinearOpaTests.Nopa_CrossedBeams_GainLossFollowsTheGaussianOverlapAverage`. A dispersion-free
+  crystal with a type-0 averaged grating (the grating cancels the crossed mismatch, so the gain depends on the overlap alone), w = 100 um,
+  L = 5 mm, a = 3 deg (the beams are 1.8 w apart at the faces). Analytic: G(z) = G0 exp(-(z - L/2)^2 tan^2 a / (w_s^2 + w_p^2)), signal gain
+  cosh^2(g0 sqrt(w_s w_i P) mean(f) L), mean(f) = sqrt(pi) W / (s L) erf(s L / 2W) (0.775), averaged over the Gaussian pulse.
+  Result: the crossing lowers the gain from 5.8 to 3.1 (analytic) and the engine gives 3.03, 3 % below the analytic value (4 % in gain - 1).
+  Cause left open: the engine's overlap follows the two inputs; the idler leaves at 9 deg and is not in it. Tolerance 5 %.
+* Checks on the way: with a = 0.05 deg the same setup agrees to 0.3 %. With a waist of 40 um the 1-D gaussian model gave a gain
+  15 % too low against the constant-radius formula (Rayleigh range 3 mm < L; beam diffraction is not in the constant-radius analytic),
+  so the test uses w = 100 um.
+* Decision (owner away): grating phase matching rather than an auto-cut BBO, because time walk of 1 ps pulses in BBO would enter the
+  comparison; the ideal crystal cannot be phase matched at a > 0 without a grating.
+
+## Stage 49 -- WP P4: built-in metal mirrors Ag, Au, Al  (2026-11-28, `dev/wp-p4`, macOS arm64)
+
+* Catalogue entries `solids/Ag.json`, `Au.json`, `Al.json`: n + ik tables of 200 wavelengths from Rakic et al., Appl. Opt. 37, 5271 (1998),
+  Brendel-Bormann fit, taken by script from the refractiveindex.info database (`main/<El>/nk/Rakic-BB.yml`, sha256 prefix in the source
+  text) and re-read to check (0.0 difference); status `verified`. The BB fit was chosen over Lorentz-Drude and Johnson & Christy because
+  it covers all three metals over one wide range (J&C has no Al).
+* New catalogue index model `tabulatedNk` (`TabulatedNkIndex`: real index and `IAttenuation`, alpha = 4 pi k / lambda); `MaterialLibrary.Solid`
+  hands it to `Material.Attenuation`, so `ThinFilm.ComplexIndex` already gave the complex index to the mirror: no change to the Fresnel code.
+* Test `MetalMirrorTests`: through the whole chain (catalogue, mirror element, output Stokes vector of right circular light at 45 deg, 800 nm)
+  against Fresnel equations written out in the test. The default plane of incidence is not along x or y, so S1 and S2 are compared as the
+  rotation invariant sqrt(S1^2 + S2^2) together with |S3|. Residual below 3e-3 (the pulse bandwidth). Snapshot re-pinned (87 new lines).
+* Decision (owner away): metals are opaque; n2 is 0 / unverified; end values are held outside the table (documented).
+* Review (physics-reviewer) open points: the test compares sign-blind invariants (|S3|, sqrt(S1^2 + S2^2)), so the sign of k (exp(-i omega t))
+  is not pinned by it (the sign follows from ThinFilm.ComplexIndex, whose k = alpha lambda / 4 pi inverts alpha = 4 pi k / lambda); no warning
+  outside the table (Au ends at 6.2 um); no pinned n, k values or interpolation tests. Left for a later pass.
+
+## Stage 50 -- WP P6: retrieval from the CLI, multi-trace and XFROG with a measured reference  (2026-11-28, `dev/wp-P6`, macOS arm64)
+
+* `ultrafast retrieve multiFrog <spec.json>` (alias `doubleFrog`) exposes the existing multi-trace retrieval; paths in the spec are relative to it.
+  `--reference gate.csv` gives an XFROG trace its gate from a measured spectrum (`TraceData.SetReferenceFromSpectrum`: sqrt of the intensity per
+  angular frequency, spectral phase unwrapped and interpolated, summed to a 4096-point envelope about the centroid); also `"reference"` per trace in a
+  spec and `reference=` in `uf.retrieve`. The argument handling moved from `Cli/Program.cs` to `Core/Api/RetrieveCli.cs`, so `CliRetrieveTests` run the code the CLI runs (the CLI is net10 only, the tests also net48).
+* Decision (owner away): the reference file is a spectrum (wavelength, intensity, phase), the form a lab measures, not a time-domain field; arrays in an NPZ / JSON trace keep working.
+* Finding: a first test with the reference spectrum cut at 1000 to 1300 nm (less than one bandwidth below the centre) gave 19 % too short a pulse: a gate truncated at the wings is a shorter gate. Documented.
+* Not covered: `gerchbergSaxton` from the CLI keeps its `Commands` test (`FieldToolsTests`); the GPU / net48 build of the new test was not run here.
+
+## Stage 51 -- WP P5: study schema and typed Python study / scan  (2026-11-28, `dev/wp-P5`, macOS arm64)
+
+* The keys of a study were only in `docs/reference/studies.md`. They are now `ComponentSpec`s (`study`, `studyParameter`, `studyObjective`,
+  `studySensitivity`, `studyCoherence` in `BuiltInOptions.cs`), so the registry produces `schemas/study.schema.json` (`SchemaGenerator.StudySchema`,
+  `ultrafast schema study`), the options reference and the Python types. `build/wp/regen.sh`, `/regen`, AGENTS.md and docs/agents.md list the new file.
+* New: `ParamSpec.ItemType` / `ComponentSpec.Items` (lists of strings or numbers with typed items); `Validator.CheckStudy`, called by `Commands.Study`:
+  the warnings go to the first notes of the result, and are an error under `ULTRAFAST_STRICT_OPTIONS=1`.
+* Python: `gen_types.py` also writes `Study`, `StudyOptions` (the study keys that are not arguments of `study()`) and `ScanOptions`; `study()` and `scan()`
+  take `**options: Unpack[...]` (type checking only; `typing_extensions` is imported under `TYPE_CHECKING`).
+* Decision (owner away): `trials` and `at` at the top level of a coherence study (read by the engine as a fallback) are not declared, so they are now
+  reported as unknown; the documented form is `"coherence": {"trials", "at"}`. The study schema root rejects unknown keys (the run schema root does not).
+
+
+## Stage 52 -- WP G1: single precision on the GPU  (2026-11-29, `dev/wp-g1`, macOS arm64, Apple M3)
+
+`compute.precision: "single"`: on the GPU back-ends the state, the linear step and the nonlinear operator of 1-D envelope and
+χ(2) elements run in FP32, so the Apple GPU (OpenCL, no FP64) runs them.
+
+* **One kernel source, two programs.** `Kernels.cs` is written in `real` / `cplx` with `RL()` literals and `UF()` kernel names
+  and compiled as double (unchanged arithmetic: parity with the CPU stays 1e-14 on PoCL) and as float (`-D UF_SINGLE`, names
+  `_f32`, no `double` anywhere; built on demand, and as the only program on an FP32-only device). Double-only kernels (plasma,
+  rotational, fluence, ensembles, spatial, the mixed conversions) sit under `#ifndef UF_SINGLE`. The old hand-written `_f`
+  kernels and `GpuFftF` are gone: `mixed` runs the `_f32` operator kernels (PoCL results unchanged within their ranges; the RTX
+  3060 Ti table is for G10). `KArg` gained a float kind (OpenCL and CUDA packing), `GpuFft` a single mode (no cuFFT in single).
+* **Why plain FP32 failed and what fixed it.** The first single runs missed the energy criterion (6e-6 on the 20-pass argon
+  cell, 2e-7 on an 11-step plate). Diagnosis on a pure Kerr plate (exact energy constant): the error grew like a random walk of
+  the state rounding, ~3e-8 / sqrt(spectral samples) per step (8e-7 after 1200 steps), plus a coherent part from the rounded
+  propagator norm (|m cos|² + |m sin|² ≠ e^{2 Re L h}, the same per sample at every step). Fixes: (1) the state is a compensated
+  pair of float buffers, the three state updates of a step done with two-sum / fma two-product (Kahan's compensated summation
+  of the increments; the stages and the operator stay plain float); (2) `uf_exp` stores the norm correction (expm1(2 Re L h) - q),
+  q = |e|² - 1 computed error-free, applied inside fmas; (3) the step error is (h/10)(k4 - k5), the exact form of a4 - a3, since
+  the difference of two float states has a 1e-7 floor; Kahan sums in the error and pulse-averaged-B reductions. Result: energy
+  below 1e-7 and spectrum L1 about 1e-6 on all four `speed.md` cases, on the Apple GPU and PoCL alike (step counts equal double).
+* **Devices.** An FP32-only OpenCL device is selectable only with `precision: "single"` (`GpuBackend.SingleCapable` /
+  `SingleOnly`); a double run never lands on it; spatial elements and elements with gas, user-defined or plasma responses go to
+  the CPU on it (in double on an FP64 device) with a note; the device note says it was used because of `single`. `auto` already
+  takes it for single runs (it is not a CPU device); the fake-device test, `auto` wording and the install docs remain G2's.
+* **Core.** `single` parsed and declared (regenerated), refused above 70 dB as `mixed` (the message names the precision), and every
+  `mixed` / `single` run on a GPU back-end warns with the expected error (`RunSpec.ReducedPrecisionWarning`, one constant per mode).
+* Tests: `GpuTests.SinglePrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria` (every single-capable device: here the Apple GPU
+  and PoCL), `SinglePrecision_IsRefusedForHighDynamicRange_AndEveryReducedRunWarnsWithTheExpectedError` (no device needed),
+  `SinglePrecisionOnlyDevice_TakesSingleRunsOnly_...`. `tools/bench` case `single` (accuracy and timings; table in `speed.md`).
+* For the owner (RTX 3060 Ti): NVRTC compile of the `_f32` module, the float `KArg` packing on CUDA, `GpuTests` (single and
+  mixed) on CUDA and OpenCL, re-measure the mixed table and run `tools/bench -- single` for a single-precision CUDA row.
+* Physics review (`physics-reviewer`): one bug fixed -- the norm correction gave 0/0 where |e|² rounds below 1e-7 (strong
+  absorption, or bins the linear rate switches off); it now applies only where |e|² >= 1/2 (Sterbenz), tested by a Beer-Lambert
+  plate at αL = 40 in one step. Added on its advice: Beer-Lambert at αL = 0.5 (energy to 1e-6; measured 3e-9), the vector
+  Kerr + Raman plate with both steppers, regression guards ten times above the measured errors and the pulse-averaged B. Left open:
+  the 70 dB limit for single comes from the mixed / emulation study, not from a single-precision floor measurement; the phase of
+  the propagator keeps a coherent 1e-7 relative error (comment in `Kernels.cs`). Final run: C# 717 passed, 0 failed, 9 skipped;
+  `GpuTests` 24 passed; mkdocs strict and style lint green; Python type tests green.
+
+
+## Stage 53 -- WP G2: FP32-only devices under `auto`  (2026-11-29, `dev/wp-g2`, macOS arm64, Apple M3)
+
+G1 had already made FP32-only OpenCL devices selectable with `precision: "single"` (`SingleOnly`, `UsableNow`) and `auto` already
+takes them for single runs, so G2 is the proof and the words.
+
+* Test `FakeFp32OnlyDevice_IsTakenOnlyForSingleRuns_AlsoUnderAuto`: a `GpuBackend` subclass with a fake FP32-only device (and a variant
+  with an FP64 device beside it) and a probe back-end that asks `WhyNot` from inside a real run, under the explicit back-end and under
+  `AutoBackend`. Double refuses the device and names `compute.precision "single"`; single accepts it; with an FP64 device beside it a
+  double run picks the FP64 one. No hardware is needed. The Apple GPU single case is `SinglePrecision_*` (G1).
+* Docs: `install.md` (new "Graphics cards" section naming integrated GPUs and Apple silicon), `plugins/gpu.md` (the no-silent-downgrade rule).
+* Decision (owner away): with an FP64 and an FP32-only device in one machine a single run takes the first device that can run it, not
+  the fastest; `compute.device` chooses. Ranking by compute units would guess wrong between an iGPU and a throttled-FP64 consumer card.
+* For the owner (RTX 3060 Ti): nothing new for G2 (it has FP64, so it never takes the FP32-only path); the G1 list stands.
+
+
+## Stage 54 -- WP P12: multiFrog two-trace case documented, wide-start option  (2026-11-29, `dev/wp-P12`, macOS arm64)
+
+`repro_2.py` (reference SHG + XFROG, no test SHG) ends in a wrong-direction local minimum for every default seed. Experiments: more iterations change nothing (stagnation); widening the random start phase helps (0.1 rad: 0 of 12; 3 rad: 2 of 12; 30 rad: 11 of 24 right). The wrong direction is not an exact twin (reversing both pulses does not reverse the XFROG delay), so it is a trap of the projection steps. Decision: keep the default start (the three-trace results and tests depend on it), add `initialPhaseSpreadRad` to `MultiTraceRetrieval`, document the limitation and the multistart remedy in `docs/reference/retrieval.md` and the Kida README, pin it in `DoubleFrog_TwoTraces_NeedsWideStartsAndSeveralSeeds`. Step order was not changed.
+
+## Stage 55 -- WP P7: field snapshots along z  (2026-11-29, `dev/wp-P7`, macOS arm64)
+
+* `outputs.zSnapshots: N` (and `zSnapshotElements`): the CPU steppers (`Steppers.AdaptiveErk43Ip`, `FixedRk4Ip`) end a step exactly on z_k = k L / N and call `StepStatistics.OnSnapshot`;
+  `Engine/ZSnapshots.cs` (`ZSnapshotSink`) converts the state (envelope: x and, if present, y; carrier-resolved: `FieldGridMapping.ToEnvelope`) and writes the `el_<id>_zsnap_*` arrays on the element record.
+* Decisions (owner away): the snapshot at z = L is replaced by the element output after its Post terms, so it equals the output exactly (a narrow-line background or an exit interface after the medium
+  appears only there); fixed `rk4ip` rounds the step count up to a multiple of N; with a GPU back-end the element runs on the CPU with a note; study points set `zSnapshots` to 0; spatial and active elements are not covered
+  (a named one is a warning). Memory estimate: 40 B per sample per snapshot (x polarisation).
+* Tests (`ZSnapshotTests`, 6): last snapshot equals the output to 1e-12 (adaptive, rk4ip, carrier-resolved), snapshots leave the output unchanged (1e-5 adaptive, 1e-12 fixed), SPM rms broadening at each z against Agrawal 4.1.15 (1 %).
+
+## Stage 56 -- WP Z3: paraxial ABCD matrices from OpticStudio operands  (2026-11-29, `dev/wp-Z3`, macOS arm64)
+
+* New `Paraxial.cs` in the sampling library (no ZOS-API code, so nothing new that only a real OpticStudio can run beyond the operand names): `ParaxialReader.Read` reads a marginal ray (field 0, pupil edge) and a chief ray (field edge, pupil 0) of both axes at every surface through `Operand` (`PARX` / `PARY`, `PARA` / `PARB` / `PARC`) and `GetIndex`; `ParaxialData.Matrix(axis, first, last)` returns the reduced SI matrix `R_last R_first^-1` from just before surface `first` to just after surface `last`; `Abcd` has the focal length, the back focal distance and composition. Export block `paraxial` (`true` or `{ "field" }`), sample file key `paraxial`, a note with the matrices per axis.
+* Decisions (owner away): (1) the two independent rays are marginal and chief, which needs a nonzero field point (the error says so); a launch of arbitrary (y, u) is not possible through the paraxial operands. (2) Operands only, no new `IOpticStudio` member, so record / replay and the real binding needed no change. (3) No engine element: the engine has none that takes an ABCD matrix. (4) `first >= 2`, because the slope before surface 1 is not read.
+* The fake gains a `lens` kind (thick biconvex lens, R 50 / -60 mm, 8 mm fused silica) that traces the paraxial operands surface by surface, independent of the matrix code.
+* Tests: `Paraxial_ThickLensMatrixFromOperandsEqualsTheClosedForm` (A, B, C, D and determinant against the closed-form thick-lens matrix, lensmaker focal length, back focal distance, composition through the gap, 1e-12), `Paraxial_ExportNoteSampleFileRecordReplayAndErrors`.
+* Untested without OpticStudio: the operand names and argument order, direction cosines versus slopes, the sign convention after mirrors: `HARDWARE-CHECKLIST.md` step 4c.
+
+## Stage 57 -- WP Q2: coverage in CI  (2026-11-29, `dev/wp-Q2`, macOS arm64)
+
+New job `coverage` in `.github/workflows/ci.yml`: `dotnet-coverage` (installed as a dotnet tool, version 18.*, no package reference) around the net10.0 C# suite, `pytest-cov` around the Python tests (pyNLO and LightPipes cross-checks deselected), Cobertura XML uploaded as the artefact `coverage-report`, summary line and table from the new `build/coverage_summary.py` (no threshold; an empty report fails the step). Measured locally: Python 90.2 % lines (506 passed). `dotnet-coverage` 18.12.0 ran the C# suite (730 passed) but wrote an empty report on macOS arm64 ("Profiler was not started"), so the C# number is open until the first Linux CI run; Docker was not running to check on Linux. Choices: non-slow C# suite (instrumentation slows it about 3 times; the job has 120 minutes); line coverage only for Python. Status `done locally; CI run pending`: confirm the job is green and put the C# number into the Coverage table of `docs/testing.md`.
+
+
+## Stage 58 -- WP G4: photo-ionisation in 1-D χ(2) crystals on the device  (2026-11-29, `dev/wp-G4`, macOS arm64, Apple M3, PoCL)
+
+A crystal with `ionization` used to fall back to the CPU (`Chi2Problem.DeviceUnsupportedReason`). Now `Chi2DeviceSpec.Plasma`
+(`Chi2PlasmaDeviceSpec`: 24 doubles per field) carries each field's rate parameters, its density-history constants (avalanche cross
+section from the new `PlasmaResponse.AvalancheCrossSection`, `MeanEnergyJ`, which `History` now uses too) and its Drude coefficient;
+`Chi2Stepper` runs three double-only kernels after `uf_chi2`: `uf_chi2_plasma_rate` (per-sample I_j and W_j, total intensity),
+`uf_chi2_plasma_scan` (one work-item: each field's history, densities and losses summed in the CPU's order, peak of the
+before-sample density) and `uf_chi2_plasma_add` (Drude index and loss on every field at its own carrier, step-size peak).
+
+* **Decision (owner away): no rate table.** The row asked for a per-field rate table, as the envelope path has. The envelope table is
+  off by up to 1e-2 at the Keldysh channel kinks (its test allows 1e-4 in the field), which cannot meet 1e-9. Crystals have only two
+  rate models (`ForSolid`: MPI and Keldysh), so the kernel evaluates both in closed form, porting `KeldyshRate.Rate`, `Elliptic` and
+  `Dawson`. Measured: field 1e-15 (7e-13 for a gain-amplified OPA), same steps, for every case. Other rate models or several channels
+  per field keep the crystal on the CPU with the reason.
+* Precision: plasma kernels exist in double only, so `Chi2Stepper.SupportsReduced` is false with a plasma; `mixed` / `single` run it
+  in double with a note, and `WhyNot` refuses an FP32-only device.
+* Tests: `GpuTests.Chi2Plasma_IonisationDrudeAndLossInCrystals_MatchTheCpu` (the six 1-D runs of `Chi2IonizationTests`, now built by
+  `Chi2IonizationTests.OneDimensionalCases` with the same values, plus a BBO OPA with Keldysh, finite recombination, β and a prepared
+  absorbing plasma), `Chi2Plasma_RunsInDoubleUnderReducedPrecision`, and a chi(2) plasma probe added to the fake FP32-only device test.
+* **Spatial: open, moved to G7.** Spatial χ(2) does not run on the device at all, so its plasma waits for G7 (the kernels take one
+  row; spatial needs area 1 per point and a loop over rows).
+* Physics review (`physics-reviewer`): no bugs. On its advice: the OPA case (third field's block, recombination, absorption), the
+  memory estimate of the per-group peaks, and the peak-report catch narrowed to `GpuException`. Final run: C# 741 passed, 0 failed, 9 skipped; `GpuTests` 27 passed on PoCL; mkdocs strict and style lint green. Left as is: the density scan is one
+  work-item per evaluation (it costs n K serial updates per evaluation, as the envelope plasma path).
+* For the owner (RTX 3060 Ti): NVRTC compile of the new kernels (`uf_elliptic`, `uf_dawson`, `uf_ion_rate`, `uf_chi2_plasma_*`) and
+  `GpuTests Chi2Plasma` on CUDA and OpenCL (`dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll Chi2Plasma FakeFp32`).
+
+## Stage 59 -- WP P8: the Kerr-lensed beam carried to later elements  (2026-11-29, `dev/wp-P8`, macOS arm64)
+
+* **Physics.** A `kerrLens` element integrates the Ermakov equation for its beam with the entry power; thin parabolic lenses keep a Gaussian
+  beam Gaussian and keep M², so the exit radius w, slope w' and Lambda = M² lambda0 / (pi n) define the exit beam, 1/q^ = n w'/w - i n Lambda / w²
+  (reduced q^ = q / n, as `BeamState`). The new `Engine/CarriedBeam.cs` builds it and advances it through every later element with the ray matrix
+  the compile-time tracker used there (`BeamState.Segment(BeamIn.Matrix, BeamOut.Matrix)`); the Gouy phase is the tracker's plus the change of
+  1/2 arg(A + B/q) from the tracked to the carried beam, and inside a lensed element -1/2 sum of the integral of Lambda / w² dz.
+* **Engine.** `PathLedger.CarriedBeam` (null while the beam is the compile-time one, never changed in place), `NonlinearSegment.BeamFromTracking`
+  (set when the element used the tracked beam), `KerrLens.Integrate(..., out KerrLensExit)`, `BeamState.WithMode`, `RunResult.CarriedBeams`
+  (cameras and `spaceTime` read it). Later 1-D nonlinear elements without a `beam` propagate with the carried beam; `trackedBeamRadius*` and
+  `trackedCurvature*` report it.
+* **Decisions (owner away).** (1) No new key: carrying is always on with beam tracking and `kerrLens`; an element with its own `beam` keeps the
+  lens inside itself. (2) Nothing is carried at zero power, so the run is bit-identical to `kerrLens` off. (3) The carried beam ends, with a
+  note, where the element's matrix does not map the tracked entrance beam to its exit beam (fibre mode, resonator eigenmode; checked to 1e-6)
+  and after a collapse. (4) Active elements (crystals, gain, spatial elements) keep their compile-time beam; the carried beam passes them by
+  their matrix, with a note (`limitations.md`). (5) Couplings stay the compile-time ones. (6) Study runs with a `kerrLens` element in the prefix
+  skip the prefix cache (the records do not hold the carried beam).
+* **Tests.** `KerrLensTests.CarriedBeam_HerriottCellWithAKerrPlatePerPass_StaysOnTheKerrMatchedMode` (R = 0.35 m, d = 0.68 m, 3 mm fused
+  silica at the centre, 1 ps at 16 uJ, P = 15 MW = 3.5 P_c of the model; launched on the `cellMode` matched mode at the engine's own
+  `kerrLensPowerW` with 400 slices: every mirror radius within 1 %, observed 2e-4, for five round trips; the compile-time beam misses it by
+  16 %, the matched waist moves 7.4 %), `CarriedBeam_AtLowPower_IsTheTrackedBeam` (1e-7), `CarriedBeam_KerrLensOff_OrNoPower_IsBitIdentical`
+  (field, radii and B, bit for bit), `CarriedBeam_GouyPhaseOfTheLensedElement_IsTheAnalyticOne` (-atan(sqrt(1 - p) L / zR) / sqrt(1 - p), 1e-6),
+  `CarriedBeam_AtLowPower_HasTheTrackersGouyPhase` (1e-6 rad).
+* Checks: solution build (net10.0 + net48) 0 errors; default C# suite 744 passed, 0 failed, 9 skipped (after regenerating the validation matrix); mkdocs strict 0 warnings; style lint green. Python not touched.
+* **Physics review** (`physics-reviewer` subagent on the diff): no sign, unit or factor errors (q construction, curvature sign, Lambda, the
+  reduced-coordinate lens against `cellMode`, Gouy sign checked). Fixed: the Gouy phase was untested (two tests added); the Herriott tolerance
+  tightened from 1 % to 2e-3 (a 10 % lens error moves the mode by ~1 %). Recorded, not fixed: the Gouy correction through an element takes the
+  branch of 1/2 arg(A + B/q) nearest the tracker's, so an element with several foci (a duct longer than its period) whose carried and tracked
+  Gouy phases differ by more than pi/2 per axis is off by pi; Lambda uses n at the requested carrier and the lens n at the grid centre (equal
+  unless the grid is offset). The Herriott test compares two implementations of the same thin lens c n2 I0; its absolute value rests on the
+  exact Ermakov tests.
+
+## Stage 60 -- WP Z4: prism pairs and Martinez stretchers as dispersive stages  (2026-11-29, `dev/wp-Z4`, macOS arm64)
+
+* The export already traced the group delay of any sequential system (Treacy test), so Z4 adds what was missing: **`stages`** in `export.json` (`StageExport`, `DispersionStages.Analyse` / `Apply` in the new `DispersionStage.cs`). A stage fits the group delay of gaps `fromSurface + 1` to `toSurface` with a polynomial (degree 3 to 7, default 5) in the scaled frequency about the carrier and writes GD, GDD, TOD, FOD as one `dispersion` Taylor element at the place of the first gap element; interfaces and vignetting stay, `SystemBuilder` no longer merges gap elements across a stage border, a nonlinear `bulk` element inside a stage is an error, `replace: false` only reports (`source.stages`, notes).
+* Fakes: `FakeOpticStudio("prisms", L)` (fused-silica Brewster prisms, minimum deviation at 0.8 um, exact Snell tracing, the beam through the apexes at 0.8 um) and `("martinez", a)` (two 1200 l/mm gratings at 40 deg, two facing concave mirrors R = 2000 mm, exact reflection on the spheres; a = b the distance of each grating from its mirror). The fake prism pair has a negative glass path in the second prism for wavelengths away from the carrier (infinite planes, as OpticStudio's sequential trace); the phase path is const + L cos(beta) exactly (checked against the numbers first).
+* Decisions (owner away): (1) no new ZOS-API call: the stage works on the sampled data, so the record / replay and sample file carry it. (2) An unfolded lens-pair Martinez was tried first and **rejected**: reflecting the geometry about the vertex plane changes the path by y^2 / f (the TOD came out 0.43 of the Treacy value); the folded two-mirror layout is exact (TOD 5e-6). An ideal thin lens would need its phase in the group delay, which the sampler does not read: noted in the docs (use real mirrors or glass). (3) Taylor element, not a table, for the stage; the table stays the default for the other gaps. (4) FOD is reported but is the least accurate (9 % on a 3 % band in the test, tolerance 15 %).
+* Tests (`ZemaxTests.Stage_*`): prism pair GDD to 1e-4 and TOD to 1e-3 against the Fork phase path P = L cos(beta) differentiated numerically from the closed-form Snell deviation, and the closed form -4 L n'^2 lambda^3 / (2 pi c^2) (-541.7 fs^2 at L = 500 mm), proportional to L; Martinez GDD 1e-5, TOD 1e-4 against the Treacy pair of separation (a + b - 2 f) cos(theta_d) (+2.58e6 fs^2), zero at a = b = f; the Taylor element and the table give the same engine GDD (2e-3) and TOD (2e-2); config errors, nonlinear element in a stage, sample file round trip.
+* Untested without OpticStudio: tilted planes, gratings and folded mirrors in sequential mode, negative glass path between infinite planes: `HARDWARE-CHECKLIST.md` step 4d.
+
+## Stage 61 -- WP P9: the co-moving frame follows the pulse carrier  (2026-11-29, `dev/wp-P9`, macOS arm64)
+
+* With `snapCarrier` (the default) the lattice centre sits up to half a step from the requested carrier, where the pulse is built; linear terms
+  removed the group delay at the lattice centre, so a dispersive pulse drifted by GDD x offset (a 10 fs soliton over 5 L_D on the default
+  grid: 1.13 fs, sampled peak 0.27 % low). **Decision:** terms now remove phi(lattice centre) + tau(pulse carrier)(omega - centre): the delay at
+  the pulse carrier, the carrier phase still at the centre. The removed part stays linear in omega, so the path ledger and `MultiPort`
+  formulas (omega0 = centre) are unchanged. `OmegaAxis.FrameOmega`, `FrequencyGrid.FrameOmega` (= `ReportOmega`) and
+  `FrequencyGrid.WithFrameOf` (re-planned grids, the tail grid, the oscillator window and a crystal's main-colour grid keep the frame);
+  `Executor.Reported` books GD, frame delay, GDD and TOD at the pulse carrier; the delayed-response clock (`tauEl`), the field solver's
+  positive axis, the gain elements and the fitting plugin follow.
+* **Schulte finding:** the 1.4 % / 0.4 % `snapCarrier` dependence of the 36-bounce cell is not the frame (moving the requested carrier by the
+  same amount unsnapped changes B by 1e-5; the frame fix leaves it). It is the transverse spectral sampling: 48 stored frequencies on lattice
+  bins interpolate the profile differently (1e-5 per bounce), amplified by the stepper at tolerance 1e-6. With every bin stored the two
+  lattices agree to 1e-7 in B. The cell is also about 1 % from converged B at tolerance 1e-6 and its outer-slope bandwidth moves in one-bin steps.
+  Recorded in `limitations.md`, `capabilities.md` and the paper README; `run.py` keeps `snapCarrier: false`.
+* Tests `CarrierFrameTests` (5): the soliton (centroid 0, sech² to 1e-4, equal to the unsnapped run), an analytic k(omega) plate (arrival L k1
+  to 1e-9, GDD b2 L, centroid 0), three Schulte bounces with every bin stored (1e-5), a gain element's arrival and a plate after a crystal;
+  all but the Schulte one fail on the old code. `PropagationTests.Stretcher_*` now expects arrival = tau0 (the delay at the pulse carrier).
+* Physics review: two bugs fixed (the single-pass gain element booked its delay at the centre; a crystal's output grid lost the frame) and
+  the amplifier's between-pass GDD / TOD taken about the pulse carrier, the fitting backward clock moved. Kept and recorded: the carrier
+  constants still at the centre (`ResponseOmega0`, Kerr-lens n0, crystal internal frame) and merge grids of other colours (`limitations.md`).

@@ -9,5 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\UltrafastEngine.Core\UltrafastEngine.Core.csproj" />
+    <ProjectReference Include="..\..\plugins\gpu\src\UltrafastEngine.Plugins.Gpu.csproj" Private="true" />
   </ItemGroup>
 </Project>

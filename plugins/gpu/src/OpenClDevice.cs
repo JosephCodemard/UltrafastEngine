@@ -188,6 +188,7 @@ namespace UltrafastEngine.Plugins.Gpu
     {
         internal readonly OpenClApi Api;
         internal readonly IntPtr Ctx, Program, Device;
+        private IntPtr _singleProgram;
 
         public OpenClContext(OpenClApi api, OpenClDeviceRef dev)
         {
@@ -198,7 +199,9 @@ namespace UltrafastEngine.Plugins.Gpu
             props[0] = (IntPtr)0x1084; props[1] = dev.Platform; props[2] = IntPtr.Zero;   // CL_CONTEXT_PLATFORM
             Ctx = api.CreateContext(props, 1, &d, IntPtr.Zero, IntPtr.Zero, &err);
             OpenClApi.Check(err, "clCreateContext");
-            Program = Build(Kernels.Source);
+            // the double-precision program needs FP64; a single-precision-only device (Apple GPU) gets only the single program
+            if (dev.Info.DoublePrecision) Program = Build(Kernels.Source, false);
+            else EnsureSingle();
             ulong maxWg = api.DeviceSize(d, OpenClApi.DEVICE_MAX_WORK_GROUP_SIZE);
             int gs = 256; while (gs > 1 && (ulong)gs > maxWg) gs >>= 1;
             GroupSize = gs;
@@ -208,15 +211,21 @@ namespace UltrafastEngine.Plugins.Gpu
         private readonly Dictionary<string, IntPtr> _extra = new Dictionary<string, IntPtr>();
 
         /// <summary>The program that defines kernel <paramref name="name"/>.</summary>
-        internal IntPtr ProgramOf(string name) { lock (_extra) return _extra.TryGetValue(name, out var p) ? p : Program; }
+        internal IntPtr ProgramOf(string name)
+        {
+            if (name.EndsWith(Kernels.SingleSuffix, StringComparison.Ordinal) && _singleProgram != IntPtr.Zero) return _singleProgram;
+            lock (_extra) return _extra.TryGetValue(name, out var p) ? p : Program;
+        }
 
         protected override void BuildProgram(string kernelName, string source)
         {
-            var p = Build(source);
+            var p = Build(source, false);
             lock (_extra) _extra[kernelName] = p;
         }
 
-        private IntPtr Build(string source)
+        protected override void BuildSingle(string source) => _singleProgram = Build(source, true);
+
+        private IntPtr Build(string source, bool single)
         {
             int err;
             IntPtr d = Device, prog;
@@ -227,7 +236,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 prog = Api.CreateProgramWithSource(Ctx, 1, &sp, &len, &err);
                 OpenClApi.Check(err, "clCreateProgramWithSource");
             }
-            var opts = Encoding.ASCII.GetBytes("-D UF_OPENCL=1\0");
+            var opts = Encoding.ASCII.GetBytes("-D UF_OPENCL=1" + (single ? " -D " + Kernels.SingleDefine + "=1" : "") + "\0");
             int berr;
             fixed (byte* o = opts) berr = Api.BuildProgram(prog, 1, &d, o, IntPtr.Zero, IntPtr.Zero);
             if (berr != 0)
@@ -260,6 +269,7 @@ namespace UltrafastEngine.Plugins.Gpu
         {
             lock (_extra) { foreach (var p in _extra.Values) Api.ReleaseProgram(p); _extra.Clear(); }
             if (Program != IntPtr.Zero) Api.ReleaseProgram(Program);
+            if (_singleProgram != IntPtr.Zero) Api.ReleaseProgram(_singleProgram);
             if (Ctx != IntPtr.Zero) Api.ReleaseContext(Ctx);
         }
 
@@ -307,7 +317,8 @@ namespace UltrafastEngine.Plugins.Gpu
                     int err;
                     if (a.Kind == 0) { var m = ((ClBuffer)a.Buffer).Mem; err = api.SetKernelArg(k, (uint)i, (nuint)IntPtr.Size, &m); }
                     else if (a.Kind == 1) { int v = a.I; err = api.SetKernelArg(k, (uint)i, 4, &v); }
-                    else { double v = a.D; err = api.SetKernelArg(k, (uint)i, 8, &v); }
+                    else if (a.Kind == 2) { double v = a.D; err = api.SetKernelArg(k, (uint)i, 8, &v); }
+                    else { float v = (float)a.D; err = api.SetKernelArg(k, (uint)i, 4, &v); }
                     OpenClApi.Check(err, "clSetKernelArg " + kernel + " #" + i);
                 }
                 nuint global = (nuint)((long)groups * _c.GroupSize), local = (nuint)_c.GroupSize;

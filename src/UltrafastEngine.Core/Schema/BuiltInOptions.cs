@@ -70,6 +70,48 @@ namespace UltrafastEngine.Schema
                 .Obj("outputs", "Which files to write", "outputs")
                 .Obj("compute", "Compute back-end and threads", "compute")
                 .Obj("coherence", "Partially coherent beam: a run over coherent modes (docs/reference/transverse.md#partial-coherence)", "coherence"));
+            add(new ComponentSpec("study", "", "A parameter study: what to vary, what to record and how (docs/reference/studies.md).").DocAt("reference/studies.md")
+                .Str("format", "\"ultrafast-study\" (optional, not checked)")
+                .P("system", ParamType.Any, "", "The system file (path) or the system object", required: true)
+                .P("run", ParamType.Any, "", "The run spec (path) or the run object", required: true)
+                .Enum("mode", new[] { "scan", "optimize", "sensitivity", "coherence" }, "What the study does", "scan")
+                .Enum("sampling", new[] { "grid", "random", "lhs", "sobol" }, "Scan sampler", "grid")
+                .Int("samples", "Points for random, lhs, sobol (ignored by grid); sensitivity sobol", "64")
+                .Int("seed", "Seed of the samplers", "1")
+                .Int("parallel", "Points run at the same time", "1")
+                .Bool("freezeGrid", "Use one grid for every point (comparable results)", "true")
+                .Bool("prefixCache", "Restart each point from the cached unchanged part of the system", "true")
+                .P("ensemble", ParamType.Any, "", "Device ensembles (docs/reference/studies.md#speed): true / false, or the largest number of points per launch", "up to 64 with a GPU back-end")
+                .Str("cache", "Folder of the point cache (a repeated or interrupted study computes only the missing points)")
+                .Str("fidelity", "Replaces the run's fidelity (quick, standard or full; docs/reference/fidelity.md)")
+                .Str("output", "Folder for the result files (study.json, study.csv, ...)")
+                .ListOf("parameters", "studyParameter", "What to vary (not needed for mode coherence)")
+                .Items("outputs", "string", "Outputs to record, e.g. \"pulse:end/fwhmS\" (not needed for mode coherence)")
+                .Items("arrayOutputs", "string", "Whole arrays to keep per point, as \"instrument/array\" (written to study.npz)")
+                .Obj("objective", "Optimize mode: what to minimise, maximise or hit", "studyObjective")
+                .Obj("sensitivity", "Sensitivity mode settings", "studySensitivity")
+                .Obj("coherence", "Coherence mode settings", "studyCoherence"));
+            add(new ComponentSpec("studyParameter", "", "One varied parameter of a study (docs/reference/studies.md#parameters).")
+                .Str("path", "What changes: element:ID/key, material:NAME/property, type:NAME/property, pulse/key, run/a/b, system/a/b", required: true)
+                .Num("min", "", "Lower bound (with max; not needed with values)")
+                .Num("max", "", "Upper bound")
+                .Items("values", "number", "Explicit values (instead of min and max)")
+                .Enum("scale", new[] { "linear", "log" }, "Spacing between min and max", "linear")
+                .Int("points", "Points per parameter on a grid", "5")
+                .Num("nominal", "", "Value of the reference run and of local sensitivities", "the middle of the range"));
+            add(new ComponentSpec("studyObjective", "", "Objective of an optimize study (docs/reference/studies.md#modes).")
+                .Str("output", "The output to optimise (added to outputs)", required: true)
+                .Enum("goal", new[] { "min", "max", "target" }, "Minimise, maximise or reach target", "min")
+                .Num("target", "", "Value to reach (goal target)")
+                .Int("maxEvaluations", "Largest number of runs", "200")
+                .Num("tolerance", "", "Convergence tolerance on the scaled box", "1e-4"));
+            add(new ComponentSpec("studySensitivity", "", "Settings of a sensitivity study (docs/reference/studies.md#modes).")
+                .Enum("method", new[] { "local", "sobol" }, "Central differences, or Sobol indices", "local")
+                .Num("stepFraction", "", "Relative step of the central differences", "0.01")
+                .Int("samples", "Samples of the Sobol method (default: the study's samples)"));
+            add(new ComponentSpec("studyCoherence", "", "Settings of a coherence study (docs/reference/studies.md#modes).")
+                .Int("trials", "Runs with independent quantum noise (at least 2)", "10")
+                .Str("at", "Where the coherence is taken (an element id, a probe id or end)", "end"));
             add(new ComponentSpec("pulse", "", "The input pulse (docs/reference/run-spec.md#pulse).")
                 .Enum("shape", new[] { "gaussian", "sech2", "superGaussian", "spectrum", "cw" }, "Pulse shape; cw: one spectral bin at centerWavelengthM, with powerW", "gaussian")
                 .Num("centerWavelengthM", "m", "Carrier wavelength (for spectrum: default = intensity-weighted mean)")
@@ -152,7 +194,7 @@ namespace UltrafastEngine.Schema
                 .Int("gpuMinPoints", "backend auto: smallest problem (complex samples) sent to a GPU; smaller ones stay on the CPU", "8192 (1-D), 32768 (spatial); 0 for an explicit GPU back-end")
                 .Num("memoryLimitBytes", "B", "The run is refused before it starts when its estimated memory (shown in validate and in the run notes) is above this; 0 = no limit. A warning is given above 80 % of the free physical memory whatever this is (docs/reference/memory.md)", "0")
                 .Int("deviceSlots", "GPU back-ends: element propagations running on one device at the same time (parallel studies, fits); when all are busy, auto runs the element on the CPU and an explicit back-end waits", "4")
-                .Enum("precision", new[] { "double", "mixed" }, "double: everything in double precision. mixed (GPU back-ends, 1-D envelope and chi(2) elements): the nonlinear operator and its FFTs in single precision, the state and the linear step in double; energy and spectrum agree with double to about 1e-6, the intensity floor below about -85 dB is rounding noise, so a run whose instruments ask for more than 70 dB of dynamic range is refused", "double"));
+                .Enum("precision", new[] { "double", "mixed", "single" }, "double: everything in double precision. mixed (GPU back-ends, 1-D envelope and chi(2) elements): the nonlinear operator and its FFTs in single precision, the state and the linear step in double. single (GPU back-ends, 1-D envelope and chi(2) elements): the state, the linear step and the nonlinear operator in single precision, so FP32-only devices (Apple GPUs) can run them; other elements run in double, or on the CPU when the device has no double precision. Both warn with the expected difference from double (energy and spectrum to about 1e-6); the intensity floor below about -85 dB is rounding noise, so a run whose instruments ask for more than 70 dB of dynamic range is refused", "double"));
             add(new ComponentSpec("pedestalComponent", "", "A pedestal / contrast component of the input pulse (docs/reference/run-spec.md#pedestal).").Open()
                 .Enum("kind", new[] { "replica", "prePulse", "postPulse", "ase", "phaseNoise", "exponential", "measured" }, "Component", required: true)
                 .Num("delayS", "s", "Delay (replica; ASE envelope centre)").Num("relativeIntensity", "", "Intensity relative to the main peak").Num("relativeEnergy", "", "Energy relative to the main pulse (replica)")
@@ -176,7 +218,9 @@ namespace UltrafastEngine.Schema
             add(new ComponentSpec("outputs", "", "Files written by the CLI / WriteAll.")
                 .Bool("json", "summary.json and provenance.json", "true").Bool("npz", "result.npz", "true").Bool("csv", "CSV files", "true")
                 .Int("maxPoints", "Cap exported traces (0 = full grid incl. complex fields)", "0")
-                .Enum("keepProfiles", new[] { "all", "used" }, "Transverse profiles kept in the result: all (after every element) or used (only where an instrument or the end reads one, and before such an element); used saves memory on large grids", "all"));
+                .Enum("keepProfiles", new[] { "all", "used" }, "Transverse profiles kept in the result: all (after every element) or used (only where an instrument or the end reads one, and before such an element); used saves memory on large grids", "all")
+                .Int("zSnapshots", "Field snapshots along z inside every propagating nonlinear element (bulk, fibre ...): N positions z = k L / N, k = 1..N (the last is the element output), written as el_<id>_zsnap_* arrays in result.npz; 0 = off. Counted in the memory estimate (N x grid points x 40 B per element)", "0")
+                .Items("zSnapshotElements", "string", "Element ids that take the z snapshots (default: every nonlinear propagating element)"));
             add(new ComponentSpec("transverse", "", "Spatial model of an element (docs/reference/transverse.md).")
                 .Enum("model", new[] { "none", "radial", "cartesian" }, "Representation", "none")
                 .Int("points", "Radial samples (cartesian: nx = ny if omitted)", "64")

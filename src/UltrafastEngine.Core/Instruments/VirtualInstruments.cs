@@ -197,7 +197,7 @@ namespace UltrafastEngine.Instruments
             if (ctx.Location == "input") return cr.BeamAtInput;
             var els = cr.Elements;
             int k = ctx.Location == "end" ? els.Count - 1 : els.FindIndex(e => string.Equals(e.Id, ctx.Location, StringComparison.OrdinalIgnoreCase));
-            return k >= 0 ? els[k].BeamOut : null;
+            return k >= 0 ? ctx.Run.TrackedBeamAt(els[k].Id, els[k].BeamOut) : null;
         }
 
         public void Measure(InstrumentContext ctx, InstrumentOutput o)

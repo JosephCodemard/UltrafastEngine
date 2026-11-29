@@ -32,16 +32,29 @@ instrument that made the trace (`frogType`; `TraceData.FromInstrument`, and `sum
 available the retrieval assumes `shg-frog` only when the trace is symmetric in the delay (as every SHG trace is) and says so in
 its notes; an asymmetric trace stops with an error asking for the kind. Naming `shg-frog` for an asymmetric trace adds a warning note.
 An XFROG trace needs its reference (`reference_time_s`, `reference_field_re`, `reference_field_im`, `reference_omega_rad_s`): the
-`xfrog` instrument's arrays carry it.
+`xfrog` instrument's arrays carry it. A measured reference is given as a spectrum file instead ([below](#command-line), `--reference`).
 
 ## Command line
 
 ```bash
 ultrafast retrieve pcgpa trace.npz -o retrieved            # FROG: delay_s, omega_rad_s (or wavelength_m), trace
 ultrafast retrieve dscan dscan.npz --fundamental spectrum.csv --material FusedSilica -o retrieved
+ultrafast retrieve pcgpa xfrog.npz --kind xfrog --reference gate.csv -o retrieved   # XFROG with a measured gate
+ultrafast retrieve multiFrog multi.json -o retrieved                                # several traces together
 ```
 
-The command line takes `pcgpa`, `epie`, `dscan` and `gerchbergSaxton`, with `--kind` and `--fundamental` (a CSV read with `wavelengthUnit`, default `nm`). `multiFrog` (alias `doubleFrog`) goes through the JSON command ([below](#multi-trace-retrieval)).
+The command line takes `pcgpa`, `epie`, `dscan`, `gerchbergSaxton` and `multiFrog` (alias `doubleFrog`), with `--kind`, `--fundamental`,
+`--reference`, `--material`, `--instrument` and `--iterations`. The CSV files (`--fundamental`, `--reference`) are read in `nm` unless `--wavelength-unit m|um` says otherwise.
+
+**XFROG with a measured reference.** `--reference gate.csv` is the spectrum of the known gate pulse: columns wavelength, intensity per
+wavelength and, optionally, the spectral phase in rad (a header and `#` comment lines are skipped; without a phase the gate is
+transform-limited). The engine builds the gate envelope about the intensity-weighted centre frequency, with the phase convention of the engine (a
+positive group delay delays the pulse), and the XFROG trace's signal axis is the sum frequency. Cover the whole spectrum (the file's
+range is the gate's bandwidth: a gate cut short at the wings is a shorter gate). Python: `uf.retrieve("pcgpa", trace, kind="xfrog", reference="gate.csv")`.
+
+**Several traces.** `multiFrog` takes a spec file instead of a trace: the JSON command's `traces` and `options` ([below](#multi-trace-retrieval)),
+with each trace as a file path (relative to the spec file) or inline arrays, and an optional per-trace `"reference": "gate.csv"` for an XFROG
+trace with a known gate. `--iterations` overrides `options.maxIterations`; the output folder gets `retrieved_spectrum_<pulse>.csv` per pulse and `retrieval.json`.
 
 The trace file is an NPZ or JSON with the row axis (`delay_s`, `insertion_m` or `gdd_s2`), the column axis
 (`omega_rad_s`, or `wavelength_m` / `shg_wavelength_m`, signal frequencies) and `trace` (2-D, rows x columns). A d-scan file can also carry `fundamental_wavelength_m` and `fundamental_intensity`. A results folder's
@@ -81,9 +94,18 @@ out["pulses"]["test"]["pulse"], out["traceErrors"]
 Every pulse has its own carrier (fixed by an SHG / PG / SD trace; otherwise give `carriersRadS` in the options). All pulses live on
 one grid (`points`, `dtS`); in every sweep each trace projects onto its measured magnitudes and updates its pulses (SHG / PG / SD: the
 PCGPA step; XFROG: least squares for the test pulse with the gate fixed, then for the gate with the test pulse fixed). The JSON command
-is `{"command": "retrieve", "method": "multiFrog", "traces": [...], "options": {...}}`; C#: `MultiTraceRetrieval.Run(terms, options)`.
+is `{"command": "retrieve", "method": "multiFrog", "traces": [...], "options": {...}}` (the file of `ultrafast retrieve multiFrog spec.json`); C#: `MultiTraceRetrieval.Run(terms, options)`.
 An XFROG term without `gate` uses the reference stored in its trace as a known gate. Tested on six random starts for both pulses
 (`MultiTraceRetrievalTests`).
+
+**Limitation: two traces only.** With the reference SHG-FROG and the XFROG trace but no SHG-FROG of the test pulse, the default start (flat phase
+plus a random phase of 0.1 rad) ends in a wrong-direction local minimum (both chirps of the wrong sign, G of 1e-3 to 4e-3) in six of six seeds
+and more iterations do not help: the iteration stagnates, it does not converge slowly. The wrong direction is not an exact twin (reversing both pulses
+does not reverse the XFROG delay axis), so the minimum is a real trap of the projection steps, not an ambiguity of the data. The option
+`initialPhaseSpreadRad` (default 0.1) widens the random start phase: at 30 rad about 11 of 24 seeds reach the truth (G below 1e-3). Use it with
+several `seed`s and keep the run with the smallest G whose chirp signs agree across traces; better, add the SHG-FROG of the test pulse,
+after which every default start succeeds. The paper (p. 3009) finds the twin at random for this subset, so the engine is more biased than
+the paper; the start and step order of the paper are not published, and changing the default start would change the three-trace results, so it is left.
 
 ## Wavefront from two intensities: Gerchberg-Saxton
 
@@ -116,6 +138,7 @@ Options and defaults:
 | `maxIterations` | 300 (pcgpa, ePIE), 60 (d-scan), 600 (multiFrog) | all but Gerchberg-Saxton |
 | `tolerance` | 1e-5 (stop when the trace error falls below it) | pcgpa, ePIE, multiFrog |
 | `seed` | 1 | ePIE, multiFrog, Gerchberg-Saxton |
+| `initialPhaseSpreadRad` | 0.1 | multiFrog (width of the random start phase; see the two-trace limitation) |
 | `stepSize` | 0.5 | ePIE |
 | `nodes` | 16 | d-scan |
 | `iterations`, `restarts` | 500, 12 | Gerchberg-Saxton |

@@ -128,7 +128,8 @@ other face. With equal arms all the light then goes back towards the source.
 
 ### Interference
 
-The field is stored in a co-moving frame: each element removes its carrier phase and group delay. A ledger keeps them for
+The field is stored in a co-moving frame: each element removes its carrier phase (at the lattice centre ω₀) and its group
+delay (at the pulse carrier, which on a snapped lattice is up to half a step from ω₀). A ledger keeps them for
 each path. An element runs once per packet per input port, and packets arriving at one port merge when they share a
 source and fit one time window:
 
@@ -136,7 +137,14 @@ A₂(ω) → A₂(ω) exp(i Δφ + i (ω − ω₀) Δτ)
 
 Packets too far apart for the window stay separate, which is right: they do not overlap. A nonlinear element then treats
 each alone. At `end`, `result` holds the strongest, and `graph.energyOutJ` counts them all (`packetsAtEnd`). Beams with
-different carriers merge too, on the grid that spans more: that is what an f-2f interferometer needs.
+different carriers merge too, on the grid that spans more: that is what an f-2f interferometer needs. When neither grid
+spans both bands, the merged packet goes to a grid with the same window and half (or a quarter, ...) the time step,
+centred between the two bands. Two grids of the same size need this as soon as their carriers are more than half a
+frequency step apart, even 5 nm apart, so the output then has 2N points against N for the input. The raw spectral
+arrays (`output_spectrum`, `probe_*_spectrum`, `output_ax_*` in `result.npz`, `spectrum.csv`) are |A(ω)|² in grid units,
+which scale with 1 / dt²: on the finer grid each bin reads 4 times higher for the same light. Energies, powers, the
+`spectrometer` instrument and the Python plots are unaffected. To compare raw spectra on different grids bin by bin,
+multiply each by its grid's dt², or normalise them.
 
 **Carrier phase.** Every element reports the carrier phase it adds, except these, which make the phase downstream unknown
 (`phaseKnown: false`): `oscillator`, `resonator`, `user` elements, a regenerative `amplifier` (`geometry: "regenerative"`),
@@ -245,7 +253,10 @@ ultrafast validate system.ufs --graph --mermaid    # a Mermaid diagram: element 
 * Splitters: the 2×2 relation c = t a − r b in a Sequential system with a virtual beam, 1e-9
   (`BranchingTests.Sequential_VirtualBeam_InterferesAtTheSplitter`); glass in a splitter equals the splitter followed by a
   plate in each arm to 1e-12, and delays the pulse by the group index of fused silica (Malitson, J. Opt. Soc. Am. 55, 1205
-  (1965)) to 2e-5 (`SplitterGlassTests`).
+  (1965)) to 2e-5 (`SplitterGlassTests`); a fed beam on another carrier (1035 nm into a 1030 nm run) gives the same
+  spectrum in a Sequential and a Branched system to 1e-12 without glass (1e-11 with it), and the energy of c = t a − r b
+  against the overlap of the two Gaussian spectra to 1e-12
+  (`SplitterGlassTests.FedBeamOnAnotherCarrier_InASequentialSystem_EqualsTheBranchedSystem`).
 * Crystals: a branch-fed port equals the same beam given as `aux` to 1e-6
   (`BranchingTests.CrystalPort_FedFromABranch_MatchesTheSameBeamGivenAsAux`); a modelled autocorrelator with a thin crystal
   gives the Gaussian intensity autocorrelation width √2 τ to 1 % (`BranchingTests.ModelledAutocorrelator_ThinCrystal_GivesTheIdealWidth`).

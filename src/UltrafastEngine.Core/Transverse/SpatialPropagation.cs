@@ -21,7 +21,9 @@ namespace UltrafastEngine.Transverse
     /// (non-paraxial, evanescent modes decay) or the paraxial k - k_perp^2 / 2k. L_1D is the element's
     /// frame-referenced 1-D linear operator (dispersion, losses), so diffraction, space-time focusing and
     /// dispersion are all exact in the interaction picture. N is the Kerr + Raman (+ user Delta n) response
-    /// evaluated pointwise in (x, t), with self-steepening.
+    /// evaluated pointwise in (x, t), with self-steepening. Vector fields carry the isotropic chi(3) tensor and, for a cubic
+    /// crystal (<see cref="NonlinearMedium.HasCubicAnisotropy"/>), the anisotropic delta_ijkl term that generates the
+    /// cross-polarised wave (XPW), with the same arithmetic as the 1-D <see cref="Physics.EnvelopeProblem"/>.
     /// </summary>
     public sealed class SpatialEnvelopeProblem : IPropagationProblem, IStaticRate
     {
@@ -51,6 +53,8 @@ namespace UltrafastEngine.Transverse
             Func<double, double> indexAt, bool paraxial, double tArrivalAtStart, double elementCarrierGroupDelay, string elementId, SpatialProperties props = null,
             bool vector = false, double[] ph1DY = null, double[] amp1DY = null, bool uppe = false)
         {
+            if (!vector && medium != null && medium.IsActive && medium.HasCubicAnisotropy)
+                throw new InvalidOperationException("A cubic-anisotropic Kerr medium needs vector (x, y) propagation on the transverse grid: the orthogonal wave (XPW) would be lost.");
             Vector = vector;
             _props = props != null && props.Any ? props : null;
             _g = grid; _b = basis; _m = medium; LengthM = lengthM; _id = elementId;
@@ -139,6 +143,7 @@ namespace UltrafastEngine.Transverse
             get
             {
                 if (!Active) return "linear element";
+                if (_m != null && _m.IsActive && _m.HasCubicAnisotropy) return "cubic Kerr anisotropy";
                 if (_props != null) return "position-dependent properties";
                 if (_m.Rotational != null && RotationalKernel() == null) return "rotational Raman of a response without a padded kernel";
                 if (_m.ExtraResponses.Count > 0 && Physics.DeviceResponses.Build(_m.ExtraResponses, out var why) == null) return why;
@@ -195,6 +200,8 @@ namespace UltrafastEngine.Transverse
             bool nl = _m != null && _m.IsActive;
             double fR = nl ? _m.EffectiveRamanFraction : 0;
             bool kerr = nl && !_m.ReplaceKerr && _m.N2 != 0;
+            bool cubic = kerr && Vector && _m.HasCubicAnisotropy;
+            double elec = cubic ? (1 - fR) * (1 - _m.KerrAnisotropy) : (1 - fR);   // isotropic share of the electronic Kerr response (1 - fR exactly without the cubic term)
             var rot = nl ? _m.Rotational : null;
             double[] dnS = _dnStatic, alS = _alphaStatic, n2S = _n2Static;
             if (_props != null)
@@ -249,8 +256,8 @@ namespace UltrafastEngine.Transverse
                     {
                         double rx = fR > 0 ? fR * (ramX != null ? ramX[i] : ram[i]) : 0;
                         double ry = fR > 0 ? fR * (ramY != null ? ramY[i] : ram[i]) : 0;
-                        dnX[i] = sc * _m.N2 * ((1 - fR) * (Ix[i] + (Vector ? 2.0 / 3.0 * Iy[i] : 0)) + rx);
-                        if (Vector) dnY[i] = sc * _m.N2 * ((1 - fR) * (Iy[i] + 2.0 / 3.0 * Ix[i]) + ry);
+                        dnX[i] = sc * _m.N2 * (elec * (Ix[i] + (Vector ? 2.0 / 3.0 * Iy[i] : 0)) + rx);
+                        if (Vector) dnY[i] = sc * _m.N2 * (elec * (Iy[i] + 2.0 / 3.0 * Ix[i]) + ry);
                     }
                 }
                 if (rot != null)
@@ -281,7 +288,8 @@ namespace UltrafastEngine.Transverse
                     for (int i = 0; i < n; i++) { dnX[i] += ure[i]; if (Vector) dnY[i] += ure[i]; dnI[i] += uim[i]; }
                 }
                 var nt = new Complex[n]; var nty = Vector ? new Complex[n] : null;
-                double cc = kerr && Vector ? sc * _m.N2 * (1 - fR) / 3.0 : 0;
+                double cc = kerr && Vector ? sc * _m.N2 * elec / 3.0 : 0;
+                double kCubic = cubic ? _k0 * sc * _m.N2 * (1 - fR) * _m.KerrAnisotropy : 0;   // the delta_ijkl term: no A_eff, |E|^2 is the intensity
                 for (int i = 0; i < n; i++)
                 {
                     nt[i] = Complex.ImaginaryOne * _k0 * new Complex(dnX[i], dnI[i]) * e[i];
@@ -295,6 +303,7 @@ namespace UltrafastEngine.Transverse
                         }
                         if (dnXY != null) { nt[i] += Complex.ImaginaryOne * _k0 * dnXY[i] * ey[i]; nty[i] += Complex.ImaginaryOne * _k0 * dnXY[i] * e[i]; }
                         if (ramXY != null) { double d = sc * _m.N2 * fR * ramXY[i]; nt[i] += Complex.ImaginaryOne * _k0 * d * ey[i]; nty[i] += Complex.ImaginaryOne * _k0 * d * e[i]; }
+                        if (cubic) Physics.EnvelopeProblem.AddCubicTerm(kCubic, _m.CubicAxes, e[i], ey[i], ref nt[i], ref nty[i]);
                     }
                 }
                 Complex[] ntP = nt, ntyP = nty;
@@ -454,7 +463,7 @@ namespace UltrafastEngine.Transverse
             }
             if (Medium != null && Medium.IsActive && Medium.N2 > 0 && !Medium.ReplaceKerr)
             {
-                double lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / g.OmegaCenter, n0 = Material.IndexAt(g.OmegaCenter);
+                double lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / g.ReportOmega, n0 = Material.IndexAt(g.ReportOmega);
                 ctx.Record.Values["peakPowerOverCritical"] = PulseMetrics.TemporalPower(p).Max() / (PhysicalConstants.CriticalPowerFactor * lam * lam / (8 * Math.PI * n0 * Medium.N2));
             }
             if (basis.Kind == "cartesian")
@@ -494,12 +503,13 @@ namespace UltrafastEngine.Transverse
             basis = prof.Basis;
             var axis = OmegaAxis.FromGrid(g);
             Executor.Combine(Bg(ctx), axis, out var phX, out var ampX, out var phY, out var ampY);
-            double tauEl = Bg(ctx).Sum(b => b.GroupDelayAt(g.OmegaCenter));
+            double tauEl = Bg(ctx).Sum(b => b.GroupDelayAt(g.FrameOmega));
             var own = new DispersionPoint(); foreach (var b in Bg(ctx)) own += Engine.Executor.Reported(b, g);
             ctx.Own = own;
             double e0 = p.TotalEnergyJ();
             double eyFrac = p.Ay.Sum(c => c.Real * c.Real + c.Imaginary * c.Imaginary) / Math.Max(1e-300, p.Ax.Concat(p.Ay).Sum(c => c.Real * c.Real + c.Imaginary * c.Imaginary));
-            bool vector = Spec.Polarization == "vector" || (Spec.Polarization == "auto" && eyFrac > 1e-6) || (prof.DataY != null && Spec.Polarization != "scalar");
+            bool cubicKerr = Medium != null && Medium.IsActive && Medium.HasCubicAnisotropy;   // XPW: the orthogonal wave needs the y component even for x input
+            bool vector = Spec.Polarization == "vector" || (Spec.Polarization == "auto" && (eyFrac > 1e-6 || cubicKerr)) || (prof.DataY != null && Spec.Polarization != "scalar");
             if (!vector && prof.DataY == null && (Medium == null || !Medium.IsActive) && (Properties == null || !Properties.Any))
                 return ExecuteLinear(ctx, p, prof, basis, idx, phX, ampX, phY, ampY, wexp, e0);
             var E = TransverseOps.Expand(p.Ax, g.OmegaAbsolute, prof);
@@ -532,7 +542,7 @@ namespace UltrafastEngine.Transverse
             if (vector) { outK = new Complex[block]; outKy = new Complex[block]; Array.Copy(outS, 0, outK, 0, block); Array.Copy(outS, block, outKy, 0, block); basis.ToSpace(outKy, n); }
             basis.ToSpace(outK, n);
             Complex[] ax, ay; TransverseProfile profOut;
-            if (vector) { (ax, ay) = TransverseOps.CollapseVector(outK, outKy, basis, g.OmegaAbsolute, ctx.Element.Id, out profOut, Spec.SpectralSamples); ctx.Note("vector (Jones) propagation on the transverse grid" + (uppe ? ", UPPE coupling" : "")); }
+            if (vector) { (ax, ay) = TransverseOps.CollapseVector(outK, outKy, basis, g.OmegaAbsolute, ctx.Element.Id, out profOut, Spec.SpectralSamples); ctx.Note("vector (Jones) propagation on the transverse grid" + (cubicKerr ? " (cubic Kerr anisotropy: cross-polarised wave)" : "") + (uppe ? ", UPPE coupling" : "")); }
             else
             {
                 ax = TransverseOps.Collapse(outK, basis, g.OmegaAbsolute, ctx.Element.Id, out profOut, Spec.SpectralSamples);

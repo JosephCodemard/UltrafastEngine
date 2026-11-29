@@ -118,8 +118,9 @@ namespace UltrafastEngine.Tests
         /// delayed part acts as instantaneous, so the nonlinear phase at the peak is the full k0 n2 I0 L ((h * I)(t_peak) = I0 to
         /// O((T_R / T)^2)). Measured as arg(A(t_peak)) against a 1e6 times weaker run, in the carrier-resolved and the envelope
         /// solver (observed within 2e-4). Checked to fail: with fR dropped from the field path 0.82 of it, with the directly
-        /// sampled, unnormalised kernel (sum 0.961) 0.7 % low. The envelope grid must not reach zero frequency: with 4096 points
-        /// over the same 16 ps the carrier-resolved SPM phase came out 33 % high (docs/design/limitations.md).</summary>
+        /// sampled, unnormalised kernel (sum 0.961) 0.7 % low. On a finer envelope grid whose band holds the third harmonic the
+        /// phase at the peak also contains the generated third harmonic: see
+        /// <see cref="CarrierResolved_GridHoldingTheThirdHarmonic_FundamentalSpmEqualsTheEnvelopeAndTheHarmonicIsPhaseMatched"/>.</summary>
         [Test(Reference = "SPM phase k0 n2 I0 L with a delayed share fR of unit-integral response (long-pulse limit)", Tolerance = "0.1 %")]
         public void RamanOn_LongPulse_CarrierResolvedAndEnvelopeGiveTheFullKerrPhase()
         {
@@ -139,6 +140,64 @@ namespace UltrafastEngine.Tests
                 double phi = (ah[pk] / al[pk]).Phase;
                 Assert.Close(k0 * n2 * i0 * L, phi, 0.001, 0, mode + ": nonlinear phase at the peak (Kerr + Raman)");
             }
+        }
+
+        /// <summary>WP fix-3: the carrier-resolved solver on an envelope grid that reaches zero frequency and holds the third
+        /// harmonic. 2 ps Gaussian at 8 um on 4096 points over 16 ps (dt = 3.9 fs: the band is w0 +- 3.4 w0, so it reaches
+        /// non-positive frequency and 3 w0 lies in it), 1 mm of a dispersionless medium (n = 1.4, so the third harmonic is
+        /// phase-matched) with n2, constant area. WP fix-2 saw the phase at the peak 33 % high (with Raman 27 %) and blamed the
+        /// zero-frequency bins; the cause is the third harmonic, which the field solver generates and the envelope array keeps
+        /// because it is in band (at t = 0 it adds in phase). (1) The phase of the fundamental band (offsets within w0 / 2) is
+        /// k0 n2 I0 L in both solvers within 0.1 %, Raman on (silica, fR = 0.18), self-steepening off. (2) The third harmonic
+        /// against the undepleted, phase-matched result: the drive (2/3) n2 e^3 / Aeff has 1/3 of the SPM coefficient at 3 w0,
+        /// so with the physical prefactor 3 w0 / c it grows as A3 = i phi a^3 / |a|^2, |A3 / A1| = phi at the peak (checked at
+        /// phi = 0.01, Raman off, self-steepening on, within 1 %; observed 3e-4). With self-steepening off the solver uses w0 / c
+        /// at every frequency, so the harmonic is a third of that, and the delayed (cycle-averaged) Raman share makes none:
+        /// |A3 / A1| = (1 - fR) phi / 3, and the unfiltered peak phase is (1 + (1 - fR) / 3) phi (within 1 %; observed 0.2 %;
+        /// docs/design/limitations.md).
+        /// The envelope solver has no harmonic. Control: on 2048 points (half bandwidth 1.7 w0) the harmonic is out of band, the
+        /// element has no third-harmonic note and the unfiltered phase is phi (0.1 %).</summary>
+        [Test(Reference = "SPM phase k0 n2 I0 L; undepleted phase-matched THG |A3/A1| = k0 n2 I0 L (chi(3) at 3 w0 is 1/3 of SPM)", Tolerance = "0.1 %, 1 %")]
+        public void CarrierResolved_GridHoldingTheThirdHarmonic_FundamentalSpmEqualsTheEnvelopeAndTheHarmonicIsPhaseMatched()
+        {
+            double lam = 8e-6, T = 2e-12, L = 1e-3, n2 = 2.6e-20, ae = 1e-8, fR = 0.18, k0 = W(lam) / C;
+            (double phiFund, double th, double thArg, double raw, UltrafastEngine.Pulses.FrequencyGrid g, bool note) Run(string mode, bool raman, bool steep, double phiTarget, int n = 4096)
+            {
+                double i0 = phiTarget / (k0 * n2 * L), e = i0 * ae * T * Math.Sqrt(Math.PI / (4 * Math.Log(2)));
+                var mat = FlatMaterial(n2, 1.4); if (raman) mat.Set("raman", O("kind", "silica"));
+                var so = O("format", "ultrafast-system", "name", "thg-in-band", "materials", O("flat", mat));
+                so.Set("elements", A(O("id", "x", "type", "bulk", "material", "flat", "lengthM", L, "beam", O("kind", "constant", "areaM2", ae))));
+                var sys = SystemDescription.FromJson(so);
+                RunResult Go1(double energy) => Go(sys, Spec(Gauss(lam, T, energy), O("physics", O("fieldMode", mode, "raman", raman, "selfSteepening", steep), "grid", O("n", n, "windowS", 16e-12))));
+                var rh = Go1(e); var hi = rh.Output; var lo = Go1(e * 1e-6).Output; var grid = hi.Grid;
+                bool note = rh.Records[0].Notes.Any(x => x.StartsWith("the third harmonic"));
+                System.Numerics.Complex[] Band(UltrafastEngine.Pulses.PulseField p, double centre) { var a = (System.Numerics.Complex[])p.Ax.Clone(); for (int i = 0; i < grid.N; i++) if (Math.Abs(grid.OmegaOffset[i] - centre) > 0.5 * grid.OmegaCenter) a[i] = 0; return p.WithSpectrum(a, p.Ay).TemporalAx(); }
+                var al = lo.TemporalAx();
+                int pk = 0; for (int i = 1; i < al.Length; i++) if (al[i].Magnitude > al[pk].Magnitude) pk = i;
+                var f1 = Band(hi, 0)[pk]; var f3 = Band(hi, 2 * grid.OmegaCenter)[pk];
+                double phi0 = k0 * n2 * i0 * L;
+                return ((f1 / Band(lo, 0)[pk]).Phase / phi0, (f3 / f1).Magnitude / phi0, (f3 / f1).Phase, (hi.TemporalAx()[pk] / al[pk]).Phase / phi0, grid, note);
+            }
+            var c = Run("carrier", true, false, 0.1);
+            double halfBand = c.g.N / 2 * c.g.DOmega;
+            Assert.Less(c.g.OmegaCenter, halfBand, "the envelope grid reaches non-positive frequency");
+            Assert.Less(2 * c.g.OmegaCenter, halfBand, "the third harmonic lies in the envelope band");
+            Assert.True(c.note, "the element notes that the third harmonic is in band");
+            var env = Run("envelope", true, false, 0.1);
+            Assert.Close(1.0, c.phiFund, 0.001, 0, "carrier-resolved: SPM phase of the fundamental / k0 n2 I0 L");
+            Assert.Close(1.0, env.phiFund, 0.001, 0, "envelope: SPM phase / k0 n2 I0 L");
+            Assert.Close(env.phiFund, c.phiFund, 0.001, 0, "carrier-resolved fundamental against the envelope result");
+            Assert.Less(env.th, 1e-6, "the envelope solver makes no third harmonic");
+            Assert.Close((1 - fR) / 3, c.th, 0.01, 0, "self-steepening off: |A3/A1| = (1 - fR) phi / 3 (prefactor w0 / c)");
+            Assert.Close(1 + (1 - fR) / 3, c.raw, 0.01, 0, "the unfiltered peak phase holds the in-phase third harmonic (the 27 % of WP fix-2)");
+            // control: on 2048 points the half bandwidth (1.7 w0) is below 2 w0, the harmonic leaves the band and the raw phase is phi
+            var o = Run("carrier", true, false, 0.1, 2048);
+            Assert.False(o.note, "no third-harmonic note when 3 w0 is out of band");
+            Assert.Close(1.0, o.raw, 0.001, 0, "3 w0 out of band: the unfiltered peak phase is k0 n2 I0 L");
+            var s = Run("carrier", false, true, 0.01);
+            Assert.Close(Math.PI / 2, s.thArg, 0, 0.05, "A3 = i phi a^3 / |a|^2: the harmonic leads the fundamental by pi/2 (to O(phi))");
+            Assert.Close(1.0, s.th, 0.01, 0, "self-steepening on: undepleted phase-matched |A3/A1| = phi");
+            Assert.Close(1.0, s.phiFund, 0.002, 0, "self-steepening on: SPM phase of the fundamental");
         }
 
         [Test(Reference = "fundamental soliton sech shape (NLSE)", Tolerance = "1 %")]

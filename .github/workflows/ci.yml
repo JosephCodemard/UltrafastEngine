@@ -106,6 +106,47 @@ jobs:
         working-directory: python
         run: PYNLO_SRC=$PWD/third_party/pynlo/src ULTRAFAST_SLOW=1 python -m pytest -q tests
 
+  coverage:
+    name: Coverage (C# with dotnet-coverage, Python with pytest-cov; reports only, no threshold)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install dotnet-coverage (a dotnet tool, not a package reference)
+        run: dotnet tool install --global dotnet-coverage --version "18.*"
+      - name: Build the tests and the CLI (net10.0)
+        run: |
+          dotnet build tests/UltrafastEngine.Tests -c Release -f net10.0
+          dotnet build src/UltrafastEngine.Cli -c Release -f net10.0
+      - name: C# tests under dotnet-coverage (not the slow ones)
+        run: >
+          dotnet-coverage collect -f cobertura -o coverage/csharp.cobertura.xml
+          "dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll"
+      - name: Python package and engine
+        run: |
+          pip install -e "python[hosted,plot,test]" pytest-cov
+          python python/tools/build_engine.py
+      - name: Python tests under pytest-cov (not the pyNLO and LightPipes cross-checks)
+        working-directory: python
+        run: python -m pytest -q tests -k "not pynlo and not lightpipes" --cov=ultrafast --cov-report=xml:../coverage/python.coverage.xml --cov-report=term
+      - name: Summary line
+        if: always()
+        run: |
+          mkdir -p coverage
+          python build/coverage_summary.py "C# tests=coverage/csharp.cobertura.xml" "Python tests=coverage/python.coverage.xml" --markdown coverage/summary.md | tee -a coverage/summary.txt
+          cat coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-report
+          path: coverage/
+
   components:
     name: Component test scripts (numbers only)
     runs-on: ubuntu-24.04

@@ -128,8 +128,11 @@ namespace UltrafastEngine
                 run = RunSpec.FromJson(ro, baseDirectory);
             }
             var so = r.GetObject("study") ?? r;
+            var studyWarnings = Schema.Validator.CheckStudy(so, ReferenceEquals(so, r));
+            if (studyWarnings.Count > 0 && Environment.GetEnvironmentVariable("ULTRAFAST_STRICT_OPTIONS") == "1") throw new JsonException(string.Join("\n", studyWarnings));
             var spec = StudySpec.FromJson(so);
             var res = Studies.Run(sys, run, spec);
+            res.Notes.InsertRange(0, studyWarnings);
             var outDir = r.GetString("output");
             if (outDir != null) res.Write(Abs(outDir, baseDirectory));
             return res.ToJson();
@@ -138,7 +141,7 @@ namespace UltrafastEngine
         // ------------------------------------------------------------------------------------------ retrieval
 
         /// <summary>{"command": "retrieve", "method": "pcgpa" | "epie" | "dscan", "trace": path | {arrays}, "kind": "shg-frog",
-        /// "fundamental": spectrum CSV (d-scan), "material", "instrument": name of the trace in a results file, "options": {...}, "output": dir,
+        /// "fundamental": spectrum CSV (d-scan), "reference": spectrum CSV of the known XFROG gate, "material", "instrument": name of the trace in a results file, "options": {...}, "output": dir,
         /// "energyJ": for the pulse}</summary>
         private static TraceData LoadTrace(JsonObject r, string kind, string baseDirectory)
         {
@@ -152,6 +155,8 @@ namespace UltrafastEngine
                 try { t = TraceData.Load(tmp, kind); } finally { File.Delete(tmp); }
             }
             if (kind != null) { t.Kind = kind; t.KindGiven = true; }
+            var refCsv = r.GetString("reference");   // a measured XFROG reference: CSV of wavelength, intensity, optional phase
+            if (refCsv != null) t.LoadReferenceCsv(Abs(refCsv, baseDirectory), r.GetString("wavelengthUnit", "nm"));
             return t;
         }
 

@@ -14,7 +14,7 @@ ensembles gain over a loop. Every timing on this page names the machine, the dat
   "device": -1,           // GPU index from `ultrafast devices` (-1: first suitable)
   "gpuMinPoints": 0,      // smallest problem (complex samples per state) sent to a GPU; 0 = the back-end's default
   "deviceSlots": 4,       // GPU: element propagations running on one device at the same time
-  "precision": "double",  // double | mixed (GPU back-ends: the nonlinear operator in single precision)
+  "precision": "double",  // double | mixed | single (GPU back-ends; below)
   "memoryLimitBytes": 0   // refuse a run whose memory estimate is above this (docs/reference/memory.md)
 }
 ```
@@ -66,13 +66,13 @@ Results do not depend on the provider beyond rounding (1e-12 relative). `ultrafa
 |---|---|
 | `cpu` | the interaction-picture Runge-Kutta steppers on the CPU ([Steppers](nonlinear.md#steppers)) |
 | `auto` | each nonlinear element goes to the highest-priority device back-end that supports it and finds it large enough (CUDA before OpenCL), else to the CPU; the element's notes say which, and why not. `auto` never picks an OpenCL device that is a CPU (PoCL, Intel's CPU runtime) unless `ULTRAFAST_OPENCL_ALLOW_CPU=1` |
-| `cuda`, `opencl` | the [gpu plugin](../plugins/gpu.md): NVIDIA GPUs (CUDA), any OpenCL device with double precision. Elements the device cannot run stay on the CPU with a note |
+| `cuda`, `opencl` | the [gpu plugin](../plugins/gpu.md): NVIDIA GPUs (CUDA), any OpenCL device with double precision, and with `precision: "single"` OpenCL devices without it (Apple GPUs). Elements the device cannot run stay on the CPU with a note |
 | `cpu-fp32` | a research back-end: the CPU steppers with the nonlinear operator's input and result, and the linear rate, rounded to single precision ([below](#fp32-study-mixed-precision)) |
 
 An unknown back-end name falls back to the CPU with a warning. Device discovery: on Windows and Linux the CUDA driver and
 the OpenCL ICD loader; on macOS the `opencl` back-end loads Apple's `OpenCL.framework` and every vendor library named by an
 `.icd` file (for example Homebrew PoCL), and lists all their devices. Apple GPUs have no double precision and are listed
-as not usable; a PoCL CPU device has double precision and is usable with an explicit `opencl` (it is not faster than the
+as not usable (they run only `precision: "single"`, [below](#single-precision-on-the-gpu)); a PoCL CPU device has double precision and is usable with an explicit `opencl` (it is not faster than the
 CPU back-end; it exists to check the device kernels on a Mac). Setting up: [GPU](../plugins/gpu.md#setting-up).
 
 A back-end (`IComputeBackend`) receives a whole nonlinear segment (linear operator, nonlinear operator, length and stepper
@@ -195,7 +195,59 @@ device):
 Single-precision FFTs make the error grow with the number of steps: the 20-pass cell reaches 7e-5 of the peak intensity,
 three orders above the operator-only emulation. Speed on that card: 1.3 to 1.5 times faster than the double-precision
 device run, with 1 to 8 % more steps (the rounding noise enters the error estimate); no script in the repository repeats
-the timings. The double-precision path uses cuFFT, the mixed path the built-in single-precision FFT.
+the timings. The double-precision path uses cuFFT, the mixed path the built-in single-precision FFT. These figures were
+measured before WP G1 (2026-11-28), which made the mixed path use the kernels of the single-precision program (the intensity
+and index change of the B-integral are now float as well); on PoCL the results stay within the ranges above, the RTX 3060 Ti ones are to be
+measured again.
+
+### Single precision on the GPU
+
+`"compute": {"precision": "single"}` on a GPU back-end runs 1-D envelope and χ(2) elements with the state, the linear step and
+the nonlinear operator in single precision (FP32), from the same kernel source as double. This lets devices without double
+precision run them: on a Mac, the Apple GPU through `"backend": "opencl"`. It is off by default. Three details keep it within the
+FP32 study's criteria:
+
+* the state is kept as a compensated pair of FP32 numbers (hi + lo), updated with error-free sums and products; stored plainly,
+  its rounding at every step is a random walk in the energy (8e-7 after 1200 steps of a Kerr plate whose exact energy is constant);
+* the linear propagator exp(L h) carries a correction of its rounded norm, which would otherwise change the energy by the same
+  amount at every step;
+* the adaptive step error is computed as (h/10)(k4 − k5) (the exact value of the embedded difference), so tolerances below the
+  1e-7 rounding of the state can still be met; the reductions use Kahan sums.
+
+As for `mixed`: a run whose instruments ask for more than 70 dB of dynamic range is refused; every run warns with the expected error;
+studies do not form device ensembles; elements with gas, user-defined or plasma responses, and spatial elements, run in double on a
+device with double precision and on the CPU on an FP32-only device (the notes say so); the CPU back-end ignores the key with a warning.
+Runs in double precision never use an FP32-only device.
+
+Against the double-precision CPU run, measured 2026-11-29 on an Apple M3 (8-core CPU, 16 GB), macOS 27.2.1, .NET 10.0.402,
+on the Apple GPU (OpenCL) and on PoCL 7.2 (CPU OpenCL device); test `GpuTests.SinglePrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria`,
+which asserts energy 1e-6, spectrum L1 1e-4 and the B-integral to 1e-3 on every device that runs single precision:
+
+| case | energy | spectrum L1 | max abs(dI) / peak | accepted steps (double) |
+|---|---|---|---|---|
+| `spm-plate` | 4e-12 to 2e-9 | 2e-8 | 4e-8 | 11 (11) |
+| `mpc-argon` (20 passes) | 4e-9 to 5e-9 | 1e-6 | 9e-5 | 3523 (3522) |
+| N = 3 soliton with a dispersive wave | 2e-11 to 9e-11 | 2e-9 | 6e-9 to 1e-8 | 6 (6) |
+| BBO type-I SHG | 7e-8 to 8e-8 | 3e-7 | 7e-7 to 8e-7 | 79 (79) |
+
+The errors are those of `mixed` on the same cases: what is left comes from the operator and its FFTs in FP32, not from the state.
+
+Wall time of one run of the GPU self-test plate (5 mm, Kerr + Raman + self-steepening, 100 fs, 2 µJ, window 2 ps; median of 3
+after a warm-up), the same machine and date, `dotnet run -c Release --project tools/bench -- single`. CPU in double precision
+(Accelerate FFT), the Apple GPU and PoCL in single precision; speed-up over the CPU in brackets:
+
+| problem | CPU, double | Apple GPU, single | PoCL, single | PoCL, double |
+|---|---|---|---|---|
+| scalar, N = 4096 | 0.30 s | 0.22 s (×1.4) | 0.26 s | 0.25 s |
+| scalar, N = 16384 | 0.67 s | 0.33 s (×2.0) | 1.0 s | 0.38 s |
+| scalar, N = 65536 | 5.8 s | 2.2 s (×2.7) | 3.3 s | 3.1 s |
+| vector, N = 4096 | 0.075 s | 0.070 s (×1.1) | 0.17 s | 0.16 s |
+| vector, N = 16384 | 0.39 s | 0.13 s (×2.9) | 0.28 s | 0.28 s |
+| vector, N = 65536 | 7.4 s | 1.1 s (×6.6) | 4.4 s | 4.9 s |
+
+These timings varied by up to a factor of 2 between two runs of the bench on the same day (the CPU figures most), so read them as
+orders of magnitude: the Apple GPU gains from N = 16384 upwards and gains most for vector fields, and it does not gain at N = 4096.
+PoCL runs on the same CPU cores and is not a speed-up. A CUDA row (single precision on the RTX 3060 Ti) is not measured yet.
 
 ## Validation
 
@@ -205,7 +257,8 @@ the timings. The double-precision path uses cuFFT, the mixed path the built-in s
   `compute.fft` selects the provider and the results agree (`ComputeTests.ComputeFftOption_SelectsTheProvider_AndResultsAgree`);
   `auto` without devices runs on the CPU (`ComputeTests.AutoBackend_WithoutDevices_RunsOnTheCpu`).
 * Device back-ends against the CPU: `ultrafast devices --selftest` and `GpuTests` (study ensembles, compiled responses,
-  mixed precision; they run where a usable device exists, on a Mac with PoCL).
+  mixed and single precision; they run where a usable device exists, on a Mac with PoCL, and the single-precision tests also on
+  the Apple GPU).
 * Studies against loops: the bench cases print the outputs' digest; the study and the loop agree to 1e-11 relative on
   the multipass cell (table above).
 
@@ -238,12 +291,13 @@ the slow test `SpatialStreamingTests.FullPanel_1920x1080_SingleFrequency_RunsWit
 figures).
 
 **GPU** (RTX 3060 Ti): [Device ensembles for studies](#device-ensembles-for-studies) and
-[Mixed precision on the GPU](#mixed-precision-on-the-gpu). Not measured: a data-centre GPU (full-rate FP64).
+[Mixed precision on the GPU](#mixed-precision-on-the-gpu). **Apple GPU** (M3, single precision):
+[Single precision on the GPU](#single-precision-on-the-gpu). Not measured: a data-centre GPU (full-rate FP64).
 
 ## Limits
 
-* Apple GPUs have no double precision, so on a Mac the GPU back-ends do not use the GPU; the CPU with Accelerate is the
-  fast path.
+* Apple GPUs have no double precision: on a Mac the GPU runs only `precision: "single"`, and only 1-D envelope and χ(2)
+  elements; in double precision the CPU with Accelerate is the fast path.
 * The .NET Framework 4.8 build has only the managed FFT and no SIMD kernels.
 * Two speed-ups were measured and not built. **A cache for the compiled system:** a trial on a 128 × 128 grid costs
   10 ms including the compile; revisit if a loop over a much larger system shows the compile taking more than 30 % of a

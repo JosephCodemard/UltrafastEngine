@@ -34,6 +34,10 @@
   // Delete the block to export no aberrations. See docs/plugins/zemax.md, "Zernike aberrations".
   "zernike": { "field": 1, "maxTerm": 37, "sampling": 64, "position": "end" },
 
+  // Optional: summarise a stretch (a prism pair, a stretcher) as ONE Taylor dispersion element (GDD, TOD, FOD fitted to the traced
+  // group delay; surface numbers are Lens Data Editor rows). See docs/plugins/zemax.md, "Dispersion stages".
+  // "stages": [ { "id": "stretcher", "fromSurface": 2, "toSurface": 9, "fitDegree": 5 } ],
+
   "apertures": true,     // export semi-diameters (the engine clips the Gaussian beam)
   "vectors": true,       // export ray directions and surface normals (exact s/p basis tracking)
   "mergeLinear": true,   // merge consecutive linear gaps into one dispersion element

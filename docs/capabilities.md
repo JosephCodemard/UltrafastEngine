@@ -111,7 +111,7 @@ Capabilities that depend on outside software or are not needed by everyone are p
   backward propagation of a measured field to the input.
 * **zemax** (experimental) — exports a sequential OpticStudio system to a system file. Not tested against a real OpticStudio;
   see [Zemax plugin](plugins/zemax.md) for its status.
-* **gpu** — CUDA and OpenCL compute back-ends for 1-D and spatial envelope propagation (double precision by default; `compute.precision: "mixed"` evaluates the nonlinear operator of 1-D envelope and χ(2) elements in single precision), and native CPU
+* **gpu** — CUDA and OpenCL compute back-ends for 1-D and spatial envelope propagation (double precision by default; `compute.precision: "mixed"` evaluates the nonlinear operator of 1-D envelope and χ(2) elements in single precision, `"single"` also the state and the linear step, so FP32-only GPUs such as Apple's run them), and native CPU
   FFTs (Apple Accelerate, FFTW) ([GPU](plugins/gpu.md)).
 * **hitran** — gas absorption and dispersion from HITRAN line lists (Voigt lines, TIPS partition sums) in air gaps and
   `environment.air`, checked against HAPI for H₂O, CO₂ and O₂ ([HITRAN](plugins/hitran.md)).
@@ -167,7 +167,7 @@ the same way ([Plugin system](reference/plugins.md)).
 **Numerics and models**
 
 * A pulse of about one optical cycle broadened by SPM until its spectrum reaches zero frequency (for example 10 fs at 2 µm, B = 3) is cut at zero frequency (the envelope model has no negative frequencies); the engine warns and books the lost energy as `spectrum at non-positive frequency`. Use the carrier-resolved model there.
-* The window frame follows the group delay at the lattice centre, not at the pulse carrier: a dispersive pulse whose carrier sits off the lattice drifts by GDD x offset x L inside the window (73 fs for a 1 ps soliton over 3 dispersion lengths at 515 nm). `snapCarrier: false` removes it.
+* The transverse profile of a spatial element is stored at `spectralSamples` frequencies (default 48) on lattice bins. A snapped and an unsnapped lattice put them at different places relative to the pulse, so a long nonlinear cell can differ at the per-cent level between the two (0.4 % in B for the 36-bounce Schulte cell); with every bin stored they agree to 1e-7. Converge `spectralSamples` (and the stepper tolerance) before you quote 1e-3.
 * A continuous-wave source is one frequency-grid line. The engine shifts the lattice so that a bin sits exactly on the requested carrier; writing `snapCarrier: true` restores the snapped lattice that carrier-resolved models need. A pulse is built at the requested carrier as an offset of the snapped lattice.
 * The grid planner adds the memory of Raman and orientational delayed responses to the window; a generic `timeResponse` or a gas rotational revival is not planned for, so give a window that holds them.
 * A round aperture ignores `decenterXM` on a one-dimensional beam (a rectangular aperture does not). The tracked-beam overlap of crossing beams in a non-collinear crystal is a Gaussian-overlap estimate (a 2° crossing at 64 / 150 µm radii costs about half of the collinear gain); use a transverse model when it matters.
@@ -188,5 +188,5 @@ the same way ([Plugin system](reference/plugins.md)).
 * The 1.0.0 alpha is the first release on PyPI (`pip install --pre ultrafast-engine`, platform-independent wheel; the NativeAOT library and a NuGet package are built from source or come with the release assets).
 * GPU back-ends (`gpu` plugin: CUDA, OpenCL) run 1-D envelope and spatial envelope propagation (with the rotational Raman
   of gases and `expression` / two-photon / extra-Kerr time responses); response callbacks, position-dependent properties, carrier-resolved fields, spatial χ(2) models, amplifiers and ionisation in spatial elements run on the CPU (1-D χ(2) crystals and ionisation in 1-D envelope elements run on the device). Apple GPUs
-  are not used (no double precision); macOS uses the Accelerate FFT on the CPU ([GPU](plugins/gpu.md)).
+  (no double precision) run only with `compute.precision: "single"`, and only 1-D envelope and χ(2) elements; otherwise macOS uses the Accelerate FFT on the CPU ([GPU](plugins/gpu.md)).
 * The zemax plugin has never been run against a real OpticStudio ([status](plugins/zemax.md)).

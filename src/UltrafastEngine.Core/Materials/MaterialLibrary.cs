@@ -53,6 +53,7 @@ namespace UltrafastEngine.Materials
             if (CatalogueModels.IsAirReferenced(qi)) { m.Index = new AirReferencedIndex(rel, new CiddorAirIndex()); m.IndexReference = "air"; }
             else m.Index = rel;
             m.Used["index"] = qi;
+            if (rel is TabulatedNkIndex nk) m.Attenuation = nk;   // metals: k of the table -> complex index in the Fresnel / thin-film code
             var n2 = e.Q("n2");
             m.N2 = n2.Number("valueM2PerW"); m.Used["n2"] = n2;
             var rq = e.TryQ("raman");

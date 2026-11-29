@@ -101,6 +101,46 @@ Run `export export.json -o system.ufs --save-sample sample.ufsample.json`, then 
 
 Then tilt the lens by 2 deg about x (coordinate breaks): Z5 / Z6 (astigmatism) appear; check them against the analysis window the same way.
 
+## 4c. Paraxial ABCD matrices (Z3)
+
+Use a thick biconvex lens in air with the object at infinity, **a field point at 5 degrees** and a stop at surface 1 (for example surface 1 plane,
+20 mm gap, front R = +50 mm, 8 mm of N-BK7 or fused silica, back R = -60 mm, 40 mm to the image). Add `"paraxial": { "field": 1 }` to `export.json`,
+run `export export.json -o system.ufs --save-sample sample.ufsample.json`, then check:
+
+| check | expect |
+|---|---|
+| the log line `paraxial ABCD (reduced, surfaces 2..N-1 ...)` | present, no "paraxial rays failed" warning (a missing operand name says which one) |
+| `f` in that line | equals EFFL (or the system's effective focal length in the System Data window) and the lensmaker value with thickness: 1/f = (n-1) [1/R1 - 1/R2 + (n-1) t / (n R1 R2)] |
+| A, B, C, D | A = 1 - P1 t/n, B = t/n, C = -(P1 + P2 - P1 P2 t/n), D = 1 - P2 t/n with P1 = (n-1)/R1 and P2 = -(n-1)/R2, n at the carrier; determinant 1 |
+| x and y | the same numbers for a rotationally symmetric lens |
+| PARC sign and the units of PARX / PARY | heights in lens units; PARC > 0 for a ray going forward. Print `PARB / PARC` at the image for the chief ray: it should be the paraxial slope tan(u) times n |
+| a system with a folding mirror | the matrix after the mirror: the slope sign convention (`M / |PARC|` in the mirror's local axes) matters; paste the three numbers from `sample.ufsample.json` (`paraxial`) so the code can be confirmed or fixed |
+| field 0 only | the message "the marginal and chief paraxial rays are not independent" (not a crash) |
+
+## 4d. Dispersion stages: prism pair and Martinez stretcher (Z4)
+
+No new OpticStudio call: the stage fits the group delay that the export already traces (RAGX/Y/Z, RAGA/B/C, `GetIndex`). What needs a real
+system is the geometry of tilted and folded surfaces. Build each system in OpticStudio and add `"stages"` to `export.json`.
+
+**Prism pair.** Two identical prisms (fused silica, apex angle 2 atan(1/n(0.8 um)) = 69.0 deg), the beam entering at Brewster incidence through the apex of
+the first prism and leaving through the apex of the second at 0.8 um, the second prism inverted with its faces parallel to those of the first, tip-to-tip
+distance L = 500 mm along the carrier ray, a dummy surface 100 mm after the last face perpendicular to the output ray. Use coordinate breaks for the tilts
+and sequential surfaces (a standard plane per face). Stage: `fromSurface` = the surface before the first prism, `toSurface` = the dummy surface.
+
+**Stretcher.** Two 1200 l/mm reflection gratings (40 deg incidence, 1.03 um carrier), two concave mirrors of R = 2000 mm facing each other 2000 mm apart on
+the axis, each grating 700 mm from its mirror, the second grating parallel to the image of the first. Stage from the first grating to the dummy surface.
+
+| check | expect |
+|---|---|
+| the note `stage 'prisms' ...` | GDD = -4 L n'(0.8 um)^2 lambda^3 / (2 pi c^2) = -542 fs^2 for L = 500 mm (n' = dn/dlambda from the glass catalogue; the glass in the second prism adds nothing at the apex) |
+| prism-pair TOD | about -609 fs^3 for the same case (from the Fork path P = L cos(beta)) |
+| stretcher GDD | equals the Treacy value for the separation (a + b - 2 f) cos(theta_d) = -600 mm cos(36.4 deg): about +2.58e6 fs^2 |
+| `a = b = f` | GDD about 0 |
+| sign of the stretcher GDD against the System Data / a dispersion analysis | positive (OpticStudio's own OPD of the folded system gives no group delay: compare with a hand calculation) |
+| the note `the fit residual is ...` | absent (otherwise narrow `sampling` or raise `fitDegree`) |
+| `negative glass path` in the prism system | the ray at a wavelength other than the carrier meets the second prism's first face at a point where the glass thickness is negative (the surface is an infinite plane): OpticStudio must still trace it, otherwise place the second prism further into the beam (the GDD then adds the glass of the insertion) |
+| surface numbers | `fromSurface` and `toSurface` count Lens Data Editor rows (object = 0); paste the stage note if the GDD is off by a large factor |
+
 ## 5. Run
 
 ```
@@ -130,4 +170,6 @@ shows the expected focal length. Close the file without saving.
 * Environment temperature in deg C and pressure in atm; the fallback to 20 C / 1 atm when the read fails.
 * RENA/RENB/RENC return the local surface normal; RAID returns degrees; GBPW has GBPS's parameter layout; coating operand codes (only with `coatingSource: "zemaxOperand"`).
 * ZERN parameters [Term, Wave, Samp (1 = 32x32, 2 = 64x64...), Field, Type (1 = Standard), Epsilon, Vertex]; ENPD / EXPD return diameters in lens units; positive OPD = wavefront ahead of the reference sphere (`opdSign` -1) (step 4b).
+* Paraxial rays (step 4c): the operand names PARX, PARY, PARA, PARB, PARC and their argument order (Surf, Wave, Hx, Hy, Px, Py); that PARA / PARB / PARC are direction cosines and PARX / PARY heights in lens units; the slope convention after mirrors (the code takes the cosine over |PARC| and the absolute index).
+* Dispersion stages (step 4d): that tilted plane surfaces and gratings in sequential mode give the signed gap lengths the group delay needs, including a negative glass path between two infinite planes, and that two concave mirrors facing each other trace the folded stretcher.
 * Gradient 1: n0 is taken at the primary wavelength, the glass dispersion from the catalogue.

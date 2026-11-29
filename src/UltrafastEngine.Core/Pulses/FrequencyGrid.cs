@@ -30,7 +30,27 @@ namespace UltrafastEngine.Pulses
         /// NaN when the grid is not a run grid. Reported dispersion (GD, GDD, TOD of elements) is evaluated here.</summary>
         public double RequestedOmega { get; set; } = double.NaN;
         /// <summary>The frequency at which element dispersion is reported: the requested carrier when it is on this grid, else the centre.</summary>
-        public double ReportOmega => !double.IsNaN(RequestedOmega) && Math.Abs(RequestedOmega - OmegaCenter) <= DOmega ? RequestedOmega : OmegaCenter;
+        public double ReportOmega => !double.IsNaN(RequestedOmega) && Math.Abs(RequestedOmega - OmegaCenter) <= FrameReach ? RequestedOmega : OmegaCenter;
+        /// <summary>The frequency of the co-moving frame (rad/s): linear terms remove the group delay at this frequency, so the window moves
+        /// with the pulse carrier, not with the lattice centre (WP P9). Equal to <see cref="ReportOmega"/>.</summary>
+        public double FrameOmega => ReportOmega;
+        /// <summary>How far the requested carrier may sit from the centre and still be this grid's carrier: one step on the run grid, and on
+        /// grids derived from it (finer steps, <see cref="WithFrameOf"/>) the step of the grid it was copied from.</summary>
+        private double FrameReach => Math.Max(DOmega, _parentStep);
+        private double _parentStep;
+        /// <summary>Gives this grid (derived from <paramref name="parent"/> for the same light: a re-planned grid, a tail grid, a cavity
+        /// window) the parent's requested carrier, so the frame does not change along one grid lineage. A grid whose centre is further
+        /// than a step from that carrier (a new carrier) keeps its own. Returns this grid. It changes the grid in place: call it on a
+        /// freshly created grid, before any <see cref="Physics.OmegaAxis"/> is built from it (an axis copies the frame once).</summary>
+        public FrequencyGrid WithFrameOf(FrequencyGrid parent)
+        {
+            if (parent == null || double.IsNaN(parent.RequestedOmega)) return this;
+            double reach = Math.Max(Math.Max(DOmega, parent.DOmega), parent._parentStep);
+            if (Math.Abs(parent.RequestedOmega - OmegaCenter) > reach) return this;
+            RequestedOmega = parent.RequestedOmega;
+            _parentStep = Math.Max(parent.DOmega, parent._parentStep);
+            return this;
+        }
         public double[] OmegaOffset { get; }
         /// <summary>Frequency offsets from <see cref="ReportOmega"/> (equal to <see cref="OmegaOffset"/> when the carrier is not snapped).</summary>
         public double[] OmegaOffsetFromReport() { double r = ReportOmega; if (r == OmegaCenter) return OmegaOffset; var o = new double[N]; for (int i = 0; i < N; i++) o[i] = OmegaAbsolute[i] - r; return o; }

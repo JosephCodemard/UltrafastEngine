@@ -195,5 +195,213 @@ namespace UltrafastEngine.Tests
             Assert.Close(0.03, c.Zernike.NollWaves[7], 0, 0, "Z8 survives the sample file");
             Assert.Close(5.0, c.Zernike.EntrancePupilRadius, 0, 0, "pupil radius survives the sample file");
         }
+
+        // ------------------------------------------------------------------------------------------ paraxial ABCD (WP Z3)
+
+        private const string ParaxialCfg = @"{ ""sampling"": {""minWavelengthM"": 0.98e-6, ""maxWavelengthM"": 1.08e-6, ""count"": 8, ""carrierWavelengthM"": 1.03e-6}, ""paraxial"": PEXTRA }";
+
+        [Test(Reference = "thick lens ray matrix (Siegman, Lasers, ch. 15; Hecht, Optics, 6.1): M = R2 T(t) R1 with R_i = [[1, 0], [-P_i, 1]], T = [[1, t / n], [0, 1]]", Tolerance = "1e-12")]
+        public void Paraxial_ThickLensMatrixFromOperandsEqualsTheClosedForm()
+        {
+            var os = new FakeOpticStudio("lens");
+            var cfg = Cfg(ParaxialCfg.Replace("PEXTRA", "true"));
+            var sample = Sampler.Sample(os, cfg.ToSamplerOptions(os, _ => { }));
+            Assert.True(sample.Paraxial != null && sample.Warnings.Count == 0, "paraxial rays read, no warning");
+            double n = FakeOpticStudio.SilicaIndex(1.03), R1 = 50e-3, R2 = -60e-3, t = 8e-3;
+            double P1 = (n - 1) / R1, P2 = -(n - 1) / R2;
+            double A = 1 - P1 * t / n, B = t / n, Cc = -P1 - P2 + P1 * P2 * t / n, D = 1 - P2 * t / n;
+            foreach (var axis in new[] { "x", "y" })
+            {
+                var m = sample.Paraxial.Matrix(axis, 2, 3);
+                Assert.Close(A, m.A, 1e-12, 1e-14, axis + " A");
+                Assert.Close(B, m.B, 1e-12, 1e-16, axis + " B (m)");
+                Assert.Close(Cc, m.C, 1e-12, 1e-12, axis + " C (1/m)");
+                Assert.Close(D, m.D, 1e-12, 1e-14, axis + " D");
+                Assert.Close(1, m.Determinant, 1e-12, 0, axis + " determinant (same medium on both sides)");
+            }
+            // lensmaker's equation with thickness: 1 / f = (n - 1) [1 / R1 - 1 / R2 + (n - 1) t / (n R1 R2)]
+            double f = 1 / ((n - 1) * (1 / R1 - 1 / R2 + (n - 1) * t / (n * R1 * R2)));
+            Assert.Close(f, sample.Paraxial.Matrix("y", 2, 3).EffectiveFocalLengthM, 1e-12, 0, "effective focal length");
+            // the rear focal point is the image plane (40 mm behind the back vertex is not the focus: the back focal distance is -A / C)
+            double bfl = sample.Paraxial.Matrix("y", 2, 3).BackFocalDistanceM;
+            Assert.Close(f * (1 - P1 * t / n), bfl, 1e-12, 0, "back focal distance f (1 - P1 t / n)");
+            // composing the matrices of the two surfaces gives the same lens (surface 2 alone, the glass gap, surface 3 alone)
+            var m2 = sample.Paraxial.Matrix("x", 2, 2);
+            Assert.Close(-P1, m2.C, 1e-12, 1e-12, "front surface alone: C = -(n - 1) / R1");
+            var whole = sample.Paraxial.Matrix("x", 2, 3);
+            var composed = m2.Then(new Abcd(1, t / n, 0, 1)).Then(sample.Paraxial.Matrix("x", 3, 3)); // surface 2, the 8 mm glass gap, surface 3
+            Assert.Close(whole.C, composed.C, 1e-12, 1e-12, "matrices compose through the gap");
+            Assert.Close(whole.A, composed.A, 1e-12, 1e-14, "A composes through the gap");
+            Assert.True(os.OperandCalls > 0 && sample.Paraxial.Field == 1, "read through operands");
+        }
+
+        [Test]
+        public void Paraxial_ExportNoteSampleFileRecordReplayAndErrors()
+        {
+            var cfg = Cfg(ParaxialCfg.Replace("PEXTRA", @"{ ""field"": 0.5 }"));
+            var rec = new RecordingOpticStudio(new FakeOpticStudio("lens"));
+            var a = Sampler.Sample(rec, cfg.ToSamplerOptions(rec, _ => { }));
+            var notes = new System.Collections.Generic.List<string>();
+            SystemBuilder.Build(a, cfg, notes);
+            Assert.True(notes.Any(x => x.StartsWith("paraxial ABCD") && x.Contains("f = ")), "the export notes carry the matrix and focal length");
+            string path = Path.Combine(Path.GetTempPath(), "uf_session_" + Guid.NewGuid().ToString("N") + ".json");
+            rec.Save(path);
+            var b = Sampler.Sample(new ReplayOpticStudio(path), cfg.ToSamplerOptions(rec, _ => { }));
+            File.Delete(path);
+            a.Created = b.Created = "x";
+            Assert.Equal(a.ToJson().ToJson(false), b.ToJson().ToJson(false), "replayed sample with paraxial rays");
+            var c = ZemaxSample.FromJson(JsonValue.Parse(a.ToJson().ToJson(false)).AsObject());
+            Assert.Close(a.Paraxial.Matrix("y", 2, 3).C, c.Paraxial.Matrix("y", 2, 3).C, 1e-15, 0, "sample file keeps the rays");
+            Assert.Close(0.5, c.Paraxial.Field, 0, 0, "field survives");
+            // the matrix does not depend on which field point is used for the chief ray
+            var full = Sampler.Sample(new FakeOpticStudio("lens"), Cfg(ParaxialCfg.Replace("PEXTRA", "true")).ToSamplerOptions(new FakeOpticStudio("lens"), _ => { }));
+            Assert.Close(full.Paraxial.Matrix("y", 2, 3).A, a.Paraxial.Matrix("y", 2, 3).A, 1e-12, 1e-14, "A independent of the chief ray's field");
+            Assert.Throws<ArgumentException>(() => a.Paraxial.Matrix("y", 1, 3), "surface 1 has no ray before it");
+            Assert.Throws<ArgumentException>(() => a.Paraxial.Matrix("z", 2, 3), "bad axis");
+            Assert.Throws<JsonException>(() => Cfg(@"{ ""paraxial"": {""field"": 0} }"), "field must be nonzero");
+            // a system without paraxial operands (the fake's slab) warns and exports nothing
+            var os = new FakeOpticStudio("slab");
+            var s2 = Sampler.Sample(os, Cfg(ParaxialCfg.Replace("PEXTRA", "true")).ToSamplerOptions(os, _ => { }));
+            Assert.True(s2.Paraxial == null && s2.Warnings.Any(w => w.Contains("paraxial")), "failed read warns");
+            // zero field: the two rays are the same ray, which is said
+            var os0 = new FakeOpticStudio("lens") { FieldAngleRad = 0 };
+            var s3 = Sampler.Sample(os0, Cfg(ParaxialCfg.Replace("PEXTRA", "true")).ToSamplerOptions(os0, _ => { }));
+            Assert.Throws<InvalidOperationException>(() => s3.Paraxial.Matrix("y", 2, 3), "dependent rays");
+        }
+
+        // ---------------------------------------------------------------- WP Z4: prism pair and Martinez stretcher as dispersive stages
+        private const double CLight = 299792458.0;
+
+        /// <summary>Single-pass phase path P = L cos(beta) of two identical prisms at Brewster incidence and minimum deviation for 0.8 um,
+        /// L the tip-to-tip distance (m), the beam through both apexes at 0.8 um; beta(lambda) is the angle of the ray after the first
+        /// prism to the carrier ray, from Snell's law in closed form (Fork, Martinez, Gordon, Opt. Lett. 9, 150 (1984)). lambda in um.</summary>
+        private static double PrismPairPath(double um, double lengthM)
+        {
+            double nB = FakeOpticStudio.SilicaIndex(FakeOpticStudio.PrismCarrierUm), apex = 2 * Math.Atan(1 / nB), thB = Math.Atan(nB);
+            Func<double, double> dev = l => { double n = FakeOpticStudio.SilicaIndex(l); return thB + Math.Asin(n * Math.Sin(apex - Math.Asin(Math.Sin(thB) / n))) - apex; };
+            double beta = dev(um) - dev(FakeOpticStudio.PrismCarrierUm);
+            return lengthM * Math.Cos(beta);
+        }
+
+        /// <summary>Central finite derivative of order 1, 2 or 3 of f at x (7-point stencils, error O(h^4)).</summary>
+        private static double Deriv(Func<double, double> f, double x, double h, int order)
+        {
+            double[] c1 = { -1.0 / 60, 3.0 / 20, -3.0 / 4, 0, 3.0 / 4, -3.0 / 20, 1.0 / 60 };
+            double[] c2 = { 1.0 / 90, -3.0 / 20, 3.0 / 2, -49.0 / 18, 3.0 / 2, -3.0 / 20, 1.0 / 90 };
+            double[] c3 = { 1.0 / 8, -1.0, 13.0 / 8, 0, -13.0 / 8, 1.0, -1.0 / 8 };
+            var c = order == 1 ? c1 : order == 2 ? c2 : c3;
+            double sum = 0;
+            for (int k = -3; k <= 3; k++) sum += c[k + 3] * f(x + k * h);
+            return sum / Math.Pow(h, order);
+        }
+
+        private static ZemaxSample SampleStage(string kind, double separationMm, string band, string stages, out ExportConfig cfg)
+        {
+            var os = new FakeOpticStudio(kind, separationMm);
+            cfg = Cfg(("{ 'sampling': " + band + ", 'beam': {'waistRadiusM': 2e-3}, 'stages': " + stages + " }").Replace('\'', '"'));
+            return SampleFake(os, cfg);
+        }
+
+        private const string PrismBand = "{'minWavelengthM': 0.77e-6, 'maxWavelengthM': 0.83e-6, 'count': 40, 'carrierWavelengthM': 0.8e-6}";
+        private const string MartinezBand = "{'minWavelengthM': 1.015e-6, 'maxWavelengthM': 1.045e-6, 'count': 40, 'carrierWavelengthM': 1.03e-6}";
+
+        [Test(Reference = "Fork, Martinez, Gordon, Opt. Lett. 9, 150 (1984): prism-pair phase path P = L cos(beta); GDD = lambda^3 P'' / (2 pi c^2), TOD = -lambda^4 (3 P'' + lambda P''') / (4 pi^2 c^3)", Tolerance = "GDD 1e-4, TOD 1e-3")]
+        public void Stage_PrismPairGddAndTodEqualTheForkPathFormula()
+        {
+            const double L = 500; // mm tip to tip
+            var sample = SampleStage("prisms", L, PrismBand, "[ {'id': 'prisms', 'fromSurface': 2, 'toSurface': 6, 'fitDegree': 5} ]", out var cfg);
+            var res = DispersionStages.Analyse(sample, cfg.Stages[0]);
+            double lam = 0.8e-6, Lm = L * 1e-3;
+            Func<double, double> P = um => PrismPairPath(um, Lm);
+            double p2 = Deriv(P, 0.8, 0.01, 2) * 1e12, p3 = Deriv(P, 0.8, 0.01, 3) * 1e18; // per m^2, per m^3
+            double gdd = lam * lam * lam * p2 / (2 * Math.PI * CLight * CLight);
+            double tod = -Math.Pow(lam, 4) * (3 * p2 + lam * p3) / (4 * Math.PI * Math.PI * Math.Pow(CLight, 3));
+            Assert.Close(gdd, res.GddS2, 1e-4, 0, "prism-pair GDD (negative)");
+            Assert.Close(tod, res.TodS3, 1e-3, 0, "prism-pair TOD");
+            Assert.True(res.GddS2 < 0, "anomalous GDD, as the textbook prism compressor");
+            // the closed form at the carrier: beta' = 2 n' (Brewster, minimum deviation), so GDD = -4 L n'^2 lambda^3 / (2 pi c^2)
+            double np = Deriv(u => FakeOpticStudio.SilicaIndex(u), 0.8, 0.01, 1) * 1e6; // per m
+            Assert.Close(-lam * lam * lam * 4 * Lm * np * np / (2 * Math.PI * CLight * CLight), res.GddS2, 1e-4, 0, "GDD = -4 L n'^2 lambda^3 / (2 pi c^2)");
+            Assert.True(res.FitRmsS < 1e-3 * res.DelaySpreadS, "the polynomial describes the group delay");
+            var half = SampleStage("prisms", L / 2, PrismBand, "[ {'id': 'p', 'fromSurface': 2, 'toSurface': 6} ]", out var cfg2);
+            Assert.Close(0.5, DispersionStages.Analyse(half, cfg2.Stages[0]).GddS2 / res.GddS2, 1e-4, 0, "GDD proportional to the separation");
+        }
+
+        [Test(Reference = "Martinez, IEEE JQE 23, 59 (1987): the stretcher is a grating pair of effective separation a + b - 2 f along the axis (negative: stretching); Treacy, IEEE JQE 5, 454 (1969)", Tolerance = "GDD 1e-5, TOD 1e-4, FOD 0.15")]
+        public void Stage_MartinezStretcherEqualsTheTreacyPairOfNegativeSeparation()
+        {
+            const double ab = 700; // mm: a = b, f = 1000 mm, so a + b - 2 f = -600 mm
+            var sample = SampleStage("martinez", ab, MartinezBand, "[ {'id': 'stretcher', 'fromSurface': 2, 'toSurface': 6, 'fitDegree': 5} ]", out var cfg);
+            var res = DispersionStages.Analyse(sample, cfg.Stages[0]);
+            double d = 1e-3 / FakeOpticStudio.MartinezLinesPerMm, gam = FakeOpticStudio.MartinezAoiDeg * Math.PI / 180;
+            double th0 = Math.Asin(FakeOpticStudio.MartinezCarrierUm * 1e-6 / d - Math.Sin(gam));
+            double G = (2 * ab - 2 * FakeOpticStudio.MartinezFocalLengthMm) * 1e-3 * Math.Cos(th0); // perpendicular separation of the equivalent pair
+            // group delay of a Treacy pair as a function of omega (closed form), differentiated numerically about the carrier
+            Func<double, double> tau = w =>
+            {
+                double lam = 2 * Math.PI * CLight / w, td = Math.Asin(lam / d - Math.Sin(gam));
+                return G / CLight * (1 + Math.Cos(gam - td)) / Math.Cos(td);
+            };
+            double wc = 2 * Math.PI * CLight / 1.03e-6, hw = wc * 1e-3;
+            double gdd = Deriv(tau, wc, hw, 1), tod = Deriv(tau, wc, hw, 2), fod = Deriv(tau, wc, hw * 3, 3);
+            Assert.Close(GratingPairTerm.TreacyGdd(1.03e-6, 1 / d, gam, G, -1), gdd, 1e-6, 0, "the closed form of the group delay reproduces the Treacy GDD");
+            Assert.Close(gdd, res.GddS2, 1e-5, 0, "Martinez GDD = Treacy(a + b - 2 f)");
+            Assert.True(res.GddS2 > 0, "positive GDD: a stretcher");
+            Assert.Close(tod, res.TodS3, 1e-4, 0, "Martinez TOD");
+            Assert.Close(fod, res.FodS4, 0.15, 0, "Martinez FOD (the fourth-order term of a fit over a 3 % band)");
+            // gratings at the focal planes (a = b = f): no dispersion at all
+            var conj = SampleStage("martinez", FakeOpticStudio.MartinezFocalLengthMm, MartinezBand, "[ {'id': 's', 'fromSurface': 2, 'toSurface': 6} ]", out var cfg2);
+            Assert.True(Math.Abs(DispersionStages.Analyse(conj, cfg2.Stages[0]).GddS2) < 1e-6 * Math.Abs(res.GddS2), "a = b = f: the gratings are conjugate, GDD 0");
+        }
+
+        [Test]
+        public void Stage_ReplacesTheGapElementsWithOneTaylorElementThatRunsLikeTheTable()
+        {
+            var s = SampleStage("prisms", 500, PrismBand, "[ {'id': 'prisms', 'fromSurface': 2, 'toSurface': 6} ]", out var cfg);
+            var notes = new System.Collections.Generic.List<string>();
+            var withStage = SystemBuilder.Build(s, cfg, notes);
+            var cfg0 = Cfg(("{ 'sampling': " + PrismBand + ", 'beam': {'waistRadiusM': 2e-3} }").Replace('\'', '"'));
+            var table = SystemBuilder.Build(s, cfg0);
+            Assert.True(table.Elements.Any(e => e.Type == "dispersion" && e.Json.Has("groupDelayS")), "without stages the gaps are tables");
+            var el = withStage.Elements.Single(e => e.Id == "stage_prisms");
+            Assert.True(el.Json.Has("gddS2") && el.Json.Has("todS3") && el.Json.Has("fodS4") && !el.Json.Has("groupDelayS"), "one Taylor element");
+            Assert.True(withStage.Elements.Count(e => e.Type == "dispersion" && e.Json.Has("groupDelayS")) < table.Elements.Count(e => e.Type == "dispersion" && e.Json.Has("groupDelayS")), "the gap tables of the stage are gone");
+            Assert.Equal(table.Elements.Count(e => e.Type == "interface"), withStage.Elements.Count(e => e.Type == "interface"), "interfaces are kept");
+            Assert.True(notes.Any(x => x.StartsWith("stage 'prisms'") && x.Contains("GDD")), "a note with the numbers");
+            Assert.Close(DispersionStages.Analyse(s, cfg.Stages[0]).GddS2, withStage.Source.GetArray("stages")[0].AsObject().GetDouble("gddS2", 0), 1e-12, 0, "source.stages");
+            // the engine: the Taylor element and the table give the same dispersion at the carrier
+            Func<SystemDescription, RunResult> run = sys => Go(sys, Spec(Gauss(0.8e-6, 20e-15, 1e-9), O("physics", O("absoluteIndex", false))));
+            var rs = run(withStage); var rt = run(table);
+            Assert.Close(rt.FinalSystem.GddS2, rs.FinalSystem.GddS2, 2e-3, 0, "GDD of the system: stage element == table");
+            Assert.Close(rt.FinalSystem.TodS3, rs.FinalSystem.TodS3, 2e-2, 0, "TOD of the system: stage element == table");
+            // analysed only
+            var cfgOnly = Cfg(("{ 'sampling': " + PrismBand + ", 'beam': {'waistRadiusM': 2e-3}, 'stages': [ {'id': 'x', 'fromSurface': 2, 'toSurface': 6, 'replace': false} ] }").Replace('\'', '"'));
+            var only = SystemBuilder.Build(s, cfgOnly);
+            Assert.False(only.Elements.Any(e => e.Id == "stage_x"), "replace false keeps the tables");
+            Assert.Equal(1, only.Source.GetArray("stages").Count, "but reports the stage");
+        }
+
+        [Test]
+        public void Stage_ConfigErrorsNonlinearElementsAndSampleFileRoundTrip()
+        {
+            Assert.Throws<JsonException>(() => Cfg(@"{ ""stages"": [ {""fromSurface"": 3, ""toSurface"": 3} ] }"), "empty stage");
+            Assert.Throws<JsonException>(() => Cfg(@"{ ""stages"": [ {""fromSurface"": 0, ""toSurface"": 3} ] }"), "from must be at least 1");
+            Assert.Throws<JsonException>(() => Cfg(@"{ ""stages"": [ {""fromSurface"": 1, ""toSurface"": 3, ""fitDegree"": 2} ] }"), "degree below 3");
+            var s = SampleStage("prisms", 500, PrismBand, "[ {'id': 'a', 'fromSurface': 2, 'toSurface': 40} ]", out var cfg);
+            Assert.Throws<ArgumentException>(() => DispersionStages.Analyse(s, cfg.Stages[0]), "surface beyond the last");
+            var few = SampleStage("prisms", 500, "{'minWavelengthM': 0.77e-6, 'maxWavelengthM': 0.83e-6, 'count': 4, 'carrierWavelengthM': 0.8e-6}", "[ {'id': 'a', 'fromSurface': 2, 'toSurface': 6} ]", out var cfgFew);
+            Assert.Throws<ArgumentException>(() => DispersionStages.Analyse(few, cfgFew.Stages[0]), "too few wavelengths for the degree");
+            // a nonlinear pass inside the stage is refused (the argon MPC has bulk elements)
+            var os = new FakeOpticStudio("mpc");
+            var cm = Cfg(@"{ ""sampling"": {""minWavelengthM"": 1.0e-6, ""maxWavelengthM"": 1.06e-6, ""count"": 12, ""carrierWavelengthM"": 1.03e-6}, ""beam"": {""waistRadiusM"": 0.2e-3},
+                ""media"": [ { ""matchMaterial"": ""ARGON"", ""material"": ""Ar"", ""nonlinear"": true, ""definition"": { ""gas"": { ""species"": ""Ar"", ""pressureBar"": 1.5 } } } ],
+                ""stages"": [ {""id"": ""cell"", ""fromSurface"": 1, ""toSurface"": 9} ] }");
+            var sm = SampleFake(os, cm);
+            Assert.Throws<JsonException>(() => SystemBuilder.Build(sm, cm), "nonlinear element inside a stage");
+            // the sample file reproduces the stage (zemax-build without OpticStudio)
+            var back = ZemaxSample.FromJson(JsonValue.Parse(s.ToJson().ToJson(false)).AsObject());
+            var st = new StageExport { Id = "r", FromSurface = 2, ToSurface = 6 };
+            Assert.Close(DispersionStages.Analyse(s, st).GddS2, DispersionStages.Analyse(back, st).GddS2, 1e-12, 0, "stage GDD from the saved sample");
+        }
     }
 }

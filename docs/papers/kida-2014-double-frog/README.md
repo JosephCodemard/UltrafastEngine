@@ -82,7 +82,7 @@ Fraction of retrievals with both pulses in the right time direction (dotted: 50 
    to 4e-3 although the truth has zero) and does not move from 600 to 3000 iterations. So it is stagnation in a deep local minimum, not an exact
    ambiguity (an exact twin would reach G = 0). The paper says the twin appears at random. Likely reason: algorithm details of the
    start and the step order (the paper's are not given): not an engine bug, but an observation about `multiFrog` when a pulse has no SHG trace of its own.
-   Minimal reproduction: `repro_2.py`. The same six starts with the third trace find the truth every time.
+   Minimal reproduction: `repro_2.py`. WP P12: the near-flat start is the cause; `initialPhaseSpreadRad` = 30 finds the truth for about 11 of 24 seeds (limitation documented in `docs/reference/retrieval.md`). The same six starts with the third trace find the truth every time.
 2. **GDD of the dichroic substrate: 25.6 fs^2 (paper) vs 18.2 fs^2 (engine).** Debugged first: the engine's value
    equals an independent second derivative of Malitson's fused-silica formula (18.14 fs^2, `repro_1.py`), so the
    engine is right for 3 mm of fused silica at 1200 nm. 25.6 fs^2 would need 4.2 mm, or other glass in the path;

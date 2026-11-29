@@ -222,7 +222,7 @@ namespace UltrafastEngine.Crystals
             bPow = Math.Min(bPow, 0); // never coarser than the incoming grid
             int maxN = ctx.Run.Run.Grid.MaxN;
             while (W0 * Math.Pow(2, aPow) / (g0.DTime * Math.Pow(2, bPow)) > Math.Min(maxN, spatial ? (1 << 16) : maxN)) bPow++;
-            var gMain = GridResampler.Derive(g0, aPow, bPow, wMain);
+            var gMain = GridResampler.Derive(g0, aPow, bPow, wMain).WithFrameOf(g0);   // the main colour keeps the run's frame (WP P9)
             int n = gMain.N; double dwInt = gMain.DOmega;
             FrequencyGrid GridAt(double w) => FrequencyGrid.Create(n, gMain.DTime, Math.Round(w / dwInt) * dwInt);
             // carriers snapped so that w3 = w1 + w2 exactly
@@ -676,7 +676,7 @@ namespace UltrafastEngine.Crystals
                     else ctx.PhaseLost = true;
                 }
             }
-            var downstream = ctx.DownstreamGrid?.Invoke(outP) ?? outP.Grid;
+            var downstream = (ctx.DownstreamGrid?.Invoke(outP) ?? outP.Grid).WithFrameOf(g0);   // a new carrier keeps its own centre (reach test)
             var final = GridResampler.Resample(outP, downstream, out double lostOut);
             if (lostOut > 1e-4) notes.Add(string.Format(CultureInfo.InvariantCulture, "{0:P3} of the output field's energy fell outside the downstream grid", lostOut));
             final.Profile = outP.Profile;

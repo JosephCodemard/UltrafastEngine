@@ -37,8 +37,8 @@ namespace UltrafastEngine.Cli
         Write a commented starter run spec.
   ultrafast plugins [list|install <folder|zip>|remove <id>|paths]
         Installed plugins (fitting, zemax, ...), where they are searched, and installing / removing them.
-  ultrafast schema [system|run] [-o file.schema.json]
-        JSON Schema of system files / run specs (for editor autocompletion; see docs/reference/schema.md).
+  ultrafast schema [system|run|study] [-o file.schema.json]
+        JSON Schema of system files / run specs / studies (for editor autocompletion; see docs/reference/schema.md).
   ultrafast reference [-o options.md]
         Markdown reference of every option (generated from the engine; docs/reference/options.md).
   ultrafast migrate <file.ufs|run.json> [-o out]
@@ -50,10 +50,12 @@ namespace UltrafastEngine.Cli
   ultrafast study <study.json> [-o <dir>] [--parallel <n>] [--backend <name>]
         Parameter scan (grid, random, LHS, Sobol), optimisation or sensitivity study (docs/reference/studies.md).
   ultrafast retrieve <pcgpa|epie|dscan|gerchbergSaxton> <trace.npz|trace.json> [--kind shg-frog|pg-frog|sd-frog|xfrog|dscan] [--fundamental spectrum.csv]
-                     [--material FusedSilica] [--instrument name] [--iterations n] [-o <dir>]
+                     [--reference gate.csv] [--material FusedSilica] [--instrument name] [--iterations n] [-o <dir>]
+  ultrafast retrieve multiFrog <spec.json> [--iterations n] [-o <dir>]
         Pulse retrieval from a FROG or d-scan trace (or a results folder's result.npz: --instrument picks the trace; the
         kind is read from summary.json there; a bare trace needs --kind unless it is symmetric in the delay = SHG);
-        writes retrieved_spectrum.csv (usable as a run-spec pulse).
+        writes retrieved_spectrum.csv (usable as a run-spec pulse). --reference: the measured gate pulse of an XFROG trace (CSV of
+        wavelength, intensity, phase in rad). multiFrog: several traces that share pulses, from a spec file (docs/reference/retrieval.md).
   ultrafast materials list | show <name|page> | import <page.yml> [--name <name>]
         Built-in materials, gases and bundled refractiveindex.info pages; add a page to the user library.
 Docs: docs/index.md   Examples: docs/examples/";
@@ -301,22 +303,7 @@ Docs: docs/index.md   Examples: docs/examples/";
             return r;
         }
 
-        private static int RetrieveCommand(string[] a)
-        {
-            var p = Args(a);
-            if (p.Length < 2) { Console.Error.WriteLine("usage: ultrafast retrieve <pcgpa|epie|dscan|gerchbergSaxton> <trace.npz|trace.json> [--kind ...] [--fundamental spectrum.csv] [-o dir]"); return 1; }
-            var req = new JsonObject().Set("command", "retrieve").Set("method", p[0]).Set("trace", Path.GetFullPath(p[1]));
-            if (Opt(a, "--kind") != null) req.Set("kind", Opt(a, "--kind"));
-            if (Opt(a, "--fundamental") != null) req.Set("fundamental", Path.GetFullPath(Opt(a, "--fundamental")));
-            if (Opt(a, "--material") != null) req.Set("material", Opt(a, "--material"));
-            if (Opt(a, "--instrument") != null) req.Set("instrument", Opt(a, "--instrument"));
-            var opt = new JsonObject(); if (Opt(a, "--iterations") != null) opt.Set("maxIterations", int.Parse(Opt(a, "--iterations"))); req.Set("options", opt);
-            req.Set("output", Path.GetFullPath(Opt(a, "-o") ?? "retrieval"));
-            var res = Commands.Execute(req);
-            Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0}: error {1:G3} after {2} iterations, FWHM {3:G4} fs -> {4}", res.GetString("method"), res.GetDouble("error", double.NaN), res.GetInt("iterations", 0), res.GetDouble("fwhmS", double.NaN) * 1e15, req.GetString("output")));
-            foreach (var n in res.GetArray("notes") ?? new JsonArray()) Console.WriteLine("  " + n.AsString());
-            return 0;
-        }
+        private static int RetrieveCommand(string[] a) => Api.RetrieveCli.Run(a, Console.Out, Console.Error);
 
         private static int MaterialsCommand(string[] a)
         {
@@ -340,7 +327,8 @@ Docs: docs/index.md   Examples: docs/examples/";
         private static int SchemaCommand(string[] a)
         {
             string which = Positional(a).FirstOrDefault() ?? "system";
-            var schema = which.StartsWith("r", StringComparison.OrdinalIgnoreCase) ? Schema.SchemaGenerator.RunSchema() : Schema.SchemaGenerator.SystemSchema();
+            var schema = which.StartsWith("r", StringComparison.OrdinalIgnoreCase) ? Schema.SchemaGenerator.RunSchema()
+                : which.StartsWith("st", StringComparison.OrdinalIgnoreCase) ? Schema.SchemaGenerator.StudySchema() : Schema.SchemaGenerator.SystemSchema();
             string text = schema.ToJson(true);
             string o = Opt(a, "-o");
             if (o == null) Console.WriteLine(text); else { File.WriteAllText(o, text); Console.WriteLine("wrote " + o); }

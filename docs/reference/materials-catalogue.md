@@ -13,7 +13,7 @@ How the files work, how to override a value and how runs report the values they 
 
 A run that uses an `approximate` or `unverified` value says so in its notes and lists it under `unverifiedInputs` in `summary.json`.
 
-**190 quantities in 54 entries: 43 verified, 70 approximate, 75 unverified.**
+**196 quantities in 57 entries: 46 verified, 70 approximate, 78 unverified.**
 
 ## Solids and liquids
 
@@ -303,6 +303,39 @@ thin-film Cauchy approximation.
 |---|---|---|---|---|
 | `index` | model = cauchy; coefficients = [1.45, 0.0036, 0] | approximate | film indices depend on the process (a few 1e-2) | generic ion-beam-sputtered Cauchy fit n = A + B / l^2 + C / l^4 (l in um); the original code did not record a source; use your coating vendor's data for real designs |
 | `n2` | valueM2PerW = 0 | unverified | 0 means not set, not a measured zero | not set: no value was entered for thin films (give one if the B-integral of a coating matters) |
+
+### Ag
+
+Silver (opaque metal, complex index n + ik; for mirrors: put it in the mirror's "after"). Aliases: `SILVER`.
+
+metal: n and k are tabulated, k drives the reflectance of a mirror whose "after" is this material; not a transmitting material.
+
+| quantity | values | status | uncertainty | source |
+|---|---|---|---|---|
+| `index` | model = tabulatedNk; referenceMedium = vacuum; wavelengthsUm = [0.24797, 0.25289, 0.25791, ... (200 values)]; n = [0.84863, 0.82493, 0.79699, ... (200 values)]; k = [1.192, 1.2193, 1.2844, ... (200 values)]; validRangeUm = [0.24797, 12.398] (temperatureK 293.15) | verified |  | A. D. Rakic, A. B. Djurisic, J. M. Elazar, M. L. Majewski, Appl. Opt. 37, 5271 (1998), doi 10.1364/AO.37.005271, Brendel-Bormann (BB) model fit of experimental data; table fetched from the refractiveindex.info database (CC0) page main/Ag/nk/Rakic-BB.yml, https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/main/database/data/main/Ag/nk/Rakic-BB.yml (sha256 56e5900dbe690177..., fetched 2026-11-28) Check: agrees with main/Ag/nk/Rakic-BB.yml to 0.0e+00 (all 200 rows of wavelength, n and k; the table was written from the fetched page by script, not typed, and re-read to check). Outside the range the end values are held; real metal films differ from the bulk fit by the deposition process (a few %). |
+| `n2` | valueM2PerW = 0 | unverified | 0 means not set, not a measured zero | not set: a metal mirror is opaque, the Kerr effect of the skin layer is not modelled |
+
+### Au
+
+Gold (opaque metal, complex index n + ik; for mirrors: put it in the mirror's "after"). Aliases: `GOLD`.
+
+metal: n and k are tabulated, k drives the reflectance of a mirror whose "after" is this material; not a transmitting material.
+
+| quantity | values | status | uncertainty | source |
+|---|---|---|---|---|
+| `index` | model = tabulatedNk; referenceMedium = vacuum; wavelengthsUm = [0.24797, 0.25201, 0.25612, ... (200 values)]; n = [1.4943, 1.5158, 1.5382, ... (200 values)]; k = [1.9575, 1.9594, 1.9605, ... (200 values)]; validRangeUm = [0.24797, 6.1992] (temperatureK 293.15) | verified |  | A. D. Rakic, A. B. Djurisic, J. M. Elazar, M. L. Majewski, Appl. Opt. 37, 5271 (1998), doi 10.1364/AO.37.005271, Brendel-Bormann (BB) model fit of experimental data; table fetched from the refractiveindex.info database (CC0) page main/Au/nk/Rakic-BB.yml, https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/main/database/data/main/Au/nk/Rakic-BB.yml (sha256 acff0e908039bde7..., fetched 2026-11-28) Check: agrees with main/Au/nk/Rakic-BB.yml to 0.0e+00 (all 200 rows of wavelength, n and k; the table was written from the fetched page by script, not typed, and re-read to check). Outside the range the end values are held; real metal films differ from the bulk fit by the deposition process (a few %). |
+| `n2` | valueM2PerW = 0 | unverified | 0 means not set, not a measured zero | not set: a metal mirror is opaque, the Kerr effect of the skin layer is not modelled |
+
+### Al
+
+Aluminium (opaque metal, complex index n + ik; for mirrors: put it in the mirror's "after"). Aliases: `ALUMINIUM`, `ALUMINUM`.
+
+metal: n and k are tabulated, k drives the reflectance of a mirror whose "after" is this material; not a transmitting material.
+
+| quantity | values | status | uncertainty | source |
+|---|---|---|---|---|
+| `index` | model = tabulatedNk; referenceMedium = vacuum; wavelengthsUm = [0.061992, 0.06463, 0.067381, ... (200 values)]; n = [0.66415, 0.62647, 0.58276, ... (200 values)]; k = [0.0092039, 0.011074, 0.013512, ... (200 values)]; validRangeUm = [0.061992, 247.97] (temperatureK 293.15) | verified |  | A. D. Rakic, A. B. Djurisic, J. M. Elazar, M. L. Majewski, Appl. Opt. 37, 5271 (1998), doi 10.1364/AO.37.005271, Brendel-Bormann (BB) model fit of experimental data; table fetched from the refractiveindex.info database (CC0) page main/Al/nk/Rakic-BB.yml, https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/main/database/data/main/Al/nk/Rakic-BB.yml (sha256 2e3d1e790c5c3726..., fetched 2026-11-28) Check: agrees with main/Al/nk/Rakic-BB.yml to 0.0e+00 (all 200 rows of wavelength, n and k; the table was written from the fetched page by script, not typed, and re-read to check). Outside the range the end values are held; real metal films differ from the bulk fit by the deposition process (a few %). |
+| `n2` | valueM2PerW = 0 | unverified | 0 means not set, not a measured zero | not set: a metal mirror is opaque, the Kerr effect of the skin layer is not modelled |
 
 ## Gases
 
@@ -777,6 +810,9 @@ The to-do list for anyone with the papers: every quantity whose status is not `v
 | Al2O3_film | `n2` | unverified | not set: no value was entered for thin films (give one if the B-integral of a coating matters) |
 | SiO2_film | `index` | approximate | generic ion-beam-sputtered Cauchy fit n = A + B / l^2 + C / l^4 (l in um); the original code did not record a source; use your coating vendor's data for real designs |
 | SiO2_film | `n2` | unverified | not set: no value was entered for thin films (give one if the B-integral of a coating matters) |
+| Ag | `n2` | unverified | not set: a metal mirror is opaque, the Kerr effect of the skin layer is not modelled |
+| Au | `n2` | unverified | not set: a metal mirror is opaque, the Kerr effect of the skin layer is not modelled |
+| Al | `n2` | unverified | not set: a metal mirror is opaque, the Kerr effect of the skin layer is not modelled |
 | blowWood | `response` | approximate | K. J. Blow and D. Wood, IEEE J. Quantum Electron. 25, 2665 (1989); the constants 12.2 fs and 32 fs are the ones in common use for fused silica |
 | blowWood | `ramanFraction` | approximate | Blow-Wood / Agrawal, Nonlinear Fiber Optics: fR = 0.18 for fused silica; Lin and Agrawal (2006) give 0.245 with the boson peak |
 | blowWood | `anisotropicFraction` | approximate | anisotropic share of the Raman response (Lin and Agrawal fb + fc = 0.25), from the measured depolarisation of the Raman spectrum |

@@ -24,10 +24,11 @@ Defaults and types: [options](options.md#compute), [outputs](options.md#outputs)
 | part | estimated size | notes |
 |---|---|---|
 | pulses | (enabled elements + 1) × 2 polarisations × N × 16 B | the pulse after every element, and the input. N is the grid size (`grid.n`, or the planned one) |
-| transverse profiles | (kept profiles + 1) × M × `spectralSamples` × 16 B, × 2 for `polarization: "vector"` | only with a spatial model. M is `points` (radial) or `nx` × `ny` (cartesian) of the largest spatial element; the + 1 is the profile in flight. Kept profiles: every spatial element with `"all"`; with `"used"` the bound min(spatial elements, max(1, instruments) + 1) |
+| transverse profiles | (kept profiles + 1) × M × `spectralSamples` × 16 B, × 2 for `polarization: "vector"` or a cubic-anisotropic Kerr medium (XPW; not with `"scalar"`) | only with a spatial model. M is `points` (radial) or `nx` × `ny` (cartesian) of the largest spatial element; the + 1 is the profile in flight. Kept profiles: every spatial element with `"all"`; with `"used"` the bound min(spatial elements, max(1, instruments) + 1) |
 | solver workspace | the largest of 24 arrays of N complex samples (1-D), 8 arrays of M × (frequency block) complex samples (linear spatial) and 10 arrays of M × N (nonlinear spatial), × 2 for vector fields | `transverse.frequencyBlock` cuts the spatial part. The state of a nonlinear spatial element is counted as 10 arrays of M × N complex samples (Limits) |
 | delayed-light tail | (6 + places) × 2 × N_long × 16 B | only with `grid.tail`, and not counted in a branched system. Places: the end, every instrument and every probe. N_long is the long grid, capped by `grid.maxN` |
 | instrument read-outs | 16 arrays of N doubles per instrument | a lower bound; spectrograms and traces with two axes need more |
+| z snapshots | `outputs.zSnapshots` × N × 40 B per element that takes them | the x polarisation; only propagating nonlinear elements ([Results](results.md#field-along-z-zsnapshots)); `zSnapshotElements` limits them |
 
 A single profile on a 1920 × 1080 grid with 48 stored frequencies is 1920 × 1080 × 48 × 16 B = 1.6 GB, so `"all"`
 over ten spatial elements is the difference between a run and no run. In a branched system (`topology: branched`)
@@ -91,7 +92,8 @@ least 1, when that many propagations of this size would not fit together. Detail
 
 * The estimate equals the hand count of each part for a 1-D run, a radial run with `"all"` and `"used"`, and a cartesian
   vector run (`MemoryEstimateTests.Estimate_OneDimensional_MatchesTheHandCount`, `..._Radial_MatchesTheHandCount_AllAndUsed`,
-  `..._CartesianVector_MatchesTheHandCount`).
+  `..._CartesianVector_MatchesTheHandCount`), and a cubic-anisotropic (XPW) spatial element counts two polarisations
+  (`..._CubicKerrSpatialElement_CountsTwoPolarisations`).
 * A limit below the estimate fails at compile, above it passes; a fake free memory gives the 80 % warning
   (`MemoryEstimateTests.Limit_BelowTheEstimate_FailsAtCompile_AboveItPasses`, `..._FreeMemory_Above80Percent_Warns_NotBelow`).
 * Retained memory of a real run: 0.1 × estimate < retained ≤ estimate
@@ -113,6 +115,7 @@ least 1, when that many propagations of this size would not fit together. Detail
 * The estimate counts profiles of the largest spatial element only, and with `"used"` a bound, not the exact set.
 * `polarization: "auto"` is counted as vector when the input pulse has a y component; an auto profile that becomes vector later
   (a waveplate turns an x pulse) is counted as scalar (half the profile size).
+  A cubic-anisotropic Kerr medium (XPW), which forces vector fields, is counted as vector.
 * The delayed-light tail of a branched system and the two-dimensional instrument outputs are not counted.
 * The peak memory *during* a run is set by the .NET garbage collector, which returns large freed arrays late; the
   estimate describes what is held, not the peak ([Transverse](transverse.md#large-grids-streaming-and-memory)).

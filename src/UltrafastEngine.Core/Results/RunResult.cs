@@ -55,6 +55,12 @@ namespace UltrafastEngine.Results
         /// probes, instrument locations and "end".</summary>
         public Engine.TailLedger TailLedger { get; set; }
         public Dictionary<string, PulseField> TailAt { get; } = new Dictionary<string, PulseField>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>The run-time Gaussian beam at the exit of each element that a kerrLens element before it (or itself) changed, by element id
+        /// (Engine/CarriedBeam.cs); elements not listed have the compile-time tracked beam (<c>CompiledElement.BeamOut</c>).</summary>
+        public Dictionary<string, Optics.BeamState> CarriedBeams { get; } = new Dictionary<string, Optics.BeamState>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The tracked beam at the exit of an element: the carried Kerr-lensed one if there is one, else <paramref name="compiled"/>.</summary>
+        public Optics.BeamState TrackedBeamAt(string id, Optics.BeamState compiled) => id != null && CarriedBeams.TryGetValue(id, out var b) ? b : compiled;
         public List<InstrumentOutput> Instruments { get; } = new List<InstrumentOutput>();
         /// <summary>Instruments compared with recorded data ("measured" in the instrument spec): residuals, chi^2,
         /// rms error, scalar readings. docs/reference/measured-data.md.</summary>

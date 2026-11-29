@@ -67,6 +67,19 @@ namespace UltrafastEngine.Schema
             return w.Distinct().ToList();
         }
 
+        /// <summary>Unknown or mistyped keys of a study (top level, parameters, objective, sensitivity, coherence).
+        /// <paramref name="inline"/>: the study keys sit in an API request, which also carries "command" and "study".</summary>
+        public static List<string> CheckStudy(JsonObject study, bool inline = false)
+        {
+            var w = new List<string>();
+            var spec = OptionRegistry.Get("study", "");
+            if (study == null || spec == null) return w;
+            var o = study;
+            if (inline) { o = new JsonObject(); foreach (var kv in study) if (kv.Key != "command" && kv.Key != "study") o.Set(kv.Key, kv.Value); }
+            CheckObject(o, spec, "Study", w);
+            return w.Distinct().ToList();
+        }
+
         /// <summary>Check one object against a spec (plus every spec in the given extra categories, e.g. the common
         /// instrument keys contributed by plugins). Recurses into declared nested objects and models.</summary>
         public static void CheckObject(JsonObject o, ComponentSpec spec, string where, List<string> warnings, IEnumerable<string> extraCategories = null)

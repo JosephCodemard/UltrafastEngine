@@ -213,6 +213,7 @@ namespace UltrafastEngine.Plugins.Gpu
     {
         internal readonly CudaApi Api;
         internal readonly IntPtr Ctx, Module;
+        private IntPtr _singleModule;
         internal readonly int Dev;
         private readonly Dictionary<string, IntPtr> _functions = new Dictionary<string, IntPtr>();
         private readonly Dictionary<string, IntPtr> _extraModules = new Dictionary<string, IntPtr>();
@@ -252,21 +253,28 @@ namespace UltrafastEngine.Plugins.Gpu
             lock (_functions) _extraModules[kernelName] = mod;
         }
 
+        protected override void BuildSingle(string source)
+        {
+            MakeCurrent();
+            _singleModule = Load(Api, Compile(Api, _cc, source, "ultrafast_kernels_f32.cu", true));
+        }
+
         /// <summary>PTX for compute capability <paramref name="cc"/> (falls back to older virtual architectures when
         /// NVRTC does not know the device's).</summary>
-        private static byte[] Compile(CudaApi api, int cc, string source, string fileName)
+        private static byte[] Compile(CudaApi api, int cc, string source, string fileName, bool single = false)
         {
             var src = Encoding.ASCII.GetBytes(source + "\0");
             var name = Encoding.ASCII.GetBytes(fileName + "\0");
             string lastLog = "";
             var archs = new List<int> { cc };
             foreach (var a in new[] { 90, 89, 86, 80, 75, 70, 61, 60, 52 }) if (a < cc && !archs.Contains(a)) archs.Add(a);
-            var ptrs = stackalloc byte*[3];
+            var ptrs = stackalloc byte*[4];
             foreach (var arch in archs)
             {
                 IntPtr prog;
                 fixed (byte* s = src) fixed (byte* nm = name) api.Check(api.NvrtcCreateProgram(&prog, s, nm, 0, null, null), "nvrtcCreateProgram");
-                var opts = new[] { "--gpu-architecture=compute_" + arch, "-DUF_CUDA=1", "--fmad=false" }.Select(o => Encoding.ASCII.GetBytes(o + "\0")).ToArray();
+                var opts = (single ? new[] { "--gpu-architecture=compute_" + arch, "-DUF_CUDA=1", "--fmad=false", "-D" + Kernels.SingleDefine + "=1" }
+                                   : new[] { "--gpu-architecture=compute_" + arch, "-DUF_CUDA=1", "--fmad=false" }).Select(o => Encoding.ASCII.GetBytes(o + "\0")).ToArray();
                 var handles = opts.Select(o => System.Runtime.InteropServices.GCHandle.Alloc(o, System.Runtime.InteropServices.GCHandleType.Pinned)).ToArray();
                 try
                 {
@@ -305,7 +313,8 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 if (_functions.TryGetValue(name, out var f)) return f;
                 var b = Encoding.ASCII.GetBytes(name + "\0");
-                var mod = _extraModules.TryGetValue(name, out var m) ? m : Module;
+                var mod = _extraModules.TryGetValue(name, out var m) ? m
+                        : name.EndsWith(Kernels.SingleSuffix, StringComparison.Ordinal) && _singleModule != IntPtr.Zero ? _singleModule : Module;
                 fixed (byte* p = b) Api.Check(Api.ModuleGetFunction(&f, mod, p), "cuModuleGetFunction " + name);
                 _functions[name] = f;
                 return f;
@@ -383,7 +392,8 @@ namespace UltrafastEngine.Plugins.Gpu
                     var a = args[i];
                     if (a.Kind == 0) vals[i] = ((CuBuffer)a.Buffer).Ptr;
                     else if (a.Kind == 1) { vals[i] = 0; *(int*)&vals[i] = a.I; }
-                    else *(double*)&vals[i] = a.D;
+                    else if (a.Kind == 2) *(double*)&vals[i] = a.D;
+                    else { vals[i] = 0; *(float*)&vals[i] = (float)a.D; }
                     ptrs[i] = &vals[i];
                 }
                 _c.Api.Check(_c.Api.LaunchKernel(f, (uint)groups, 1, 1, (uint)_c.GroupSize, 1, 1, 0, S, ptrs, null), "cuLaunchKernel " + kernel);
