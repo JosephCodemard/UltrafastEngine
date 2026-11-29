@@ -110,8 +110,10 @@ DEVFN real cabs2(cplx a) { return a.x * a.x + a.y * a.y; }
    step it would change the energy coherently (6e-6 over the 3500 steps of a 20-pass cell). So uf_exp also stores the norm
    correction hr = (exp(2 Re L h) - |e|^2) / (2 |e|^2), computed with error-free products, at dst[len + i].x, and every product
    with the propagator (LINMUL: uf_mul, uf_axpy_mul, uf_rk_beta, whose first argument is always the propagator in this program)
-   adds e hr v inside fused multiply-adds before the last rounding, so |e| is right to O(1e-14) and only the phase keeps the
-   1e-7 rounding (it does not change the energy). The double program has neither (e is exact to 1e-16). */
+   adds e hr v inside fused multiply-adds before the last rounding, so |e| is right to O(1e-14). The phase keeps the float
+   rounding of Im(L) h (relative 6e-8 of the linear phase per step, the same sign every step: about 1e-7 of the accumulated
+   dispersion phase, e.g. 1e-3 rad at a window edge with 1e4 rad); it does not change the energy or the spectrum of a linear
+   step. The double program has neither (e is exact to 1e-16). */
 #ifdef UF_SINGLE
 DEVFN cplx cmul_lin(cplx e, real hr, cplx v)
 {
@@ -132,10 +134,13 @@ KERNEL void UF(uf_exp)(G const cplx* L, real h, G cplx* dst, int len)
         dst[i] = C2(ex, ey);
 #ifdef UF_SINGLE
         real hr = 0.0f;
-        if (m > 0.0f) {
-            real ch = ex * ex, cl = fma(ex, ex, -ch), sh = ey * ey, sl = fma(ey, ey, -sh);
-            real big = fmax(ch, sh), sm = fmin(ch, sh);
-            real q = ((big - 1.0f) + sm) + (cl + sl);           /* |e|^2 - 1, exact to O(1e-14) when |e| ~ 1 (Sterbenz) */
+        real ch = ex * ex, cl = fma(ex, ex, -ch), sh = ey * ey, sl = fma(ey, ey, -sh);
+        real big = fmax(ch, sh), sm = fmin(ch, sh);
+        /* only where |e|^2 >= 1/2: there big - 1 is exact (Sterbenz) and q = |e|^2 - 1 is exact to O(1e-14). A sample losing more
+           than half its energy in a half step (strong absorption, or a bin the linear rate switches off, ln = -690) keeps hr = 0:
+           its norm error is 1e-7 of an energy that is already small, and the formula would give 0/0 when |e|^2 rounds below 1e-7 */
+        if (m > 0.0f && big >= 0.5f) {
+            real q = ((big - 1.0f) + sm) + (cl + sl);
             hr = 0.5f * (expm1(2.0f * re) - q) / (1.0f + q);
         }
         dst[len + i] = C2(hr, 0.0f);

@@ -473,11 +473,50 @@ namespace UltrafastEngine.Tests
                         label, e, l1, di, fl, one.Records.Sum(x => x.BIntegralRad), dbl.Records.Sum(x => x.BIntegralRad), steps, dblSteps, sw.Elapsed.TotalSeconds));
                     if (!(e < 1e-6)) failures.Add(label + ": energy " + e.ToString("E2"));
                     if (!(l1 < 1e-4)) failures.Add(label + ": spectrum L1 " + l1.ToString("E2"));
+                    // regression guards ten times above the values measured on the Apple GPU and PoCL (speed.md table): a lost
+                    // compensation (8e-7 to 6e-6 in energy) or a broken operator fails here although the acceptance would pass
+                    if (!(e < 1e-6 && l1 < 1e-5 && di < 1e-3)) failures.Add(label + ": regression guard (energy < 1e-6, L1 < 1e-5, max |dI| / peak < 1e-3): " + e.ToString("E2") + ", " + l1.ToString("E2") + ", " + di.ToString("E2"));
+                    double pd = dbl.Records.Sum(x => double.IsNaN(x.BIntegralPulseAveragedRad) ? 0 : x.BIntegralPulseAveragedRad), ps = one.Records.Sum(x => double.IsNaN(x.BIntegralPulseAveragedRad) ? 0 : x.BIntegralPulseAveragedRad);
+                    if (!(Math.Abs(ps - pd) <= 1e-3 * Math.Max(pd, 1e-12))) failures.Add(label + ": pulse-averaged B " + ps + " against " + pd);
                     double bd = dbl.Records.Sum(x => x.BIntegralRad), bs = one.Records.Sum(x => x.BIntegralRad);
                     if (!(Math.Abs(bs - bd) <= 1e-3 * bd)) failures.Add(label + ": B-integral " + bs + " against " + bd);
                 }
             }
             Assert.True(failures.Count == 0, string.Join("; ", failures));   // every case and device is printed first
+        }
+
+        [Test(Category = "gpu", Reference = "Beer-Lambert law exp(-alpha L) (analytic); cross-check: the CPU in double for a vector Kerr + Raman plate with both steppers", Tolerance = "1e-6 (energy), 1e-5 (field at e^-40)")]
+        public void SinglePrecision_BeerLambertAndVectorPlate_BothSteppers_MatchDouble()
+        {
+            // a lossy, almost linear plate (n2 small but non-zero, so the element runs on the device): the energy must follow
+            // exp(-alpha L) -- this checks the norm correction of the propagator and the compensated state. alpha L = 40 in one step
+            // puts |e|^2 = e^-20 per half step, below the float range of the correction (the guard in uf_exp)
+            foreach (var (b, d) in SingleDevices())
+                foreach (var (alpha, len) in new[] { (10.0, 0.05), (8000.0, 5e-3) })
+                    foreach (var method in new[] { "adaptive", "rk4ip" })
+                    {
+                        var sys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "lossy",
+                            "materials", O("lossy", O("index", O("kind", "constant", "value", 1.45), "attenuation", alpha, "n2", 1e-26)),
+                            "elements", A(O("id", "p", "type", "bulk", "material", "lossy", "lengthM", len, "beam", O("kind", "constant", "radiusM", 40e-6)))));
+                        var run = O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "energyJ", 2e-6),
+                            "grid", O("auto", false, "n", 4096, "windowS", 2e-12), "stepper", O("method", method), "compute", On(b, O("precision", "single", "device", d)));
+                        var r = Simulation.Run(sys, Specs.RunSpec.FromJson(run));
+                        string label = b.Name + " #" + d + " alpha L = " + alpha * len + " " + method;
+                        Assert.True(OnDevice(r) && Notes(r).Contains(GpuBackend.SingleNote), label + ": on the device in single precision: " + Notes(r));
+                        double ratio = r.Output.TotalEnergyJ() / r.Input.TotalEnergyJ(), want = Math.Exp(-alpha * len);
+                        Console.WriteLine("    " + label + ": energy ratio / exp(-alpha L) - 1 = " + (ratio / want - 1).ToString("E2"));
+                        Assert.Close(want, ratio, alpha * len > 1 ? 1e-5 : 1e-6, 0, label + ": Beer-Lambert");
+                    }
+            foreach (var (b, d) in SingleDevices())
+                foreach (var method in new[] { "adaptive", "rk4ip" })
+                {
+                    var (cpu, dev) = Pair("vector", 4096, 0, On(b, O("precision", "single", "device", d)), O("method", method));
+                    var (e, l1, di, _) = Fp32Metrics(cpu, dev);
+                    string label = b.Name + " #" + d + " vector Kerr + Raman (anisotropic, coherent coupling) " + method;
+                    Console.WriteLine("    " + label + ": energy " + e.ToString("E2") + ", spectrum L1 " + l1.ToString("E2") + ", max |dI| / peak " + di.ToString("E2"));
+                    Assert.True(OnDevice(dev) && Notes(dev).Contains(GpuBackend.SingleNote), label + ": on the device in single precision: " + Notes(dev));
+                    Assert.Less(e, 1e-6, label + ": energy"); Assert.Less(l1, 1e-5, label + ": spectrum L1");
+                }
         }
 
         [Test(Reference = "G1: the 70 dB limit of the FP32 study (docs/reference/speed.md) holds for single as for mixed; every reduced-precision run on a GPU back-end warns with the expected error, with or without a device")]
