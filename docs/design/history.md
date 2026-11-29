@@ -891,7 +891,6 @@ before-sample density) and `uf_chi2_plasma_add` (Drude index and loss on every f
   the amplifier's between-pass GDD / TOD taken about the pulse carrier, the fitting backward clock moved. Kept and recorded: the carrier
   constants still at the centre (`ResponseOmega0`, Kerr-lens n0, crystal internal frame) and merge grids of other colours (`limitations.md`).
 
-<<<<<<< HEAD
 ## Stage 63 -- WP P10: frequency-dependent effective area and a user-set shock time  (2026-11-29, `dev/wp-P10`, macOS arm64)
 
 * `fiber.effectiveArea` {`wavelengthsM` | `wavelengthsNm`, `areasM2` | `modeFieldDiametersM`} and `fiber.shockTimeS`. **Decisions:** the
@@ -912,9 +911,7 @@ before-sample density) and `uf_chi2_plasma_add` (Drude index and loss on every f
 * Tests: `FiberModeAreaTests` (7). C# fast run 771 pass, 0 fail, 9 skipped (after regenerating the validation matrix). Physics review: no
   bug in the operator; fixed the field path's weighting of dispersive responses, the shock factor clamp, the photon-number wording, a
   τ-sensitive Dudley check and Raman in the conservation test; reference-frequency remark answered (the product is reference-free).
-=======
 ## Stage 64 -- WP fix-5: example READMEs follow the P9 frame  (2026-11-29, `dev/wp-fix-5`, macOS arm64)
 
 * `build/example_check.py` after P9 found seven pages whose quoted numbers no longer reproduced: AdaptiveOptics/temporal-shaping (TOD found -4018 -> -4170 fs^3, last sweeps 0.95 0.99 1.00), DigitalTwin/transforms (chi^2 4164 -> 4175; TOD and FOD fit values, FOD sits inside an error bar of 8.9e5 so it is noise), Fibres/soliton-breathing (residual 0.03 -> 0.04 %), GettingStarted/user-element (shaped FWHM 25.1 fs), Nonlinear/filament (retrieval error 9.75e-6), Nonlinear/supercontinuum (FWHM 33.55 -> 33.6 fs, B = 118 rad is chaotic: three digits only), tutorial 04 (small chi^2 shifts; its generated data files were regenerated).
 * All shifts are small (at most a few percent, the fit values within their error bars) and the same size as the carrier-versus-lattice-centre offset P9 removed; none looks like a physics change. The `--against` run on the pre-P9 engine could not be done here (the temporary worktree build failed), so this attribution is by size and by the P9 paragraph, not by a before/after diff.
->>>>>>> dev/2026-11
