@@ -906,6 +906,10 @@ class FiberElement(TypedDict, total=False):
     """Effective mode area [m^2] Default: 1e-11 with gamma."""
     modeFieldDiameterM: float
     """Mode-field diameter (A_eff = pi MFD^2 / 4) [m]"""
+    effectiveArea: Union["FiberEffectiveArea", str]
+    """Frequency-dependent effective area {wavelengthsM, areasM2 | modeFieldDiametersM} (Laegsgaard form, photon number conserved; instead of effectiveAreaM2)"""
+    shockTimeS: float
+    """Shock time tau of the self-steepening factor 1 + tau (omega - omega0) [s] Default: 1/omega0."""
     lossDbPerKm: float
     """Propagation loss [dB/km] Default: 0."""
     loss: Union["FiberLossTable", str]
@@ -3952,6 +3956,24 @@ class FiberDispersion(TypedDict, total=False):
     """Free text."""
 
 
+class FiberEffectiveArea(TypedDict, total=False):
+    """Fibre effective area vs wavelength (its value at the carrier sets the area; end values are held outside the table)."""
+    wavelengthsM: Union[float, List[float]]
+    """Wavelengths [m]"""
+    wavelengthsNm: Union[float, List[float]]
+    """Wavelengths in nm [nm]"""
+    areasM2: Union[float, List[float]]
+    """Effective area per wavelength [m^2]"""
+    modeFieldDiametersM: Union[float, List[float]]
+    """Mode-field diameter per wavelength (A_eff = pi MFD^2 / 4) [m]"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 class FiberGain(TypedDict, total=False):
     """Fibre gain spectrum, optionally scaled at run time to reach an output."""
     wavelengthsM: Union[float, List[float]]
@@ -5257,4 +5279,4 @@ class ScanOptions(TypedDict, total=False):
     """Free text."""
 
 
-__all__ = ['Aberration', 'Air', 'AmplifierElement', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'FaradayRotatorElement', 'FiberDispersion', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_condition', 'Fitting_dependence', 'Fitting_fit', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']
+__all__ = ['Aberration', 'Air', 'AmplifierElement', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'FaradayRotatorElement', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_condition', 'Fitting_dependence', 'Fitting_fit', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']

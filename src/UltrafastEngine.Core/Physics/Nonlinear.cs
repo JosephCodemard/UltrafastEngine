@@ -18,6 +18,13 @@ namespace UltrafastEngine.Physics
         public IDelayedResponse Raman { get; set; }
         public bool EnableRaman { get; set; } = true;
         public bool EnableSelfSteepening { get; set; } = true;
+        /// <summary>Frequency-dependent effective area as the ratio r(omega) = A_eff(omega) / A_eff(omega0) at the absolute angular frequency
+        /// omega (rad/s), applied in the photon-number-conserving form of Laegsgaard, Opt. Express 15, 16110 (2007): the field that makes the
+        /// intensity is C(omega) = r^(-1/4) A(omega) and the rate is multiplied by r^(-1/4) again (docs/reference/fibers.md#frequency-dependent-effective-area).
+        /// Null: a constant area (the area of the beam model alone).</summary>
+        public Func<double, double> AreaRatio { get; set; }
+        /// <summary>User-set shock time tau (s): the self-steepening factor is 1 + tau (omega - omega0) instead of omega / omega0. NaN (default): 1 / omega0.</summary>
+        public double ShockTimeS { get; set; } = double.NaN;
         /// <summary>When true the built-in Kerr (+Raman) response is switched off and only <see cref="ExtraResponses"/> act.</summary>
         public bool ReplaceKerr { get; set; }
         public List<ITimeDomainResponse> ExtraResponses { get; } = new List<ITimeDomainResponse>();
@@ -39,7 +46,7 @@ namespace UltrafastEngine.Physics
         public NonlinearMedium WithoutResponse(ITimeDomainResponse response)
         {
             var m = new NonlinearMedium { N2 = N2, RamanFraction = RamanFraction, Raman = Raman, EnableRaman = EnableRaman, EnableSelfSteepening = EnableSelfSteepening,
-                ReplaceKerr = ReplaceKerr, Rotational = Rotational, KerrAnisotropy = KerrAnisotropy, CubicAxes = CubicAxes };
+                AreaRatio = AreaRatio, ShockTimeS = ShockTimeS, ReplaceKerr = ReplaceKerr, Rotational = Rotational, KerrAnisotropy = KerrAnisotropy, CubicAxes = CubicAxes };
             m.ExtraResponses.AddRange(ExtraResponses.Where(r => !ReferenceEquals(r, response)));
             return m;
         }
@@ -175,6 +182,8 @@ namespace UltrafastEngine.Physics
         private readonly double _tArrival0, _tauElement;
         private readonly string _id;
         private readonly double[] _tLab;
+        /// <summary>Laegsgaard area weights w(omega) = [A_eff(omega0) / A_eff(omega)]^(1/4) per frequency bin, or null (constant area).</summary>
+        private readonly double[] _areaW;
 
         public int Length { get; }
         public double LengthM { get; }
@@ -199,7 +208,26 @@ namespace UltrafastEngine.Physics
             if (medium.EffectiveRamanFraction > 0)
                 (_ramanKernelFreq, _ramanAnisoFreq) = RamanKernels(medium.Raman, grid, !scalar);
             _tLab = new double[n];
+            _areaW = AreaWeights(medium.AreaRatio, grid.OmegaAbsolute);
         }
+
+        /// <summary>The Laegsgaard weights [A_eff(omega0) / A_eff(omega)]^(1/4) at the given absolute frequencies, or null for a constant area.</summary>
+        internal static double[] AreaWeights(Func<double, double> ratio, double[] omegaAbsolute)
+        {
+            if (ratio == null) return null;
+            var w = new double[omegaAbsolute.Length];
+            for (int i = 0; i < w.Length; i++)
+            {
+                double r = ratio(omegaAbsolute[i]);
+                if (!(r > 0) || double.IsInfinity(r)) throw new InvalidOperationException("the effective-area ratio A_eff(omega) / A_eff(omega0) must be positive and finite; got " + r + " at omega = " + omegaAbsolute[i] + " rad/s");
+                w[i] = Math.Pow(r, -0.25);
+            }
+            return w;
+        }
+
+        /// <summary>The self-steepening factor at absolute frequency w: w / w_ref, or 1 + tau (w - w_ref) with a user-set shock time tau.</summary>
+        internal static double SteepeningFactor(double w, double wRef, double shockTimeS)
+            => double.IsNaN(shockTimeS) ? w / wRef : 1.0 + shockTimeS * (w - wRef);
 
         /// <summary>The Raman kernel (unit sum on the grid) in the frequency domain, and -- for two polarisations and a
         /// response with a polarisation structure -- its anisotropic part h_b on the same normalisation (else null).</summary>
@@ -357,6 +385,7 @@ namespace UltrafastEngine.Physics
             get
             {
                 if (_m.HasCubicAnisotropy) return "cubic Kerr anisotropy";
+                if (_m.AreaRatio != null) return "a frequency-dependent effective area (fiber effectiveArea)";
                 if (_m.Rotational != null && (_m.Rotational as IPaddedKernelResponse)?.PaddedKernelSpectrum(_g.N, _g.DTime) == null) return "a rotational response without a padded kernel";
                 if (_m.ExtraResponses.OfType<PlasmaResponse>().Count() > 1) return "more than one plasma response";
                 var others = _m.ExtraResponses.Where(r => !(r is PlasmaResponse)).ToList();
@@ -370,7 +399,7 @@ namespace UltrafastEngine.Physics
         /// responses, cubic Kerr anisotropy, a rotational response without a padded kernel).</summary>
         public EnvelopeDeviceSpec DeviceSpec()
         {
-            if (_m.HasCubicAnisotropy) return null;
+            if (_m.HasCubicAnisotropy || _m.AreaRatio != null) return null;
             Complex[] rot = null;
             if (_m.Rotational != null)
             {
@@ -391,8 +420,9 @@ namespace UltrafastEngine.Physics
                 N = _g.N, Scalar = _scalar, K0 = _k0, N2 = kerr ? _m.N2 : 0, RamanFraction = kerr ? _m.EffectiveRamanFraction : 0,
                 RamanKernelFreq = kerr && _m.EffectiveRamanFraction > 0 ? _ramanKernelFreq : null,
                 RamanAnisoFreq = kerr && _m.EffectiveRamanFraction > 0 && !_scalar ? _ramanAnisoFreq : null,
-                SelfSteepening = _m.EnableSelfSteepening, OmegaOffset = _g.OmegaOffsetFromReport(), OmegaCenter = _g.ReportOmega, DTime = _g.DTime,
-                LinearRate = LinearRate, LengthM = LengthM, AreaAt = AreaAt
+                SelfSteepening = _m.EnableSelfSteepening, OmegaOffset = _g.OmegaOffsetFromReport(),
+                OmegaCenter = double.IsNaN(_m.ShockTimeS) ? _g.ReportOmega : 1.0 / _m.ShockTimeS,   // the device factor is 1 + OmegaOffset / OmegaCenter
+                DTime = _g.DTime, LinearRate = LinearRate, LengthM = LengthM, AreaAt = AreaAt
             };
         }
 
@@ -414,8 +444,14 @@ namespace UltrafastEngine.Physics
             double aeff = AreaAt(z);
             var ax = w.Ax; var ay = _scalar ? null : w.Ay;
             Array.Copy(state, 0, ax, 0, n);
+            if (_areaW != null) for (int i = 0; i < n; i++) ax[i] *= _areaW[i];   // the pseudo-field C = [A_eff(w0)/A_eff(w)]^(1/4) A
             SpectralTransform.FreqToTimeInPlace(ax);
-            if (!_scalar) { Array.Copy(state, n, ay, 0, n); SpectralTransform.FreqToTimeInPlace(ay); }
+            if (!_scalar)
+            {
+                Array.Copy(state, n, ay, 0, n);
+                if (_areaW != null) for (int i = 0; i < n; i++) ay[i] *= _areaW[i];
+                SpectralTransform.FreqToTimeInPlace(ay);
+            }
             var ix = w.Ix; var iy = w.Iy; var it = w.It;
             for (int i = 0; i < n; i++)
             {
@@ -472,10 +508,11 @@ namespace UltrafastEngine.Physics
             LastMeanToPeak = peak > 0 ? meanDn / peak : 0;
             SpectralTransform.TimeToFreqInPlace(nx);
             if (!_scalar) SpectralTransform.TimeToFreqInPlace(ny);
-            if (_m.EnableSelfSteepening)
+            if (_m.EnableSelfSteepening || _areaW != null)
                 for (int i = 0; i < n; i++)
                 {
-                    double f = _g.OmegaAbsolute[i] / _g.ReportOmega;
+                    double f = _m.EnableSelfSteepening ? SteepeningFactor(_g.OmegaAbsolute[i], _g.ReportOmega, _m.ShockTimeS) : 1.0;
+                    if (_areaW != null) f *= _areaW[i];
                     nx[i] *= f;
                     if (ny != null) ny[i] *= f;
                 }
@@ -511,11 +548,13 @@ namespace UltrafastEngine.Physics
             double aeff = AreaAt(z);
             Complex[] axF = new Complex[n], ayF = null;
             Array.Copy(state, 0, axF, 0, n);
+            if (_areaW != null) for (int i = 0; i < n; i++) axF[i] *= _areaW[i];   // the pseudo-field C (Laegsgaard)
             Complex[] ax = null, ay = null;
             if (_scalar) ax = SpectralTransform.FreqToTime(axF);
             else
             {
                 ayF = new Complex[n]; Array.Copy(state, n, ayF, 0, n);
+                if (_areaW != null) for (int i = 0; i < n; i++) ayF[i] *= _areaW[i];
                 if (ParallelismSettings.MaxDegreeOfParallelism > 1 && n >= ParallelismSettings.MinLengthToParallelize)
                     Parallel.Invoke(() => ax = SpectralTransform.FreqToTime(axF), () => ay = SpectralTransform.FreqToTime(ayF));
                 else { ax = SpectralTransform.FreqToTime(axF); ay = SpectralTransform.FreqToTime(ayF); }
@@ -618,7 +657,7 @@ namespace UltrafastEngine.Physics
             {
                 for (int i = 0; i < n; i++)
                 {
-                    double f = _g.OmegaAbsolute[i] / _g.ReportOmega;
+                    double f = SteepeningFactor(_g.OmegaAbsolute[i], _g.ReportOmega, _m.ShockTimeS);
                     nxF[i] *= f;
                     if (nyF != null) nyF[i] *= f;
                 }
@@ -628,6 +667,8 @@ namespace UltrafastEngine.Physics
                 DispersiveResponses.AddRate(disp, ax, _g.OmegaAbsolute, nxF, 0, 0, double.PositiveInfinity);
                 if (!_scalar) DispersiveResponses.AddRate(disp, ay, _g.OmegaAbsolute, nyF, 0, 0, double.PositiveInfinity);
             }
+            if (_areaW != null)   // the output weight of the Laegsgaard form, on every term
+                for (int i = 0; i < n; i++) { nxF[i] *= _areaW[i]; if (nyF != null) nyF[i] *= _areaW[i]; }
             Array.Copy(nxF, 0, rate, 0, n);
             if (!_scalar) Array.Copy(nyF, 0, rate, n, n);
             return _k0 * peak;
@@ -642,6 +683,8 @@ namespace UltrafastEngine.Physics
         public int N;
         public bool Scalar;
         public double K0, N2, RamanFraction, OmegaCenter, DTime, LengthM;
+        /// <summary>With <see cref="OmegaCenter"/>: the self-steepening factor 1 + OmegaOffset / OmegaCenter of the rate (OmegaCenter = 1 / tau for a
+        /// user-set shock time tau, else the reference frequency).</summary>
         public bool SelfSteepening;
         public Complex[] RamanKernelFreq, RamanAnisoFreq, LinearRate;
         /// <summary>Orientational (gas rotational Raman) response: the padded kernel spectrum of
@@ -749,6 +792,8 @@ namespace UltrafastEngine.Physics
         private readonly double _tArrival0, _tauElement;
         private readonly string _id;
         private readonly double[] _tLab;
+        /// <summary>Laegsgaard area weights per field-grid bin (at |omega|), or null.</summary>
+        private readonly double[] _areaW;
         public int Length { get; }
         public double LengthM { get; }
         public Complex[] LinearRate { get; }
@@ -760,6 +805,7 @@ namespace UltrafastEngine.Physics
             _tArrival0 = tArrivalAtStart; _tauElement = elementCarrierGroupDelay;
             var g = map.Field;
             int nf = g.N;
+            _areaW = medium.AreaRatio == null ? null : EnvelopeProblem.AreaWeights(medium.AreaRatio, g.OmegaAbsolute.Select(Math.Abs).ToArray());
             Length = nf;
             LinearRate = new Complex[nf];
             for (int k = 0; k < phPos.Length; k++)
@@ -790,6 +836,7 @@ namespace UltrafastEngine.Physics
             var an = new Complex[nf];
             an[nf / 2] = state[nf / 2];
             for (int j = nf / 2 + 1; j < nf; j++) an[j] = 2.0 * state[j];
+            if (_areaW != null) for (int j = nf / 2; j < nf; j++) an[j] *= _areaW[j];   // the pseudo-field C (Laegsgaard)
             var a = SpectralTransform.FreqToTime(an);
             var e = new double[nf]; var ienv = new double[nf]; var iinst = new double[nf];
             for (int i = 0; i < nf; i++)
@@ -840,10 +887,10 @@ namespace UltrafastEngine.Physics
             {
                 if (g.OmegaAbsolute[j] > wCut) { rate[j] = Complex.Zero; continue; }
                 double w = g.OmegaAbsolute[j];
-                double ws = _m.EnableSelfSteepening ? w : Math.Sign(w) * w0;
+                double ws = _m.EnableSelfSteepening ? (double.IsNaN(_m.ShockTimeS) ? w : w0 * EnvelopeProblem.SteepeningFactor(w, w0, _m.ShockTimeS)) : Math.Sign(w) * w0;
                 var v = Complex.ImaginaryOne * (ws / c) * GR[j];
                 if (GI != null) v -= (Math.Abs(ws) / c) * GI[j];
-                rate[j] = v;
+                rate[j] = _areaW != null ? v * _areaW[j] : v;
             }
             rate[nf / 2] = Complex.Zero;
             if (disp != null)

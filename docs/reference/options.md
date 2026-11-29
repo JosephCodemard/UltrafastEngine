@@ -453,6 +453,8 @@ A single-mode fibre or waveguide: Taylor betas, a dispersion curve or a material
 | `n2` | number | m^2/W | 2.6e-20 | Nonlinear index (with effectiveAreaM2 or modeFieldDiameterM, instead of gamma) |
 | `effectiveAreaM2` | number | m^2 | 1e-11 with gamma | Effective mode area |
 | `modeFieldDiameterM` | number | m |  | Mode-field diameter (A_eff = pi MFD^2 / 4) |
+| `effectiveArea` | object (`fiberEffectiveArea`) |  |  | Frequency-dependent effective area {wavelengthsM, areasM2 \| modeFieldDiametersM} (Laegsgaard form, photon number conserved; instead of effectiveAreaM2) |
+| `shockTimeS` | number | s | 1/omega0 | Shock time tau of the self-steepening factor 1 + tau (omega - omega0) |
 | `lossDbPerKm` | number | dB/km | 0 | Propagation loss |
 | `loss` | object (`fiberLossTable`) |  |  | Loss vs wavelength {wavelengthsM, dbPerKm} (alternative) |
 | `gainDbPerM` | number | dB/m | 0 | Flat (small-signal) gain |
@@ -1579,6 +1581,17 @@ Tabulated fibre dispersion.
 | `wavelengthsNm` | number or array | nm |  | Wavelengths in nm |
 | `dPsNmKm` | number or array | ps/(nm km) |  | Dispersion parameter D |
 | `beta2S2PerM` | number or array | s^2/m |  | beta2 (alternative) |
+
+### `fiberEffectiveArea`
+
+Fibre effective area vs wavelength (its value at the carrier sets the area; end values are held outside the table).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `wavelengthsM` | number or array | m |  | Wavelengths |
+| `wavelengthsNm` | number or array | nm |  | Wavelengths in nm |
+| `areasM2` | number or array | m^2 |  | Effective area per wavelength |
+| `modeFieldDiametersM` | number or array | m |  | Mode-field diameter per wavelength (A_eff = pi MFD^2 / 4) |
 
 ### `fiberGain`
 
