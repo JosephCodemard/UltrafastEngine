@@ -9,6 +9,8 @@
 - The resonator's Fox-Li iteration writes `el_<id>_foxLiRoundTrip`, `el_<id>_foxLiRadiusXPerRoundTripM` and `el_<id>_foxLiLossPerRoundTrip` to `result.npz` (the last radius equals `foxLiRadiusXM`); the example `Branched/cavity-and-coherence` draws them as a fourth panel (`CavityAndCoherenceTests`, [resonators](docs/reference/oscillators.md#resonators)).
 **Fixed (2026-11-30, WP fix-6)**
 - The `table` field model (`indexProfile`, `absorptionProfile`, ...) declares its axis arrays `r`, `x`, `y`, `z` (metres, strictly ascending); before, `ULTRAFAST_STRICT_OPTIONS=1` rejected `docs/examples/Wavefronts/position-dependent-index/grin_variants.py` with "unknown parameter r". The `outside` description now says "a number, or `clamp`". Test `TableFieldModel_DeclaresItsAxisArrays`.
+**Deformable-mirror sensor reading explained (2026-11-30, WP D5)**
+- The wavefront-sensor peak of one poked actuator in `AdaptiveOptics/component-gallery` is 8 % below 2 x poke because the sensor removes the piston (2.3 % here, volume of the Gaussian influence over the aperture area) and the 4-cells-per-actuator surface grid misses the actuator's peak (0.94); no engine error. New test `WavefrontSensor_OfAPokedActuator_ReadsTwoPokeLessTheRemovedPiston`; the example README states the cause.
 
 **Docs (2026-11-29, WP docs-1)**
 - Version wording: alphas `1.0.0a1` and `1.0.0a2` are published and `1.0.0a3` is next (decision E17); new section [Known limitations of the alpha](docs/capabilities.md#known-limitations-of-the-alpha) in the capabilities page.
