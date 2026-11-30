@@ -34,7 +34,7 @@ namespace UltrafastEngine.Plugins.Ao
                 .Num("strokeM", "m", "Mechanical stroke limit (commands are clipped to +-strokeM)", "unlimited").Int("driveBits", "Drive resolution in bits over +-strokeM (needs strokeM); 0 = continuous", "0")
                 .Num("incidenceAngleRad", "rad", "Angle of incidence; the wavefront changes by 2 cos(aoi) times the surface", "0")
                 .Num("clearApertureRadiusM", "m", "Radius of the circular clear aperture (0 = the actuator footprint)", "0").Num("marginPitches", "", "Border around the outermost actuators, in pitches", "0.5")
-                .Num("reflectivity", "", "Power reflectivity", "1").Int("samplesPerActuator", "Surface cells per actuator pitch along x and y", "4")
+                .Num("reflectivity", "", "Power reflectivity", "1").Int("samplesPerActuator", "Surface cells per actuator pitch along x and y (use an odd number: every actuator of a square layout then sits on a cell centre and a poked actuator reads at its peak; 4 reads 6 % low)", "5")
                 .Num("designWavelengthM", "m", "Wavelength at which the optical path becomes a phase", "the carrier"));
 
             ctx.RegisterElement("slm", Slm.Compile, new ComponentSpec("element", "slm",

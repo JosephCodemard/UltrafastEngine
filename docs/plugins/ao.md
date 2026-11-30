@@ -50,7 +50,7 @@ lengthen the path.
 | `clearApertureRadiusM` | m | 0 (footprint) | circular clear aperture |
 | `marginPitches` | pitches | 0.5 | border around the outermost actuators; light outside the footprint is blocked |
 | `reflectivity` | | 1 | power |
-| `samplesPerActuator` | | 4 | surface cells per pitch (the modulator averages them onto the simulation grid) |
+| `samplesPerActuator` | | 5 | surface cells per pitch (the modulator averages them onto the simulation grid). Use an odd number: the actuators of a square layout then sit on cell centres and a poked actuator reads at its peak (0.998 of the expected reading for 1, 3 or 5; an even number samples the peak off-centre: 2 reads 0.78, 4 reads 0.94, 8 reads 0.98 of it) |
 | `designWavelengthM` | m | carrier | wavelength at which the path becomes a phase |
 
 Use at least two simulation cells per actuator. Hysteresis, creep and print-through are not modelled. A `driveBits` grid has `2^b - 1` steps over `+-strokeM`, so zero is not a level: a zero command becomes a uniform piston of half a step (no tilt).
