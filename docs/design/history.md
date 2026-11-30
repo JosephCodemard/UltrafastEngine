@@ -1203,7 +1203,7 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
 * Decisions (owner away): the effects are options of `singleShotCorrelator`, applied to both models, in `Instruments/SingleShotDetection.cs`.
   Face reflections: a ghost is a field, amplitude R and intensity R^2 (two reflections), delay 2 n_g L / (c cos a), envelope delayed by cubic
   interpolation; the sampling pulse's ghost (made after the doubler) appears as a pre-pulse. Fresnel R at normal incidence unless given;
-  `ghostDelayS` for a window in the beam. The propagated model keeps the sampling energy of the main pulse. Stripe filter: pixel-exact
+  `ghostDelayPtS` / `ghostDelaySamplingS` for a window in the beam. Physics review: oblique-incidence delay (path delay along the ray, no lateral walk) and normal-incidence Fresnel R documented as limits; untested: unequal-index ghost delays, fibre pitch above core. The propagated model keeps the sampling energy of the main pulse. Stripe filter: pixel-exact
   coverage, optional correction. Air scatter: an even floor f x mean signal behind the stripe, only in `signal`. Fibre array: mean of the
   pixels over each core with exact overlap; no cross-talk. All limits in `limitations.md`.
 * Tests (`SingleShotDetectionTests`, 6, all in the default suite): ghost trace = main + R_T^2 S(tau - Td) + R_S^2 S(tau + Td) + R_T^2 R_S^2 S(tau)

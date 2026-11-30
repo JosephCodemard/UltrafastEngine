@@ -3557,8 +3557,10 @@ class SingleShotCorrelatorInstrument(TypedDict, total=False):
     """Intensity reflectance R of one face at the pulse under test (ghost intensity R^2) Default: Fresnel, normal incidence, ((n-1)/(n+1))^2."""
     faceReflectanceSampling: float
     """The same at the sampling pulse Default: Fresnel, normal incidence."""
-    ghostDelayS: float
-    """Delay of the ghosts for both pulses (e.g. a window in the beam), instead of 2 n_g L / (c cos a) [s]"""
+    ghostDelayPtS: float
+    """Ghost delay of the pulse under test (e.g. a window in the beam), instead of 2 n_g L / (c cos a) [s]"""
+    ghostDelaySamplingS: float
+    """Ghost delay of the sampling pulse, instead of 2 n_g L / (c cos a) [s]"""
     airScatterFraction: float
     """Fraction of the signal energy scattered in the air before the detector: an even floor over all pixels of that fraction of the mean signal Default: 0."""
     stripeWidthM: float

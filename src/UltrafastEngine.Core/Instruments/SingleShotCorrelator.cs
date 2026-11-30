@@ -142,9 +142,9 @@ namespace UltrafastEngine.Instruments
                 ghostAmpT = s.GetDouble("faceReflectancePt", SingleShotDetection.FresnelReflectance(nT));
                 ghostAmpS = s.GetDouble("faceReflectanceSampling", SingleShotDetection.FresnelReflectance(nS));
                 if (ghostAmpT < 0 || ghostAmpT >= 1 || ghostAmpS < 0 || ghostAmpS >= 1) throw new InvalidOperationException("singleShotCorrelator: faceReflectancePt / faceReflectanceSampling must be in [0, 1).");
-                ghostDelayT = s.GetDouble("ghostDelayS", 2 * ngT0 * L / (PhysicalConstants.SpeedOfLightMPerS * Math.Cos(geo.AngleTRad)));
-                ghostDelayS = s.GetDouble("ghostDelayS", 2 * ngS0 * L / (PhysicalConstants.SpeedOfLightMPerS * Math.Cos(geo.AngleSRad)));
-                if (!(ghostDelayT > 0)) throw new InvalidOperationException("singleShotCorrelator: faceReflections needs crystalLengthM > 0 or ghostDelayS.");
+                ghostDelayT = s.GetDouble("ghostDelayPtS", 2 * ngT0 * L / (PhysicalConstants.SpeedOfLightMPerS * Math.Cos(geo.AngleTRad)));
+                ghostDelayS = s.GetDouble("ghostDelaySamplingS", 2 * ngS0 * L / (PhysicalConstants.SpeedOfLightMPerS * Math.Cos(geo.AngleSRad)));
+                if (!(ghostDelayT > 0)) throw new InvalidOperationException("singleShotCorrelator: faceReflections needs crystalLengthM > 0 or ghostDelayPtS.");
                 if (ghostDelayT > 0.5 * n * dt) o.Notes.Add("the face-reflection ghost lies beyond half the time window: it is cut or wrapped; widen the grid window");
                 if (ghostAmpT > 0) { ax = SingleShotDetection.Ghost(ax, dt, ghostDelayT, ghostAmpT); ay = SingleShotDetection.Ghost(ay, dt, ghostDelayT, ghostAmpT); }
             }

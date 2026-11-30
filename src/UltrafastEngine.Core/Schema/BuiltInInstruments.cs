@@ -171,7 +171,7 @@ namespace UltrafastEngine.Schema
                 .Bool("faceReflections", "Ghosts from two reflections between the crystal faces: the pulse under test follows itself by 2 n_g L / (c cos a) with intensity R^2 (a post-pulse), the sampling pulse likewise (a pre-pulse in the trace)", "false")
                 .Num("faceReflectancePt", "", "Intensity reflectance R of one face at the pulse under test (ghost intensity R^2)", "Fresnel, normal incidence, ((n-1)/(n+1))^2")
                 .Num("faceReflectanceSampling", "", "The same at the sampling pulse", "Fresnel, normal incidence")
-                .Num("ghostDelayS", "s", "Delay of the ghosts for both pulses (e.g. a window in the beam), instead of 2 n_g L / (c cos a)")
+                .Num("ghostDelayPtS", "s", "Ghost delay of the pulse under test (e.g. a window in the beam), instead of 2 n_g L / (c cos a)").Num("ghostDelaySamplingS", "s", "Ghost delay of the sampling pulse, instead of 2 n_g L / (c cos a)")
                 .Num("airScatterFraction", "", "Fraction of the signal energy scattered in the air before the detector: an even floor over all pixels of that fraction of the mean signal", "0")
                 .Num("stripeWidthM", "m", "Width of a neutral-density stripe on the detector (switches the stripe filter on)").Num("stripeCentreM", "m", "Centre of the stripe from the middle of the overlap", "0")
                 .Num("stripeTransmission", "", "Intensity transmission of the stripe", "0.01")

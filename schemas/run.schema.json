@@ -4324,9 +4324,13 @@
           "type": "number",
           "description": "The same at the sampling pulse Default: Fresnel, normal incidence."
         },
-        "ghostDelayS": {
+        "ghostDelayPtS": {
           "type": "number",
-          "description": "Delay of the ghosts for both pulses (e.g. a window in the beam), instead of 2 n_g L / (c cos a) [s]"
+          "description": "Ghost delay of the pulse under test (e.g. a window in the beam), instead of 2 n_g L / (c cos a) [s]"
+        },
+        "ghostDelaySamplingS": {
+          "type": "number",
+          "description": "Ghost delay of the sampling pulse, instead of 2 n_g L / (c cos a) [s]"
         },
         "airScatterFraction": {
           "type": "number",

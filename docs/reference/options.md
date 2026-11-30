@@ -1224,7 +1224,8 @@ Single-shot time-to-space cross-correlator: two beams cross in a nonlinear cryst
 | `faceReflections` | boolean |  | false | Ghosts from two reflections between the crystal faces: the pulse under test follows itself by 2 n_g L / (c cos a) with intensity R^2 (a post-pulse), the sampling pulse likewise (a pre-pulse in the trace) |
 | `faceReflectancePt` | number |  | Fresnel, normal incidence, ((n-1)/(n+1))^2 | Intensity reflectance R of one face at the pulse under test (ghost intensity R^2) |
 | `faceReflectanceSampling` | number |  | Fresnel, normal incidence | The same at the sampling pulse |
-| `ghostDelayS` | number | s |  | Delay of the ghosts for both pulses (e.g. a window in the beam), instead of 2 n_g L / (c cos a) |
+| `ghostDelayPtS` | number | s |  | Ghost delay of the pulse under test (e.g. a window in the beam), instead of 2 n_g L / (c cos a) |
+| `ghostDelaySamplingS` | number | s |  | Ghost delay of the sampling pulse, instead of 2 n_g L / (c cos a) |
 | `airScatterFraction` | number |  | 0 | Fraction of the signal energy scattered in the air before the detector: an even floor over all pixels of that fraction of the mean signal |
 | `stripeWidthM` | number | m |  | Width of a neutral-density stripe on the detector (switches the stripe filter on) |
 | `stripeCentreM` | number | m | 0 | Centre of the stripe from the middle of the overlap |

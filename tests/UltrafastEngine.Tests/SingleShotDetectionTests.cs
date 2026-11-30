@@ -83,7 +83,7 @@ namespace UltrafastEngine.Tests
             var probe = Inst(Run(pu, grid, Ss("crystal", "BBO", "crossingAngleDeg", 30.0, "beamWidthM", 1e-3, "points", 8)));
             double W = points * dt / probe.Values.GetDouble("delayPerPositionSPerM", 0);
             object[] kv = { "crystal", "BBO", "crossingAngleDeg", 30.0, "beamWidthM", W, "crystalLengthM", 1e-7, "points", points, "faceReflections", true,
-                "faceReflectancePt", 0.1, "faceReflectanceSampling", 0.2, "ghostDelayS", 40 * dt, "samplesPerPixel", 1 };
+                "faceReflectancePt", 0.1, "faceReflectanceSampling", 0.2, "ghostDelayPtS", 40 * dt, "ghostDelaySamplingS", 40 * dt, "samplesPerPixel", 1 };
             var a = Inst(Run(pu, grid, Ss(kv)));
             var p = Inst(Run(pu, grid, Ss(kv.Concat(new object[] { "model", "propagated" }).ToArray())));
             var ya = Arr(a, "signal_ideal"); var yp = Arr(p, "signal_ideal"); double worst = 0;
