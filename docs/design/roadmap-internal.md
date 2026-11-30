@@ -174,7 +174,7 @@ here; Apple's `OpenCL.framework` (Apple GPU, FP32 only) checks the single-precis
 |---|---|---|---|---|---|---|
 | X1 ⚛ | Opus | M | — | XPW in the spatial model | the 1-D result recovered for a plane wave to 1e-9; Gaussian-beam efficiency against the published reduction | done 2026-11-28: plane wave = 1-D (identical); Gaussian beam (B0 σ sin 4β / 4)² / (3√3), a third of 1-D (derived ∫ I³ dA / ∫ I dA = I0²/3; Jullien 2006 not read, not cited), observed 1e-4; isotropic bit-identical; GPU falls back to the CPU (X3) |
 | X2 ⚛ | Opus | M | X1 | XPW in the carrier-resolved model | equals the envelope result for a long pulse to 1e-6 | open |
-| X3 | Sonnet | M | X1, G0 | XPW on the GPU (1-D and spatial) | parity 1e-9 on PoCL | open |
+| X3 | Sonnet | M | X1, G0 | XPW on the GPU (1-D and spatial) | parity 1e-9 on PoCL | done 2026-11-30: 1-D, radial, cartesian on PoCL to 7e-15; double only (`mixed` runs it in double with a note, FP32-only device to the CPU); no study ensemble |
 
 #### S. Single-shot cross-correlator as a component
 

@@ -22,6 +22,7 @@ namespace UltrafastEngine.Plugins.Gpu
         private readonly string _user;
         private readonly GpuBuffer _U, _tn, _Fl, _px, _py, _pa;
         private readonly double _dtResp, _lambda0;
+        private readonly GpuBuffer _Cu;             // the cubic axes (6 doubles) of a cubic Kerr anisotropy (WP X3), else a placeholder
 
         public SpatialStepper(GpuStream s, SpatialDeviceSpec p, bool allowVendor = true)
             : base(s, (p.Vector ? 2 : 1) * p.M, p.N, p.LinearRate, p.LengthM, p.M + 4)
@@ -82,6 +83,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 _lambda0 = 2 * Math.PI * UltrafastEngine.Numerics.PhysicalConstants.SpeedOfLightMPerS / p.ResponseOmega0;
             }
             else _U = _Cr;
+            if (p.CubicAnisotropy != 0 && p.Vector) { _Cu = Buf(6 * 8L); S.Write(_Cu, p.CubicAxes); } else _Cu = _Cr;
         }
 
         public static long MemoryNeeded(SpatialDeviceSpec p)
@@ -168,9 +170,10 @@ namespace UltrafastEngine.Plugins.Gpu
                 S.Launch(_user, C.Groups(_block), _X, _n, _M, _block, sc, 1.0, _tn, tArr, z, _p.LengthM, _p.ResponseOmega0, _lambda0, 0.0,
                     _px, _py, _pa, 1, 1.0, _Fl, useF ? 1 : 0, _U);
             }
-            double cc = _p.Vector ? _p.N2 * (1 - _p.RamanFraction) / 3.0 : 0.0;
+            double cc = _p.Vector ? _p.N2 * (1 - _p.RamanFraction) * (1 - _p.CubicAnisotropy) / 3.0 : 0.0;
             S.Launch("uf_sp_kerr", C.Groups(_block), _X, _Cr, _block, _p.Vector ? 1 : 0, _raman, _p.K0, _p.N2, _p.RamanFraction, _p.DTime, cc, _Y, _P, _D,
-                _Q, _rot, _m, _n, _M, _U, _user != null ? 1 : 0);
+                _Q, _rot, _m, _n, _M, _U, _user != null ? 1 : 0,
+                _p.CubicAnisotropy, _p.Vector && _p.CubicAnisotropy != 0 ? _p.K0 * _p.N2 * (1 - _p.RamanFraction) * _p.CubicAnisotropy : 0.0, _Cu);
             if (wantPeak) S.Launch("uf_rowpeak", Math.Min(_M, C.MaxGroups), _P, _D, _n, _M, Part);
             _fftRows.Transform(_Y, +1, false);
             if (_F != null) S.Launch("uf_scale_real", GLen, _Y, _F, _n, Len);

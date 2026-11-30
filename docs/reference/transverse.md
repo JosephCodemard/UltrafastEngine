@@ -366,8 +366,8 @@ w² 1 % above the law (0.05 % of w), while the solver itself follows it to 1e-5.
 
 * In a scalar spatial element the `y` polarisation is propagated linearly only; use `polarization: "vector"` for coupled
   components.
-* The absorbing layer of a nonlinear element, position-dependent properties, ionisation in spatial elements, the cubic
-  Kerr anisotropy (XPW) and spatial χ(2) crystals run on the CPU ([GPU](../plugins/gpu.md#what-runs-on-the-device)).
+* The absorbing layer of a nonlinear element, position-dependent properties, ionisation in spatial elements
+  and spatial χ(2) crystals run on the CPU (the cubic Kerr anisotropy (XPW) runs on the device in double precision) ([GPU](../plugins/gpu.md#what-runs-on-the-device)).
 * Partial coherence propagates each mode alone: coupling between modes in a nonlinear element is missing (a warning says
   so), and outputs other than energies, beam radii and `beamProfile` belong to the lowest mode.
 * 1-D elements with a length do not propagate a carried profile; with `transport: "auto"` it is rescaled to the next

@@ -288,10 +288,11 @@ namespace UltrafastEngine.Plugins.Gpu
         private readonly PlasmaDeviceSpec _pl;
         private readonly double _dtResp, _lambda0;
         private readonly double _cc0;
+        private readonly GpuBuffer _Cu;             // the cubic axes (6 doubles) when the element has a cubic Kerr anisotropy (WP X3)
 
         /// <summary>Whether <paramref name="p"/> can run in reduced (mixed or single) precision: not with orientational, user or
-        /// plasma responses (their kernels exist in double only), and on a power-of-two grid (the built-in FFT).</summary>
-        public static bool SupportsReduced(EnvelopeDeviceSpec p) => p.RotationalKernelFreq == null && p.Responses == null && p.Plasma == null && GpuFft.BuiltInSupports(p.N);
+        /// plasma responses or a cubic Kerr anisotropy (their kernels exist in double only), and on a power-of-two grid (the built-in FFT).</summary>
+        public static bool SupportsReduced(EnvelopeDeviceSpec p) => p.RotationalKernelFreq == null && p.Responses == null && p.Plasma == null && p.CubicAnisotropy == 0 && GpuFft.BuiltInSupports(p.N);
 
         public EnvelopeStepper(GpuStream s, EnvelopeDeviceSpec p, bool allowVendorFft = true, bool mixed = false)
             : this(s, p, allowVendorFft, mixed ? DevicePrecision.Mixed : DevicePrecision.Double) { }
@@ -377,7 +378,8 @@ namespace UltrafastEngine.Plugins.Gpu
             _gN = C.Groups(_n);
             if (_mixed) { _Tf = Buf(Len * 8L); _Rf = Buf(Len * 8L); _PartOp = Buf(PartHost.Length * 8L); }   // float partials apart from the double ones
             else _PartOp = Part;
-            _cc0 = p.N2 * (1 - p.RamanFraction) / 3.0;
+            _cc0 = p.N2 * (1 - p.RamanFraction) * (1 - p.CubicAnisotropy) / 3.0;
+            if (p.CubicAnisotropy != 0 && !p.Scalar) { _Cu = Buf(6 * 8L); S.Write(_Cu, p.CubicAxes); } else _Cu = _C;
         }
 
         /// <summary>Device memory this stepper needs for a problem (bytes), to check against the device size.</summary>
@@ -423,7 +425,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 _fftRaman.Transform(_C, -1, true);
             }
             S.Launch("uf_env_kerr" + f, _gN, T, _C, _n, _p.Scalar ? 1 : 0, _raman, (float)invA, (float)_p.K0, (float)_p.N2, (float)_p.RamanFraction, (float)_p.DTime,
-                (float)(_cc0 / aeff), Rt, _P, _D, _PartOp, po, _C, 0, 1, _C, 0, _C, 0);
+                (float)(_cc0 / aeff), Rt, _P, _D, _PartOp, po, _C, 0, 1, _C, 0, _C, 0, 0f, 0f, _C);
             if (wantPeak) S.Launch("uf_peak" + f, _gN, _P, _D, _n, _PartOp, po, _gN, po + _gN);
             if (wantPeak) S.Launch("uf_pmean" + f, _gN, _P, _D, _n, _PartOp, po, _gN, po + 2 * _gN);   // sum P and sum P D: the pulse-averaged B
             _fftOp.Transform(Rt, +1, false);
@@ -480,7 +482,8 @@ namespace UltrafastEngine.Plugins.Gpu
             }
             bool anyU = _user != null || _pl != null;
             S.Launch("uf_env_kerr", _gN, _T, _C, _n, _p.Scalar ? 1 : 0, _raman, invA, _p.K0, _p.N2, _p.RamanFraction, _p.DTime,
-                _cc0 / aeff, rate, _P, _D, Part, po, _Q, _rot, _m, _U, anyU ? 1 : 0, disp ? _plD : _U, disp ? 1 : 0);
+                _cc0 / aeff, rate, _P, _D, Part, po, _Q, _rot, _m, _U, anyU ? 1 : 0, disp ? _plD : _U, disp ? 1 : 0,
+                _p.CubicAnisotropy, _p.CubicAnisotropy != 0 && !_p.Scalar ? _p.K0 * _p.N2 * (1 - _p.RamanFraction) * _p.CubicAnisotropy / aeff : 0.0, _Cu);
             if (wantPeak) S.Launch("uf_peak", _gN, _P, _D, _n, Part, po, _gN, po + _gN);
             if (wantPeak) S.Launch("uf_pmean", _gN, _P, _D, _n, Part, po, _gN, po + 2 * _gN);   // sum P and sum P D: the pulse-averaged B
             _fftState.Transform(rate, +1, false);

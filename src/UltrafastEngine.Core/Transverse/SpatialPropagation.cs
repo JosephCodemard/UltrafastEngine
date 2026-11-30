@@ -143,7 +143,6 @@ namespace UltrafastEngine.Transverse
             get
             {
                 if (!Active) return "linear element";
-                if (_m != null && _m.IsActive && _m.HasCubicAnisotropy) return "cubic Kerr anisotropy";
                 if (_props != null) return "position-dependent properties";
                 if (_m.Rotational != null && RotationalKernel() == null) return "rotational Raman of a response without a padded kernel";
                 if (_m.ExtraResponses.Count > 0 && Physics.DeviceResponses.Build(_m.ExtraResponses, out var why) == null) return why;
@@ -174,6 +173,7 @@ namespace UltrafastEngine.Transverse
                 SelfSteepening = _m.EnableSelfSteepening, OmegaOffset = _g.OmegaOffsetFromReport(), OmegaCenter = _g.ReportOmega, DTime = _g.DTime,
                 LinearRate = LinearRate, LengthM = LengthM, Uppe = _uppe
             };
+            if (kerr && Vector && _m.HasCubicAnisotropy) { spec.CubicAnisotropy = _m.KerrAnisotropy; spec.CubicAxes = Physics.EnvelopeProblem.FlatAxes(_m.CubicAxes); }
             if (_b is RadialBasis rb) { spec.Matrix = rb.Matrix; spec.Scale = rb.Scale; }
             else { var cb = (CartesianBasis)_b; spec.Cartesian = true; spec.Nx = cb.Nx; spec.Ny = cb.Ny; }
             return spec;
@@ -369,6 +369,10 @@ namespace UltrafastEngine.Transverse
         public double[] Time, PointX, PointY, PointWeights;
         public double TArrivalAtStart, ElementCarrierGroupDelay, ResponseOmega0;
         public double[] OmegaOffset, Uppe, Matrix, Scale;
+        /// <summary>Cubic (m3m) Kerr anisotropy sigma (0 = none; WP X3) and the transverse components of the three cubic axes (ux0, uy0, ux1, uy1, ux2, uy2); the
+        /// device adds the delta_ijkl term with k = k0 n2 (1 - fR) sigma (m/W) and scales the isotropic electronic share by 1 - sigma.</summary>
+        public double CubicAnisotropy;
+        public double[] CubicAxes;
     }
 
     /// <summary>Building the transverse field an element starts from, following the transport rules

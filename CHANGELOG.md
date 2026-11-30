@@ -4,6 +4,8 @@
 
 **Multi-GPU study ensembles (2026-11-30, WP G8)**
 - New `compute.devices` (a list of device indices; Python `compute(devices=[...])`): the points of a study's device ensemble are split in order over the listed devices, one stream each, and give the one-device result bit for bit; a failing device hands its points to the others or the CPU; `gpuMemoryLimitBytes`, `deviceSlots` and `gpuUtilisation` apply to each device. `device` is unchanged. OpenCL command-queue creation now takes `OpenClApi.Gate` like the other creation calls. See [Speed](docs/reference/speed.md#several-devices).
+**Cubic Kerr anisotropy (XPW) on the GPU (2026-11-30, WP X3)**
+- The cubic (m3m) chi(3) term runs on the device for the 1-D vector envelope and the spatial (radial, cartesian) model, in double precision, equal to the CPU to 1e-9 (observed 7e-15; tests `GpuTests.CubicKerrXpw_*`). Under `compute.precision` `mixed` the element runs in double with a note; an FP32-only device leaves it on the CPU with the reason; study ensembles run such points one by one. The spatial path no longer falls back to the CPU.
 
 **Instrument read-outs on the device (2026-11-30, WP G6)**
 - The FROG (all types, XFROG), d-scan and cross-correlator read-outs run their transforms as batched row transforms on the compute device (`BatchTransforms`, `GpuBackend.TryRowFft`) and fall back to the CPU when there is no device, the problem is small, all device slots are busy, the free memory is short or the length is not supported. Traces equal the CPU to 1e-9 (PoCL; typically 1e-15) and the output carries no device note ([GPU plugin](docs/plugins/gpu.md#instrument-read-outs)). Tests: `ReadoutDeviceTests`.

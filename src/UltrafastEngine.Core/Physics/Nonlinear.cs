@@ -409,7 +409,6 @@ namespace UltrafastEngine.Physics
         {
             get
             {
-                if (_m.HasCubicAnisotropy) return "cubic Kerr anisotropy";
                 if (_m.AreaRatio != null) return "a frequency-dependent effective area (fiber effectiveArea)";
                 if (_m.Rotational != null && (_m.Rotational as IPaddedKernelResponse)?.PaddedKernelSpectrum(_g.N, _g.DTime) == null) return "a rotational response without a padded kernel";
                 if (_m.ExtraResponses.OfType<PlasmaResponse>().Count() > 1) return "more than one plasma response";
@@ -421,10 +420,10 @@ namespace UltrafastEngine.Physics
 
         /// <summary>The data a device back-end (GPU) needs to evaluate this problem's nonlinear operator itself; null when
         /// the problem uses features only the CPU path implements (<see cref="DeviceUnsupportedReason"/>: callbacks, frequency-resolved
-        /// responses, cubic Kerr anisotropy, a rotational response without a padded kernel).</summary>
+        /// responses, a rotational response without a padded kernel).</summary>
         public EnvelopeDeviceSpec DeviceSpec()
         {
-            if (_m.HasCubicAnisotropy || _m.AreaRatio != null) return null;
+            if (_m.AreaRatio != null) return null;
             Complex[] rot = null;
             if (_m.Rotational != null)
             {
@@ -448,9 +447,13 @@ namespace UltrafastEngine.Physics
                 SelfSteepening = _m.EnableSelfSteepening, OmegaOffset = _g.OmegaOffsetFromReport(),
                 OmegaCenter = double.IsNaN(_m.ShockTimeS) ? _g.ReportOmega : 1.0 / _m.ShockTimeS,   // the device factor is 1 + OmegaOffset / OmegaCenter
                 DTime = _g.DTime, LinearRate = LinearRate, LengthM = LengthM, AreaAt = AreaAt,
-                PositiveMask = PositiveMask()
+                PositiveMask = PositiveMask(),
+                CubicAnisotropy = _m.HasCubicAnisotropy && !_scalar ? _m.KerrAnisotropy : 0.0, CubicAxes = _m.HasCubicAnisotropy && !_scalar ? FlatAxes(_m.CubicAxes) : null
             };
         }
+
+        /// <summary>The cubic axes [axis, 0/1] as a flat array (ux0, uy0, ux1, uy1, ux2, uy2) for a device.</summary>
+        internal static double[] FlatAxes(double[,] u) => new[] { u[0, 0], u[0, 1], u[1, 0], u[1, 1], u[2, 0], u[2, 1] };
 
         /// <summary>1 at omega &gt; 0, 0 at omega &lt;= 0 (centred order), or null when the grid has no bin at omega &lt;= 0.</summary>
         private double[] PositiveMask()
@@ -725,6 +728,10 @@ namespace UltrafastEngine.Physics
         public bool SelfSteepening;
         /// <summary>WP P11: 1 at omega &gt; 0 and 0 at omega &lt;= 0 (centred order), multiplied into the rate factor; null when the grid has no bin at omega &lt;= 0.</summary>
         public double[] PositiveMask;
+        /// <summary>Cubic (m3m) Kerr anisotropy sigma (0 = none; WP X3) and the transverse components of the three cubic axes (ux0, uy0, ux1, uy1, ux2, uy2):
+        /// the device adds <see cref="EnvelopeProblem.AddCubicTerm"/> with k = k0 n2 (1 - fR) sigma / Aeff and scales the isotropic share by 1 - sigma.</summary>
+        public double CubicAnisotropy;
+        public double[] CubicAxes;
         public Complex[] RamanKernelFreq, RamanAnisoFreq, LinearRate;
         /// <summary>Orientational (gas rotational Raman) response: the padded kernel spectrum of
         /// <see cref="IPaddedKernelResponse"/> (length <see cref="AnisotropicKernels.PaddedLength"/>(N)), or null.</summary>
