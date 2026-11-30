@@ -2,6 +2,8 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Instrument read-outs on the device (2026-11-30, WP G6)**
+- The FROG (all types, XFROG), d-scan and cross-correlator read-outs run their transforms as batched row transforms on the compute device (`BatchTransforms`, `GpuBackend.TryRowFft`) and fall back to the CPU when there is no device, the problem is small, all device slots are busy, the free memory is short or the length is not supported. Traces equal the CPU to 1e-9 (PoCL; typically 1e-15) and the output carries no device note ([GPU plugin](docs/plugins/gpu.md#instrument-read-outs)). Tests: `ReadoutDeviceTests`.
 **Landing pages (2026-11-30, WP D6)**
 - `docs/examples/README.md` lists each of the 65 example folders exactly once (the four `Computing` examples were missing from the tables); `docs/index.md` and `docs/concepts.md` link the examples, AO and Computing; the fitting, GPU, twin and Zemax plugin pages got a "What is checked" section; `PROJECT_STATUS.md` has one C# test row (786 pass at `0a61141`) and 65 example folders.
 

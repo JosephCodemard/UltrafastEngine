@@ -175,6 +175,28 @@ precision, selected by `backend: "opencl"`) instead of skipping. This was added 
 first run** (the `devices` step must list a `Portable Computing Language` device with double precision, and the test
 log must show `GpuTests` passing, not skipped) before relying on it. The Windows and arm64 jobs do not install PoCL.
 
+## Instrument read-outs
+
+The read-outs of the `frog` (all types, and `xfrog`), `dscan` and `crossCorrelator` instruments are many equal-length
+transforms: one per delay (FROG), per scan step (d-scan) or per correlated signal (cross-correlator). They run as
+batched row transforms, the engine's batched 2-D transform along the rows, on the device of the run's `compute` back-end
+(an explicit `cuda` or `opencl`, or the devices `auto` would pick). The reading is the same as on the CPU: the device runs
+the same FFT algorithm, and the traces agree to 1e-9 (about 1e-15 measured on PoCL). The instrument output carries no
+device note; the device is a speed-up, not a setting.
+
+A read-out goes back to the CPU, with the same output, when:
+
+* the back-end is `cpu`, or no device is usable;
+* the problem is smaller than `gpuMinPoints` samples (`auto` default 8192; an explicit back-end 0);
+* all `deviceSlots` of the device are busy (`auto` only; an explicit back-end waits);
+* the free device memory is short for the batch;
+* the transform length is not a power of two and the device has no vendor FFT, or the device has no double precision;
+* the device reports an error.
+
+Large batches are handed to the device in blocks of about 4 million samples. The d-scan uses two batched transforms per block
+(scan phase to pulse, squared pulse to SHG spectrum) and copies the data between them through the host. The row transforms
+need no new kernels: they reuse the batched FFT of the elements.
+
 ## Concurrent runs (studies, fits)
 
 Every thread that runs a simulation gets its own CUDA stream / OpenCL command queue, so parallel study points, fit
