@@ -1117,3 +1117,8 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
   copies of Paschotta 1997 refused the fetch). The closed form of Saleh et al. 1990 (derived in `fibers.md`, that paper not re-read) stands in.
 * Docs: `fibers.md#rate-equation-gain` (keys, model, numerics, derivation, reports, validation, limits), `gain.md` media table, `testing.md`,
   CHANGELOG; generated files regenerated, catalogue snapshot re-pinned for the new `Yb:silica` entry.
+* Physics review (Opus) fixed: two tables on a base with a zero line double-counted the McCumber image (now dropped, test); the recovery warning
+  used f_rep tau instead of f_rep against R + W + 1/tau (fixed, `inversionRecoveryTimeS`, test); the delayed-light tail skipped the fibre (now
+  crosses its dispersion and loss); SPM reshaping is reported as `gainReshapingEnergyJ` with a note; the slice step no longer cancels (series to
+  x^10, exp for a strongly absorbed beam); ASE default 100 bins. Left open from the review: tests of N2(z) against a Lambert-W profile, of
+  distributed-gain SPM, of convergence in ASE bins and slices; the default core-pump overlap is the signal's.

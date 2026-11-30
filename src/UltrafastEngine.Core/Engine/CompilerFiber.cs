@@ -189,7 +189,9 @@ namespace UltrafastEngine.Engine
                 if (!areaGiven && double.IsNaN(spec.SignalOverlap))
                     throw new JsonException(pre + "the signal overlap with the doped core needs the mode size: give \"effectiveAreaM2\" or \"modeFieldDiameterM\" on the fibre, or rateEquations.signalOverlap.");
                 var fa = new Gain.FiberAmplifierElement { Id = e.Id, Spec = spec, LengthM = L, EffectiveAreaM2 = aeff, LossPerM = loss, Owner = ce };
+                // a linear fibre's dispersion and loss go through the slices with the gain (the executor carries a delayed-light tail over them)
                 if (ce.Nonlinear == null) { fa.LinearBackground = new List<Physics.LinearTerm>(ce.Pre); ce.Pre.Clear(); }
+                foreach (var n in spec.MediumNotes) ce.Notes.Add(n);
                 ce.Active = fa;
                 ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "fiber rate equations: {0}, doped core {1:G4} um, Gamma_s {2:G3}, {3} pump(s), ASE {4}, {5} slices ({6} for the pulse)",
                     spec.Medium.Describe(), spec.DopedCoreDiameterM * 1e6, fa.SignalOverlap, spec.Pumps.Count, spec.Ase ? spec.AsePoints + " bins each way" : "off", spec.Slices, spec.PulseSlices));

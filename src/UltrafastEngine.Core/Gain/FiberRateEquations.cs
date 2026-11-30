@@ -92,19 +92,23 @@ namespace UltrafastEngine.Gain
         /// <summary>Q after one slice of length dz at constant gamma and source (exact), and int Q dz over the slice.</summary>
         public static double Step(double qIn, double gamma, double source, double dz, out double integral)
         {
-            double x = gamma * dz;
-            if (Math.Abs(x) < 1e-6)
+            double x = gamma * dz, e1, e2;   // e1 = (e^x - 1) / x, e2 = (e^x - 1 - x) / x^2, both without cancellation
+            if (Math.Abs(x) < 0.1)
             {
-                // series of e^x and (e^x - 1)/x to second order in x (error < 1e-18 relative)
-                double e1 = 1 + x / 2 + x * x / 6, e2 = 0.5 + x / 6 + x * x / 24;   // (e^x - 1)/x, (e^x - 1 - x)/x^2
-                double qOut = qIn * (1 + x * e1) + source * dz * e1;
-                integral = qIn * dz * e1 + source * dz * dz * e2;
-                return qOut;
+                // Taylor series to x^10 (truncation below 1e-17 relative for |x| < 0.1)
+                double t = 1, f1 = 0, f2 = 0, fac = 1;
+                for (int m = 0; m <= 10; m++) { fac *= m + 1; f1 += t / fac; f2 += t / (fac * (m + 2)); t *= x; }
+                e1 = f1; e2 = f2;
             }
-            double ex = Math.Exp(x);
-            double q = qIn * ex + source / gamma * (ex - 1);
-            integral = (q - qIn - source * dz) / gamma;
-            return q;
+            else
+            {
+                double ex = Math.Exp(x);
+                e1 = (ex - 1) / x; e2 = (e1 - 1) / x;
+                integral = qIn * dz * e1 + source * dz * dz * e2;
+                return qIn * ex + source * dz * e1;   // not qIn (1 + x e1): that cancels for a strongly absorbed beam
+            }
+            integral = qIn * dz * e1 + source * dz * dz * e2;
+            return qIn * (1 + x * e1) + source * dz * e1;
         }
 
         private double Gamma(FiberChannel ch, double n2) => ch.Overlap * (ch.SigmaE * n2 - ch.SigmaA * (Nt - n2)) - ch.LossPerM;
@@ -353,6 +357,14 @@ namespace UltrafastEngine.Gain
 
         public double MeanInversion => N2.Average() / Nt;
 
+        /// <summary>The relaxation rate R + W + 1/tau of the inversion in every slice (1/s), at the converged fluxes.</summary>
+        public double[] RecoveryRates()
+        {
+            var R = new double[Slices]; var W = new double[Slices];
+            March(R, W);
+            return Enumerable.Range(0, Slices).Select(j => R[j] + W[j] + 1 / TauS).ToArray();
+        }
+
         /// <summary>The photon balance of the converged state (1/s): in - out + captured spontaneous = decays + background loss.</summary>
         public (double In, double Out, double Captured, double Decays, double Lost, double Residual) PhotonBalance()
         {
@@ -396,7 +408,7 @@ namespace UltrafastEngine.Gain
         public int Slices = 200;
         public int PulseSlices = 16;
         public bool Ase = true;
-        public int AsePoints = 60;
+        public int AsePoints = 100;
         public int AsePolarizations = 2;
         public double AseBandLowerM = double.NaN, AseBandUpperM = double.NaN;
         public double Tolerance = 1e-12;
@@ -408,6 +420,17 @@ namespace UltrafastEngine.Gain
             string origin = "fiber '" + id + "' rateEquations";
             var s = new FiberRateSpec();
             s.Medium = o.Has("medium") ? GainMedium.FromJson(o["medium"], reg, origin + ".medium") : GainMedium.Get("Yb:silica");
+            // measured emission AND absorption tables already contain both spectra everywhere: the McCumber image of a base medium's zero
+            // line would add each band to the other a second time, so it is dropped unless the object sets zeroLineWavelengthM itself
+            if (o.Has("medium") && o["medium"].Kind == JsonKind.Object)
+            {
+                var mo = o["medium"].AsObject();
+                if (mo.Has("emission") && mo.Has("absorption") && !mo.Has("zeroLineWavelengthM") && !double.IsNaN(s.Medium.ZeroLineM))
+                {
+                    s.Medium.ZeroLineM = double.NaN; s.Medium.Used.Remove("zeroLine");
+                    s.MediumNotes.Add("medium: emission and absorption both given; the base medium's McCumber zero line is not used (each table is taken as the full spectrum)");
+                }
+            }
             if (o.Has("dopingDensityM3")) s.Medium.DopingDensityM3 = o.GetDouble("dopingDensityM3", s.Medium.DopingDensityM3);
             if (o.Has("lifetimeS")) s.Medium.LifetimeS = o.GetDouble("lifetimeS", s.Medium.LifetimeS);
             s.DopedCoreDiameterM = o.GetDouble("dopedCoreDiameterM", double.NaN);
@@ -443,7 +466,7 @@ namespace UltrafastEngine.Gain
             {
                 var a = av.AsObject();
                 s.Ase = a.GetBool("enabled", true);
-                s.AsePoints = a.GetInt("points", 60);
+                s.AsePoints = a.GetInt("points", 100);
                 s.AsePolarizations = a.GetInt("polarizations", 2);
                 s.AseBandLowerM = a.GetDouble("bandLowerM", double.NaN); s.AseBandUpperM = a.GetDouble("bandUpperM", double.NaN);
                 if (s.AsePoints < 2) throw new JsonException(origin + ": ase.points must be at least 2");
@@ -564,7 +587,6 @@ namespace UltrafastEngine.Gain
             int M = Spec.PulseSlices, per = Spec.Slices / M; double frac = 1.0 / M, dzP = LengthM / M;
             var sa = new double[n]; var se = new double[n];
             for (int i = 0; i < n; i++) { double w = g.OmegaAbsolute[i]; sa[i] = med.SigmaA(w); se[i] = med.SigmaE(w); }
-            var loss = new double[n]; for (int i = 0; i < n; i++) loss[i] = g.OmegaAbsolute[i] > 0 ? LossPerM(g.OmegaAbsolute[i]) : 0;
             double tauEl = bg.Sum(b => b.GroupDelayAt(g.FrameOmega));
             var ax = (Complex[])p.Ax.Clone(); var ay = (Complex[])p.Ay.Clone();
             bool scalar = seg != null && phY == null && ay.All(c => c == Complex.Zero) && !seg.Medium.HasCubicAnisotropy;
@@ -622,6 +644,10 @@ namespace UltrafastEngine.Gain
                 ctx.Progress?.Invoke((m + 1.0) / M);
             }
             ctx.Energy("gain (from inversion)", -gainJ);
+            // the inversion was solved for the entering spectrum: SPM / Raman move energy into bins of other gain, which shows up here
+            rec.Values["gainReshapingEnergyJ"] = -otherJ;
+            if (Math.Abs(otherJ) > 1e-3 * p.WithSpectrum(ax, ay).TotalEnergyJ())
+                notes.Add(string.Format(CultureInfo.InvariantCulture, "fiber rate equations: spectral reshaping inside the fibre changed the output by {0:G3} J ({1:G2} of it) against the gain of the entering spectrum; booked with the nonlinear exchange (the inversion was solved for the entering spectrum)", -otherJ, -otherJ / p.WithSpectrum(ax, ay).TotalEnergyJ()));
             ctx.Energy("absorption", absJ);
             if (seg != null) ctx.Energy(seg.Medium.EffectiveRamanFraction > 0 ? "raman+numerical" : "numerical", otherJ);
             else ctx.Energy("numerical", otherJ);
@@ -691,8 +717,11 @@ namespace UltrafastEngine.Gain
             v["saturationEnergyJ"] = esat;
             if (eOut > 0.1 * esat)
                 ctx.Result.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "Element '{0}': the output pulse energy {1:G3} J is {2:G2} of the saturation energy {3:G3} J; the rate-equation gain holds the inversion fixed during the pulse (average-power steady state), so the pulse's own saturation is missing. Use a higher repetition rate per pulse energy, or the gain element with Frantz-Nodvik saturation.", Id, eOut, eOut / esat, esat));
-            if (rep * med.LifetimeS < 10)
-                ctx.Result.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "Element '{0}': the pulse period is {1:G2} of the upper-state lifetime; the inversion recovers between pulses, which the average-power steady state does not model (it needs repRateHz x lifetime >> 1).", Id, 1 / (rep * med.LifetimeS)));
+            // the inversion relaxes at R + W + 1/tau (pumped and stimulated rates included), not at 1/tau alone
+            double rateMax = re.RecoveryRates().Max();
+            v["inversionRecoveryTimeS"] = 1 / rateMax;
+            if (rep < 10 * rateMax)
+                ctx.Result.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "Element '{0}': the inversion recovers in {1:G3} us (1 / (R + W + 1/tau) where the pump is strongest), which is {2:G2} of the pulse period; it changes between pulses, which the average-power steady state does not model (it needs repRateHz >> R + W + 1/tau).", Id, 1e6 / rateMax, rep / rateMax));
             if (Math.Abs(bal.Residual) > 1e-6)
                 ctx.Result.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "Element '{0}': the photon balance of the rate equations closes only to {1:G2}; lower rateEquations.tolerance or raise maxSweeps.", Id, bal.Residual));
         }

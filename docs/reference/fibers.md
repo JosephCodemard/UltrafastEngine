@@ -138,7 +138,7 @@ amplified spontaneous emission (ASE) in both directions, and the pulse crosses t
 | `claddingDiameterM` | cladding pumping: pump overlap (d / D)² | core pumping, Γ_p = Γ_s |
 | `pumps` (or `pump`) | `[{powerW, wavelengthM, direction: "forward" or "backward", overlap}]` | none |
 | `repRateHz` | repetition rate of the pulse train | the pulse's |
-| `ase` | `true`, `false` or `{points, polarizations, bandLowerM, bandUpperM}` | 60 bins each way, 2 polarisations, where σe > 10⁻³ of its maximum |
+| `ase` | `true`, `false` or `{points, polarizations, bandLowerM, bandUpperM}` | 100 bins each way, 2 polarisations, where σe > 10⁻³ of its maximum (raise `points` to resolve the narrow 975 nm line of Yb) |
 | `slices`, `pulseSlices` | slices of the rate equations; steps of the pulse, each with the gain of its own stretch | 200, 16 |
 | `tolerance`, `maxSweeps` | convergence of N2 / N_t; most sweeps | 1e-12, 400 |
 
@@ -152,7 +152,9 @@ N2 / N_t = R / (R + W + 1/τ),  R = Σ_k σa,k Γ_k Q_k / A_d,  W = Σ_k σe,k �
 
 The inversion is the steady state of the *average* powers, which holds when the pulse period is much shorter than the
 upper-state lifetime and the pulse energy is well below the saturation energy E_sat = hν A_d / (Γ_s (σe + σa)). Both are
-checked: a warning names the element when f_rep τ < 10 or the output energy exceeds 0.1 E_sat.
+checked: a warning names the element when the repetition rate is below 10 (R + W + 1/τ), the relaxation rate of the
+pumped inversion (reported as `inversionRecoveryTimeS`; it is much shorter than τ in a strongly pumped fibre), or when the output
+energy exceeds 0.1 E_sat.
 
 **Numerics.** The fibre is cut into `slices` with N2 constant in each. A channel crosses a slice exactly (the exponential of γ with its
 source). N2 of each slice is solved from the *slice-averaged* fluxes of the same exact step, so the photon balance of the fibre,
@@ -177,11 +179,13 @@ The slice scheme satisfies it exactly, which the tests use.
 **The pulse.** It crosses the fibre in `pulseSlices` steps of the full fibre equation (dispersion, Kerr, Raman, self-steepening as
 for any fibre), each with the power gain ∫ Γ_s (σe(ω) N2 − σa(ω) N1) dz of its own stretch on every frequency bin. For a linear fibre
 the output spectrum is exactly the rate-equation signal. The energy budget books `gain (from inversion)` (negative), `absorption` (the
-background loss) and the nonlinear exchange (`raman+numerical`); it closes exactly.
+background loss) and the nonlinear exchange (`raman+numerical`); it closes exactly. The inversion is solved for the entering spectrum,
+so energy that SPM and Raman move into bins of other gain lands in the nonlinear exchange; `gainReshapingEnergyJ` reports it and a note
+appears when it exceeds 10⁻³ of the output. A delayed-light tail (`grid.tail`) crosses the fibre's dispersion and loss, not its gain.
 
 **Reports** (`elements[].values`): `rateGainDb` (net gain at the carrier), `signalInputPowerW`, `signalOutputPowerW`, `pumpInputPowerW`,
 `pumpOutputPowerW`, `aseForwardPowerW`, `aseBackwardPowerW`, `meanInversionFraction`, `signalOverlap`, `saturationEnergyJ`,
-`photonBalanceResidual`, `rateEquationSweeps`, `repRateHz`, `asePedestalEnergyJ` and `asePedestalEnergyFraction` (forward ASE per
+`photonBalanceResidual`, `rateEquationSweeps`, `repRateHz`, `inversionRecoveryTimeS`, `gainReshapingEnergyJ`, `asePedestalEnergyJ` and `asePedestalEnergyFraction` (forward ASE per
 period, and relative to the output pulse: the strength of an `ase` pedestal for the next stage, as for the [gain element](gain.md#ase)).
 Arrays: `inversionZM`, `inversionFraction`, `aseWavelengthM`, `aseForwardSpectrumWPerHz`, `aseBackwardSpectrumWPerHz`.
 
@@ -190,6 +194,8 @@ Nufern fibre; the cross sections (2.6e-24 m² at 975 nm, about 0.6e-24 m² near 
 doping (6e25 m⁻³) are typical magnitudes, marked `unverified` in the [catalogue](materials-catalogue.md). Give the fibre maker's
 cross-section tables and doping for a quantitative model:
 `"medium": {"base": "Yb:silica", "dopingDensityM3": 9e25, "emission": {"kind": "table", ...}, "absorption": {"kind": "table", ...}}`.
+With both tables the base's McCumber zero line is dropped (a note says so): each table is taken as the full spectrum, so neither band
+is added to the other a second time. Give `zeroLineWavelengthM` in the same object to keep the McCumber link.
 
 ### What the element reports
 
@@ -276,7 +282,10 @@ reported lengths.
 * Uniform inversion: each ASE bin leaves both ends with p n_sp hν Δν (G − 1), n_sp = σe N2 / (σe N2 − σa N1) (Desurvire, *Erbium-doped fiber amplifiers*, 1994; 1e-6). <!-- style: ignore -->
 * The photon balance with forward and backward ASE and background loss closes to 1e-9 (the acceptance asks 1e-6).
 * The element: the pulse energy equals the rate-equation signal output / f_rep (1e-9) and the energy budget closes (1e-9); a strong seed saturates
-  the gain; with SPM and Raman the budget still closes and the energy stays within 2 % of the linear signal.
+  the gain; with SPM and Raman the budget still closes and the energy stays within 2 % of the linear signal (a consistency bound, not a
+  physics reference); the saturation-energy and recovery-rate warnings fire at 50 kHz; two tables on the `Yb:silica` base are taken as they are.
+* Not tested yet: the inversion profile N2(z) itself (the closed form fixes only ∫ N2 dz), distributed-gain SPM against
+  B = γ P0 (e^{gL} − 1) / g, and convergence in ASE bins and slices.
 
 Not yet compared with a published measured Yb-fibre amplifier: no openly readable paper with the full parameter set was found
 during the work package (see the limits).

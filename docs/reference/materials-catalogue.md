@@ -543,7 +543,7 @@ The emission fit is one line (1064.2 nm, 0.6 nm). Its Fuchtbauer-Ladenburg integ
 
 ### Yb:silica
 
-Ytterbium-doped silica fibre core (quasi-three-level), for the fibre element's rateEquations. Aliases: `ybsilica`, `yb:fiber`, `yb:fibre`.
+Ytterbium-doped silica fibre core (quasi-three-level spectra, used in the two-level rate equations), for the fibre element's rateEquations. Aliases: `ybsilica`, `yb:fiber`, `yb:fibre`.
 
 Generic Yb-doped silica: the cross sections are a smooth fit of typical magnitudes, not the spectra of a particular fibre (aluminosilicate and germanosilicate cores differ by tens of per cent). Give the fibre maker's cross-section tables (medium.emission / medium.absorption, kind table) for a quantitative model. The McCumber relation (zero line 975 nm) supplies the emission at the pump peak and the absorption in the lasing band.
 

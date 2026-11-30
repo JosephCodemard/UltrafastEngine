@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **819 tests** in 88 classes. **549** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **30** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **821 tests** in 88 classes. **549** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **30** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -29,7 +29,7 @@ Every C# test of the engine: **819 tests** in 88 classes. **549** of them check 
 | [Cameras, wavefront sensor, Wigner and space-time probes](#diagnosticstests) | `DiagnosticsTests` | 5 | 4 |
 | [Diffraction by apertures](#diffractiontests) | `DiffractionTests` | 8 | 6 |
 | [Fibres: frequency-dependent effective area and shock time](#fibermodeareatests) | `FiberModeAreaTests` | 7 | 7 |
-| [Fibre rate-equation gain with forward and backward ASE](#fiberrateequationtests) | `FiberRateEquationTests` | 8 | 6 |
+| [Fibre rate-equation gain with forward and backward ASE](#fiberrateequationtests) | `FiberRateEquationTests` | 10 | 6 |
 | [Fibres: solitons, dispersion, loss and gain, Raman, noise and coherence](#fibertests) | `FiberTests` | 12 | 12 |
 | [Fidelity switch](#fidelitytests) | `FidelityTests` | 6 | 0 |
 | [Cw sources, nonlinear absorbing boundary, Gerchberg-Saxton, near-field maps](#fieldtoolstests) | `FieldToolsTests` | 6 | 5 |
@@ -537,6 +537,8 @@ Fibre rate-equation gain with forward and backward ASE.
 | `FiberElement_Linear_PulseEnergyEqualsTheRateEquationSignal_AndTheLedgerCloses` | consistency: pulse output energy = rate-equation signal output / repetition rate; ledger closes | 1e-9 |
 | `FiberElement_RefusesMixedGainKeys_AndMissingRepRate` | -- | -- |
 | `FiberElement_Saturates_AndTheNonlinearRunKeepsTheLedger` | -- | -- |
+| `FiberElement_WarnsAtTheSaturationEnergy_AndAtALowRepetitionRate` | -- | -- |
+| `Medium_WithBothTables_DoesNotAddTheMcCumberImage` | -- | -- |
 | `PhotonBalance_WithForwardAndBackwardAse_ClosesTo1e9` | photon-number conservation of the two-level rate equations | 1e-9 (acceptance 1e-6) |
 | `SaturatedOutputs_BothDirections_MatchTheClosedForm_AtAnySliceCount` | analytic: Q_k,out = Q_k,in exp(-alpha_k L + (Q_in,tot - Q_out,tot) / Q_k,IS) for every beam, both directions (Saleh et al. 1990) | 1e-9, at 7 and at 200 slices |
 | `SmallSignalGain_MatchesTheIntegratedTwoLevelModel` | analytic: integrated two-level rate equations, G = exp(-alpha_s L + dQ_p / Q_s,IS) (the saturated-gain relation of Saleh et al. 1990) | 1e-9 |

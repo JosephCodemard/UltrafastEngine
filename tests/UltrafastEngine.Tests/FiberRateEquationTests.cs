@@ -206,6 +206,34 @@ namespace UltrafastEngine.Tests
             Assert.Greater(rec.BIntegralRad, 0.1, "the pulse sees SPM (B = " + rec.BIntegralRad + ")");
         }
 
+        /// <summary>The validity warnings fire: a pulse near the saturation energy, and a repetition rate that is not much faster than the
+        /// inversion's relaxation rate R + W + 1/tau.</summary>
+        [Test(Category = "gain")]
+        public void FiberElement_WarnsAtTheSaturationEnergy_AndAtALowRepetitionRate()
+        {
+            var ok = Go(FiberSys(Rate(0.4, ase: false), false), Spec(Seed(25e-12), O("physics", O("nonlinear", false))));
+            Assert.False(ok.Warnings.Any(w => w.Contains("saturation energy") || w.Contains("inversion recovers")), "no warning at 40 MHz, 25 pJ: " + string.Join(" | ", ok.Warnings));
+            var slow = O("shape", "sech2", "centerWavelengthM", 1035e-9, "durationFwhmS", 300e-15, "energyJ", 2e-8, "repRateHz", 50e3);
+            var r = Go(FiberSys(Rate(0.4, ase: false), false), Spec(slow, O("physics", O("nonlinear", false))));
+            Assert.True(r.Warnings.Any(w => w.Contains("inversion recovers")), "recovery-rate warning at 50 kHz (f tau = 42 > 10, but R + W >> 1/tau)");
+            Assert.Less(r.Records[0].Values["inversionRecoveryTimeS"], 0.2e-3, "the pumped inversion relaxes much faster than tau");
+            Assert.True(r.Warnings.Any(w => w.Contains("saturation energy")), "saturation-energy warning (microjoule pulses at 50 kHz): " + r.Output.TotalEnergyJ() + " J");
+        }
+
+        /// <summary>A medium on the Yb:silica base with both cross sections as tables takes them as they are: the base's McCumber zero line
+        /// would otherwise add each band to the other a second time.</summary>
+        [Test(Category = "gain")]
+        public void Medium_WithBothTables_DoesNotAddTheMcCumberImage()
+        {
+            var tab = O("kind", "table", "wavelengthsM", new JsonArray(new JsonValue[] { 900e-9, 975e-9, 1030e-9, 1100e-9 }), "values", new JsonArray(new JsonValue[] { 1e-25, 2.5e-24, 0.6e-24, 1e-26 }));
+            var tabA = O("kind", "table", "wavelengthsM", new JsonArray(new JsonValue[] { 900e-9, 975e-9, 1030e-9, 1100e-9 }), "values", new JsonArray(new JsonValue[] { 5e-25, 2.6e-24, 0.05e-24, 1e-27 }));
+            var rate = O("medium", O("base", "Yb:silica", "emission", tab, "absorption", tabA), "dopedCoreDiameterM", 6e-6);
+            var spec = FiberRateSpec.FromJson(rate, UltrafastEngine.Models.ModelRegistry.CreateDefault(), "f");
+            double w975 = 2 * Math.PI * C / 975e-9, w1030 = 2 * Math.PI * C / 1030e-9;
+            Assert.Close(2.5e-24, spec.Medium.SigmaE(w975), 1e-9, 0, "sigma_e(975) = the table");
+            Assert.Close(0.05e-24, spec.Medium.SigmaA(w1030), 1e-9, 0, "sigma_a(1030) = the table");
+        }
+
         [Test(Category = "gain")]
         public void FiberElement_RefusesMixedGainKeys_AndMissingRepRate()
         {
