@@ -13,6 +13,14 @@ namespace UltrafastEngine.Plugins.Gpu
     /// </summary>
     public sealed unsafe class OpenClApi
     {
+        /// <summary>Held around program / kernel / queue / context creation and release: PoCL's shared-library handle cache is not thread safe (it aborted a CI run when parallel studies released programs together).</summary>
+        public static readonly object Gate = new object();
+
+        public int ReleaseProgramLocked(IntPtr p) { lock (Gate) return ReleaseProgram(p); }
+        public int ReleaseKernelLocked(IntPtr p) { lock (Gate) return ReleaseKernel(p); }
+        public int ReleaseContextLocked(IntPtr p) { lock (Gate) return ReleaseContext(p); }
+        public int ReleaseCommandQueueLocked(IntPtr p) { lock (Gate) return ReleaseCommandQueue(p); }
+
         public readonly NativeLib Lib;
         public readonly delegate* unmanaged[Cdecl]<uint, IntPtr*, uint*, int> GetPlatformIDs;
         public readonly delegate* unmanaged[Cdecl]<IntPtr, uint, nuint, void*, nuint*, int> GetPlatformInfo;
@@ -238,12 +246,12 @@ namespace UltrafastEngine.Plugins.Gpu
             }
             var opts = Encoding.ASCII.GetBytes("-D UF_OPENCL=1" + (single ? " -D " + Kernels.SingleDefine + "=1" : "") + "\0");
             int berr;
-            fixed (byte* o = opts) berr = Api.BuildProgram(prog, 1, &d, o, IntPtr.Zero, IntPtr.Zero);
+            fixed (byte* o = opts) lock (OpenClApi.Gate) berr = Api.BuildProgram(prog, 1, &d, o, IntPtr.Zero, IntPtr.Zero);
             if (berr != 0)
             {
                 var log = new byte[65536]; nuint ret = 0;
                 fixed (byte* l = log) Api.GetProgramBuildInfo(prog, d, OpenClApi.PROGRAM_BUILD_LOG, (nuint)log.Length, l, &ret);
-                Api.ReleaseProgram(prog);
+                Api.ReleaseProgramLocked(prog);
                 throw new GpuException("OpenCL kernel build failed on " + Info.Name + " (error " + berr + "):\n" + Encoding.ASCII.GetString(log, 0, (int)Math.Max(0, (long)ret - 1)), berr);
             }
             return prog;
@@ -260,17 +268,17 @@ namespace UltrafastEngine.Plugins.Gpu
 
         protected override void DropProgram(string kernelName)
         {
-            lock (_extra) { if (_extra.TryGetValue(kernelName, out var p)) { _extra.Remove(kernelName); Api.ReleaseProgram(p); } }   // kernels made from it keep it alive until released
+            lock (_extra) { if (_extra.TryGetValue(kernelName, out var p)) { _extra.Remove(kernelName); Api.ReleaseProgramLocked(p); } }   // kernels made from it keep it alive until released
         }
 
         public override GpuStream CreateStream() => new ClStream(this);
 
         public override void Dispose()
         {
-            lock (_extra) { foreach (var p in _extra.Values) Api.ReleaseProgram(p); _extra.Clear(); }
-            if (Program != IntPtr.Zero) Api.ReleaseProgram(Program);
-            if (_singleProgram != IntPtr.Zero) Api.ReleaseProgram(_singleProgram);
-            if (Ctx != IntPtr.Zero) Api.ReleaseContext(Ctx);
+            lock (_extra) { foreach (var p in _extra.Values) Api.ReleaseProgramLocked(p); _extra.Clear(); }
+            if (Program != IntPtr.Zero) Api.ReleaseProgramLocked(Program);
+            if (_singleProgram != IntPtr.Zero) Api.ReleaseProgramLocked(_singleProgram);
+            if (Ctx != IntPtr.Zero) Api.ReleaseContextLocked(Ctx);
         }
 
         internal sealed class ClBuffer : GpuBuffer
@@ -301,7 +309,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 if (_kernels.TryGetValue(name, out var k)) return k;
                 var b = Encoding.ASCII.GetBytes(name + "\0");
                 int err;
-                fixed (byte* p = b) k = _c.Api.CreateKernel(_c.ProgramOf(name), p, &err);
+                fixed (byte* p = b) lock (OpenClApi.Gate) k = _c.Api.CreateKernel(_c.ProgramOf(name), p, &err);
                 OpenClApi.Check(err, "clCreateKernel " + name);
                 _kernels[name] = k;
                 return k;
@@ -347,9 +355,9 @@ namespace UltrafastEngine.Plugins.Gpu
 
             public override void Dispose()
             {
-                foreach (var k in _kernels.Values) _c.Api.ReleaseKernel(k);
+                foreach (var k in _kernels.Values) _c.Api.ReleaseKernelLocked(k);
                 _kernels.Clear();
-                if (_q != IntPtr.Zero) _c.Api.ReleaseCommandQueue(_q);
+                if (_q != IntPtr.Zero) _c.Api.ReleaseCommandQueueLocked(_q);
             }
         }
     }
