@@ -74,7 +74,7 @@ still running when this was written: `gh run list --branch dev/2026-11` first. E
 ## Next: three sessions (one coordinator session each, in this order)
 
 Start each with the prompt in "Start the next session" above, adding "Run session N of HANDOFF.md". At most three WP agents at once; a WP
-that needs a merged one waits. Sessions 1 and 2 are done. Before session 2: CI green on `dev/2026-11` (`gh run list --branch dev/2026-11`), and read the Q3 PoCL output.
+that needs a merged one waits. Sessions 1 and 2 are done; session 3 is done except G5, G7, G9 and V1. Before session 2: CI green on `dev/2026-11` (`gh run list --branch dev/2026-11`), and read the Q3 PoCL output.
 
 ### Session 1: small and medium Sonnet tasks: DONE 2026-11-30 (merged into `dev/2026-11` and pushed)
 
@@ -124,7 +124,23 @@ Lane: one GPU WP at a time touching `plugins/gpu` kernels; X3 needs X2 of sessio
 Not doable on this Mac, leave open: **G3** (single-precision cuFFT plan: compile here, check on CUDA), **G10** (owner's RTX 3060 Ti: CUDA and
 OpenCL parity, speed tables), **Z5**, **Z6** (OpticStudio crystal surfaces, menu extension: fake-path test only, then a checklist step), **Q4**.
 
-### Session 3: medium and large engine and physics tasks (Opus)
+### Session 3 (partial): DONE 2026-11-30 for X2, W3, S1, W1, W2, S2 (merged into `dev/2026-11`)
+
+| WP | result |
+|---|---|
+| fix-7 (continued) | the PoCL abort in CI (`pocl_release_dlhandle_cache` assertion, exit 134) was deterministic at `GpuTests.ConcurrentRuns_ShareTheDevice`, not a call race: serialising calls did not help. On PoCL the streams now share one kernel object per name, released with the context; calls are serialised and each enqueue finishes in the lock; `OpenClDevice.Dispose` is idempotent. Not reproducible on the Mac (Docker daemon off): confirm in CI. If it returns, skip the concurrency test on PoCL |
+| X2 | XPW in the carrier-resolved model (vector `FieldProblem`); equals the envelope result to 3.6e-7 of the peak. Fixed steps must resolve pi/dk or the third-harmonic drive aliases. Open: no energy-balance, elliptical-input or vector z-snapshot test |
+| W3 | `fiber.rateEquations`: saturated gain, forward / backward pumps, spectrally resolved ASE (Giles-Desurvire), `Yb:silica` (cross sections `unverified`). Closed forms to 1e-9, energy to 1e-9. **Acceptance not met: no comparison with a published Yb-fibre amplifier** (no openly readable paper with full parameters found). G5 (device gain) is now unblocked but should wait for that comparison |
+| S1 | `singleShotCorrelator` with `model: "propagated"` (chi(2) stepper per camera column); thin-crystal trace equals the analytic one to 1e-6. Open: strong-drive test has no analytic reference; no beam envelope; signal uses the ordinary index |
+| W1 | `fiber.capillary` (Marcatili-Schmeltzer EH1m loss, dispersion, A_eff). Loss 1e-9 and beta2 1e-6 against the 1964 formulae. **Behaviour change:** a gas `material` in any fibre keeps the gas n2, rotational Raman and ionisation; `raman` defaults to `none`. Nisoli 1996 case: throughput agrees (0.569), transform limit 1.4-2.5 fs against 10 fs measured (recorded, not tuned; its geometry is from a trade-press report) |
+| W2 | `fiber.taper` (core radius and pressure along z, uniform segments, `linear` and `differential` pressure); uniform taper equals W1 bit for bit; ramps to 0.5 % of the analytic effective pressure. Open: no published gradient-fill case |
+| S2 | face-reflection ghosts, stripe filter, air scatter, fibre-array detection on the single-shot correlator; ghost trace 1e-6, scatter floor 2e-3. Open: ghosts beyond the first double reflection, fibre cross-talk |
+
+Checkpoint (`dev/2026-11` at `d99dfb8`): build 0 errors (net10.0 and net48); C# `--slow` 848 passed, 0 failed, 1 skipped; Python with pyNLO and
+`ULTRAFAST_SLOW=1` 584 passed, 1 skipped; mkdocs strict, style lint (42 baseline hits) and example lint (65 folders) green. net48 tests
+not run (no Mono). Not started: G5, G7, G9 (large device WPs), V1.
+
+### Session 3 (original plan): medium and large engine and physics tasks (Opus)
 
 One engine WP at a time; each ends with a `physics-reviewer` pass. Suggested order, with the dependencies:
 
