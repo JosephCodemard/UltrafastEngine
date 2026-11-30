@@ -49,7 +49,7 @@ UNIT_SUFFIXES = (
 )
 # Numeric keys that are legitimately unit-less: counts, ratios, indices, flags, schema versions, seeds, tolerances.
 UNIT_EXCEPTIONS = {
-    "n", "n2", "n3", "n0", "gamma", "x", "y", "z", "id", "version", "schema", "seed", "count", "samples", "steps", "order", "index", "orders",
+    "n", "gpuUtilisation", "n2", "n3", "n0", "gamma", "x", "y", "z", "id", "version", "schema", "seed", "count", "samples", "steps", "order", "index", "orders",
     "m2", "mSquared", "m2x", "m2y", "fR", "fr", "fraction", "ratio", "efficiency", "reflectance", "transmittance", "reflectivity",
     "tolerance", "tol", "relTol", "absTol", "rtol", "atol", "threshold", "weight", "scale", "factor", "gain", "power", "polarization",
     "ellipticity", "azimuth", "wave", "size", "nx", "ny", "nt", "nz", "points", "gridPoints", "maxSteps", "nSteps", "numPoints", "bins",

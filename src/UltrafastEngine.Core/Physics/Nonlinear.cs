@@ -1009,7 +1009,11 @@ namespace UltrafastEngine.Physics
             {
                 if (b is AutoBackend) return b.Propagate(p, a0, st, stats, progress);
                 if (b.Supports(p)) { stats.Notes.Add("compute back-end: " + b.Name); return b.Propagate(p, a0, st, stats, progress); }
-                stats.Notes.Add(b.Name + ": " + ((b as IDeviceBackend)?.WhyNot(p) ?? "this element is not supported") + "; ran on the CPU");
+                string why = (b as IDeviceBackend)?.WhyNot(p);
+                if (why != null && why.StartsWith(ComputeSettings.GpuMemoryLimitReason, StringComparison.Ordinal))   // an explicit back-end does not quietly fall back from a limit the user set
+                    throw new Models.ModelException("compute.gpuMemoryLimitBytes: the " + b.Name + " back-end refuses this element: " + why.Substring(ComputeSettings.GpuMemoryLimitReason.Length + 1).TrimStart()
+                        + " Raise compute.gpuMemoryLimitBytes, use compute.backend \"auto\" (runs the element on the CPU) or \"cpu\", or shrink the grid (grid.maxN, the bandwidth, transverse points).");
+                stats.Notes.Add(b.Name + ": " + (why ?? "this element is not supported") + "; ran on the CPU");
             }
             return PropagateCpu(p, a0, st, stats, progress);
         }

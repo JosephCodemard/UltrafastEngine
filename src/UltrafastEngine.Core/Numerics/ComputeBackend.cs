@@ -72,6 +72,14 @@ namespace UltrafastEngine.Numerics
         public int GpuMinPoints;
         /// <summary>Concurrent element propagations per device (0: back-end default).</summary>
         public int DeviceSlots;
+        /// <summary>compute.gpuMemoryLimitBytes: most device memory the engine may use (0: no limit). A problem whose device memory is above it runs on the CPU
+        /// with "auto" and is refused with an explicit GPU back-end.</summary>
+        public long GpuMemoryLimitBytes;
+        /// <summary>Start of the reason a device back-end gives (<see cref="IDeviceBackend.WhyNot"/>) for an element above <see cref="GpuMemoryLimitBytes"/>:
+        /// "auto" runs such an element on the CPU, an explicit back-end throws (Steppers.Propagate).</summary>
+        public const string GpuMemoryLimitReason = "above compute.gpuMemoryLimitBytes";
+        /// <summary>compute.gpuUtilisation: the fraction of wall time the device may be busy, in (0, 1]; 0 or 1: no cap.</summary>
+        public double GpuUtilisation;
         /// <summary>"double" (default), "mixed" (GPU back-ends: the nonlinear operator in single precision) or "single" (GPU back-ends:
         /// the state, the linear step and the nonlinear operator in single precision; FP32-only devices usable); docs/reference/speed.md.</summary>
         public string Precision = "double";
@@ -141,6 +149,13 @@ namespace UltrafastEngine.Numerics
 
         /// <summary>When set, every run uses this back-end whatever its spec says (CLI --backend).</summary>
         public static string OverrideName { get; set; }
+
+        /// <summary>When above 0, every run uses this as compute.threads (CLI --threads), compute.memoryLimitBytes (--memory-limit), compute.gpuMemoryLimitBytes
+        /// (--gpu-memory-limit) or compute.gpuUtilisation (--gpu-utilisation) whatever its spec says; set when a run spec is parsed.</summary>
+        public static int OverrideThreads { get; set; }
+        public static long OverrideMemoryLimitBytes { get; set; }
+        public static long OverrideGpuMemoryLimitBytes { get; set; }
+        public static double OverrideGpuUtilisation { get; set; }
 
         /// <summary>When >= 0, every run uses this device index (CLI --device).</summary>
         public static int OverrideDevice { get; set; } = -1;

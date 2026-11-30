@@ -763,7 +763,8 @@ def run_spec(pulse: Mapping[str, Any], name: str = "run", grid: Optional[Mapping
 
 
 def compute(backend: Optional[str] = None, *, threads: Optional[int] = None, fft: Optional[str] = None, device: Optional[int] = None,
-            gpu_min_points: Optional[int] = None) -> "T.Compute":
+            gpu_min_points: Optional[int] = None, memory_limit_bytes: Optional[float] = None,
+            gpu_memory_limit_bytes: Optional[float] = None, gpu_utilisation: Optional[float] = None) -> "T.Compute":
     """Where the run computes (docs/reference/speed.md).
 
     ``backend``: "cpu" (default), "auto" (each nonlinear element goes to the fastest device that supports it and is
@@ -771,8 +772,14 @@ def compute(backend: Optional[str] = None, *, threads: Optional[int] = None, fft
     the device cannot run stay on the CPU with a note). ``threads``: CPU worker threads (0 = all cores). ``fft``: CPU
     FFT provider "auto" (Accelerate on macOS, FFTW when installed, else managed), "managed", "fftw", "accelerate".
     ``device``: GPU index from :func:`ultrafast.devices`. ``gpu_min_points``: smallest problem (complex samples per
-    state) "auto" sends to a GPU (default 8192 for 1-D, 32768 for spatial). Results agree with the CPU to rounding."""
-    return _clean({"backend": backend, "threads": threads, "fft": fft, "device": device, "gpuMinPoints": gpu_min_points})
+    state) "auto" sends to a GPU (default 8192 for 1-D, 32768 for spatial). Results agree with the CPU to rounding.
+
+    Limits on the resources a run may use (all optional, 0 or omitted = no limit; docs/reference/speed.md): ``threads`` also caps the
+    ``parallel`` of a study; ``memory_limit_bytes`` refuses a run whose estimated memory is above it (a study runs fewer points at
+    once instead); ``gpu_memory_limit_bytes`` caps the device memory (``backend="auto"`` runs a larger element on the CPU, an explicit
+    GPU back-end refuses it); ``gpu_utilisation`` (above 0, at most 1) is the fraction of wall time the GPU may be busy."""
+    return _clean({"backend": backend, "threads": threads, "fft": fft, "device": device, "gpuMinPoints": gpu_min_points,
+                   "memoryLimitBytes": memory_limit_bytes, "gpuMemoryLimitBytes": gpu_memory_limit_bytes, "gpuUtilisation": gpu_utilisation})
 
 
 def sampling(plane: str = "near", aperture: str = "pinhole", radius_m: Optional[float] = None,

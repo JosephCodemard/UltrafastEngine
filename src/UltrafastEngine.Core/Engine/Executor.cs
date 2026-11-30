@@ -90,7 +90,7 @@ namespace UltrafastEngine.Engine
             try
             {
                 ComputeBackends.Current = b;
-                ComputeBackends.Settings = new ComputeSettings { Device = ComputeBackends.ResolveDevice(cr.Run.ComputeDevice), GpuMinPoints = cr.Run.GpuMinPoints, DeviceSlots = cr.Run.DeviceSlots, Options = cr.Run.ComputeOptions, Precision = cr.Run.ComputePrecision ?? "double" };
+                ComputeBackends.Settings = new ComputeSettings { Device = ComputeBackends.ResolveDevice(cr.Run.ComputeDevice), GpuMinPoints = cr.Run.GpuMinPoints, DeviceSlots = cr.Run.DeviceSlots, GpuMemoryLimitBytes = cr.Run.GpuMemoryLimitBytes, GpuUtilisation = cr.Run.GpuUtilisation, Options = cr.Run.ComputeOptions, Precision = cr.Run.ComputePrecision ?? "double" };
                 if (ComputeBackends.Settings.Reduced)
                 {
                     string prec = ComputeBackends.Settings.Precision;

@@ -145,7 +145,9 @@ namespace UltrafastEngine.Plugins.Gpu
         private int SlotLimit(int dev, long needed)
         {
             int slots = ComputeBackends.Settings.DeviceSlots > 0 ? ComputeBackends.Settings.DeviceSlots : DefaultDeviceSlots;
-            return GpuMemory.MaxConcurrent(needed, TotalBytes(dev), slots);
+            long total = TotalBytes(dev), cap = ComputeBackends.Settings.GpuMemoryLimitBytes;
+            if (cap > 0 && (total <= 0 || cap < total)) total = cap;   // compute.gpuMemoryLimitBytes: only as many propagations at once as fit under the cap
+            return GpuMemory.MaxConcurrent(needed, total, slots);
         }
 
         /// <summary>Why this back-end would not run <paramref name="p"/> (null when it would).</summary>
@@ -157,6 +159,8 @@ namespace UltrafastEngine.Plugins.Gpu
                 return !SingleRun && _devices.Any(d => SingleOnly(d.Index)) && !_devices.Any(d => d.Usable)
                     ? "no device with double precision (single-precision-only devices are used with compute.precision \"single\")" : "no usable device selected";
             var info = _devices[dev];
+            var overCap = GpuMemory.OverLimit(NeededBytes(p), ComputeBackends.Settings.GpuMemoryLimitBytes);
+            if (overCap != null) return overCap;
             bool fp32Only = !info.DoublePrecision;           // reached only with compute.precision "single"
             bool vendorFft = HasVendorFft && !fp32Only;
             if (p is EnvelopeProblem ep)
@@ -293,6 +297,7 @@ namespace UltrafastEngine.Plugins.Gpu
             int slots = SlotLimit(dev, ensembleBytes);
             var gate = Gate(dev);
             gate.Enter(slots, true);
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             try
             {
                 var ctx = Context(dev);
@@ -314,7 +319,27 @@ namespace UltrafastEngine.Plugins.Gpu
                     j.Result = Steppers.PropagateCpu(j.Problem, j.Initial, j.Settings, j.Stats, j.Progress);
                 }
             }
-            finally { gate.Exit(); }
+            finally { gate.Exit(); Rest(this, System.Diagnostics.Stopwatch.GetTimestamp() - t0); }
+        }
+
+        // compute.gpuUtilisation: the time before which the device counts as resting (Stopwatch ticks); every finished propagation pushes it on by t (1/u - 1)
+        private long _restUntil;
+        /// <summary>Device busy time and rest time added by compute.gpuUtilisation since the process started (seconds); RestS / BusyS = 1/u - 1.</summary>
+        public double BusyS { get; private set; }
+        public double RestS { get; private set; }
+        private readonly object _restLock = new object();
+
+        /// <summary>Sleeps so that the device is busy at most the fraction compute.gpuUtilisation of wall time: after a propagation of busy time
+        /// <paramref name="busyTicks"/> (Stopwatch ticks) the device rests for t (1/u - 1); concurrent runs add up, so the cap holds for the device, not per run.</summary>
+        private static void Rest(GpuBackend b, long busyTicks, StepStatistics stats = null)
+        {
+            double u = ComputeBackends.Settings.GpuUtilisation;
+            if (!(u > 0 && u < 1)) return;
+            long now = System.Diagnostics.Stopwatch.GetTimestamp(), until, rest = (long)(busyTicks * (1.0 / u - 1.0));
+            lock (b._restLock) { b._restUntil = until = Math.Max(b._restUntil, now) + rest; b.BusyS += busyTicks / (double)System.Diagnostics.Stopwatch.Frequency; b.RestS += rest / (double)System.Diagnostics.Stopwatch.Frequency; }
+            stats?.Notes.Add("compute.gpuUtilisation " + u.ToString("G3", CultureInfo.InvariantCulture) + ": the device rests " + (rest / (double)System.Diagnostics.Stopwatch.Frequency).ToString("G3", CultureInfo.InvariantCulture) + " s after this element");
+            double ms = (until - now) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            if (ms > 0) System.Threading.Thread.Sleep((int)Math.Min(int.MaxValue, Math.Ceiling(ms)));
         }
 
         private Complex[] PropagateOne(IPropagationProblem p, Complex[] a0, StepperSettings st, StepStatistics stats, Action<double> progress)
@@ -325,10 +350,13 @@ namespace UltrafastEngine.Plugins.Gpu
             int slots = SlotLimit(dev, NeededBytes(p));   // the configured slots, fewer when that many such problems would not fit together
             var gate = Gate(dev);
             if (!gate.Enter(slots, !IsAuto)) { stats.Notes.Add(Name + ": all " + slots + " device slots busy; ran on the CPU"); return Steppers.PropagateCpu(p, a0, st, stats, progress); }
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            bool onDevice = false;
             try
             {
                 var ctx = Context(dev);
                 var s = StreamFor(ctx);
+                onDevice = true;
                 bool fp32Only = !ctx.Info.DoublePrecision;
                 stats.Notes.Add("device: " + Name + " #" + dev + " " + ctx.Info.Name + (ctx.VendorFftName != null && !fp32Only ? " (" + ctx.VendorFftName + ")" : " (built-in FFT)")
                     + (fp32Only ? "; single precision only, used because compute.precision is \"single\"" : ""));
@@ -362,7 +390,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 stats.Accepted = 0; stats.Rejected = 0; stats.BIntegralRad = 0; stats.BIntegralPulseAveragedRad = double.NaN; stats.MinStepM = double.PositiveInfinity; stats.MaxStepM = 0;
                 return Steppers.PropagateCpu(p, a0, st, stats, progress);
             }
-            finally { gate.Exit(); }
+            finally { gate.Exit(); if (onDevice) Rest(this, System.Diagnostics.Stopwatch.GetTimestamp() - t0, stats); }
         }
 
         public JsonObject SelfTest(int device, bool benchmark) => GpuSelfTest.Run(this, device, benchmark);

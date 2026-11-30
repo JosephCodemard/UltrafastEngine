@@ -15,7 +15,9 @@ ensembles gain over a loop. Every timing on this page names the machine, the dat
   "gpuMinPoints": 0,      // smallest problem (complex samples per state) sent to a GPU; 0 = the back-end's default
   "deviceSlots": 4,       // GPU: element propagations running on one device at the same time
   "precision": "double",  // double | mixed | single (GPU back-ends; below)
-  "memoryLimitBytes": 0   // refuse a run whose memory estimate is above this (docs/reference/memory.md)
+  "memoryLimitBytes": 0,  // refuse a run whose memory estimate is above this (docs/reference/memory.md)
+  "gpuMemoryLimitBytes": 0, // GPU: the most device memory the engine may use; 0 = no limit
+  "gpuUtilisation": 0     // GPU: the fraction of wall time the device may be busy (0 < u <= 1); 0 = no cap
 }
 ```
 
@@ -36,6 +38,32 @@ ultrafast devices --selftest       # every usable device against the CPU on stan
 ultrafast devices --benchmark      # ... and timings: seconds per run, speed-up
 ultrafast run system.ufs run.json --backend auto --device 0
 ```
+
+### Limiting resources
+
+The engine uses every core and, with a GPU back-end, as much device memory and time as it can get. Every limit below is
+optional; the default is no limit, so a run without them behaves as before.
+
+| to limit | key | CLI flag | effect |
+|---|---|---|---|
+| CPU threads | `compute.threads` | `--threads 4` | numerical loops use at most this many threads; a study runs at most this many points at once |
+| host memory | `compute.memoryLimitBytes` | `--memory-limit 8G` | a run whose [estimate](memory.md#the-estimate) is above it is refused before it starts; a study runs fewer points at once so that `parallel` x the estimate fits |
+| device memory | `compute.gpuMemoryLimitBytes` | `--gpu-memory-limit 2G` | an element that needs more device memory runs on the CPU with `backend: "auto"` and is refused (an error that names the option and the fix) with `cuda` or `opencl`; fewer propagations share the device so that they fit under the cap |
+| GPU time | `compute.gpuUtilisation` | `--gpu-utilisation 0.5` | after an element propagation that kept the device busy for a time t, the engine sleeps t (1/u - 1), so the device is busy at most the fraction u of the wall time; the run takes about 1/u times longer on the device |
+
+Recipe for a shared workstation: `ultrafast run system.ufs run.json --backend auto --threads 4 --memory-limit 8G
+--gpu-memory-limit 2G --gpu-utilisation 0.5`. The flags override the run spec, also for the runs of `ultrafast study`.
+Python: `uf.compute("auto", threads=4, memory_limit_bytes=8e9, gpu_memory_limit_bytes=2e9, gpu_utilisation=0.5)`.
+
+* The device memory of an element is the estimate of its GPU stepper (the figure in the note of an element that does not
+  fit). The cap is on what the engine allocates, not on other programs; `deviceSlots` is lowered further when needed.
+* The duty cycle is per device and counts all concurrent runs together: with a parallel study each propagation adds its
+  rest time, so the device as a whole stays under u. The sleep follows the propagation, so a single short element is
+  stretched by t (1/u - 1) exactly and the time between elements on the CPU counts as rest. Each element's note says how
+  long the device rested.
+* A study's `parallel` is also capped by `compute.threads` and by `compute.memoryLimitBytes`; the study notes say
+  "study parallel 8 reduced to 4" and why. A single run above the memory limit is refused, not reduced. The memory estimate
+  is per run: a study with an `ensemble` on a GPU holds the ensemble on the device, which the device cap controls.
 
 ## Model
 

@@ -478,7 +478,7 @@ Physics switches of a run (``run_spec(physics=...)``). ``beam_tracking``: "auto"
 
 A run spec. ``compute`` selects the compute back-end (:func:`compute`; GPU: ``compute(backend="auto")``). ``extra`` adds top-level keys provided by plugins, e.g. ``fit=`` (fitting plugin: ``from ultrafast_fitting import fit``).
 
-### `compute(backend: Optional[str] = None, *, threads: Optional[int] = None, fft: Optional[str] = None, device: Optional[int] = None, gpu_min_points: Optional[int] = None) -> 'T.Compute'`
+### `compute(backend: Optional[str] = None, *, threads: Optional[int] = None, fft: Optional[str] = None, device: Optional[int] = None, gpu_min_points: Optional[int] = None, memory_limit_bytes: Optional[float] = None, gpu_memory_limit_bytes: Optional[float] = None, gpu_utilisation: Optional[float] = None) -> 'T.Compute'`
 
 Where the run computes (docs/reference/speed.md).
 

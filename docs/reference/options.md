@@ -69,7 +69,7 @@ A parameter study: what to vary, what to record and how (docs/reference/studies.
 | `sampling` | `"grid"` \| `"random"` \| `"lhs"` \| `"sobol"` |  | grid | Scan sampler |
 | `samples` | integer |  | 64 | Points for random, lhs, sobol (ignored by grid); sensitivity sobol |
 | `seed` | integer |  | 1 | Seed of the samplers |
-| `parallel` | integer |  | 1 | Points run at the same time |
+| `parallel` | integer |  | 1 | Points run at the same time; capped at compute.threads when that is above 0, and at the number whose estimated memory fits compute.memoryLimitBytes (a note says so) |
 | `freezeGrid` | boolean |  | true | Use one grid for every point (comparable results) |
 | `prefixCache` | boolean |  | true | Restart each point from the cached unchanged part of the system |
 | `ensemble` | any |  | up to 64 with a GPU back-end | Device ensembles (docs/reference/studies.md#speed): true / false, or the largest number of points per launch |
@@ -1538,11 +1538,13 @@ Compute back-end (docs/reference/speed.md).
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `backend` | string |  | cpu | Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl) |
-| `threads` | integer |  | 0 | Worker threads (0 = all cores) |
+| `threads` | integer |  | 0 | Worker threads (0 = all cores); also the most points a study runs at once |
 | `fft` | `"auto"` \| `"managed"` \| `"fftw"` \| `"accelerate"` |  | ULTRAFAST_FFT or auto | CPU FFT provider (process-wide): auto = Accelerate on macOS, FFTW when installed, else managed |
 | `device` | integer |  | -1 (first suitable) | GPU device index (ultrafast devices lists them) |
 | `gpuMinPoints` | integer |  | 8192 (1-D), 32768 (spatial); 0 for an explicit GPU back-end | backend auto: smallest problem (complex samples) sent to a GPU; smaller ones stay on the CPU |
 | `memoryLimitBytes` | number | B | 0 | The run is refused before it starts when its estimated memory (shown in validate and in the run notes) is above this; 0 = no limit. A warning is given above 80 % of the free physical memory whatever this is (docs/reference/memory.md) |
+| `gpuMemoryLimitBytes` | number | B | 0 | GPU back-ends: the most device memory the engine may use. An element that would need more runs on the CPU with backend auto, and is refused with an explicit GPU back-end; 0 = no limit (docs/reference/memory.md) |
+| `gpuUtilisation` | number |  | 0 | GPU back-ends: the fraction of wall time the device may be busy, above 0 and at most 1. After each element propagation of busy time t the engine sleeps t (1/u - 1); 0 or 1 = no cap (docs/reference/speed.md) |
 | `deviceSlots` | integer |  | 4 | GPU back-ends: element propagations running on one device at the same time (parallel studies, fits); when all are busy, auto runs the element on the CPU and an explicit back-end waits |
 | `precision` | `"double"` \| `"mixed"` \| `"single"` |  | double | double: everything in double precision. mixed (GPU back-ends, 1-D envelope and chi(2) elements): the nonlinear operator and its FFTs in single precision, the state and the linear step in double. single (GPU back-ends, 1-D envelope and chi(2) elements): the state, the linear step and the nonlinear operator in single precision, so FP32-only devices (Apple GPUs) can run them; other elements run in double, or on the CPU when the device has no double precision. Both warn with the expected difference from double (energy and spectrum to about 1e-6); the intensity floor below about -85 dB is rounding noise, so a run whose instruments ask for more than 70 dB of dynamic range is refused |
 

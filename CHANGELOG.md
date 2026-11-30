@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Resource limits (2026-11-30, WP R1)**
+- New optional `compute` keys, all off by default: `gpuMemoryLimitBytes` (the most device memory the engine may use: `auto` runs a larger element on the CPU, an explicit `cuda` / `opencl` refuses it with the fix) and `gpuUtilisation` (0 < u <= 1: after an element propagation of busy time t the device rests t (1/u - 1)). A study's `parallel` is now capped by `compute.threads` and reduced, with a note, so that its estimated memory times `parallel` fits `compute.memoryLimitBytes`. CLI: `--memory-limit`, `--gpu-memory-limit` (bytes, or `8G`), `--gpu-utilisation`, and `--threads` now also applies to studies; Python `uf.compute(memory_limit_bytes=, gpu_memory_limit_bytes=, gpu_utilisation=)`. Recipe: [Limiting resources](docs/reference/speed.md#limiting-resources).
+
 **Landing pages (2026-11-30, WP D6)**
 - `docs/examples/README.md` lists each of the 65 example folders exactly once (the four `Computing` examples were missing from the tables); `docs/index.md` and `docs/concepts.md` link the examples, AO and Computing; the fitting, GPU, twin and Zemax plugin pages got a "What is checked" section; `PROJECT_STATUS.md` has one C# test row (786 pass at `0a61141`) and 65 example folders.
 

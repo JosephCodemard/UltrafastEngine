@@ -3903,7 +3903,7 @@ class Compute(TypedDict, total=False):
     backend: str
     """Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl) Default: cpu."""
     threads: int
-    """Worker threads (0 = all cores) Default: 0."""
+    """Worker threads (0 = all cores); also the most points a study runs at once Default: 0."""
     fft: Literal["auto", "managed", "fftw", "accelerate"]
     """CPU FFT provider (process-wide): auto = Accelerate on macOS, FFTW when installed, else managed Default: ULTRAFAST_FFT or auto."""
     device: int
@@ -3912,6 +3912,10 @@ class Compute(TypedDict, total=False):
     """backend auto: smallest problem (complex samples) sent to a GPU; smaller ones stay on the CPU Default: 8192 (1-D), 32768 (spatial); 0 for an explicit GPU back-end."""
     memoryLimitBytes: float
     """The run is refused before it starts when its estimated memory (shown in validate and in the run notes) is above this; 0 = no limit. A warning is given above 80 % of the free physical memory whatever this is (docs/reference/memory.md) [B] Default: 0."""
+    gpuMemoryLimitBytes: float
+    """GPU back-ends: the most device memory the engine may use. An element that would need more runs on the CPU with backend auto, and is refused with an explicit GPU back-end; 0 = no limit (docs/reference/memory.md) [B] Default: 0."""
+    gpuUtilisation: float
+    """GPU back-ends: the fraction of wall time the device may be busy, above 0 and at most 1. After each element propagation of busy time t the engine sleeps t (1/u - 1); 0 or 1 = no cap (docs/reference/speed.md) Default: 0."""
     deviceSlots: int
     """GPU back-ends: element propagations running on one device at the same time (parallel studies, fits); when all are busy, auto runs the element on the CPU and an explicit back-end waits Default: 4."""
     precision: Literal["double", "mixed", "single"]
@@ -5192,7 +5196,7 @@ Study = TypedDict('Study', {
     'sampling': Literal["grid", "random", "lhs", "sobol"],  # Scan sampler Default: grid.
     'samples': int,  # Points for random, lhs, sobol (ignored by grid); sensitivity sobol Default: 64.
     'seed': int,  # Seed of the samplers Default: 1.
-    'parallel': int,  # Points run at the same time Default: 1.
+    'parallel': int,  # Points run at the same time; capped at compute.threads when that is above 0, and at the number whose
     'freezeGrid': bool,  # Use one grid for every point (comparable results) Default: true.
     'prefixCache': bool,  # Restart each point from the cached unchanged part of the system Default: true.
     'ensemble': Any,  # Device ensembles (docs/reference/studies.md#speed): true / false, or the largest number of points pe
@@ -5222,7 +5226,7 @@ class StudyOptions(TypedDict, total=False):
     seed: int
     """Seed of the samplers Default: 1."""
     parallel: int
-    """Points run at the same time Default: 1."""
+    """Points run at the same time; capped at compute.threads when that is above 0, and at the number whose estimated memory fits compute.memoryLimitBytes (a note says so) Default: 1."""
     freezeGrid: bool
     """Use one grid for every point (comparable results) Default: true."""
     prefixCache: bool

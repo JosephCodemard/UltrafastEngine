@@ -1071,7 +1071,7 @@
         },
         "threads": {
           "type": "integer",
-          "description": "Worker threads (0 = all cores) Default: 0."
+          "description": "Worker threads (0 = all cores); also the most points a study runs at once Default: 0."
         },
         "fft": {
           "type": "string",
@@ -1089,6 +1089,14 @@
         "memoryLimitBytes": {
           "type": "number",
           "description": "The run is refused before it starts when its estimated memory (shown in validate and in the run notes) is above this; 0 = no limit. A warning is given above 80 % of the free physical memory whatever this is (docs/reference/memory.md) [B] Default: 0."
+        },
+        "gpuMemoryLimitBytes": {
+          "type": "number",
+          "description": "GPU back-ends: the most device memory the engine may use. An element that would need more runs on the CPU with backend auto, and is refused with an explicit GPU back-end; 0 = no limit (docs/reference/memory.md) [B] Default: 0."
+        },
+        "gpuUtilisation": {
+          "type": "number",
+          "description": "GPU back-ends: the fraction of wall time the device may be busy, above 0 and at most 1. After each element propagation of busy time t the engine sleeps t (1/u - 1); 0 or 1 = no cap (docs/reference/speed.md) Default: 0."
         },
         "deviceSlots": {
           "type": "integer",

@@ -3,6 +3,7 @@
 //   static class GpuMemory
 //     bool Fits(long neededBytes, long freeBytes)                      needed <= 0.8 x free (free < 0: unknown, accepted)
 //     int MaxConcurrent(long neededBytes, long totalBytes, int slots)  how many propagations of this size may run at once: 0.8 x total / needed, between 1 and slots
+//     string OverLimit(long needed, long limit)                         why a problem is above compute.gpuMemoryLimitBytes (null: fine)
 //     string Short(long needed, long free)                              "needs 1.2 GB, 600 MB free"
 //     static Func<int, long?> FreeOverride, TotalOverride               tests: a fake device size (index -> bytes)
 //
@@ -10,6 +11,7 @@
 
 using System;
 using System.Globalization;
+using UltrafastEngine.Numerics;
 
 namespace UltrafastEngine.Plugins.Gpu
 {
@@ -30,6 +32,12 @@ namespace UltrafastEngine.Plugins.Gpu
             double k = Fraction * totalBytes / neededBytes;
             return k >= slots ? slots : (int)Math.Max(1, Math.Floor(k));
         }
+
+        /// <summary>Why a problem needing <paramref name="neededBytes"/> of device memory is above compute.gpuMemoryLimitBytes (<paramref name="limitBytes"/>); null when it is not or there is no limit.</summary>
+        public static string OverLimit(long neededBytes, long limitBytes) =>
+            limitBytes > 0 && neededBytes > limitBytes
+                ? ComputeSettings.GpuMemoryLimitReason + ": it needs an estimated " + UltrafastEngine.Engine.MemoryEstimate.Human(neededBytes) + " of device memory, the limit is " + UltrafastEngine.Engine.MemoryEstimate.Human(limitBytes) + "."
+                : null;
 
         public static string Short(long needed, long free) =>
             "needs " + UltrafastEngine.Engine.MemoryEstimate.Human(needed) + ", " + (free < 0 ? "free memory unknown" : UltrafastEngine.Engine.MemoryEstimate.Human(free) + " free");
