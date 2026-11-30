@@ -1213,6 +1213,12 @@ Single-shot time-to-space cross-correlator: two beams cross in a nonlinear cryst
 | `noise` | boolean |  | true | Fluctuating floor (else flat) |
 | `seed` | integer |  | 1 | Noise seed |
 | `windowAroundPeakS` | number | s | 5 x FWHM | Pre / post-pulse contrast is read outside this distance from the peak |
+| `model` | `"analytic"` \| `"propagated"` |  | analytic | analytic: the correlation of the intensities with the depth rectangle; propagated: the crossed beams through the crystal with the chi(2) stepper, one 1-D sum-frequency run per column |
+| `beamHeightM` | number | m | beamWidthM | propagated: height H of the flat-top overlap (the area W x H sets the intensities) |
+| `deffPmPerV` | number | pm/V | 2 | propagated: effective nonlinear coefficient of the sum-frequency process |
+| `samplingEnergyJ` | number | J | the pulse energy | propagated: energy of the sampling pulse over the overlap |
+| `steps` | integer |  | 0 | propagated: fixed RK4IP steps through the crystal (0: from the walk and the coupling) |
+| `samplesPerPixel` | integer |  | ceil(2 pixel delay / pulse FWHM), at most 16 | propagated: columns averaged per pixel |
 
 ### `spaceTime`
 

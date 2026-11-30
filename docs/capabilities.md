@@ -172,7 +172,7 @@ the same way ([Plugin system](reference/plugins.md)).
 * The grid planner adds the memory of Raman and orientational delayed responses to the window; a generic `timeResponse` or a gas rotational revival is not planned for, so give a window that holds them.
 * A round aperture ignores `decenterXM` on a one-dimensional beam (a rectangular aperture does not). The tracked-beam overlap of crossing beams in a non-collinear crystal is a Gaussian-overlap estimate (a 2° crossing at 64 / 150 µm radii costs about half of the collinear gain); use a transverse model when it matters.
 * The cubic Kerr anisotropy (cross-polarised waves) runs in 1-D envelope propagation only: spatial (`transverse`) and carrier-resolved fields throw, and GPU back-ends do not take it.
-* `singleShotCorrelator` maps position to delay and applies the crossing geometry's window and resolution; it does not propagate the beams through the crystal (no conversion efficiency, depletion, beam envelope or walk-off), and air scatter, stripe filters, reflection spikes and fibre-array readout are not modelled.
+* `singleShotCorrelator` maps position to delay and applies the crossing geometry's window and resolution; with `model: "propagated"` it propagates the crossed beams through the crystal (conversion efficiency, depletion, walk-off along the depth) with flat-top beams across the overlap (no beam envelope). Air scatter, stripe filters, reflection spikes and fibre-array readout are not modelled.
 * `cellMode` handles round beams and peak power; it is a command and Python function, not an element option.
 * Built-in values that are not checked against the original sources: CS2 n2, orientational fraction and time constants; BaF2 n2 and σ.
 
