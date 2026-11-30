@@ -3551,6 +3551,32 @@ class SingleShotCorrelatorInstrument(TypedDict, total=False):
     """propagated: fixed RK4IP steps through the crystal (0: from the walk and the coupling) Default: 0."""
     samplesPerPixel: int
     """propagated: columns averaged per pixel Default: ceil(2 pixel delay / pulse FWHM), at most 16."""
+    faceReflections: bool
+    """Ghosts from two reflections between the crystal faces: the pulse under test follows itself by 2 n_g L / (c cos a) with intensity R^2 (a post-pulse), the sampling pulse likewise (a pre-pulse in the trace) Default: false."""
+    faceReflectancePt: float
+    """Intensity reflectance R of one face at the pulse under test (ghost intensity R^2) Default: Fresnel, normal incidence, ((n-1)/(n+1))^2."""
+    faceReflectanceSampling: float
+    """The same at the sampling pulse Default: Fresnel, normal incidence."""
+    ghostDelayS: float
+    """Delay of the ghosts for both pulses (e.g. a window in the beam), instead of 2 n_g L / (c cos a) [s]"""
+    airScatterFraction: float
+    """Fraction of the signal energy scattered in the air before the detector: an even floor over all pixels of that fraction of the mean signal Default: 0."""
+    stripeWidthM: float
+    """Width of a neutral-density stripe on the detector (switches the stripe filter on) [m]"""
+    stripeCentreM: float
+    """Centre of the stripe from the middle of the overlap [m] Default: 0."""
+    stripeTransmission: float
+    """Intensity transmission of the stripe Default: 0.01."""
+    stripeCorrection: bool
+    """Divide the stripe's transmission out of the reported trace (the scatter floor is amplified with it) Default: false."""
+    fibreCount: int
+    """Fibres of a linear array that replaces the camera (adds fibre_* outputs); 0: camera only Default: 0."""
+    fibrePitchM: float
+    """Fibre pitch (with fibreCount) [m]"""
+    fibreCoreM: float
+    """Fibre core diameter: each fibre integrates the signal over it (with fibreCount) [m]"""
+    fibreCentreM: float
+    """Centre of the array from the middle of the overlap [m] Default: 0."""
     kind: str
     name: str
     """Name in the results (unique; repeated names get _2, _3) Default: kind_at."""

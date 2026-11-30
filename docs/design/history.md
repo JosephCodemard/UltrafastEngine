@@ -1197,3 +1197,18 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
   gain-goal scaling ignores the capillary loss. Tests `HollowCapillaryTests`: 8 (one slow).
 * Open: a published case with the coupled energy and output spectrum stated (Nisoli 1997 OL 22, 522 and Vozzi 2005 paywalled);
   a `docs/papers/` replication; TE0m / TM0m modes and mode coupling; bend loss; W2 (tapers, pressure gradients).
+
+## Stage XX -- WP S2: single-shot correlator detection effects  (2026-11-30, `dev/wp-S2`, macOS arm64)
+
+* Decisions (owner away): the effects are options of `singleShotCorrelator`, applied to both models, in `Instruments/SingleShotDetection.cs`.
+  Face reflections: a ghost is a field, amplitude R and intensity R^2 (two reflections), delay 2 n_g L / (c cos a), envelope delayed by cubic
+  interpolation; the sampling pulse's ghost (made after the doubler) appears as a pre-pulse. Fresnel R at normal incidence unless given;
+  `ghostDelayS` for a window in the beam. The propagated model keeps the sampling energy of the main pulse. Stripe filter: pixel-exact
+  coverage, optional correction. Air scatter: an even floor f x mean signal behind the stripe, only in `signal`. Fibre array: mean of the
+  pixels over each core with exact overlap; no cross-talk. All limits in `limitations.md`.
+* Tests (`SingleShotDetectionTests`, 6, all in the default suite): ghost trace = main + R_T^2 S(tau - Td) + R_S^2 S(tau + Td) + R_T^2 R_S^2 S(tau)
+  (1e-6 of the peak), delay and intensity outputs, Fresnel default, propagated = analytic ghost trace (thin crystal, 1e-5), scatter floor
+  f 2 sigma sqrt(pi) / T (2e-3), stripe pixel fractions and correction (1e-12), fibre cores (1e-12).
+* Open: ghosts beyond the first double reflection, the ghost beam's walk across the overlap, a structured scatter floor, fibre
+  cross-talk, a Gaussian beam profile.
+
