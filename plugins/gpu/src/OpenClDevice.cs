@@ -199,6 +199,7 @@ namespace UltrafastEngine.Plugins.Gpu
         /// <summary>PoCL (the CPU OpenCL runtime) is not thread safe in its program / kernel handle cache: every call on such a device is serialised, and each enqueue finishes inside the lock (ULTRAFAST_OPENCL_SERIAL=1 forces it on any device).</summary>
         internal bool Serial => _serial ??= Environment.GetEnvironmentVariable("ULTRAFAST_OPENCL_SERIAL") == "1" || Info.Name.StartsWith("cpu", StringComparison.OrdinalIgnoreCase) || Info.Name.IndexOf("pocl", StringComparison.OrdinalIgnoreCase) >= 0 || Info.Name.StartsWith("pthread", StringComparison.OrdinalIgnoreCase);
         private bool? _serial;
+        internal IntPtr SharedQueue;
         private readonly Dictionary<string, IntPtr> _sharedKernels = new Dictionary<string, IntPtr>();
         /// <summary>Serial (PoCL) devices: one kernel object per name for every stream, released with the context. Several live kernels of one program abort PoCL's dlhandle cache; sharing is safe because launches are serialised.</summary>
         internal bool TryShared(string name, out IntPtr k) { lock (_sharedKernels) return _sharedKernels.TryGetValue(name, out k); }
@@ -316,7 +317,11 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 _c = c; Context = c;
                 int err;
-                lock (OpenClApi.Gate) _q = c.Api.CreateCommandQueue(c.Ctx, c.Device, 0, &err);   // queue creation is serialised with program / kernel / context creation (several devices run in parallel)
+                lock (OpenClApi.Gate)
+                {
+                    if (c.Serial) { if (c.SharedQueue == IntPtr.Zero) c.SharedQueue = c.Api.CreateCommandQueue(c.Ctx, c.Device, 0, &err); else err = 0; _q = c.SharedQueue; }   // PoCL: one queue for every stream (concurrent queues race in its dlhandle cache)
+                    else _q = c.Api.CreateCommandQueue(c.Ctx, c.Device, 0, &err);
+                }   
                 OpenClApi.Check(err, "clCreateCommandQueue");
             }
 
@@ -390,7 +395,7 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 if (!_c.Serial) foreach (var k in _kernels.Values) _c.Api.ReleaseKernelLocked(k);
                 _kernels.Clear();
-                if (_q != IntPtr.Zero) _c.Api.ReleaseCommandQueueLocked(_q);
+                if (_q != IntPtr.Zero && !_c.Serial) _c.Api.ReleaseCommandQueueLocked(_q);
             }
         }
     }
