@@ -160,6 +160,9 @@ record notes it; `"scalar"` is an error). Because the XPW field goes as I E, its
 (B0 σ sin(4β) / 4)² / (3√3), with B0 = k0 n2 I0 L on the axis: a third of the 1-D value, which uses the peak intensity
 I0 = P / A_eff for the whole beam. The XPW beam is √3 narrower than the input (exp(−6r²/w²) in intensity).
 
+In the [carrier-resolved field model](#carrier-resolved-field-model) a cubic crystal is propagated with both real fields
+e_x, e_y (the record notes "vector (x, y) carrier-resolved propagation"); see the vector form there.
+
 ### Critical power
 
 The reported ratio of peak power to critical power (`criticalPowerRatio` in the element table, `peakPowerOverCritical`
@@ -216,6 +219,25 @@ is in band (when 3 × the lowest input frequency is inside the band, even if 3ω
 `selfSteepening: false` every frequency is driven with the prefactor ω0/c, so the third harmonic is a third of its
 physical value: keep self-steepening on when harmonics matter.
 
+**Vector form for cubic crystals (XPW).** In a medium with [cubic anisotropy](#cubic-anisotropy) (σ ≠ 0) the element
+propagates both real fields e_x, e_y, even for an x-polarised input, because the cross-polarised wave starts from zero y.
+The instantaneous electronic polarisation is the m3m χ(3) of the real field,
+
+P_i = n2 (1 − fR) (2/3) [ (1 − σ)(e_x² + e_y²) e_i + σ Σ_a u_a,i (u_a·e)³ ] / A_eff,
+
+(χ1111 (1 − σ) = 3 χ1122), and its fundamental is exactly the envelope vector term: the 2/3 cross-phase, the coherent
+A_y² A_x* / 3 coupling and the cubic term above. The Raman share stays cycle-averaged, with the Hellwarth tensor of the
+envelope model: n2 fR [ (h_a ⊛ I + h_b ⊛ I_x) e_x + (h_b ⊛ Re(a_x a_y*)) e_y ] for x, and x ↔ y. The y component has its own
+linear operator. The reported B-integral uses Δn_eff = (e_x P_x + e_y P_y) / (e_x² + e_y²) at its peak, times 3/4 for the
+cycle average: exact for linear polarisation at any angle; for circular light it reads 25 % below the envelope value (3/8 against 1/2 of k0 n2 |A|²), and the step control sees the same value. Only Kerr and Raman are taken
+in this form: an element that also has a time response (user model, plasma, χ(2)) or a rotational response is an error
+(use `fieldMode: "envelope"`). An isotropic medium stays scalar as before.
+
+For a long pulse the field and envelope results differ by the back-action of the third harmonic, about B² / (Δk L) of the
+field. For 200 fs at 800 nm through 1 cm of BaF2 at B ≈ 0.05 (Δk ≈ 1e6 /m) every sample of A_x and A_y agrees within
+3.6e-7 of the peak field. The steps must resolve the coherence length π / Δk (about 3 µm in BaF2 at 800 nm): with longer
+fixed steps the third-harmonic drive is aliased and the fundamental is off by about κ h (κ = B / L, h the step). The validation run uses steps of 3.1 µm, about π / Δk.
+
 **Pulses near one optical cycle.** The field model is exact for the real field, so it holds pulses of any number of
 cycles. Without dispersion and Raman, with self-steepening on, its Kerr equation is de/dz + κ e² ∂e/∂t = 0 with
 κ = 2 n2 / (c A_eff), whose solution is the simple wave e(z, t) = e0(t − κ e² z): each optical cycle steepens and the
@@ -270,6 +292,7 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
 | carrier-resolved, 3ω0 in the envelope band: fundamental SPM phase; third harmonic | k0 n2 I0 L and the envelope model; undepleted phase-matched THG \|A3/A1\| = k0 n2 I0 L (1/3 of it, × (1 − fR), with self-steepening off) | 0.1 %, 1 % | `FiberTests.CarrierResolved_GridHoldingTheThirdHarmonic_FundamentalSpmEqualsTheEnvelopeAndTheHarmonicIsPhaseMatched` |
 | 1.5-cycle SPM reaching zero frequency (envelope solver) | energy and photon number of the positive-frequency equation; an independent RK4 of it | 1e-6, 1e-5; 1e-4 of the peak | `OneCycleTests.PositiveFrequencyEquation_*` |
 | carrier-resolved, 1.5 cycles, no dispersion | simple wave e = e0(t − κ e² z) | 2 % of the nonlinear change (observed 5e-4) | `OneCycleTests.CarrierResolved_OneCyclePulse_FollowsTheSimpleWaveSolution` |
+| carrier-resolved XPW: nonlinear operator against the envelope operator; 200 fs through 1 cm of BaF2 against the envelope model; low-conversion XPW fraction (B σ_e sin 4β / 4)² / √3 | identity; the 1-D vector envelope model; cubic χ(3) tensor | 1e-10 (Kerr, observed 7e-16), 1e-5 (Raman); 1e-6 of the peak field (observed 3.6e-7); 1 % (observed 4e-4) | `CarrierXpwTests` |
 | broadband χ(2): carrier-resolved SHG | low-conversion P = K P² | 0.1 %, 5 % | `LaserTests.Chi2Response_CarrierResolvedShg_MatchesLowConversionFormula` |
 
 ## Limits
@@ -297,8 +320,9 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
   the later elements ([Components](components.md#kerr-lensed-beam-after-a-kerrlens-element)); `cellMode` gives the matched mode
   of a multipass cell to launch.
 * **Cubic anisotropy** is implemented for the 1-D envelope model and the spatial (`transverse`) model, both vector, on the CPU and on the
-  GPU in double precision (under `compute.precision` `mixed` it runs in double with a note; an FP32-only device leaves it on the CPU with the reason). Carrier-resolved propagation, or
-  `transverse.polarization: "scalar"`, with σ ≠ 0 is an error, never silently ignored.
-* **Carrier-resolved model.** It is scalar (x): a y component is propagated linearly with a warning. It runs on the CPU.
+  GPU in double precision (under `compute.precision` `mixed` it runs in double with a note; an FP32-only device leaves it on the CPU with the reason),
+  and for the carrier-resolved model (vector, on the CPU, Kerr and Raman only). `transverse.polarization: "scalar"` with σ ≠ 0 is an
+  error, never silently ignored.
+* **Carrier-resolved model.** Outside a cubic crystal it is scalar (x): a y component is propagated linearly with a warning. It runs on the CPU.
 * **Phase-mismatched χ(2) crystals.** The integrator keeps the mismatch phase Δk·dz below 0.5 rad per step, so the
   generated field of a thick, strongly mismatched crystal (Δk L = 370 rad) follows sin²(Δk L / 2).

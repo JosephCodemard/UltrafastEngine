@@ -868,7 +868,7 @@ namespace UltrafastEngine.Engine
             var map = new FieldGridMapping(g, harmonic);
             // WP P11: input light at omega <= 0 has no place in the real field; book what ToField leaves out instead of losing it silently
             double eIn = p.TotalEnergyJ(), dropped = map.DroppedFraction(p.Ax) * EnergyNormalization.ComputeEnergyJFromFreqDomain(p.Ax, new Complex[n], g)
-                + map.DroppedFraction(p.Ay) * EnergyNormalization.ComputeEnergyJFromFreqDomain(p.Ay, new Complex[n], g);   // y is propagated linearly, blocked at omega <= 0 too
+                + map.DroppedFraction(p.Ay) * EnergyNormalization.ComputeEnergyJFromFreqDomain(p.Ay, new Complex[n], g);   // y (linear only, or vector in a cubic crystal) is blocked at omega <= 0 too
             if (map.DroppedBins > 0)
                 rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0} envelope bins at non-positive absolute frequency have no place in the real field; they held {1:G3} of the input energy", map.DroppedBins, eIn > 0 ? dropped / eIn : 0));
             if (dropped > 1e-12 * eIn) AddLoss(rec, "spectrum at non-positive frequency", dropped);
@@ -880,21 +880,34 @@ namespace UltrafastEngine.Engine
                     3 * w0 < wTop ? "; its carrier is in band too" : "; its carrier is above the band",
                     seg.Medium.EnableSelfSteepening ? "" : "; with selfSteepening off the drive of every frequency uses omega0, so the third harmonic is a third of its physical value (turn selfSteepening on for harmonics)"));
             var pos = map.PositiveAxis();
-            Combine(seg.Background, pos, out var phX, out var ampX, out _, out _);
-            var prob = new FieldProblem(map, seg.Medium, seg.Beam, seg.LengthM, phX, ampX, arrival, tauEl, id) { N0 = seg.Material.IndexAt(g.OmegaCenter) };
+            Combine(seg.Background, pos, out var phX, out var ampX, out var phYp, out var ampYp);
+            // WP X2: a cubic-anisotropic (m3m) Kerr medium runs both components (the XPW starts from zero y); everything else stays scalar (x)
+            bool vector = seg.Medium.HasCubicAnisotropy;
+            var prob = new FieldProblem(map, seg.Medium, seg.Beam, seg.LengthM, phX, ampX, arrival, tauEl, id, phYp, ampYp, vector) { N0 = seg.Material.IndexAt(g.OmegaCenter) };
+            int nf = map.Field.N;
             var e0 = map.ToField(p.Ax);
-            stats.Representation = "carrier-resolved field (" + map.Field.N + " points, x" + map.Oversample + ")";
-            zs?.Attach(stats, s => (map.ToEnvelope(s), null));
-            var e1 = Steppers.Propagate(prob, e0, cr.Run.Stepper, stats, prog);
+            if (vector) e0 = e0.Concat(map.ToField(p.Ay)).ToArray();
+            stats.Representation = "carrier-resolved field (" + nf + " points, x" + map.Oversample + (vector ? ", x and y" : "") + ")";
+            if (vector) rec.Notes.Add("vector (x, y) carrier-resolved propagation (cubic Kerr anisotropy: the orthogonal wave, XPW, needs the y component)");
+            if (vector) zs?.Attach(stats, s => (map.ToEnvelope(s.Take(nf).ToArray()), map.ToEnvelope(s.Skip(nf).ToArray())));
+            else zs?.Attach(stats, s => (map.ToEnvelope(s), null));
+            var eAll = Steppers.Propagate(prob, e0, cr.Run.Stepper, stats, prog);
+            var e1 = vector ? eAll.Take(nf).ToArray() : eAll;
+            var e1y = vector ? eAll.Skip(nf).ToArray() : null;
             // energy that left the envelope band (harmonics)
             // the state carries the positive frequencies (the negative half is not propagated): energy = DC + 2 x positive half
-            double fieldE = 0; int half = e1.Length / 2;
-            for (int j = half; j < e1.Length; j++) fieldE += (j == half ? 1 : 2) * (e1[j].Real * e1[j].Real + e1[j].Imaginary * e1[j].Imaginary);
+            double fieldE = 0; int half = nf / 2;
+            for (int j = half; j < nf; j++)
+            {
+                fieldE += (j == half ? 1 : 2) * (e1[j].Real * e1[j].Real + e1[j].Imaginary * e1[j].Imaginary);
+                if (e1y != null) fieldE += (j == half ? 1 : 2) * (e1y[j].Real * e1y[j].Real + e1y[j].Imaginary * e1y[j].Imaginary);
+            }
             fieldE = fieldE / map.Field.N * map.Field.DTime;
             var ax = map.ToEnvelope(e1);
-            // y component: linear only
+            // y component: propagated with x (vector), else linear only
             Complex[] ay = p.Ay;
-            if (p.Ay.Any(c => c != Complex.Zero))
+            if (vector) ay = map.ToEnvelope(e1y);
+            else if (p.Ay.Any(c => c != Complex.Zero))
             {
                 var axisE = OmegaAxis.FromGrid(g);
                 Combine(seg.Background, axisE, out var px, out var amx, out var py, out var amy);
@@ -902,10 +915,14 @@ namespace UltrafastEngine.Engine
                 for (int i = 0; i < n; i++) ay[i] = p.Ay[i] * Complex.FromPolarCoordinates((amy ?? amx)[i], (py ?? px)[i]);
             }
             var q = p.WithSpectrum(ax, ay);
-            double inBand = EnergyNormalization.ComputeEnergyJFromFreqDomain(ax, new Complex[n], g);
+            double inBand = EnergyNormalization.ComputeEnergyJFromFreqDomain(ax, vector ? ay : new Complex[n], g);
             // WP P11: light below the band's lower edge (one-cycle broadening, difference frequencies) is not a harmonic: book it apart
             double below = 0; int jLo = Math.Max(half, map.FieldIndex(0));
-            for (int j = half; j < Math.Min(jLo, e1.Length); j++) below += (j == half ? 1 : 2) * (e1[j].Real * e1[j].Real + e1[j].Imaginary * e1[j].Imaginary);
+            for (int j = half; j < Math.Min(jLo, e1.Length); j++)
+            {
+                below += (j == half ? 1 : 2) * (e1[j].Real * e1[j].Real + e1[j].Imaginary * e1[j].Imaginary);
+                if (e1y != null) below += (j == half ? 1 : 2) * (e1y[j].Real * e1y[j].Real + e1y[j].Imaginary * e1y[j].Imaginary);
+            }
             below = below / map.Field.N * map.Field.DTime;
             double outOfBand = fieldE - inBand - below;
             if (below > 1e-12 * fieldE) { AddLoss(rec, "low frequencies (out of band)", below); rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0:G3} J generated below the envelope band (under {1:G4} um) and not tracked further", below, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / map.Field.OmegaAbsolute[jLo] * 1e6)); }

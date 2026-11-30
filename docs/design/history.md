@@ -1087,3 +1087,27 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
   `CubicKerrXpw_ReducedPrecision_RunsInDoubleWithANote`; `SpatialTests.SpatialXpw_PlaneWave_...` now asserts the device spec exists.
 * Docs: `plugins/gpu.md`, `nonlinear.md`, `transverse.md`, `testing.md`, `limitations.md`, CHANGELOG.
 
+
+## Stage 86 -- WP X2: XPW (cubic chi3) in the carrier-resolved model  (2026-11-30, `dev/wp-X2`, macOS arm64)
+
+* `FieldProblem` has a vector form (state [E_x; E_y], 2 N_field; constructor arguments `phY`, `ampY`, `vector`), taken by
+  `Executor.PropagateField` when the medium has cubic anisotropy. The real-field polarisation is the m3m chi(3),
+  P_i = n2 (1 - fR)(2/3)[(1 - sigma)(e.e) e_i + sigma sum_a u_a,i (u_a.e)^3] / A_eff, whose fundamental is the envelope vector operator
+  (2/3 cross-phase, coherent A_y^2 A_x* / 3, `AddCubicTerm`); Raman stays cycle-averaged with the Hellwarth tensor (`RamanKernels`,
+  `VectorRaman` on the field grid). The y linear operator comes from `Combine`'s y outputs. Energy books (harmonics, below band) and
+  z snapshots count both components. The scalar path is untouched (no isotropic run changes).
+* Decisions (owner away): (1) vector only for sigma != 0; an isotropic medium with elliptical input stays scalar with its warning (a
+  general vector field mode would change existing runs: not in scope). (2) Kerr and Raman only: a time response (user, plasma, chi(2))
+  or a rotational response with sigma != 0 in carrier mode is a compile error naming them (their scalar `Field` / intensity inputs have no
+  vector meaning yet). (3) B-integral from dn_eff = (e_x P_x + e_y P_y) / |e|^2 times 3/4: exact for linear polarisation at any angle.
+* Tests (`CarrierXpwTests`, 5): operator identity (Kerr 7e-16; Raman 1e-6, the same as the existing scalar field / envelope pair,
+  1.5e-6, because the kernel is sampled on two grids; vector with y = 0 = scalar field 5e-16); the acceptance: 200 fs, 1 cm BaF2,
+  B ~ 0.05, 3200 fixed RK4IP steps, every sample of A_x and A_y within 1e-6 of the peak field (observed 3.6e-7, XPW energy 1.5e-5
+  relative). Finding: the third harmonic sets the floor, ~B^2 / (dk L), and fixed steps longer than the coherence length (~3 um)
+  alias its drive (400 steps over 5 mm: 5e-6); a dispersionless medium phase-matches it (3e-2). Low-conversion law
+  (B sigma_e sin 4beta / 4)^2 / sqrt 3 in BaF2 and in a Raman host with sigma_e = (1 - fR) sigma: observed -4e-4.
+* Docs: `nonlinear.md` (vector form, validation row, limits), `limitations.md`, `testing.md`, engine-physics skill, CHANGELOG.
+* Physics review (`physics-reviewer`): no errors. Fixed: a stale comment; the docs give the circular-light B (25 % low) and the
+  step size of the validation run (3.1 um, about pi / dk). Open: no energy-balance test of the vector path, no elliptical or
+  circular case or separate y linear phase through the engine, no vector z-snapshot test; the Raman cross term is checked at the
+  operator level only.
