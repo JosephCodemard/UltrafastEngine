@@ -275,6 +275,7 @@ namespace UltrafastEngine.Plugins.Gpu
 
         protected override void DropProgram(string kernelName)
         {
+            if (Serial) return;   // PoCL: programs and kernels live until the process ends (releasing and rebuilding identical sources trips its dlhandle cache)
             lock (_extra) { if (_extra.TryGetValue(kernelName, out var p)) { _extra.Remove(kernelName); Api.ReleaseProgramLocked(p); } }   // kernels made from it keep it alive until released
         }
 
@@ -284,7 +285,8 @@ namespace UltrafastEngine.Plugins.Gpu
 
         public override void Dispose()
         {
-            if (System.Threading.Interlocked.Exchange(ref _disposed, 1) != 0) return;   // a second release of the same program / context aborts PoCL
+            if (System.Threading.Interlocked.Exchange(ref _disposed, 1) != 0) return;
+            if (Serial) return;   // PoCL: see DropProgram; the leak is a few programs per context   // a second release of the same program / context aborts PoCL
             lock (_sharedKernels) { foreach (var k in _sharedKernels.Values) Api.ReleaseKernelLocked(k); _sharedKernels.Clear(); }
             lock (_extra) { foreach (var p in _extra.Values) Api.ReleaseProgramLocked(p); _extra.Clear(); }
             if (Program != IntPtr.Zero) Api.ReleaseProgramLocked(Program);
