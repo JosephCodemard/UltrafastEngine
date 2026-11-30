@@ -402,6 +402,7 @@ namespace UltrafastEngine.Gain
 
         public PulseField Execute(ActiveContext ctx, PulseField p)
         {
+            RateEquationDevices.Begin();
             var g = p.Grid; int n = g.N; var notes = ctx.Record.Notes; var r = ctx.Record;
             bool spatial = TransverseAware;
             double w0 = g.OmegaCenter, wmode = GainRun.ModeRadius(S, p, notes, ctx.Element.BeamIn);
@@ -561,6 +562,7 @@ namespace UltrafastEngine.Gain
             double rest0 = st.AseSeedJ;
             double rest = e0 - e1 + st.EnergyGainedJ + rest0;
             if (spatial && S.Properties?.Absorption != null) ctx.Energy("absorption", rest); else ctx.Energy("numerical", rest);
+            { var dn = RateEquationDevices.Note(); if (dn != null) notes.Add(dn); }   // where the rate equations ran (WP G5)
             return q;
         }
 
@@ -598,6 +600,7 @@ namespace UltrafastEngine.Gain
 
         public PulseField Execute(ActiveContext ctx, PulseField p)
         {
+            RateEquationDevices.Begin();
             var g = p.Grid; int n = g.N; var notes = ctx.Record.Notes; var r = ctx.Record;
             double w0 = g.OmegaCenter, wmode = GainRun.ModeRadius(S, p, notes, ctx.Element.BeamIn), e0 = p.TotalEnergyJ();
             var axis = OmegaAxis.FromGrid(g);
@@ -708,6 +711,7 @@ namespace UltrafastEngine.Gain
             if (aseJ != 0) { ctx.Energy("ASE (spontaneous emission)", -aseJ); r.Values["aseSeedEnergyJ"] = aseJ; }
             ctx.Energy(regen ? "cavity loss" : "between-pass loss", betweenLoss);
             ctx.Energy("numerical", e0 - e1 + gained + aseJ - betweenLoss);
+            { var dn = RateEquationDevices.Note(); if (dn != null) notes.Add(dn); }   // where the rate equations ran (WP G5)
             return q;
         }
 

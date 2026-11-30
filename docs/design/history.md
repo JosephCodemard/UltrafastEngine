@@ -1346,3 +1346,29 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
   0.56 fs, which was calculated including the frequency dependence of the guided mode in the fiber using Eq. (3)", with T0 = 28.4 fs <!-- style: ignore -->
   (50 fs FWHM), P0 = 10 kW, 835 nm (read in a publicly hosted copy of the paper; no copy kept). The example's note stands, now primary.
 * Not done by design: the quantitative comparison with the published spectrum (open since P10).
+
+## Stage 96 -- WP G5: rate-equation gain on the device  (2026-11-30, `dev/wp-G5`, macOS arm64)
+
+* Core seam (`Numerics/RateEquationDevice.cs`), modelled on G6's `BatchTransforms`: a CPU routine packs a `RateJob` and calls
+  `RateEquationDevices.Run`; a back-end implementing `IRateEquationBackend.TryRateJob` returns null (done) or the reason, and the CPU code
+  runs unchanged otherwise. Jobs: `FiberSweepJob` (one Gauss-Seidel sweep with the Illinois regula falsi of `SolveSlice`), `FiberMarchJob`
+  (all channels at frozen N2, batched over the S perturbed profiles of Newton's Jacobian), `CrystalPumpJob` (cw pumping interval with
+  `AseModel` ASE and sub-steps; decay with ASE), `CrystalPassJob` (`FastPass`). Hooks: a few lines each in `FiberRateEquations.cs`,
+  `GainCrystal.cs` (both now partial, device code in `*.Device.cs`) and `GainElements.cs` (the element note). No new option, no regen.
+* Device (`RateKernels.cs`, appended to the double program only, so the single program, FP32-only devices and Metal never see it;
+  `GpuBackend.Rate.cs`): single-work-group kernels for the sequential parts (sweep, pumping interval, pass) with local reductions; the march
+  kernel one work group per profile. Branch decisions are taken from broadcast reductions, so device and CPU follow the same path.
+* Decisions: the kernels are double only; under `mixed` / `single` an FP64 device runs them in double with a note; an FP32-only device
+  declines. `Work` = channel-slice steps against `gpuMinPoints` under `auto`, so a 1-D amplifier stays on the CPU (it cannot gain). The
+  pulse-train iteration, Newton's linear solve, the full-model pass (field, SPM, random ASE seed) stay on the host. Scan points are not batched
+  across the study (no ensemble for gain); `HoldSlot` added for tests (busy-slot fall-back, an open G6 / fix-9 item, now tested here).
+* Tests (`GpuRateEquationTests`, 5): fibre solver (Newton case, both-way pumps, two-way ASE) 1e-9; fibre element forward / backward pump;
+  gain crystal 1-D and cartesian 6 x 6; a regenerative amplifier and a 4-point pump scan (2e-13); fall-backs bit for bit (fake FP32-only,
+  Apple GPU through OpenCL and Metal, auto threshold, busy slot) and `mixed` in double.
+* Physics review: no physics or units error. Fixed: a size or memory refusal no longer blocks the rest of a fibre solve (the
+  Jacobian is offered after a small sweep was refused under auto); tests extended to 320 ASE channels (more than a work group), a cw
+  pump without ASE, one pump pass, one ASE polarisation; docs no longer claim identical branch decisions or a measured GPU gain.
+  Full suite 862 pass, 0 fail, 11 skipped (fast run, after regen of the validation matrix).
+* Open: the oscillator (`Lasers/Oscillator.cs`) calls `PumpCw` without an element note, so its device jobs are not named in its record;
+  no timing on a real GPU (PoCL: launch-bound, 0.64 s vs 0.66 s CPU for the ASE fibre, 5.5 s vs 1.0 s for a 2-channel Newton case);
+  CUDA compile of the new kernels unchecked (hardware checklist); W3's published Yb-fibre comparison still missing.
