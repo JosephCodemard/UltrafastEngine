@@ -181,7 +181,7 @@ here; Apple's `OpenCL.framework` (Apple GPU, FP32 only) checks the single-precis
 | WP | model | size | deps | scope | acceptance | status |
 |---|---|---|---|---|---|---|
 | S1 ⚛ | Opus | M | — | design note, then the component: crossed beams in the crystal propagated with the χ(2) stepper (today `Instruments/CrossCorrelator.cs` forms the trace analytically) | the trace equals today's instrument in the thin-crystal limit to 1e-6 | done 2026-11-30: `singleShotCorrelator` `model: "propagated"` (one 1-D chi(2) SFG run per column, fixed RK4IP); thin crystal = `crossCorrelator` trace to 1e-6 of the peak; undepleted SFG law 1e-6; thick-crystal width = geometric resolution 5 %; Manley-Rowe 1e-5; design note `notes/s1-single-shot-propagated.md` |
-| S2 ⚛ | Sonnet | M | S1 | air scatter, stripe filter, face reflections (ghost pre-pulses), fibre-array detection | each effect against its analytic value (ghost delay 2nL/c and amplitude R², scatter floor) | open |
+| S2 ⚛ | Sonnet | M | S1 | air scatter, stripe filter, face reflections (ghost pre-pulses), fibre-array detection | each effect against its analytic value (ghost delay 2nL/c and amplitude R², scatter floor) | done 2026-11-30: options of `singleShotCorrelator` (both models): `faceReflections` ghosts (delay 2 n_g L / (c cos a), intensity R², Fresnel default), stripe filter, air-scatter floor f 2σ√π/T, fibre array; `SingleShotDetectionTests` (6); docs `reference/instruments.md#single-shot-detection` |
 
 #### Z. Zemax plugin depth (decision E19; needs the owner's OpticStudio to check)
 

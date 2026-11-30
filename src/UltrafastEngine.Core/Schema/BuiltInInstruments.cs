@@ -167,7 +167,18 @@ namespace UltrafastEngine.Schema
                 .Num("deffPmPerV", "pm/V", "propagated: effective nonlinear coefficient of the sum-frequency process", "2")
                 .Num("samplingEnergyJ", "J", "propagated: energy of the sampling pulse over the overlap", "the pulse energy")
                 .Int("steps", "propagated: fixed RK4IP steps through the crystal (0: from the walk and the coupling)", "0")
-                .Int("samplesPerPixel", "propagated: columns averaged per pixel", "ceil(2 pixel delay / pulse FWHM), at most 16"));
+                .Int("samplesPerPixel", "propagated: columns averaged per pixel", "ceil(2 pixel delay / pulse FWHM), at most 16")
+                .Bool("faceReflections", "Ghosts from two reflections between the crystal faces: the pulse under test follows itself by 2 n_g L / (c cos a) with intensity R^2 (a post-pulse), the sampling pulse likewise (a pre-pulse in the trace)", "false")
+                .Num("faceReflectancePt", "", "Intensity reflectance R of one face at the pulse under test (ghost intensity R^2)", "Fresnel, normal incidence, ((n-1)/(n+1))^2")
+                .Num("faceReflectanceSampling", "", "The same at the sampling pulse", "Fresnel, normal incidence")
+                .Num("ghostDelayPtS", "s", "Ghost delay of the pulse under test (e.g. a window in the beam), instead of 2 n_g L / (c cos a)").Num("ghostDelaySamplingS", "s", "Ghost delay of the sampling pulse, instead of 2 n_g L / (c cos a)")
+                .Num("airScatterFraction", "", "Fraction of the signal energy scattered in the air before the detector: an even floor over all pixels of that fraction of the mean signal", "0")
+                .Num("stripeWidthM", "m", "Width of a neutral-density stripe on the detector (switches the stripe filter on)").Num("stripeCentreM", "m", "Centre of the stripe from the middle of the overlap", "0")
+                .Num("stripeTransmission", "", "Intensity transmission of the stripe", "0.01")
+                .Bool("stripeCorrection", "Divide the stripe's transmission out of the reported trace (the scatter floor is amplified with it)", "false")
+                .Int("fibreCount", "Fibres of a linear array that replaces the camera (adds fibre_* outputs); 0: camera only", "0")
+                .Num("fibrePitchM", "m", "Fibre pitch (with fibreCount)").Num("fibreCoreM", "m", "Fibre core diameter: each fibre integrates the signal over it (with fibreCount)")
+                .Num("fibreCentreM", "m", "Centre of the array from the middle of the overlap", "0"));
         }
 
         private static void Models(Action<ComponentSpec> add)

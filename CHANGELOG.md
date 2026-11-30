@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Single-shot cross-correlator: face reflections, stripe filter, air scatter, fibre array (2026-11-30, WP S2)**
+- `singleShotCorrelator` (both models): `faceReflections` adds ghost pre- and post-pulses (delay 2 n_g L / (c cos a), intensity R², Fresnel R by default), `stripeWidthM` a neutral-density stripe (`stripeCorrection` divides it out), `airScatterFraction` an even scatter floor, `fibreCount` a fibre array in place of the camera (`fibre_*` outputs). Tests `SingleShotDetectionTests`; docs `reference/instruments.md#single-shot-detection`.
+
 **Single-shot cross-correlator: the crystal propagated (2026-11-30, WP S1)**
 - `singleShotCorrelator` takes `"model": "propagated"`: the pulse under test and the sampling pulse cross in the crystal and each camera column is a 1-D sum-frequency run of the chi(2) stepper (fixed RK4IP), so conversion efficiency, depletion and the walk along the depth come out of the propagation. New keys `beamHeightM`, `deffPmPerV`, `samplingEnergyJ`, `steps`, `samplesPerPixel`; outputs `signal_energy_j`, `signalEnergyJ`, `conversionEfficiency`, `relativeWalkS`, `photonBalanceResidual`. The default (`analytic`) is unchanged. In a thin crystal the trace equals the `crossCorrelator` trace to 1e-6 of the peak ([instruments](docs/reference/instruments.md#propagated-crystal); `SingleShotPropagationTests`).
 **Hollow-capillary gas waveguide (2026-11-30, WP W1)**

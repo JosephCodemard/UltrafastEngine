@@ -260,8 +260,8 @@ Outputs: `x_m`, `delay_s`, `signal`, `signal_db`, `signal_ideal`, `signal_raw`; 
 **What is simulated (`model: "analytic"`).** The correlation of the temporal intensities at the instrument, a rectangle of width dtau (each position collects all depths of the
 crystal) and the pixel average, with a flat-top overlap. Area is conserved: the raw signal integrated over delay equals (integral I_PT dt)(integral I_S dt),
 `windowCoverage` reports how much of it falls inside the window. **What is not.** The beams are not propagated through the crystal here: no conversion
-efficiency or depletion, no beam profile across the overlap, no walk-off, no air scatter of the signal, no stripe filter, no reflections between the crystal
-faces. The engine's own spatial model (a Branched `sfg` crystal with two crossed arms on a Cartesian grid) does reproduce the mapping: the test
+efficiency or depletion, no beam profile across the overlap, no walk-off. Air scatter, the stripe filter, face reflections and the fibre array
+([below](#single-shot-detection)) apply to both models. The engine's own spatial model (a Branched `sfg` crystal with two crossed arms on a Cartesian grid) does reproduce the mapping: the test
 `SpatialSfgOfTwoCrossedBeams_PutsAReplicaAtTheInstrumentsPosition` puts replicas at x = T c / (2 sin(10 deg)) at 20 degrees (slow, about 2.5 minutes).
 
 ### Propagated crystal
@@ -296,9 +296,24 @@ to dt / 2 or dt / 4 when the sum-frequency spectrum does not fit (`timeStepRefin
 **Not included:** no χ(3), no (1 + Omega / w) frequency factor of the coupling (so that the thin limit is the intensity correlation exactly), the
 ordinary index for the signal (the extraordinary signal of type-I phase matching changes its group velocity), no transverse wave number of
 the signal off its carrier, no beam envelope across the
-overlap, no doubler for the sampling pulse; air scatter, the stripe filter, face reflections and the fibre array are for a later work package.
+overlap, no doubler for the sampling pulse.
 The propagated model runs on the CPU; its cost is points x samplesPerPixel 1-D runs (a 3 mm BBO crystal with a 60 fs pulse: about 400 steps
 each).
+
+### Face reflections, stripe filter, air scatter, fibre array
+<span id="single-shot-detection"></span>
+
+Four effects of the real device, switched on by their keys, for both models (`SingleShotDetection.cs`).
+
+| key | meaning |
+|---|---|
+| `faceReflections` (false), `faceReflectancePt`, `faceReflectanceSampling`, `ghostDelayPtS`, `ghostDelaySamplingS` | A pulse that reflects twice between the faces follows the main pulse by Td = 2 n_g L / (c cos a) (n_g the group index, a the angle to the face normal, L the crystal length; `ghostDelayPtS` and `ghostDelaySamplingS` replace it, for example for a window in the beam) with the **amplitude** R and so the **intensity R²**, R the intensity reflectance of one face (default: uncoated, (n − 1)² / (n + 1)² at the pulse's index, 0.04 at n = 1.5). Both pulses have a ghost. In the trace S(τ) the ghost of the pulse under test is a post-pulse R_T² S(τ − Td) at τ = +Td, the ghost of the sampling pulse a **pre-pulse** R_S² S(τ + Td) at τ = −Td (the sampling pulse is the one delayed), and both ghosts together add R_T² R_S² S(τ). The ghost is a field with the envelope delayed (cubic interpolation, carrier phase ignored): it does not interfere with the main pulse once Td is a few pulse widths. The propagated model keeps the sampling energy of the main pulse. Outputs: `ghostDelayPtS`, `ghostDelaySamplingS`, `ghostIntensityPt`, `ghostIntensitySampling`, `faceReflectancePt`, `faceReflectanceSampling`. The delay is the path delay along the tilted ray: the ghost is also displaced sideways by 2 L tan a, so on a plane perpendicular to the beam it is up to 12 % shorter at a = 20 degrees (n = 1.5); the sideways walk is not modelled. The reflectance is the normal-incidence Fresnel value (no angle or polarisation). Not modelled: further reflections (R⁴ and higher), the walk of the ghost beam across the overlap, the reflection of the signal itself. |
+| `stripeWidthM`, `stripeCentreM` (0), `stripeTransmission` (0.01), `stripeCorrection` (false) | A neutral-density stripe in front of the detector, centred at `stripeCentreM` from the middle of the overlap. Each pixel is multiplied by 1 − (1 − T) × (the fraction of the pixel the stripe covers), so a stripe over the main peak lifts the contrast of weak pre-pulses by 1 / T on the camera's fixed dynamic range. `signal_ideal` and `signal` are the filtered trace; with `stripeCorrection` the transmission is divided out again (the scatter floor and the camera floor are amplified inside the stripe with it). `signal_raw` and `signal_energy_j` are the signal before the stripe. Output: `stripeTransmissionMin`. |
+| `airScatterFraction` (0) | A fraction f of the signal energy (behind the stripe) is scattered in the air on its way to the detector and lights every pixel evenly: floor = f × (sum of the pixel values) / `points`, an additive level in `signal` (not in `signal_ideal`). Output: `scatterFloorRelative`, the floor relative to the peak. For a Gaussian pulse with the fundamental as sampling pulse it is f 2 σ √π / T (σ the rms intensity width, T the delay window): the mean of the correlation over the window, divided by its peak. A real scatter floor is not flat (it follows the signal's own shape and the room's geometry): this is the diffuse part only. |
+| `fibreCount`, `fibrePitchM`, `fibreCoreM`, `fibreCentreM` (0) | A linear array of fibres replaces the camera: fibre j is centred at `fibreCentreM` + (j − (count − 1) / 2) × pitch and takes the signal over its core diameter, the mean of the pixel values weighted by their overlap with the core. The delay resolution of a fibre is core × slope (`fibreCoreDelayS`), its sampling step pitch × slope (`fibrePitchDelayS`). Outputs: `fibre_x_m`, `fibre_delay_s`, `fibre_signal` (with the floor, normalised to the strongest fibre), `fibre_signal_ideal`. The camera outputs stay. Not modelled: cross-talk and coupling efficiency of the fibres (cores that overlap give a note). |
+
+Tests: `SingleShotDetectionTests` (the ghost trace against main + R_T² S(τ − Td) + R_S² S(τ + Td), the Fresnel default, the scatter floor against
+f 2 σ √π / T, the stripe's pixel fractions, the fibre average over the cores).
 
 ## Sampling: where the instrument looks
 <span id="sampling"></span>
