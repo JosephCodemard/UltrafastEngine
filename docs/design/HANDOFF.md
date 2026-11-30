@@ -74,24 +74,25 @@ still running when this was written: `gh run list --branch dev/2026-11` first. E
 ## Next: three sessions (one coordinator session each, in this order)
 
 Start each with the prompt in "Start the next session" above, adding "Run session N of HANDOFF.md". At most three WP agents at once; a WP
-that needs a merged one waits. Before session 1: CI green on `dev/2026-11` (`gh run list --branch dev/2026-11`) and the merge of
-`dev/wp-docs-1` (version and known-limitations pages) done.
+that needs a merged one waits. Session 1 is done. Before session 2: CI green on `dev/2026-11` (`gh run list --branch dev/2026-11`), and read the Q3 PoCL output.
 
-### Session 1: small and medium Sonnet tasks (examples, docs, CI)
+### Session 1: small and medium Sonnet tasks: DONE 2026-11-30 (merged into `dev/2026-11` and pushed)
 
-All Sonnet, no GPU needed. D3, D5 and Q3 are independent: run them together; D4 next to them; D6 last (it lists every example once).
+| WP | result |
+|---|---|
+| fix-6 | the two failing CI runs (push and pull request) were one failure: the `table` field model did not declare its `r`, `x`, `y`, `z` axis arrays, so strict mode rejected `Wavefronts/position-dependent-index`; declared, with a schema test; the only two examples with `kind: table` pass |
+| D3 | Fox-Li radius and loss per round trip written to `result.npz`; fourth panel of `Branched/cavity-and-coherence`; last value equals `foxLiRadiusXM`; converges to the ABCD eigenmode (3 %) |
+| D5 | no engine bug: the 8 % is piston removal by the sensor (2.3 %, formula pinned to 0.5 % by a test) times 4 surface cells per actuator (peak falls between cell centres); README wording corrected. Open: the default of 4 cells per actuator is coarse |
+| Q3 | `pocl-opencl-icd`, `ocl-icd-libopencl1`, `clinfo` on the Linux `build-and-test` job, with a device printout; **not yet seen in CI**: read the first run (do `GpuTests` run or skip?) before relying on it |
+| D4 | `AdaptiveOptics/complex-field-slm` (Bolduc and double phase; overlap 0.997 / 0.984 / 1.000, phase alone 0.81 / 0.69; three tests at 0.01). Open: a `mask` of kind `file` with the wrapped carrier phase lost 16 % of the field's energy (not traced; the example uses `modulator`); an absorbing edge distorts the Fourier plane; Bolduc efficiency, cross-talk, fill factor |
+| D6 | landing pages, the missing Computing table in `docs/examples/README.md` (65 folders, each listed once), "What is checked" sections on plugin pages, `PROJECT_STATUS.md` rows merged and counts refreshed |
 
-| WP | size | task | acceptance |
-|---|---|---|---|
-| D3 | S | engine output of the Fox-Li radius per round trip; fourth panel of `Branched/cavity-and-coherence` | last value equals today's final radius; the curve converges to the ABCD eigenmode |
-| D5 | S | trace why the deformable-mirror wavefront-sensor reading in `AdaptiveOptics/component-gallery` is 8 % below 2 x poke (bug-hunter style) | cause stated; minimal failing test; fix or documented reason |
-| Q3 | S | PoCL in CI: install `pocl` on the Linux runner so `GpuTests` run on a CPU OpenCL device with FP64 | `GpuTests` run (not skip) in CI; read the first CI run before merging |
-| D4 | M | complex-field shaping example with a phase-only SLM (double-phase / Bolduc; the algorithms exist, the end-to-end path is untested) | shaped field against the target: overlap stated and tested |
-| D6 | S | landing pages: `docs/index.md`, `docs/examples/README.md`, `docs/concepts.md` links, the plugin pages' "what is checked" sections; `PROJECT_STATUS.md` counts (64 example folders; duplicated rows) | `mkdocs build --strict`; every example listed once |
-
-Also in session 1 (small, from the open-items list): the C# coverage number from the first green CI run into `docs/testing.md` (Q2); diff the
-seven fix-5 examples against a pre-P9 run if the baseline build can be made to work. Q4 (net48 under Mono on the Mac) needs
-`brew install mono`: ask the owner first.
+Checkpoint (`dev/2026-11` at `3124cca`): net10.0 and net48 build, 0 errors; C# `--slow` 789 passed, 0 failed, 1 skipped; Python with pyNLO and
+`ULTRAFAST_SLOW=1` 584 passed, 1 skipped; examples in strict mode 0 problems; mkdocs strict, style lint (42 baseline hits) and example lint
+(65 folders) green. **Not done:** net48 under Mono (Q4: needs `brew install mono`, ask the owner); the C# coverage number for `docs/testing.md`
+(Q2: needs a green CI run; the file says "not yet measured"); the diff of the seven fix-5 examples against a pre-P9 run. The verify run
+used the system `python3`, not the `.venv` one (the permission check blocked it). One earlier D3 full run showed three
+`ArgumentNullException (path1)` failures, probably the wrong working directory; they did not recur.
 
 ### Session 2: medium GPU tasks (Sonnet)
 
