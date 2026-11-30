@@ -12,6 +12,7 @@ ensembles gain over a loop. Every timing on this page names the machine, the dat
   "threads": 8,           // CPU worker threads, 0 = all cores
   "fft": "auto",          // CPU FFT provider: auto | accelerate | fftw | managed (process-wide)
   "device": -1,           // GPU index from `ultrafast devices` (-1: first suitable)
+  "devices": [0, 1],      // GPU: split a study's ensemble points over these devices (optional; replaces "device")
   "gpuMinPoints": 0,      // smallest problem (complex samples per state) sent to a GPU; 0 = the back-end's default
   "deviceSlots": 4,       // GPU: element propagations running on one device at the same time
   "precision": "double",  // double | mixed | single (GPU back-ends; below)
@@ -180,6 +181,29 @@ CUDA 13.3), .NET 10 and a 20-core CPU; no script in the repository repeats these
 
 The ensemble is 3 to 7 times faster than separate streams at N = 4096 and 1.5 to 1.9 times at N = 16384. On this consumer card it matches a fully loaded 20-core CPU
 at N = 4096 and is 1.6 times faster at N = 16384. A card with full-rate FP64 (A100, H100) was not measured.
+
+#### Several devices
+
+`compute.devices` lists the devices that share one study's ensemble, for example `"devices": [0, 1]` (indices from
+`ultrafast devices`; `device` keeps working and is used when `devices` is absent; the CLI `--device` overrides the list).
+The points of an ensemble are cut, in their order, into as many contiguous equal parts as the list has entries (7 points over
+3 entries: 2 + 2 + 3); each part runs on its own stream, at the same time as the others, and the results are put back in the
+points' order. Every member of an ensemble is integrated with its own steps and reductions, so the result does not depend on how
+the points are split: it equals the one-device result bit for bit (`GpuTests.StudyEnsemble_SplitOverDevices_EqualsOneDeviceBitForBit`).
+An index may appear twice; that device then runs two parts on separate streams (this is how the test runs on a machine with one
+device). Devices that are unusable (no double precision) are skipped.
+
+* **A failing device.** When a part fails (a driver or out-of-memory error), its points run again, in the same order, over the
+  devices that did not fail, and on the CPU when none is left; the notes of those points say which device failed and where they ran.
+* **Limits apply to each device.** `gpuMemoryLimitBytes` is a cap for every listed device: a part above it runs in smaller launches
+  (`... does not fit the compute.gpuMemoryLimitBytes cap ...; run as 32 + 32`). `deviceSlots` counts the propagations on each device
+  separately. `gpuUtilisation` rests each device after its own busy time, so two devices at 0.5 are both busy half of the time.
+  `threads` still caps the study's `parallel`.
+* Only study ensembles (1-D envelope points that share a grid) are split; single runs, other elements and instrument read-outs use
+  the first usable device of the list.
+* Speed: the points of one device's part are fewer, so a device that already holds the whole ensemble in one launch gains nothing
+  from a second one when launch latency is the limit; it helps with large grids and with devices of similar speed (the parts are
+  equal, so a slow device sets the pace). No timing is claimed here; the owner's CUDA run (WP G10) will add one.
 
 ### FP32 study (mixed precision)
 

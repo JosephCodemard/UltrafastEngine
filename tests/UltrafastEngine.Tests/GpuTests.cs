@@ -411,6 +411,105 @@ namespace UltrafastEngine.Tests
             }
         }
 
+        /// <summary>The self-test plate as a 7-point length study with the given extra compute options (the device listed twice, for example).</summary>
+        private static Engine.StudyResult SplitStudy(GpuBackend b, JsonObject compute, int points = 7)
+        {
+            var outputs = new JsonArray(new JsonValue[] { "pulse:end/peakPowerW", "pulse:end/fwhmS", "record:plate/BIntegralRad" });
+            var study = StudySpec(O("mode", "scan", "sampling", "grid", "parallel", points, "outputs", outputs, "parameters",
+                A(O("path", "element:plate/lengthM", "min", 3e-3, "max", 6e-3, "points", points))));
+            var (sys, run) = GpuSelfTest.Problem("vector", 2048, 0, On(b, compute));
+            return Engine.Studies.Run(sys, run, study);
+        }
+
+        private static void AssertSameBits(Engine.StudyResult a, Engine.StudyResult b, string label)
+        {
+            Assert.Equal(a.Evaluations, b.Evaluations, label + ": points");
+            for (int i = 0; i < a.Evaluations; i++)
+            {
+                Assert.True(a.Errors[i] == null && b.Errors[i] == null, label + ": point " + i + " failed: " + a.Errors[i] + " / " + b.Errors[i]);
+                for (int k = 0; k < a.Outputs[i].Length; k++)
+                    Assert.True(BitConverter.DoubleToInt64Bits(a.Outputs[i][k]) == BitConverter.DoubleToInt64Bits(b.Outputs[i][k]), label + ": point " + i + " " + a.OutputNames[k] + " " + a.Outputs[i][k].ToString("R") + " vs " + b.Outputs[i][k].ToString("R"));
+                for (int k = 0; k < a.Parameters[i].Length; k++) Assert.True(a.Parameters[i][k] == b.Parameters[i][k], label + ": point order " + i);
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "G8: compute.devices splits a study's ensemble points over devices (a device listed twice: two streams); the outputs equal the one-device ensemble bit for bit, in the same point order", Tolerance = "exact")]
+        public void StudyEnsemble_SplitOverDevices_EqualsOneDeviceBitForBit()
+        {
+            foreach (var b in AllDevices())
+            {
+                int d = b.Devices.First(x => x.Usable).Index;
+                int l0 = GpuBackend.EnsembleLaunchCount;
+                var one = SplitStudy(b, O("device", d));
+                int l1 = GpuBackend.EnsembleLaunchCount;
+                var two = SplitStudy(b, O("devices", A(d, d)));
+                int l2 = GpuBackend.EnsembleLaunchCount;
+                var three = SplitStudy(b, O("devices", A(d, d, d)));   // 7 points over 3 parts: 2 + 2 + 3
+                int l3 = GpuBackend.EnsembleLaunchCount;
+                Assert.True(l1 - l0 == 1 && l2 - l1 == 2 && l3 - l2 == 3, "launches: one device 1, two entries 2, three entries 3; got " + (l1 - l0) + ", " + (l2 - l1) + ", " + (l3 - l2));
+                Assert.True(one.Evaluations == 7 && one.Notes.Any(n => n.StartsWith("device ensembles")), b.Name + ": the one-device study is an ensemble: " + string.Join(" | ", one.Notes));
+                AssertSameBits(one, two, b.Name + " 2 parts");
+                AssertSameBits(one, three, b.Name + " 3 parts");
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "G8: a device that fails hands its ensemble points to the others, then the CPU; the study still equals the one-device result to rounding and says so", Tolerance = "1e-09")]
+        public void StudyEnsemble_FailingDevice_FallsBack()
+        {
+            foreach (var b in AllDevices())
+            {
+                int d = b.Devices.First(x => x.Usable).Index;
+                var cpu = SplitStudy(b, O("backend", "cpu"));
+                try
+                {
+                    // the first part to start fails (a driver error), the other runs
+                    int calls = 0;
+                    GpuBackend.InjectedEnsembleFailure = dev => System.Threading.Interlocked.Increment(ref calls) == 1 ? "injected driver error" : null;
+                    var some = SplitStudy(b, O("devices", A(d, d)));
+                    Assert.True(some.Evaluations == 7 && some.Errors.All(e => e == null), b.Name + ": every point finished");
+                    for (int i = 0; i < 7; i++) for (int k = 0; k < cpu.Outputs[i].Length; k++) Assert.Close(cpu.Outputs[i][k], some.Outputs[i][k], 1e-9, 0, b.Name + ": point " + i + " after one failure");
+                    // every device fails: all points run on the CPU
+                    GpuBackend.InjectedEnsembleFailure = dev => "injected driver error";
+                    int f0 = GpuBackend.EnsembleCpuFallbackCount;
+                    var all = SplitStudy(b, O("devices", A(d, d)));
+                    Assert.Equal(7, GpuBackend.EnsembleCpuFallbackCount - f0, "all 7 points ran on the CPU");
+                    for (int i = 0; i < 7; i++) for (int k = 0; k < cpu.Outputs[i].Length; k++) Assert.Close(cpu.Outputs[i][k], all.Outputs[i][k], 1e-9, 0, b.Name + ": point " + i + " on the CPU");
+                }
+                finally { GpuBackend.InjectedEnsembleFailure = null; }
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "G8: compute.gpuMemoryLimitBytes applies to each device of compute.devices: an ensemble part above the cap runs in smaller launches, same bits", Tolerance = "exact")]
+        public void StudyEnsemble_MemoryCap_AppliesToEachDevicePart()
+        {
+            foreach (var b in AllDevices())
+            {
+                int d = b.Devices.First(x => x.Usable).Index;
+                var one = SplitStudy(b, O("device", d));
+                int l0 = GpuBackend.EnsembleLaunchCount;
+                var capped = SplitStudy(b, O("devices", A(d, d), "gpuMemoryLimitBytes", 3e6));
+                Assert.True(GpuBackend.EnsembleLaunchCount - l0 > 2, "the cap made the parts run in smaller launches: " + (GpuBackend.EnsembleLaunchCount - l0));
+                Assert.True(capped.Evaluations == 7 && capped.Errors.All(e => e == null), "finished: " + string.Join(" | ", capped.Errors.Where(e => e != null)));
+                AssertSameBits(one, capped, b.Name + " capped");
+            }
+        }
+
+        [Test(Reference = "G8: compute.devices is parsed (whole numbers, 0 or more), kept in the run spec, and the CLI --device override wins", Tolerance = "exact")]
+        public void ComputeDevices_Option_IsParsed()
+        {
+            Specs.RunSpec R(JsonObject c) => Specs.RunSpec.FromJson(O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 800e-9, "durationFwhmS", 50e-15, "energyJ", 1e-6),
+                "grid", O("auto", false, "n", 1024, "windowS", 2e-12), "compute", c));
+            Assert.True(R(O("backend", "opencl")).ComputeDevices == null, "default: none");
+            Assert.True(R(O("devices", A(0, 1, 1))).ComputeDevices.SequenceEqual(new[] { 0, 1, 1 }), "list kept in order");
+            Assert.True(R(O("device", 2)).ComputeDevices == null && R(O("device", 2)).ComputeDevice == 2, "device still works");
+            foreach (var bad in new[] { A(-1), A(0.5) })
+            {
+                string msg = null;
+                try { R(O("devices", bad)); } catch (Exception e) { msg = e.Message; }
+                Assert.True(msg != null && msg.Contains("compute.devices"), "bad list refused: " + msg);
+            }
+        }
+
         private static Engine.StudySpec StudySpec(JsonObject o) => Engine.StudySpec.FromJson(o);
 
         /// <summary>Energy, spectrum L1 and intensity differences of a mixed-precision run against the double-precision CPU run (the
