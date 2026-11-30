@@ -55,6 +55,25 @@ namespace UltrafastEngine.Tests
             Assert.Close(0.5, Cx(r60) / Cx(r0), 0.01, 0, "surface-to-wavefront factor 2 cos(aoi): cos 60 deg = 0.5");
         }
 
+        [Test(Reference = "wavefront sensor of a poked deformable mirror (docs/examples/AdaptiveOptics/component-gallery): one actuator moved by h gives the wavefront 2 h at the actuator, and the sensor map has the piston (the mean over its aperture) removed, which for the Gaussian influence exp(ln(c) r^2 / p^2) is the volume pi p^2 / |ln c| over the aperture area pi a^2, so the map peaks at 2 h (1 - p^2 / (|ln c| a^2)), 2.3 % below 2 h for the gallery's mirror", Tolerance = "0.5 % of 2 h")]
+        public void WavefrontSensor_OfAPokedActuator_ReadsTwoPokeLessTheRemovedPiston()
+        {
+            double h = 100e-9, p = 0.4e-3, c = 0.15, ap = 1.9e-3; int n = 10;
+            // actuators sit at (i - 4.5) p; the one at (0.2 mm, 0.2 mm) is i = j = 5; samplesPerActuator 5 puts it on the centre of a surface cell
+            var cmd2 = new JsonArray();
+            for (int i = 0; i < n; i++) { var row = new JsonArray(); for (int j = 0; j < n; j++) row.Add(i == 5 && j == 5 ? h : 0.0); cmd2.Add(row); }
+            var dm = O("id", "dm", "type", "deformableMirror", "actuatorsX", n, "actuatorsY", n, "pitchM", p, "commandsM", cmd2, "influenceCoupling", c, "samplesPerActuator", 5);
+            var grid = O("model", "cartesian", "nx", 128, "ny", 128, "halfWidthM", 2e-3, "spectralSamples", 1, "absorbingBoundary", true,
+                         "initialProfile", O("kind", "gaussian", "radiusM", 1e-3));
+            var r = Go(Sys(O("id", "src", "type", "gap", "lengthM", 0.0, "material", "Vacuum", "transverse", grid), dm),
+                       Spec(Gauss(Lam, 1e-12, 1e-6), O("instruments", A(O("kind", "wavefrontSensor", "name", "wfs", "at", "dm", "pixels", 128, "apertureRadiusM", ap, "threshold", 0.0, "zernikeTerms", 15)))));
+            var wfs = r.Instruments.First(i => i.Name == "wfs");
+            double peak = wfs.Arrays.First(x => x.Name.EndsWith("wavefront_waves")).Data.Where(d => !double.IsNaN(d)).Max();
+            double twoPoke = 2 * h / Lam, removed = p * p / (Math.Abs(Math.Log(c)) * ap * ap);
+            Assert.Close(0.0234, removed, 0.01, 0, "removed piston fraction of the gallery mirror (2.3 %)");
+            Assert.Close(twoPoke * (1 - removed), peak, 0, 0.005 * twoPoke, "sensor peak = 2 poke (1 - removed piston)");
+        }
+
         [Test(Reference = "stroke limit and drive resolution: commands clip at +-stroke; a b-bit drive over +-stroke has 2^b - 1 steps", Tolerance = "exact (1e-12)")]
         public void StrokeAndDriveBits_ClipAndQuantiseCommands()
         {

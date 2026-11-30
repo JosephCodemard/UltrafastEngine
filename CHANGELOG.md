@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Deformable-mirror sensor reading explained (2026-11-30, WP D5)**
+- The wavefront-sensor peak of one poked actuator in `AdaptiveOptics/component-gallery` is 8 % below 2 x poke because the sensor removes the piston (2.3 % here, volume of the Gaussian influence over the aperture area) and the 4-cells-per-actuator surface grid misses the actuator's peak (0.94); no engine error. New test `WavefrontSensor_OfAPokedActuator_ReadsTwoPokeLessTheRemovedPiston`; the example README states the cause.
+
 **Docs (2026-11-29, WP docs-1)**
 - Version wording: alphas `1.0.0a1` and `1.0.0a2` are published and `1.0.0a3` is next (decision E17); new section [Known limitations of the alpha](docs/capabilities.md#known-limitations-of-the-alpha) in the capabilities page.
 

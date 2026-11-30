@@ -22,7 +22,7 @@ the neighbour coupling (0.15) one pitch away. A blazed grating of 8 pixels on an
 The script asserts: SLM spot within one focal-plane pixel of λ f / period; two pulses with a spacing within 2 % of the programmed one; the
 chirped duration within 2 % of the Gaussian formula; for the deformable mirror a peak within 12 % of 2 x poke with the neighbour reading
 between 5 and 25 % of the peak. The mirror's own influence function (1 at the actuator, exactly the coupling at one pitch) is checked to
-1e-12 in `AoDeviceTests`; the sensor reading below is a looser end-to-end check. About 1 s.
+1e-12 in `AoDeviceTests`; the sensor reading below is a looser end-to-end check (a wavefront with its piston removed: see the first bullet under "What it shows"). About 1 s.
 
 **Run it** in the example folder. The CLI tab runs the example's script (which also checks its results); the Python tab is its core, with the same output.
 
@@ -163,10 +163,16 @@ between 5 and 25 % of the peak. The mirror's own influence function (1 at the ac
 **What it shows.**
 
 * The SLM, the shaper and the AOPDF agree with their formulas to the printed precision.
-* **The deformable mirror's sensor reading is 8 % below 2 x poke** (0.178 against 0.194 waves) and the neighbour reads 0.036 waves where
-  the coupling alone would give 0.029. The count of lenslets does not change the peak (16, 32 and 48 lenslets all give 0.178), so it is not
-  the sensor's sampling; the reconstruction of the sensor's map (a mean piston removed, or a smoothing) is the likely cause but **was not
-  traced**. The element itself is exact. Treat the sensor reading as a visualisation, not a calibration, until this is understood.
+* **The deformable mirror's sensor reading is 8 % below 2 x poke** (0.178 against 0.194 waves), and the cause is understood: it is not an
+  engine error. Two effects multiply. (1) The sensor map has its piston removed (the mean over the aperture of radius 1.9 mm), and the
+  poke is a bump of volume pi p^2 / |ln c| (pitch p = 0.4 mm, coupling c = 0.15), so the removed piston is p^2 / (|ln c| a^2) = 2.3 % of
+  2 x poke; the far field of the map reads about -0.03 x 2 x poke for the same reason. (2) The mirror's surface is sampled on 4 cells per
+  actuator, so with the actuator at 0.2 mm no cell centre sits on it (the nearest is 0.07 mm away: 0.94 of the peak). With
+  `samplesPerActuator` 5 the actuator is on a cell centre and the reading is 0.975 x 2 x poke, the piston-corrected value. The count of
+  lenslets does not change the peak (16, 32 and 48 lenslets all give 0.178). The neighbour reads 0.036 waves where the coupling alone gives
+  0.029 because the example reads it by bilinear interpolation of a 0.3 mm sensor pixel, coarser than the pitch; take it as a rough
+  figure. `AoDeviceTests.WavefrontSensor_OfAPokedActuator_ReadsTwoPokeLessTheRemovedPiston` pins the piston formula to 0.5 % of
+  2 x poke. To read the surface height, add back the piston or use the mirror's own commands; the sensor map is a wavefront with piston removed.
 * To extend it: change `period_pixels` in `slm_steering` and watch the spot move, or try `grey_levels=16` and compare with the
   quantisation figure of [slm-beam-shaping](../slm-beam-shaping/README.md); program three or more pulses with `double_pulse` as a template
   (the comb of [temporal-shaping](../temporal-shaping/README.md)); give the AOPDF a `todFs3` and a `windowS`; close the loop on the mirror
