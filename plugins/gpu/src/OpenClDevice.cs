@@ -196,6 +196,9 @@ namespace UltrafastEngine.Plugins.Gpu
     {
         internal readonly OpenClApi Api;
         internal readonly IntPtr Ctx, Program, Device;
+        /// <summary>PoCL (the CPU OpenCL runtime) is not thread safe in its program / kernel handle cache: every call on such a device is serialised, and each enqueue finishes inside the lock (ULTRAFAST_OPENCL_SERIAL=1 forces it on any device).</summary>
+        internal bool Serial => _serial ??= Environment.GetEnvironmentVariable("ULTRAFAST_OPENCL_SERIAL") == "1" || Info.Name.StartsWith("cpu", StringComparison.OrdinalIgnoreCase) || Info.Name.IndexOf("pocl", StringComparison.OrdinalIgnoreCase) >= 0 || Info.Name.StartsWith("pthread", StringComparison.OrdinalIgnoreCase);
+        private bool? _serial;
         private IntPtr _singleProgram;
 
         public OpenClContext(OpenClApi api, OpenClDeviceRef dev)
@@ -273,8 +276,11 @@ namespace UltrafastEngine.Plugins.Gpu
 
         public override GpuStream CreateStream() => new ClStream(this);
 
+        private int _disposed;
+
         public override void Dispose()
         {
+            if (System.Threading.Interlocked.Exchange(ref _disposed, 1) != 0) return;   // a second release of the same program / context aborts PoCL
             lock (_extra) { foreach (var p in _extra.Values) Api.ReleaseProgramLocked(p); _extra.Clear(); }
             if (Program != IntPtr.Zero) Api.ReleaseProgramLocked(Program);
             if (_singleProgram != IntPtr.Zero) Api.ReleaseProgramLocked(_singleProgram);
@@ -294,6 +300,9 @@ namespace UltrafastEngine.Plugins.Gpu
         {
             private readonly OpenClContext _c;
             private readonly IntPtr _q;
+            private readonly object _own = new object();
+            private object Section => _c.Serial ? OpenClApi.Gate : _own;
+            private void Sync() { if (_c.Serial) OpenClApi.Check(_c.Api.Finish(_q), "clFinish"); }
             private readonly Dictionary<string, IntPtr> _kernels = new Dictionary<string, IntPtr>();
 
             public ClStream(OpenClContext c)
@@ -317,6 +326,7 @@ namespace UltrafastEngine.Plugins.Gpu
 
             public override void Launch(string kernel, int groups, params KArg[] args)
             {
+                lock (Section) {
                 var k = Kernel(kernel);
                 var api = _c.Api;
                 for (int i = 0; i < args.Length; i++)
@@ -331,27 +341,38 @@ namespace UltrafastEngine.Plugins.Gpu
                 }
                 nuint global = (nuint)((long)groups * _c.GroupSize), local = (nuint)_c.GroupSize;
                 OpenClApi.Check(api.EnqueueNDRangeKernel(_q, k, 1, null, &global, &local, 0, null, null), "clEnqueueNDRangeKernel " + kernel);
+                Sync();
+                }
             }
 
             public override void Write(GpuBuffer dst, long off, void* src, long bytes)
             {
                 if (bytes <= 0) return;
+                lock (Section) {
                 OpenClApi.Check(_c.Api.EnqueueWriteBuffer(_q, ((ClBuffer)dst).Mem, 1, (nuint)off, (nuint)bytes, src, 0, null, null), "clEnqueueWriteBuffer");
+                Sync();
+                }
             }
 
             public override void Read(GpuBuffer src, long off, void* dst, long bytes)
             {
                 if (bytes <= 0) return;
+                lock (Section) {
                 OpenClApi.Check(_c.Api.EnqueueReadBuffer(_q, ((ClBuffer)src).Mem, 1, (nuint)off, (nuint)bytes, dst, 0, null, null), "clEnqueueReadBuffer");
+                Sync();
+                }
             }
 
             public override void Copy(GpuBuffer src, long so, GpuBuffer dst, long dOff, long bytes)
             {
                 if (bytes <= 0) return;
+                lock (Section) {
                 OpenClApi.Check(_c.Api.EnqueueCopyBuffer(_q, ((ClBuffer)src).Mem, ((ClBuffer)dst).Mem, (nuint)so, (nuint)dOff, (nuint)bytes, 0, null, null), "clEnqueueCopyBuffer");
+                Sync();
+                }
             }
 
-            public override void Finish() => OpenClApi.Check(_c.Api.Finish(_q), "clFinish");
+            public override void Finish() { lock (Section) OpenClApi.Check(_c.Api.Finish(_q), "clFinish"); }
 
             public override void Dispose()
             {
