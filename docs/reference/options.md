@@ -449,6 +449,7 @@ A single-mode fibre or waveguide: Taylor betas, a dispersion curve or a material
 | `dispersion` | object (`fiberDispersion`) |  |  | Dispersion curve {wavelengthsM, dPsNmKm \| beta2S2PerM} (alternative to betas) |
 | `material` | string |  |  | Bulk material for the dispersion (alternative to betas); a gas fills a hollow core and brings its n2, rotational Raman and ionisation data |
 | `capillary` | object (`fiberCapillary`) |  |  | Hollow-capillary waveguide filled with the gas of "material": the EH_1m mode's loss and dispersion after Marcatili and Schmeltzer (1964), A_eff 1.497 a^2 for EH11 (docs/reference/fibers.md#hollow-capillary) |
+| `taper` | object (`fiberTaper`) |  |  | Core radius and / or gas pressure changing along z (tapered bore, gradient fill): the fibre is cut into uniform segments at their mid-point values (docs/reference/fibers.md#tapers-and-gradient-fill) |
 | `effectiveIndex` | number |  | 1.45 | Mode index at the reference (sets only the absolute phase / group delay) |
 | `gamma` | any | 1/(W m) |  | Nonlinear coefficient: a number, or an expression in z (m) for a tapered fibre |
 | `n2` | number | m^2/W | 2.6e-20; a gas material's own n2 | Nonlinear index (with effectiveAreaM2 or modeFieldDiameterM, instead of gamma) |
@@ -1682,6 +1683,17 @@ Rate-equation gain of a doped fibre core: pumps, the pulse train as signal, spec
 | `pulseSlices` | integer |  | 16 | Steps of the pulse propagation, each with the gain of its own stretch |
 | `tolerance` | number |  | 1e-12 | Convergence of the forward / backward sweeps (largest change of N2 / N_t) |
 | `maxSweeps` | integer |  | 400 | Most forward / backward sweeps |
+
+### `fiberTaper`
+
+Taper of a hollow capillary: the start values are capillary.coreRadiusM and the material's gas pressure; give an end value for what changes. A taper whose end values equal the start values is the uniform fibre.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `coreRadiusEndM` | number | m | the start radius | Bore radius at the exit face (linear in z); needs a capillary; override as taper.coreRadiusEndM |
+| `pressureEndBar` | number | bar | the material's pressure | Gas pressure at the exit face; needs a gas material; override as taper.pressureEndBar |
+| `pressureProfile` | `"linear"` \| `"differential"` |  | linear | Pressure along z: linear, or differential pumping (p^2 linear in z, a leak into a pumped end) |
+| `segments` | integer |  | 20 | Number of uniform segments (the midpoint rule: exact for a lossless linear ramp, otherwise converges as 1/N^2) |
 
 ### `fitting:backward`
 

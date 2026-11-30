@@ -28,6 +28,8 @@ namespace UltrafastEngine.Engine
         {
             double L = Num(c, e, "lengthM", double.NaN);
             if (double.IsNaN(L) || L < 0) throw new JsonException("fiber needs a non-negative \"lengthM\".");
+            if (e.Json.Has("taper") && TaperPlan(c, e) != null)
+                throw new JsonException("fiber '" + e.Id + "': a non-uniform \"taper\" is expanded into segments by the main compile loop; it is not available for an element nested inside another (a cavity): give a uniform fibre there.");
             double w0 = c.Omega0;
             double wRef = e.Json.Has("referenceWavelengthM") ? 2 * Math.PI * Cl / Num(c, e, "referenceWavelengthM", 0) : w0;
             double nEff = Num(c, e, "effectiveIndex", 1.45);

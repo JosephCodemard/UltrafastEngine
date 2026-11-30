@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **844 tests** in 92 classes. **571** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **31** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **843 tests** in 92 classes. **570** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **31** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -31,6 +31,7 @@ Every C# test of the engine: **844 tests** in 92 classes. **571** of them check 
 | [Diffraction by apertures](#diffractiontests) | `DiffractionTests` | 8 | 6 |
 | [Fibres: frequency-dependent effective area and shock time](#fibermodeareatests) | `FiberModeAreaTests` | 7 | 7 |
 | [Fibre rate-equation gain with forward and backward ASE](#fiberrateequationtests) | `FiberRateEquationTests` | 10 | 6 |
+| [Fibres: capillary tapers and gradient fill](#fibertapertests) | `FiberTaperTests` | 5 | 5 |
 | [Fibres: solitons, dispersion, loss and gain, Raman, noise and coherence](#fibertests) | `FiberTests` | 12 | 12 |
 | [Fidelity switch](#fidelitytests) | `FidelityTests` | 6 | 0 |
 | [Cw sources, nonlinear absorbing boundary, Gerchberg-Saxton, near-field maps](#fieldtoolstests) | `FieldToolsTests` | 6 | 5 |
@@ -82,7 +83,6 @@ Every C# test of the engine: **844 tests** in 92 classes. **571** of them check 
 | [Identical elements (sameAs) with transverse models](#sameastests) | `SameAsTests` | 1 | 1 |
 | [Schemas, validation and migrations](#schematests) | `SchemaTests` | 9 | 1 |
 | [Single-shot time-to-space cross-correlator (window, resolution, position to delay)](#singleshotcorrelatortests) | `SingleShotCorrelatorTests` | 8 | 8 |
-| [Single-shot correlator: face reflections, stripe filter, air scatter, fibre array](#singleshotdetectiontests) | `SingleShotDetectionTests` | 6 | 6 |
 | [Single-shot time-to-space cross-correlator: crossed beams propagated through the crystal](#singleshotpropagationtests) | `SingleShotPropagationTests` | 4 | 4 |
 | [Small-scale self-focusing](#smallscaletests) | `SmallScaleTests` | 4 | 3 |
 | [Position-dependent properties of spatial elements](#spatialpropertytests) | `SpatialPropertyTests` | 4 | 2 |
@@ -558,6 +558,18 @@ Fibre rate-equation gain with forward and backward ASE.
 | `PhotonBalance_WithForwardAndBackwardAse_ClosesTo1e9` | photon-number conservation of the two-level rate equations | 1e-9 (acceptance 1e-6) |
 | `SaturatedOutputs_BothDirections_MatchTheClosedForm_AtAnySliceCount` | analytic: Q_k,out = Q_k,in exp(-alpha_k L + (Q_in,tot - Q_out,tot) / Q_k,IS) for every beam, both directions (Saleh et al. 1990) | 1e-9, at 7 and at 200 slices |
 | `SmallSignalGain_MatchesTheIntegratedTwoLevelModel` | analytic: integrated two-level rate equations, G = exp(-alpha_s L + dQ_p / Q_s,IS) (the saturated-gain relation of Saleh et al. 1990) | 1e-9 |
+
+## FiberTaperTests
+
+Fibres: capillary tapers and gradient fill.
+
+| test | reference | tolerance |
+|---|---|---|
+| `DifferentialPressureRamp_KerrPhaseIsTheEffectivePressure` | analytic effective pressure: integral of p(z) exp(-2 alpha z) dz, p^2 linear in z | 0.5 % |
+| `Errors_AreExplicit` | input validation | -- |
+| `LinearPressureRamp_KerrPhaseIsTheEffectivePressure` | analytic effective pressure: integral of p(z) exp(-2 alpha z) dz, p linear in z | 0.5 % |
+| `RadiusTaper_TransmissionIsTheIntegratedLoss` | Marcatili & Schmeltzer (1964) loss integrated along a linear taper | 2e-3 of the exponent |
+| `UniformTaper_EqualsW1Exactly` | identity: uniform taper = W1 fibre | 0 (bit-identical) |
 
 ## FiberTests
 
@@ -1345,19 +1357,6 @@ Single-shot time-to-space cross-correlator (window, resolution, position to dela
 | `SpatialSfgOfTwoCrossedBeams_PutsAReplicaAtTheInstrumentsPosition` (slow) | time-to-space mapping in the engine's own spatial model: two beams crossing at 20 deg (external) in BBO on a Cartesian grid; a replica at delay T lands at x = T c / (2 sin(10 deg)) (tangential continuity), the slope of the instrument | 3 % |
 | `SymmetricEqualIndexGeometry_GivesTwoNSinHalfAngleOverC_AndNoSmearing` | Ma et al. 2018 eq. (1) for two beams of equal index n crossing at the full angle g: T = 2 W n sin(g/2) / c; eq. (2): dtau = 0 | 1e-9 |
 | `WithoutSmearing_TheTraceIsTheCrossCorrelatorsTrace` | with no crystal smearing and fine pixels the single-shot trace is the delay trace of the crossCorrelator (same third-order correlation) | 1 % |
-
-## SingleShotDetectionTests
-
-Single-shot correlator: face reflections, stripe filter, air scatter, fibre array.
-
-| test | reference | tolerance |
-|---|---|---|
-| `AirScatter_FloorIsTheFractionOfTheMeanSignal` | scatter floor: a fraction f of the signal energy spread evenly over the pixels; for a Gaussian pulse (intensity FWHM tau) with the fundamental as sampling pulse S(0) = E^2 / (2 sigma sqrt(pi)) and the mean over the window T is E^2 / T, so the floor relative to the peak is f 2 sigma sqrt(pi) / T | 2e-3 relative |
-| `FaceReflections_AddGhostsAtTwoNLOverCWithIntensityRSquared` | two reflections between the faces: a ghost follows the pulse by 2 n L / (c cos a) with intensity R^2 (amplitude R); in the correlation S(tau) = integral I(t) G(t - tau) dt the PT ghost adds R_T^2 S(tau - Td), the sampling ghost R_S^2 S(tau + Td) (a PRE-pulse), both together R_T^2 R_S^2 S(tau); the ghost-free trace is the same run without faceReflections | 1e-6 of the peak |
-| `FaceReflections_DefaultToTheFresnelReflectance` | uncoated faces: Fresnel reflectance R = ((n - 1) / (n + 1))^2 at normal incidence (n = 1.5: 0.04, ghost intensity 1.6e-3); an energy-conserving check: the sampling energy of the propagated model is that of the main pulse | 1e-12 |
-| `FaceReflections_PropagatedThinCrystalEqualsTheAnalyticGhostTrace` | the propagated model with the same ghosts equals the analytic model in the thin-crystal limit (the ghost is a field in both; both traces are normalised to their peak) | 1e-5 of the peak |
-| `FibreArray_AveragesThePixelsOverEachCore` | a fibre of core diameter d centred at x integrates the signal over its core: the mean of the pixel values weighted by their overlap with the core (pixel boundaries and core edges written out in the test); the delay resolution is d x slope | 1e-12 |
-| `StripeFilter_MultipliesTheCoveredPixelFractionAndCorrectionRestoresTheTrace` | a neutral-density stripe of transmission T over [c - w/2, c + w/2] multiplies each pixel by 1 - (1 - T) x (covered fraction of the pixel); the correction divides it out again | 1e-12 |
 
 ## SingleShotPropagationTests
 
