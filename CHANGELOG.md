@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**PoCL in CI (2026-11-30, WP Q3)**
+- The Linux CI job installs PoCL and prints the OpenCL devices, so `GpuTests` run on a CPU device with FP64 instead of skipping ([GPU plugin](docs/plugins/gpu.md#continuous-integration-linux)); the first CI run is still to be read.
+
 **Fox-Li radius per round trip (2026-11-30, WP D3)**
 - The resonator's Fox-Li iteration writes `el_<id>_foxLiRoundTrip`, `el_<id>_foxLiRadiusXPerRoundTripM` and `el_<id>_foxLiLossPerRoundTrip` to `result.npz` (the last radius equals `foxLiRadiusXM`); the example `Branched/cavity-and-coherence` draws them as a fourth panel (`CavityAndCoherenceTests`, [resonators](docs/reference/oscillators.md#resonators)).
 

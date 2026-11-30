@@ -165,6 +165,16 @@ Mac (`GpuTests`, `ultrafast devices --selftest`). An ICD loader (`libOpenCL.dyli
 | `not enough device memory` | smaller grid / fewer transverse points, or `deviceSlots: 1` for parallel studies |
 | `cuda failed (...); ran on the CPU` | the run finished on the CPU; send the message with `ultrafast devices --selftest --json` in a bug report |
 
+### Continuous integration (Linux)
+
+The Linux job of `.github/workflows/ci.yml` that builds and runs the C# tests installs PoCL (`pocl-opencl-icd`,
+`ocl-icd-libopencl1`, `clinfo`) before the build. `ocl-icd-libopencl1` provides `libOpenCL.so.1`, the ICD loader the
+`opencl` back-end loads on Linux; PoCL registers itself there through `/etc/OpenCL/vendors/pocl.icd`. The job prints
+`ls /etc/OpenCL/vendors`, `clinfo -l` and `ultrafast devices`, so `GpuTests` run on the PoCL CPU device (double
+precision, selected by `backend: "opencl"`) instead of skipping. This was added without a CI run: **read the output of the
+first run** (the `devices` step must list a `Portable Computing Language` device with double precision, and the test
+log must show `GpuTests` passing, not skipped) before relying on it. The Windows and arm64 jobs do not install PoCL.
+
 ## Concurrent runs (studies, fits)
 
 Every thread that runs a simulation gets its own CUDA stream / OpenCL command queue, so parallel study points, fit
