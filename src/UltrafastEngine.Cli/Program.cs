@@ -19,8 +19,11 @@ namespace UltrafastEngine.Cli
         private const string Usage = @"UltrafastEngine command line
 
   ultrafast run <system.ufs> <run.json> [-o <dir>] [--quiet] [--threads <n>] [--backend cpu|auto|cuda|opencl] [--device <i>] [--fidelity full|standard|quick]
+                      [--memory-limit <bytes>] [--gpu-memory-limit <bytes>] [--gpu-utilisation <0-1>]
         Propagate the pulse through the system; writes summary.json, result.npz, provenance.json and CSVs.
         --backend / --device override the run spec's compute settings (GPU back-ends: the gpu plugin, docs/plugins/gpu.md).
+        --threads, --memory-limit, --gpu-memory-limit (bytes, or 8G / 512M), --gpu-utilisation override compute.threads, memoryLimitBytes,
+        gpuMemoryLimitBytes, gpuUtilisation (limits on the resources a run may use: docs/reference/speed.md); study accepts them too.
   ultrafast validate <system.ufs> [run.json]
         Check a system file (and optionally a run spec) without propagating.
   ultrafast describe <system.ufs>
@@ -47,7 +50,7 @@ namespace UltrafastEngine.Cli
   ultrafast devices [--selftest] [--benchmark] [--backend <name>] [--device <i>] [--json]
         Compute back-ends and devices (CPU, CUDA, OpenCL), the CPU FFT in use; --selftest compares each device with
         the CPU on standard problems, --benchmark also times both (docs/reference/speed.md).
-  ultrafast study <study.json> [-o <dir>] [--parallel <n>] [--backend <name>]
+  ultrafast study <study.json> [-o <dir>] [--parallel <n>] [--backend <name>] [--threads <n>] [--memory-limit <bytes>]
         Parameter scan (grid, random, LHS, Sobol), optimisation or sensitivity study (docs/reference/studies.md).
   ultrafast retrieve <pcgpa|epie|dscan|gerchbergSaxton> <trace.npz|trace.json> [--kind shg-frog|pg-frog|sd-frog|xfrog|dscan] [--fundamental spectrum.csv]
                      [--reference gate.csv] [--material FusedSilica] [--instrument name] [--iterations n] [-o <dir>]
@@ -115,7 +118,7 @@ Docs: docs/index.md   Examples: docs/examples/";
             var r = new System.Collections.Generic.List<string>();
             for (int i = 0; i < a.Length; i++)
             {
-                if (a[i] == "-o" || a[i] == "--out" || a[i] == "--threads" || a[i] == "--backend" || a[i] == "--device" || a[i] == "--fidelity") { i++; continue; }
+                if (a[i] == "-o" || a[i] == "--out" || a[i] == "--threads" || a[i] == "--memory-limit" || a[i] == "--gpu-memory-limit" || a[i] == "--gpu-utilisation" || a[i] == "--backend" || a[i] == "--device" || a[i] == "--fidelity") { i++; continue; }
                 if (a[i].StartsWith("--")) continue;
                 r.Add(a[i]);
             }
@@ -139,6 +142,30 @@ Docs: docs/index.md   Examples: docs/examples/";
             if (b != null) ComputeBackends.OverrideName = b;
             var d = Opt(a, "--device");
             if (d != null) ComputeBackends.OverrideDevice = int.Parse(d);
+            var t = Opt(a, "--threads");
+            if (t != null) ComputeBackends.OverrideThreads = int.Parse(t, CultureInfo.InvariantCulture);
+            var m = Opt(a, "--memory-limit");
+            if (m != null) ComputeBackends.OverrideMemoryLimitBytes = ParseBytes(m, "--memory-limit");
+            var gm = Opt(a, "--gpu-memory-limit");
+            if (gm != null) ComputeBackends.OverrideGpuMemoryLimitBytes = ParseBytes(gm, "--gpu-memory-limit");
+            var gu = Opt(a, "--gpu-utilisation");
+            if (gu != null)
+            {
+                double u = double.Parse(gu, CultureInfo.InvariantCulture);
+                if (!(u > 0 && u <= 1)) throw new ArgumentException("--gpu-utilisation must be above 0 and at most 1 (got " + gu + "); e.g. 0.5 keeps the GPU busy half of the time.");
+                ComputeBackends.OverrideGpuUtilisation = u;
+            }
+        }
+
+        /// <summary>A byte count for --memory-limit / --gpu-memory-limit: a number of bytes with an optional K, M, G or T suffix (powers of 1024; "8G" = 8 GiB).</summary>
+        public static long ParseBytes(string text, string flag)
+        {
+            string s = text.Trim().ToUpperInvariant().TrimEnd('B');
+            long mult = 1;
+            if (s.Length > 0 && "KMGT".IndexOf(s[s.Length - 1]) >= 0) { mult = 1L << (10 * (1 + "KMGT".IndexOf(s[s.Length - 1]))); s = s.Substring(0, s.Length - 1); }
+            if (!double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) || !(v > 0))
+                throw new ArgumentException(flag + " needs a positive number of bytes, optionally with a K, M, G or T suffix (e.g. 8G); got \"" + text + "\".");
+            return (long)(v * mult);
         }
 
         private static int DevicesCommand(string[] a)

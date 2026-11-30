@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
+using UltrafastEngine.Engine;
 using System.Numerics;
 using System.Threading.Tasks;
 using UltrafastEngine.Numerics;
@@ -815,6 +817,83 @@ namespace UltrafastEngine.Tests
                 Assert.Less(Diff(r, cpu), 1e-9, "concurrent run matches the CPU");
             }
             Assert.Equal(0, b.RunningOn(b.Devices.First(d => d.Usable).Index), "all device slots released");
+        }
+
+        [Test(Reference = "pure function: a problem above compute.gpuMemoryLimitBytes is named, one at or below it, or with no limit, is not", Tolerance = "exact")]
+        public void GpuMemoryLimit_OverLimit_IsAPureComparison()
+        {
+            Assert.True(GpuMemory.OverLimit(2L << 30, 1L << 30).Contains("compute.gpuMemoryLimitBytes"), "above the limit");
+            Assert.True(GpuMemory.OverLimit(1L << 30, 1L << 30) == null, "equal is allowed");
+            Assert.True(GpuMemory.OverLimit(5L << 30, 0) == null, "0 = no limit");
+        }
+
+        [Test(Reference = "compute.gpuMemoryLimitBytes under auto: the back-end's WhyNot (which auto asks) names the cap when the element would exceed it, with no cap or a large one it accepts; runs on a fake device, no GPU needed", Tolerance = "exact")]
+        public void GpuMemoryLimit_UnderAuto_WhyNotNamesTheCap_SoTheElementRunsOnTheCpu()
+        {
+            var (sys, _) = GpuSelfTest.Problem("scalar", 4096, 0, null);
+            var only = new FakeFp32Backend(false);
+            string Probe(object cap, bool auto)
+            {
+                var probe = new WhyNotProbe(only, auto);
+                ComputeBackends.Register(probe);
+                var c = O("backend", "g2probe", "gpuMinPoints", 1, "precision", "single");
+                if (cap != null) c.Set("gpuMemoryLimitBytes", (double)(long)cap);
+                var run = O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "energyJ", 2e-6),
+                    "grid", O("auto", false, "n", 4096, "windowS", 2e-12), "compute", c);
+                var r = Simulation.Run(sys, Specs.RunSpec.FromJson(run));
+                return probe.Why;
+            }
+            foreach (bool auto in new[] { false, true })
+            {
+                Assert.Equal("(accepted)", Probe(null, auto), "no cap (auto " + auto + ")");
+                Assert.Equal("(accepted)", Probe(1L << 40, auto), "a large cap changes nothing (auto " + auto + ")");
+                var why = Probe(1000L, auto);
+                Assert.True(why.Contains("compute.gpuMemoryLimitBytes"), "a 1 kB cap is named (auto " + auto + "): " + why);
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "compute.gpuMemoryLimitBytes: an explicit back-end refuses an element above the cap with a clear message; a large cap changes nothing", Tolerance = "exact")]
+        public void GpuMemoryLimit_ExplicitBackendRefuses_AndALargeCapChangesNothing()
+        {
+            var b = Device();
+            var (sys, cpuRun) = GpuSelfTest.Problem("vector", 2048, 0, O("backend", "cpu"));
+            var cpu = Simulation.Run(sys, cpuRun);
+            // a cap far above the need: runs on the device exactly as without a cap
+            var (_, okRun) = GpuSelfTest.Problem("vector", 2048, 0, On(b, O("gpuMemoryLimitBytes", 1e12)));
+            var ok = Simulation.Run(sys, okRun);
+            Assert.True(OnDevice(ok), "large cap: on the device: " + Notes(ok));
+            Assert.Less(Diff(ok, cpu), 1e-9, "same result");
+            // a cap of 1 kB: the explicit back-end refuses, with the option and the fix named
+            var (_, tinyRun) = GpuSelfTest.Problem("vector", 2048, 0, On(b, O("gpuMemoryLimitBytes", 1000)));
+            string msg = null;
+            RunResult tiny = null;
+            try { tiny = Simulation.Run(sys, tinyRun); } catch (UltrafastEngine.Models.ModelException e) { msg = e.Message; }
+            if (msg == null) msg = "(no exception) " + Notes(tiny);
+            Assert.True(msg != null && msg.Contains("compute.gpuMemoryLimitBytes") && msg.Contains("auto"), "explicit back-end refuses with advice: " + msg);
+        }
+
+        [Test(Category = "gpu", Reference = "compute.gpuUtilisation u: after busy time t the device rests t (1/u - 1), so rest / busy = 1/u - 1 and the wall time grows accordingly", Tolerance = "rest/busy within 1e-6 of 1/u - 1; wall time 1.5x to 8x for u = 0.25")]
+        public void GpuUtilisation_StretchesTheWallTime_ByTheStatedFactor()
+        {
+            var b = Device();
+            var (sys, free) = GpuSelfTest.Problem("vector", 8192, 0, On(b));
+            Simulation.Run(sys, free);   // warm-up: kernel compilation is not busy time of the measurement
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var r0 = Simulation.Run(sys, free);
+            double t0 = sw.Elapsed.TotalSeconds;
+            Assert.True(OnDevice(r0), "on the device: " + Notes(r0));
+            double busy0 = b.BusyS, rest0 = b.RestS;
+            var (_, capped) = GpuSelfTest.Problem("vector", 8192, 0, On(b, O("gpuUtilisation", 0.25)));
+            sw.Restart();
+            var r1 = Simulation.Run(sys, capped);
+            double t1 = sw.Elapsed.TotalSeconds;
+            double busy = b.BusyS - busy0, rest = b.RestS - rest0;
+            Assert.True(busy > 0, "busy time recorded");
+            Assert.Close(3.0, rest / busy, 1e-6, 0, "rest / busy = 1/u - 1 = 3");
+            Assert.True(Notes(r1).Contains("compute.gpuUtilisation 0.25"), "the note says the device rested: " + Notes(r1));
+            Assert.True(t1 >= t0 + 0.9 * rest, "the wall time grew by the rest time: " + t0 + " s -> " + t1 + " s, rest " + rest + " s");
+            Assert.True(t1 > 1.5 * t0 && t1 < 8 * t0, "wall time about 1/u = 4 times (generous): " + t1 / t0);
+            Assert.Less(Diff(r1, r0), 1e-12, "the cap does not change the result");
         }
 
         [Test(Reference = "the OpenCL ICD convention: a vendors/*.icd file holds the path of the vendor library", Tolerance = "exact")]

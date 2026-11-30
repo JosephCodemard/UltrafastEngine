@@ -222,6 +222,10 @@ namespace UltrafastEngine.Specs
         public string ComputePrecision { get; set; } = "double";
         /// <summary>compute.memoryLimitBytes: the run is refused before it starts when its estimated memory (Engine/MemoryEstimate.cs) is above this (0: no limit).</summary>
         public long MemoryLimitBytes { get; set; }
+        /// <summary>compute.gpuMemoryLimitBytes: the most device memory the engine may use (0: no limit); see <see cref="Numerics.ComputeSettings.GpuMemoryLimitBytes"/>.</summary>
+        public long GpuMemoryLimitBytes { get; set; }
+        /// <summary>compute.gpuUtilisation: the fraction of wall time a GPU may be busy (0: no cap); see <see cref="Numerics.ComputeSettings.GpuUtilisation"/>.</summary>
+        public double GpuUtilisation { get; set; }
 
         /// <summary>Largest dynamic range (dB) a run may ask of an instrument in mixed or single precision: the single-precision rounding noise fills
         /// the intensity floor below about -85 dB (docs/reference/speed.md, FP32 study), so 70 dB keeps a 15 dB margin.</summary>
@@ -313,6 +317,12 @@ namespace UltrafastEngine.Specs
                 double mlb = co.GetDouble("memoryLimitBytes", 0);
                 if (!(mlb >= 0)) throw new JsonException("compute.memoryLimitBytes must be 0 (no limit) or a positive number of bytes.");
                 r.MemoryLimitBytes = (long)mlb;
+                double gml = co.GetDouble("gpuMemoryLimitBytes", 0);
+                if (!(gml >= 0)) throw new JsonException("compute.gpuMemoryLimitBytes must be 0 (no limit) or a positive number of bytes.");
+                r.GpuMemoryLimitBytes = (long)gml;
+                double gu = co.GetDouble("gpuUtilisation", 0);
+                if (!(gu >= 0 && gu <= 1)) throw new JsonException("compute.gpuUtilisation must be a fraction above 0 and at most 1 (0 or 1: no cap); got " + gu.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
+                r.GpuUtilisation = gu;
                 if (r.ComputePrecision != "double" && r.ComputePrecision != "mixed" && r.ComputePrecision != "single") throw new JsonException("compute.precision must be \"double\", \"mixed\" or \"single\" (got \"" + r.ComputePrecision + "\")");
                 if (r.ComputePrecision != "double")
                 {
@@ -320,6 +330,10 @@ namespace UltrafastEngine.Specs
                     if (why != null) throw new JsonException(why);
                 }
             }
+            if (Numerics.ComputeBackends.OverrideThreads > 0) r.Threads = Numerics.ComputeBackends.OverrideThreads;
+            if (Numerics.ComputeBackends.OverrideMemoryLimitBytes > 0) r.MemoryLimitBytes = Numerics.ComputeBackends.OverrideMemoryLimitBytes;
+            if (Numerics.ComputeBackends.OverrideGpuMemoryLimitBytes > 0) r.GpuMemoryLimitBytes = Numerics.ComputeBackends.OverrideGpuMemoryLimitBytes;
+            if (Numerics.ComputeBackends.OverrideGpuUtilisation > 0) r.GpuUtilisation = Numerics.ComputeBackends.OverrideGpuUtilisation;
             var st = o.GetObject("stepper");
             if (st != null)
             {

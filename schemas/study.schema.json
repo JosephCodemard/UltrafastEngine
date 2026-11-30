@@ -36,7 +36,7 @@
     },
     "parallel": {
       "type": "integer",
-      "description": "Points run at the same time Default: 1."
+      "description": "Points run at the same time; capped at compute.threads when that is above 0, and at the number whose estimated memory fits compute.memoryLimitBytes (a note says so) Default: 1."
     },
     "freezeGrid": {
       "type": "boolean",

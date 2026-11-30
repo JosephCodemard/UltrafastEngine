@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **794 tests** in 86 classes. **527** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **29** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **801 tests** in 86 classes. **534** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **29** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -40,7 +40,7 @@ Every C# test of the engine: **794 tests** in 86 classes. **527** of them check 
 | [Gain media, pumping, thermal lens and position-dependent properties](#gaintests) | `GainTests` | 10 | 6 |
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 27 | 22 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 31 | 26 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
 | [Component sheet: instruments and chi(2) crystals at 515 nm / 1030 nm / 2 um](#instrumentcrystalcomponenttests) | `InstrumentCrystalComponentTests` | 4 | 4 |
@@ -70,9 +70,9 @@ Every C# test of the engine: **794 tests** in 86 classes. **527** of them check 
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
 | [Nonlinear envelope propagation](#propagationtests) | `PropagationTests` | 11 | 7 |
 | [Pulse calculator: time-bandwidth product, transform limit, chirp](#pulsecalculatortests) | `PulseCalculatorTests` | 7 | 6 |
-| [Instrument read-outs on the device (FROG, d-scan, cross-correlator)](#readoutdevicetests) | `ReadoutDeviceTests` | 4 | 4 |
 | [Reference audit fixes (C4)](#referenceaudittests) | `ReferenceAuditTests` | 9 | 9 |
 | [Instrument axes, resolution and measured-data resolution](#resolutiontests) | `ResolutionTests` | 7 | 1 |
+| [Resource limits (threads, memory, GPU caps)](#resourcelimittests) | `ResourceLimitTests` | 7 | 7 |
 | [Pulse retrieval (FROG, d-scan)](#retrievaltests) | `RetrievalTests` | 2 | 2 |
 | [Regressions from the review: M^2, second moments, packets at ports, steady-state loops](#reviewregressiontests) | `ReviewRegressionTests` | 8 | 8 |
 | [Identical elements (sameAs) with transverse models](#sameastests) | `SameAsTests` | 1 | 1 |
@@ -701,6 +701,10 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `Fft_BuiltInAndVendor_MatchTheManagedFft` | cross-check: the managed CPU FFT | -- |
 | `GasRotationalRaman_ScalarAndVector_MatchTheCpu` | cross-check: the CPU solver (RotationalRamanResponse.Convolve, EnvelopeProblem.Nonlinear) | 1e-09 |
 | `GasRotationalRaman_Spatial_RadialAndCartesian_MatchTheCpu` | cross-check: the CPU solver (SpatialEnvelopeProblem.Nonlinear with the orientational response) | 1e-09 |
+| `GpuMemoryLimit_ExplicitBackendRefuses_AndALargeCapChangesNothing` | compute.gpuMemoryLimitBytes: an explicit back-end refuses an element above the cap with a clear message; a large cap changes nothing | exact |
+| `GpuMemoryLimit_OverLimit_IsAPureComparison` | pure function: a problem above compute.gpuMemoryLimitBytes is named, one at or below it, or with no limit, is not | exact |
+| `GpuMemoryLimit_UnderAuto_WhyNotNamesTheCap_SoTheElementRunsOnTheCpu` | compute.gpuMemoryLimitBytes under auto: the back-end's WhyNot (which auto asks) names the cap when the element would exceed it, with no cap or a large one it accepts; runs on a fake device, no GPU needed | exact |
+| `GpuUtilisation_StretchesTheWallTime_ByTheStatedFactor` | compute.gpuUtilisation u: after busy time t the device rests t (1/u - 1), so rest / busy = 1/u - 1 and the wall time grows accordingly | rest/busy within 1e-6 of 1/u - 1; wall time 1.5x to 8x for u = 0.25 |
 | `IcdFiles_NameTheVendorLibraries` | the OpenCL ICD convention: a vendors/*.icd file holds the path of the vendor library | exact |
 | `MacOs_ListsTheAppleGpuAsSinglePrecision_AndPoclAsUsable` | G0: on macOS both Apple's OpenCL.framework and the .icd vendor libraries (Homebrew PoCL) are enumerated | -- |
 | `MixedPrecision_IsRefusedForHighDynamicRangeInstruments_AndIgnoredOnTheCpu` | -- | -- |
@@ -1168,17 +1172,6 @@ Pulse calculator: time-bandwidth product, transform limit, chirp.
 | `Tbp_OfLorentzianAndAsymmetricExponential_MatchesANumericalTransform` | closed forms ln2 sqrt(sqrt2-1)/pi and ln2/(2 pi) against a brute-force Fourier transform of the field | 1e-3 |
 | `Tbp_OfLorentzianAndAsymmetricExponential_MatchesTheTable` | Diels & Rudolph table 2.1: Lorentzian 0.142, one-sided (asymmetric) exponential 0.110 | 1e-3 |
 
-## ReadoutDeviceTests
-
-Instrument read-outs on the device (FROG, d-scan, cross-correlator).
-
-| test | reference | tolerance |
-|---|---|---|
-| `BatchTransforms_RowsMatchSpectralTransform_AndRoundTrip` | G6: the transform of a row of known spectrum; Parseval | 1e-9 |
-| `CpuBackend_RunsReadoutsOnTheCpu` | G6: no device back-end: the read-out runs on the CPU and says why | -- |
-| `Fallback_SmallProblem_RunsOnTheCpu_WithTheSameOutput` | G6: the fall-back to the CPU gives the same output | -- |
-| `Traces_OnTheDevice_EqualTheCpu` | G6: device read-outs equal the CPU read-outs | 1e-9 |
-
 ## ReferenceAuditTests
 
 Reference audit fixes (C4).
@@ -1208,6 +1201,20 @@ Instrument axes, resolution and measured-data resolution.
 | `InputSpectrum_Deconvolution_RemovesTheRecordingResolution` | Gaussian widths add in quadrature (√8 nm recording of 2 nm) | 2 %, 6 % |
 | `InputSpectrum_GaussianTails_ReplaceTheTruncatedWings` | -- | -- |
 | `MeasuredData_ResolutionMismatch_IsReported` | -- | -- |
+
+## ResourceLimitTests
+
+Resource limits (threads, memory, GPU caps).
+
+| test | reference | tolerance |
+|---|---|---|
+| `CliOverrides_ReplaceTheSpecLimits` | the CLI overrides (ComputeBackends.Override*) replace the run spec's compute limits | exact |
+| `GpuLimitOptions_AreValidated_AndDefaultToNoLimit` | option validation: gpuUtilisation in [0, 1], gpuMemoryLimitBytes >= 0; defaults mean no limit | exact |
+| `LimitParallel_MemoryEstimateTimesParallel_IsKeptUnderTheLimit` | definition: parallel x estimated bytes per run <= memoryLimitBytes; a run above the limit alone is the compiler's refusal | exact |
+| `LimitParallel_ThreadsCapParallel_AndNoLimitChangesNothing` | definition: parallel = min(parallel, threads) when threads > 0; no limit leaves it unchanged | exact |
+| `Study_MemoryLimitBelowOneRun_IsRefused` | compute.memoryLimitBytes below one run's estimate refuses the study (the nominal run is refused before it starts) | exact |
+| `Study_MemoryLimit_ReducesParallelInsteadOfFailing` | memoryLimitBytes between one and two runs: study parallel 4 is reduced to 1 with a note, not refused | exact |
+| `Study_ThreadsCapParallel_AndTheOutputsAreUnchanged` | a study with compute.threads 2 and parallel 4 runs 2 points at once, with the same outputs as an unlimited study | exact |
 
 ## RetrievalTests
 

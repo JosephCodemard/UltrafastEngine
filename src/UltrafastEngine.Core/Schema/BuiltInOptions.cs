@@ -78,7 +78,7 @@ namespace UltrafastEngine.Schema
                 .Enum("sampling", new[] { "grid", "random", "lhs", "sobol" }, "Scan sampler", "grid")
                 .Int("samples", "Points for random, lhs, sobol (ignored by grid); sensitivity sobol", "64")
                 .Int("seed", "Seed of the samplers", "1")
-                .Int("parallel", "Points run at the same time", "1")
+                .Int("parallel", "Points run at the same time; capped at compute.threads when that is above 0, and at the number whose estimated memory fits compute.memoryLimitBytes (a note says so)", "1")
                 .Bool("freezeGrid", "Use one grid for every point (comparable results)", "true")
                 .Bool("prefixCache", "Restart each point from the cached unchanged part of the system", "true")
                 .P("ensemble", ParamType.Any, "", "Device ensembles (docs/reference/studies.md#speed): true / false, or the largest number of points per launch", "up to 64 with a GPU back-end")
@@ -188,11 +188,13 @@ namespace UltrafastEngine.Schema
                 .Str("element", "Element whose transverse.initialProfile the modes replace", "the first with a transverse object"));
             add(new ComponentSpec("compute", "", "Compute back-end (docs/reference/speed.md).")
                 .Str("backend", "Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl)", "cpu")
-                .Int("threads", "Worker threads (0 = all cores)", "0")
+                .Int("threads", "Worker threads (0 = all cores); also the most points a study runs at once", "0")
                 .Enum("fft", new[] { "auto", "managed", "fftw", "accelerate" }, "CPU FFT provider (process-wide): auto = Accelerate on macOS, FFTW when installed, else managed", "ULTRAFAST_FFT or auto")
                 .Int("device", "GPU device index (ultrafast devices lists them)", "-1 (first suitable)")
                 .Int("gpuMinPoints", "backend auto: smallest problem (complex samples) sent to a GPU; smaller ones stay on the CPU", "8192 (1-D), 32768 (spatial); 0 for an explicit GPU back-end")
                 .Num("memoryLimitBytes", "B", "The run is refused before it starts when its estimated memory (shown in validate and in the run notes) is above this; 0 = no limit. A warning is given above 80 % of the free physical memory whatever this is (docs/reference/memory.md)", "0")
+.Num("gpuMemoryLimitBytes", "B", "GPU back-ends: the most device memory the engine may use. An element that would need more runs on the CPU with backend auto, and is refused with an explicit GPU back-end; 0 = no limit (docs/reference/memory.md)", "0")
+                .Num("gpuUtilisation", "", "GPU back-ends: the fraction of wall time the device may be busy, above 0 and at most 1. After each element propagation of busy time t the engine sleeps t (1/u - 1); 0 or 1 = no cap (docs/reference/speed.md)", "0")
                 .Int("deviceSlots", "GPU back-ends: element propagations running on one device at the same time (parallel studies, fits); when all are busy, auto runs the element on the CPU and an explicit back-end waits", "4")
                 .Enum("precision", new[] { "double", "mixed", "single" }, "double: everything in double precision. mixed (GPU back-ends, 1-D envelope and chi(2) elements): the nonlinear operator and its FFTs in single precision, the state and the linear step in double. single (GPU back-ends, 1-D envelope and chi(2) elements): the state, the linear step and the nonlinear operator in single precision, so FP32-only devices (Apple GPUs) can run them; other elements run in double, or on the CPU when the device has no double precision. Both warn with the expected difference from double (energy and spectrum to about 1e-6); the intensity floor below about -85 dB is rounding noise, so a run whose instruments ask for more than 70 dB of dynamic range is refused", "double"));
             add(new ComponentSpec("pedestalComponent", "", "A pedestal / contrast component of the input pulse (docs/reference/run-spec.md#pedestal).").Open()

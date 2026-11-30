@@ -4,6 +4,9 @@
 
 **Instrument read-outs on the device (2026-11-30, WP G6)**
 - The FROG (all types, XFROG), d-scan and cross-correlator read-outs run their transforms as batched row transforms on the compute device (`BatchTransforms`, `GpuBackend.TryRowFft`) and fall back to the CPU when there is no device, the problem is small, all device slots are busy, the free memory is short or the length is not supported. Traces equal the CPU to 1e-9 (PoCL; typically 1e-15) and the output carries no device note ([GPU plugin](docs/plugins/gpu.md#instrument-read-outs)). Tests: `ReadoutDeviceTests`.
+**Resource limits (2026-11-30, WP R1)**
+- New optional `compute` keys, all off by default: `gpuMemoryLimitBytes` (the most device memory the engine may use: `auto` runs a larger element on the CPU, an explicit `cuda` / `opencl` refuses it with the fix) and `gpuUtilisation` (0 < u <= 1: after an element propagation of busy time t the device rests t (1/u - 1)). A study's `parallel` is now capped by `compute.threads` and reduced, with a note, so that its estimated memory times `parallel` fits `compute.memoryLimitBytes`. CLI: `--memory-limit`, `--gpu-memory-limit` (bytes, or `8G`), `--gpu-utilisation`, and `--threads` now also applies to studies; Python `uf.compute(memory_limit_bytes=, gpu_memory_limit_bytes=, gpu_utilisation=)`. Recipe: [Limiting resources](docs/reference/speed.md#limiting-resources).
+
 **Landing pages (2026-11-30, WP D6)**
 - `docs/examples/README.md` lists each of the 65 example folders exactly once (the four `Computing` examples were missing from the tables); `docs/index.md` and `docs/concepts.md` link the examples, AO and Computing; the fitting, GPU, twin and Zemax plugin pages got a "What is checked" section; `PROJECT_STATUS.md` has one C# test row (786 pass at `0a61141`) and 65 example folders.
 

@@ -8,6 +8,8 @@ how to set a limit, and what to change when a run, a scan or a fit is too large 
 
 * `compute.memoryLimitBytes` (B; default 0 = no limit): a run whose estimate is above it fails at compile time, before
   the first element, with the figures and what to change. `ultrafast validate` reports it as an error.
+* `compute.gpuMemoryLimitBytes` (B; default 0 = no limit): the most device memory the GPU back-ends may use; `auto` runs a
+  larger element on the CPU, an explicit `cuda` or `opencl` refuses it ([GPU](#gpu)).
 * `outputs.keepProfiles`: `"all"` (default) keeps the profile after every spatial element; `"used"` drops a profile as
   soon as no instrument, later element or the output needs it ([Transverse](transverse.md#large-grids-streaming-and-memory)).
 * `transverse.frequencyBlock` (default 0 = all at once): linear spatial elements propagate the stored frequencies in
@@ -72,6 +74,11 @@ does not include the .NET runtime, the instruments' two-dimensional outputs, or 
   run with `"used"` unless the run spec sets `outputs.keepProfiles`; set it to `"all"` if the result of the fit must carry
   every profile.
 
+A study holds `parallel` whole runs at once. With `compute.memoryLimitBytes` set, the study reduces `parallel` to the
+largest number whose estimated memory (one run's estimate times the number) fits under the limit, and says so in its notes
+(it does not fail); `compute.threads` caps `parallel` the same way. A run that is above the limit alone is refused.
+Recipe: [Limiting resources](speed.md#limiting-resources).
+
 ### What to change when a run is too large
 
 1. `outputs.keepProfiles: "used"` (spatial runs; the largest single saving).
@@ -86,7 +93,10 @@ does not include the .NET runtime, the instruments' two-dimensional outputs, or 
 The GPU back-ends accept an element when its stepper needs at most 80 % of the device's **free** memory (CUDA:
 `cuMemGetInfo`, which also counts other processes; OpenCL: the total minus the buffers this process holds); otherwise it
 runs on the CPU, with both figures in its notes. `compute.deviceSlots` is lowered to floor(0.8 × total / needed), at
-least 1, when that many propagations of this size would not fit together. Details: [GPU](../plugins/gpu.md#memory).
+least 1, when that many propagations of this size would not fit together. `compute.gpuMemoryLimitBytes` sets a smaller ceiling
+than the device has: an element whose stepper needs more than the cap runs on the CPU with `auto` (the note says
+"above compute.gpuMemoryLimitBytes") and fails with an explicit back-end, and the slots are lowered so that concurrent
+propagations fit under the cap. Details: [GPU](../plugins/gpu.md#memory).
 
 ## Validation
 
