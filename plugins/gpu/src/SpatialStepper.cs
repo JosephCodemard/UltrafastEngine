@@ -14,7 +14,7 @@ namespace UltrafastEngine.Plugins.Gpu
     /// <summary>
     /// The transverse transforms of a spatial state on a device, for <c>comp</c> components of M points x n samples each (component c,
     /// point m, sample i at c M n + m n + i): radial -- the orthogonal Hankel matrix as a real matrix product over all frequencies at once
-    /// (cuBLAS DGEMM when available in double; the built-in kernel, with Kahan sums in single), then the point scale; cartesian -- the
+    /// (cuBLAS DGEMM when available in double), then the point scale; cartesian -- the
     /// 2-D FFT over the transverse axes for every sample. Mirrors <see cref="ITransverseBasis.ToSpace"/> / <see cref="ITransverseBasis.ToK"/>.
     /// With <c>single</c> the buffers hold float pairs and the kernels of the single-precision program run.
     /// </summary>

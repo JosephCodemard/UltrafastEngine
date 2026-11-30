@@ -553,19 +553,14 @@ KERNEL void UF(uf_rowscale)(G cplx* a, G const real* scale, int n, int M, int le
     for (int i = GID; i < len; i += GSZ) { real s = scale[(i / n) % M]; a[i] = csc(a[i], inv ? RL(1.0) / s : s); }
 }
 
-/* real row-major product C = A B, A: rows x K, B: K x ncols (reals), offsets in reals; the single program sums with Kahan compensation */
+/* real row-major product C = A B, A: rows x K, B: K x ncols (reals), offsets in reals */
 KERNEL void UF(uf_matmul)(G const real* A, G const real* B, G real* C, int rows, int K, int ncols, int bOff, int cOff)
 {
     int total = rows * ncols;
     for (int g = GID; g < total; g += GSZ) {
         int a = g / ncols, j = g - a * ncols;
         real acc = RL(0.0);
-#ifdef UF_SINGLE
-        real cacc = 0.0f;
-        for (int b = 0; b < K; b++) KAHAN(acc, cacc, A[a * K + b] * B[bOff + b * ncols + j]);
-#else
         for (int b = 0; b < K; b++) acc += A[a * K + b] * B[bOff + b * ncols + j];
-#endif
         C[cOff + g] = acc;
     }
 }
