@@ -1161,12 +1161,16 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
 * Decision (owner away): a gas `material` now carries its gas physics into the fibre with or without a capillary (n2 of the gas, raman
   "none", rotational response, gas ionisation). This changes results of old gas-filled fibres; no test or example used one. Recorded in the
   CHANGELOG as a behaviour change.
-* Tests `HollowCapillaryTests` (6, one slow): MS loss / beta to 1e-9 and beta2 to 1e-6; an end-to-end linear run (transmission 1e-9, phase
+* Tests `HollowCapillaryTests` (first 6, one slow): MS loss / beta to 1e-9 and beta2 to 1e-6; an end-to-end linear run (transmission 1e-9, phase
   1e-6); A_eff against scipy quadrature; gas fill; the Nisoli et al. 1996 krypton compressor; input errors.
 * Published case: Nisoli, De Silvestri and Svelto, APL 68, 2793 (1996). The abstract gives 140 fs, 660 uJ in and 10 fs, 240 uJ out. The
   geometry (70 cm, 140 um bore, Kr at 2 atm) is from Laser Focus World's CLEO '96 report. The JSTQE 1998 PDF on attoworld is a scan with no
   text layer. The carrier (800 nm) is assumed. Throughput agrees: 0.569 Marcatili-Schmeltzer, 0.40 with ionisation, against 0.36 overall
   published. Bandwidth does not: the transform limit is 1.4 fs (Kerr only) or 2.5 fs (with ionisation) against 10 fs measured. The input is
   2.4 P_cr and the coupled energy is unknown; at about 100 uJ the model's transform limit is 10 fs. Recorded in `fibers.md`; not tuned.
+* Physics review (Opus): fixed `"raman": false` on a molecular gas fill keeping the rotational response (test); added the SPM test of gamma
+  (gas n2, 1.497 a^2, L_eff with the mode loss); the Nisoli test is called a consistency check (one-sided bounds); 0.61598 dB/m (computed);
+  beam tracking restarts at 0.6435 a for EH11 (Abrams 1972). Recorded as limits: ionisation from the mode-averaged intensity (on-axis 1.77x),
+  gain-goal scaling ignores the capillary loss. Tests `HollowCapillaryTests`: 8 (one slow).
 * Open: a published case with the coupled energy and output spectrum stated (Nisoli 1997 OL 22, 522 and Vozzi 2005 paywalled);
   a `docs/papers/` replication; TE0m / TM0m modes and mode coupling; bend loss; W2 (tapers, pressure gradients).

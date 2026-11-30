@@ -49,7 +49,7 @@ namespace UltrafastEngine.Tests
         /// <summary>The compiled mode index and power loss of a vacuum-filled capillary equal the 1964 closed forms (beta = Re gamma,
         /// power loss = 2 Im gamma) to 1e-12 / 1e-9, and beta2 of the mode equals d^2 Re(gamma)/d omega^2 = -u^2 c / (a^2 omega^3) to 1e-6
         /// (Richardson-extrapolated second difference of the 1964 formula). Known number: EH11 at 800 nm, a = 125 um, fused silica
-        /// (nu = 1.45) loses 0.6163 dB/m.</summary>
+        /// (nu = 1.45) loses 0.61598 dB/m (computed here, not a published number).</summary>
         [Test(Reference = "Marcatili & Schmeltzer, Bell Syst. Tech. J. 43, 1783 (1964): gamma_nm of the EH modes of a hollow dielectric guide", Tolerance = "1e-6")]
         public void Eh11_LossAndBeta2_MatchMarcatiliSchmeltzer()
         {
@@ -72,7 +72,7 @@ namespace UltrafastEngine.Tests
             }
             // the textbook number: 125 um bore, 800 nm, nu = 1.45
             double dbPerM = 2 * MsGamma(800e-9, 125e-6, 1.45, U11).Imaginary * 10 / Math.Log(10);
-            Assert.True(Math.Abs(dbPerM - 0.6163) < 5e-4, "EH11 loss " + dbPerM + " dB/m");
+            Assert.True(Math.Abs(dbPerM - 0.61598) < 2e-5, "EH11 loss " + dbPerM + " dB/m");
         }
 
         /// <summary>End to end: a linear run through 0.5 m of a vacuum-filled 50 um capillary. Per frequency, the power transmission is
@@ -167,6 +167,39 @@ namespace UltrafastEngine.Tests
             double T = sOut.EnergyJ / E0;
             Assert.True(T > 240.0 / 660 && T < Tk, $"throughput with ionisation {T} (Kerr only {Tk}, published overall 0.36)");
             Assert.True(sOut.TransformLimitFwhmS <= 10e-15, "transform limit " + sOut.TransformLimitFwhmS * 1e15 + " fs");
+        }
+
+        /// <summary>The nonlinear coefficient of the gas-filled mode: a long, weak pulse through an argon capillary with loss gets the peak
+        /// SPM phase gamma P0 L_eff, gamma = n2_gas omega0 / (c 1.497 a^2), L_eff = (1 - exp(-2 alpha L)) / (2 alpha) with the
+        /// Marcatili-Schmeltzer power loss 2 alpha. Read from the output's temporal phase at the peak (dispersion negligible: L_D / L ~ 1e5).</summary>
+        [Test(Reference = "SPM phase gamma P0 L_eff with gamma from the gas n2 and A_eff = 1.497 a^2 (EH11)", Tolerance = "0.5 %")]
+        public void GasFill_SpmPhase_IsGammaP0Leff()
+        {
+            double a = 50e-6, L = 0.5, P0 = 2e8;
+            var el = Fiber(L, a, "Ar", "selfSteepening", false);
+            var pulse = O("shape", "gaussian", "centerWavelengthM", Lam, "durationFwhmS", 2e-12, "peakPowerW", P0);
+            var r = Go(Cap(el), Spec(pulse, O("grid", O("auto", false, "n", 4096, "windowS", 40e-12), "stepper", O("tolerance", 1e-9))));
+            var gas = r.Compiled.Materials["Ar"]; var m = r.Compiled.Materials["fiber:f"];
+            double w0 = r.Compiled.Grid.OmegaCenter;
+            var al = new double[1]; m.Attenuation.Evaluate(new[] { w0 }, al);
+            double gamma = gas.N2 * w0 / (Cl * HollowCapillaryMode.AreaFactor(U11) * a * a), Leff = (1 - Math.Exp(-al[0] * L)) / al[0];
+            var tin = r.Input.TemporalAx(); var tout = r.Output.TemporalAx();
+            int k = 0; for (int i = 0; i < tout.Length; i++) if (tout[i].Magnitude > tout[k].Magnitude) k = i;
+            int far = k + 400;    // 3.9 ps from the peak: |A|^2 = 2.5e-5 of P0, its SPM phase is negligible
+            double dphi = (tout[k] / tin[k]).Phase - (tout[far] / tin[far]).Phase;
+            dphi = Math.Atan2(Math.Sin(dphi), Math.Cos(dphi));
+            double expect = gamma * P0 * Leff;
+            Assert.True(expect > 0.3 && expect < 3, "test needs a resolvable phase: " + expect);
+            Assert.True(Math.Abs(dphi - expect) < 5e-3 * expect, $"SPM phase {dphi} rad vs gamma P0 Leff {expect} rad");
+        }
+
+        /// <summary>"raman": false on a molecular gas fill switches off its rotational response too.</summary>
+        [Test(Reference = "identity: raman false = no delayed response")]
+        public void GasFill_RamanFalse_DropsRotational()
+        {
+            var r = Go(Cap(Fiber(0.1, 125e-6, "N2", "raman", false, "nonlinear", false)), Spec(Gauss(Lam, 30e-15, 1e-6)));
+            Assert.True(r.Compiled.Materials["N2"].Rotational != null, "N2 has a rotational response");
+            Assert.True(r.Compiled.Materials["fiber:f"].Rotational == null, "raman false keeps the rotational response");
         }
 
         /// <summary>Wrong inputs say what to fix: no gas, Taylor betas with a capillary, no radius, an unsupported mode, cladding below the gas.</summary>

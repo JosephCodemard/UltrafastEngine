@@ -133,7 +133,7 @@ n_gas = 1 this is the 1964 result exactly. Per frequency:
 
 * mode index n_eff = n_gas − u² c² / (2 n_gas ω² a²), so β2 = β2,gas − u² c / (n_gas ω³ a²) (the waveguide term is anomalous
   and grows as 1/a²);
-* power loss 2α = 2 u² ν_n / (k₁² a³), which grows as λ² / a³ (EH11 at 800 nm, a = 125 µm, fused silica: 0.616 dB/m);
+* power loss 2α = 2 u² ν_n / (k₁² a³), which grows as λ² / a³ (EH11 at 800 nm, a = 125 µm, fused silica: 0.616 dB/m, computed);
 * effective area A_eff = 2π [∫ J0² r dr]² / ∫ J0⁴ r dr over the bore: 1.497 a² for EH11, 1.146 a² for EH12. `gamma`, or an area
   key, replaces it.
 
@@ -332,23 +332,29 @@ during the work package (see the limits).
 
 * The compiled mode's propagation constant and power loss equal Re γ and 2 Im γ of Marcatili and Schmeltzer (1964), written in the
   paper's own variables, to 1e-9 for three bores, wavelengths and wall indices; β2 of the waveguide term equals the second
-  derivative of their Re γ to 1e-6 (the acceptance); EH11 at 800 nm, 125 µm, ν = 1.45 loses 0.6163 dB/m.
+  derivative of their Re γ to 1e-6 (the acceptance); EH11 at 800 nm, 125 µm, ν = 1.45 loses 0.61598 dB/m (computed, not a published value).
 * End to end: a linear run through 0.5 m of a 50 µm capillary transmits exp(−2 Im γ L) at every frequency (1e-9), and its spectral phase
   is Re γ(ω) L after the frame's group delay (1e-6 of a 2-rad dispersive phase).
 * A_eff of the J0 mode: 1.49717 a² (EH11) and 1.14553 a² (EH12) against an independent quadrature (1e-5).
+* The nonlinear coefficient: a 2 ps pulse through 0.5 m of an argon-filled 50 µm capillary gets the peak SPM phase γ P0 L_eff, with
+  γ = n2,gas ω0 / (c · 1.497 a²) and L_eff from the mode loss (0.5 %).
+* `"raman": false` on an N2 fill also switches off the rotational response.
 * A gas fill (N2, 2 bar) keeps the gas's n2, its rotational response and the gas ionisation branch, and has no silica Raman; β2 = β2,gas + the
   waveguide term (2e-3).
 * The published hollow-fibre compressor of Nisoli, De Silvestri and Svelto (Appl. Phys. Lett. 68, 2793 (1996); slow test): 140 fs,
-  660 µJ through 70 cm of a 140 µm bore with krypton at 2 atm, compressed to 10 fs with 240 µJ. The energies and durations are from
+  660 µJ through 70 cm of a capillary of 140 µm inner diameter (a = 70 µm) with krypton at 2 atm, compressed to 10 fs with 240 µJ. The energies and durations are from
   the abstract. The bore, length and gas come from the report of the CLEO '96 talk in Laser Focus World (1 July 1996) and were not
   checked against the paper. The 800 nm carrier is assumed. The Kerr-only throughput equals the
   Marcatili-Schmeltzer transmission at the carrier, 0.569 (3 %); with PPT ionisation it is 0.40, above the published overall 0.36
-  (coupling and prisms included); the spectrum supports the 10 fs.
+  (coupling and prisms included); the spectrum supports the 10 fs. These are consistency checks, not a replication: the bounds are
+  one-sided, and a model that broadens too much still passes (see the next paragraph).
 
 **Known disagreement with Nisoli 1996.** The model broadens much more than the experiment: the transform limit is 1.4 fs (Kerr only)
 or 2.5 fs (with ionisation), while 10 fs was measured. The transform limit reaches 10 fs at about 100 µJ coupled. Two causes are likely.
 The pulse is 2.4 times the critical power of 2 atm krypton, which the 1-D mode model does not follow. The energy coupled into EH11 and the
-compressor's acceptance are not published. The engine's krypton n2 is a catalogue value good to about 20 %. The comparison will be
+compressor's acceptance are not published. The engine's krypton n2 is a catalogue value good to about 20 %. Ionisation is driven by the mode-averaged intensity P / A_eff, while
+the peak intensity of the J0 mode on the axis is P / (0.847 a²), 1.77 times higher: for krypton, a multiphoton order of about 8,
+the on-axis rate is about 100 times the one used. The comparison will be
 redone when a source states the coupled energy and the output spectrum.
 
 ## Limits
@@ -361,6 +367,11 @@ redone when a source states the coupled energy and the output spectrum.
 * `gainDbPerM` and `gain` are unsaturated and have no pump dynamics.
 * `capillary`: one EH₁ₘ mode, no coupling between modes (bends, imperfect launch), first order in λ / a (Marcatili-Schmeltzer); the core
   radius and pressure are constant along the fibre; no `transverse` model with it.
+* `capillary` with `ionization`: the rate uses the mode-averaged intensity P / A_eff, not the on-axis peak (1.77 x higher for EH11), so
+  ionisation is underestimated near threshold.
+* A `gain` spectrum scaled to an output goal does not count the capillary loss in its linear estimate.
+* After the element, beam tracking restarts at the best-coupled Gaussian of EH11, w = 0.6435 a (Abrams, IEEE J. Quantum Electron. 8,
+  838 (1972)).
 * `rateEquations`: the steady state of the average powers (no inversion ripple between pulses, no saturation within one pulse: both
   are warned about); a two-level medium with overlap factors (no transverse inversion profile, no excited-state absorption, quenching
   or photodarkening); no Rayleigh back-scatter or end-face reflections; the inversion is set by the linear signal, so a spectrum that

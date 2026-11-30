@@ -151,7 +151,9 @@ namespace UltrafastEngine.Engine
             {
                 // a gas fill keeps what makes it a gas: the orientational (rotational Raman) response, and the species and state the
                 // ionisation model reads; the electronic Kerr response of a gas has no vibrational Raman part (raman "none" by default)
-                mat.IsGas = true; mat.Rotational = fill.Rotational; mat.GasSpecies = fill.GasSpecies; mat.GasPressureBar = fill.GasPressureBar; mat.GasTemperatureK = fill.GasTemperatureK;
+                // "raman": false switches off every delayed response, the rotational one included (as on any other element)
+                bool ramanOff = e.Json.TryGet("raman", out var rOff) && rOff.Kind == JsonKind.Bool && !rOff.AsBool();
+                mat.IsGas = true; mat.Rotational = ramanOff ? null : fill.Rotational; mat.GasSpecies = fill.GasSpecies; mat.GasPressureBar = fill.GasPressureBar; mat.GasTemperatureK = fill.GasTemperatureK;
                 foreach (var kv in fill.Used) mat.Used[kv.Key] = kv.Value;
                 if (!e.Json.Has("gamma") && !e.Json.Has("n2") && fill.Provenance.TryGetValue("n2", out var pn2)) mat.Provenance["n2"] = pn2;
             }
@@ -209,7 +211,8 @@ namespace UltrafastEngine.Engine
             // the beam leaves the fibre as its mode: restart beam tracking at a waist of the mode radius at the end face
             if (saved != null)
             {
-                double wMode = Math.Sqrt(aeff / Math.PI), lam = 2 * Math.PI * Cl / w0;
+                // a capillary's EH11 mode couples best to a Gaussian of waist 0.6435 a (Abrams, IEEE JQE 8, 838 (1972)); other modes: sqrt(A_eff / pi)
+                double wMode = cap != null && cap.Mode == "EH11" ? 0.6435 * cap.A : Math.Sqrt(aeff / Math.PI), lam = 2 * Math.PI * Cl / w0;
                 var q = new Complex(0, Math.PI * wMode * wMode / lam);
                 c.Track = new Optics.BeamState(q, q, lam);
                 ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "beam tracking restarts at the fibre end: mode radius {0:G3} um", wMode * 1e6));
