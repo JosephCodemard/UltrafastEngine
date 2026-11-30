@@ -68,6 +68,22 @@ namespace UltrafastEngine.Tests
             };
         }
 
+        /// <summary>Spatial crystal runs with a plasma (radial and cartesian; few transverse points, a device cross-check rather than a converged
+        /// model) for GpuTests.Chi2Plasma_SpatialCrystals_*: name, system, run spec for a given compute block.</summary>
+        internal static (string Name, SystemDescription System, Func<JsonObject, RunSpec> Spec)[] SpatialCases()
+        {
+            double lam = 1030e-9, fwhm = 100e-15, w = 100e-6;
+            double sDensity = SigmaForFraction(1e-7, PeakIntensity(1e-6, fwhm, w), fwhm);
+            double sShg = 0.02 / (Math.Pow(PeakIntensity(5e-6, 200e-15, w), 4) * 200e-15 * 0.5);
+            JsonObject Sp(JsonObject el, JsonObject tv) { el.Remove("overlap"); el.Set("beam", O("kind", "gaussian", "w0M", w)); el.Set("transverse", tv); return el; }
+            return new (string, SystemDescription, Func<JsonObject, RunSpec>)[]
+            {
+                ("radial, MPI density", Sys(Sp(Element(0.2e-3, Mpi(sDensity, 0, 1e-9)), O("model", "radial", "points", 24, "radiusM", 4 * w))), c => NoSteep(Gauss(lam, fwhm, 1e-6), c)),
+                ("radial, Keldysh with avalanche", Sys(Sp(Element(0.2e-3, KeldyshIon()), O("model", "radial", "points", 24, "radiusM", 4 * w))), c => NoSteep(Gauss(lam, fwhm, 10e-6), c)),
+                ("cartesian, SHG with an MPI plasma", Sys(Sp(Ideal(3e-3, w, Mpi(sShg, 0, 1e-9)), O("model", "cartesian", "nx", 16, "ny", 16, "halfWidthM", 3 * w))), c => NoSteep(Gauss(lam, 200e-15, 5e-6), c)),
+            };
+        }
+
         private static JsonObject Mpi(double sigmaK, double rho0, double tauC) => O("model", "mpi", "photons", 4, "sigmaK", sigmaK, "bandGapEv", 6.5, "effectiveMass", 0.5,
             "neutralDensityM3", 2e28, "electronDensityM3", rho0, "collisionTimeS", tauC, "recombinationTimeS", 1e30, "avalanche", false);
 

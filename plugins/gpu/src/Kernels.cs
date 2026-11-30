@@ -543,6 +543,146 @@ KERNEL void UF(uf_scale_real_mod)(G cplx* a, G const real* f, int flen, int len)
     for (int i = GID; i < len; i += GSZ) a[i] = csc(a[i], f[i % flen]);
 }
 
+/* ---------------------------------------------------------------- spatial (SpatialEnvelopeProblem; Crystals.Chi2Problem on a transverse basis) */
+/* layout: component c, transverse point m, sample i at c * block + m * n + i (block = M n). In both programs since WP G7 (spatial
+   mixed / single precision); the double program computes exactly what it did before. */
+
+/* a[idx] *= scale[row mod M] (or / scale when inv), row = idx / n */
+KERNEL void UF(uf_rowscale)(G cplx* a, G const real* scale, int n, int M, int len, int inv)
+{
+    for (int i = GID; i < len; i += GSZ) { real s = scale[(i / n) % M]; a[i] = csc(a[i], inv ? RL(1.0) / s : s); }
+}
+
+/* real row-major product C = A B, A: rows x K, B: K x ncols (reals), offsets in reals; the single program sums with Kahan compensation */
+KERNEL void UF(uf_matmul)(G const real* A, G const real* B, G real* C, int rows, int K, int ncols, int bOff, int cOff)
+{
+    int total = rows * ncols;
+    for (int g = GID; g < total; g += GSZ) {
+        int a = g / ncols, j = g - a * ncols;
+        real acc = RL(0.0);
+#ifdef UF_SINGLE
+        real cacc = 0.0f;
+        for (int b = 0; b < K; b++) KAHAN(acc, cacc, A[a * K + b] * B[bOff + b * ncols + j]);
+#else
+        for (int b = 0; b < K; b++) acc += A[a * K + b] * B[bOff + b * ncols + j];
+#endif
+        C[cOff + g] = acc;
+    }
+}
+
+
+KERNEL void UF(uf_sp_raman_in)(G const cplx* T, int block, int vector, int nsig, G cplx* C)
+{
+    for (int i = GID; i < block; i += GSZ) {
+        cplx ax = T[i];
+        cplx ay = vector ? T[block + i] : C2(RL(0.0), RL(0.0));
+        real ix = cabs2(ax), iy = cabs2(ay);
+        C[i] = C2(ix + iy, RL(0.0));
+        if (nsig > 1) {
+            C[block + i] = C2(ix + iy, RL(0.0));
+            C[2 * block + i] = C2(ix, RL(0.0));
+            C[3 * block + i] = C2(iy, RL(0.0));
+            C[4 * block + i] = C2(ax.x * ay.x + ax.y * ay.y, RL(0.0));
+        }
+    }
+}
+
+KERNEL void UF(uf_sp_raman_mul)(G cplx* C, G const cplx* K, G const cplx* Kb, int n, int block, int nsig)
+{
+    int total = block * nsig;
+    for (int g = GID; g < total; g += GSZ) { int s = g / block, i = g % n; C[g] = cmul(C[g], s == 0 ? K[i] : Kb[i]); }
+}
+
+/* Kerr + Raman rate per (point, time) as SpatialEnvelopeProblem.Nonlinear (no position-dependent properties):
+   R = N(E); P = |Ex|^2 + |Ey|^2, D = |Im(Ex* Nx + Ey* Ny)| / (k0 P).
+   rot: 0 none, 1 scalar, 2 vector orientational index changes from Q (uf_rot_in layout, already convolved; rows of n). */
+KERNEL void UF(uf_sp_kerr)(G const cplx* T, G const cplx* C, int block, int vector, int raman, real k0, real n2, real fR, real dt,
+                       real cc, G cplx* R, G real* P, G real* D, G const cplx* Q, int rot, int m, int n, int M,
+                       G const cplx* U, int user, real sg, real kc, G const real* cu)
+{
+    int h = n >> 1;
+    real el = (RL(1.0) - fR) * (RL(1.0) - sg);   /* isotropic share of the electronic Kerr response (WP X3: sg = cubic anisotropy sigma) */
+    for (int i = GID; i < block; i += GSZ) {
+        cplx ax = T[i];
+        cplx ay = vector ? T[block + i] : C2(RL(0.0), RL(0.0));
+        real ix = cabs2(ax), iy = cabs2(ay);
+        real rx = RL(0.0), ry = RL(0.0), rxy = RL(0.0);
+        if (raman == 1) { rx = fR * C[i].x * dt; ry = rx; }
+        else if (raman == 2) {
+            real iso = (C[i].x - C[block + i].x) * dt;
+            rx = fR * (iso + C[2 * block + i].x * dt);
+            ry = fR * (iso + C[3 * block + i].x * dt);
+            rxy = C[4 * block + i].x * dt;
+        }
+        real dnx = n2 * (el * (ix + (vector ? RL(2.0) / RL(3.0) * iy : RL(0.0))) + rx);
+        real dny = vector ? n2 * (el * (iy + RL(2.0) / RL(3.0) * ix) + ry) : RL(0.0);
+        real qxy = RL(0.0);
+        if (rot != 0) {
+            int r = i / n, t = i - r * n, c = t + h; if (c >= n) c -= n;
+            int q = r * m + c, total = M * m;
+            dnx += Q[q].x;
+            if (rot == 2) { dny += Q[total + q].x; qxy = Q[2 * total + q].x; }
+        }
+        real ui = RL(0.0);
+        if (user) { cplx u = U[i]; dnx += u.x; dny += u.x; ui = u.y; }
+        cplx nx = user ? cmul(C2(-k0 * ui, k0 * dnx), ax) : cimul(ax, k0 * dnx);
+        cplx ny = C2(RL(0.0), RL(0.0));
+        if (vector) {
+            ny = user ? cmul(C2(-k0 * ui, k0 * dny), ay) : cimul(ay, k0 * dny);
+            if (cc != RL(0.0)) {
+                nx = cadd(nx, cimul(cmul(cmul(ay, ay), cconj(ax)), k0 * cc));
+                ny = cadd(ny, cimul(cmul(cmul(ax, ax), cconj(ay)), k0 * cc));
+            }
+            if (rot == 2) {
+                nx = cadd(nx, cimul(ay, k0 * qxy));
+                ny = cadd(ny, cimul(ax, k0 * qxy));
+            }
+            if (raman == 2) {
+                real d = n2 * fR * rxy;
+                nx = cadd(nx, cimul(ay, k0 * d));
+                ny = cadd(ny, cimul(ax, k0 * d));
+            }
+            if (kc != RL(0.0)) {   /* cubic (m3m) anisotropy: the delta_ijkl term of EnvelopeProblem.AddCubicTerm, kc = k0 n2 s (1 - fR) sigma */
+                for (int a = 0; a < 3; a++) {
+                    real ux = cu[2 * a], uy = cu[2 * a + 1];
+                    cplx ca = C2(ux * ax.x + uy * ay.x, ux * ax.y + uy * ay.y);
+                    cplx t = cimul(ca, kc * cabs2(ca));
+                    nx = cadd(nx, C2(ux * t.x, ux * t.y));
+                    ny = cadd(ny, C2(uy * t.x, uy * t.y));
+                }
+            }
+            R[block + i] = ny;
+        }
+        R[i] = nx;
+        real p = ix + iy;
+        cplx sx = cmul(cconj(ax), nx);
+        if (vector) sx = cadd(sx, cmul(cconj(ay), ny));
+        P[i] = p;
+        D[i] = p > RL(0.0) ? fabs(sx.y / (k0 * p)) : RL(0.0);
+    }
+}
+
+/* per transverse point m: max of D over samples with P >= 1e-6 x (max P of that point) -> out[m] */
+KERNEL void UF(uf_rowpeak)(G const real* P, G const real* D, int n, int M, G real* out)
+{
+    LOC real sm[256];
+    for (int m = GRP; m < M; m += NGRP) {
+        real pm = RL(0.0);
+        for (int i = LID; i < n; i += LSZ) pm = fmax(pm, P[m * n + i]);
+        sm[LID] = pm;
+        SYNC();
+        for (int s = LSZ / 2; s > 0; s >>= 1) { if (LID < s) sm[LID] = fmax(sm[LID], sm[LID + s]); SYNC(); }
+        real pmax = sm[0];
+        SYNC();
+        real best = RL(0.0), thr = RL(1e-6) * pmax;
+        if (pmax > RL(0.0)) for (int i = LID; i < n; i += LSZ) if (P[m * n + i] >= thr) best = fmax(best, D[m * n + i]);
+        sm[LID] = best;
+        SYNC();
+        for (int s = LSZ / 2; s > 0; s >>= 1) { if (LID < s) sm[LID] = fmax(sm[LID], sm[LID + s]); SYNC(); }
+        if (LID == 0) out[m] = sm[0];
+        SYNC();
+    }
+}
 #ifndef UF_SINGLE
 /* ---------------------------------------------------------------- double precision only (not in the single-precision program) */
 
@@ -781,33 +921,37 @@ KERNEL void uf_chi2_plasma_rate(G const cplx* T, int n, int K, G const double* p
     }
 }
 
-/* uf_chi2_plasma_scan: one work-item; per field the density history of PlasmaResponse.History (one channel: depletion, avalanche with
-   the field's own intensity and density, recombination) in time order (centred c = natural d - n/2). rho[d], loss[d]: the sums over the
-   fields of the density made before sample d and of the ionisation power density there. peak[0]: running maximum of rho. */
-KERNEL void uf_chi2_plasma_scan(G const double* I, G const double* W, int n, int K, G const double* prm, double dt, G double* rho, G double* loss, G double* peak)
+/* uf_chi2_plasma_scan: one work-item per row (M rows: the transverse points of a spatial crystal, 1 in the 1-D model; field j of row m
+   at j M n + m n); per field the density history of PlasmaResponse.History (one channel: depletion, avalanche with the field's own
+   intensity and density, recombination) in time order (centred c = natural d - n/2). rho[m n + d], loss[m n + d]: the sums over the
+   fields of the density made before sample d and of the ionisation power density there. peak[m]: running maximum of rho in row m. */
+KERNEL void uf_chi2_plasma_scan(G const double* I, G const double* W, int n, int M, int K, G const double* prm, double dt, G double* rho, G double* loss, G double* peak)
 {
-    if (GID != 0) return;
     int h = n >> 1;
-    for (int j = 0; j < K; j++) {
-        G const double* q = prm + 24 * j;
-        double dens = q[9], uj = q[10], sigma = q[11], umean = q[12], r = q[13], tr = q[18], beta = q[19], ion = 0.0;
-        int aval = q[17] != 0.0, rec = tr < 1.0e308;   /* tau_rec infinite: no recombination (PlasmaResponse.History) */
-        for (int c = 0; c < n; c++) {
-            int d = c + h; if (d >= n) d -= n;
-            double it = I[j * n + d];
-            double avail = fmax(0.0, dens - ion);
-            double g = W[j * n + d] * avail;
-            ion = fmin(dens, ion + g * dt);
-            double av = aval ? sigma * it / umean * r : 0.0;
-            if (j == 0) { rho[d] = 0.0 + r; loss[d] = 0.0 + g * uj; }
-            else { rho[d] += r; loss[d] += g * uj; }
-            double drho = g + av - (rec ? r / tr : 0.0) - beta * r * r;
-            r = fmax(0.0, r + drho * dt);
+    long fs = (long)M * n;
+    for (int m = GID; m < M; m += GSZ) {
+        long o = (long)m * n;
+        for (int j = 0; j < K; j++) {
+            G const double* q = prm + 24 * j;
+            double dens = q[9], uj = q[10], sigma = q[11], umean = q[12], r = q[13], tr = q[18], beta = q[19], ion = 0.0;
+            int aval = q[17] != 0.0, rec = tr < 1.0e308;   /* tau_rec infinite: no recombination (PlasmaResponse.History) */
+            for (int c = 0; c < n; c++) {
+                int d = c + h; if (d >= n) d -= n;
+                double it = I[j * fs + o + d];
+                double avail = fmax(0.0, dens - ion);
+                double g = W[j * fs + o + d] * avail;
+                ion = fmin(dens, ion + g * dt);
+                double av = aval ? sigma * it / umean * r : 0.0;
+                if (j == 0) { rho[o + d] = 0.0 + r; loss[o + d] = 0.0 + g * uj; }
+                else { rho[o + d] += r; loss[o + d] += g * uj; }
+                double drho = g + av - (rec ? r / tr : 0.0) - beta * r * r;
+                r = fmax(0.0, r + drho * dt);
+            }
         }
+        double pk = 0.0;
+        for (int d = 0; d < n; d++) pk = fmax(pk, rho[o + d]);
+        peak[m] = fmax(peak[m], pk);
     }
-    double pk = 0.0;
-    for (int d = 0; d < n; d++) pk = fmax(pk, rho[d]);
-    peak[0] = fmax(peak[0], pk);
 }
 
 /* uf_chi2_plasma_add: the Drude index and the loss on every field at its own carrier (Chi2Problem.Nonlinear, PlasmaResponse.Drude):
@@ -991,140 +1135,6 @@ KERNEL void uf_f2d(G const cplxf* a, G cplx* b, int len)
     for (int i = GID; i < len; i += GSZ) b[i] = C2((double)a[i].x, (double)a[i].y);
 }
 
-/* ---------------------------------------------------------------- spatial (SpatialEnvelopeProblem) */
-/* layout: component c, transverse point m, sample i at c * block + m * n + i (block = M n) */
-
-/* a[idx] *= scale[row mod M] (or / scale when inv), row = idx / n */
-KERNEL void uf_rowscale(G cplx* a, G const double* scale, int n, int M, int len, int inv)
-{
-    for (int i = GID; i < len; i += GSZ) { double s = scale[(i / n) % M]; a[i] = csc(a[i], inv ? 1.0 / s : s); }
-}
-
-/* real row-major product C = A B, A: rows x K, B: K x ncols (doubles), offsets in doubles */
-KERNEL void uf_matmul(G const double* A, G const double* B, G double* C, int rows, int K, int ncols, int bOff, int cOff)
-{
-    int total = rows * ncols;
-    for (int g = GID; g < total; g += GSZ) {
-        int a = g / ncols, j = g - a * ncols;
-        double acc = 0.0;
-        for (int b = 0; b < K; b++) acc += A[a * K + b] * B[bOff + b * ncols + j];
-        C[cOff + g] = acc;
-    }
-}
-
-
-KERNEL void uf_sp_raman_in(G const cplx* T, int block, int vector, int nsig, G cplx* C)
-{
-    for (int i = GID; i < block; i += GSZ) {
-        cplx ax = T[i];
-        cplx ay = vector ? T[block + i] : C2(0.0, 0.0);
-        double ix = cabs2(ax), iy = cabs2(ay);
-        C[i] = C2(ix + iy, 0.0);
-        if (nsig > 1) {
-            C[block + i] = C2(ix + iy, 0.0);
-            C[2 * block + i] = C2(ix, 0.0);
-            C[3 * block + i] = C2(iy, 0.0);
-            C[4 * block + i] = C2(ax.x * ay.x + ax.y * ay.y, 0.0);
-        }
-    }
-}
-
-KERNEL void uf_sp_raman_mul(G cplx* C, G const cplx* K, G const cplx* Kb, int n, int block, int nsig)
-{
-    int total = block * nsig;
-    for (int g = GID; g < total; g += GSZ) { int s = g / block, i = g % n; C[g] = cmul(C[g], s == 0 ? K[i] : Kb[i]); }
-}
-
-/* Kerr + Raman rate per (point, time) as SpatialEnvelopeProblem.Nonlinear (no position-dependent properties):
-   R = N(E); P = |Ex|^2 + |Ey|^2, D = |Im(Ex* Nx + Ey* Ny)| / (k0 P).
-   rot: 0 none, 1 scalar, 2 vector orientational index changes from Q (uf_rot_in layout, already convolved; rows of n). */
-KERNEL void uf_sp_kerr(G const cplx* T, G const cplx* C, int block, int vector, int raman, double k0, double n2, double fR, double dt,
-                       double cc, G cplx* R, G double* P, G double* D, G const cplx* Q, int rot, int m, int n, int M,
-                       G const cplx* U, int user, double sg, double kc, G const double* cu)
-{
-    int h = n >> 1;
-    double el = (1.0 - fR) * (1.0 - sg);   /* isotropic share of the electronic Kerr response (WP X3: sg = cubic anisotropy sigma) */
-    for (int i = GID; i < block; i += GSZ) {
-        cplx ax = T[i];
-        cplx ay = vector ? T[block + i] : C2(0.0, 0.0);
-        double ix = cabs2(ax), iy = cabs2(ay);
-        double rx = 0.0, ry = 0.0, rxy = 0.0;
-        if (raman == 1) { rx = fR * C[i].x * dt; ry = rx; }
-        else if (raman == 2) {
-            double iso = (C[i].x - C[block + i].x) * dt;
-            rx = fR * (iso + C[2 * block + i].x * dt);
-            ry = fR * (iso + C[3 * block + i].x * dt);
-            rxy = C[4 * block + i].x * dt;
-        }
-        double dnx = n2 * (el * (ix + (vector ? 2.0 / 3.0 * iy : 0.0)) + rx);
-        double dny = vector ? n2 * (el * (iy + 2.0 / 3.0 * ix) + ry) : 0.0;
-        double qxy = 0.0;
-        if (rot != 0) {
-            int r = i / n, t = i - r * n, c = t + h; if (c >= n) c -= n;
-            int q = r * m + c, total = M * m;
-            dnx += Q[q].x;
-            if (rot == 2) { dny += Q[total + q].x; qxy = Q[2 * total + q].x; }
-        }
-        double ui = 0.0;
-        if (user) { cplx u = U[i]; dnx += u.x; dny += u.x; ui = u.y; }
-        cplx nx = user ? cmul(C2(-k0 * ui, k0 * dnx), ax) : cimul(ax, k0 * dnx);
-        cplx ny = C2(0.0, 0.0);
-        if (vector) {
-            ny = user ? cmul(C2(-k0 * ui, k0 * dny), ay) : cimul(ay, k0 * dny);
-            if (cc != 0.0) {
-                nx = cadd(nx, cimul(cmul(cmul(ay, ay), cconj(ax)), k0 * cc));
-                ny = cadd(ny, cimul(cmul(cmul(ax, ax), cconj(ay)), k0 * cc));
-            }
-            if (rot == 2) {
-                nx = cadd(nx, cimul(ay, k0 * qxy));
-                ny = cadd(ny, cimul(ax, k0 * qxy));
-            }
-            if (raman == 2) {
-                double d = n2 * fR * rxy;
-                nx = cadd(nx, cimul(ay, k0 * d));
-                ny = cadd(ny, cimul(ax, k0 * d));
-            }
-            if (kc != 0.0) {   /* cubic (m3m) anisotropy: the delta_ijkl term of EnvelopeProblem.AddCubicTerm, kc = k0 n2 s (1 - fR) sigma */
-                for (int a = 0; a < 3; a++) {
-                    double ux = cu[2 * a], uy = cu[2 * a + 1];
-                    cplx ca = C2(ux * ax.x + uy * ay.x, ux * ax.y + uy * ay.y);
-                    cplx t = cimul(ca, kc * cabs2(ca));
-                    nx = cadd(nx, C2(ux * t.x, ux * t.y));
-                    ny = cadd(ny, C2(uy * t.x, uy * t.y));
-                }
-            }
-            R[block + i] = ny;
-        }
-        R[i] = nx;
-        double p = ix + iy;
-        cplx sx = cmul(cconj(ax), nx);
-        if (vector) sx = cadd(sx, cmul(cconj(ay), ny));
-        P[i] = p;
-        D[i] = p > 0.0 ? fabs(sx.y / (k0 * p)) : 0.0;
-    }
-}
-
-/* per transverse point m: max of D over samples with P >= 1e-6 x (max P of that point) -> out[m] */
-KERNEL void uf_rowpeak(G const double* P, G const double* D, int n, int M, G double* out)
-{
-    LOC double sm[256];
-    for (int m = GRP; m < M; m += NGRP) {
-        double pm = 0.0;
-        for (int i = LID; i < n; i += LSZ) pm = fmax(pm, P[m * n + i]);
-        sm[LID] = pm;
-        SYNC();
-        for (int s = LSZ / 2; s > 0; s >>= 1) { if (LID < s) sm[LID] = fmax(sm[LID], sm[LID + s]); SYNC(); }
-        double pmax = sm[0];
-        SYNC();
-        double best = 0.0, thr = 1e-6 * pmax;
-        if (pmax > 0.0) for (int i = LID; i < n; i += LSZ) if (P[m * n + i] >= thr) best = fmax(best, D[m * n + i]);
-        sm[LID] = best;
-        SYNC();
-        for (int s = LSZ / 2; s > 0; s >>= 1) { if (LID < s) sm[LID] = fmax(sm[LID], sm[LID + s]); SYNC(); }
-        if (LID == 0) out[m] = sm[0];
-        SYNC();
-    }
-}
 #endif
 ";
     }
