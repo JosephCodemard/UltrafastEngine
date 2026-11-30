@@ -199,6 +199,10 @@ namespace UltrafastEngine.Plugins.Gpu
         /// <summary>PoCL (the CPU OpenCL runtime) is not thread safe in its program / kernel handle cache: every call on such a device is serialised, and each enqueue finishes inside the lock (ULTRAFAST_OPENCL_SERIAL=1 forces it on any device).</summary>
         internal bool Serial => _serial ??= Environment.GetEnvironmentVariable("ULTRAFAST_OPENCL_SERIAL") == "1" || Info.Name.StartsWith("cpu", StringComparison.OrdinalIgnoreCase) || Info.Name.IndexOf("pocl", StringComparison.OrdinalIgnoreCase) >= 0 || Info.Name.StartsWith("pthread", StringComparison.OrdinalIgnoreCase);
         private bool? _serial;
+        private readonly Dictionary<string, IntPtr> _sharedKernels = new Dictionary<string, IntPtr>();
+        /// <summary>Serial (PoCL) devices: one kernel object per name for every stream, released with the context. Several live kernels of one program abort PoCL's dlhandle cache; sharing is safe because launches are serialised.</summary>
+        internal bool TryShared(string name, out IntPtr k) { lock (_sharedKernels) return _sharedKernels.TryGetValue(name, out k); }
+        internal void AddShared(string name, IntPtr k) { lock (_sharedKernels) _sharedKernels[name] = k; }
         private IntPtr _singleProgram;
 
         public OpenClContext(OpenClApi api, OpenClDeviceRef dev)
@@ -281,6 +285,7 @@ namespace UltrafastEngine.Plugins.Gpu
         public override void Dispose()
         {
             if (System.Threading.Interlocked.Exchange(ref _disposed, 1) != 0) return;   // a second release of the same program / context aborts PoCL
+            lock (_sharedKernels) { foreach (var k in _sharedKernels.Values) Api.ReleaseKernelLocked(k); _sharedKernels.Clear(); }
             lock (_extra) { foreach (var p in _extra.Values) Api.ReleaseProgramLocked(p); _extra.Clear(); }
             if (Program != IntPtr.Zero) Api.ReleaseProgramLocked(Program);
             if (_singleProgram != IntPtr.Zero) Api.ReleaseProgramLocked(_singleProgram);
@@ -318,8 +323,13 @@ namespace UltrafastEngine.Plugins.Gpu
                 if (_kernels.TryGetValue(name, out var k)) return k;
                 var b = Encoding.ASCII.GetBytes(name + "\0");
                 int err;
-                fixed (byte* p = b) lock (OpenClApi.Gate) k = _c.Api.CreateKernel(_c.ProgramOf(name), p, &err);
-                OpenClApi.Check(err, "clCreateKernel " + name);
+                lock (OpenClApi.Gate)
+                {
+                    if (_c.Serial && _c.TryShared(name, out k)) { _kernels[name] = k; return k; }
+                    fixed (byte* p = b) k = _c.Api.CreateKernel(_c.ProgramOf(name), p, &err);
+                    OpenClApi.Check(err, "clCreateKernel " + name);
+                    if (_c.Serial) _c.AddShared(name, k);
+                }
                 _kernels[name] = k;
                 return k;
             }
@@ -376,7 +386,7 @@ namespace UltrafastEngine.Plugins.Gpu
 
             public override void Dispose()
             {
-                foreach (var k in _kernels.Values) _c.Api.ReleaseKernelLocked(k);
+                if (!_c.Serial) foreach (var k in _kernels.Values) _c.Api.ReleaseKernelLocked(k);
                 _kernels.Clear();
                 if (_q != IntPtr.Zero) _c.Api.ReleaseCommandQueueLocked(_q);
             }
