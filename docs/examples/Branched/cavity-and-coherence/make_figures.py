@@ -1,8 +1,8 @@
 """Run this example and write its hero figure (python make_figures.py): the Fox-Li mode against the ABCD eigenmode, the Gaussian-Schell beam against w(z).
 
-Runs the README's commands (as ``build/example_check.py`` does), then draws three panels with the shared look of ``ultrafast.plotting`` styles:
+Runs the README's commands (as ``build/example_check.py`` does), then draws four panels with the shared look of ``ultrafast.plotting`` styles:
 the mode radius of the resonator by three routes, the fluence profile on the screen after one Rayleigh range for M^2 = 2.5 (engine and
-analytic, with the coherent beam for comparison), and w(z) of both beams with the engine's two readings.
+analytic, with the coherent beam for comparison), w(z) of both beams with the engine's two readings, and the Fox-Li radius and loss after each round trip.
 """
 import json
 import math
@@ -29,8 +29,8 @@ x, flu = z["screen_x_m"], z["screen_fluence_x_j_m2"]
 flu = flu / flu.max()
 
 th = V.series()
-f = V.fig(11.5, 3.6)
-a0, a1, a2 = f.subplots(1, 3)
+f = V.fig(14.5, 3.6)
+a0, a1, a2, a3 = f.subplots(1, 4)
 
 names = ["analytic\nABCD", "tracker\n(ABCD)", "Fox-Li\n(wave)"]
 vals = [w_abcd, cav["modeRadiusXM"], cav["foxLiRadiusXM"]]
@@ -62,5 +62,19 @@ a2.set_xlabel("z (mm)")
 a2.set_ylabel("beam radius w (mm)")
 a2.set_title("w(z) = w₀ √(1 + (M² z / z_R)²)")
 a2.legend(fontsize=7.5, loc="upper left")
+zc = np.load(here / "results-cavity" / "result.npz")
+rt, rr, rl = zc["el_cavity_foxLiRoundTrip"], zc["el_cavity_foxLiRadiusXPerRoundTripM"], zc["el_cavity_foxLiLossPerRoundTrip"]
+a3.plot(rt, rr * 1e3, "o-", color=th[1], ms=3.5, lw=1.2, label="Fox-Li radius")
+a3.axhline(w_abcd * 1e3, color=th[2], ls="--", lw=1.4, label="ABCD eigenmode")
+a3.set_ylim(0.380, 0.392)
+a3.set_xlabel("round trip")
+a3.set_ylabel("mode radius (mm)")
+a3.set_title("Fox-Li iteration")
+b3 = a3.twinx()
+b3.plot(rt, rl * 1e5, color=th[0], lw=1.2, label="loss per round trip")
+b3.set_ylim(0, 4)
+b3.set_ylabel("loss per round trip (10⁻⁵)")
+h = a3.get_legend_handles_labels()[0] + b3.get_legend_handles_labels()[0]
+a3.legend(h, ["Fox-Li radius", "ABCD eigenmode", "loss per round trip"], fontsize=7.5, loc="center right")
 f.suptitle("Fox-Li and ABCD agree to 3·10⁻⁴; the Gaussian-Schell beam is 1.9 times larger after one Rayleigh range", x=0.01, ha="left", fontsize=10.5, fontweight="bold")
 V.save_hero(f, __file__)

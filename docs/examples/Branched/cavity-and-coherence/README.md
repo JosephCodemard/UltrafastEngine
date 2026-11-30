@@ -61,7 +61,7 @@ A Fox-Li iteration finds the ABCD eigenmode of an apertured lens guide (radius 0
     at z_R (mm)      1.3456   analytic 1.3463
     ```
 
-The figure comes from `python make_figures.py`.
+The figure comes from `python make_figures.py`. Its fourth panel draws the engine's per-round-trip arrays `el_cavity_foxLiRadiusXPerRoundTripM` and `el_cavity_foxLiLossPerRoundTrip` from `result.npz`; the last value of the radius is `foxLiRadiusXM`. The start is a Gaussian of the ABCD radius, so the radius stays within 0.1 % of it from the first round trip and the loss settles in a few round trips.
 
 **What it shows.** The Fox-Li mode has the radius of the ABCD eigenmode, and the aperture, 2.8 mode radii, costs 0.003 % per round trip. The Gaussian-Schell beam has the same waist as a coherent one but
 is 1.9 times larger after a Rayleigh range (1.346 mm against 0.707 mm), as w(z) = w₀ √(1 + (M² z / z_R)²) says.
