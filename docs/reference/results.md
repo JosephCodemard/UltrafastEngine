@@ -117,9 +117,11 @@ energy leaving as by-products, so for every element: energy in − energy out = 
 
 ## Arrays
 
-`input_*` / `output_*`: `time_s`, `power_w`, `power_x_w`, `power_y_w`, `omega_rad_s`, `wavelength_m`, `spectrum`
-(per unit omega), `phase_x_rad`, and (only with `outputs.maxPoints` = 0) the complex spectral envelopes `ax_re`, `ax_im`,
-`ay_re`, `ay_im` in grid order (the time-domain envelope, convention e^{-iωt}, is `numpy.fft.fftshift(numpy.fft.fft(numpy.fft.ifftshift(a)))`). `elements`: the per-element table as a matrix (the columns are listed in the array's description in the manifest).
+`input_*` / `output_*`: `time_s`, `power_w`, `power_x_w`, `power_y_w`, `omega_rad_s`, `wavelength_m`, `spectrum`,
+`phase_x_rad`, and (only with `outputs.maxPoints` = 0) the complex spectral envelopes `ax_re`, `ax_im`,
+`ay_re`, `ay_im` in grid order. `spectrum` and the envelopes are in **grid units**: the unnormalised DFT of the √W time envelope (a sum over
+time samples), so `spectrum` is |Ax|² + |Ay|² per bin, not per unit ω and not √W. With `dtS` and `N` of the grid in `summary.json`, the energy is
+`sum(spectrum) * dtS / N`, the amplitude in √W·s is `ax * dtS`, and the energy per unit angular frequency is `spectrum * dtS² / (2π)`. The time-domain envelope, convention e^{-iωt}, is `numpy.fft.fftshift(numpy.fft.fft(numpy.fft.ifftshift(a)))`. `elements`: the per-element table as a matrix (the columns are listed in the array's description in the manifest).
 `probe_<id>_*`: compact snapshots at probes (cropped to the support, <= 2048 points); by-products of active
 elements are always snapshotted as `probe_<id>_<field>_*`. When a probe in a Branched system is passed by more than one
 packet, each packet gets its own set, in the order the packets arrived: `probe_<id>_packet1_*`, `probe_<id>_packet2_*`, ...
@@ -141,7 +143,7 @@ Arrays in `result.npz`, per element `<id>`, all sampled on the run's grid:
 |---|---|---|
 | `el_<id>_zsnap_z_m` | N | positions (m from the element entry) |
 | `el_<id>_zsnap_time_s`, `..._omega_radPerS` | grid N | time axis; absolute angular frequency axis |
-| `el_<id>_zsnap_ax_re`, `..._ax_im` | N x grid N | spectral envelope Ax (sqrt(W), grid order); `ay_re`, `ay_im` too when the element carries a y component |
+| `el_<id>_zsnap_ax_re`, `..._ax_im` | N x grid N | spectral envelope Ax (grid units, as `output_ax_re`; grid order); `ay_re`, `ay_im` too when the element carries a y component |
 | `el_<id>_zsnap_power_w` | N x grid N | temporal power |
 
 The stepper ends a step exactly on each position (the adaptive steppers shorten or stretch a step by up to 10 %; the fixed `rk4ip` rounds its

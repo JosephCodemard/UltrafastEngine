@@ -109,7 +109,7 @@ namespace UltrafastEngine.Engine
             }
             // a different carrier: both go on the grid that spans more (a fundamental and its harmonic in an f-2f interferometer)
             var target = a.Pulse.Grid.N * a.Pulse.Grid.DOmega >= b.Pulse.Grid.N * b.Pulse.Grid.DOmega ? a.Pulse.Grid : b.Pulse.Grid;
-            target = Spanning(target, a.Pulse.Grid, b.Pulse.Grid);
+            target = Spanning(target, a.Pulse, b.Pulse);
             double tauRef = 0.5 * (a.Path.FrameDelayS + b.Path.FrameDelayS), phiRef = a.Path.PhaseRad;
             var pa = Rebased(a, target, tauRef, phiRef, target.OmegaCenter, ctx);
             var pb = Rebased(b, target, tauRef, phiRef, target.OmegaCenter, ctx);
@@ -137,16 +137,45 @@ namespace UltrafastEngine.Engine
             return new BeamPacket { Pulse = a.Pulse.Grid == target ? a.Pulse.WithSpectrum(ax, ay) : new PulseField(target, ax, ay, a.Pulse.RepRateHz), Path = path };
         }
 
-        /// <summary><paramref name="target"/> if its band holds both grids' bands; else a grid with the same window, the time step
-        /// halved until the band spans both, centred between them (exactly related to both when they share the window, as the
-        /// grids of one run do). Two beams of distant carriers (a 515 nm beam fed beside a 1030 nm one) otherwise lost the one
-        /// outside the other's band.</summary>
-        internal static FrequencyGrid Spanning(FrequencyGrid target, FrequencyGrid g, FrequencyGrid h)
+        /// <summary>Energy fraction of <paramref name="p"/> at frequencies outside the band of <paramref name="g"/> (0 on its own grid).</summary>
+        internal static double OutsideBand(PulseField p, FrequencyGrid g)
         {
+            if (ReferenceEquals(p.Grid, g)) return 0;
+            double lo = g.OmegaCenter - 0.5 * g.N * g.DOmega - 0.5 * g.DOmega, hi = g.OmegaCenter + 0.5 * g.N * g.DOmega - 0.5 * g.DOmega, tot = 0, outside = 0;
+            for (int i = 0; i < p.Grid.N; i++)
+            {
+                double e = p.Ax[i].Magnitude * p.Ax[i].Magnitude + p.Ay[i].Magnitude * p.Ay[i].Magnitude, w = p.Grid.OmegaAbsolute[i];
+                tot += e;
+                if (w < lo || w >= hi) outside += e;
+            }
+            return tot > 0 ? outside / tot : 0;
+        }
+
+        /// <summary>Energy fraction (of one beam) outside <paramref name="target"/>'s band that still counts as inside it: below any
+        /// precision the engine reports (the energy ledger closes to 1e-12).</summary>
+        internal const double SpanningLightTolerance = 1e-12;
+
+        /// <summary><paramref name="target"/> if its band holds the light of both beams (their grids' bands may be wider or shifted: a
+        /// 5 nm detuning shifts the band by a few bins and used to double N for everything after the merge); else a grid with the
+        /// same window, the time step halved until the band spans both grids' bands, centred between them (exactly related to both
+        /// when they share the window, as the grids of one run do). Two beams of distant carriers (a 515 nm beam fed beside a 1030 nm
+        /// one) otherwise lost the one outside the other's band.</summary>
+        internal static FrequencyGrid Spanning(FrequencyGrid target, PulseField a, PulseField b)
+        {
+            FrequencyGrid g = a.Grid, h = b.Grid;
             double Lo(FrequencyGrid x) => x.OmegaCenter - 0.5 * x.N * x.DOmega;
             double Hi(FrequencyGrid x) => x.OmegaCenter + 0.5 * x.N * x.DOmega;
             double lo = Math.Min(Lo(g), Lo(h)), hi = Math.Max(Hi(g), Hi(h));
             if (Lo(target) <= lo + 0.5 * target.DOmega && Hi(target) >= hi - 0.5 * target.DOmega) return target;
+            // the light-aware keep is exact only when the grids share window and time step and their carriers sit on the same bin lattice
+            // (as the grids of one run do); otherwise the resampler interpolates or shifts in time and the 1e-12 bound does not hold
+            bool lattice = true;
+            foreach (var x in new[] { g, h })
+            {
+                double m = (x.OmegaCenter - target.OmegaCenter) / target.DOmega;
+                lattice &= Math.Abs(x.N * x.DTime - target.N * target.DTime) < 1e-9 * target.N * target.DTime && Math.Abs(x.DTime - target.DTime) < 1e-9 * target.DTime && Math.Abs(m - Math.Round(m)) < 1e-6;
+            }
+            if (lattice && OutsideBand(a, target) <= SpanningLightTolerance && OutsideBand(b, target) <= SpanningLightTolerance) return target;
             int k = 0;
             while (target.N * Math.Pow(2, k) * target.DOmega < hi - lo && k < 8) k++;
             return GridResampler.Derive(target, 0, -k, 0.5 * (lo + hi));

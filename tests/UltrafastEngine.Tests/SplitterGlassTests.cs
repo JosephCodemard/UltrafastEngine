@@ -153,6 +153,28 @@ namespace UltrafastEngine.Tests
                 }
         }
 
+        [Test(Reference = "a merge keeps the grid when the light of both beams is inside its band (a 5 nm detuning shifts the band by bins, it does not need twice the points); a 515 nm beam beside a 1030 nm one still needs the wider grid", Tolerance = "exact (N, energy outside)")]
+        public void Spanning_KeepsTheGrid_WhenTheLightFits_AndWidensWhenItDoesNot()
+        {
+            double W(double lam) => 2 * Math.PI * C / lam;
+            // a narrow band (dt = 8 fs: 0.78e15 rad/s, 1 um is 1.9e15 rad/s) so that the detuning matters; the same window, as in one run
+            var gBase = FrequencyGrid.Create(1 << 12, 8e-15, W(1030e-9));
+            FrequencyGrid Near(double lam) => FrequencyGrid.Create(gBase.N, gBase.DTime, Math.Round(W(lam) / gBase.DOmega) * gBase.DOmega);
+            var g0 = Near(1030e-9);   // carriers on the bin lattice, as in one run
+            PulseField Light(FrequencyGrid g, double lam) => Spec(Gauss(lam, 60e-15, 1e-9)).Pulse.Build(g, new System.Collections.Generic.List<string>());
+            var gb = Near(1035e-9);
+            Assert.True(gb.OmegaCenter != g0.OmegaCenter, "the grids are on different bins");
+            var a = Light(g0, 1030e-9); var b = Light(gb, 1035e-9);
+            var kept = UltrafastEngine.Engine.Packets.Spanning(g0, a, b);
+            Assert.True(ReferenceEquals(kept, g0), "5 nm apart: the run's grid is kept (N = " + kept.N + ")");
+            Assert.Less(UltrafastEngine.Engine.Packets.OutsideBand(b, g0), 1e-12, "and the second beam's energy outside the band is below 1e-12");
+            // 515 nm beside 1030 nm: the light is outside the band, so the grid is widened (the time step halved, the window kept)
+            var far = Near(515e-9);
+            var wide = UltrafastEngine.Engine.Packets.Spanning(g0, a, Light(far, 515e-9));
+            Assert.Greater(wide.N, g0.N, "515 nm beside 1030 nm: the merge grid is wider");
+            Assert.Close(g0.DOmega, wide.DOmega, 1e-12, 0, "with the same frequency step");
+        }
+
         [Test(Reference = "group delay of fused silica, Malitson, JOSA 55, 1205 (1965): n_g L / c through the transmitted glass", Tolerance = "2e-5")]
         public void TransmittedGlass_DelaysThePulse_ByTheGroupIndex()
         {

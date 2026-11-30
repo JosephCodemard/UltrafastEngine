@@ -1319,3 +1319,30 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
   on the device (walls are covered by the 1-D tests); the spatial envelope cartesian check of power-of-two sizes is skipped with a vendor FFT
   although the cartesian FFT is always the built-in one (a non-power-of-two Nx then fails on the device and falls back with a note).
 
+
+## Stage XX -- WP fix-8b: physics-review leftovers, second half  (2026-11-30, `dev/wp-fix-8b`, macOS arm64)
+
+* (2) `Packets.Spanning` compared whole bands, not where the light is: two beams 5 nm apart on same-size grids sit a few bins apart, so
+  the band of neither held the other's and N doubled for everything after the merge. It now keeps the larger grid when each beam has at
+  most 1e-12 of its energy outside that band (`OutsideBand`, `SpanningLightTolerance`) and widens as before otherwise. Test
+  `SplitterGlassTests.Spanning_KeepsTheGrid_WhenTheLightFits_AndWidensWhenItDoesNot` (5 nm kept, 515 / 1030 nm widened, same frequency
+  step). The earlier "left as is" decision of fix-1 is superseded; the Sequential and Branched fed-beam tests still agree to 1e-12.
+* (1) `leakMirror` GDD: left as the pinned design (about each packet grid's carrier, test `LeakMirror_GddIsAboutTheFedBeamsOwnCarrier`);
+  a fixed reference at the main carrier was built and measured (1.1 ps of group delay for that test's 1000 nm beam) and reverted. The
+  merge-grid dependence of the main beam is removed for near carriers by (2). Recorded in `limitations.md`.
+* (3) `output_ax_*` / `output_spectrum` / `probe_*_spectrum` units and descriptions now say "grid units"; test
+  `OpenBugRegressionTests.SpectrumArrays_AreInGridUnits_AndTheLabelsSayHowToConvert` checks Parseval three ways (1e-9). Values unchanged.
+* (4) `FixedRk4Ip`: `perSnap * nSnap` rounded the automatic step count above `maxSteps`; it is now rounded down to the cap, and with more
+  snapshots than `maxSteps` one step per interval is used with a note. A user `fixedSteps` is not capped. Test
+  `ZSnapshotTests.FixedStepper_WithSnapshots_DoesNotExceedMaxSteps`.
+* (5) QPM-wall snapshots: crystals take no z snapshots in a run (only nonlinear segments do), so the stepper is driven directly with a
+  sign-alternating rate and domain-wall breakpoints; snapshots on and between walls equal the exact triangle-wave phase to 1e-6 and no step
+  crosses a wall (`AdaptiveStepper_SnapshotsAcrossQpmWalls_FollowTheTriangleWavePhase`). Crystal snapshots stay unsupported.
+* (6) `transforms` centre wavelength: the recordings in `data/` were older than the engine (output energy 2.64718e-4 against 2.64526e-4 J
+  now). A fit to noise-free recordings made now returns 1031.5000; to the regenerated noisy ones 1031.51 +- 0.0075 (1.3 sigma); only
+  the stale data gave 1031.53. `data/` regenerated, README numbers re-quoted (TOD -16 500, FOD 6000, chi² 4158). Lesson: regenerate
+  synthetic recordings with `make_data.py` after engine changes.
+* (7) The 0.56 fs shock time is in Dudley, Genty and Coen, Rev. Mod. Phys. 78, 1135 (2006), section on the numerical set-up: "tau_shock =
+  0.56 fs, which was calculated including the frequency dependence of the guided mode in the fiber using Eq. (3)", with T0 = 28.4 fs <!-- style: ignore -->
+  (50 fs FWHM), P0 = 10 kW, 835 nm (read in a publicly hosted copy of the paper; no copy kept). The example's note stands, now primary.
+* Not done by design: the quantitative comparison with the published spectrum (open since P10).

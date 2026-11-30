@@ -82,7 +82,7 @@ namespace UltrafastEngine.Engine
         {
             var d = new double[_n * gn];
             for (int k = 0; k < _n; k++) { var a = src[k]; if (a == null) continue; for (int i = 0; i < gn; i++) d[k * gn + i] = f(a[i]); }
-            rec.AddArray(name, d, "sqrt(W)", desc, _n, gn);
+            rec.AddArray(name, d, "sqrt(W) per bin", desc + " (grid units, as output_ax_re)", _n, gn);
         }
     }
 }

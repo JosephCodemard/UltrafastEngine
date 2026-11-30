@@ -1185,7 +1185,13 @@ namespace UltrafastEngine.Physics
             if (nSnap > 0)
             {
                 // equally spaced snapshots: a whole number of steps between them, so every snapshot lies on a step boundary
-                perSnap = Math.Max(1, (int)Math.Ceiling(steps / (double)nSnap)); steps = perSnap * nSnap;
+                // (rounded up so the step count the estimate asked for is kept, but never beyond MaxSteps: then rounded down; with more
+                // snapshots than MaxSteps one step per interval is the least that can place them, and it is noted)
+                perSnap = Math.Max(1, (int)Math.Ceiling(steps / (double)nSnap));
+                if (st.FixedSteps <= 0 && perSnap * (long)nSnap > st.MaxSteps) perSnap = Math.Max(1, st.MaxSteps / nSnap);
+                steps = perSnap * nSnap;
+                if (st.FixedSteps <= 0 && steps > st.MaxSteps)
+                    stats.Notes.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} z snapshots need at least {0} steps, more than stepper.maxSteps = {1}: used {0} steps. Raise stepper.maxSteps or ask for fewer snapshots.", nSnap, st.MaxSteps));
             }
             double h = p.LengthM / steps;
             var half = ExpL(p.LinearRate, 0.5 * h);
