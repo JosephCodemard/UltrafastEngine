@@ -74,7 +74,7 @@ still running when this was written: `gh run list --branch dev/2026-11` first. E
 ## Next: three sessions (one coordinator session each, in this order)
 
 Start each with the prompt in "Start the next session" above, adding "Run session N of HANDOFF.md". At most three WP agents at once; a WP
-that needs a merged one waits. Session 1 is done. Before session 2: CI green on `dev/2026-11` (`gh run list --branch dev/2026-11`), and read the Q3 PoCL output.
+that needs a merged one waits. Sessions 1 and 2 are done. Before session 2: CI green on `dev/2026-11` (`gh run list --branch dev/2026-11`), and read the Q3 PoCL output.
 
 ### Session 1: small and medium Sonnet tasks: DONE 2026-11-30 (merged into `dev/2026-11` and pushed)
 
@@ -94,7 +94,22 @@ Checkpoint (`dev/2026-11` at `3124cca`): net10.0 and net48 build, 0 errors; C# `
 used the system `python3`, not the `.venv` one (the permission check blocked it). One earlier D3 full run showed three
 `ArgumentNullException (path1)` failures, probably the wrong working directory; they did not recur.
 
-### Session 2: medium GPU tasks (Sonnet)
+### Session 2: medium GPU tasks: DONE 2026-11-30 (merged into `dev/2026-11` and pushed)
+
+| WP | result |
+|---|---|
+| fix-7 | CI "Build and tests" abort (exit 134, PoCL `pocl_release_dlhandle_cache` assertion after all `GpuTests` passed; flaky, the push run of the same commit passed): PoCL's handle cache is not thread safe, so `OpenClApi.Gate` now serialises program / kernel / queue / context creation and release. Q3 answered: `GpuTests` do run on PoCL in CI. Whether the abort is gone needs a few CI runs |
+| G6 | FROG, d-scan, cross-correlator transforms as batched row transforms on the device (`BatchTransforms`, `GpuBackend.TryRowFft`); CPU fall-back identical; 1e-9 on PoCL. Open: busy-slot fall-back untested; d-scan goes through the host between transforms |
+| R1 | owner request: resource limits. `compute.gpuMemoryLimitBytes`, `gpuUtilisation` (duty cycle), study `parallel` capped by `threads` and by `memoryLimitBytes` / estimate; CLI `--memory-limit`, `--gpu-memory-limit`, `--gpu-utilisation`; Python `compute()` keywords. Open: GPU cap is by estimate, not enforced in `GpuContext.Alloc` (FFT plans not counted); ensembles not duty-cycled per element |
+| G8 | `compute.devices` list splits an ensemble over devices in contiguous equal parts, bit-identical to one device; failed part re-runs on the other devices, then the CPU. Open: no speed weighting; not tried on two distinct physical devices (G10) |
+| X3 | XPW on the GPU, 1-D and spatial (radial and Cartesian), double only (mixed runs it in double with a note; FP32-only devices stay on the CPU); 1e-15 to 7e-15 on PoCL; ensembles skip it. Open: no sigma = 0 bit-identity test, no mixed spatial test |
+| housekeeping | remote branch `mpc-session6` deleted (0 commits beyond `dev/2026-11`) |
+
+Checkpoint: build 0 errors; C# `--slow` 809 passed, 1 skipped, 1 failed (stale validation matrix, regenerated, not re-run); Python with pyNLO
+and `ULTRAFAST_SLOW=1` 584 passed, 1 skipped; mkdocs strict, style lint, example lint green. net48 tests not run (no Mono).
+W2 stays for session 3 (needs W1).
+
+### Session 2 (original plan)
 
 Run on `dev/2026-11` after session 1; all verified on PoCL (FP64) on the Mac; nothing here can be checked on the CUDA card (that is G10).
 Lane: one GPU WP at a time touching `plugins/gpu` kernels; X3 needs X2 of session 3 only for the carrier-resolved model, not for the 1-D / spatial envelope, so it can run here.
