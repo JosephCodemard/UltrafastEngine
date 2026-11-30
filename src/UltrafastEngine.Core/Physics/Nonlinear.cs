@@ -840,6 +840,12 @@ namespace UltrafastEngine.Physics
     /// dn = n2 [ (1-fR) (2/3) e^2 / Aeff + fR h_R * I_env ] + user responses. The (2/3) makes the
     /// cycle-averaged SPM identical to the envelope model; third-harmonic generation and self-steepening come
     /// out automatically. User responses see t_lab with optical-cycle resolution.
+    /// Vector form (WP X2, state = [E_x; E_y], used for a cubic-anisotropic (m3m) Kerr medium, where a linearly polarised pulse
+    /// makes the orthogonal wave, XPW): the electronic polarisation of the real field is
+    /// P_i = n2 (1-fR) (2/3) [ (1-sigma) (e_x^2 + e_y^2) e_i + sigma sum_a u_a,i (u_a.e)^3 ] / Aeff (the m3m chi(3) with
+    /// chi1111 (1-sigma) = 3 chi1122), whose fundamental is the envelope vector Kerr term with its 2/3 cross-phase, the coherent
+    /// A_y^2 A_x* / 3 term and <see cref="EnvelopeProblem.AddCubicTerm"/>; the Raman part is cycle-averaged as in the scalar form,
+    /// with the Hellwarth tensor: n2 fR [ (h_a * I + h_b * I_x) e_x + (h_b * Re(a_x a_y^*)) e_y ] (<see cref="EnvelopeProblem.VectorRaman"/>).
     /// </summary>
     public sealed class FieldProblem : IPropagationProblem
     {
@@ -858,23 +864,47 @@ namespace UltrafastEngine.Physics
         public int Length { get; }
         public double LengthM { get; }
         public Complex[] LinearRate { get; }
+        /// <summary>True for the two-component (x, y) form (WP X2): the state is [E_x; E_y], 2 N_field entries.</summary>
+        public bool Vector => _vector;
+        private readonly bool _vector;
+        /// <summary>Vector form: the Raman kernel and its anisotropic part h_b on the field grid (<see cref="EnvelopeProblem.RamanKernels"/>), or null.</summary>
+        private readonly Complex[] _ramanTotalV, _ramanAnisoV;
 
+        /// <param name="phY">Vector form: the y linear phase on the positive axis (null: as x).</param>
+        /// <param name="ampY">Vector form: the y linear amplitude (null: as x).</param>
+        /// <param name="vector">Propagate E_x and E_y (state length 2 N_field). The extra (user, plasma, chi(2)) and rotational
+        /// responses are scalar in this mode and are refused.</param>
         public FieldProblem(FieldGridMapping map, NonlinearMedium medium, IBeamModel beam, double lengthM, double[] phPos, double[] ampPos,
-            double tArrivalAtStart, double elementCarrierGroupDelay, string elementId)
+            double tArrivalAtStart, double elementCarrierGroupDelay, string elementId, double[] phY = null, double[] ampY = null, bool vector = false)
         {
-            _map = map; _m = medium; _beam = beam; LengthM = lengthM; _id = elementId;
+            if (!vector && medium.HasCubicAnisotropy) throw new InvalidOperationException("A cubic-anisotropic Kerr medium needs vector (x, y) carrier-resolved propagation: the orthogonal wave (XPW) would be lost.");
+            if (vector && (medium.ExtraResponses.Count > 0 || medium.Rotational != null))
+                throw new InvalidOperationException("Vector carrier-resolved propagation takes the Kerr and Raman responses only; the extra (" + string.Join(", ", medium.ExtraResponses.Select(r => r.Description)) + (medium.Rotational != null ? (medium.ExtraResponses.Count > 0 ? ", " : "") + "rotational Raman" : "") + ") responses are scalar in this mode.");
+            _map = map; _m = medium; _beam = beam; LengthM = lengthM; _id = elementId; _vector = vector;
             _tArrival0 = tArrivalAtStart; _tauElement = elementCarrierGroupDelay;
             var g = map.Field;
             int nf = g.N;
             _areaW = medium.AreaRatio == null ? null : EnvelopeProblem.AreaWeights(medium.AreaRatio, g.OmegaAbsolute.Select(Math.Abs).ToArray());
-            Length = nf;
-            LinearRate = new Complex[nf];
+            Length = vector ? 2 * nf : nf;
+            LinearRate = new Complex[Length];
             for (int k = 0; k < phPos.Length; k++)
             {
                 int j = nf / 2 + 1 + k;
                 var r = EnvelopeProblem.Rate(phPos[k], ampPos[k], lengthM);
                 LinearRate[j] = r;
                 LinearRate[nf - j] = Complex.Conjugate(r);
+                if (vector)
+                {
+                    var ry = EnvelopeProblem.Rate((phY ?? phPos)[k], (ampY ?? ampPos)[k], lengthM);
+                    LinearRate[nf + j] = ry;
+                    LinearRate[nf + nf - j] = Complex.Conjugate(ry);
+                }
+            }
+            if (vector)
+            {
+                if (medium.EffectiveRamanFraction > 0) (_ramanTotalV, _ramanAnisoV) = EnvelopeProblem.RamanKernels(medium.Raman, g, true);
+                _tLab = new double[nf];
+                return;
             }
             if (medium.EffectiveRamanFraction > 0)
             {
@@ -890,6 +920,7 @@ namespace UltrafastEngine.Physics
 
         public double Nonlinear(Complex[] state, double z, Complex[] rate)
         {
+            if (_vector) return NonlinearVector(state, z, rate);
             var g = _map.Field;
             int nf = g.N;
             double aeff = AreaAt(z);
@@ -962,6 +993,90 @@ namespace UltrafastEngine.Physics
             }
             if (_areaW != null) for (int j = nf / 2 + 1; j < nf; j++) rate[j] *= _areaW[j];   // the output weight of the Laegsgaard form, on every term
             return peak * w0 / c * 0.75; // cycle-average of (2/3)*2*I -> I : report envelope-equivalent peak
+        }
+
+        /// <summary>The vector (x, y) nonlinear rate (WP X2): Kerr with the m3m cubic term and Hellwarth Raman on the real fields (class summary).
+        /// The returned peak index uses dn_eff = (e_x P_x + e_y P_y) / (e_x^2 + e_y^2), which is the scalar dn for linear polarisation at any
+        /// azimuth, scaled by 3/4 to the cycle average like the scalar form (for elliptical light this is approximate).</summary>
+        private double NonlinearVector(Complex[] state, double z, Complex[] rate)
+        {
+            var g = _map.Field;
+            int nf = g.N, h = nf / 2;
+            double aeff = AreaAt(z);
+            var anx = new Complex[nf]; var any = new Complex[nf];
+            anx[h] = state[h]; any[h] = state[nf + h];
+            for (int j = h + 1; j < nf; j++) { anx[j] = 2.0 * state[j]; any[j] = 2.0 * state[nf + j]; }
+            if (_areaW != null) for (int j = h; j < nf; j++) { anx[j] *= _areaW[j]; any[j] *= _areaW[j]; }
+            Complex[] a = null, b = null;
+            if (ParallelismSettings.MaxDegreeOfParallelism > 1 && nf >= ParallelismSettings.MinLengthToParallelize)
+                Parallel.Invoke(() => a = SpectralTransform.FreqToTime(anx), () => b = SpectralTransform.FreqToTime(any));
+            else { a = SpectralTransform.FreqToTime(anx); b = SpectralTransform.FreqToTime(any); }
+            var ex = new double[nf]; var ey = new double[nf];
+            for (int i = 0; i < nf; i++) { ex[i] = a[i].Real; ey[i] = b[i].Real; }
+            var grx = new double[nf]; var gry = new double[nf];
+            double fR = _m.EffectiveRamanFraction;
+            bool cubic = _m.HasCubicAnisotropy;
+            if (!_m.ReplaceKerr && _m.N2 != 0)
+            {
+                double[] rx = null, ry = null, rc = null;
+                if (fR > 0)
+                {
+                    // cycle-averaged intensities from the analytic signals: |a_an|^2 / 2 = <e^2>
+                    var ix = new double[nf]; var iy = new double[nf]; var it = new double[nf]; var rxy = new double[nf];
+                    for (int i = 0; i < nf; i++)
+                    {
+                        ix[i] = (a[i].Real * a[i].Real + a[i].Imaginary * a[i].Imaginary) / (2 * aeff);
+                        iy[i] = (b[i].Real * b[i].Real + b[i].Imaginary * b[i].Imaginary) / (2 * aeff);
+                        it[i] = ix[i] + iy[i];
+                        rxy[i] = (a[i].Real * b[i].Real + a[i].Imaginary * b[i].Imaginary) / (2 * aeff);
+                    }
+                    if (_ramanAnisoV != null) EnvelopeProblem.VectorRaman(ix, iy, it, rxy, _ramanTotalV, _ramanAnisoV, g.DTime, out rx, out ry, out rc);
+                    else rx = ry = Convolution.CircularConvolveWithKernelFreq(it, _ramanTotalV, g.DTime);
+                }
+                double kIso = _m.N2 * (1 - fR) * (1 - (cubic ? _m.KerrAnisotropy : 0.0)) * (2.0 / 3.0) / aeff;
+                double kCub = cubic ? _m.N2 * (1 - fR) * _m.KerrAnisotropy * (2.0 / 3.0) / aeff : 0.0;
+                var u = _m.CubicAxes;
+                for (int i = 0; i < nf; i++)
+                {
+                    double e2 = ex[i] * ex[i] + ey[i] * ey[i];
+                    double px = kIso * e2 * ex[i], py = kIso * e2 * ey[i];
+                    if (fR > 0)
+                    {
+                        px += _m.N2 * fR * (rx[i] * ex[i] + (rc != null ? rc[i] * ey[i] : 0.0));
+                        py += _m.N2 * fR * (ry[i] * ey[i] + (rc != null ? rc[i] * ex[i] : 0.0));
+                    }
+                    if (cubic)
+                        for (int k = 0; k < 3; k++)
+                        {
+                            double p = u[k, 0] * ex[i] + u[k, 1] * ey[i], t = kCub * p * p * p;
+                            px += u[k, 0] * t; py += u[k, 1] * t;
+                        }
+                    grx[i] = px; gry[i] = py;
+                }
+            }
+            double peak = 0;
+            for (int i = 0; i < nf; i++)
+            {
+                double e2 = ex[i] * ex[i] + ey[i] * ey[i];
+                if (e2 > 0) { double d = Math.Abs((ex[i] * grx[i] + ey[i] * gry[i]) / e2); if (d > peak) peak = d; }
+            }
+            var cx = new Complex[nf]; var cy = new Complex[nf];
+            for (int i = 0; i < nf; i++) { cx[i] = grx[i]; cy[i] = gry[i]; }
+            Complex[] GX = null, GY = null;
+            if (ParallelismSettings.MaxDegreeOfParallelism > 1 && nf >= ParallelismSettings.MinLengthToParallelize)
+                Parallel.Invoke(() => GX = SpectralTransform.TimeToFreq(cx), () => GY = SpectralTransform.TimeToFreq(cy));
+            else { GX = SpectralTransform.TimeToFreq(cx); GY = SpectralTransform.TimeToFreq(cy); }
+            double c = PhysicalConstants.SpeedOfLightMPerS, w0 = _map.Envelope.ReportOmega;
+            for (int j = 0; j <= h; j++) { rate[j] = Complex.Zero; rate[nf + j] = Complex.Zero; }   // negative frequencies and DC are not driven (analytic signal)
+            for (int j = h + 1; j < nf; j++)
+            {
+                double w = g.OmegaAbsolute[j];
+                double ws = _m.EnableSelfSteepening ? (double.IsNaN(_m.ShockTimeS) ? w : Math.Max(0.0, w0 * EnvelopeProblem.SteepeningFactor(w, w0, _m.ShockTimeS))) : w0;
+                var f = Complex.ImaginaryOne * (ws / c);
+                rate[j] = f * GX[j]; rate[nf + j] = f * GY[j];
+                if (_areaW != null) { rate[j] *= _areaW[j]; rate[nf + j] *= _areaW[j]; }
+            }
+            return peak * w0 / c * 0.75;
         }
     }
 

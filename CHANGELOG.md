@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Cubic Kerr anisotropy (XPW) in the carrier-resolved model (2026-11-30, WP X2)**
+- `physics.fieldMode: "carrier"` with a cubic (m3m) crystal (`kerrAnisotropy` σ ≠ 0) propagates both real fields e_x, e_y with the m3m χ(3) of the real field, P_i = n2 (1 − fR)(2/3)[(1 − σ)(e·e) e_i + σ Σ_a u_a,i (u_a·e)³] / A_eff, and the cycle-averaged Hellwarth Raman tensor; before, this was a compile error. Its fundamental equals the envelope vector operator (7e-16); a 200 fs pulse through 1 cm of BaF2 equals the envelope result within 3.6e-7 of the peak field (tests `CarrierXpwTests`). Kerr and Raman only: a time response or a rotational response with σ ≠ 0 in carrier mode is a compile error ([Nonlinear propagation](docs/reference/nonlinear.md#carrier-resolved-field-model)).
+
 **Multi-GPU study ensembles (2026-11-30, WP G8)**
 - New `compute.devices` (a list of device indices; Python `compute(devices=[...])`): the points of a study's device ensemble are split in order over the listed devices, one stream each, and give the one-device result bit for bit; a failing device hands its points to the others or the CPU; `gpuMemoryLimitBytes`, `deviceSlots` and `gpuUtilisation` apply to each device. `device` is unchanged. OpenCL command-queue creation now takes `OpenClApi.Gate` like the other creation calls. See [Speed](docs/reference/speed.md#several-devices).
 **Cubic Kerr anisotropy (XPW) on the GPU (2026-11-30, WP X3)**

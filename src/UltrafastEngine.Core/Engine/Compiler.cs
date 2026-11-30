@@ -404,9 +404,12 @@ namespace UltrafastEngine.Engine
             foreach (var ce in c.Out.Elements.Where(x => x.Nonlinear != null))
             {
                 ce.Nonlinear.CarrierResolved = fm == "carrier" || (fm == "auto" && ce.Nonlinear.Medium.NeedsCarrierResolution);
-                if (ce.Nonlinear.CarrierResolved && ce.Nonlinear.Medium.HasCubicAnisotropy)
-                    throw new ModelException("element '" + ce.Id + "': the cubic Kerr anisotropy is implemented for the envelope model only (carrier-resolved propagation is scalar)");
-                if (ce.Nonlinear.CarrierResolved && Math.Abs(c.Out.Input.Ay.Sum(z => z.Magnitude)) > 0)
+                // WP X2: a cubic-anisotropic Kerr medium runs the vector (x, y) carrier-resolved form, which takes Kerr and Raman only
+                if (ce.Nonlinear.CarrierResolved && ce.Nonlinear.Medium.HasCubicAnisotropy && (ce.Nonlinear.Medium.ExtraResponses.Count > 0 || ce.Nonlinear.Medium.Rotational != null))
+                    throw new ModelException("element '" + ce.Id + "': carrier-resolved propagation in a cubic-anisotropic Kerr medium (XPW) is vector and takes the Kerr and Raman responses only; "
+                        + "this element also has " + string.Join(", ", ce.Nonlinear.Medium.ExtraResponses.Select(r => r.Description).Concat(ce.Nonlinear.Medium.Rotational != null ? new[] { "rotational Raman" } : new string[0]))
+                        + ". Use physics.fieldMode \"envelope\" or remove kerrAnisotropy.");
+                if (ce.Nonlinear.CarrierResolved && !ce.Nonlinear.Medium.HasCubicAnisotropy && Math.Abs(c.Out.Input.Ay.Sum(z => z.Magnitude)) > 0)
                     c.Out.Warnings.Add("Element '" + ce.Id + "': carrier-resolved propagation is scalar (x); the y component is propagated linearly only.");
             }
 
