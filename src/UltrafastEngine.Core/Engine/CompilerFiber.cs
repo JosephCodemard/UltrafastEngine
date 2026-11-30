@@ -176,6 +176,28 @@ namespace UltrafastEngine.Engine
                 ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "beam tracking restarts at the fibre end: mode radius {0:G3} um", wMode * 1e6));
             }
 
+            // ---- saturated rate-equation gain with ASE (Gain/FiberRateEquations.cs, docs/reference/fibers.md#rate-equation-gain)
+            var rateJ = e.Json.GetObject("rateEquations");
+            if (rateJ != null)
+            {
+                string pre = "fiber '" + e.Id + "' rateEquations: ";
+                if (flatGain != 0 || gainSpec != null) throw new JsonException(pre + "the gain comes from the rate equations; remove \"gainDbPerM\" / \"gain\".");
+                if (gammaExpr != null) throw new JsonException(pre + "gamma as an expression in z is not supported with rate-equation gain; give a constant gamma or n2 with the effective area.");
+                if (ce.Active != null) throw new ModelException(pre + "the gain runs with the 1-D fibre mode; remove the \"transverse\" setting of this element.");
+                var spec = Gain.FiberRateSpec.FromJson(rateJ, c.Reg, e.Id);
+                bool areaGiven = e.Json.Has("effectiveAreaM2") || e.Json.Has("modeFieldDiameterM") || areaTable != null;
+                if (!areaGiven && double.IsNaN(spec.SignalOverlap))
+                    throw new JsonException(pre + "the signal overlap with the doped core needs the mode size: give \"effectiveAreaM2\" or \"modeFieldDiameterM\" on the fibre, or rateEquations.signalOverlap.");
+                var fa = new Gain.FiberAmplifierElement { Id = e.Id, Spec = spec, LengthM = L, EffectiveAreaM2 = aeff, LossPerM = loss, Owner = ce };
+                if (ce.Nonlinear == null) { fa.LinearBackground = new List<Physics.LinearTerm>(ce.Pre); ce.Pre.Clear(); }
+                ce.Active = fa;
+                ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "fiber rate equations: {0}, doped core {1:G4} um, Gamma_s {2:G3}, {3} pump(s), ASE {4}, {5} slices ({6} for the pulse)",
+                    spec.Medium.Describe(), spec.DopedCoreDiameterM * 1e6, fa.SignalOverlap, spec.Pumps.Count, spec.Ase ? spec.AsePoints + " bins each way" : "off", spec.Slices, spec.PulseSlices));
+                c.Out.Provenance.Record("element:" + e.Id, "gainMedium", spec.Medium.Describe() + (string.IsNullOrEmpty(spec.Medium.References) ? "" : " [" + spec.Medium.References + "]"), ModelSource.SystemData, "gain-medium library / system file");
+                foreach (var q in spec.Medium.Used.Values)
+                    if (q.Name != "thermal" && q.Name != "stress") c.Out.Provenance.UseCatalogue("element:" + e.Id, q.Name, q, spec.Medium.Name, c.Out.Notes);
+            }
+
             // ---- run-time: scale a gain spectrum to the requested output, and report the fibre-optics numbers
             var gainGoal = gainSpec != null && (gainSpec.Has("outputEnergyJ") || gainSpec.Has("outputPowerW")) ? gainSpec : null;
             var b2fun = beta2At;

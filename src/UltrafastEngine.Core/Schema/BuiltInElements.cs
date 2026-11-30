@@ -173,6 +173,7 @@ namespace UltrafastEngine.Schema
                 .Obj("loss", "Loss vs wavelength {wavelengthsM, dbPerKm} (alternative)", "fiberLossTable")
                 .Num("gainDbPerM", "dB/m", "Flat (small-signal) gain", "0")
                 .Obj("gain", "Gain spectrum {wavelengthsM, dbPerM, outputEnergyJ | outputPowerW}", "fiberGain")
+                .Obj("rateEquations", "Saturated rate-equation gain of a doped core with forward and backward ASE (Giles-Desurvire, steady state of the pulse train's average powers; docs/reference/fibers.md#rate-equation-gain)", "fiberRateEquations")
                 .P("raman", ParamType.Any, "", "Raman model: \"silica\" (Blow-Wood), \"linAgrawal\", \"hollenbeck\", \"none\" / false, or a delayed-response model", "\"silica\"")
                 .Num("ramanFraction", "", "Raman fraction", "the model's (0.18; Lin-Agrawal 0.245)")
                 .Bool("nonlinear", "false forces linear propagation", "true")
@@ -186,6 +187,25 @@ namespace UltrafastEngine.Schema
             add(new ComponentSpec("fiberEffectiveArea", "", "Fibre effective area vs wavelength (its value at the carrier sets the area; end values are held outside the table).")
                 .Arr("wavelengthsM", "m", "Wavelengths").Arr("wavelengthsNm", "nm", "Wavelengths in nm")
                 .Arr("areasM2", "m^2", "Effective area per wavelength").Arr("modeFieldDiametersM", "m", "Mode-field diameter per wavelength (A_eff = pi MFD^2 / 4)"));
+            add(new ComponentSpec("fiberRateEquations", "", "Rate-equation gain of a doped fibre core: pumps, the pulse train as signal, spectrally resolved ASE in both directions; the inversion is the steady state of the average powers.")
+                .P("medium", ParamType.Any, "", "Gain medium: a name (\"Yb:silica\") or an object as for the gain element ({base, dopingDensityM3, lifetimeS, emission, absorption, zeroLineWavelengthM, ...})", "\"Yb:silica\"")
+                .Num("dopedCoreDiameterM", "m", "Diameter of the doped region", required: true)
+                .Num("claddingDiameterM", "m", "Pump cladding diameter: cladding pumping with overlap (core / cladding)^2 (default: core pumping in the signal mode)")
+                .Num("signalOverlap", "", "Overlap Gamma_s of the signal and ASE with the doped core", "1 - exp(-2 a^2 / w^2), A_eff = pi w^2")
+                .Num("dopingDensityM3", "1/m^3", "Dopant density (overrides the medium's)", "the medium's")
+                .Num("lifetimeS", "s", "Upper-state lifetime (overrides the medium's)", "the medium's")
+                .ListOf("pumps", "fiberPump", "Pumps: a list of {powerW, wavelengthM, direction, overlap}")
+                .Obj("pump", "One pump (instead of pumps)", "fiberPump")
+                .Num("repRateHz", "Hz", "Repetition rate of the pulse train (sets the signal's average power)", "the pulse's repRateHz")
+                .P("ase", ParamType.Any, "", "true / false or {enabled, points, polarizations, bandLowerM, bandUpperM}: forward and backward ASE over the emission band", "true")
+                .Int("slices", "Slices of the rate equations along z (rounded up to a multiple of pulseSlices)", "200")
+                .Int("pulseSlices", "Steps of the pulse propagation, each with the gain of its own stretch", "16")
+                .Num("tolerance", "", "Convergence of the forward / backward sweeps (largest change of N2 / N_t)", "1e-12")
+                .Int("maxSweeps", "Most forward / backward sweeps", "400"));
+            add(new ComponentSpec("fiberPump", "", "A pump of the fibre rate equations.")
+                .Num("powerW", "W", "Launched pump power", required: true).Num("wavelengthM", "m", "Pump wavelength", required: true)
+                .Enum("direction", new[] { "forward", "backward" }, "Forward (enters at z = 0, with the signal) or backward (enters at z = L)", "forward")
+                .Num("overlap", "", "Overlap of the pump with the doped core", "(core / cladding)^2 with claddingDiameterM, else the signal overlap"));
             add(new ComponentSpec("fiberLossTable", "", "Fibre loss vs wavelength.")
                 .Arr("wavelengthsM", "m", "Wavelengths").Arr("wavelengthsNm", "nm", "Wavelengths in nm").Arr("dbPerKm", "dB/km", "Loss"));
             add(new ComponentSpec("fiberGain", "", "Fibre gain spectrum, optionally scaled at run time to reach an output.")

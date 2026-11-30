@@ -4624,6 +4624,127 @@
       },
       "additionalProperties": false
     },
+    "obj.fiberRateEquations": {
+      "type": "object",
+      "description": "Rate-equation gain of a doped fibre core: pumps, the pulse train as signal, spectrally resolved ASE in both directions; the inversion is the steady state of the average powers.",
+      "properties": {
+        "medium": {
+          "description": "Gain medium: a name (\"Yb:silica\") or an object as for the gain element ({base, dopingDensityM3, lifetimeS, emission, absorption, zeroLineWavelengthM, ...}) Default: \"Yb:silica\"."
+        },
+        "dopedCoreDiameterM": {
+          "type": "number",
+          "description": "Diameter of the doped region [m]"
+        },
+        "claddingDiameterM": {
+          "type": "number",
+          "description": "Pump cladding diameter: cladding pumping with overlap (core / cladding)^2 (default: core pumping in the signal mode) [m]"
+        },
+        "signalOverlap": {
+          "type": "number",
+          "description": "Overlap Gamma_s of the signal and ASE with the doped core Default: 1 - exp(-2 a^2 / w^2), A_eff = pi w^2."
+        },
+        "dopingDensityM3": {
+          "type": "number",
+          "description": "Dopant density (overrides the medium's) [1/m^3] Default: the medium's."
+        },
+        "lifetimeS": {
+          "type": "number",
+          "description": "Upper-state lifetime (overrides the medium's) [s] Default: the medium's."
+        },
+        "pumps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/obj.fiberPump"
+          },
+          "description": "Pumps: a list of {powerW, wavelengthM, direction, overlap}"
+        },
+        "pump": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.fiberPump"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "One pump (instead of pumps)"
+        },
+        "repRateHz": {
+          "type": "number",
+          "description": "Repetition rate of the pulse train (sets the signal's average power) [Hz] Default: the pulse's repRateHz."
+        },
+        "ase": {
+          "description": "true / false or {enabled, points, polarizations, bandLowerM, bandUpperM}: forward and backward ASE over the emission band Default: true."
+        },
+        "slices": {
+          "type": "integer",
+          "description": "Slices of the rate equations along z (rounded up to a multiple of pulseSlices) Default: 200."
+        },
+        "pulseSlices": {
+          "type": "integer",
+          "description": "Steps of the pulse propagation, each with the gain of its own stretch Default: 16."
+        },
+        "tolerance": {
+          "type": "number",
+          "description": "Convergence of the forward / backward sweeps (largest change of N2 / N_t) Default: 1e-12."
+        },
+        "maxSweeps": {
+          "type": "integer",
+          "description": "Most forward / backward sweeps Default: 400."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["dopedCoreDiameterM"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.fiberPump": {
+      "type": "object",
+      "description": "A pump of the fibre rate equations.",
+      "properties": {
+        "powerW": {
+          "type": "number",
+          "description": "Launched pump power [W]"
+        },
+        "wavelengthM": {
+          "type": "number",
+          "description": "Pump wavelength [m]"
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["forward", "backward"],
+          "description": "Forward (enters at z = 0, with the signal) or backward (enters at z = L) Default: forward."
+        },
+        "overlap": {
+          "type": "number",
+          "description": "Overlap of the pump with the doped core Default: (core / cladding)^2 with claddingDiameterM, else the signal overlap."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["powerW", "wavelengthM"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "element.fiber": {
       "type": "object",
       "description": "A single-mode fibre or waveguide: Taylor betas, a dispersion curve or a material; gamma or n2 + effective area; loss; gain; Raman; soliton and dispersive-wave diagnostics. (docs/reference/fibers.md)",
@@ -4756,6 +4877,17 @@
             }
           ],
           "description": "Gain spectrum {wavelengthsM, dbPerM, outputEnergyJ | outputPowerW}"
+        },
+        "rateEquations": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.fiberRateEquations"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Saturated rate-equation gain of a doped core with forward and backward ASE (Giles-Desurvire, steady state of the pulse train's average powers; docs/reference/fibers.md#rate-equation-gain)"
         },
         "raman": {
           "description": "Raman model: \"silica\" (Blow-Wood), \"linAgrawal\", \"hollenbeck\", \"none\" / false, or a delayed-response model Default: \"silica\"."

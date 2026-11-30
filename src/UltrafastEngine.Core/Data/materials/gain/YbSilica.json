@@ -1,0 +1,88 @@
+{
+  "file": "YbSilica",
+  "id": "Yb:silica",
+  "kind": "gain",
+  "listOrder": 4,
+  "aliases": [
+    "ybsilica",
+    "yb:fiber",
+    "yb:fibre"
+  ],
+  "description": "Ytterbium-doped silica fibre core (quasi-three-level), for the fibre element's rateEquations",
+  "notes": "Generic Yb-doped silica: the cross sections are a smooth fit of typical magnitudes, not the spectra of a particular fibre (aluminosilicate and germanosilicate cores differ by tens of per cent). Give the fibre maker's cross-section tables (medium.emission / medium.absorption, kind table) for a quantitative model. The McCumber relation (zero line 975 nm) supplies the emission at the pump peak and the absorption in the lasing band",
+  "quantities": {
+    "doping": {
+      "host": "FusedSilica",
+      "dopingDensityM3": 6e+25,
+      "source": "a typical Yb density of single-mode fibre cores, chosen here; not taken from a cited fibre",
+      "status": "unverified",
+      "uncertainty": "fibre-specific (1e25 ... 1e26 m^-3): set dopingDensityM3 from the maker's small-signal absorption"
+    },
+    "lifetime": {
+      "lifetimeS": 0.00084,
+      "source": "Lindberg et al., Sci. Rep. 6, 34742 (2016): upper-level lifetime 840 us of the Nufern Yb fibre of their amplifier (read from the article text)",
+      "status": "approximate",
+      "relativeUncertainty": 0.15,
+      "conditions": {}
+    },
+    "zeroLine": {
+      "zeroLineWavelengthM": 9.75e-07,
+      "source": "the absorption / emission peak of Yb in silica near 975-976 nm, used as the McCumber zero line; common knowledge, not taken from a cited table",
+      "status": "unverified",
+      "uncertainty": "about 1 nm",
+      "conditions": {}
+    },
+    "thermal": {
+      "thermalConductivityWPerMK": 1.38,
+      "dnDTPerK": 1.1e-05,
+      "source": "typical values of fused silica (only used by the bulk gain element's thermal lens; the fibre rate equations do not use them); not re-read",
+      "status": "unverified",
+      "conditions": {},
+      "uncertainty": "about 10 %"
+    },
+    "emission": {
+      "shape": "gaussians",
+      "bands": [
+        {
+          "wavelengthM": 1.025e-06,
+          "sigmaCm2": 5.5e-21,
+          "fwhmM": 3.5e-08
+        },
+        {
+          "wavelengthM": 1.065e-06,
+          "sigmaCm2": 2e-21,
+          "fwhmM": 6e-08
+        }
+      ],
+      "description": "Gaussian-band fit of the lasing band: 0.55e-20 cm^2 at 1025 nm (35 nm FWHM) and a long-wavelength shoulder 0.2e-20 cm^2 at 1065 nm",
+      "source": "typical magnitudes of Yb-doped silica fibre emission (about 0.6e-24 m^2 near 1030 nm) as in the spectra published by Pask et al., IEEE J. Sel. Top. Quantum Electron. 1, 2 (1995) and Paschotta et al., IEEE J. Quantum Electron. 33, 1049 (1997); the values were not read from those papers (the fit is not theirs)",
+      "status": "unverified",
+      "uncertainty": "20-30 % (fibre composition); replace with the maker's table",
+      "conditions": {
+        "temperatureK": 293.15
+      }
+    },
+    "absorption": {
+      "shape": "gaussians",
+      "bands": [
+        {
+          "wavelengthM": 9.75e-07,
+          "sigmaCm2": 2.6e-20,
+          "fwhmM": 7e-09
+        },
+        {
+          "wavelengthM": 9.15e-07,
+          "sigmaCm2": 7e-21,
+          "fwhmM": 5e-08
+        }
+      ],
+      "description": "Gaussian-band fit of the pump band: 2.6e-20 cm^2 at 975 nm (7 nm FWHM) and 0.7e-20 cm^2 at 915 nm (50 nm)",
+      "source": "typical magnitudes of Yb-doped silica fibre absorption (about 2.6e-24 m^2 at the 975 nm peak, a broad band near 915 nm) as in the spectra of Pask et al. (1995) and Paschotta et al. (1997); not read from those papers",
+      "status": "unverified",
+      "uncertainty": "20-30 % (fibre composition); replace with the maker's table",
+      "conditions": {
+        "temperatureK": 293.15
+      }
+    }
+  }
+}

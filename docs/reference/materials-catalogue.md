@@ -13,7 +13,7 @@ How the files work, how to override a value and how runs report the values they 
 
 A run that uses an `approximate` or `unverified` value says so in its notes and lists it under `unverifiedInputs` in `summary.json`.
 
-**196 quantities in 57 entries: 46 verified, 70 approximate, 78 unverified.**
+**202 quantities in 58 entries: 46 verified, 71 approximate, 83 unverified.**
 
 ## Solids and liquids
 
@@ -541,6 +541,21 @@ The emission fit is one line (1064.2 nm, 0.6 nm). Its Fuchtbauer-Ladenburg integ
 | `emission` | shape = gaussians; bands = [{"wavelengthM":1.0642E-06,"sigmaCm2":2.8E-19,"fwhmM":6E-10}]; description = Gaussian fit: 2.8e-19 cm^2 at 1064.2 nm, 0.6 nm FWHM | approximate | about 20 % | Koechner, Solid-State Laser Engineering (1 at.% Nd, tau = 230 us); four-level; approximate analytic fit |
 | `absorption` | shape = gaussians; bands = [{"wavelengthM":8.085E-07,"sigmaCm2":7E-20,"fwhmM":2.5E-09}]; description = Gaussian fit: 7e-20 cm^2 at 808.5 nm, 2.5 nm FWHM | approximate | about 20 % | Koechner, Solid-State Laser Engineering; approximate analytic fit |
 
+### Yb:silica
+
+Ytterbium-doped silica fibre core (quasi-three-level), for the fibre element's rateEquations. Aliases: `ybsilica`, `yb:fiber`, `yb:fibre`.
+
+Generic Yb-doped silica: the cross sections are a smooth fit of typical magnitudes, not the spectra of a particular fibre (aluminosilicate and germanosilicate cores differ by tens of per cent). Give the fibre maker's cross-section tables (medium.emission / medium.absorption, kind table) for a quantitative model. The McCumber relation (zero line 975 nm) supplies the emission at the pump peak and the absorption in the lasing band.
+
+| quantity | values | status | uncertainty | source |
+|---|---|---|---|---|
+| `doping` | host = FusedSilica; dopingDensityM3 = 6E+25 | unverified | fibre-specific (1e25 ... 1e26 m^-3): set dopingDensityM3 from the maker's small-signal absorption | a typical Yb density of single-mode fibre cores, chosen here; not taken from a cited fibre |
+| `lifetime` | lifetimeS = 0.00084 | approximate | about 15 % | Lindberg et al., Sci. Rep. 6, 34742 (2016): upper-level lifetime 840 us of the Nufern Yb fibre of their amplifier (read from the article text) |
+| `zeroLine` | zeroLineWavelengthM = 9.75E-07 | unverified | about 1 nm | the absorption / emission peak of Yb in silica near 975-976 nm, used as the McCumber zero line; common knowledge, not taken from a cited table |
+| `thermal` | thermalConductivityWPerMK = 1.38; dnDTPerK = 1.1E-05 | unverified | about 10 % | typical values of fused silica (only used by the bulk gain element's thermal lens; the fibre rate equations do not use them); not re-read |
+| `emission` | shape = gaussians; bands = [{"wavelengthM":1.025E-06,"sigmaCm2":5.5E-21,"fwhmM":3.5E-08}, {"wavelengthM":1.065E-06,"sigmaCm2":2E-21,"fwhmM":6E-08}]; description = Gaussian-band fit of the lasing band: 0.55e-20 cm^2 at 1025 nm (35 nm FWHM) and a long-wavelength shoulder 0.2e-20 cm^2 at 1065 nm (temperatureK 293.15) | unverified | 20-30 % (fibre composition); replace with the maker's table | typical magnitudes of Yb-doped silica fibre emission (about 0.6e-24 m^2 near 1030 nm) as in the spectra published by Pask et al., IEEE J. Sel. Top. Quantum Electron. 1, 2 (1995) and Paschotta et al., IEEE J. Quantum Electron. 33, 1049 (1997); the values were not read from those papers (the fit is not theirs) |
+| `absorption` | shape = gaussians; bands = [{"wavelengthM":9.75E-07,"sigmaCm2":2.6E-20,"fwhmM":7E-09}, {"wavelengthM":9.15E-07,"sigmaCm2":7E-21,"fwhmM":5E-08}]; description = Gaussian-band fit of the pump band: 2.6e-20 cm^2 at 975 nm (7 nm FWHM) and 0.7e-20 cm^2 at 915 nm (50 nm) (temperatureK 293.15) | unverified | 20-30 % (fibre composition); replace with the maker's table | typical magnitudes of Yb-doped silica fibre absorption (about 2.6e-24 m^2 at the 975 nm peak, a broad band near 915 nm) as in the spectra of Pask et al. (1995) and Paschotta et al. (1997); not read from those papers |
+
 ## chi(2) crystals
 
 ### BBO
@@ -727,6 +742,12 @@ The to-do list for anyone with the papers: every quantity whose status is not `v
 | KDP | `n2` | unverified | Adair et al. (via refractiveindex.info), as cited by the original code; not re-read |
 | KDP | `validity` | approximate | Zernike, JOSA 54, 1215 (1964) |
 | KDP | `ionization` | unverified | band gap = hc / a UV transmission edge (transmission edge 176 nm) recalled from the usual textbook and vendor quotes, NOT checked against a source (to be replaced by a published optical-gap measurement); the other inputs are the generic dielectric defaults (defaults:solidIonization) |
+| Yb:silica | `doping` | unverified | a typical Yb density of single-mode fibre cores, chosen here; not taken from a cited fibre |
+| Yb:silica | `lifetime` | approximate | Lindberg et al., Sci. Rep. 6, 34742 (2016): upper-level lifetime 840 us of the Nufern Yb fibre of their amplifier (read from the article text) |
+| Yb:silica | `zeroLine` | unverified | the absorption / emission peak of Yb in silica near 975-976 nm, used as the McCumber zero line; common knowledge, not taken from a cited table |
+| Yb:silica | `thermal` | unverified | typical values of fused silica (only used by the bulk gain element's thermal lens; the fibre rate equations do not use them); not re-read |
+| Yb:silica | `emission` | unverified | typical magnitudes of Yb-doped silica fibre emission (about 0.6e-24 m^2 near 1030 nm) as in the spectra published by Pask et al., IEEE J. Sel. Top. Quantum Electron. 1, 2 (1995) and Paschotta et al., IEEE J. Quantum Electron. 33, 1049 (1997); the values were not read from those papers (the fit is not theirs) |
+| Yb:silica | `absorption` | unverified | typical magnitudes of Yb-doped silica fibre absorption (about 2.6e-24 m^2 at the 975 nm peak, a broad band near 915 nm) as in the spectra of Pask et al. (1995) and Paschotta et al. (1997); not read from those papers |
 | LiNbO3 | `indexZ` | unverified | Jundt, Opt. Lett. 22, 1553 (1997), congruent LiNbO3 e-ray (temperature dependent, T in degC) |
 | LiNbO3 | `d` | unverified | Shoji et al., JOSA B 14, 2268 (1997), as cited by the original code; not re-read |
 | LiNbO3 | `n2` | unverified | DeSalvo et al., IEEE JQE 32, 1324 (1996), as cited by the original code; not re-read |
