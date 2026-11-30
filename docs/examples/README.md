@@ -123,6 +123,7 @@ Deformable mirror, SLM, tiled apertures, temporal shaping (the `ao` plugin). See
 | [aberrated-high-power](AdaptiveOptics/aberrated-high-power/README.md) | - | Python | a DM removes hot spots and nonlinear phase of a 2 GW beam in a Kerr plate | `python high_power.py` |
 | [component-gallery](AdaptiveOptics/component-gallery/README.md) | - | Python | the four `ao` elements side by side, each against an analytic answer | `python ao_components.py` |
 | [slm-beam-shaping](AdaptiveOptics/slm-beam-shaping/README.md) | - | Python | Gerchberg-Saxton holograms with 8-bit grey levels; full 1920 x 1080 panel | `python slm_shaping.py` |
+| [complex-field-slm](AdaptiveOptics/complex-field-slm/README.md) | - | Python | a vortex and a pi-step (amplitude and phase) on a phase-only SLM: Bolduc and double-phase holograms, a 4f relay, overlap with the target by a matched filter | `python complex_field.py` |
 | [tiled-array](AdaptiveOptics/tiled-array/README.md) | - | Python | coherent combining of 7 and 61 beams; piston, delay, SPGD locking | `python tiled_array.py` |
 | [temporal-shaping](AdaptiveOptics/temporal-shaping/README.md) | - | Python | spectral shaper and AOPDF: pulses on demand, side pulses, closed-loop chirp search | `python temporal_shaping.py` |
 | [scatterer-focusing](AdaptiveOptics/scatterer-focusing/README.md) | - | Python | transmission matrix from intensities, focusing through a diffuser | `python scatterer.py` |
