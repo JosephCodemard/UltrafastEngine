@@ -70,8 +70,9 @@ namespace UltrafastEngine.Tests
 
         /// <summary>Spatial crystal runs with a plasma (radial and cartesian; few transverse points, a device cross-check rather than a converged
         /// model) for GpuTests.Chi2Plasma_SpatialCrystals_*: name, system, run spec for a given compute block.</summary>
-        internal static (string Name, SystemDescription System, Func<JsonObject, RunSpec> Spec)[] SpatialCases()
+        internal static (string Name, SystemDescription System, Func<JsonObject, RunSpec> Spec)[] SpatialCases(bool steepening = false)
         {
+            RunSpec NoSteep(JsonObject pulse, JsonObject compute = null) => Spec(pulse, compute == null ? O("physics", O("selfSteepening", steepening)) : O("physics", O("selfSteepening", steepening), "compute", compute));   // (self-steepening off by default)
             double lam = 1030e-9, fwhm = 100e-15, w = 100e-6;
             double sDensity = SigmaForFraction(1e-7, PeakIntensity(1e-6, fwhm, w), fwhm);
             double sShg = 0.02 / (Math.Pow(PeakIntensity(5e-6, 200e-15, w), 4) * 200e-15 * 0.5);

@@ -504,6 +504,75 @@ namespace UltrafastEngine.Tests
             Assert.True(failures.Count == 0, string.Join("; ", failures));   // every case and device is printed first
         }
 
+        [Test(Category = "gpu", Reference = "cross-check: the CPU solver on the spatial plasma crystals of Chi2IonizationTests with self-steepening on (the steepening factor is expanded over the transverse rows on the device); the steepening changes the field of at least one case by 2e-5", Tolerance = "1e-09")]
+        public void Chi2Plasma_SpatialCrystals_WithSelfSteepening_MatchTheCpu()
+        {
+            var devices = AllDevices();
+            var off = Chi2IonizationTests.SpatialCases(false); var on = Chi2IonizationTests.SpatialCases(true);
+            double largest = 0;
+            for (int k = 0; k < on.Length; k++)
+            {
+                var (name, sys, spec) = on[k];
+                var c = Simulation.Run(sys, spec(O("backend", "cpu")));
+                var c0 = Simulation.Run(off[k].System, off[k].Spec(O("backend", "cpu")));
+                largest = Math.Max(largest, Diff(c, c0));
+                double rho = c.Records[0].Values["peakElectronDensityM3"];
+                Assert.Greater(rho, 0.0, name + ": a plasma forms");
+                foreach (var b in devices)
+                {
+                    var d = Simulation.Run(sys, spec(On(b)));
+                    string label = b.Name + " " + name + " + self-steepening";
+                    Assert.True(OnDevice(d), label + " ran on the device: " + Notes(d));
+                    Console.WriteLine("    " + label + ": rel. field error " + Diff(d, c).ToString("E2") + ", steepening effect " + Diff(c, c0).ToString("E2"));
+                    Assert.Less(Diff(d, c), 1e-9, label + ": output field");
+                    Assert.Close(c.Output.TotalEnergyJ(), d.Output.TotalEnergyJ(), 1e-9, 0, label + ": energy");
+                    Assert.Close(rho, d.Records[0].Values["peakElectronDensityM3"], 1e-9, 1e-300, label + ": peak electron density");
+                }
+            }
+            Assert.Greater(largest, 1e-5, "self-steepening changes the field of at least one case by more than the parity tolerance is able to hide (the test would otherwise not test it)");
+        }
+
+        /// <summary>A vector (elliptical input) spatial Kerr plate with Raman and self-steepening, radial or cartesian: the 1.03 um plate of the self-test with a polarisation that couples x and y.</summary>
+        private static RunResult SpatialVector(string kind, JsonObject compute)
+        {
+            var (s, r) = GpuSelfTest.ProblemJson(kind, kind == "radial" ? 256 : 128, kind == "radial" ? 24 : 16, compute);
+            r.GetObject("pulse").Set("polarization", O("angleDeg", 25.0, "ellipticity", 0.5));
+            r.GetObject("pulse").Set("energyJ", 2e-6);
+            return Simulation.Run(Systems.SystemDescription.FromJson(s), Specs.RunSpec.FromJson(r));
+        }
+
+        [Test(Category = "gpu", Reference = "acceptance of G7 for the vector spatial Kerr operator (coherent coupling x-y and the anisotropic Raman, radial and cartesian): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run, single on every device that runs it, mixed on FP64 devices", Tolerance = "1e-6, 1e-4")]
+        public void SpatialVectorKerr_ReducedPrecision_MeetsTheFp32Criteria()
+        {
+            var runs = new System.Collections.Generic.List<(string label, string precision, JsonObject compute)>();
+            foreach (var (b, d) in SingleDevices()) runs.Add((b.Name + " #" + d + " " + b.Devices[d].Name, "single", On(b, O("precision", "single", "device", d))));
+            if (new GpuBackend[] { GpuPlugin.Cuda, GpuPlugin.OpenCl }.Any(b => b.Unavailable == null && b.Devices.Any(d => d.Usable)))
+                foreach (var b in AllDevices()) runs.Add((b.Name, "mixed", On(b, O("precision", "mixed"))));
+            var failures = new System.Collections.Generic.List<string>();
+            foreach (var kind in new[] { "radial", "cartesian" })
+            {
+                var dbl = SpatialVector(kind, O("backend", "cpu"));
+                double yShare = dbl.Output.Ay == null ? 0 : dbl.Output.Ay.Sum(c => c.Magnitude * c.Magnitude) / (dbl.Output.Ax.Sum(c => c.Magnitude * c.Magnitude) + dbl.Output.Ay.Sum(c => c.Magnitude * c.Magnitude));
+                Assert.Greater(yShare, 0.05, kind + ": a vector field (both polarisations carry energy)");
+                double bd = dbl.Records.Sum(x => x.BIntegralRad);
+                Assert.Greater(bd, 0.3, kind + ": real nonlinearity");
+                foreach (var (dev, precision, compute) in runs)
+                {
+                    var r = SpatialVector(kind, (JsonObject)JsonValue.Parse(compute.ToJson(false)));
+                    string label = dev + " " + precision + " " + kind + " vector Kerr";
+                    Assert.True(OnDevice(r), label + ": ran on the device: " + Notes(r));
+                    Assert.True(Notes(r).Contains(precision == "single" ? GpuBackend.SingleNote : GpuBackend.MixedNote), label + ": in " + precision + " precision: " + Notes(r));
+                    var (e, l1, di, _) = Fp32Metrics(dbl, r);
+                    double bs = r.Records.Sum(x => x.BIntegralRad);
+                    Console.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "    {0}: energy {1:E2}, spectrum L1 {2:E2}, max |dI| / peak {3:E2}, B {4:F4} / {5:F4} rad", label, e, l1, di, bs, bd));
+                    if (!(e < 1e-6)) failures.Add(label + ": energy " + e.ToString("E2"));
+                    if (!(l1 < 1e-4)) failures.Add(label + ": spectrum L1 " + l1.ToString("E2"));
+                    if (!(Math.Abs(bs - bd) <= 1e-3 * bd)) failures.Add(label + ": B-integral " + bs + " against " + bd);
+                }
+            }
+            Assert.True(failures.Count == 0, string.Join("; ", failures));
+        }
+
         [Test(Category = "gpu", Reference = "the precision rule: a spatial element with an orientational (rotational Raman) response runs in double under compute.precision mixed (its kernels exist in double only) and says so", Tolerance = "1e-09")]
         public void SpatialRotationalGas_ReducedPrecision_RunsInDoubleWithANote()
         {
