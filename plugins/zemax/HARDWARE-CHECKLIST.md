@@ -55,9 +55,31 @@ Each mode prints `OpticStudio found at ...` and `Connected to OpticStudio <versi
 | standalone | `info --standalone --file <lens.zos>` | the surfaces of that file; afterwards **no** `OpticStudio.exe` left in the Task Manager |
 | standalone, Ctrl+C | `export export.json --standalone --file <lens.zos>`, press Ctrl+C during sampling | "interrupted: closing the standalone OpticStudio instance"; no `OpticStudio.exe` left |
 | standalone, bad file | `info --standalone --file nothere.zos` | the "could not load" message; no `OpticStudio.exe` left |
-| user extension | copy `artifacts\plugins\zemax\tools\net48\` to `Documents\Zemax\ZOS-API\Extensions\UltrafastEngine\`, start `UltrafastEngine.Zemax.exe` from Programming > User Extensions with the arguments `info --extension` if your version allows arguments | the system's surfaces; OpticStudio stays open (if arguments cannot be passed, say so: Z6 adds the menu integration) |
+| user extension | copy `artifacts\plugins\zemax\tools\net48\` to `Documents\Zemax\ZOS-API\Extensions\UltrafastEngine\`, start `UltrafastEngine.Zemax.exe` from Programming > User Extensions with the arguments `info --extension` if your version allows arguments | the system's surfaces; OpticStudio stays open (if arguments cannot be passed, that is expected: step 3c uses the program's own `extension` command, which needs none) |
 | wrong folder | `info --opticstudio C:\nothere` | the "found no OpticStudio in 'C:\nothere'" message |
 | licence | only if you have a Standard licence or a ZOS-API-less seat | the licence message naming the `LicenseStatus` value |
+
+## 3c. The menu entry: Programming > User Extensions (Z6)
+
+```
+artifacts\plugins\zemax\tools\net48\UltrafastEngine.Zemax.exe install-extension --dry-run
+artifacts\plugins\zemax\tools\net48\UltrafastEngine.Zemax.exe install-extension
+```
+
+Then copy `ZOSAPI_NetHelper.dll` from `<OpticStudio folder>\ZOS-API\Libraries` into `Documents\Zemax\ZOS-API\Extensions\UltrafastEngine\` yourself, put the
+export.json of step 4 next to a saved lens file, restart OpticStudio, open the lens.
+
+| step | expect |
+|---|---|
+| `install-extension --dry-run` | "Would copy N files ... to ...\Extensions\UltrafastEngine"; nothing is written |
+| `install-extension` | "Copied N files"; the list "not copied (OpticStudio's own)" names `ZOSAPI_NetHelper.dll` (when the build copied it) and no `ZOSAPI*.dll` is in the target folder |
+| Programming tab | **User Extensions** lists "UltrafastEngine" (if not: where does your version list extensions? paste the Programming ribbon) |
+| run the entry | a console window opens, prints "UltrafastEngine extension ...", `Connected to OpticStudio <version>, User Extension`, the export log and `Wrote ...\UltrafastEngine\<lens>.ufs` (confirms that OpticStudio starts the program with no arguments and that `ConnectToApplication` works there) |
+| afterwards | OpticStudio is still open with the lens; the entry can be run a second time |
+| no export.json beside the lens (rename it) | the message "No export configuration found. Looked for: ..." with three paths, exit code 1; window waits for a key |
+| unsaved lens (File > New) | the message "The lens in OpticStudio has no file name. Save it first" |
+| `UltrafastEngine.Zemax.extension.json` with `"runSpec": "run.json"` | the run's log and `Results: ...\UltrafastEngine\results` |
+| arguments (not needed; for information) | does your OpticStudio version offer a way to pass arguments to a user extension? If so, say how |
 
 ## 4. Export a system with a known answer
 
@@ -188,6 +210,7 @@ shows the expected focal length. Close the file without saving.
 * `ZOSAPI_Initializer.GetZemaxDirectory()`, `ZOSAPI_Connection.ConnectToApplication()`, `IZOSAPI_Application.LicenseStatus`, `ZOSMajorVersion` / `ZOSMinorVersion` / `ZOSSPVersion` exist with these names (step 1 fails to compile otherwise: paste the errors).
 * `ConnectAsExtension` returns null when no OpticStudio waits; the minimum version 20.1 is right; not calling `CloseApplication` in interactive mode leaves no stale connection (ZOSPy calls it there).
 
+* Menu entry (step 3c): that OpticStudio starts a program in `Documents\Zemax\ZOS-API\Extensions` from Programming > User Extensions without arguments, lists it by file name, and that `ConnectToApplication` works in a console program started that way.
 * ZemaxUnits member names (`Millimeters`, `Centimeters`, `Meters`, `Inches`).
 * `AddRay(wave, Hx, Hy, Px, Py, OPDMode)` and the column order of `ReadNextResult`.
 * `GetGlobalMatrix`: rotation row-major, origin in lens units.

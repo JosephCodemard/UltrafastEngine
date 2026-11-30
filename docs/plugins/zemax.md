@@ -26,6 +26,8 @@ UltrafastEngine.Zemax export <export.json> [-o system.ufs] [--save-sample s.ufsa
 UltrafastEngine.Zemax run <export.json> <run.json> [-o results]       export, then propagate in-process
 UltrafastEngine.Zemax info                                             surfaces, materials, coatings, wavelengths
 UltrafastEngine.Zemax thermal-lens <results> --element ID --surface N  write a gain element's thermal lens as a Gradient 1 surface
+UltrafastEngine.Zemax extension                                        what Programming > User Extensions runs (also: no arguments)
+UltrafastEngine.Zemax install-extension [--target folder] [--dry-run]  copy the program to the folder OpticStudio lists
 UltrafastEngine.Zemax selftest                                         fake systems, no OpticStudio needed
 connection: --interactive (default)          Interactive Extension -- in OpticStudio: Programming > Interactive Extension, then run
             --instance N                     Interactive Extension instance (default 0)
@@ -111,6 +113,35 @@ GBPS/GBPW rows, appended and removed in one go).
   Wavelengths vignetted on the chief ray are blocked at the vignetting surface.
 * **Materials.** Non-air media get OpticStudio's own index at the sampled wavelengths (`table`, relative to
   air) and, when the glass is a known built-in (F_SILICA, N-BK7...), the library's n2 and Raman via `base`.
+
+## OpticStudio menu entry (User Extension)
+
+With **Programming > User Extensions** the export is one click away. OpticStudio lists every program in
+`<Documents>\Zemax\ZOS-API\Extensions` there (the menu text is the program's file name) and starts the one you pick **without
+arguments**; `UltrafastEngine.Zemax.exe` then connects with `ConnectToApplication()` (the `--extension` mode) and exports the system that is
+open. Nothing is typed.
+
+1. Build the plugin (`dotnet build UltrafastEngine.sln -c Release`), then run `artifacts\plugins\zemax\tools\net48\UltrafastEngine.Zemax.exe install-extension`.
+   It copies the program to `<Documents>\Zemax\ZOS-API\Extensions\UltrafastEngine` (`--target` for another folder, `--dry-run` to see
+   what would be copied). It **never copies a `ZOSAPI*.dll`** (Ansys property): copy `ZOSAPI_NetHelper.dll` from
+   `<OpticStudio folder>\ZOS-API\Libraries` into that folder yourself, as for any ZOS-API extension.
+2. Restart OpticStudio; the entry appears under Programming > User Extensions.
+3. Save your lens, and put an `export.json` next to it. The extension looks, in this order, for `<lens>.export.json` and `export.json` beside
+   the lens file, then `export.json` beside the program. `UltrafastEngine.Zemax.extension.json` (beside the lens, else beside the program)
+   changes the defaults:
+
+   ```json
+   { "exportConfig": "export.json", "runSpec": "run.json", "outputDir": "UltrafastEngine", "saveSample": true, "pause": true }
+   ```
+
+   Relative paths are relative to that file. With a `runSpec` the system is also propagated and the results written to `<outputDir>\results`.
+4. Run the entry. A console window shows the same log as `export`; the output is `<lens folder>\UltrafastEngine\<lens>.ufs` (and
+   `.ufsample.json`). OpticStudio stays open with your system; with `"pause": true` (default) the window waits for a key.
+
+A missing `export.json`, an unsaved lens or a failed connection ends with a message that says what to do (exit codes as for `export`;
+the list of places searched is in the message). Why the settings come from files: OpticStudio passes no arguments to a user
+extension. The decisions are in `ExtensionPlan` and are unit-tested (`ZemaxConnectionTests.Extension_*`); that OpticStudio lists
+and starts the program like this is **not** checked without OpticStudio: `HARDWARE-CHECKLIST.md` step 3c.
 
 ## `export.json`
 
