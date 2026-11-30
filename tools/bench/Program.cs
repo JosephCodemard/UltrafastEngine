@@ -1,7 +1,7 @@
 // Developer benchmark for the speed work (docs/reference/speed.md): wall time of reference runs and of a 200-point study,
 // plus a digest of each output (energy, rms width, a hash of the spectrum) so a refactor can be checked against a golden file.
 // Usage: bench [--golden FILE | --check FILE] [case ...]   cases: spm-plate mpc-argon spatial-kerr scan-gdd scan-length fidelity fp32
-//        single (compute.precision single on every OpenCL / CUDA device that runs it: accuracy against the CPU and wall times)
+//        single (compute.precision single on every CUDA / OpenCL / Metal device that runs it: accuracy against the CPU and wall times)
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -158,7 +158,7 @@ namespace UltrafastEngine.Bench
             UltrafastEngine.Plugins.Gpu.GpuPlugin.RegisterStatic();
             var rows = new List<string>();
             var devs = new List<(UltrafastEngine.Plugins.Gpu.GpuBackend b, int d)>();
-            foreach (var b in new UltrafastEngine.Plugins.Gpu.GpuBackend[] { UltrafastEngine.Plugins.Gpu.GpuPlugin.Cuda, UltrafastEngine.Plugins.Gpu.GpuPlugin.OpenCl })
+            foreach (var b in new UltrafastEngine.Plugins.Gpu.GpuBackend[] { UltrafastEngine.Plugins.Gpu.GpuPlugin.Cuda, UltrafastEngine.Plugins.Gpu.GpuPlugin.OpenCl, UltrafastEngine.Plugins.Gpu.GpuPlugin.Metal })
                 if (b.Unavailable == null) foreach (var d in b.Devices) if (b.SingleCapable(d.Index)) devs.Add((b, d.Index));
             if (devs.Count == 0) return "no device runs compute.precision single";
             JsonObject On((UltrafastEngine.Plugins.Gpu.GpuBackend b, int d) x, string precision) => new JsonObject().Set("backend", x.b.Name).Set("device", x.d).Set("gpuMinPoints", 1).Set("precision", precision);

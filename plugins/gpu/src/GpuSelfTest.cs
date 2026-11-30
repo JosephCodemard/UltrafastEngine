@@ -21,10 +21,21 @@ namespace UltrafastEngine.Plugins.Gpu
     public static class GpuSelfTest
     {
         public const double Tolerance = 1e-6;
+        /// <summary>Tolerance of the single-precision self-test of a device without FP64 (largest sample, relative, against the CPU in double).</summary>
+        public const double SingleTolerance = 1e-4;   // measured 2026-11-30 on the Apple M3: 8e-7 (scalar), 3e-7 (vector)
+        /// <summary>Tolerance of the single-precision FFT check (FP32 rounding of a radix-4 FFT grows like log2(n) x 6e-8).</summary>
+        public const double SingleFftTolerance = 2e-6;
 
         /// <summary>One of the standard problems: "scalar", "vector", "radial", "cartesian", with grid size n (1-D)
         /// or n samples x transverse points.</summary>
         public static (SystemDescription, RunSpec) Problem(string kind, int n, int transverse, JsonObject compute)
+        {
+            var (sys, run) = ProblemJson(kind, n, transverse, compute);
+            return (SystemDescription.FromJson(sys), RunSpec.FromJson(run));
+        }
+
+        /// <summary>The system and run of <see cref="Problem"/> as JSON (to change before parsing).</summary>
+        public static (JsonObject system, JsonObject run) ProblemJson(string kind, int n, int transverse, JsonObject compute)
         {
             var mat = new JsonObject().Set("index", new JsonObject().Set("kind", "constant").Set("value", 1.45)).Set("n2", 2.7e-20)
                 .Set("raman", new JsonObject().Set("kind", "silica")).Set("ramanFraction", 0.18);
@@ -58,7 +69,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 .Set("physics", new JsonObject().Set("selfSteepening", true).Set("raman", true))
                 .Set("grid", new JsonObject().Set("auto", false).Set("n", n).Set("windowS", window));
             if (compute != null) run.Set("compute", compute);
-            return (SystemDescription.FromJson(sys), RunSpec.FromJson(run));
+            return (sys, run);
         }
 
         private static double Diff(RunResult a, RunResult b)
@@ -69,8 +80,16 @@ namespace UltrafastEngine.Plugins.Gpu
             return m > 0 ? e / m : e;
         }
 
-        private static JsonObject DeviceCompute(GpuBackend b, int device) =>
-            new JsonObject().Set("backend", b.Name).Set("device", device).Set("gpuMinPoints", 1);
+        private static JsonObject DeviceCompute(GpuBackend b, int device, bool single = false)
+        {
+            var c = new JsonObject().Set("backend", b.Name).Set("device", device).Set("gpuMinPoints", 1);
+            if (single) c.Set("precision", "single");
+            return c;
+        }
+
+        /// <summary>True when device <paramref name="device"/> has no double precision and runs the single-precision program (the Apple GPU through
+        /// OpenCL or Metal): its self-test runs in single precision.</summary>
+        private static bool SingleOnly(GpuBackend b, int device) => device >= 0 && device < b.Devices.Count && !b.Devices[device].DoublePrecision && b.SingleCapable(device);
 
         private static bool RanOnDevice(RunResult r) => r.Records.Any(x => x.Steps != null && x.Steps.Notes.Any(n => n.StartsWith("device: ")));
 
@@ -80,8 +99,9 @@ namespace UltrafastEngine.Plugins.Gpu
         {
             var res = new JsonObject().Set("backend", b.Name);
             if (b.Unavailable != null) return res.Set("passed", false).Set("error", b.Unavailable);
-            if (device < 0) device = b.Devices.FirstOrDefault(d => d.Usable)?.Index ?? 0;
-            res.Set("device", device).Set("name", device < b.Devices.Count ? b.Devices[device].Name : "?");
+            if (device < 0) device = b.Devices.FirstOrDefault(d => d.Usable)?.Index ?? b.Devices.FirstOrDefault(d => b.SingleCapable(d.Index))?.Index ?? 0;
+            bool single = SingleOnly(b, device);
+            res.Set("device", device).Set("name", device < b.Devices.Count ? b.Devices[device].Name : "?").Set("precision", single ? "single" : "double");
             var checks = new List<JsonValue>();
             bool all = true;
             void Add(string name, bool ok, double err, string note, double seconds)
@@ -97,26 +117,28 @@ namespace UltrafastEngine.Plugins.Gpu
                 var ctx = b.Context(device);
                 var s = GpuBackend.StreamFor(ctx);
                 var sw = Stopwatch.StartNew();
-                double err = FftCheck(s, 4096, 3, true) ;
-                err = Math.Max(err, FftCheck(s, 2048, 2, false));
-                err = Math.Max(err, StridedFftCheck(s));
-                Add("fft", err < 1e-12, err, ctx.VendorFftName ?? "built-in Stockham", sw.Elapsed.TotalSeconds);
+                double err = FftCheck(s, 4096, 3, !single, single);
+                err = Math.Max(err, FftCheck(s, 2048, 2, false, single));
+                err = Math.Max(err, StridedFftCheck(s, single));
+                Add("fft", err < (single ? SingleFftTolerance : 1e-12), err, single ? "built-in Stockham, single precision" : ctx.VendorFftName ?? "built-in Stockham", sw.Elapsed.TotalSeconds);
             }
             catch (Exception ex) { Add("fft", false, double.NaN, ex.Message.Split('\n')[0], 0); res.Set("checks", new JsonArray(checks.ToArray())).Set("passed", false); return res; }
             // propagation problems
-            foreach (var (kind, n, tr) in new[] { ("scalar", 4096, 0), ("vector", 4096, 0), ("radial", 512, 32), ("cartesian", 256, 16) })
+            // a single-precision-only device runs the 1-D problems in single precision (spatial elements need double on the device)
+            var problems = single ? new[] { ("scalar", 4096, 0), ("vector", 4096, 0) } : new[] { ("scalar", 4096, 0), ("vector", 4096, 0), ("radial", 512, 32), ("cartesian", 256, 16) };
+            foreach (var (kind, n, tr) in problems)
             {
                 try
                 {
                     var (sys, cpuRun) = Problem(kind, n, tr, new JsonObject().Set("backend", "cpu"));
-                    var (_, devRun) = Problem(kind, n, tr, DeviceCompute(b, device));
+                    var (_, devRun) = Problem(kind, n, tr, DeviceCompute(b, device, single));
                     var rc = Simulation.Run(sys, cpuRun);
                     var sw = Stopwatch.StartNew();
                     var rd = Simulation.Run(sys, devRun);
                     double t = sw.Elapsed.TotalSeconds;
                     bool used = RanOnDevice(rd);
                     double err = Diff(rd, rc);
-                    Add(kind, used && err < Tolerance, err, used ? null : "did not run on the device: " + FailNote(rd), t);
+                    Add(kind, used && err < (single ? SingleTolerance : Tolerance), err, used ? (single ? "single precision" : null) : "did not run on the device: " + FailNote(rd), t);
                 }
                 catch (Exception ex) { Add(kind, false, double.NaN, ex.Message.Split('\n')[0], 0); }
             }
@@ -129,14 +151,18 @@ namespace UltrafastEngine.Plugins.Gpu
         public static JsonArray Benchmark(GpuBackend b, int device)
         {
             var rows = new List<JsonValue>();
-            foreach (var (kind, n, tr) in new[] { ("scalar", 8192, 0), ("scalar", 65536, 0), ("vector", 32768, 0), ("radial", 1024, 64), ("cartesian", 512, 32) })
+            bool single = SingleOnly(b, device);
+            var problems = single ? new[] { ("scalar", 8192, 0), ("scalar", 65536, 0), ("vector", 32768, 0) }
+                : new[] { ("scalar", 8192, 0), ("scalar", 65536, 0), ("vector", 32768, 0), ("radial", 1024, 64), ("cartesian", 512, 32) };
+            foreach (var (kind, n, tr) in problems)
             {
                 var row = new JsonObject().Set("problem", kind).Set("n", n);
+                if (single) row.Set("precision", "single");
                 if (tr > 0) row.Set("transversePoints", kind == "cartesian" ? tr * tr : tr);
                 try
                 {
                     var (sys, cpuRun) = Problem(kind, n, tr, new JsonObject().Set("backend", "cpu"));
-                    var (_, devRun) = Problem(kind, n, tr, DeviceCompute(b, device));
+                    var (_, devRun) = Problem(kind, n, tr, DeviceCompute(b, device, single));
                     Simulation.Run(sys, devRun);   // warm-up (kernel compilation, plans)
                     var sw = Stopwatch.StartNew(); var rc = Simulation.Run(sys, cpuRun); double tc = sw.Elapsed.TotalSeconds;
                     sw.Restart(); var rd = Simulation.Run(sys, devRun); double td = sw.Elapsed.TotalSeconds;
@@ -155,18 +181,21 @@ namespace UltrafastEngine.Plugins.Gpu
             return Enumerable.Range(0, n).Select(_ => new Complex(r.NextDouble() - 0.5, r.NextDouble() - 0.5)).ToArray();
         }
 
-        public static double FftCheck(GpuStream s, int n, int batch, bool vendor)
+        /// <summary>Largest relative error of a batched device FFT against the managed FFT (both signs); with <paramref name="single"/> the data and
+        /// the kernels are single precision (the input is rounded to float first, so the error is the transform's own).</summary>
+        public static double FftCheck(GpuStream s, int n, int batch, bool vendor, bool single = false)
         {
             var x = Rand(n * batch, n);
+            if (single) x = x.Select(c => new Complex((float)c.Real, (float)c.Imaginary)).ToArray();
             double worst = 0;
-            using (var buf = s.Context.Alloc(16L * n * batch))
-            using (var f = new GpuFft(s, n, batch, vendor))
+            using (var buf = s.Context.Alloc((single ? 8L : 16L) * n * batch))
+            using (var f = new GpuFft(s, n, batch, vendor && !single, single))
                 foreach (int sign in new[] { -1, 1 })
                 {
-                    s.Write(buf, x);
+                    s.WriteComplex(buf, x, single);
                     f.Transform(buf, sign, sign > 0);
                     var got = new Complex[n * batch];
-                    s.Read(buf, got);
+                    s.ReadComplex(buf, got, single);
                     for (int b = 0; b < batch; b++)
                     {
                         var r = new Complex[n]; Array.Copy(x, b * n, r, 0, n);
@@ -180,16 +209,17 @@ namespace UltrafastEngine.Plugins.Gpu
         }
 
         /// <summary>FFT along the middle axis of a [4][16][8] array against the managed FFT.</summary>
-        public static double StridedFftCheck(GpuStream s)
+        public static double StridedFftCheck(GpuStream s, bool single = false)
         {
             int a = 4, nq = 16, inner = 8;
             var x = Rand(a * nq * inner, 7);
-            using (var buf = s.Context.Alloc(16L * x.Length))
-            using (var f = new GpuFft(s, nq, a * inner, inner, nq * inner, inner, false, x.Length))
+            if (single) x = x.Select(c => new Complex((float)c.Real, (float)c.Imaginary)).ToArray();
+            using (var buf = s.Context.Alloc((single ? 8L : 16L) * x.Length))
+            using (var f = new GpuFft(s, nq, a * inner, inner, nq * inner, inner, false, x.Length, single))
             {
-                s.Write(buf, x);
+                s.WriteComplex(buf, x, single);
                 f.Transform(buf, -1, false);
-                var got = new Complex[x.Length]; s.Read(buf, got);
+                var got = new Complex[x.Length]; s.ReadComplex(buf, got, single);
                 double worst = 0;
                 for (int i0 = 0; i0 < a; i0++)
                     for (int k = 0; k < inner; k++)
