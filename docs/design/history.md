@@ -1032,3 +1032,9 @@ remaining problem, `user-element/dazzler.png` untracked, is not from this WP), `
 
 * Version: README, roadmap (`ROADMAP.md` synced), index, install, releasing (step 8 generic, `a3` as the example), `python/README.md`, `AGENTS.md`, `PROJECT_STATUS.md`, `CHANGELOG.md` heading and decision E17a now say: `1.0.0a1` and `1.0.0a2` published, `1.0.0a3` next from `main`, files keep `1.0.0`, final after the Windows checks. Version strings in pyproject and props untouched.
 * New section "Known limitations of the alpha" in `docs/capabilities.md` (linked from index, install, README, roadmap): Windows/OpticStudio unverified, Zemax against a fake only, moved example numbers, chaotic cases, the 0.56 fs shock time source, memory estimate, carrier-resolved Raman 2 omega0 term, `selfSteepening: false` harmonics, spatial omega <= 0, carrier-resolved ionisation on `fieldHarmonic` 3, two-trace multiFrog. Each claim checked against `limitations.md`, history stages 55, 63-65 and 67 or the reference pages; `memory.md` now says the estimate can be up to ten times low.
+
+
+## Stage XX -- WP fix-6: the table field model declares its axis arrays  (2026-11-30, `dev/wp-fix-6`, macOS arm64)
+
+* CI job "Docs and example check" failed on `position-dependent-index/grin_variants.py` under strict options: the `model:field` kind `table` declared only `axes`, `values`, `outside`, while the parser (`TableField.FromSpec`) reads one array per axis letter. Declared optional `r`, `x`, `y`, `z` arrays (unit m) in `BuiltInInstruments.cs`; `outside` text now matches the parser (a number, or `clamp`). Regenerated `options.md` and the validation matrix.
+* Test `TableFieldModel_DeclaresItsAxisArrays` (SchemaTests): no warning with an `r` array, a typo key still warns. Examples using `kind: table` (position-dependent-index, delayed-light) pass `build/example_check.py` under strict options. Decision: no change to the parser (a non-numeric `outside` is treated as clamp, as documented).

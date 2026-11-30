@@ -216,7 +216,9 @@ namespace UltrafastEngine.Schema
                 .Num("centerXM", "m", "Centre x", "0").Num("centerYM", "m", "Centre y", "0").Num("background", "", "Value far from the centre", "0"));
             add(new ComponentSpec("model:field", "table", "Values on axes (x, y, z, r in any combination), interpolated.").DocAt(F)
                 .Str("axes", "Axes of the table, e.g. \"r\" or \"xy\"", "r").P("values", ParamType.Array, "", "Values (C order over the axes)", required: true)
-                .P("outside", ParamType.Any, "", "A number, or the edge values continue (default)"));
+                .Arr("r", "m", "Axis values of r, strictly ascending (required when \"r\" is in axes)").Arr("x", "m", "Axis values of x, strictly ascending (required when \"x\" is in axes)")
+                .Arr("y", "m", "Axis values of y, strictly ascending (required when \"y\" is in axes)").Arr("z", "m", "Axis values of z, strictly ascending (required when \"z\" is in axes)")
+                .P("outside", ParamType.Any, "", "A number used outside the table, or \"clamp\" (default): the edge values continue"));
             add(new ComponentSpec("model:field", "callback", "A host-language function f(x, y, z) registered by name.").DocAt(F).Str("name", "Registered callback name", required: true));
             add(new ComponentSpec("model:index", "sellmeier", "Sellmeier: n^2 = A + sum B lambda^2 / (lambda^2 - C) (lambda in um, C in um^2).").DocAt(D + "kinds-per-category")
                 .Arr("B", "", "B coefficients").Arr("C", "um^2", "C coefficients").Num("A", "", "Constant term", "1"));

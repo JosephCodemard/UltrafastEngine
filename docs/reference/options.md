@@ -2557,7 +2557,11 @@ Values on axes (x, y, z, r in any combination), interpolated. More: [spatial-pro
 |---|---|---|---|---|
 | `axes` | string |  | r | Axes of the table, e.g. "r" or "xy" |
 | `values` | array |  |  | Values (C order over the axes) **Required.** |
-| `outside` | any |  |  | A number, or the edge values continue (default) |
+| `r` | number or array | m |  | Axis values of r, strictly ascending (required when "r" is in axes) |
+| `x` | number or array | m |  | Axis values of x, strictly ascending (required when "x" is in axes) |
+| `y` | number or array | m |  | Axis values of y, strictly ascending (required when "y" is in axes) |
+| `z` | number or array | m |  | Axis values of z, strictly ascending (required when "z" is in axes) |
+| `outside` | any |  |  | A number used outside the table, or "clamp" (default): the edge values continue |
 
 ### filter / `constant`
 
