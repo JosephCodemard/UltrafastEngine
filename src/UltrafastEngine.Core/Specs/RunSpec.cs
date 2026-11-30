@@ -211,6 +211,8 @@ namespace UltrafastEngine.Specs
         public string ComputeFft { get; set; }
         /// <summary>Device index for GPU back-ends (-1: the back-end's choice).</summary>
         public int ComputeDevice { get; set; } = -1;
+        /// <summary>compute.devices: device indices over which a study's ensemble points are split; null when not given.</summary>
+        public int[] ComputeDevices { get; set; }
         /// <summary>"auto" back-end: smallest problem (complex samples per state) sent to a GPU (0: the back-end's default).</summary>
         public int GpuMinPoints { get; set; }
         /// <summary>GPU back-ends: concurrent element propagations per device (0: the back-end's default, 4).</summary>
@@ -314,6 +316,12 @@ namespace UltrafastEngine.Specs
                 r.ComputeFft = co.GetString("fft"); r.ComputeDevice = co.GetInt("device", -1);
                 r.GpuMinPoints = co.GetInt("gpuMinPoints", 0); r.DeviceSlots = co.GetInt("deviceSlots", 0); r.ComputeOptions = co;
                 r.ComputePrecision = co.GetString("precision", "double");
+                if (co.Has("devices"))
+                {
+                    var dv = co.GetArray("devices").AsDoubleArray();
+                    foreach (var d in dv) if (!(d >= 0) || d != Math.Floor(d)) throw new JsonException("compute.devices must be a list of device indices (whole numbers, 0 or more; ultrafast devices lists them); got " + d.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
+                    r.ComputeDevices = dv.Select(d => (int)d).ToArray();
+                }
                 double mlb = co.GetDouble("memoryLimitBytes", 0);
                 if (!(mlb >= 0)) throw new JsonException("compute.memoryLimitBytes must be 0 (no limit) or a positive number of bytes.");
                 r.MemoryLimitBytes = (long)mlb;

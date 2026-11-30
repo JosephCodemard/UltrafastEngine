@@ -86,6 +86,9 @@ device and an FP32-only one in the same machine, a single run takes the first de
 
 Parameter studies run their points as one device ensemble (all points' 1-D elements in the same launches; study key `ensemble`):
 [Parameter studies](../reference/studies.md), measured gains in [Speed](../reference/speed.md#device-ensembles-for-studies).
+With several devices, `"compute": {"devices": [0, 1]}` splits one study's ensemble points over them (equal contiguous parts, one stream each,
+bit-for-bit the one-device result; a failing device hands its points to the others or the CPU; the memory cap, slots and utilisation apply to each
+device): [Several devices](../reference/speed.md#several-devices).
 
 An expression is compiled with its parameters written in as constants, so a study that changes an expression parameter
 compiles one kernel per value; a study over anything else reuses the kernel. The device evaluates the same arithmetic as
@@ -213,7 +216,8 @@ the CPU (CPU and GPU then work together) and an explicit back-end waits.
 * **Slots follow the size.** `compute.deviceSlots` (default 4) is lowered to `floor(0.8 x total / needed)` (at least 1) when that many
   propagations of this size would not fit together; a problem close to the device size runs alone.
 * **Ensembles are halved for memory.** A study batch that does not fit is split in halves until it does, and every point's notes say so
-  (`an ensemble of 64 study points does not fit the free device memory (...); run as 32 + 32`).
+  (`an ensemble of 64 study points does not fit the free device memory (...); run as 32 + 32`). The cap `compute.gpuMemoryLimitBytes` halves
+  an ensemble the same way, for each device of `compute.devices`.
 * **Bounded caches.** Programs compiled for user-response expressions are kept per device up to 32 (least recently used released);
   the contexts are disposed by `GpuBackend.ReleaseContexts()`. The built-in kernels are compiled once and stay.
 * The decisions are pure functions (`GpuMemory.Fits`, `GpuMemory.MaxConcurrent`), tested with a fake device size

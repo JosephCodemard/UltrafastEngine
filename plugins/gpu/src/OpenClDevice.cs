@@ -300,7 +300,7 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 _c = c; Context = c;
                 int err;
-                _q = c.Api.CreateCommandQueue(c.Ctx, c.Device, 0, &err);
+                lock (OpenClApi.Gate) _q = c.Api.CreateCommandQueue(c.Ctx, c.Device, 0, &err);   // queue creation is serialised with program / kernel / context creation (several devices run in parallel)
                 OpenClApi.Check(err, "clCreateCommandQueue");
             }
 

@@ -3908,6 +3908,8 @@ class Compute(TypedDict, total=False):
     """CPU FFT provider (process-wide): auto = Accelerate on macOS, FFTW when installed, else managed Default: ULTRAFAST_FFT or auto."""
     device: int
     """GPU device index (ultrafast devices lists them) Default: -1 (first suitable)."""
+    devices: List[float]
+    """GPU back-ends: device indices over which a study's ensemble points are split, in order (ultrafast devices lists them); the result equals the one-device result bit for bit, a device that fails hands its points to the others or the CPU, and the limits below apply to each device. An index may appear twice. Replaces device for ensembles; the CLI --device overrides it. Default: none (device is used)"""
     gpuMinPoints: int
     """backend auto: smallest problem (complex samples) sent to a GPU; smaller ones stay on the CPU Default: 8192 (1-D), 32768 (spatial); 0 for an explicit GPU back-end."""
     memoryLimitBytes: float

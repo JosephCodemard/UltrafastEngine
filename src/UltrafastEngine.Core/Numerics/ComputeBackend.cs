@@ -69,6 +69,9 @@ namespace UltrafastEngine.Numerics
     public sealed class ComputeSettings
     {
         public int Device = -1;
+        /// <summary>compute.devices: GPU device indices over which a study's ensemble points are split (null or empty: only <see cref="Device"/>).
+        /// An index may appear twice: that device then takes two parts on separate streams.</summary>
+        public int[] Devices;
         public int GpuMinPoints;
         /// <summary>Concurrent element propagations per device (0: back-end default).</summary>
         public int DeviceSlots;
