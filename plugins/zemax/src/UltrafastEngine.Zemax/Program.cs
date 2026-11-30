@@ -112,7 +112,7 @@ Docs: docs/plugins/zemax.md";
             var sys = SystemBuilder.Build(sample, cfg, notes);
             foreach (var w in sample.Warnings) log("  WARNING: " + w);
             foreach (var n in notes) log("  " + n);
-            log("System: " + sys.Elements.Count + " elements (" + sys.Elements.Count(e => e.Type == "bulk") + " nonlinear passes, " + sys.Elements.Count(e => e.Type == "interface") + " surfaces)");
+            log("System: " + sys.Elements.Count + " elements (" + sys.Elements.Count(e => e.Type == "bulk" || e.Type == "crystal") + " nonlinear passes, " + sys.Elements.Count(e => e.Type == "interface") + " surfaces)");
             return (sys, sample);
         }
 

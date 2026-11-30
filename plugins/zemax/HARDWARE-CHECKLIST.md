@@ -141,6 +141,30 @@ the axis, each grating 700 mm from its mirror, the second grating parallel to th
 | `negative glass path` in the prism system | the ray at a wavelength other than the carrier meets the second prism's first face at a point where the glass thickness is negative (the surface is an infinite plane): OpticStudio must still trace it, otherwise place the second prism further into the beam (the GDD then adds the glass of the insertion) |
 | surface numbers | `fromSurface` and `toSurface` count Lens Data Editor rows (object = 0); paste the stage note if the GDD is off by a large factor |
 
+## 4e. Crystal surfaces (Z5)
+
+Build a system with a tilted nonlinear crystal: a 2 mm plate of BBO (a glass row from the OpticStudio catalogue or a model glass with n_o of BBO),
+cut at 29.2 deg to the face normal (type I SHG at 1.03 um), the beam at 10 deg incidence, the plate's optic axis in the plane of incidence
+(use a coordinate break for the tilt, then a *Birefringent In* surface or a plain row and the cut in your head). Add to `export.json`:
+
+```
+"crystals": [ { "matchMaterial": "<the glass name>", "crystal": "BBO", "interaction": { "process": "shg", "type": "I" },
+                "orientation": { "axis": [0.4886, 0, 0.8725] } } ]
+```
+
+(`axis` = [sin 29.2 deg, 0, cos 29.2 deg] in the local frame of the entry surface.) Run `export export.json -o system.ufs --save-sample sample.ufsample.json`, then check:
+
+| check | expect |
+|---|---|
+| the note `... chief ray at 1030.00 nm makes theta = ... deg, phi = ... deg` | no "no local-to-global matrix" message (otherwise `GetGlobalMatrix` failed: paste it) |
+| theta | equals the angle between the refracted chief ray and the optic axis, worked out by hand: with the plate tilted by 10 deg about y and the axis in the plane of incidence it is 29.2 deg +/- (10 deg - asin(sin 10 deg / n)), the sign depending on which side the axis leans. Compare with a ray trace: the direction cosines RAGA/B/C after the entry surface and the axis in global coordinates |
+| phi | 0 or 180 deg for an axis in the plane of incidence (the sign decides on which side the ray leans); 90 deg when the axis is perpendicular to it |
+| `lengthM` of the crystal element | 2 mm / cos(refraction angle), the chief-ray path inside the plate (GetGlobalMatrix and the ray coordinates agree: the geometry cross-check line says "agree") |
+| the frames in `sample.ufsample.json` | `frames[s]` is the rotation of surface `s` (row-major, local to global): for a surface behind a coordinate break with a 10 deg tilt about x its rows are those of that rotation, not its transpose (if the transpose appears, theta is wrong: report it) |
+| a mirror or a second coordinate break between the entry surface and the crystal | the `orientation.surface` given by number still works; theta changes with the frame, not with the order of the rows |
+
+Report any disagreement above 0.01 deg with the matrix OpticStudio's *Prescription Data* (Global Vertex Coordinates, orientation) gives for the same surface.
+
 ## 5. Run
 
 ```
@@ -172,4 +196,5 @@ shows the expected focal length. Close the file without saving.
 * ZERN parameters [Term, Wave, Samp (1 = 32x32, 2 = 64x64...), Field, Type (1 = Standard), Epsilon, Vertex]; ENPD / EXPD return diameters in lens units; positive OPD = wavefront ahead of the reference sphere (`opdSign` -1) (step 4b).
 * Paraxial rays (step 4c): the operand names PARX, PARY, PARA, PARB, PARC and their argument order (Surf, Wave, Hx, Hy, Px, Py); that PARA / PARB / PARC are direction cosines and PARX / PARY heights in lens units; the slope convention after mirrors (the code takes the cosine over |PARC| and the absolute index).
 * Dispersion stages (step 4d): that tilted plane surfaces and gratings in sequential mode give the signed gap lengths the group delay needs, including a negative glass path between two infinite planes, and that two concave mirrors facing each other trace the folded stretcher.
+* Crystal surfaces (step 4e): that `GetGlobalMatrix` returns the local-to-global rotation row-major (the same matrix the geometry cross-check already uses), and that the chief ray of a standard glass row is the ray inside the crystal.
 * Gradient 1: n0 is taken at the primary wavelength, the glass dispersion from the catalogue.

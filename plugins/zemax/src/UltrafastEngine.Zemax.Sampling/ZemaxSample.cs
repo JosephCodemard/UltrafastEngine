@@ -38,6 +38,8 @@ namespace UltrafastEngine.Zemax
         // [j][s]
         public double[][] Gx, Gy, Gz, Gl, Gm, Gn, Index, Opl, AoiRad, Nx, Ny, Nz;
         public int[] VignetteSurface { get; set; }
+        /// <summary>Local-to-global matrix of every surface (GetGlobalMatrix: r11 r12 r13 r21 r22 r23 r31 r32 r33 x0 y0 z0, lens units); index = surface, entry 0 null. Null when the read failed. The crystal orientation uses it.</summary>
+        public double[][] Frames { get; set; }
         public CoatingSample[][] Coating { get; set; }
 
         // Gaussian beam at the carrier, per surface (lens units)
@@ -90,6 +92,7 @@ namespace UltrafastEngine.Zemax
             o.Set("surfaces", rows);
             o.Set("gx", M(Gx)).Set("gy", M(Gy)).Set("gz", M(Gz)).Set("gl", M(Gl)).Set("gm", M(Gm)).Set("gn", M(Gn));
             o.Set("index", M(Index)).Set("opl", M(Opl)).Set("aoiRad", M(AoiRad)).Set("nx", M(Nx)).Set("ny", M(Ny)).Set("nz", M(Nz));
+            if (Frames != null) o.Set("frames", new JsonArray(Frames.Select(f => f == null ? JsonValue.Null : (JsonValue)JsonValue.FromArray(f))));
             if (VignetteSurface != null) o.Set("vignetteSurface", JsonValue.FromArray(VignetteSurface.Select(v => (double)v)));
             if (Coating != null)
             {
@@ -127,6 +130,7 @@ namespace UltrafastEngine.Zemax
                     Coating = r.GetString("coating", ""), Thickness = r.GetDouble("thickness", 0), SemiDiameter = r.GetDouble("semiDiameter", double.NaN), IsIgnored = r.GetBool("ignored", false)
                 });
             }
+            if (o.Has("frames") && !o["frames"].IsNull) s.Frames = o.GetArray("frames").Select(f => f.IsNull ? null : f.AsDoubleArray()).ToArray();
             if (o.Has("vignetteSurface")) s.VignetteSurface = o.GetDoubleArray("vignetteSurface").Select(v => (int)v).ToArray();
             if (o.Has("coating"))
                 s.Coating = o.GetArray("coating").Select(row => row.AsArray().Select(x =>
