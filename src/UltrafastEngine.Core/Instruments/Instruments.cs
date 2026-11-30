@@ -555,24 +555,30 @@ namespace UltrafastEngine.Instruments
         internal static double[] Trace(Complex[] e, string type, int m, Complex[] reference = null)
         {
             var trace = new double[m * m];
-            var row = new Complex[m];
-            for (int d = 0; d < m; d++)
+            // the m gated signals are the rows of one m x m array; one batched transform (on the device when there is one, BatchTransforms) gives the trace
+            int per = Math.Min(m, BatchTransforms.RowsPerCall(m));
+            for (int d0 = 0; d0 < m; d0 += per)
             {
-                int shift = d - m / 2;
-                for (int i = 0; i < m; i++)
+                int nr = Math.Min(per, m - d0);
+                var rows = new Complex[nr * m];
+                for (int d = d0; d < d0 + nr; d++)
                 {
-                    int j = i - shift;
-                    if (j < 0 || j >= m) { row[i] = Complex.Zero; continue; }
-                    switch (type)
+                    int shift = d - m / 2, o0 = (d - d0) * m;
+                    for (int i = 0; i < m; i++)
                     {
-                        case "pg": row[i] = e[i] * (Complex)(e[j].Magnitude * e[j].Magnitude); break;
-                        case "sd": row[i] = e[i] * e[i] * Complex.Conjugate(e[j]); break;
-                        case "x": row[i] = e[i] * reference[j]; break;
-                        default: row[i] = e[i] * e[j]; break;
+                        int j = i - shift;
+                        if (j < 0 || j >= m) { rows[o0 + i] = Complex.Zero; continue; }
+                        switch (type)
+                        {
+                            case "pg": rows[o0 + i] = e[i] * (Complex)(e[j].Magnitude * e[j].Magnitude); break;
+                            case "sd": rows[o0 + i] = e[i] * e[i] * Complex.Conjugate(e[j]); break;
+                            case "x": rows[o0 + i] = e[i] * reference[j]; break;
+                            default: rows[o0 + i] = e[i] * e[j]; break;
+                        }
                     }
                 }
-                var f = SpectralTransform.TimeToFreq(row);
-                for (int k = 0; k < m; k++) trace[d * m + k] = f[k].Real * f[k].Real + f[k].Imaginary * f[k].Imaginary;
+                BatchTransforms.TimeToFreqRows(rows, nr, m);
+                for (int q = 0; q < nr * m; q++) trace[d0 * m + q] = rows[q].Real * rows[q].Real + rows[q].Imaginary * rows[q].Imaginary;
             }
             return trace;
         }
@@ -650,24 +656,38 @@ namespace UltrafastEngine.Instruments
             var trace = new double[steps * cols];
             var peak = new double[steps]; var fwhm = new double[steps];
             var shgOmega = new double[cols];
-            for (int k = 0; k < steps; k++)
+            // batches of scan steps: spectra with the scan phase -> pulses (one batched transform) -> their squares -> SHG spectra (a second one);
+            // both run on the device when there is one (BatchTransforms)
+            int per = Math.Min(steps, BatchTransforms.RowsPerCall(n));
+            for (int k0 = 0; k0 < steps; k0 += per)
             {
-                var a = new Complex[n];
-                for (int i = 0; i < n; i++) a[i] = p.Ax[i] * Complex.FromPolarCoordinates(1, phiUnit[i] * x[k]);
-                var at = SpectralTransform.FreqToTime(a);
-                var pw = at.Select(c => c.Real * c.Real + c.Imaginary * c.Imaginary).ToArray();
-                fwhm[k] = PulseMetrics.Fwhm(g.Time, pw);
-                var sq = new Complex[n]; for (int i = 0; i < n; i++) sq[i] = at[i] * at[i];
-                var sf = SpectralTransform.TimeToFreq(sq);
-                double tot = 0;
-                for (int c = 0; c < cols; c++)
+                int nr = Math.Min(per, steps - k0);
+                var a = new Complex[nr * n];
+                for (int r = 0; r < nr; r++)
+                    for (int i = 0; i < n; i++) a[r * n + i] = p.Ax[i] * Complex.FromPolarCoordinates(1, phiUnit[i] * x[k0 + r]);
+                BatchTransforms.FreqToTimeRows(a, nr, n);
+                var sq = new Complex[nr * n];
+                for (int r = 0; r < nr; r++)
                 {
-                    int idx = n / 2 - cols / 2 + c;
-                    double v = sf[idx].Real * sf[idx].Real + sf[idx].Imaginary * sf[idx].Imaginary;
-                    trace[k * cols + c] = v; tot += v;
-                    if (k == 0) shgOmega[c] = 2 * g.OmegaCenter + g.OmegaOffset[idx];
+                    var pw = new double[n];
+                    for (int i = 0; i < n; i++) { var c = a[r * n + i]; pw[i] = c.Real * c.Real + c.Imaginary * c.Imaginary; sq[r * n + i] = c * c; }
+                    fwhm[k0 + r] = PulseMetrics.Fwhm(g.Time, pw);
                 }
-                peak[k] = tot;
+                BatchTransforms.TimeToFreqRows(sq, nr, n);
+                for (int r = 0; r < nr; r++)
+                {
+                    int k = k0 + r;
+                    double tot = 0;
+                    for (int c = 0; c < cols; c++)
+                    {
+                        int idx = n / 2 - cols / 2 + c;
+                        var z = sq[r * n + idx];
+                        double v = z.Real * z.Real + z.Imaginary * z.Imaginary;
+                        trace[k * cols + c] = v; tot += v;
+                        if (k == 0) shgOmega[c] = 2 * g.OmegaCenter + g.OmegaOffset[idx];
+                    }
+                    peak[k] = tot;
+                }
             }
             ApplyResponse(trace, steps, cols, shgOmega, s, o, peak);
             double mx = trace.Max(); if (mx > 0) for (int i = 0; i < trace.Length; i++) trace[i] /= mx;

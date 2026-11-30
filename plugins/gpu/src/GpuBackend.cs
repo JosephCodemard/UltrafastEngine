@@ -16,7 +16,7 @@ namespace UltrafastEngine.Plugins.Gpu
     /// (kernels compiled on first use), one stream per (device, thread) so concurrent runs overlap, the decision which
     /// problems go to the device, and a fall-back to the CPU with a note if the device fails.
     /// </summary>
-    public abstract class GpuBackend : IEnsembleBackend
+    public abstract class GpuBackend : IEnsembleBackend, IBatchTransformBackend
     {
         public abstract string Name { get; }
         public abstract int Priority { get; }
@@ -362,6 +362,41 @@ namespace UltrafastEngine.Plugins.Gpu
                 stats.Accepted = 0; stats.Rejected = 0; stats.BIntegralRad = 0; stats.BIntegralPulseAveragedRad = double.NaN; stats.MinStepM = double.PositiveInfinity; stats.MaxStepM = 0;
                 return Steppers.PropagateCpu(p, a0, st, stats, progress);
             }
+            finally { gate.Exit(); }
+        }
+
+        /// <summary>Instrument read-outs (FROG, d-scan, cross-correlator): <paramref name="rows"/> transforms of length <paramref name="n"/> in one batch
+        /// on the device (BatchTransforms). Null when done; else why the caller must use the CPU (small, busy, no memory, length, error).</summary>
+        public string TryRowFft(Complex[] data, int rows, int n, int exponentSign, bool normalize)
+        {
+            if (Unavailable != null) return Unavailable;
+            int dev = SelectDevice(IsAuto);
+            if (dev < 0) return "no usable device selected";
+            var info = _devices[dev];
+            if (!info.DoublePrecision) return "device #" + dev + " " + info.Name + " has no double precision";
+            if (!HasVendorFft && !GpuFft.BuiltInSupports(n)) return "length " + n + " is not a power of two (built-in GPU FFT)";
+            long pts = (long)rows * n;
+            if (pts < MinPoints(false)) return "small problem (" + pts + " samples < gpuMinPoints " + MinPoints(false) + ")";
+            long needed = 16L * pts * 2 + 16L * n;   // data, FFT scratch, twiddles
+            if (!GpuMemory.Fits(needed, FreeBytes(dev))) return "not enough free device memory (" + GpuMemory.Short(needed, FreeBytes(dev)) + ")";
+            var gate = Gate(dev);
+            if (!gate.Enter(SlotLimit(dev, needed), !IsAuto)) return "all device slots busy";
+            try
+            {
+                var s = StreamFor(Context(dev));
+                using (var buf = s.Context.Alloc(16L * pts))
+                using (var fft = new GpuFft(s, n, rows, true))
+                {
+                    var host = data.Length == pts ? data : null;
+                    if (host != null) s.Write(buf, host); else s.Write(buf, data, 0, (int)pts);
+                    fft.Transform(buf, exponentSign, normalize);
+                    var outp = host ?? new Complex[pts];
+                    s.Read(buf, outp);
+                    if (host == null) Array.Copy(outp, data, pts);
+                }
+                return null;
+            }
+            catch (GpuException ex) { return Name + " failed (" + ex.Message.Split('\n')[0] + ")"; }
             finally { gate.Exit(); }
         }
 

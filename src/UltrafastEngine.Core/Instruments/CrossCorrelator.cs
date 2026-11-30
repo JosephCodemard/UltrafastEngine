@@ -54,22 +54,23 @@ namespace UltrafastEngine.Instruments
             double acc = s.GetDouble("shgAcceptanceFwhmM", double.NaN);
             if (!double.IsNaN(acc) && acc > 0)
             {
-                var f = SpectralTransform.TimeToFreq(e2);
+                var f = (Complex[])e2.Clone(); BatchTransforms.TimeToFreqRows(f, 1, n);
                 double lam2 = Math.PI * PhysicalConstants.SpeedOfLightMPerS / g.OmegaCenter;   // SH wavelength
                 double dw = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS * acc / (lam2 * lam2);
                 for (int i = 0; i < n; i++) f[i] *= Math.Exp(-2 * Math.Log(2) * Math.Pow(g.OmegaOffset[i] / dw, 2)) ;
-                e2 = SpectralTransform.FreqToTime(f);
+                BatchTransforms.FreqToTimeRows(f, 1, n); e2 = f;
             }
             if (s.Has("gateArm") && s["gateArm"].Kind == JsonKind.Object) e2 = PropagateGateArm(ctx, s.GetObject("gateArm"), e2, o);
             var G = e2.Select(z => z.Real * z.Real + z.Imaginary * z.Imaginary).ToArray();
             // ---- S(tau) = sum_t I(t) G(t - tau), linear correlation by zero-padded FFT
             int m = 2 * n;
-            var fi = new Complex[m]; var fg = new Complex[m];
-            for (int i = 0; i < n; i++) { fi[i] = I[i]; fg[i] = G[i]; }
-            var FI = SpectralTransform.TimeToFreq(fi); var FG = SpectralTransform.TimeToFreq(fg);
-            var prod = new Complex[m];
-            for (int k = 0; k < m; k++) prod[k] = FI[k] * Complex.Conjugate(FG[k]);
-            var corr = SpectralTransform.FreqToTime(prod);
+            // the two spectra are rows of one batch, the product goes back in a second transform (device when there is one: BatchTransforms)
+            var both = new Complex[2 * m];
+            for (int i = 0; i < n; i++) { both[i] = I[i]; both[m + i] = G[i]; }
+            BatchTransforms.TimeToFreqRows(both, 2, m);
+            var corr = new Complex[m];
+            for (int k = 0; k < m; k++) corr[k] = both[k] * Complex.Conjugate(both[m + k]);
+            BatchTransforms.FreqToTimeRows(corr, 1, m);
             // corr is centred (FFT-shifted convention of SpectralTransform): find the lag axis by locating zero lag
             var lags = new double[m]; var S = new double[m];
             // SpectralTransform works on centred arrays: element index j <-> lag (j - m/2) dt
