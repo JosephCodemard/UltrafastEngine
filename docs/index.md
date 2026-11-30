@@ -69,6 +69,9 @@ Every figure is drawn by `ultrafast.plotting` or by the example's own script; th
 | ghosts, echoes, scatter, ring-down | [Delayed light](reference/delayed-light.md) |
 | model my instruments, compare with measurements | [Instruments](reference/instruments.md), [Measured data](reference/measured-data.md) |
 | fit the model to my lab, reuse it on new inputs, propagate backward | [Fitting plugin](plugins/fitting.md), [example 26](examples/DigitalTwin/transforms/README.md) |
+| correct a wavefront, shape a beam with a DM or SLM, combine tiled apertures | [Adaptive optics plugin](plugins/ao.md), [AdaptiveOptics examples](examples/AdaptiveOptics/README.md) |
+| optical computing (correlator, convolution, matrix-vector) | [Computing examples](examples/Computing/README.md) |
+| a worked example for each topic | [Examples](examples/README.md), [gallery](gallery.md) |
 | install or check plugins | [Installing plugins](plugins/installing.md) |
 | scan, optimise, retrieve a pulse | [Studies](reference/studies.md), [Pulse retrieval](reference/retrieval.md) |
 | plug in my own function or element | [Extending](reference/extending.md), [Python](reference/python.md), [C API](reference/c-api.md) |

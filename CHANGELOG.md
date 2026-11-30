@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Landing pages (2026-11-30, WP D6)**
+- `docs/examples/README.md` lists each of the 65 example folders exactly once (the four `Computing` examples were missing from the tables); `docs/index.md` and `docs/concepts.md` link the examples, AO and Computing; the fitting, GPU, twin and Zemax plugin pages got a "What is checked" section; `PROJECT_STATUS.md` has one C# test row (786 pass at `0a61141`) and 65 example folders.
+
 **Complex-field shaping with a phase-only SLM (2026-11-30, WP D4)**
 - New example [`AdaptiveOptics/complex-field-slm`](docs/examples/AdaptiveOptics/complex-field-slm/README.md): a vortex and a pi-step (amplitude and phase) written with Bolduc and double-phase holograms on the `slm` element, a 4f relay with a Fourier-plane iris, and the overlap with the target measured by a matched filter of engine elements: 0.997 and 0.984 (Bolduc), 1.000 (double phase), 0.81 and 0.69 with the phase alone. `python/tests/test_complex_field_slm.py` holds the engine within 0.01 of the NumPy filtering of the written hologram. No engine change.
 

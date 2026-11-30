@@ -197,6 +197,14 @@ the CPU (CPU and GPU then work together) and an explicit back-end waits.
 * The decisions are pure functions (`GpuMemory.Fits`, `GpuMemory.MaxConcurrent`), tested with a fake device size
   (`GpuMemoryTests`). See [memory](../reference/memory.md) for the host-side estimate.
 
+## What is checked
+
+`GpuTests` compare every device kernel with the CPU result (field, B-integral, step count) in double precision:
+the FFT (contiguous and strided), 1-D scalar and vector Kerr with Raman and steepening, the radial and cartesian
+spatial models and the UPPE coupling; `GpuMemoryTests` check the fit-in-memory decision and the CPU fall-back.
+Verified devices: CUDA and OpenCL on one RTX 3060 Ti, and PoCL (CPU OpenCL, FP64) on macOS arm64 and in the Linux CI job.
+Not checked: AMD and Intel OpenCL, data-centre cards. Without a double-precision device the tests skip. Details: [Testing](../testing.md).
+
 ## How it works (for developers and AI agents)
 
 Source: `plugins/gpu/src/`.

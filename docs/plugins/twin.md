@@ -92,6 +92,13 @@ construction of the synthetic lab (placement; a phase proportional to the energy
 * A tracker needs the expected drift in physical units: at the fitted sigma (0.006 nm) a 0.5 nm shift was followed only 17 % in three
   steps; with `process_sigma` 0.3 nm it followed in one update.
 
+## What is checked
+
+`python/tests/test_twin.py` and `PluginTests` use a synthetic lab whose hidden centre, width and slope are known: the
+fit recovers them, held-out energies inside and outside the training range are predicted (chi-squared per point about 1),
+a saturating lab is flagged `fits-training-only`, and stored dependences reproduce the fitted values. Not checked: a real
+lab ([Testing](../testing.md)).
+
 ## Limits and not built
 
 * The MCP server for agents is the core package's `ultrafast-mcp` ([agents](../agents.md)), not part of this plugin; `ultrafast_twin serve` starts it.
