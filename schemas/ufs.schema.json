@@ -4419,6 +4419,43 @@
       },
       "additionalProperties": false
     },
+    "obj.fiberCapillary": {
+      "type": "object",
+      "description": "Hollow dielectric capillary guiding the EH_1m mode (Marcatili-Schmeltzer 1964): n_eff = n_gas - u^2 c^2 / (2 n_gas w^2 a^2), power loss 2 u^2 nu_n / (k1^2 a^3), nu_n = (nu^2 + 1) / (2 sqrt(nu^2 - 1)), nu = n_clad / n_gas.",
+      "properties": {
+        "coreRadiusM": {
+          "type": "number",
+          "description": "Bore (core) radius a; override as capillary.coreRadiusM [m]"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["EH11", "EH12", "EH13", "EH14", "EH15"],
+          "description": "Mode EH_1m (u = m-th zero of J0) Default: EH11."
+        },
+        "claddingMaterial": {
+          "type": "string",
+          "description": "Cladding (wall) material Default: FusedSilica."
+        },
+        "claddingIndex": {
+          "type": "number",
+          "description": "Constant cladding index (instead of claddingMaterial)"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["coreRadiusM"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "obj.fiberEffectiveArea": {
       "type": "object",
       "description": "Fibre effective area vs wavelength (its value at the carrier sets the area; end values are held outside the table).",
@@ -4812,7 +4849,18 @@
         },
         "material": {
           "type": "string",
-          "description": "Bulk material for the dispersion (alternative to betas)"
+          "description": "Bulk material for the dispersion (alternative to betas); a gas fills a hollow core and brings its n2, rotational Raman and ionisation data"
+        },
+        "capillary": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.fiberCapillary"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Hollow-capillary waveguide filled with the gas of \"material\": the EH_1m mode's loss and dispersion after Marcatili and Schmeltzer (1964), A_eff 1.497 a^2 for EH11 (docs/reference/fibers.md#hollow-capillary)"
         },
         "effectiveIndex": {
           "type": "number",
@@ -4823,7 +4871,7 @@
         },
         "n2": {
           "type": "number",
-          "description": "Nonlinear index (with effectiveAreaM2 or modeFieldDiameterM, instead of gamma) [m^2/W] Default: 2.6e-20."
+          "description": "Nonlinear index (with effectiveAreaM2 or modeFieldDiameterM, instead of gamma) [m^2/W] Default: 2.6e-20; a gas material's own n2."
         },
         "effectiveAreaM2": {
           "type": "number",
@@ -4890,7 +4938,7 @@
           "description": "Saturated rate-equation gain of a doped core with forward and backward ASE (Giles-Desurvire, steady state of the pulse train's average powers; docs/reference/fibers.md#rate-equation-gain)"
         },
         "raman": {
-          "description": "Raman model: \"silica\" (Blow-Wood), \"linAgrawal\", \"hollenbeck\", \"none\" / false, or a delayed-response model Default: \"silica\"."
+          "description": "Raman model: \"silica\" (Blow-Wood), \"linAgrawal\", \"hollenbeck\", \"none\" / false, or a delayed-response model Default: \"silica\"; \"none\" for a gas material (its rotational Raman is kept)."
         },
         "ramanFraction": {
           "type": "number",

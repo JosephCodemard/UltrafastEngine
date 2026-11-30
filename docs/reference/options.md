@@ -447,10 +447,11 @@ A single-mode fibre or waveguide: Taylor betas, a dispersion curve or a material
 | `betasPsKm` | number or array | ps^k/km |  | Taylor coefficients [beta2, beta3, ...] in ps^k/km (pyNLO / fibre-datasheet units) |
 | `referenceWavelengthM` | number | m | the carrier | Wavelength of the Taylor expansion |
 | `dispersion` | object (`fiberDispersion`) |  |  | Dispersion curve {wavelengthsM, dPsNmKm \| beta2S2PerM} (alternative to betas) |
-| `material` | string |  |  | Bulk material for the dispersion (alternative to betas) |
+| `material` | string |  |  | Bulk material for the dispersion (alternative to betas); a gas fills a hollow core and brings its n2, rotational Raman and ionisation data |
+| `capillary` | object (`fiberCapillary`) |  |  | Hollow-capillary waveguide filled with the gas of "material": the EH_1m mode's loss and dispersion after Marcatili and Schmeltzer (1964), A_eff 1.497 a^2 for EH11 (docs/reference/fibers.md#hollow-capillary) |
 | `effectiveIndex` | number |  | 1.45 | Mode index at the reference (sets only the absolute phase / group delay) |
 | `gamma` | any | 1/(W m) |  | Nonlinear coefficient: a number, or an expression in z (m) for a tapered fibre |
-| `n2` | number | m^2/W | 2.6e-20 | Nonlinear index (with effectiveAreaM2 or modeFieldDiameterM, instead of gamma) |
+| `n2` | number | m^2/W | 2.6e-20; a gas material's own n2 | Nonlinear index (with effectiveAreaM2 or modeFieldDiameterM, instead of gamma) |
 | `effectiveAreaM2` | number | m^2 | 1e-11 with gamma | Effective mode area |
 | `modeFieldDiameterM` | number | m |  | Mode-field diameter (A_eff = pi MFD^2 / 4) |
 | `effectiveArea` | object (`fiberEffectiveArea`) |  |  | Frequency-dependent effective area {wavelengthsM, areasM2 \| modeFieldDiametersM} (Laegsgaard form, photon number conserved; instead of effectiveAreaM2) |
@@ -460,7 +461,7 @@ A single-mode fibre or waveguide: Taylor betas, a dispersion curve or a material
 | `gainDbPerM` | number | dB/m | 0 | Flat (small-signal) gain |
 | `gain` | object (`fiberGain`) |  |  | Gain spectrum {wavelengthsM, dbPerM, outputEnergyJ \| outputPowerW} |
 | `rateEquations` | object (`fiberRateEquations`) |  |  | Saturated rate-equation gain of a doped core with forward and backward ASE (Giles-Desurvire, steady state of the pulse train's average powers; docs/reference/fibers.md#rate-equation-gain) |
-| `raman` | any |  | "silica" | Raman model: "silica" (Blow-Wood), "linAgrawal", "hollenbeck", "none" / false, or a delayed-response model |
+| `raman` | any |  | "silica"; "none" for a gas material (its rotational Raman is kept) | Raman model: "silica" (Blow-Wood), "linAgrawal", "hollenbeck", "none" / false, or a delayed-response model |
 | `ramanFraction` | number |  | the model's (0.18; Lin-Agrawal 0.245) | Raman fraction |
 | `nonlinear` | boolean |  | true | false forces linear propagation |
 | `selfSteepening` | boolean |  | run setting | Self-steepening (optical shock) |
@@ -1574,6 +1575,17 @@ Laboratory air.
 |---|---|---|---|---|
 | `indexReference` | `"air"` \| `"vacuum"` |  | vacuum (air for zemax exports) | Quoted data are relative to air (OpticStudio) or vacuum |
 | `air` | object (`air`) |  |  | Air: temperatureC, pressurePa, humidity, co2ppm, or an index model with kind |
+
+### `fiberCapillary`
+
+Hollow dielectric capillary guiding the EH_1m mode (Marcatili-Schmeltzer 1964): n_eff = n_gas - u^2 c^2 / (2 n_gas w^2 a^2), power loss 2 u^2 nu_n / (k1^2 a^3), nu_n = (nu^2 + 1) / (2 sqrt(nu^2 - 1)), nu = n_clad / n_gas.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `coreRadiusM` | number | m |  | Bore (core) radius a; override as capillary.coreRadiusM **Required.** |
+| `mode` | `"EH11"` \| `"EH12"` \| `"EH13"` \| `"EH14"` \| `"EH15"` |  | EH11 | Mode EH_1m (u = m-th zero of J0) |
+| `claddingMaterial` | string |  | FusedSilica | Cladding (wall) material |
+| `claddingIndex` | number |  |  | Constant cladding index (instead of claddingMaterial) |
 
 ### `fiberDispersion`
 

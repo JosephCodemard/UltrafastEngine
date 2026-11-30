@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **826 tests** in 89 classes. **553** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **31** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **832 tests** in 90 classes. **559** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **31** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -45,6 +45,7 @@ Every C# test of the engine: **826 tests** in 89 classes. **553** of them check 
 | [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 37 | 32 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
+| [Fibres: hollow-capillary gas waveguide (Marcatili-Schmeltzer)](#hollowcapillarytests) | `HollowCapillaryTests` | 6 | 6 |
 | [Component sheet: instruments and chi(2) crystals at 515 nm / 1030 nm / 2 um](#instrumentcrystalcomponenttests) | `InstrumentCrystalComponentTests` | 4 | 4 |
 | [Instrument device models: resolution, acceptance, detectors, filters](#instrumentdevicetests) | `InstrumentDeviceTests` | 8 | 3 |
 | [Instrument fixes: band edges, IAC peak, cross-correlator resolution and arms](#instrumentfixestests) | `InstrumentFixesTests` | 5 | 5 |
@@ -802,6 +803,19 @@ HITRAN plugin: line shapes, files, partition sums, absorption in air.
 | `WaterLines_InsideASolver_ReachTheTailLikeALinearGap` | cross-check: the same gap, linear, on the exact step | 2 % |
 | `WaterLines_TailLedger_ReproducesTheBruteForce2nsWindow` | cross-check: one 2 ns window | 1e-05, 0.1 %, 2 % |
 | `WaterVapour_FractionFollowsTheSaturationPressure` | saturation vapour pressure of water, 2339 Pa at 20 °C | 1e-12, 0.5 % |
+
+## HollowCapillaryTests
+
+Fibres: hollow-capillary gas waveguide (Marcatili-Schmeltzer).
+
+| test | reference | tolerance |
+|---|---|---|
+| `EffectiveArea_OfTheJ0Mode` | integral of the J0 mode profile (independent quadrature: 1.497169, 1.145533) | 1e-5 |
+| `Eh11_LossAndBeta2_MatchMarcatiliSchmeltzer` | Marcatili & Schmeltzer, Bell Syst. Tech. J. 43, 1783 (1964): gamma_nm of the EH modes of a hollow dielectric guide | 1e-6 |
+| `Errors_AreExplicit` | input validation | -- |
+| `GasFill_KeepsGasNonlinearity_AndAddsWaveguideDispersion` | identity: the gas material's own n2 and rotational response; beta2 = beta2_gas + beta2_wg to first order in the waveguide term | 1e-12, 2e-3 |
+| `LinearRun_TransmissionAndPhase_AreExpIGammaL` | Marcatili & Schmeltzer (1964): exp(i gamma L) per frequency | 1e-9 (transmission), 1e-6 (phase) |
+| `Nisoli1996_KryptonHollowFibre_Throughput_AndBandwidth` (slow) | Nisoli, De Silvestri & Svelto, Appl. Phys. Lett. 68, 2793 (1996): 140 fs, 660 uJ -> 10 fs, 240 uJ (Kr, 2 atm) | transmission 3 %; TL <= 10 fs |
 
 ## InstrumentCrystalComponentTests
 

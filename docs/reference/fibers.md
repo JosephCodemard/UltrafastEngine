@@ -19,7 +19,7 @@ Every key with its default is in [options: `fiber`](options.md#fiber-also-fibre-
 
 | group | keys |
 |---|---|
-| dispersion | `betasSkPerM` or `betasPsKm`, `referenceWavelengthM`, `dispersion`, `material`, `effectiveIndex` |
+| dispersion | `betasSkPerM` or `betasPsKm`, `referenceWavelengthM`, `dispersion`, `material`, `effectiveIndex`; `capillary` (a gas-filled hollow capillary, [below](#hollow-capillary)) |
 | nonlinearity | `gamma`, or `n2` with `effectiveAreaM2` / `modeFieldDiameterM`; `effectiveArea` (a table), `shockTimeS`; `raman`, `ramanFraction` |
 | loss and gain | `lossDbPerKm`, `loss`, `gainDbPerM`, `gain`; or `rateEquations` ([below](#rate-equation-gain)) |
 | passed to the inner bulk element | `nonlinear`, `selfSteepening`, `timeResponse`, `replaceKerr`, `transverse`, `ionization` |
@@ -33,7 +33,7 @@ Every key with its default is in [options: `fiber`](options.md#fiber-also-fibre-
 | `betasSkPerM` | [β2, β3, ...] in s^k/m, about `referenceWavelengthM` (old name `betas`, still accepted) |
 | `betasPsKm` | the same in ps^k/km (pyNLO and datasheet units) |
 | `dispersion` | a curve: `{"wavelengthsM": [...], "dPsNmKm": [...]}` (dispersion parameter D) or `"beta2S2PerM"`; integrated twice to β(ω). β2(ω) is a natural cubic spline through a table of 4 or more points (a linear interpolation was 0.8 % off for a 53-point table near D = 0), linear for 2 or 3 points, and held at its end values outside the table |
-| `material` | a bulk material instead (for example a hollow-core fibre filled with a gas, or an unguided rod) |
+| `material` | a bulk material instead (for example a gas, or an unguided rod); with `capillary` the gas that fills a hollow capillary |
 
 The constant and linear terms of β only set the absolute phase and group delay, which the engine removes;
 `effectiveIndex` (1.45) sets only that absolute phase and delay.
@@ -105,6 +105,42 @@ can reach zero when τ > 1/ω0 (at ω = ω0 − 1/τ). It is a first-order model
 ω0 (1 + τ (ω − ω0)), clamped at 0 below ω0 − 1/τ, in place of ω). The GPU plugin takes `shockTimeS`. An `effectiveArea` table keeps the element on the
 CPU (the note says why). With a `transverse` (spatial) model, the mode is the propagated field itself, so either key is
 an error there.
+
+### Hollow capillary
+
+A `capillary` object turns the fibre into a gas-filled hollow dielectric capillary (a hollow-fibre compressor), guided in the
+EH₁ₘ mode of Marcatili and Schmeltzer (Bell Syst. Tech. J. 43, 1783 (1964)). `material` is the gas that fills it:
+
+```jsonc
+"materials": { "kr": { "gas": { "species": "Kr", "pressureBar": 2.0 } } },
+"elements": [ { "id": "hf", "type": "fiber", "lengthM": 0.7, "material": "kr",
+                "capillary": { "coreRadiusM": 70e-6 } } ]        // EH11, fused-silica wall
+```
+
+| key | meaning |
+|---|---|
+| `coreRadiusM` | bore radius a (required); a run override or study varies it as `capillary.coreRadiusM` |
+| `mode` | `EH11` (default) to `EH15`; u is the m-th zero of J0 (2.405, 5.520, 8.654, ...) |
+| `claddingMaterial` | wall material, default `FusedSilica` (its index at each frequency) |
+| `claddingIndex` | a constant wall index instead |
+
+Marcatili and Schmeltzer give, for a core of index 1 and a wall of index ν, the complex propagation constant
+
+γ = k [1 − ½ (u λ / 2πa)² (1 − i ν_n λ / (π a))],   ν_n = (ν² + 1) / (2 √(ν² − 1)) (EH modes).
+
+The engine writes the gas into it with the core wavenumber k₁ = n_gas ω / c in place of k and ν = n_clad / n_gas; at
+n_gas = 1 this is the 1964 result exactly. Per frequency:
+
+* mode index n_eff = n_gas − u² c² / (2 n_gas ω² a²), so β2 = β2,gas − u² c / (n_gas ω³ a²) (the waveguide term is anomalous
+  and grows as 1/a²);
+* power loss 2α = 2 u² ν_n / (k₁² a³), which grows as λ² / a³ (EH11 at 800 nm, a = 125 µm, fused silica: 0.616 dB/m);
+* effective area A_eff = 2π [∫ J0² r dr]² / ∫ J0⁴ r dr over the bore: 1.497 a² for EH11, 1.146 a² for EH12. `gamma`, or an area
+  key, replaces it.
+
+A gas `material` (with or without `capillary`) brings its own nonlinearity: `n2` defaults to the gas's pressure-scaled electronic
+n2 (not silica's 2.6e-20), `raman` defaults to `"none"` (no silica Raman), the rotational Raman response of a molecular gas is kept, and
+`ionization` uses the gas's species and pressure (PPT by default; [Ionisation](ionization.md)). The element notes give the loss,
+transmission and β2 at the carrier. A bore under 20 wavelengths gets a note: the model is first order in λ / a.
 
 ### Loss and gain
 
@@ -290,6 +326,31 @@ reported lengths.
 Not yet compared with a published measured Yb-fibre amplifier: no openly readable paper with the full parameter set was found
 during the work package (see the limits).
 
+### Hollow capillary
+
+`HollowCapillaryTests` checks the following:
+
+* The compiled mode's propagation constant and power loss equal Re γ and 2 Im γ of Marcatili and Schmeltzer (1964), written in the
+  paper's own variables, to 1e-9 for three bores, wavelengths and wall indices; β2 of the waveguide term equals the second
+  derivative of their Re γ to 1e-6 (the acceptance); EH11 at 800 nm, 125 µm, ν = 1.45 loses 0.6163 dB/m.
+* End to end: a linear run through 0.5 m of a 50 µm capillary transmits exp(−2 Im γ L) at every frequency (1e-9), and its spectral phase
+  is Re γ(ω) L after the frame's group delay (1e-6 of a 2-rad dispersive phase).
+* A_eff of the J0 mode: 1.49717 a² (EH11) and 1.14553 a² (EH12) against an independent quadrature (1e-5).
+* A gas fill (N2, 2 bar) keeps the gas's n2, its rotational response and the gas ionisation branch, and has no silica Raman; β2 = β2,gas + the
+  waveguide term (2e-3).
+* The published hollow-fibre compressor of Nisoli, De Silvestri and Svelto (Appl. Phys. Lett. 68, 2793 (1996); slow test): 140 fs,
+  660 µJ through 70 cm of a 140 µm bore with krypton at 2 atm, compressed to 10 fs with 240 µJ. The energies and durations are from
+  the abstract. The bore, length and gas come from the report of the CLEO '96 talk in Laser Focus World (1 July 1996) and were not
+  checked against the paper. The 800 nm carrier is assumed. The Kerr-only throughput equals the
+  Marcatili-Schmeltzer transmission at the carrier, 0.569 (3 %); with PPT ionisation it is 0.40, above the published overall 0.36
+  (coupling and prisms included); the spectrum supports the 10 fs.
+
+**Known disagreement with Nisoli 1996.** The model broadens much more than the experiment: the transform limit is 1.4 fs (Kerr only)
+or 2.5 fs (with ionisation), while 10 fs was measured. The transform limit reaches 10 fs at about 100 µJ coupled. Two causes are likely.
+The pulse is 2.4 times the critical power of 2 atm krypton, which the 1-D mode model does not follow. The energy coupled into EH11 and the
+compressor's acceptance are not published. The engine's krypton n2 is a catalogue value good to about 20 %. The comparison will be
+redone when a source states the coupled energy and the output spectrum.
+
 ## Limits
 
 * One guided mode (no mode coupling); the effective area is constant along the fibre (use several
@@ -298,6 +359,8 @@ during the work package (see the limits).
 * The frequency-dependent area uses the Lægsgaard approximation: the overlap of four modes is replaced by the product of
   their areas to the power 1/4, and n_eff(ω0) / n_eff(ω) is taken as 1.
 * `gainDbPerM` and `gain` are unsaturated and have no pump dynamics.
+* `capillary`: one EH₁ₘ mode, no coupling between modes (bends, imperfect launch), first order in λ / a (Marcatili-Schmeltzer); the core
+  radius and pressure are constant along the fibre; no `transverse` model with it.
 * `rateEquations`: the steady state of the average powers (no inversion ripple between pulses, no saturation within one pulse: both
   are warned about); a two-level medium with overlap factors (no transverse inversion profile, no excited-state absorption, quenching
   or photodarkening); no Rayleigh back-scatter or end-face reflections; the inversion is set by the linear signal, so a spectrum that
