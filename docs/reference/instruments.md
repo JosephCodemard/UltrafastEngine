@@ -277,22 +277,25 @@ direction z) is an independent 1-D three-wave sum-frequency problem of the pulse
 * the sampling pulse is delayed by tau(x) = tau0 + x * slope at mid-depth; the walk of the two inputs along the depth then makes the resolution
   (it is reported as `relativeWalkS`, equal to `resolutionGeometricS`);
 * coupling G = d_eff sqrt(2 / (eps0 c^3 n_T n_S n_3)), phase matched at the carriers (the crystal is taken as angle-tuned, so dk0 = 0 and
-  n_3 = |k_T + k_S| c / w_3); flat-top beams over W x H, so the fields are in sqrt(W/m^2);
+  n_3 = |k_T + k_S| c / w_3); flat-top beams over W x H, so the fields are in sqrt(W/m^2) and carry the flux through the plane normal to z
+  (I cos(angle)); along z the coupling is therefore G / sqrt(cos a cos b);
 * indices: the crystal's ordinary (x) index for all three waves, or the given `indexPt` / `indexSampling` (linear in w with the given group
   index; the signal then has no dispersion);
 * the sampling pulse is E(t)^2 (second harmonic) or E(t), scaled to `samplingEnergyJ`; the pulse under test is the component the crystal accepts.
 
-In a thin crystal without depletion the signal fluence is F_3(tau) = (w_3 G L)^2 integral I_T(t) I_S(t - tau) dt, the analytic correlation; the
+In a thin crystal without depletion the signal fluence is F_3(tau) = (w_3 G L)^2 integral F_T(t) F_S(t - tau) dt / (cos a cos b), with F_j the
+power per overlap area: the analytic correlation; the
 test `SingleShotPropagationTests.ThinCrystal_PropagatedTraceEqualsTheCrossCorrelator` finds the trace equal to the `crossCorrelator` trace to 1e-6
 of the peak. In a thick crystal the trace of a short pulse is a rectangle of width `resolutionGeometricS` (5 %); in a strong field the pulse
-depletes and photons balance (Manley-Rowe, 1e-5). The grid is the instrument's, padded to twice the window (a linear correlation) and refined
+depletes and photons balance for both inputs (Manley-Rowe, 1e-5). The grid is the instrument's, padded to twice the window (a linear correlation) and refined
 to dt / 2 or dt / 4 when the sum-frequency spectrum does not fit (`timeStepRefinement`). Extra outputs: `signal_energy_j` (per pixel, instead of
 `signal_raw`), `signalEnergyJ`, `samplingEnergyJ`, `conversionEfficiency` (signal / (PT + sampling energy)), `steps`, `samplesPerPixel`,
 `indexSignal`, `relativeWalkS`, `photonBalanceResidual` (when the signal is above 1e-6 of the PT photons). `windowS`, the resolutions and
 `windowCoverage` stay the analytic values.
 
 **Not included:** no χ(3), no (1 + Omega / w) frequency factor of the coupling (so that the thin limit is the intensity correlation exactly), the
-ordinary index for the signal (the extraordinary signal of type-I phase matching changes its group velocity), no beam envelope across the
+ordinary index for the signal (the extraordinary signal of type-I phase matching changes its group velocity), no transverse wave number of
+the signal off its carrier, no beam envelope across the
 overlap, no doubler for the sampling pulse; air scatter, the stripe filter, face reflections and the fibre array are for a later work package.
 The propagated model runs on the CPU; its cost is points x samplesPerPixel 1-D runs (a 3 mm BBO crystal with a 60 fs pulse: about 400 steps
 each).

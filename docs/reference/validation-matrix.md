@@ -1317,10 +1317,10 @@ Single-shot time-to-space cross-correlator: crossed beams propagated through the
 
 | test | reference | tolerance |
 |---|---|---|
-| `StrongDrive_DepletesThePulse_AndConservesPhotons` | Manley-Rowe: in sum-frequency generation each signal photon takes one photon from each input; depletion keeps the signal below the undepleted law | 1e-5 photon balance |
+| `StrongDrive_DepletesThePulse_AndConservesPhotons` | Manley-Rowe: in sum-frequency generation each signal photon takes one photon from each input; depletion keeps the signal below the undepleted law | 1e-5 photon balance (both inputs) |
 | `ThickCrystal_TraceWidthIsTheGeometricResolution_AndConvergesInSteps` (slow) | thick crystal: each column collects light from all depths, whose delay spans the walk L \|dz_T - dz_S\| / c, the geometric resolution of the analytic instrument (group indices; Ma et al. 2018 eq. (2) with dk_z/d omega); doubling the steps leaves the trace unchanged | 5 % (pixel 70 fs on a 1.9 ps rectangle); 1e-4 of the peak |
 | `ThinCrystal_PropagatedTraceEqualsTheCrossCorrelator` | thin crystal, no depletion: the sum-frequency signal of the propagated crossed beams is the third-order correlation integral I(t) \|E(t)^2\|^2(t - tau) dt of the analytic crossCorrelator (pulse with a pre-pulse at -500 fs: asymmetric, so a flipped delay fails) | 1e-6 of the peak |
-| `ThinCrystal_SignalFluenceFollowsTheUndepletedLaw` | undepleted plane-wave sum frequency (from the coupled-wave equations of Chi2Problem): F_3 = (w_3 G L)^2 integral I_T(t) I_S(t) dt, G = d_eff sqrt(2 / (eps0 c^3 n_T n_S n_3)), written out in the test from the pulse | 1e-6 |
+| `ThinCrystal_SignalFluenceFollowsTheUndepletedLaw` | undepleted plane-wave sum frequency of obliquely crossing beams: F_3 = (w_3 G L)^2 integral F_T(t) F_S(t) dt / (cos a cos b), G = d_eff sqrt(2 / (eps0 c^3 n_T n_S n_3)) (I = \|A\|^2 along each beam), F_j the power per overlap area, indices from the Sellmeier, written out in the test from the pulse | 1e-6 |
 
 ## SmallScaleTests
 

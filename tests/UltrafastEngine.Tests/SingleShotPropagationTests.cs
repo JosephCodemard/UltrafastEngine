@@ -1,7 +1,7 @@
 // SingleShotPropagationTests.cs -- the single-shot cross-correlator with the crystal propagated by the chi(2) stepper
 // ("model": "propagated", Instruments/SingleShotPropagation.cs; design note docs/design/notes/s1-single-shot-propagated.md).
 // References: the thin-crystal limit is the third-order correlation of the analytic crossCorrelator; the undepleted plane-wave
-// sum-frequency law F_3 = (w_3 G L)^2 integral I_T I_S dt with G = d sqrt(2 / (eps0 c^3 n_T n_S n_3)); the depth rectangle
+// sum-frequency law F_3 = (w_3 G L)^2 integral F_T F_S dt / (cos a cos b) with G = d sqrt(2 / (eps0 c^3 n_T n_S n_3)); the depth rectangle
 // L |dz_T - dz_S| / c of the analytic instrument for a thick crystal; Manley-Rowe photon balance.
 using System;
 using System.Linq;
@@ -61,7 +61,7 @@ namespace UltrafastEngine.Tests
             Assert.Greater(yS[iPre], 10 * yS[iPost], "pre-pulse at -500 fs, its e^2 artefact at +500 fs");
         }
 
-        [Test(Category = "physics", Reference = "undepleted plane-wave sum frequency (from the coupled-wave equations of Chi2Problem): F_3 = (w_3 G L)^2 integral I_T(t) I_S(t) dt, G = d_eff sqrt(2 / (eps0 c^3 n_T n_S n_3)), written out in the test from the pulse", Tolerance = "1e-6")]
+        [Test(Category = "physics", Reference = "undepleted plane-wave sum frequency of obliquely crossing beams: F_3 = (w_3 G L)^2 integral F_T(t) F_S(t) dt / (cos a cos b), G = d_eff sqrt(2 / (eps0 c^3 n_T n_S n_3)) (I = |A|^2 along each beam), F_j the power per overlap area, indices from the Sellmeier, written out in the test from the pulse", Tolerance = "1e-6")]
         public void ThinCrystal_SignalFluenceFollowsTheUndepletedLaw()
         {
             var pu = Gauss(Lam, 100e-15, 1e-9); var grid = Grid(2048, 20e-12);
@@ -73,9 +73,17 @@ namespace UltrafastEngine.Tests
             // I_T = |A|^2 / area; I_S = |A^2|^2 scaled to the sampling energy over the same area
             double sumG = a.Sum(z => Math.Pow(z.Magnitude, 4)) * dt, overlap = 0;
             foreach (var z in a) { double p = z.Magnitude * z.Magnitude; overlap += (p / area) * (p * p * eS / sumG / area) * dt; }
-            double w3 = 3 * r.Output.Grid.OmegaCenter, nT = v.GetDouble("indexPt", 0), nS = v.GetDouble("indexSampling", 0), n3 = v.GetDouble("indexSignal", 0);
+            // indices from the BBO Sellmeier (ordinary), angles from the geometry (tested in SingleShotCorrelatorTests); the signal index is
+            // the phase-matched |k_T + k_S| c / w_3; the fields carry the flux through the z plane, so the coupling gains 1 / sqrt(cos a cos b)
+            var bbo = UltrafastEngine.Crystals.CrystalLibrary.Get("BBO");
+            double wT = r.Output.Grid.OmegaCenter, w3 = 3 * wT;
+            double Idx(double w) { var o = new double[1]; bbo.Nx.Evaluate(new[] { w }, o); return o[0]; }
+            double nT = Idx(wT), nS = Idx(2 * wT);
+            double ca = Math.Cos(v.GetDouble("angleToSignalPtDeg", 0) * Math.PI / 180), cb = Math.Cos(v.GetDouble("angleToSignalSamplingDeg", 0) * Math.PI / 180);
+            double n3 = (nT * wT * ca + nS * 2 * wT * cb) / w3;
+            Assert.Close(n3, v.GetDouble("indexSignal", 0), 1e-9, 0, "phase-matched signal index");
             double G = d * Math.Sqrt(2 / (Eps0 * C * C * C * nT * nS * n3));
-            double expected = Math.Pow(w3 * G * L, 2) * overlap;
+            double expected = Math.Pow(w3 * G * L, 2) * overlap / (ca * cb);
             var e = Arr(ss, "signal_energy_j"); var tau = Arr(ss, "delay_s");
             int mid = 50; Assert.Close(0, tau[mid], 0, 1e-18, "centre pixel at zero delay");
             double pixel = W / 101;
@@ -96,6 +104,10 @@ namespace UltrafastEngine.Tests
             Assert.Close(dtau, ss.Values.GetDouble("relativeWalkS", 0), 1e-3, 0, "the walk of the propagated model is the analytic resolution");
             Assert.Close(dtau, ss.Values.GetDouble("fwhmS", 0), 0.05, 0, "FWHM of the propagated trace");
             Assert.Close(an.Values.GetDouble("fwhmS", 0), ss.Values.GetDouble("fwhmS", 0), 0.05, 0, "FWHM of the analytic trace");
+            // centring: the propagated rectangle sits where the analytic one does (the delay holds at mid-depth), within one pixel
+            var tP = Arr(ss, "delay_s"); var yP = Arr(ss, "signal_ideal"); var yA = Arr(an, "signal_ideal");
+            double cP = tP.Zip(yP, (t, y) => t * y).Sum() / yP.Sum(), cA = tP.Zip(yA, (t, y) => t * y).Sum() / yA.Sum();
+            Assert.Close(cA, cP, 0, tP[1] - tP[0], "centroid of the propagated trace = analytic centroid");
             int steps = (int)ss.Values.GetDouble("steps", 0);
             var r2 = Run(pu, grid, Ss(common.Concat(new object[] { "model", "propagated", "steps", 2 * steps }).ToArray()));
             var y1 = Arr(ss, "signal_ideal"); var y2 = Arr(Inst(r2, "ss"), "signal_ideal");
@@ -103,7 +115,7 @@ namespace UltrafastEngine.Tests
             Assert.Less(worst, 1e-4, "step doubling changes the trace by " + worst.ToString("G3"));
         }
 
-        [Test(Category = "physics", Reference = "Manley-Rowe: in sum-frequency generation each signal photon takes one photon from each input; depletion keeps the signal below the undepleted law", Tolerance = "1e-5 photon balance")]
+        [Test(Category = "physics", Reference = "Manley-Rowe: in sum-frequency generation each signal photon takes one photon from each input; depletion keeps the signal below the undepleted law", Tolerance = "1e-5 photon balance (both inputs)")]
         public void StrongDrive_DepletesThePulse_AndConservesPhotons()
         {
             var pu = Gauss(Lam, 100e-15, 20e-6); var grid = Grid(1024, 10e-12);

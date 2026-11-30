@@ -1111,3 +1111,26 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
   step size of the validation run (3.1 um, about pi / dk). Open: no energy-balance test of the vector path, no elliptical or
   circular case or separate y linear phase through the engine, no vector z-snapshot test; the Raman cross term is checked at the
   operator level only.
+
+## Stage XX -- WP S1: single-shot cross-correlator with the crystal propagated  (2026-11-30, `dev/wp-S1`, macOS arm64)
+
+* Design note `notes/s1-single-shot-propagated.md`. Decision (owner away): the roadmap row names `CrossCorrelator.cs`, but section S,
+  S2 and `limitations.md` describe the single-shot device, so the new model is `singleShotCorrelator` `"model": "propagated"` (default
+  `analytic` unchanged); it stays an instrument. New `Instruments/SingleShotPropagation.cs`: each camera column is a 1-D three-wave
+  sum-frequency `Chi2Problem` (PT, sampling, signal; no basis), fixed-step RK4IP on the CPU, `Parallel.For` over columns. Inputs keep
+  their tangential wave number (k_x proportional to w), so dk_z/dw = (n_g - n sin^2 a) / (c cos a), the analytic depth term; delays hold
+  at mid-depth; phase matched at the carriers (dk0 = 0, n_3 = |k_T + k_S| c / w_3); flat-top beams over W x H; no chi(3), no
+  (1 + Omega/w) coupling factor; ordinary index for all three waves; grid padded to 2N and refined to dt/2, dt/4 when needed.
+  Fixed steps, because the adaptive error is relative to the inputs and does not control the small signal.
+* Tests (`SingleShotPropagationTests`, 4): thin crystal (0.1 um) trace = `crossCorrelator` to 1e-6 of the peak (pulse with a pre-pulse,
+  delays on the lags); signal fluence = undepleted plane-wave law (w_3 G L)^2 integral I_T I_S (1e-6); thick 3 mm BBO (slow, ~1 min):
+  FWHM = `resolutionGeometricS` (5 %), step doubling 1e-4; strong drive: depletion below the L^2 law, Manley-Rowe 1e-5. Default suite
+  810 pass, 10 skipped.
+* Physics review (`physics-reviewer`): fixed (1) the obliquity factor 1 / sqrt(cos a cos b) of the coupling (the fields carry the flux
+  through the z plane; the absolute signal was 8-14 % low at 30-40 degrees), with the fluence test now computing the indices and n_3
+  itself; (2) the refinement of the time step also checks the product at the extreme delays (chirped pulses); (3) `delayIndex: "phase"` no
+  longer makes the given-index propagation dispersion-free; (4) Manley-Rowe checked for both inputs; (5) the thick test checks the
+  trace centroid against the analytic one (one pixel). Not done: an analytic strong-drive (Armstrong) reference -- the depletion
+  test stays qualitative plus the photon balance; the walk-beyond-padding case only notes.
+* Cost: points x samplesPerPixel runs of a few hundred steps for a thick crystal (tens of seconds); left for S2 and later: scatter, stripe
+  filter, face reflections, fibre array, beam envelope across the overlap, extraordinary signal index, d_eff from the tensor, device back-end.

@@ -42,7 +42,8 @@ for the autocorrelator, since the two beams are distinguishable):
   (dispersion-free). Phase matching at the carriers is assumed (the crystal is angle-tuned): dk0 = 0, and the signal's carrier index is
   n_3 = |k_T + k_S| c / w_3; its dispersion (group velocity) is that of the ordinary index (crystal) or none (given indices);
 * coupling: G = d_eff sqrt(2 / (eps0 c^3 n_T n_S n_3)) (the coupled-wave constant of `Chi2Problem`), overlap 1: the fields are in
-  sqrt(W/m^2), i.e. flat-top beams over the overlap W x H (`beamHeightM`, default W). No chi(3), no self-steepening (the coupling's
+  sqrt(W/m^2), i.e. flat-top beams over the overlap W x H (`beamHeightM`, default W). They carry the flux through the z plane
+  (I cos(angle)), so along z the coupling is G / sqrt(cos a cos b) (added after the physics review: 8 % at 30 degrees in BBO). No chi(3), no self-steepening (the coupling's
   (1 + Omega/w) factor is the frequency dependence of the polarisation; it is left out so that the thin-crystal limit is the intensity
   correlation exactly; recorded as a limit), no plasma;
 * delay: the sampling field is delayed by tau(x) = tau0 + x slope at **mid-depth** (each input starts shifted by minus half of its walk
@@ -74,5 +75,5 @@ overlap)), `samplingEnergyJ`, `steps`, `model`. The thin-crystal undepleted sign
 ## Left for later (S2 and beyond)
 
 Air scatter, stripe filter, face reflections (ghost pre-pulses), fibre-array detection (S2); a Gaussian beam profile across the overlap;
-extraordinary signal index and d_eff from the crystal tensor; the frequency factor (1 + Omega/w) of the coupling; a doubler for the
+extraordinary signal index and d_eff from the crystal tensor; the signal's transverse wave number off its carrier (taken as zero); the frequency factor (1 + Omega/w) of the coupling; a doubler for the
 sampling pulse; device back-end.

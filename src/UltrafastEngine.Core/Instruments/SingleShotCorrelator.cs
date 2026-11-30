@@ -103,6 +103,7 @@ namespace UltrafastEngine.Instruments
                 nT = Index(cr.Nx, omegaT); nS = Index(cr.Nx, omegaS); ngT = GroupIndex(cr.Nx, omegaT); ngS = GroupIndex(cr.Nx, omegaS);
                 how = cr.Name + " (ordinary / x index)";
             }
+            double ngT0 = ngT, ngS0 = ngS;   // the dispersion of the propagated model (delayIndex only changes the analytic resolution)
             if (phaseDelay) { ngT = nT; ngS = nS; }
 
             // ---- crossing angle
@@ -178,7 +179,7 @@ namespace UltrafastEngine.Instruments
                 if (s.Has("indexPt") || s.Has("indexSampling"))
                 {
                     // given indices: n(w) linear in w with the given group index at the carrier (n_g = n + w dn/dw); the signal dispersion-free
-                    double a1 = nT, b1 = (ngT - nT) / omegaT, a2 = nS, b2 = (ngS - nS) / omegaS;
+                    double a1 = nT, b1 = (ngT0 - nT) / omegaT, a2 = nS, b2 = (ngS0 - nS) / omegaS;
                     idxT = w => a1 + b1 * (w - omegaT); idxS = w => a2 + b2 * (w - omegaS);
                     double k3 = (nT * omegaT * Math.Cos(geo.AngleTRad) + nS * omegaS * Math.Cos(geo.AngleSRad)) / (omegaT + omegaS);
                     idx3 = w => k3;
