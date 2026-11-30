@@ -7,6 +7,8 @@
 
 **Fox-Li radius per round trip (2026-11-30, WP D3)**
 - The resonator's Fox-Li iteration writes `el_<id>_foxLiRoundTrip`, `el_<id>_foxLiRadiusXPerRoundTripM` and `el_<id>_foxLiLossPerRoundTrip` to `result.npz` (the last radius equals `foxLiRadiusXM`); the example `Branched/cavity-and-coherence` draws them as a fourth panel (`CavityAndCoherenceTests`, [resonators](docs/reference/oscillators.md#resonators)).
+**Fixed (2026-11-30, WP fix-6)**
+- The `table` field model (`indexProfile`, `absorptionProfile`, ...) declares its axis arrays `r`, `x`, `y`, `z` (metres, strictly ascending); before, `ULTRAFAST_STRICT_OPTIONS=1` rejected `docs/examples/Wavefronts/position-dependent-index/grin_variants.py` with "unknown parameter r". The `outside` description now says "a number, or `clamp`". Test `TableFieldModel_DeclaresItsAxisArrays`.
 
 **Docs (2026-11-29, WP docs-1)**
 - Version wording: alphas `1.0.0a1` and `1.0.0a2` are published and `1.0.0a3` is next (decision E17); new section [Known limitations of the alpha](docs/capabilities.md#known-limitations-of-the-alpha) in the capabilities page.

@@ -1040,3 +1040,9 @@ The resonator element now exports the second-moment radius and the energy loss o
 ## Stage 77 -- WP Q3: PoCL in CI  (2026-11-30, `dev/wp-Q3`, macOS arm64)
 
 The Linux `build-and-test` job installs `pocl-opencl-icd`, `ocl-icd-libopencl1` and `clinfo`, then prints `/etc/OpenCL/vendors`, `clinfo -l` and `ultrafast devices` before the tests. No code change was needed for discovery: on Linux the back-end loads `libOpenCL.so.1` (the ICD loader), which reads `/etc/OpenCL/vendors/*.icd`; the tests ask for `backend: "opencl"`, which accepts the PoCL CPU device. Decision: only that job (the Windows and arm64 jobs and the coverage job are unchanged; the net48/Mono run uses the same loader through dlopen). Not run: the first CI run must be read (device listed, `GpuTests` not skipped) before this counts.
+
+
+## Stage 78 -- WP fix-6: the table field model declares its axis arrays  (2026-11-30, `dev/wp-fix-6`, macOS arm64)
+
+* CI job "Docs and example check" failed on `position-dependent-index/grin_variants.py` under strict options: the `model:field` kind `table` declared only `axes`, `values`, `outside`, while the parser (`TableField.FromSpec`) reads one array per axis letter. Declared optional `r`, `x`, `y`, `z` arrays (unit m) in `BuiltInInstruments.cs`; `outside` text now matches the parser (a number, or `clamp`). Regenerated `options.md` and the validation matrix.
+* Test `TableFieldModel_DeclaresItsAxisArrays` (SchemaTests): no warning with an `r` array, a typo key still warns. Examples using `kind: table` (position-dependent-index, delayed-light) pass `build/example_check.py` under strict options. Decision: no change to the parser (a non-numeric `outside` is treated as clamp, as documented).

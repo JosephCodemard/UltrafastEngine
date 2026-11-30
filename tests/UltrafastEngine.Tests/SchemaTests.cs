@@ -107,6 +107,22 @@ namespace UltrafastEngine.Tests
             Assert.True(r.Warnings.Any(x => x.Contains("lenghtM")), "run warning");
         }
 
+        /// <summary>A table field model declares its axis arrays r, x, y, z (and outside); a typo is still reported.</summary>
+        [Test(Category = "schema")]
+        public void TableFieldModel_DeclaresItsAxisArrays()
+        {
+            SystemDescription Table(params object[] extra)
+            {
+                var f = O("kind", "table", "axes", "r", "r", new[] { 0.0, 1e-3, 2e-3 }, "values", new[] { 0.0, -1e-4, -4e-4 }, "outside", "clamp");
+                for (int i = 0; i < extra.Length; i += 2) f.Set((string)extra[i], extra[i + 1] is double d ? (JsonValue)d : (string)extra[i + 1]);
+                return Sys(O("id", "rod", "type", "bulk", "material", "FusedSilica", "lengthM", 1e-3, "indexProfile", f));
+            }
+            var ok = Validator.CheckSystem(Table());
+            Assert.Equal(0, ok.Count(x => x.Contains("unknown parameter")), "r array declared: " + string.Join("; ", ok));
+            var bad = Validator.CheckSystem(Table("rr", 1.0));
+            Assert.True(bad.Any(x => x.Contains("unknown parameter") && x.Contains("\"rr\"")), "typo reported: " + string.Join("; ", bad));
+        }
+
         [Test(Category = "schema")]
         public void Schemas_AreGeneratedForEveryElementAndInstrument()
         {
