@@ -67,6 +67,23 @@ namespace UltrafastEngine.Tests
             Assert.Less(Rec(r, "cav").Values["roundTripLoss"], 1e-3, "a large aperture loses little");
         }
 
+        [Test(Reference = "cross-model: the per-round-trip Fox-Li radius ends at the reported radius and converges to the ABCD eigenmode", Tolerance = "3 %")]
+        public void Resonator_FoxLi_RadiusPerRoundTrip_EndsAtTheFinalRadiusAndConvergesToTheEigenmode()
+        {
+            double f = 0.5, L = 0.6, w = Math.Sqrt(Lam / Math.PI * Math.Sqrt(L * (4 * f - L)) / 2);
+            var t = O("model", "radial", "points", 128, "radiusM", 6 * w, "spectralSamples", 1);
+            var sys = Sys(O("id", "cav", "type", "resonator", "transverse", t, "roundTrips", O("max", 600, "tolerance", 1e-7), "elements", A(O("id", "a", "type", "gap", "lengthM", L / 2, "material", "Vacuum"), O("id", "l", "type", "lens", "focalLengthM", f, "medium", "Vacuum"), O("id", "ap", "type", "aperture", "radiusM", 2.5 * w), O("id", "b", "type", "gap", "lengthM", L / 2, "material", "Vacuum"))));
+            var rec = Rec(Go(sys, Pulse()), "cav");
+            double[] Get(string n) => rec.Arrays.First(a => a.Name == "el_cav_" + n).Data;
+            var rad = Get("foxLiRadiusXPerRoundTripM"); var n = Get("foxLiRoundTrip"); var loss = Get("foxLiLossPerRoundTrip");
+            Assert.Close(rec.Values["foxLiRoundTrips"], rad.Length, 0, 0, "one value per round trip");
+            Assert.Close(n[n.Length - 1], rad.Length, 0, 0, "numbered 1..N");
+            Assert.Equal(rec.Values["foxLiRadiusXM"], rad[rad.Length - 1], "last value is the final radius");
+            Assert.Equal(rec.Values["roundTripLoss"], loss[loss.Length - 1], "last loss is the final loss");
+            Assert.Close(w, rad[rad.Length - 1], 0.03, 0, "converged to the ABCD eigenmode");
+            Assert.Close(rad[rad.Length - 1], rad[rad.Length - 2], 1e-3, 0, "settled (the second-moment radius of the sampled field jitters near 1e-4)");
+        }
+
         private static double PlaneMirrorLoss(double fresnel)
         {
             double L = 1.0, a = Math.Sqrt(fresnel * Lam * L);

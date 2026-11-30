@@ -149,6 +149,8 @@ is `ring` (the default: the elements once per round trip) or `linear` (forward a
   is an element that acts once per round trip, like a lens of f = R / 2.
 * With a `transverse` grid (given to nested gaps and bulks without one) the Fox-Li iteration (Bell Syst. Tech. J. 40, 453 (1961)) starts from a Gaussian and runs the round trip until the
   loss settles: `roundTripLoss`, `foxLiRadiusXM`, `foxLiRoundTrips`, `converged`. A cw source (`"shape": "cw"`) makes this one frequency.
+  The arrays `el_<id>_foxLiRoundTrip`, `el_<id>_foxLiRadiusXPerRoundTripM` and `el_<id>_foxLiLossPerRoundTrip` hold the round-trip number, the second-moment radius and the energy lost after each
+  round trip; the last radius is `foxLiRadiusXM`. The radius carries a jitter of about 10⁻⁴ from the sampled grid.
 * The output beam takes the mode: the tracked beam becomes the eigenmode, and the pulse carries the Fox-Li profile. Its energy is unchanged: this is a mode calculation, not a cavity ring-down.
   The `oscillator` element is the one for pulses building up in a cavity.
 
@@ -182,7 +184,7 @@ A cavity model in Python uses `.gain_medium(...)` and `.add(b.chirped_mirror(...
 * a lens-guide cavity whose carried profile settles on the Gaussian eigenmode (8 %).
 
 `CavityAndCoherenceTests` (resonator): a lens guide's eigenmode (Kogelnik & Li), a two-mirror cavity, Fox-Li against the
-ABCD mode (3 %), and the diffraction loss of plane circular mirrors, near 20 % at N = 1 and falling as N^(−3/2) (slow).
+ABCD mode (3 %), the radius per round trip (last value equal to the final radius, converging to the eigenmode), and the diffraction loss of plane circular mirrors, near 20 % at N = 1 and falling as N^(−3/2) (slow).
 
 Examples: [Ti:sapphire KLM](../examples/LaserSystems/ti-sapphire-klm-haus/README.md) (Haus model, from noise) and a
 [Yb:YAG laser system](../examples/LaserSystems/yb-laser-system/README.md) (SESAM oscillator, stretcher, amplifier,
