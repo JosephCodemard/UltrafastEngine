@@ -72,7 +72,7 @@ namespace UltrafastEngine.Tests
         public void CarrierResolvedAdk_TakesTheCorkumDriftEnergyPerElectron()
         {
             // absorption: false leaves the drift energy alone (it comes from the real part of the Drude operator). The births of one crest last
-            // sigma = sqrt(3F/2κ³) = 0.25 rad of the cycle; the default grid (fieldHarmonic 3) samples the cycle about 8 times, so the births sit
+            // sigma = sqrt(3F/2κ³) = 0.25 rad of the cycle; the default grid (fieldHarmonic 3) samples the cycle about 11 times, so the births sit
             // up to half a sample off the crest and keep 2 U_p sin²(ω0 dt / 2) more: the error falls as dt², 3.7 / 0.94 / 0.25 / 0.08 eV at 3 / 6 / 12 / 24.
             var errs = new[] { 6, 12, 24 }.Select(h => { var r = Cell(true, absorption: false, harmonic: h); return (r, err: LossPerElectronEv(r) - (ExpectedEv(r, false) - IpAr)); }).ToArray();
             var fine = errs[2].r; double corkum = ExpectedEv(fine, false) - IpAr, uniform = ExpectedEv(fine, true) - IpAr;
@@ -83,6 +83,114 @@ namespace UltrafastEngine.Tests
             // with the ionisation energy: Ip per electron on top (the crests' ionisation power is divided by the instantaneous intensity)
             var full = Cell(true, harmonic: 12); var drift = errs[1].r;
             Assert.Close(IpAr, LossPerElectronEv(full) - LossPerElectronEv(drift), 0.01, 0, "ionisation energy per electron, carrier-resolved (eV)");
+        }
+
+        /// <summary>A 20 µm gas cell like <see cref="Cell"/> with the material, collision time and transverse model as arguments (WP fix-8a).</summary>
+        private static RunResult GasCell(Serialization.JsonObject material, bool carrier, int harmonic, double collisionTimeS, Serialization.JsonObject transverse = null, double energyJ = 3.2e-3, bool absorption = true, bool frequencyResolved = true, int gridN = 0)
+        {
+            var o = O("format", "ultrafast-system", "version", 2, "name", "cell", "materials", O("gas", material));
+            var el = O("id", "cell", "type", "bulk", "material", "gas", "lengthM", 2e-5,
+                "ionization", O("model", "adk", "avalanche", false, "recombinationTimeS", 1e30, "collisionTimeS", collisionTimeS, "skipNegligible", false, "absorption", absorption, "frequencyResolved", frequencyResolved));
+            if (transverse != null) { el.Set("beam", O("kind", "gaussian", "w0M", Math.Sqrt(2e-7 / Math.PI))); el.Set("transverse", transverse); }
+            else el.Set("beam", O("kind", "constant", "areaM2", 1e-7));
+            o.Set("elements", A(el));
+            var run = O("format", "ultrafast-run", "version", 2, "physics", carrier ? O("selfSteepening", false, "fieldMode", "carrier", "fieldHarmonic", harmonic) : O("selfSteepening", false), "stepper", O("tolerance", 1e-10));
+            run.Set("pulse", O("shape", "gaussian", "centerWavelengthM", 2e-6, "durationFwhmS", 30e-15, "energyJ", energyJ));
+            if (gridN > 0) run.Set("grid", O("auto", false, "n", gridN, "windowS", 1e-12));
+            return Simulation.Run(SystemDescription.FromJson(o), Specs.RunSpec.FromJson(run));
+        }
+
+        private static double Absorbed(RunResult r) => r.Input.TotalEnergyJ() - r.Output.TotalEnergyJ();
+
+        /// <summary>Energy taken per electron of the final density (eV) in <see cref="GasCell"/> (1-D: area 1e-7 m^2, 20 um).</summary>
+        private static double PerElectronEv(RunResult r) => Absorbed(r) / (r.Records[0].Values["peakElectronDensityM3"] * 1e-7 * 2e-5) / Qe;
+
+        /// <summary>WP fix-8a (open item of WP P13): the envelope model at a finite collision time. Per electron it books Ip, the birth term
+        /// (the Corkum drift with the collision factor kappa) and the inverse bremsstrahlung of the Drude operator, int sigma rho I dt / rho_final,
+        /// sigma = k0 omega0 tau_c / (n0 rho_c (1 + omega0^2 tau_c^2)) (Couairon &amp; Mysyrowicz, Phys. Rep. 441, 47 (2007), eq. 15), here
+        /// integrated on a 0.01 fs step. The birth term is checked against the carrier-resolved model, which resolves the birth phase from the
+        /// field. The run uses a 0.24 fs grid: the density history (PlasmaResponse.History) gives each sample the density before that sample's
+        /// ionisation, half a sample late, which costs 8 % of the inverse bremsstrahlung on the default 2.5 fs grid of this pulse (limitations.md).
+        /// Measured on the 0.24 fs grid: 1.8 % low at 10 fs, 3.6 % at 2 fs; of that, 0.6 % is the remaining lag (0.06 fs grid), 1.2 % at 2 fs the
+        /// frequency-resolved operator (the carrier-value one is closer), and the rest (1.8 % at 2 fs, growing with the absorbed energy) was not
+        /// separated.</summary>
+        [Test(Reference = "Drude inverse bremsstrahlung sigma rho I (Couairon & Mysyrowicz, Phys. Rep. 441, 47 (2007)); birth term against the carrier-resolved model", Tolerance = "inverse bremsstrahlung 4 %; birth term 0.3 eV")]
+        public void EnvelopeAdk_AtAFiniteCollisionTime_BooksIpTheBirthTermAndTheDrudeAbsorption()
+        {
+            var ar = O("gas", O("species", "Ar", "pressureBar", 1.0), "n2", 0.0);
+            var adk = new AdkRate(IpAr, 1, 1);
+            foreach (double tc in new[] { 10e-15, 2e-15 })   // omega0 tau_c = 9.4 and 1.9 at 2 um
+            {
+                var full = GasCell(ar, false, 0, tc, gridN: 4096); var birth = GasCell(ar, false, 0, tc, absorption: false, gridN: 4096);
+                Assert.Less(full.Input.Grid.DTime, 0.25e-15, "a fine grid");
+                double w0 = full.Input.Grid.ReportOmega;
+                double rhoc = Eps0 * Me * w0 * w0 / (Qe * Qe), sigma = w0 / Cc * w0 * tc / (rhoc * (1 + w0 * w0 * tc * tc));
+                double ion = 0, ib = 0;   // ionised fraction and inverse bremsstrahlung per neutral (J) along the Gaussian input
+                double fw = 30e-15, p0 = 3.2e-3 * Math.Sqrt(4 * Math.Log(2) / Math.PI) / fw, h = 0.01e-15;
+                for (double t = -3 * fw; t < 3 * fw; t += h) { double I = p0 * Math.Exp(-4 * Math.Log(2) * t * t / (fw * fw)) / 1e-7, dn = adk.Rate(I) * h; ib += sigma * (ion + 0.5 * dn) * I * h; ion += dn; }
+                double ibEv = ib / ion / Qe;
+                Assert.Greater(ibEv, 5 * IpAr, "the collisions dominate the absorbed energy at tau_c = " + tc);
+                Assert.Close(ibEv, PerElectronEv(full) - IpAr - PerElectronEv(birth), 0.04, 0, "inverse bremsstrahlung per electron (eV), tau_c = " + tc);
+                var carrierBirth = GasCell(ar, true, 24, tc, absorption: false);
+                Assert.Close(PerElectronEv(carrierBirth), PerElectronEv(birth), 0, 0.3, "birth term per electron (eV) against the carrier-resolved model, tau_c = " + tc);
+            }
+        }
+
+        /// <summary>WP fix-8a (open item of WP P13): air ionises as two channels (N2, O2), each with its own drift-energy table.</summary>
+        [Test(Reference = "carrier-resolved ADK in air (two channels, birth phase from the field) against the envelope model's per-channel Corkum weighting", Tolerance = "3 % in the energy per electron; density 6 % (the ADK cycle average)")]
+        public void EnvelopeAdk_InAir_TwoChannels_AbsorbWhatTheCarrierResolvedModelAbsorbs()
+        {
+            var air = O("gas", O("species", "air", "pressureBar", 1.0), "n2", 0.0);
+            var e = GasCell(air, false, 0, 1e-3); var c = GasCell(air, true, 24, 1e-3);
+            // the envelope's cycle-averaged ADK, sqrt(3F / (pi kappa^3)) W_static(E0), is above the exact phase average of W_static(E0 |cos phi|)
+            // by 1.2 % for Ar, 1.8 % for N2 and 5.0 % for O2 at 1e14 W/cm^2 (next order in F / kappa^3): the densities differ by that, not the drift
+            Assert.Close(c.Records[0].Values["peakElectronDensityM3"], e.Records[0].Values["peakElectronDensityM3"], 0.06, 0, "electron density");
+            Assert.Close(PerElectronEv(c), PerElectronEv(e), 0.03, 0, "energy per electron (eV), envelope against carrier-resolved, air");
+        }
+
+        /// <summary>WP fix-8a (open item of WP P13): the spatial (radial) model books Ip + f U_p per electron at each radius. For a thin cell
+        /// (no diffraction, no depletion) its absorbed energy over the 1-D model's at the same peak intensity is the ratio of the integrals
+        /// int 2 pi r dr int W(I(r, t)) (Ip + f U_p) dt / (A int W(I(0, t)) (Ip + f U_p) dt), with I(r, t) = I(t) exp(-2 r^2 / w^2).</summary>
+        [Test(Reference = "Corkum 1993 Ip + f U_p per electron, ADK rate (Ammosov, Delone & Krainov 1986), integrated over a Gaussian beam", Tolerance = "2 %")]
+        public void SpatialAdk_BooksIpPlusTheCorkumDriftEnergyAcrossTheBeam()
+        {
+            var ar = O("gas", O("species", "Ar", "pressureBar", 1.0), "n2", 0.0);
+            double area = 1e-7, w = Math.Sqrt(2 * area / Math.PI);
+            var one = GasCell(ar, false, 0, 1e-3);
+            var sp = GasCell(ar, false, 0, 1e-3, O("model", "radial", "points", 96, "radiusM", 2.5 * w));
+            var adk = new AdkRate(IpAr, 1, 1); double w0 = one.Input.Grid.ReportOmega;
+            double PerTime(double I) { double rate = adk.Rate(I); if (!(rate > 0)) return 0; double up = Qe * Qe * I / (2 * Cc * Eps0 * Me * w0 * w0); return rate * (IpAr * Qe + BirthPhase.DriftFraction(adk, Math.Sqrt(2 * I / (Cc * Eps0))) * up); }
+            var power = PulseMetrics.TemporalPower(one.Input);
+            double onAxis = 0; foreach (var p in power) onAxis += PerTime(p / area);
+            double beam = 0; int nr = 400; double rmax = 1.2 * w, dr = rmax / nr;
+            for (int k = 0; k < nr; k++)
+            {
+                double r = (k + 0.5) * dr, s = 0, fall = Math.Exp(-2 * r * r / (w * w));
+                foreach (var p in power) s += PerTime(p / area * fall);
+                beam += 2 * Math.PI * r * dr * s;
+            }
+            double expected = beam / (area * onAxis);
+            Assert.Less(expected, 0.3, "ionisation is confined to the beam core");
+            Assert.Close(expected, Absorbed(sp) / Absorbed(one), 0.02, 0, "absorbed energy of the Gaussian beam over the 1-D cell");
+        }
+
+        /// <summary>WP fix-8a (open item of WP P13): the default fieldHarmonic 3 books about twice the drift energy with no warning. The run now
+        /// warns below 33 samples per cycle (an excess above 10 %) with the estimate 110 / S^2 of the excess, which is checked here against the measured excess.</summary>
+        [Test(Reference = "Corkum 1993 drift energy <f U_p> per electron; excess from births off the crest ~ 110 / S^2 at S samples per cycle (dt^2 law of the test above)", Tolerance = "estimate within 30 % of the measured excess")]
+        public void CarrierResolvedAdk_OnACoarseGrid_WarnsWithTheDriftEnergyExcess()
+        {
+            var coarse = Cell(true, absorption: false, harmonic: 6);
+            double s = coarse.Records[0].Values["fieldSamplesPerCycle"];
+            Assert.Less(s, 33, "fieldHarmonic 6 samples the cycle less than 33 times");
+            double corkum = ExpectedEv(coarse, false) - IpAr, excess = LossPerElectronEv(coarse) / corkum - 1;
+            Assert.Close(110 / (s * s), excess, 0.3, 0, "the warning's estimate of the excess drift energy");
+            Assert.True(coarse.Warnings.Any(w => w.Contains("field samples per optical cycle") && w.Contains("fieldHarmonic")), "warned, with the fix");
+            var def = Cell(true, absorption: false);
+            Assert.True(def.Warnings.Any(w => w.Contains("field samples per optical cycle")), "the default fieldHarmonic 3 warns");
+            var fine = Cell(true, absorption: false, harmonic: 24);
+            Assert.Greater(fine.Records[0].Values["fieldSamplesPerCycle"], 33, "fieldHarmonic 24");
+            Assert.False(fine.Warnings.Any(w => w.Contains("field samples per optical cycle")), "no warning on a fine grid");
+            Assert.False(Cell(false).Warnings.Any(w => w.Contains("field samples per optical cycle")), "no warning in the envelope model");
         }
 
         [Test(Reference = "the envelope model with the quasi-static birth-phase weighting books the drift energy of the carrier-resolved model (Corkum 1993)", Tolerance = "3 % in the energy per electron; 2 % in the density")]

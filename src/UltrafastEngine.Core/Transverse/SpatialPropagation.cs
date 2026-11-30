@@ -48,6 +48,7 @@ namespace UltrafastEngine.Transverse
         public bool Vector { get; }
         private readonly int _block;
         private readonly double[] _uppe;   // UPPE nonlinear coupling factor n(w) w / (c k_z) per (mode, frequency), or null
+        private readonly int[] _nonPositive;   // grid bins at omega <= 0: the drive is kept off them (WP fix-8a, as EnvelopeProblem since WP P11)
 
         public SpatialEnvelopeProblem(FrequencyGrid grid, ITransverseBasis basis, NonlinearMedium medium, double lengthM, double[] ph1D, double[] amp1D,
             Func<double, double> indexAt, bool paraxial, double tArrivalAtStart, double elementCarrierGroupDelay, string elementId, SpatialProperties props = null,
@@ -72,6 +73,7 @@ namespace UltrafastEngine.Transverse
             }
             else LinearRate = lx;
             if (uppe) _uppe = UppeFactor(grid, basis, indexAt);
+            _nonPositive = Physics.EnvelopeProblem.NonPositiveIndices(grid.OmegaAbsolute);
             Active = (medium != null && medium.IsActive) || _props != null;
             _omegaOverC = grid.OmegaAbsolute.Select(w => w / PhysicalConstants.SpeedOfLightMPerS).ToArray();
             if (_props != null)
@@ -333,11 +335,15 @@ namespace UltrafastEngine.Transverse
             });
             _b.ToK(data, n);
             if (_uppe != null) for (int k = 0; k < _block; k++) data[k] *= _uppe[k];
+            // WP fix-8a: the positive-frequency equation, as in the 1-D envelope model (WP P11): no drive at omega <= 0, where the linear
+            // term has no index and damps the light (before, light driven there was lost and booked as 'numerical')
+            if (_nonPositive != null) for (int m = 0; m < M; m++) foreach (int i in _nonPositive) data[m * n + i] = Complex.Zero;
             Array.Copy(data, 0, rate, 0, _block);
             if (Vector)
             {
                 _b.ToK(dataY, n);
                 if (_uppe != null) for (int k = 0; k < _block; k++) dataY[k] *= _uppe[k];
+                if (_nonPositive != null) for (int m = 0; m < M; m++) foreach (int i in _nonPositive) dataY[m * n + i] = Complex.Zero;
                 Array.Copy(dataY, 0, rate, _block, _block);
             }
             double phaseRate = 0;
@@ -468,7 +474,7 @@ namespace UltrafastEngine.Transverse
             if (Medium != null && Medium.IsActive && Medium.N2 > 0 && !Medium.ReplaceKerr)
             {
                 double lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / g.ReportOmega, n0 = Material.IndexAt(g.ReportOmega);
-                ctx.Record.Values["peakPowerOverCritical"] = PulseMetrics.TemporalPower(p).Max() / (PhysicalConstants.CriticalPowerFactor * lam * lam / (8 * Math.PI * n0 * Medium.N2));
+                ctx.Record.Values["peakPowerOverCritical"] = PulseMetrics.TemporalPower(p).Max() / (PhysicalConstants.CriticalPowerFactor * lam * lam / (8 * Math.PI * n0 * Medium.SelfFocusingN2(p)));   // cubic crystals: n2 of the polarisation (WP fix-8a)
             }
             if (basis.Kind == "cartesian")
             {
@@ -539,6 +545,17 @@ namespace UltrafastEngine.Transverse
                 ctx.Note(string.Format(CultureInfo.InvariantCulture, "absorbing boundary: outer {0:P0} of the grid, as an absorption", Spec.AbsorbingBoundary));
             }
             var prob = new SpatialEnvelopeProblem(g, basis, Medium, LengthM, phX, ampX, idx, Spec.Paraxial, ctx.ArrivalS, tauEl, ctx.Element.Id, props, vector, phY, ampY, uppe);
+            // WP fix-8a: input light at omega <= 0 has no index there and is damped by the linear term: book it by name, not as numerical
+            double inputNonPositive = 0;
+            {
+                double e2 = 0, tot = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    double v = p.Ax[i].Real * p.Ax[i].Real + p.Ax[i].Imaginary * p.Ax[i].Imaginary + (vector ? p.Ay[i].Real * p.Ay[i].Real + p.Ay[i].Imaginary * p.Ay[i].Imaginary : 0);
+                    tot += v; if (g.OmegaAbsolute[i] <= 0) e2 += v;
+                }
+                if (tot > 0 && e2 > 1e-12 * tot) inputNonPositive = e2 / tot * e0;
+            }
             if (Properties != null && Properties.Any) ctx.Note("position-dependent properties: " + Properties.Describe());
             var stats = new StepStatistics();
             var outS = LengthM > 0 ? Steppers.Propagate(prob, state, ctx.Run.Run.Stepper, stats, ctx.Progress) : state;
@@ -573,6 +590,23 @@ namespace UltrafastEngine.Transverse
             stats.Representation = ctx.Record.Representation;
             foreach (var s in stats.Notes) ctx.Note(s);
             double e1 = q.TotalEnergyJ();
+            if (inputNonPositive > 0) { ctx.Energy("spectrum at non-positive frequency", inputNonPositive); e0 -= inputNonPositive; }
+            // WP fix-8a: the spectrum reached zero frequency (the drive is kept off omega <= 0): flag it as the 1-D model does (WP P11)
+            if (Engine.Executor.ReachedZeroFrequency(g, g.OmegaAbsolute.Select(x => x > 0 ? 1.0 : 0.0).ToArray(), ax, vector ? ay : null))   // the spatial linear term blocks omega <= 0 whatever the 1-D amplitude says
+            {
+                double low = 0, all = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    double v = ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary + (vector ? ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary : 0);
+                    all += v; if (g.OmegaAbsolute[i] < 0.5 * g.OmegaCenter) low += v;
+                }
+                double lowFraction = all > 0 ? low / all : 0;
+                if (lowFraction > 1e-7)
+                {
+                    ctx.Result.Flag("zeroFrequency", ctx.Element.Id, lowFraction, 1e-7, string.Format(CultureInfo.InvariantCulture, "Element '{0}': nonlinear broadening reached zero frequency on the transverse grid; {1:G3} of the output energy lies below half the carrier frequency. The element propagated the positive-frequency equation (no drive at omega <= 0, energy kept), which leaves out the third harmonic and the coupling to the conjugate field; the shape near zero frequency depends on that model.", ctx.Element.Id, lowFraction));
+                    ctx.Note("the spectrum reached zero frequency: nonlinear drive kept off omega <= 0 (positive-frequency equation)");
+                }
+            }
             bool absorbs = Bg(ctx).Any(b => b.Mechanism == "absorption") || (Medium?.ExtraResponses.Count ?? 0) > 0 || Properties?.Absorption != null;
             ctx.Energy(boundary && !absorbs ? "grid boundary" : absorbs ? "absorption" : (Medium != null && Medium.EffectiveRamanFraction > 0 && Medium.IsActive ? "raman+numerical" : "numerical"), e0 - e1);
             return q;

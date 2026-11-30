@@ -63,6 +63,27 @@ namespace UltrafastEngine.Tests
             Assert.False(l.Warnings.Any(w => w.Contains("zero frequency")), "no warning for 15 cycles");
         }
 
+        /// <summary>WP fix-8a (open item of WP P11): the spatial model drove omega &lt;= 0 too, where its linear term has no index and damps
+        /// the light, so a one-cycle pulse lost energy there without a flag (booked as 'numerical'). Its drive is now kept off omega &lt;= 0
+        /// as in the 1-D model: with a constant coupling and unitary diffraction the energy is kept, and the zeroFrequency flag is raised.</summary>
+        [Test(Reference = "conservation of energy by the positive-frequency equation dA/dz = L A + i k0 n2 P+[|A|^2 A] with unitary L (diffraction)", Tolerance = "1e-5")]
+        public void Spatial_OneCyclePulse_KeepsTheEnergyAndFlagsZeroFrequency()
+        {
+            // 1.5 cycles at 2 um, w = 1 mm (zR = 1.6 m >> L), dispersionless bulk; B = k0 n2 I0 L = 3 on axis
+            double w = 1e-3, L = 1e-3, n2 = 1e-19, k0 = 2 * Math.PI / 2e-6, i0 = 3 / (k0 * n2 * L), p0 = i0 * Math.PI * w * w / 2;
+            var j = O("format", "ultrafast-system", "version", 2, "name", "one-cycle-spatial");
+            j.Set("materials", O("X", FlatMaterial(n2)));
+            j.Set("elements", A(O("id", "b", "type", "bulk", "material", "X", "lengthM", L, "beam", O("kind", "gaussian", "w0M", w),
+                "transverse", O("model", "radial", "points", 24, "radiusM", 3e-3))));
+            var r = Go(SystemDescription.FromJson(j), Spec(O("shape", "gaussian", "centerWavelengthM", 2e-6, "durationFwhmS", 10e-15, "peakPowerW", p0), O("physics", O("selfSteepening", false))));
+            var g = r.Output.Grid;
+            Assert.True(g.OmegaAbsolute.Any(x => x <= 0), "the envelope grid reaches zero frequency");
+            Assert.Greater(r.Records[0].BIntegralRad, 2.5, "B near 3 on axis");
+            Assert.Close(r.Input.TotalEnergyJ(), r.Output.TotalEnergyJ(), 1e-5, 0, "energy kept (before: lost at omega <= 0)");
+            Assert.True(r.Validity.Any(v => v.Code == "zeroFrequency"), "zeroFrequency flagged");
+            Assert.True(r.Warnings.Any(x => x.Contains("zero frequency") && x.Contains("transverse grid")), "the warning names the spatial model");
+        }
+
         /// <summary>The engine's output against dA/dz = i gamma P+[|A|^2 A] integrated here with classical RK4 (800 steps over B = 3)
         /// on the engine's grid (the same discrete transform pair; P+ zeroes the drive at absolute omega &lt;= 0). The envelope formula
         /// a0 exp(i B a0^2) is not the reference: 0.19 % of its energy lies at omega &lt;= 0, and removing it moves |A|^2 by 6 % of

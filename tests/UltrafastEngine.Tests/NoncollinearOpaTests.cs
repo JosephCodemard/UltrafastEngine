@@ -102,35 +102,77 @@ namespace UltrafastEngine.Tests
             Assert.Close(expected, v["energy_signal_J"] / es, 0.02, 0, "signal gain");
         }
 
-        [Test(Category = "physics", Reference = "crossed Gaussian beams, phase matched by a grating: signal gain cosh^2(int G(z) dz) with G(z) = G0 exp(-(z - L/2)^2 tan^2(a) / (w_s^2 + w_p^2)), the Gaussian overlap of the two inputs", Tolerance = "5 %")]
-        public void Nopa_CrossedBeams_GainLossFollowsTheGaussianOverlapAverage()
+        /// <summary>A grating-phase-matched OPA in the dispersion-free crystal: a 1550 nm seed (main beam, <paramref name="beam"/>) and a
+        /// 1030 nm pump of constant radius <paramref name="wPump"/>, crossing at <paramref name="alphaDeg"/> inside. Returns the element's values
+        /// and the signal energy gain.</summary>
+        private static (System.Collections.Generic.Dictionary<string, double> v, double gain) CrossedOpa(JsonObject beam, double wPump, double fwhm, double ep, double alphaDeg, double L)
         {
-            // a grating cancels the crossed-geometry mismatch of the dispersion-free crystal, so the gain depends on the overlap alone
-            double w = 100e-6, L = 5e-3, ep = 2e-6, es = 1e-15, fwhm = 1e-12, alphaDeg = 3.0;
+            const double es = 1e-15;
             var el = O("id", "opa", "type", "crystal", "crystal", Ideal(), "lengthM", L, "cut", O("thetaDeg", 90, "phiDeg", 0),
                 "interaction", O("process", "opa", "type", "0", "noncollinearDeg", alphaDeg, "qpm", O("model", "averaged")), "overlap", "gaussian", "chi3", false,
-                "beam", O("kind", "gaussian", "w0M", w),
-                "aux", A(O("role", "pump", "pulse", Gauss(1030e-9, fwhm, ep), "beam", O("kind", "gaussian", "radiusM", w), "delayS", 0.0)), "output", "signal");
+                "beam", beam,
+                "aux", A(O("role", "pump", "pulse", Gauss(1030e-9, fwhm, ep), "beam", O("kind", "gaussian", "radiusM", wPump), "delayS", 0.0)), "output", "signal");
             var v = Go(Sys(el), Spec(Gauss(1550e-9, fwhm, es), O("physics", O("selfSteepening", false)))).Records[0].Values;
+            return (v, v["energy_signal_J"] / es);
+        }
+
+        /// <summary>Pulse-averaged signal gain cosh^2(G0 mean(f) L) of crossed Gaussian beams of radii <paramref name="wSig"/> and
+        /// <paramref name="wPump"/> (the idler takes 1 / w_i^2 = 1 / w_s^2 + 1 / w_p^2), with f(z) = exp(-(z - L/2)^2 tan^2 a / (w_s^2 + w_p^2)).
+        /// <paramref name="crossed"/> false gives the gain without the crossing loss (f = 1).</summary>
+        private static double CrossedAnalytic(System.Collections.Generic.Dictionary<string, double> v, double wSig, double wPump, double fwhm, double ep, double L, bool crossed = true)
+        {
             double ws = 2 * Math.PI * C / 1550e-9, wp = 2 * Math.PI * C / 1030e-9, wi = wp - ws;
-            double slope = Math.Tan(v["angleToSignalDeg_pump"] * Math.PI / 180), wsum = Math.Sqrt(2) * w;
-            // the idler takes 1 / w_i^2 = 1 / w_s^2 + 1 / w_p^2 (equal radii: w / sqrt 2); Gaussian overlap of the three modes
-            double wir = w / Math.Sqrt(2);
-            double overlap = Math.Pow(2 / Math.PI, 1.5) / (w * w * wir) * Math.PI / (2 / (w * w) + 1 / (wir * wir));
+            double slope = Math.Tan(v["angleToSignalDeg_pump"] * Math.PI / 180), wsum = Math.Sqrt(wSig * wSig + wPump * wPump);
+            double wir = 1 / Math.Sqrt(1 / (wSig * wSig) + 1 / (wPump * wPump));
+            double overlap = Math.Pow(2 / Math.PI, 1.5) / (wSig * wPump * wir) * Math.PI / (1 / (wSig * wSig) + 1 / (wPump * wPump) + 1 / (wir * wir));
             // effective coefficient as the engine reports it (the grating factor 2 / pi included), indices of the three directions
             double th = Math.PI / 2, ap = v["angleToSignalDeg_pump"] * Math.PI / 180, ai = v["angleToSignalDeg_idler"] * Math.PI / 180;
             double g0 = v["deffPmPerV"] * 1e-12 * Math.Sqrt(2 / (Eps0 * Math.Pow(C, 3) * Ne(th) * Ne(th + ai) * Ne(th + ap))) * overlap;
-            double u = slope * L / (2 * wsum);
-            double mean = Math.Sqrt(Math.PI) * wsum / (slope * L) * Erf(u);   // mean of exp(-(z - L/2)^2 slope^2 / wsum^2) over the crystal
-            Assert.Greater(u, 0.9, "the beams separate by about a radius at the faces");
-            double p0 = PeakPower(ep, fwhm);
-            double Gain(double p, double f) => Math.Pow(Math.Cosh(g0 * Math.Sqrt(ws * wi * p) * f * L), 2);
-            double expected = PulseAverage(p => Gain(p, mean), p0, fwhm), uncrossed = PulseAverage(p => Gain(p, 1.0), p0, fwhm);
+            // mean of exp(-(z - L/2)^2 slope^2 / wsum^2) over the crystal
+            double mean = !crossed || slope == 0 ? 1.0 : Math.Sqrt(Math.PI) * wsum / (slope * L) * Erf(slope * L / (2 * wsum));
+            return PulseAverage(p => Math.Pow(Math.Cosh(g0 * Math.Sqrt(ws * wi * p) * mean * L), 2), PeakPower(ep, fwhm), fwhm);
+        }
+
+        [Test(Category = "physics", Reference = "crossed Gaussian beams, phase matched by a grating: signal gain cosh^2(int G(z) dz) with G(z) = G0 exp(-(z - L/2)^2 tan^2(a) / (w_s^2 + w_p^2)), the Gaussian overlap of the two inputs", Tolerance = "0.5 % (10 ps); 1 ps: 1.5-4.5 % low (idler time walk)")]
+        public void Nopa_CrossedBeams_GainLossFollowsTheGaussianOverlapAverage()
+        {
+            // a grating cancels the crossed-geometry mismatch of the dispersion-free crystal, so the gain depends on the overlap alone
+            double w = 100e-6, L = 5e-3, alphaDeg = 3.0;
+            var (v, gain) = CrossedOpa(O("kind", "gaussian", "zRayleighM", 100.0, "w0M", w), w, 10e-12, 20e-6, alphaDeg, L);
+            double slope = Math.Tan(v["angleToSignalDeg_pump"] * Math.PI / 180);
+            Assert.Greater(slope * L / (2 * Math.Sqrt(2) * w), 0.9, "the beams separate by about a radius at the faces");
+            double expected = CrossedAnalytic(v, w, w, 10e-12, 20e-6, L), uncrossed = CrossedAnalytic(v, w, w, 10e-12, 20e-6, L, crossed: false);
             Assert.Greater(expected, 3.0, "a real gain");
             Assert.Less(expected, 0.7 * uncrossed, "the crossing costs gain");
-            // the engine lands 3 % below (4 % in gain - 1): its coupling follows the two inputs only, the idler's own direction is not in the overlap
-            Assert.Close(expected, v["energy_signal_J"] / es, 0.05, 0, "signal gain with the crossing");
-            Assert.Less(v["energy_signal_J"] / es, 0.7 * uncrossed, "and the loss is the predicted one, not a small effect");
+            // 10 ps: 0.16 % (the collinear limit a = 0.05 deg is 0.3 % off on the same grid)
+            Assert.Close(expected, gain, 0.005, 0, "signal gain with the crossing (10 ps)");
+            // WP fix-8a: the 3 % that WP P3 left open is time walk, not the overlap. Along z the idler (9 deg inside) has the group delay
+            // n_g / (c cos a_i): over 5 mm it trails the signal by L n_g (1 / cos a_i - 1) / c = 0.35 ps, a third of a 1 ps pulse. The
+            // residual falls as (walk / FWHM)^2: 2.8 % at 1 ps, 0.8 % at 2 ps, 0.16 % at 10 ps. The analytic formula has no walk.
+            double ai = v["angleToSignalDeg_idler"] * Math.PI / 180, walk = L * NIdeal * (1 / Math.Cos(ai) - 1) / C;
+            Assert.Close(0.35e-12, walk, 0.05, 0, "idler time walk over the crystal");
+            var (v1, gain1) = CrossedOpa(O("kind", "gaussian", "zRayleighM", 100.0, "w0M", w), w, 1e-12, 2e-6, alphaDeg, L);
+            double expected1 = CrossedAnalytic(v1, w, w, 1e-12, 2e-6, L);
+            Assert.Close(expected1, expected, 1e-3, 0, "same peak power, same analytic gain");
+            Assert.Greater(1 - gain1 / expected1, 0.015, "1 ps: the walk lowers the gain");
+            Assert.Less(1 - gain1 / expected1, 0.045, "1 ps: by the walk's amount");
+        }
+
+        [Test(Category = "physics", Reference = "Gaussian beam radius w0 sqrt(1 + (z / zR)^2), zR = pi w0^2 n / lambda, in the Gaussian three-mode overlap", Tolerance = "0.1 %")]
+        public void Nopa_FocusedSeed_TakesItsRadiusAtMidCrystal()
+        {
+            // WP fix-8a: WP P3 saw a 40 um seed give 15 % less gain than the constant-radius formula. The seed's waist sits at the entrance face
+            // (zWaistM = 0) and zR = 5.5 mm in the crystal, so the 1-D model's radius (at L / 2) is 43.9 um: with that radius in the formula the
+            // two agree; with the waist at mid-crystal or no diffraction the constant-radius formula holds.
+            double w = 40e-6, L = 5e-3, fwhm = 10e-12, ep = 3.2e-6, alphaDeg = 0.05;
+            var (v, gain) = CrossedOpa(O("kind", "gaussian", "w0M", w), w, fwhm, ep, alphaDeg, L);
+            double zr = Math.PI * w * w * NIdeal / 1550e-9, wMid = w * Math.Sqrt(1 + Math.Pow(L / 2 / zr, 2));
+            Assert.Close(43.9e-6, wMid, 2e-3, 0, "radius at mid-crystal");
+            double constant = CrossedAnalytic(v, w, w, fwhm, ep, L), atMid = CrossedAnalytic(v, wMid, w, fwhm, ep, L);
+            Assert.Less(gain, 0.92 * constant, "the diverging seed gains less than the constant-radius formula");
+            Assert.Close(atMid, gain, 1e-3, 0, "waist at the entrance: the radius at L / 2");
+            var (vm, gainMid) = CrossedOpa(O("kind", "gaussian", "w0M", w, "zWaistM", L / 2), w, fwhm, ep, alphaDeg, L);
+            Assert.Close(CrossedAnalytic(vm, w, w, fwhm, ep, L), gainMid, 1e-3, 0, "waist at mid-crystal: the waist radius");
         }
 
         /// <summary>Error function (Abramowitz &amp; Stegun 7.1.26 is too coarse for 2 %: series to machine precision).</summary>

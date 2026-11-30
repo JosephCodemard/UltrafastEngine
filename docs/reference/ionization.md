@@ -130,11 +130,15 @@ single-precision-only device does not take it.
 field, so the sub-cycle steps of ionisation are resolved, and the birth phase with them: the drift energy comes out of
 the Drude operator, which is the one above. The ionisation energy of these births is made at the crests and is divided by
 the instantaneous intensity, so each electron costs Ip. The bursts of births at the crests are narrow (0.25 rad of the
-cycle for argon at 10¹⁴ W/cm²): on the default grid (`physics.fieldHarmonic` 3, about 8 samples per cycle at 2 µm) the
+cycle for argon at 10¹⁴ W/cm²): on the default grid (`physics.fieldHarmonic` 3, about 11 samples per cycle in this case) the
 births sit up to half a sample off the crest and keep about twice the drift energy; the error falls as dt², to 7 % of
 it at `fieldHarmonic` 12 and 2 % at 24 (`BirthPhaseTests.CarrierResolvedAdk_TakesTheCorkumDriftEnergyPerElectron`). Raise
-`fieldHarmonic` for a run where the drift energy matters. The envelope model with f and the carrier-resolved model then
-agree to 3 % in the energy per electron.
+`fieldHarmonic` for a run where the drift energy matters: a carrier-resolved run that makes electrons on fewer than 33
+field samples per optical cycle (`fieldSamplesPerCycle` in the element's values) warns, with the estimate 110 / S² of the
+excess at S samples per cycle (fitted to the argon case: 25 % at S = 21) (`BirthPhaseTests.CarrierResolvedAdk_OnACoarseGrid_WarnsWithTheDriftEnergyExcess`). The
+envelope model with f and the carrier-resolved model then agree to 3 % in the energy per electron, also at a finite
+collision time (2 fs at 2 µm) and in air with its two channels (N2, O2); the spatial model books Ip + f U_p at each point
+of the beam (`BirthPhaseTests`, WP fix-8a).
 
 ### In χ(2) crystals
 

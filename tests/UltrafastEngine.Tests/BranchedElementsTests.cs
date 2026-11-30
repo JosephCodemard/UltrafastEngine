@@ -31,6 +31,32 @@ namespace UltrafastEngine.Tests
             Assert.Close(-Math.PI / 2, b.GouyRad, 1e-9, 0, "through the waist");
         }
 
+        // WP fix-8a (open item of WP P8): a duct was one matrix step, and 1/2 arg(A + B / q) is defined modulo pi, so a duct with several
+        // foci lost pi per wrap. The fundamental mode of a quadratic-index medium keeps its radius and gains the Gouy phase -g L over both
+        // axes (Yariv, Optical Electronics, ch. 2: beta_lm = k - (l + m + 1) g); a beam that is not the mode follows the continuous phase of
+        // cos(g s) + sin(g s) / (g q) along the duct, half of it per axis.
+        [Test(Reference = "Gouy phase of the fundamental mode of a GRIN duct: -g L (Yariv, Optical Electronics, ch. 2); other beams: the continuous phase of cos(gs) + sin(gs) / (g q)", Tolerance = "1e-9")]
+        public void BeamState_GouyPhase_ThroughADuctWithSeveralFoci_HasNoPiSlip()
+        {
+            double g = 100, L = 0.15;   // g L = 15 rad: almost five half periods
+            var mode = BeamState.FromGaussianSpec(O("zRayleighM", 1 / g), Lam);
+            mode.Duct(L, 1.0, g * g, g * g);
+            Assert.Close(-g * L, mode.GouyRad, 1e-9, 0, "fundamental mode");
+            Assert.Close(1 / g, mode.Qx.Imaginary, 1e-9, 0, "the mode keeps its q");
+            // a beam four times wider than the mode: reference by unwrapping the phase along the duct in fine steps
+            var wide = BeamState.FromGaussianSpec(O("zRayleighM", 16 / g), Lam);
+            var q = wide.Qx; double prev = 0, total = 0; int n = 20000;
+            for (int k = 1; k <= n; k++)
+            {
+                double th = g * L * k / n; var v = Math.Cos(th) + Math.Sin(th) / (g * q);
+                double a = v.Phase, d = a - prev; while (d > Math.PI) d -= 2 * Math.PI; while (d <= -Math.PI) d += 2 * Math.PI;
+                total += d; prev = a;
+            }
+            wide.Duct(L, 1.0, g * g, g * g);
+            Assert.Greater(Math.Abs(total), 2 * Math.PI, "the reference phase passes several wraps");
+            Assert.Close(total, wide.GouyRad, 1e-9, 0, "beam not matched to the duct (two axes, 1/2 arg each)");
+        }
+
         [Test(Reference = "Michelson with a symmetric splitter: equal arms send all the light back, none to the output", Tolerance = "1e-9")]
         public void Michelson_EqualArms_AreDarkAtTheOutput_AndFringeWithPeriodHalfLambda()
         {
