@@ -4117,7 +4117,7 @@ class FiberTaper(TypedDict, total=False):
     pressureProfile: Literal["linear", "differential"]
     """Pressure along z: linear, or differential pumping (p^2 linear in z, a leak into a pumped end) Default: linear."""
     segments: int
-    """Number of uniform segments (the midpoint rule: a linear profile is exact to rounding, the rest converges as 1/N^2) Default: 20."""
+    """Number of uniform segments (the midpoint rule: exact for a lossless linear ramp, otherwise converges as 1/N^2) Default: 20."""
     comment: Any
     """Free text."""
     description: Any

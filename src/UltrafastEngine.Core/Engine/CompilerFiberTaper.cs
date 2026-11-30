@@ -63,6 +63,8 @@ namespace UltrafastEngine.Engine
                 if (s.Base == null || !s.Base.IsGas || double.IsNaN(s.Base.GasPressureBar))
                     throw new JsonException(pre + "\"pressureEndBar\" needs the fibre's \"material\" to be a gas (a gas block or a built-in gas such as \"Ar\").");
                 if (!(p1 > 0) || double.IsInfinity(p1)) throw new JsonException(pre + "\"pressureEndBar\" must be a positive pressure in bar.");
+                if (e.Json.Has("n2") || e.Json.Has("gamma"))
+                    throw new JsonException(pre + "\"pressureEndBar\" varies the gas's own n2 along z; remove the fibre's \"n2\" / \"gamma\" (they would hold one value at every pressure).");
                 s.P0 = s.Base.GasPressureBar; s.P1 = p1;
             }
             else s.P0 = s.P1 = double.NaN;
@@ -121,7 +123,7 @@ namespace UltrafastEngine.Engine
                 d2.Set("gas", g2);
                 m = MaterialLibrary.FromJson(key, d2, c.Reg, n => GetMaterial(c, n), ModelSource.SystemData, "system materials." + s.MaterialName + " (taper)");
             }
-            else m = MaterialLibrary.BuiltIn(s.MaterialName, pBar, double.IsNaN(s.Base.GasTemperatureK) ? 293.15 : s.Base.GasTemperatureK);
+            else m = string.Equals(MaterialLibrary.Canonical(s.MaterialName), "Air", StringComparison.OrdinalIgnoreCase) ? MaterialLibrary.Gas("Air", pBar, double.IsNaN(s.Base.GasTemperatureK) ? 293.15 : s.Base.GasTemperatureK) : MaterialLibrary.BuiltIn(s.MaterialName, pBar, double.IsNaN(s.Base.GasTemperatureK) ? 293.15 : s.Base.GasTemperatureK);
             m.Name = key;
             ApplyMaterialOverrides(c, m, s.MaterialName);
             c.Out.Materials[key] = m;

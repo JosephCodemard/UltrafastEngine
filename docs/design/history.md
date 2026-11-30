@@ -1203,7 +1203,7 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
 * New `taper` object on the `fiber` element (`Engine/CompilerFiberTaper.cs`): `coreRadiusEndM` (linear), `pressureEndBar` with `pressureProfile`
   `linear` or `differential` (p^2 linear in z), `segments` (default 20). Start values are `capillary.coreRadiusM` and the material's pressure.
 * Decision (owner away): piecewise-uniform segments (midpoint rule) rather than z-dependent index, loss and area inside one stepper. Each segment is
-  the W1 fibre; a uniform taper is not cut, so it equals W1 bit for bit; a linear pressure ramp is exact in the Kerr phase. Cost: one compiled
+  the W1 fibre; a uniform taper is not cut, so it equals W1 bit for bit; a lossless linear pressure ramp is exact in the Kerr phase. Cost: one compiled
   element per segment (the last keeps the fibre's id), adiabatic limit with no junction loss or mode conversion, overrides reach only
   `lengthM`, `capillary.coreRadiusM` and the two `taper.*` keys (segments get ids `id~k` so the start radius override cannot flatten the taper).
   The gas of each segment is built from the material's own definition with the new pressure (`GasAtPressure`); `GetMaterial`'s override
@@ -1213,3 +1213,7 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
 * Open: mode conversion and junction loss for short strong tapers; a published gradient-fill compressor case (e.g. Suda et al. 2005, not read);
   a z-profile table instead of the two profiles; tapers inside cavities.
 
+* Physics review (Opus): fixed Air ignoring the taper pressure; `pressureEndBar` with a fibre `n2` / `gamma` is now an error; the exactness
+  claim is limited to a lossless ramp. Recorded as open: overrides other than the four taper-aware keys are not warned about; provenance and
+  material names carry the `~k` segment ids; a taper in a loop sees only the last segment's group delay; a gas material defined with `base:` or
+  with a material-level `n2` cannot be pressure-tapered; per-segment notes are many for large `segments`.

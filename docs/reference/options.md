@@ -1679,7 +1679,7 @@ Taper of a hollow capillary: the start values are capillary.coreRadiusM and the 
 | `coreRadiusEndM` | number | m | the start radius | Bore radius at the exit face (linear in z); needs a capillary; override as taper.coreRadiusEndM |
 | `pressureEndBar` | number | bar | the material's pressure | Gas pressure at the exit face; needs a gas material; override as taper.pressureEndBar |
 | `pressureProfile` | `"linear"` \| `"differential"` |  | linear | Pressure along z: linear, or differential pumping (p^2 linear in z, a leak into a pumped end) |
-| `segments` | integer |  | 20 | Number of uniform segments (the midpoint rule: a linear profile is exact to rounding, the rest converges as 1/N^2) |
+| `segments` | integer |  | 20 | Number of uniform segments (the midpoint rule: exact for a lossless linear ramp, otherwise converges as 1/N^2) |
 
 ### `fitting:backward`
 

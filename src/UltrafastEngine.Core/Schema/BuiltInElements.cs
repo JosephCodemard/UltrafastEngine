@@ -192,7 +192,7 @@ namespace UltrafastEngine.Schema
                 .Num("coreRadiusEndM", "m", "Bore radius at the exit face (linear in z); needs a capillary; override as taper.coreRadiusEndM", "the start radius")
                 .Num("pressureEndBar", "bar", "Gas pressure at the exit face; needs a gas material; override as taper.pressureEndBar", "the material's pressure")
                 .Enum("pressureProfile", new[] { "linear", "differential" }, "Pressure along z: linear, or differential pumping (p^2 linear in z, a leak into a pumped end)", "linear")
-                .Int("segments", "Number of uniform segments (the midpoint rule: a linear profile is exact to rounding, the rest converges as 1/N^2)", "20"));
+                .Int("segments", "Number of uniform segments (the midpoint rule: exact for a lossless linear ramp, otherwise converges as 1/N^2)", "20"));
             add(new ComponentSpec("fiberDispersion", "", "Tabulated fibre dispersion.")
                 .Arr("wavelengthsM", "m", "Wavelengths").Arr("wavelengthsNm", "nm", "Wavelengths in nm")
                 .Arr("dPsNmKm", "ps/(nm km)", "Dispersion parameter D").Arr("beta2S2PerM", "s^2/m", "beta2 (alternative)"));

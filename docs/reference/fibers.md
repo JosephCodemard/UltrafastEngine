@@ -167,14 +167,14 @@ rotational Raman, ionisation data) of its mid-point; every segment is exactly th
 The element's notes list the taper. Consequences:
 
 * A taper whose end values equal its start values (or that gives none) is not cut: it is the uniform fibre, bit for bit.
-* The Kerr phase of a linear pressure ramp is exact for any `segments` (mid-point rule on a linear function): the nonlinear phase
-  follows the effective pressure ∫ p(z) e^(−2αz) dz / L. Other profiles and the radius converge as 1/N²; 20 segments is enough for a
+* The Kerr phase follows the effective pressure ∫ p(z) e^(−2αz) dz. The mid-point rule is exact for a linear ramp without loss;
+  with loss, other profiles and the radius it converges as 1/N²; 20 segments is enough for a
   gentle taper, use 100 for a strong one.
 * The compiled element list has one entry per segment (ids `hf~1` ... `hf~N-1`, and the last carries the id `hf`), so a probe or
   instrument at `hf` sees the fibre output and `result.npz` keeps one record per segment. Beam tracking restarts at each segment's
   mode radius.
 * Overrides of the fibre keys other than `lengthM`, `capillary.coreRadiusM`, `taper.coreRadiusEndM` and `taper.pressureEndBar` do not
-  reach the segments. A taper is not available in an element nested in a cavity (an error says so).
+  reach the segments. A taper is not available in an element nested in a cavity (an error says so). `pressureEndBar` with a fibre `n2` or `gamma` is an error (they would not follow the pressure), and a material that is not a gas block or a built-in gas cannot be pressure-tapered.
 * The mode is matched at each junction without coupling loss: this is the adiabatic limit. A strong, short taper couples the EH₁₁ mode to
   higher modes and the model ignores that.
 

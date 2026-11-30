@@ -4475,7 +4475,7 @@
         },
         "segments": {
           "type": "integer",
-          "description": "Number of uniform segments (the midpoint rule: a linear profile is exact to rounding, the rest converges as 1/N^2) Default: 20."
+          "description": "Number of uniform segments (the midpoint rule: exact for a lossless linear ramp, otherwise converges as 1/N^2) Default: 20."
         },
         "comment": {
           "description": "Free text."
