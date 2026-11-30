@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **849 tests** in 93 classes. **576** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **31** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **854 tests** in 93 classes. **577** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **31** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -97,8 +97,8 @@ Every C# test of the engine: **849 tests** in 93 classes. **576** of them check 
 | [The test framework and the generated validation matrix](#validationmatrixtests) | `ValidationMatrixTests` | 2 | 0 |
 | [Run validity and pulse metrics](#validitytests) | `ValidityTests` | 11 | 7 |
 | [Outputs: z snapshots](#zsnapshottests) | `ZSnapshotTests` | 7 | 7 |
-| [Zemax plugin: ZOS-API connection](#zemaxconnectiontests) | `ZemaxConnectionTests` | 7 | 0 |
-| [Zemax plugin: export and replay](#zemaxtests) | `ZemaxTests` | 14 | 5 |
+| [Zemax plugin: ZOS-API connection](#zemaxconnectiontests) | `ZemaxConnectionTests` | 9 | 0 |
+| [Zemax plugin: export and replay](#zemaxtests) | `ZemaxTests` | 17 | 6 |
 
 ## AoDeviceTests
 
@@ -1571,6 +1571,8 @@ Zemax plugin: ZOS-API connection.
 
 | test | reference | tolerance |
 |---|---|---|
+| `Extension_PlanFindsSettingsAndExportBesideTheLensThenBesideTheProgram` | -- | -- |
+| `Extension_PlanSaysWhatIsMissingAndInstallNeverCopiesZosApiFiles` | -- | -- |
 | `ModeSelection_DefaultsToInteractiveAndFileAloneMeansStandalone` | -- | -- |
 | `ModeSelection_RejectsConflictsWithMessagesThatSayWhatToDo` | -- | -- |
 | `Open_AFailedCheckClosesTheStandaloneInstanceItStarted` | -- | -- |
@@ -1585,6 +1587,9 @@ Zemax plugin: export and replay.
 
 | test | reference | tolerance |
 |---|---|---|
+| `CrystalSurface_CutAnglesFromOrientationAndTheRefractedChiefRay` | direction cosines: cos(theta) = k.z_c, phi = atan2(k.y_c, k.x_c) in the crystal frame (rotation by beta about y; refracted ray at angle delta = th - asin(sin th / n) on the other side) | 1e-9 deg |
+| `CrystalSurface_MaterialNamesAndConfigErrors` | -- | -- |
+| `CrystalSurface_RunsInTheEngineAndSampleFileKeepsTheFrames` | -- | -- |
 | `GaussianBeamProfile_ReconstructsAWaistInsideTheGap` | -- | -- |
 | `Mpc_PassesBeamsMirrorsAndCoatings` | -- | -- |
 | `Paraxial_ExportNoteSampleFileRecordReplayAndErrors` | -- | -- |

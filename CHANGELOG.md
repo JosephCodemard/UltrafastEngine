@@ -2,6 +2,10 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Zemax: crystal surfaces and the OpticStudio menu entry (2026-11-30, WPs Z5, Z6)**
+- Export key `crystals[]` (`matchMaterial` / `matchComment` / `matchType`, `crystal`, `interaction`, `orientation` or `cut`): the named lens-data rows become an engine `crystal` element instead of a `bulk` element. Length = the chief-ray path inside the crystal; the cut (`thetaDeg`, `phiDeg`) = the refracted chief ray in the crystal frame given by `orientation` (optic axis and x axis in the local frame of an LDE row, from `GetGlobalMatrix`, kept as `frames` in the sample file); the Zemax material name (`BBO_O`, `LBO (X)`) maps to the built-in crystal. The faces stay `interface` elements. Fake-path tests `ZemaxTests.CrystalSurface_*` (3). Checklist step 4e.
+- `UltrafastEngine.Zemax.exe extension` (also: no arguments) is what Programming > User Extensions runs: it exports the open system with the `export.json` beside the lens file (or `UltrafastEngine.Zemax.extension.json`) into `<lens folder>\UltrafastEngine`. `install-extension` copies the program to `<Documents>\Zemax\ZOS-API\Extensions\UltrafastEngine` and never a `ZOSAPI*.dll`. The plan is tested (`ZemaxConnectionTests.Extension_*`, 2); that OpticStudio lists and starts it is checklist step 3c.
+
 **Single-shot cross-correlator: face reflections, stripe filter, air scatter, fibre array (2026-11-30, WP S2)**
 - `singleShotCorrelator` (both models): `faceReflections` adds ghost pre- and post-pulses (delay 2 n_g L / (c cos a), intensity R², Fresnel R by default), `stripeWidthM` a neutral-density stripe (`stripeCorrection` divides it out), `airScatterFraction` an even scatter floor, `fibreCount` a fibre array in place of the camera (`fibre_*` outputs). Tests `SingleShotDetectionTests`; docs `reference/instruments.md#single-shot-detection`.
 
