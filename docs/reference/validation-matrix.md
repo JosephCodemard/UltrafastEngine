@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **838 tests** in 91 classes. **565** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **31** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **843 tests** in 92 classes. **570** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **31** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -31,6 +31,7 @@ Every C# test of the engine: **838 tests** in 91 classes. **565** of them check 
 | [Diffraction by apertures](#diffractiontests) | `DiffractionTests` | 8 | 6 |
 | [Fibres: frequency-dependent effective area and shock time](#fibermodeareatests) | `FiberModeAreaTests` | 7 | 7 |
 | [Fibre rate-equation gain with forward and backward ASE](#fiberrateequationtests) | `FiberRateEquationTests` | 10 | 6 |
+| [Fibres: capillary tapers and gradient fill](#fibertapertests) | `FiberTaperTests` | 5 | 5 |
 | [Fibres: solitons, dispersion, loss and gain, Raman, noise and coherence](#fibertests) | `FiberTests` | 12 | 12 |
 | [Fidelity switch](#fidelitytests) | `FidelityTests` | 6 | 0 |
 | [Cw sources, nonlinear absorbing boundary, Gerchberg-Saxton, near-field maps](#fieldtoolstests) | `FieldToolsTests` | 6 | 5 |
@@ -557,6 +558,18 @@ Fibre rate-equation gain with forward and backward ASE.
 | `PhotonBalance_WithForwardAndBackwardAse_ClosesTo1e9` | photon-number conservation of the two-level rate equations | 1e-9 (acceptance 1e-6) |
 | `SaturatedOutputs_BothDirections_MatchTheClosedForm_AtAnySliceCount` | analytic: Q_k,out = Q_k,in exp(-alpha_k L + (Q_in,tot - Q_out,tot) / Q_k,IS) for every beam, both directions (Saleh et al. 1990) | 1e-9, at 7 and at 200 slices |
 | `SmallSignalGain_MatchesTheIntegratedTwoLevelModel` | analytic: integrated two-level rate equations, G = exp(-alpha_s L + dQ_p / Q_s,IS) (the saturated-gain relation of Saleh et al. 1990) | 1e-9 |
+
+## FiberTaperTests
+
+Fibres: capillary tapers and gradient fill.
+
+| test | reference | tolerance |
+|---|---|---|
+| `DifferentialPressureRamp_KerrPhaseIsTheEffectivePressure` | analytic effective pressure: integral of p(z) exp(-2 alpha z) dz, p^2 linear in z | 0.5 % |
+| `Errors_AreExplicit` | input validation | -- |
+| `LinearPressureRamp_KerrPhaseIsTheEffectivePressure` | analytic effective pressure: integral of p(z) exp(-2 alpha z) dz, p linear in z | 0.5 % |
+| `RadiusTaper_TransmissionIsTheIntegratedLoss` | Marcatili & Schmeltzer (1964) loss integrated along a linear taper | 2e-3 of the exponent |
+| `UniformTaper_EqualsW1Exactly` | identity: uniform taper = W1 fibre | 0 (bit-identical) |
 
 ## FiberTests
 

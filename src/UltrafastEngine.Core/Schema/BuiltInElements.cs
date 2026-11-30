@@ -163,6 +163,7 @@ namespace UltrafastEngine.Schema
                 .Obj("dispersion", "Dispersion curve {wavelengthsM, dPsNmKm | beta2S2PerM} (alternative to betas)", "fiberDispersion")
                 .Str("material", "Bulk material for the dispersion (alternative to betas); a gas fills a hollow core and brings its n2, rotational Raman and ionisation data")
                 .Obj("capillary", "Hollow-capillary waveguide filled with the gas of \"material\": the EH_1m mode's loss and dispersion after Marcatili and Schmeltzer (1964), A_eff 1.497 a^2 for EH11 (docs/reference/fibers.md#hollow-capillary)", "fiberCapillary")
+                .Obj("taper", "Core radius and / or gas pressure changing along z (tapered bore, gradient fill): the fibre is cut into uniform segments at their mid-point values (docs/reference/fibers.md#tapers-and-gradient-fill)", "fiberTaper")
                 .Num("effectiveIndex", "", "Mode index at the reference (sets only the absolute phase / group delay)", "1.45")
                 .P("gamma", ParamType.Any, "1/(W m)", "Nonlinear coefficient: a number, or an expression in z (m) for a tapered fibre")
                 .Num("n2", "m^2/W", "Nonlinear index (with effectiveAreaM2 or modeFieldDiameterM, instead of gamma)", "2.6e-20; a gas material's own n2")
@@ -187,6 +188,11 @@ namespace UltrafastEngine.Schema
                 .Enum("mode", new[] { "EH11", "EH12", "EH13", "EH14", "EH15" }, "Mode EH_1m (u = m-th zero of J0)", "EH11")
                 .Str("claddingMaterial", "Cladding (wall) material", "FusedSilica")
                 .Num("claddingIndex", "", "Constant cladding index (instead of claddingMaterial)"));
+            add(new ComponentSpec("fiberTaper", "", "Taper of a hollow capillary: the start values are capillary.coreRadiusM and the material's gas pressure; give an end value for what changes. A taper whose end values equal the start values is the uniform fibre.")
+                .Num("coreRadiusEndM", "m", "Bore radius at the exit face (linear in z); needs a capillary; override as taper.coreRadiusEndM", "the start radius")
+                .Num("pressureEndBar", "bar", "Gas pressure at the exit face; needs a gas material; override as taper.pressureEndBar", "the material's pressure")
+                .Enum("pressureProfile", new[] { "linear", "differential" }, "Pressure along z: linear, or differential pumping (p^2 linear in z, a leak into a pumped end)", "linear")
+                .Int("segments", "Number of uniform segments (the midpoint rule: a linear profile is exact to rounding, the rest converges as 1/N^2)", "20"));
             add(new ComponentSpec("fiberDispersion", "", "Tabulated fibre dispersion.")
                 .Arr("wavelengthsM", "m", "Wavelengths").Arr("wavelengthsNm", "nm", "Wavelengths in nm")
                 .Arr("dPsNmKm", "ps/(nm km)", "Dispersion parameter D").Arr("beta2S2PerM", "s^2/m", "beta2 (alternative)"));

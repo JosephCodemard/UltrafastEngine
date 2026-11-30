@@ -357,7 +357,23 @@ namespace UltrafastEngine.Engine
                     else if (i > 0) { c.Track = c.Out.BeamAtInput?.Clone(); c.Omega0 = c.Out.RequestedOmega0; c.TiltX = 0; }
                 }
                 CompiledElement ce;
-                try { ce = CompileElement(c, e); }
+                try
+                {
+                    // a tapered fibre is compiled as a chain of uniform segments (Engine/CompilerFiberTaper.cs); the last carries the element's id
+                    var parts = TaperSegments(c, e);
+                    if (parts == null) ce = CompileElement(c, e);
+                    else
+                    {
+                        ce = null;
+                        foreach (var se in parts)
+                        {
+                            if (ce != null) c.Out.Elements.Add(ce);
+                            ce = CompileElement(c, se);
+                            if (!ReferenceEquals(se, parts[parts.Count - 1])) { ce.Id = se.Id; }
+                            else ce.Id = e.Id;
+                        }
+                    }
+                }
                 catch (JsonException ex) { throw new ModelException("Element '" + e.Id + "' (" + e.Type + "): " + ex.Message, ex); }
                 catch (ArgumentException ex) { throw new ModelException("Element '" + e.Id + "' (" + e.Type + "): " + ex.Message, ex); }
                 c.Out.Elements.Add(ce);
@@ -525,7 +541,15 @@ namespace UltrafastEngine.Engine
                 m.Name = name;
                 if (c.EnvAirInGaps && string.Equals(MaterialLibrary.Canonical(name), "Air", StringComparison.OrdinalIgnoreCase)) UseEnvironmentAir(m, c.EnvAir.Index);
             }
-            // material-targeted overrides, lowest source first so higher sources win
+            ApplyMaterialOverrides(c, m, name);
+            c.Out.Materials[name] = m;
+            return m;
+        }
+
+        /// <summary>Material-targeted overrides (rules that name <paramref name="ruleName"/>), lowest source first so higher sources win.</summary>
+        private static void ApplyMaterialOverrides(Ctx c, Material m, string ruleName)
+        {
+            string name = ruleName;
             foreach (var r in c.Ov.Rules.Where(r => r.Matches("material", name, null)).OrderBy(r => r.Source))
             {
                 var o = new JsonObject();
@@ -535,8 +559,6 @@ namespace UltrafastEngine.Engine
                 MaterialLibrary.Apply(m, o, c.Reg, r.Source, r.Origin);
                 c.Used.Add(r);
             }
-            c.Out.Materials[name] = m;
-            return m;
         }
 
         // ================================================================================== overrides helpers

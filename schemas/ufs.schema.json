@@ -4456,6 +4456,42 @@
       },
       "additionalProperties": false
     },
+    "obj.fiberTaper": {
+      "type": "object",
+      "description": "Taper of a hollow capillary: the start values are capillary.coreRadiusM and the material's gas pressure; give an end value for what changes. A taper whose end values equal the start values is the uniform fibre.",
+      "properties": {
+        "coreRadiusEndM": {
+          "type": "number",
+          "description": "Bore radius at the exit face (linear in z); needs a capillary; override as taper.coreRadiusEndM [m] Default: the start radius."
+        },
+        "pressureEndBar": {
+          "type": "number",
+          "description": "Gas pressure at the exit face; needs a gas material; override as taper.pressureEndBar [bar] Default: the material's pressure."
+        },
+        "pressureProfile": {
+          "type": "string",
+          "enum": ["linear", "differential"],
+          "description": "Pressure along z: linear, or differential pumping (p^2 linear in z, a leak into a pumped end) Default: linear."
+        },
+        "segments": {
+          "type": "integer",
+          "description": "Number of uniform segments (the midpoint rule: a linear profile is exact to rounding, the rest converges as 1/N^2) Default: 20."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "obj.fiberEffectiveArea": {
       "type": "object",
       "description": "Fibre effective area vs wavelength (its value at the carrier sets the area; end values are held outside the table).",
@@ -4861,6 +4897,17 @@
             }
           ],
           "description": "Hollow-capillary waveguide filled with the gas of \"material\": the EH_1m mode's loss and dispersion after Marcatili and Schmeltzer (1964), A_eff 1.497 a^2 for EH11 (docs/reference/fibers.md#hollow-capillary)"
+        },
+        "taper": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.fiberTaper"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Core radius and / or gas pressure changing along z (tapered bore, gradient fill): the fibre is cut into uniform segments at their mid-point values (docs/reference/fibers.md#tapers-and-gradient-fill)"
         },
         "effectiveIndex": {
           "type": "number",

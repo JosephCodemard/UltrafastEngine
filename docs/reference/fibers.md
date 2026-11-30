@@ -142,6 +142,42 @@ n2 (not silica's 2.6e-20), `raman` defaults to `"none"` (no silica Raman), the r
 `ionization` uses the gas's species and pressure (PPT by default; [Ionisation](ionization.md)). The element notes give the loss,
 transmission and β2 at the carrier. A bore under 20 wavelengths gets a note: the model is first order in λ / a.
 
+### Tapers and gradient fill
+
+A `taper` object on a capillary fibre changes the bore radius and the gas pressure along z: a tapered bore, or a gradient fill
+(a gas leaking in at one end and pumped out at the other, as in a differentially pumped hollow-fibre compressor).
+
+```jsonc
+"materials": { "ne": { "gas": { "species": "Ne", "pressureBar": 0.05 } } },
+"elements": [ { "id": "hf", "type": "fiber", "lengthM": 1.0, "material": "ne",
+                "capillary": { "coreRadiusM": 150e-6 },                       // radius and pressure at z = 0
+                "taper": { "coreRadiusEndM": 100e-6, "pressureEndBar": 1.5,   // and at z = L
+                           "pressureProfile": "differential", "segments": 40 } } ]
+```
+
+| key | meaning | default |
+|---|---|---|
+| `coreRadiusEndM` | bore radius at the exit face, linear in z; start is `capillary.coreRadiusM`; run override `taper.coreRadiusEndM` | the start radius |
+| `pressureEndBar` | gas pressure at the exit face; start is the material's pressure; run override `taper.pressureEndBar`; the material must be a gas | the start pressure |
+| `pressureProfile` | `linear`, or `differential`: p² linear in z, p(z) = √(p₀² + (p₁² − p₀²) z / L), the profile of a leak into a pumped end | `linear` |
+| `segments` | number of uniform segments, 1 to 2000 | 20 |
+
+The engine cuts the fibre into `segments` uniform capillaries of length L / N and gives each the bore radius and the gas (index, n2,
+rotational Raman, ionisation data) of its mid-point; every segment is exactly the uniform fibre of [Hollow capillary](#hollow-capillary).
+The element's notes list the taper. Consequences:
+
+* A taper whose end values equal its start values (or that gives none) is not cut: it is the uniform fibre, bit for bit.
+* The Kerr phase of a linear pressure ramp is exact for any `segments` (mid-point rule on a linear function): the nonlinear phase
+  follows the effective pressure ∫ p(z) e^(−2αz) dz / L. Other profiles and the radius converge as 1/N²; 20 segments is enough for a
+  gentle taper, use 100 for a strong one.
+* The compiled element list has one entry per segment (ids `hf~1` ... `hf~N-1`, and the last carries the id `hf`), so a probe or
+  instrument at `hf` sees the fibre output and `result.npz` keeps one record per segment. Beam tracking restarts at each segment's
+  mode radius.
+* Overrides of the fibre keys other than `lengthM`, `capillary.coreRadiusM`, `taper.coreRadiusEndM` and `taper.pressureEndBar` do not
+  reach the segments. A taper is not available in an element nested in a cavity (an error says so).
+* The mode is matched at each junction without coupling loss: this is the adiabatic limit. A strong, short taper couples the EH₁₁ mode to
+  higher modes and the model ignores that.
+
 ### Loss and gain
 
 | key | meaning |
@@ -356,6 +392,17 @@ compressor's acceptance are not published. The engine's krypton n2 is a catalogu
 the peak intensity of the J0 mode on the axis is P / (0.847 a²), 1.77 times higher: for krypton, a multiphoton order of about 8,
 the on-axis rate is about 100 times the one used. The comparison will be
 redone when a source states the coupled energy and the output spectrum.
+
+### Tapers and gradient fill
+
+`FiberTaperTests` checks the following:
+
+* A taper with equal start and end values (any `segments`, with or without the keys) is the W1 fibre exactly: one compiled element and an output
+  field identical bit for bit (the acceptance).
+* A linear pressure ramp 0.2 → 1.0 bar in 0.5 m of a 125 µm argon-filled bore: the peak Kerr phase equals γ(1 bar) P0 ∫ p(z) e^(−2αz) dz,
+  the analytic effective pressure with the Marcatili-Schmeltzer loss (0.5 %). The same for differential pumping, p² linear in z (0.05 → 1 bar, 100 segments).
+* A linear radius taper 80 → 40 µm in 0.5 m (vacuum fill): the carrier transmission is exp(−2 ∫ Im γ(a(z)) dz) with the 1964 γ (2e-3 of the exponent).
+* Input errors (segments, profile, pressure of a non-gas, radius without a capillary).
 
 ## Limits
 
