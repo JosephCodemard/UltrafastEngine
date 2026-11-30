@@ -2,6 +2,14 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Fixes from the physics reviews, second half (2026-11-30, WP fix-8b)**
+- A merge of beams on different carriers stays on the larger grid when the light of both beams is inside its band (all but 1e-12 of each beam's energy); it used to double N for everything after the merge as soon as the carriers were more than half a frequency step apart (a 5 nm detuning). A 515 nm beam beside a 1030 nm one still gets the wider grid.
+- `output_ax_*`, `output_spectrum` and `probe_*_spectrum` are labelled as what they are, grid units (the unnormalised DFT of the sqrt(W) envelope, not sqrt(W) and not per unit omega); `docs/reference/results.md` gives the conversions (energy = sum * dtS / N). Values are unchanged.
+- The fixed-step stepper (`rk4ip`) no longer exceeds `stepper.maxSteps` when z snapshots round its step count up; with more snapshots than `maxSteps` it uses one step per snapshot interval and the element says so.
+- New tests: the adaptive stepper's snapshots across QPM-like domain walls against the exact triangle-wave phase, the grid kept by a 5 nm merge, the grid labels against Parseval, the `maxSteps` cap.
+- `DigitalTwin/transforms`: the recordings in `data/` were written by an older engine; regenerated with `make_data.py`, the fitted centre wavelength is 1.3 sigma (not 3 sigma) from the truth, and a fit to noise-free recordings returns it to the printed digits. README numbers re-quoted.
+- Recorded, not changed: `leakMirror` GDD is about each packet grid's carrier (a design choice with a test; `docs/design/limitations.md`). The supercontinuum example's shock time 0.56 fs is Dudley, Genty and Coen (2006) section III (read in the paper itself).
+
 **Spatial χ(2) crystals and spatial mixed / single precision on the GPU (2026-11-30, WP G7)**
 - χ(2) crystals in the radial and cartesian models (SHG, SFG / DFG / OPA, χ(3), QPM, with or without `ionization`) run on the device; they used to stay on the CPU. Equal to the CPU to 1e-9 (observed 2e-14 to 7e-14 on PoCL; tests `GpuTests.Chi2Spatial_*`, `Chi2Plasma_SpatialCrystals_*`).
 - `compute.precision` `"mixed"` and `"single"` now apply to spatial envelope and spatial χ(2) elements too (they ran in double); on a Mac the Apple GPU runs them with `"single"`. Energy within 1e-6 of double on the Apple GPU and PoCL, except a strongly driven radial SHG at 1.1e-6 ([speed](docs/reference/speed.md#single-precision-on-the-gpu)). Gas, user-defined and plasma responses and a cubic Kerr anisotropy still run in double, with a note.

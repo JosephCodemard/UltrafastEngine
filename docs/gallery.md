@@ -278,7 +278,7 @@ A fitted twin answers what-if questions with credible bands, ranks the next meas
 
 ### [Transforms: fit what the design does not know, then reuse it](examples/DigitalTwin/transforms/README.md)
 
-A transform element (residual dispersion, gain narrowing, post-pulse, ASE pedestal) is fitted to a spectrum, a d-scan, a cross-correlator trace and a power reading (chi² 94 000 to 4175; GDD 818 ± 35 fs² against a true 800 fs²), then the fitted line is run on a new seed and the measured output field is propagated back to the seed (105 fs and 0.998 mJ against 100 fs and 1 mJ).
+A transform element (residual dispersion, gain narrowing, post-pulse, ASE pedestal) is fitted to a spectrum, a d-scan, a cross-correlator trace and a power reading (chi² 93 000 to 4158; GDD 818 ± 35 fs² against a true 800 fs²), then the fitted line is run on a new seed and the measured output field is propagated back to the seed (105 fs and 0.998 mJ against 100 fs and 1 mJ).
 
 ![Transforms: fit what the design does not know, then reuse it: figure](examples/DigitalTwin/transforms/hero.png)
 

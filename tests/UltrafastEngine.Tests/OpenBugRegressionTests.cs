@@ -136,6 +136,22 @@ namespace UltrafastEngine.Tests
             Assert.Close(peak / pcr, r.Records[0].CriticalPowerRatio, 1e-3, 0, "bulk P / P_cr (the grid centre is within half a step of the carrier)");
         }
 
+        [Test(Reference = "Parseval for the engine's unnormalised DFT: E = sum |A_k|^2 dt / N = (1/2 pi) integral |A dt|^2 d omega; output_ax_* / output_spectrum are in grid units, not sqrt(W) and not per unit omega", Tolerance = "1e-9")]
+        public void SpectrumArrays_AreInGridUnits_AndTheLabelsSayHowToConvert()
+        {
+            var run = Spec(Gauss(1030e-9, 50e-15, 2e-6), O("outputs", O("maxPoints", 0)));
+            var r = Go(Sys(O("id", "d", "type", "dispersion", "gddFs2", 500.0)), run);
+            double dt = r.Output.Grid.DTime; int n = r.Output.Grid.N;
+            var sp = r.GetArray("output_spectrum"); var re = r.GetArray("output_ax_re"); var im = r.GetArray("output_ax_im");
+            Assert.Close(r.Output.TotalEnergyJ(), sp.Data.Sum() * dt / n, 1e-9, 0, "energy = sum(spectrum) dt / N");
+            double fromAx = 0; for (int i = 0; i < n; i++) fromAx += re.Data[i] * re.Data[i] + im.Data[i] * im.Data[i];
+            Assert.Close(r.Output.TotalEnergyJ(), fromAx * dt / n, 1e-9, 0, "energy from ax_re, ax_im");
+            double perOmega = 0, dw = r.Output.Grid.DOmega; foreach (var v in sp.Data) perOmega += v * dt * dt / (2 * Math.PI) * dw;
+            Assert.Close(r.Output.TotalEnergyJ(), perOmega, 1e-9, 0, "energy = integral of |A|^2 dt^2 / (2 pi) d omega");
+            Assert.True(sp.Unit == "grid units" && sp.Description.Contains("dtS") && !sp.Description.Contains("spectral power density per unit omega"), "the spectrum label says grid units: " + sp.Description);
+            Assert.True(re.Unit != "sqrt(W)" && re.Description.Contains("dtS"), "the amplitude label is not plain sqrt(W): " + re.Unit);
+        }
+
         private static double PulseMetricsPeak(UltrafastEngine.Pulses.PulseField p) => UltrafastEngine.Results.PulseMetrics.TemporalPower(p).Max();
     }
 }

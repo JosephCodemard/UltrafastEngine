@@ -1,6 +1,6 @@
 # Transforms: fit what the design does not know, then reuse it
 
-A transform element (residual dispersion, gain narrowing, post-pulse, ASE pedestal) is fitted to a spectrum, a d-scan, a cross-correlator trace and a power reading (chi² 94 000 to 4175; GDD 818 ± 35 fs² against a true 800 fs²), then the fitted line is run on a new seed and the measured output field is propagated back to the seed (105 fs and 0.998 mJ against 100 fs and 1 mJ).
+A transform element (residual dispersion, gain narrowing, post-pulse, ASE pedestal) is fitted to a spectrum, a d-scan, a cross-correlator trace and a power reading (chi² 93 000 to 4158; GDD 818 ± 35 fs² against a true 800 fs²), then the fitted line is run on a new seed and the measured output field is propagated back to the seed (105 fs and 0.998 mJ against 100 fs and 1 mJ).
 
 **The story.** A CPA line on paper: a stretcher (+100 000 fs², −300 000 fs³) and a compressor that undoes it exactly. In the lab the compressed
 pulse is 157 fs instead of 100 fs, the spectrum is narrower, and the contrast trace shows a post-pulse and a pedestal. The recordings are synthetic:
@@ -60,10 +60,10 @@ more lines (every instrument's rms error), the Python tab pins `fidelity="full"`
     ```
 
     ```
-      fit: chi^2 9.437E+04 -> 4175 (5344 points, reduced 0.782), 5 iterations, 54 runs
+      fit: chi^2 9.268E+04 -> 4158 (5344 points, reduced 0.779), 5 iterations, 54 runs
       lab.spectralPhase.gddFs2                  818 +- 34.5         (start 0)
-      lab.spectralPhase.todFs3                 -14400 +- 6.57E+03     (start 0)
-      lab.spectralPhase.fodFs4                   57000 +- 8.91E+05      (start 0)
+      lab.spectralPhase.todFs3                 -16476.1 +- 6.57E+03     (start 0)
+      lab.spectralPhase.fodFs4                   5519.28 +- 8.91E+05     (start 0)
       lab.spectralAmplitude.fwhmNm              13.02 +- 0.0229       (start 20)
       lab.spectralAmplitude.centerWavelengthNm        1031.5 +- 0.00748      (start 1030)
       lab.energy.transmission                   0.420 +- 0.00842      (start 0.5)
@@ -124,13 +124,13 @@ more lines (every instrument's rms error), the Python tab pins `fidelity="full"`
     ```
 
     ```
-      fit: chi^2 9.437E+04 -> 4175 (5344 points, reduced 0.782), 5 iterations, 54 runs
+      fit: chi^2 9.268E+04 -> 4158 (5344 points, reduced 0.779), 5 iterations, 54 runs
       lab.spectralPhase.gddFs2                 818.48 +- 34
-      lab.spectralPhase.todFs3                 -14439 +- 6.6E+03
-      lab.spectralPhase.fodFs4                 56773 +- 8.9E+05
+      lab.spectralPhase.todFs3                 -16476 +- 6.6E+03
+      lab.spectralPhase.fodFs4                 5519.3 +- 8.9E+05
       lab.spectralAmplitude.fwhmNm             13.016 +- 0.023
       lab.spectralAmplitude.centerWavelengthNm 1031.5 +- 0.0075
-      lab.energy.transmission                  0.42028 +- 0.0084
+      lab.energy.transmission                  0.41975 +- 0.0084
       lab.replica.relativeIntensityDb          -45.883 +- 0.29
       lab.pedestal.relativeIntensityDb         -87.98 +- 0.085
       fitted line: energy 460.1 uJ, FWHM 150.1 fs
@@ -144,15 +144,14 @@ digits below are the ones that do not move between runs.
 | | true | fitted |
 |---|---|---|
 | GDD | 800 fs² | 818 ± 35 fs² |
-| TOD | −15 000 fs³ | −14 400 ± 6600 fs³ |
-| FOD | 400 000 fs⁴ | 60 000 ± 890 000 fs⁴ (half from the prior; the value moves with tiny changes of the data or the engine, inside its error bar) |
-| gain narrowing | 13.0 nm at 1031.5 nm | 13.02 ± 0.02 nm at 1031.53 ± 0.01 nm |
+| TOD | −15 000 fs³ | −16 500 ± 6600 fs³ |
+| FOD | 400 000 fs⁴ | 6000 ± 890 000 fs⁴ (half from the prior; the value moves with tiny changes of the data or the engine, inside its error bar) |
+| gain narrowing | 13.0 nm at 1031.5 nm | 13.02 ± 0.02 nm at 1031.51 ± 0.01 nm |
 | transmission | 0.42 | 0.420 ± 0.008 |
 | post-pulse | −46 dB | −45.9 ± 0.3 dB |
 | ASE pedestal | −88 dB | −88.0 ± 0.1 dB |
 
-Every value is within its error bar of the truth except the centre wavelength, which is 0.03 nm (a little over three of its linearised sigma, and
-seven times smaller than the 0.2 nm resolution of the spectrometer) above it; the cause was not traced. `fit.png` shows the **influence map**:
+Every value is within its error bar of the truth (the centre wavelength is 1.3 of its linearised sigma away, and 20 times smaller than the 0.2 nm resolution of the spectrometer). An earlier version of this page quoted a centre 0.03 nm above the truth: the recordings in `data/` had been written by an older engine and differed from what the present engine gives for the true line by 7e-4 in energy; `python make_data.py` rewrites them, and a fit to noise-free recordings made with the present engine returns the true centre wavelength to the printed 0.005 nm. `fit.png` shows the **influence map**:
 
 * the d-scan determines GDD (99 %) and TOD (77 %);
 * the cross-correlator determines the post-pulse and pedestal levels (98 to 100 %);

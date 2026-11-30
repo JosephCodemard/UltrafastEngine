@@ -137,10 +137,11 @@ A₂(ω) → A₂(ω) exp(i Δφ + i (ω − ω₀) Δτ)
 
 Packets too far apart for the window stay separate, which is right: they do not overlap. A nonlinear element then treats
 each alone. At `end`, `result` holds the strongest, and `graph.energyOutJ` counts them all (`packetsAtEnd`). Beams with
-different carriers merge too, on the grid that spans more: that is what an f-2f interferometer needs. When neither grid
-spans both bands, the merged packet goes to a grid with the same window and half (or a quarter, ...) the time step,
-centred between the two bands. Two grids of the same size need this as soon as their carriers are more than half a
-frequency step apart, even 5 nm apart, so the output then has 2N points against N for the input. The raw spectral
+different carriers merge too, on the grid that spans more: that is what an f-2f interferometer needs. When the light of both
+beams lies inside the band of the larger grid (all but 1e-12 of each beam's energy), the merged packet stays on that grid:
+two beams a few nanometres apart keep N points. When it does not (a 515 nm beam beside a 1030 nm one), the merged packet
+goes to a grid with the same window and half (or a quarter, ...) the time step, centred between the two bands, so the
+output then has 2N or more points against N for the input. The raw spectral
 arrays (`output_spectrum`, `probe_*_spectrum`, `output_ax_*` in `result.npz`, `spectrum.csv`) are |A(ω)|² in grid units,
 which scale with 1 / dt²: on the finer grid each bin reads 4 times higher for the same light. Energies, powers, the
 `spectrometer` instrument and the Python plots are unaffected. To compare raw spectra on different grids bin by bin,

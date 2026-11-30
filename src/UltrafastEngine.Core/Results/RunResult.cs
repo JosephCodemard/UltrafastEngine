@@ -254,14 +254,14 @@ namespace UltrafastEngine.Results
                 list.Add(A(prefix + "_omega_rad_s", Executor.Crop(g.OmegaAbsolute, sl, sh, max), "rad/s", "absolute angular frequency"));
                 var wl = g.WavelengthAxisM();
                 list.Add(A(prefix + "_wavelength_m", Executor.Crop(wl, sl, sh, max), "m", "wavelength of each spectral sample"));
-                list.Add(A(prefix + "_spectrum", Executor.CropMax(sp, sl, sh, max), "arb.", "spectral power density per unit omega |Ax(w)|^2+|Ay(w)|^2"));
+                list.Add(A(prefix + "_spectrum", Executor.CropMax(sp, sl, sh, max), "grid units", "|Ax|^2+|Ay|^2 of the spectral envelope in grid units (unnormalised DFT, not per unit omega): the energy is sum * dtS / N, the energy per unit angular frequency |A|^2 dtS^2 / (2 pi)"));
                 list.Add(A(prefix + "_phase_x_rad", Executor.Crop(p.SpectralPhaseUnwrappedX(), sl, sh, max), "rad", "unwrapped spectral phase, x"));
                 if (max <= 0)
                 {
-                    list.Add(A(prefix + "_ax_re", p.Ax.Select(c => c.Real).ToArray(), "sqrt(W)", "spectral envelope Ax, real part (grid order)"));
-                    list.Add(A(prefix + "_ax_im", p.Ax.Select(c => c.Imaginary).ToArray(), "sqrt(W)", "spectral envelope Ax, imaginary part"));
-                    list.Add(A(prefix + "_ay_re", p.Ay.Select(c => c.Real).ToArray(), "sqrt(W)", "spectral envelope Ay, real part"));
-                    list.Add(A(prefix + "_ay_im", p.Ay.Select(c => c.Imaginary).ToArray(), "sqrt(W)", "spectral envelope Ay, imaginary part"));
+                    list.Add(A(prefix + "_ax_re", p.Ax.Select(c => c.Real).ToArray(), "sqrt(W) per bin", "spectral envelope Ax, real part, in grid order and grid units: the unnormalised DFT of the sqrt(W) envelope (a sum over time samples, no dt); times dtS it is the amplitude in sqrt(W) s"));
+                    list.Add(A(prefix + "_ax_im", p.Ax.Select(c => c.Imaginary).ToArray(), "sqrt(W) per bin", "spectral envelope Ax, imaginary part (grid units, as ax_re)"));
+                    list.Add(A(prefix + "_ay_re", p.Ay.Select(c => c.Real).ToArray(), "sqrt(W) per bin", "spectral envelope Ay, real part (grid units, as ax_re)"));
+                    list.Add(A(prefix + "_ay_im", p.Ay.Select(c => c.Imaginary).ToArray(), "sqrt(W) per bin", "spectral envelope Ay, imaginary part (grid units, as ax_re)"));
                 }
             }
             PulseArrays("input", Input);
@@ -277,7 +277,7 @@ namespace UltrafastEngine.Results
                 list.Add(A(pf + "_time_s", s.TimeS, "s", "probe " + s.Id));
                 list.Add(A(pf + "_power_w", s.PowerW, "W", "probe " + s.Id));
                 list.Add(A(pf + "_wavelength_m", s.WavelengthM, "m", "probe " + s.Id));
-                list.Add(A(pf + "_spectrum", s.SpectrumPerOmega, "arb.", "probe " + s.Id));
+                list.Add(A(pf + "_spectrum", s.SpectrumPerOmega, "grid units", "probe " + s.Id + ": |Ax|^2+|Ay|^2 in grid units (see output_spectrum)"));
                 list.Add(A(pf + "_phase_x_rad", s.PhaseRad, "rad", "probe " + s.Id));
             }
             foreach (var i in Instruments) foreach (var a in i.Arrays) list.Add(a);

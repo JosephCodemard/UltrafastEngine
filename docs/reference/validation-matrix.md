@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **868 tests** in 94 classes. **589** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **33** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **872 tests** in 94 classes. **593** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **33** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -69,7 +69,7 @@ Every C# test of the engine: **868 tests** in 94 classes. **589** of them check 
 | [Nonlinear ellipse rotation and the vector Kerr / Raman tensor](#nertests) | `NerTests` | 10 | 10 |
 | [Non-collinear OPA and DFG: angle from the arms, output tilts, parametric gain](#noncollinearopatests) | `NoncollinearOpaTests` | 7 | 7 |
 | [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 4 | 4 |
-| [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 8 | 5 |
+| [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 9 | 6 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
@@ -91,13 +91,13 @@ Every C# test of the engine: **868 tests** in 94 classes. **589** of them check 
 | [Large spatial runs: frequency streaming, profile retention, cylindrical lens, full-panel budget](#spatialstreamingtests) | `SpatialStreamingTests` | 7 | 7 |
 | [Spatial (transverse) models](#spatialtests) | `SpatialTests` | 11 | 10 |
 | [FFTs, SIMD kernels and studies](#speedstudytests) | `SpeedStudyTests` | 6 | 2 |
-| [Branched systems: glass in beam splitters and polarising splitters](#splitterglasstests) | `SplitterGlassTests` | 7 | 6 |
+| [Branched systems: glass in beam splitters and polarising splitters](#splitterglasstests) | `SplitterGlassTests` | 8 | 7 |
 | [Study grid union and point cache](#studycachetests) | `StudyCacheTests` | 3 | 0 |
 | [Coherent tile source: N sub-beams with piston, tilt and delay; combined far field, grating lobes, phase and delay errors](#tilesourcetests) | `TileSourceTests` | 11 | 11 |
 | [Fitting plugin: transforms, backward propagation, fits](#transformtests) | `TransformTests` | 25 | 4 |
 | [The test framework and the generated validation matrix](#validationmatrixtests) | `ValidationMatrixTests` | 2 | 0 |
 | [Run validity and pulse metrics](#validitytests) | `ValidityTests` | 11 | 7 |
-| [Outputs: z snapshots](#zsnapshottests) | `ZSnapshotTests` | 7 | 7 |
+| [Outputs: z snapshots](#zsnapshottests) | `ZSnapshotTests` | 9 | 9 |
 | [Zemax plugin: ZOS-API connection](#zemaxconnectiontests) | `ZemaxConnectionTests` | 9 | 0 |
 | [Zemax plugin: export and replay](#zemaxtests) | `ZemaxTests` | 17 | 6 |
 
@@ -1187,6 +1187,7 @@ Regressions from the open-bug sweep.
 | `ReportedGdd_IsAtTheRequestedCarrier_NotTheSnappedGridCentre` | a Taylor dispersion element has its GDD at its reference wavelength: 1000 fs^2 and 2000 fs^3 about the requested carrier | 1e-9 |
 | `SequentialSplitter_FedBeamOfAnotherColour_KeepsItsOwnCarrier` | linear superposition: the splitter passes each colour at its own frequency | 1 % |
 | `SequentialSplitter_FedBeamOutsideTheGrid_IsReportedAndBooked_NotRenormalised` | -- | -- |
+| `SpectrumArrays_AreInGridUnits_AndTheLabelsSayHowToConvert` | Parseval for the engine's unnormalised DFT: E = sum \|A_k\|^2 dt / N = (1/2 pi) integral \|A dt\|^2 d omega; output_ax_* / output_spectrum are in grid units, not sqrt(W) and not per unit omega | 1e-9 |
 | `TiltedPlate_WithoutBeam_HasTheRefractedColoursGdd_AndMatchesTheTrackedBeam` | plane-wave phase of a tilted plate: k_z d with k_z = (w/c) sqrt(n^2 - sin^2 theta), plus the air path to the plane normal to the beam | 1e-4 |
 
 ## PhysicsReviewTests
@@ -1482,6 +1483,7 @@ Branched systems: glass in beam splitters and polarising splitters.
 | `FedBeamOnAnotherCarrier_InASequentialSystem_EqualsTheBranchedSystem` | superposition: a fed beam on another carrier (1035 nm into a 1030 nm run) gives the same spectrum in a Sequential and a Branched system, with and without glass, on both ports; energy without glass against the Gaussian overlap, phaseRad 0 and pi | 1e-12 (no glass), 1e-11 (glass) |
 | `FedBeamThroughTheGlass_InASequentialSystem_EqualsTheBranchedSystem` | superposition: a fed beam on port b in a Sequential system equals the same splitter in a Branched system | 1e-9 |
 | `SequentialSplitterWithGlass_EqualsTheSplitterAndAPlate_OnEachPort` | linearity: a Sequential splitter with glass equals the splitter followed by a plate, on either continuing port | 1e-12 |
+| `Spanning_KeepsTheGrid_WhenTheLightFits_AndWidensWhenItDoesNot` | a merge keeps the grid when the light of both beams is inside its band (a 5 nm detuning shifts the band by bins, it does not need twice the points); a 515 nm beam beside a 1030 nm one still needs the wider grid | exact (N, energy outside) |
 | `SplitterWithGlass_EqualsTheSplitterAndAPlateInEachArm_InAMachZehnder` | linearity: glass after a lossless 2x2 split equals a plate in each arm (Mach-Zehnder output, interference included) | 1e-12 |
 | `SplitterWithoutGlass_IsUnchanged_AndBadGlassKeysAreRefused` | -- | -- |
 | `TransmittedGlass_DelaysThePulse_ByTheGroupIndex` | group delay of fused silica, Malitson, JOSA 55, 1205 (1965): n_g L / c through the transmitted glass | 2e-5 |
@@ -1579,8 +1581,10 @@ Outputs: z snapshots.
 
 | test | reference | tolerance |
 |---|---|---|
+| `AdaptiveStepper_SnapshotsAcrossQpmWalls_FollowTheTriangleWavePhase` | exact phase of a sign-alternating rate: phi(z) = kappa x triangle wave of z (rises over even domains, falls over odd ones); snapshots on and between domain walls | 1e-6 rad |
 | `CarrierResolved_LastSnapshotEqualsTheOutput` | the carrier-resolved field model takes the same snapshots; its last one is the output | 1e-12 relative |
 | `DispersionAlongZ_FollowsTheGaussianBroadening` | linear Gaussian pulse in a beta2 medium: rms width sqrt(1 + (z / L_D)^2) of the input (Agrawal 3.2.?), the lab-frame field at each z | 1 % at every snapshot |
+| `FixedStepper_WithSnapshots_DoesNotExceedMaxSteps` | stepper.maxSteps caps the fixed stepper's step count also when snapshots round it up (7 snapshots, maxSteps 10: 14 steps before); more snapshots than maxSteps use one step per interval and say so | exact |
 | `LastSnapshot_EqualsTheElementOutput` | the snapshot at z = L is the element output (same array) | 1e-12 relative, adaptive and fixed steppers |
 | `MemoryEstimate_CountsTheSnapshots` | hand count: snapshots x grid points x 40 B per selecting element; element list restricts; off when 0 | exact |
 | `Snapshots_DoNotChangeTheResult` | the stepper's own state at z = L (before the Post terms) equals the output of an element with none: the snapshot run reproduces the run without snapshots | adaptive 1e-5, fixed 1e-12 relative |

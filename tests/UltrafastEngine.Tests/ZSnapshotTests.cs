@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using System.Numerics;
+using UltrafastEngine.Physics;
 using UltrafastEngine.Engine;
 using UltrafastEngine.Results;
 using UltrafastEngine.Serialization;
@@ -95,6 +97,69 @@ namespace UltrafastEngine.Tests
             for (int i = 0; i < n; i++) err = Math.Max(err, Math.Abs(re[2 * n + i] - r.Output.Ax[i].Real));
             Assert.Less(err / max, 1e-12, "last snapshot minus output");
             Assert.True(Arr(r, "power_w").Length == 3 * n, "three snapshots of the grid");
+        }
+
+        [Test(Reference = "stepper.maxSteps caps the fixed stepper's step count also when snapshots round it up (7 snapshots, maxSteps 10: 14 steps before); more snapshots than maxSteps use one step per interval and say so", Tolerance = "exact")]
+        public void FixedStepper_WithSnapshots_DoesNotExceedMaxSteps()
+        {
+            double L = 0.01, p0 = 200.0 / (Gamma * L);   // 200 rad of B-integral: the estimate asks for far more than 10 steps
+            RunResult Go2(int snaps)
+            {
+                var o = O("physics", O("selfSteepening", false, "raman", false), "outputs", O("zSnapshots", snaps), "stepper", O("method", "rk4ip", "maxSteps", 10));
+                return Go(PropagationTests.FlatKerrSystem(L), Spec(O("shape", "gaussian", "centerWavelengthM", Lam, "durationFwhmS", 100e-15, "peakPowerW", p0), o));
+            }
+            var seven = Go2(7);
+            Assert.True(seven.Records[0].Steps.Accepted <= 10, "7 snapshots: steps " + seven.Records[0].Steps.Accepted + " <= maxSteps 10");
+            Assert.Equal(7, seven.Records[0].Steps.Accepted, "one step per snapshot interval (10 / 7 rounded down)");
+            var twelve = Go2(12);
+            Assert.Equal(12, twelve.Records[0].Steps.Accepted, "12 snapshots need 12 steps");
+            Assert.True(twelve.Records[0].Steps.Notes.Any(n => n.Contains("stepper.maxSteps")), "and the element says so");
+            var five = Go2(5);
+            Assert.Equal(10, five.Records[0].Steps.Accepted, "5 snapshots: 10 steps, the cap");
+        }
+
+        /// <summary>dA/dz = i kappa s(z) A with s = +1, -1, +1, ... in domains of length d (a QPM-like discontinuous rate, walls as breakpoints).</summary>
+        private sealed class WallProblem : IPropagationProblem, IBreakpoints
+        {
+            public double Kappa, Domain;
+            public int Length => 1;
+            public double LengthM { get; set; }
+            public Complex[] LinearRate { get; } = { Complex.Zero };
+            public double AreaAt(double z) => 1;
+            public double NextBreakpoint(double z) { double k = Math.Floor(z / Domain + 1e-9) + 1; return k * Domain < LengthM * (1 - 1e-12) ? k * Domain : double.PositiveInfinity; }
+            public double Nonlinear(Complex[] a, double z, Complex[] rate)
+            {
+                z = Math.Min(z, LengthM * (1 - 1e-9));   // the end of the last domain belongs to it
+                double s = ((long)Math.Floor(z / Domain) & 1) == 0 ? 1 : -1;
+                rate[0] = new Complex(0, Kappa * s) * a[0];
+                return Kappa;
+            }
+        }
+
+        [Test(Reference = "exact phase of a sign-alternating rate: phi(z) = kappa x triangle wave of z (rises over even domains, falls over odd ones); snapshots on and between domain walls", Tolerance = "1e-6 rad")]
+        public void AdaptiveStepper_SnapshotsAcrossQpmWalls_FollowTheTriangleWavePhase()
+        {
+            // P7 left no test that a snapshot position and a domain wall may coincide or lie within one step of each other: the stepper
+            // stretches a step onto a wall (up to 10 %) and shortens one to end on a snapshot, in that order. Crystals do not take
+            // z snapshots in a run, so the stepper is driven directly with a problem that has walls (the same IBreakpoints interface)
+            const double d = 1e-3, L = 10e-3, kappa = 3000;   // 3 rad per domain
+            double Phase(double z) { double k = Math.Floor(z / d + 1e-12), r = z - k * d; return kappa * (((long)k & 1) == 0 ? r : d - r); }
+            foreach (int ns in new[] { 20, 40, 7, 10 })   // every 0.5 mm (half on walls), every 0.25 mm, 1.43 mm (never on a wall), every domain (all on walls)
+            {
+                var prob = new WallProblem { Kappa = kappa, Domain = d, LengthM = L };
+                var stats = new StepStatistics { SnapshotZ = Enumerable.Range(1, ns).Select(k => L * k / ns).ToArray() };
+                var got = new Complex[ns]; int calls = 0;
+                stats.OnSnapshot = (k, z, a) => { got[k] = a[0]; calls++; };
+                Steppers.PropagateCpu(prob, new[] { Complex.One }, new StepperSettings { Tolerance = 1e-10 }, stats);
+                Assert.Equal(ns, calls, ns + " snapshots: every one is delivered once");
+                for (int k = 0; k < ns; k++)
+                {
+                    double z = L * (k + 1) / ns;
+                    Assert.Close(1, got[k].Magnitude, 0, 1e-9, ns + " snapshots, #" + k + ": |A| stays 1");
+                    Assert.Less(Math.Abs(Complex.Exp(new Complex(0, Phase(z))).Real - got[k].Real) + Math.Abs(Complex.Exp(new Complex(0, Phase(z))).Imaginary - got[k].Imaginary), 1e-6, ns + " snapshots, #" + k + " at z = " + z * 1e3 + " mm: phase");
+                }
+                Assert.Less(stats.MaxStepM, d * (1 + 1e-9), ns + " snapshots: no step crosses a wall");
+            }
         }
 
         [Test(Reference = "linear Gaussian pulse in a beta2 medium: rms width sqrt(1 + (z / L_D)^2) of the input (Agrawal 3.2.?), the lab-frame field at each z", Tolerance = "1 % at every snapshot")]
