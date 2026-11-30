@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **849 tests** in 93 classes. **576** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **31** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **858 tests** in 94 classes. **585** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **31** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -62,6 +62,7 @@ Every C# test of the engine: **849 tests** in 93 classes. **576** of them check 
 | [Sampling apertures, measured data and fits](#measurementtests) | `MeasurementTests` | 13 | 2 |
 | [Memory safety: estimate and limit](#memoryestimatetests) | `MemoryEstimateTests` | 8 | 8 |
 | [Metal mirrors: Ag, Au, Al from the Rakic table, complex Fresnel reflection, ellipticity of circular light](#metalmirrortests) | `MetalMirrorTests` | 3 | 2 |
+| [GPU back-ends: Metal (Apple GPUs, single precision)](#metaltests) | `MetalTests` | 9 | 9 |
 | [Modelled instruments: IAC, FTS, FROG from elements; study node cache and array outputs](#modelledinstrumentstests) | `ModelledInstrumentsTests` | 4 | 3 |
 | [Modulator: pixelated phase and amplitude devices (SLM, DM surface), quantisation, fill factor, chromatic rules](#modulatortests) | `ModulatorTests` | 24 | 24 |
 | [Multi-trace FROG retrieval (double FROG)](#multitraceretrievaltests) | `MultiTraceRetrievalTests` | 2 | 2 |
@@ -1058,6 +1059,22 @@ Metal mirrors: Ag, Au, Al from the Rakic table, complex Fresnel reflection, elli
 | `Metals_AreCatalogueEntriesWithVerifiedStatus` | -- | -- |
 | `Metals_ReflectanceAtKnownWavelengths` | Rakic et al., Appl. Opt. 37, 5271 (1998); normal-incidence reflectance R = \|(N - 1)/(N + 1)\|^2 (Ag > 0.97 (10 um: > 0.98) and Au > 0.95 at 800 nm, Au < 0.55 at 450 nm, Al 0.85-0.92 at 800 nm) | bounds |
 | `SilverMirror_At45Degrees_EllipticityOfCircularLightMatchesFresnel` | Fresnel equations for N = n + ik: S1 = (Rs - Rp)/(Rs + Rp), S2 = -2 Im(rs* rp)/(Rs + Rp), \|S3\| = 2 \|Re(rs* rp)\|/(Rs + Rp) | 3e-3 (pulse bandwidth) |
+
+## MetalTests
+
+GPU back-ends: Metal (Apple GPUs, single precision).
+
+| test | reference | tolerance |
+|---|---|---|
+| `MetalSource_TranslatesEverySinglePrecisionKernel_WithoutDouble` | the generator (MetalSource.cs): every kernel of the single-precision program becomes an MSL kernel with Metal argument attributes; no double reaches the Metal compiler | -- |
+| `Metal_BeerLambert_BothSteppers` | Beer-Lambert law exp(-alpha L) (analytic), on Metal: the norm correction of the propagator (uf_exp) through the generated expm1, in its series branch (alpha L = 0.5 over many steps) and its exp / log branch (alpha L = 40) | 1e-6 (alpha L <= 1), 1e-5 (alpha L = 40), as GpuTests.SinglePrecision_BeerLambertAndVectorPlate_BothSteppers_MatchDouble |
+| `Metal_ConcurrentRuns_EqualTheSequentialRun` | G9: concurrent runs share the Metal device through separate streams (one command buffer each); every run equals the sequential run bit for bit (the kernels and the reduction order do not depend on the other runs) | exact |
+| `Metal_DoubleAndMixedRuns_NeverUseIt_SingleRunsDo` | G9: a double or mixed run never lands on the FP32-only Metal device (also under auto); a single run does and says so | -- |
+| `Metal_Fft_MatchesTheManagedFft_InSinglePrecision` | the managed CPU FFT (double); FP32 rounding of a length-n radix-4 FFT grows like log2(n) x 6e-8 | 2e-6 |
+| `Metal_G1Cases_EqualOpenClSinglePrecision_ToFp32Rounding` | acceptance of G9: on the G1 cases Metal meets the G1 criteria against the double-precision CPU run (energy 1e-6, spectrum L1 1e-4, the regression guards) and differs from the OpenCL single-precision run on the same Apple GPU by no more than FP32 rounding: by at most the larger of the two runs' own differences from double precision | Metal - OpenCL <= max(Metal - double, OpenCL - double) for energy and spectrum L1 (the FP32 rounding scale of each case) |
+| `Metal_IsListed_AsSinglePrecisionOnly` | G9: the Metal device is listed by `ultrafast devices`, as single precision only | -- |
+| `Metal_SelfTest_Passes` | G9: `ultrafast devices --selftest --backend metal` checks the FFT and the scalar and vector problems in single precision against the CPU | -- |
+| `Metal_Unavailable_FallsBackToTheCpu_WithTheReason` | G9: without Metal (another OS, ULTRAFAST_METAL=0, no device) the back-end is unavailable with the reason and every element runs on the CPU, bit for bit the CPU result | exact |
 
 ## ModelledInstrumentsTests
 

@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Metal back-end for Apple GPUs (2026-11-30, WP G9)**
+- New compute back-end `metal` in the gpu plugin: Apple GPUs through Metal, single precision only (`"compute": {"backend": "metal", "precision": "single"}`). No NuGet package or binding library: the Objective-C runtime and Metal.framework are called through typed `objc_msgSend` function pointers, loaded at run time on macOS only. The kernels are generated at run time from the single-precision program of `Kernels.cs` as Metal Shading Language (`MetalSource.cs`), so there is still one kernel source. Metal runs what an FP32-only OpenCL device runs (1-D envelope and χ(2) elements). On the G1 cases it takes the same steps as OpenCL on the same GPU and gives the same result bit for bit, except BBO SHG (8e-9 in energy). It is listed by `ultrafast devices`, is never used for double or mixed runs, comes after `opencl` under `auto`, and is off with `ULTRAFAST_METAL=0`. `ultrafast devices --selftest` now also checks single-precision-only devices, in single precision. Tests `MetalTests` (9). Docs: [GPU](docs/plugins/gpu.md#metal).
+
 **Single-shot cross-correlator: face reflections, stripe filter, air scatter, fibre array (2026-11-30, WP S2)**
 - `singleShotCorrelator` (both models): `faceReflections` adds ghost pre- and post-pulses (delay 2 n_g L / (c cos a), intensity R², Fresnel R by default), `stripeWidthM` a neutral-density stripe (`stripeCorrection` divides it out), `airScatterFraction` an even scatter floor, `fibreCount` a fibre array in place of the camera (`fibre_*` outputs). Tests `SingleShotDetectionTests`; docs `reference/instruments.md#single-shot-detection`.
 

@@ -3947,7 +3947,7 @@ class Coherence(TypedDict, total=False):
 class Compute(TypedDict, total=False):
     """Compute back-end (docs/reference/speed.md)."""
     backend: str
-    """Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl) Default: cpu."""
+    """Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl, metal) Default: cpu."""
     threads: int
     """Worker threads (0 = all cores); also the most points a study runs at once Default: 0."""
     fft: Literal["auto", "managed", "fftw", "accelerate"]

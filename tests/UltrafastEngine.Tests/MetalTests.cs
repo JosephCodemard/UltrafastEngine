@@ -151,6 +151,8 @@ namespace UltrafastEngine.Tests
             Console.WriteLine("    " + tests[0].ToJson(false));
             Assert.True(tests[0].GetBool("passed", false), "self-test: " + tests[0].ToJson(false));
             Assert.Equal("single", tests[0].GetString("precision", ""), "in single precision");
+            var ctx = (MetalContext)GpuPlugin.Metal.Context(0);
+            Assert.True(ctx.MathOptions.Contains("fp contract off"), "compiled with fp contract(off), as OpenCL's FP_CONTRACT OFF: " + ctx.MathOptions);
         }
 
         [Test(Category = "gpu", Reference = "G9: concurrent runs share the Metal device through separate streams (one command buffer each); every run equals the sequential run bit for bit (the kernels and the reduction order do not depend on the other runs)", Tolerance = "exact")]
@@ -173,6 +175,28 @@ namespace UltrafastEngine.Tests
                 var x = r.Output.TemporalAx(); var y = r.Output.TemporalAy();
                 for (int i = 0; i < x.Length; i++) Assert.True(x[i] == refX[i] && y[i] == refY[i], "bit for bit at sample " + i);
             }
+        }
+
+        [Test(Category = "gpu", Reference = "Beer-Lambert law exp(-alpha L) (analytic), on Metal: the norm correction of the propagator (uf_exp) through the generated expm1 (alpha L = 0.5), and a step whose |e|^2 falls below 1/2, where the correction is off (alpha L = 40)", Tolerance = "1e-6 (alpha L <= 1), 1e-5 (alpha L = 40), as GpuTests.SinglePrecision_BeerLambertAndVectorPlate_BothSteppers_MatchDouble")]
+        public void Metal_BeerLambert_BothSteppers()
+        {
+            int dev = MetalDevice();
+            foreach (var (alpha, len) in new[] { (10.0, 0.05), (8000.0, 5e-3) })
+                foreach (var method in new[] { "adaptive", "rk4ip" })
+                {
+                    var sys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "lossy",
+                        "materials", O("lossy", O("index", O("kind", "constant", "value", 1.45), "attenuation", alpha, "n2", 1e-26)),
+                        "elements", A(O("id", "p", "type", "bulk", "material", "lossy", "lengthM", len, "beam", O("kind", "constant", "radiusM", 40e-6)))));
+                    var run = O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "energyJ", 2e-6),
+                        "grid", O("auto", false, "n", 4096, "windowS", 2e-12), "stepper", O("method", method),
+                        "compute", O("backend", "metal", "device", dev, "precision", "single", "gpuMinPoints", 1));
+                    var r = Simulation.Run(sys, Specs.RunSpec.FromJson(run));
+                    string label = "metal alpha L = " + alpha * len + " " + method;
+                    Assert.True(OnDevice(r) && Notes(r).Contains(GpuBackend.SingleNote), label + ": on the device in single precision: " + Notes(r));
+                    double ratio = r.Output.TotalEnergyJ() / r.Input.TotalEnergyJ(), want = Math.Exp(-alpha * len);
+                    Console.WriteLine("    " + label + ": energy ratio / exp(-alpha L) - 1 = " + (ratio / want - 1).ToString("E2"));
+                    Assert.Close(want, ratio, alpha * len > 1 ? 1e-5 : 1e-6, 0, label + ": Beer-Lambert");
+                }
         }
 
         // ------------------------------------------------------------------ acceptance: Metal = OpenCL single to FP32 rounding
@@ -229,7 +253,7 @@ namespace UltrafastEngine.Tests
             };
         }
 
-        [Test(Category = "gpu", Reference = "acceptance of G9: on the G1 cases Metal meets the G1 criteria against the double-precision CPU run (energy 1e-6, spectrum L1 1e-4, the regression guards) and differs from the OpenCL single-precision run on the same Apple GPU by no more than FP32 rounding: by at most the larger of the two runs' own differences from double precision", Tolerance = "Metal - OpenCL <= max(Metal - double, OpenCL - double) for energy and spectrum L1 (the FP32 rounding scale of each case)")]
+        [Test(Category = "gpu", Reference = "acceptance of G9: on the G1 cases Metal meets the G1 criteria against the double-precision CPU run (energy 1e-6, spectrum L1 1e-4, the regression guards) and differs from the OpenCL single-precision run on the same Apple GPU by no more than FP32 rounding: within 10 x OpenCL's own difference from double precision, with the same accepted steps", Tolerance = "Metal - OpenCL <= 10 x max(OpenCL - double, 1e-10) for energy and spectrum L1 (OpenCL's own FP32 error on each case); equal accepted steps")]
         public void Metal_G1Cases_EqualOpenClSinglePrecision_ToFp32Rounding()
         {
             int mdev = MetalDevice();
@@ -261,9 +285,12 @@ namespace UltrafastEngine.Tests
                     int so = ocl.Records.Where(x => x.Steps != null).Sum(x => x.Steps.Accepted);
                     line += string.Format(System.Globalization.CultureInfo.InvariantCulture, "; OpenCL - double: energy {0:E2}, L1 {1:E2}, max |dI| {2:E2}, steps {3}, {4:F2} s; Metal - OpenCL: energy {5:E2}, L1 {6:E2}, max |dI| {7:E2}",
                         eo, lo, dio, so, to, emo, lmo, dmo);
-                    double scaleE = Math.Max(Math.Max(em, eo), 1e-7), scaleL = Math.Max(Math.Max(lm, lo), 1e-7);
-                    if (!(emo <= scaleE)) failures.Add(name + ": Metal - OpenCL energy " + emo.ToString("E2") + " above the FP32 scale " + scaleE.ToString("E2"));
-                    if (!(lmo <= scaleL)) failures.Add(name + ": Metal - OpenCL spectrum L1 " + lmo.ToString("E2") + " above the FP32 scale " + scaleL.ToString("E2"));
+                    // the scale is OpenCL's own error against double (not Metal's, which would let a Metal-only defect pass): Metal - OpenCL within 10x of it,
+                    // floor 1e-10. A build without fp contract(off) gave 1.6e-9 on spm-plate against OpenCL's 1.7e-11 and fails here
+                    double scaleE = 10 * Math.Max(eo, 1e-10), scaleL = 10 * Math.Max(lo, 1e-10);
+                    if (!(emo <= scaleE)) failures.Add(name + ": Metal - OpenCL energy " + emo.ToString("E2") + " above 10 x OpenCL's FP32 error " + scaleE.ToString("E2"));
+                    if (!(lmo <= scaleL)) failures.Add(name + ": Metal - OpenCL spectrum L1 " + lmo.ToString("E2") + " above 10 x OpenCL's FP32 error " + scaleL.ToString("E2"));
+                    if (sm != so) failures.Add(name + ": accepted steps Metal " + sm + ", OpenCL " + so);
                 }
                 Console.WriteLine(line);
             }

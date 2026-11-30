@@ -204,7 +204,7 @@ namespace UltrafastEngine.Specs
         public JsonObject Detectors { get; set; } = new JsonObject();
         public List<OverrideRule> Overrides { get; } = new List<OverrideRule>();
         public OutputOptions Outputs { get; set; } = new OutputOptions();
-        /// <summary>Compute back-end ("cpu", "auto" or a plugin's: "cuda", "opencl"); null = the process default
+        /// <summary>Compute back-end ("cpu", "auto" or a plugin's: "cuda", "opencl", "metal"); null = the process default
         /// (<see cref="Numerics.ComputeBackends.DefaultName"/>: ULTRAFAST_BACKEND or "cpu").</summary>
         public string ComputeBackend { get; set; }
         /// <summary>FFT provider for the run ("auto", "managed", "fftw", "accelerate"); null keeps the process default.</summary>

@@ -116,7 +116,7 @@ def benchmark(backend: Optional[str] = None, device: Optional[int] = None) -> Li
 
 def set_default_backend(backend: Optional[str] = None, fft: Optional[str] = None) -> dict:
     """Process-wide defaults: the back-end of runs whose spec has no ``compute.backend`` ("cpu", "auto", "cuda",
-    "opencl"; None keeps the current one) and the CPU FFT provider ("auto", "managed", "fftw", "accelerate").
+    "opencl", "metal"; None keeps the current one) and the CPU FFT provider ("auto", "managed", "fftw", "accelerate").
     Returns the settings in force. The ULTRAFAST_BACKEND / ULTRAFAST_FFT environment variables set the initial values."""
     req: Dict[str, Any] = {"command": "compute.default"}
     if backend is not None: req["backend"] = backend

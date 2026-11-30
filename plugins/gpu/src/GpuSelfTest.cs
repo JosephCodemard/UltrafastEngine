@@ -22,6 +22,7 @@ namespace UltrafastEngine.Plugins.Gpu
     {
         public const double Tolerance = 1e-6;
         /// <summary>Tolerance of the single-precision self-test of a device without FP64 (largest sample, relative, against the CPU in double).</summary>
+        /// Not an error model: a guard 100x above the measured 8e-7 (scalar) and 3e-7 (vector); the accuracy criteria are in GpuTests / MetalTests.
         public const double SingleTolerance = 1e-4;   // measured 2026-11-30 on the Apple M3: 8e-7 (scalar), 3e-7 (vector)
         /// <summary>Tolerance of the single-precision FFT check (FP32 rounding of a radix-4 FFT grows like log2(n) x 6e-8).</summary>
         public const double SingleFftTolerance = 2e-6;
@@ -101,6 +102,9 @@ namespace UltrafastEngine.Plugins.Gpu
             if (b.Unavailable != null) return res.Set("passed", false).Set("error", b.Unavailable);
             if (device < 0) device = b.Devices.FirstOrDefault(d => d.Usable)?.Index ?? b.Devices.FirstOrDefault(d => b.SingleCapable(d.Index))?.Index ?? 0;
             bool single = SingleOnly(b, device);
+            if (device < b.Devices.Count && !b.Devices[device].Usable && !single)
+                return res.Set("device", device).Set("name", b.Devices[device].Name).Set("passed", false).Set("skipped", true)
+                    .Set("error", "device #" + device + " runs neither double nor single precision on this back-end");
             res.Set("device", device).Set("name", device < b.Devices.Count ? b.Devices[device].Name : "?").Set("precision", single ? "single" : "double");
             var checks = new List<JsonValue>();
             bool all = true;
@@ -120,7 +124,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 double err = FftCheck(s, 4096, 3, !single, single);
                 err = Math.Max(err, FftCheck(s, 2048, 2, false, single));
                 err = Math.Max(err, StridedFftCheck(s, single));
-                Add("fft", err < (single ? SingleFftTolerance : 1e-12), err, single ? "built-in Stockham, single precision" : ctx.VendorFftName ?? "built-in Stockham", sw.Elapsed.TotalSeconds);
+                Add("fft", err < (single ? SingleFftTolerance : 1e-12), err, single ? "built-in Stockham, single precision" + (ctx is MetalContext mc ? "; Metal " + mc.MathOptions : "") : ctx.VendorFftName ?? "built-in Stockham", sw.Elapsed.TotalSeconds);
             }
             catch (Exception ex) { Add("fft", false, double.NaN, ex.Message.Split('\n')[0], 0); res.Set("checks", new JsonArray(checks.ToArray())).Set("passed", false); return res; }
             // propagation problems

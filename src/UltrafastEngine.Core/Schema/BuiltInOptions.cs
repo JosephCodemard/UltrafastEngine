@@ -187,7 +187,7 @@ namespace UltrafastEngine.Schema
                 .Int("modes", "Modes kept per axis", "12").Int("dimensions", "1 (x only) or 2", "2; 1 for a grid with ny = 1")
                 .Str("element", "Element whose transverse.initialProfile the modes replace", "the first with a transverse object"));
             add(new ComponentSpec("compute", "", "Compute back-end (docs/reference/speed.md).")
-                .Str("backend", "Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl)", "cpu")
+                .Str("backend", "Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl, metal)", "cpu")
                 .Int("threads", "Worker threads (0 = all cores); also the most points a study runs at once", "0")
                 .Enum("fft", new[] { "auto", "managed", "fftw", "accelerate" }, "CPU FFT provider (process-wide): auto = Accelerate on macOS, FFTW when installed, else managed", "ULTRAFAST_FFT or auto")
                 .Int("device", "GPU device index (ultrafast devices lists them)", "-1 (first suitable)")

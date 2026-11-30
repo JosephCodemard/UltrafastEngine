@@ -57,7 +57,7 @@ Seconds per run on the CPU and on each device for growing 1-D and spatial proble
 
 ### `set_default_backend(backend: Optional[str] = None, fft: Optional[str] = None) -> dict`
 
-Process-wide defaults: the back-end of runs whose spec has no ``compute.backend`` ("cpu", "auto", "cuda", "opencl"; None keeps the current one) and the CPU FFT provider ("auto", "managed", "fftw", "accelerate"). Returns the settings in force. The ULTRAFAST_BACKEND / ULTRAFAST_FFT environment variables set the initial values.
+Process-wide defaults: the back-end of runs whose spec has no ``compute.backend`` ("cpu", "auto", "cuda", "opencl", "metal"; None keeps the current one) and the CPU FFT provider ("auto", "managed", "fftw", "accelerate"). Returns the settings in force. The ULTRAFAST_BACKEND / ULTRAFAST_FFT environment variables set the initial values.
 
 ### class `MemoryWarning(UserWarning)`
 

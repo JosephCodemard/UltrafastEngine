@@ -191,7 +191,7 @@ namespace UltrafastEngine.Native
             catch (Exception ex) { return Fail(ex); }
         }
 
-        /// <summary>Back-end for runs whose spec names none ("cpu", "auto", "cuda", "opencl"; null or "" restores
+        /// <summary>Back-end for runs whose spec names none ("cpu", "auto", "cuda", "opencl", "metal"; null or "" restores
         /// ULTRAFAST_BACKEND / cpu). Unknown names fail with E_ARGUMENT.</summary>
         [UnmanagedCallersOnly(EntryPoint = "uf_set_default_backend", CallConvs = new[] { typeof(CallConvCdecl) })]
         public static int SetDefaultBackend(byte* name)

@@ -5,7 +5,8 @@
 // of any kernel:
 //   1. The platform block of Kernels.Header (the #ifdef UF_OPENCL ... #else CUDA ... #endif part, everything before the
 //      comment "One source, two programs") is replaced by a Metal block: real = float, cplx = float2, G = device,
-//      LOC = threadgroup, SYNC = threadgroup_barrier, GID / LID / ... from kernel attributes, a precise expm1.
+//      LOC = threadgroup, SYNC = threadgroup_barrier, GID / LID / ... from kernel attributes, a precise expm1, and
+//      `#pragma METAL fp contract(off)` (the single program's OpenCL FP_CONTRACT OFF: no a * b + c is fused unless written fma).
 //   2. The #ifdef / #ifndef UF_SINGLE (and UF_OPENCL / UF_CUDA / UF_METAL) conditionals are resolved here, so the
 //      double-only kernels never reach the Metal compiler.
 //   3. Each kernel signature is rewritten: pointer parameters get [[buffer(i)]] in order; every scalar parameter is
@@ -45,9 +46,13 @@ namespace UltrafastEngine.Plugins.Gpu
         /// <summary>The comment that starts the platform-independent part of <see cref="Kernels.Header"/>.</summary>
         public const string HeaderAnchor = "/* One source, two programs";
 
+        /// <summary>The pragma that forbids fusing a * b + c (as OpenCL's FP_CONTRACT OFF in the single program).</summary>
+        public const string ContractOff = "#pragma METAL fp contract(off)";
+
         /// <summary>The Metal platform block: what the #ifdef UF_OPENCL block of the header defines for OpenCL.</summary>
         public const string Platform = @"#include <metal_stdlib>
 using namespace metal;
+#pragma METAL fp contract(off)
 #define UF_METAL 1
 #define UF_SINGLE 1
 #define KERNEL kernel
@@ -66,16 +71,19 @@ typedef float2 cplx;
 #define C2(a, b) float2((a), (b))
 typedef float2 cplxf;
 #define F2(a, b) float2((a), (b))
-/* MSL has no expm1: Kahan's form, exact to a few ulp with precise exp and log (u - 1 is exact for u near 1, and
-   (u - 1) / log(u) cancels the rounding of u); exp(x) - 1 alone would lose all digits for |x| < 1e-7 */
+/* MSL has no expm1. |x| < 1/64: the Taylor series to x^5 / 120 (truncation below 1e-9 relative, under the float rounding);
+   else Kahan's form, exact to a few ulp with precise exp and log (u - 1 is exact for u near 1, and (u - 1) / log(u) cancels
+   the rounding of u). exp(x) - 1 alone would lose all digits for |x| < 1e-7 */
 inline float uf_expm1(float x)
 {
+    if (isnan(x)) return x;
+    if (fabs(x) < 0.015625f) return x + x * x * (0.5f + x * (0.16666667f + x * (0.041666668f + x * 0.008333334f)));
     float u = exp(x);
     if (u == 1.0f) return x;
     if (isinf(u)) return u;
     float um1 = u - 1.0f;
     if (um1 == -1.0f) return -1.0f;
-    return um1 * x / log(u);
+    return um1 * (x / log(u));   /* x / log(u) first: um1 * x overflows for x > 84 */
 }
 #define expm1 uf_expm1
 ";

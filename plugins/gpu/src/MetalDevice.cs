@@ -216,12 +216,20 @@ namespace UltrafastEngine.Plugins.Gpu
                 var opts = Api.Send(Api.Class("MTLCompileOptions"), "new");
                 if (Api.Responds(opts, "setMathMode:"))
                 {
-                    Api.SendVoidI64(opts, "setMathMode:", 0);                       // MTLMathModeSafe: IEEE 754, no reassociation or contraction beyond the source
+                    Api.SendVoidI64(opts, "setMathMode:", 0);                       // MTLMathModeSafe: no reassociation (fused a * b + c is still allowed: the pragma in MetalSource.Platform forbids it)
                     Api.SendVoidI64(opts, "setMathFloatingPointFunctions:", 1);     // MTLMathFloatingPointFunctionsPrecise
                     MathOptions = "mathMode safe, precise functions";
                 }
                 else { Api.SendVoidBool(opts, "setFastMathEnabled:", false); MathOptions = "fastMathEnabled NO"; }
                 var lib = Api.NewLibrary(Device, Api.NsString(msl), opts, out var err);
+                if (lib == IntPtr.Zero && msl.Contains(MetalSource.ContractOff) && Api.ErrorText(err).IndexOf("pragma", StringComparison.OrdinalIgnoreCase) >= 0)
+                {   // an older Metal compiler without the fp contract pragma: compile without it and say so in MathOptions
+                    var first = Api.ErrorText(err);
+                    msl = msl.Replace(MetalSource.ContractOff, ""); MslSource = msl;
+                    lib = Api.NewLibrary(Device, Api.NsString(msl), opts, out err);
+                    if (lib != IntPtr.Zero) MathOptions += "; fp contract pragma refused (" + first.Split('\n')[0] + ")";
+                }
+                else if (lib != IntPtr.Zero) MathOptions += ", fp contract off";
                 Api.Release(opts);
                 if (lib == IntPtr.Zero) throw new GpuException("Metal kernel build failed on " + Info.Name + ":\n" + Api.ErrorText(err));
                 _library = lib;
