@@ -11,7 +11,7 @@ namespace UltrafastEngine.Plugins.Gpu
     public static class Kernels
     {
         /// <summary>The whole kernel source (header + body), compiled once per device context.</summary>
-        public const string Source = Header + Body;
+        public const string Source = Header + Body + RateKernels.Body;   // RateKernels.cs: the rate-equation gain kernels (double only, WP G5)
 
         /// <summary>Suffix of the kernels of the single-precision program (the same <see cref="Body"/> compiled with -D UF_SINGLE:
         /// real = float, no double anywhere, so it builds on FP32-only devices such as Apple GPUs).</summary>

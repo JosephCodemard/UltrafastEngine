@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **868 tests** in 94 classes. **589** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **33** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **873 tests** in 95 classes. **591** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **36** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -43,6 +43,7 @@ Every C# test of the engine: **868 tests** in 94 classes. **589** of them check 
 | [Gain media, pumping, thermal lens and position-dependent properties](#gaintests) | `GainTests` | 10 | 6 |
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
+| [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 5 | 5 |
 | [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 41 | 36 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
@@ -730,6 +731,18 @@ Memory safety: GPU.
 | `FreeMemory_IsQueried_AndTracksLiveBuffers` | the driver's free memory is at most the total and falls while buffers are alive | exact ordering |
 | `MaxConcurrent_IsBoundedByTheDeviceSize_AndTheSlots` | slots in use: floor(0.8 x total / needed), between 1 and the configured slots | exact |
 | `ProgramCache_IsBounded_AndReleasedOnTeardown` | compiled extra programs are bounded (least recently used released) and released on teardown | count <= MaxPrograms |
+
+## GpuRateEquationTests
+
+GPU back-ends: rate-equation gain against the CPU.
+
+| test | reference | tolerance |
+|---|---|---|
+| `FallBacks_BusySlotFp32MetalAndAutoThreshold_RunOnTheCpu_MixedRunsInDouble` | G5 fall-backs: a busy slot under auto, the auto size threshold, an FP32-only device and Metal (single only) leave the job to the CPU (the CPU result bit for bit) and say why; compute.precision mixed runs the jobs in double on the device and says so | exact (fall-backs), 1e-9 (mixed) |
+| `FiberElement_RateEquations_OnTheDevice_EqualsTheCpu` | cross-check: the CPU run of the fibre element with rateEquations (W3), forward and backward pump, two-way ASE | 1e-9 |
+| `FiberRateEquations_SweepsNewtonAndAse_OnTheDevice_EqualTheCpu` | cross-check: the CPU solver of FiberRateEquations (sweeps with SolveSlice, Newton with the finite-difference Jacobian); W3's closed forms hold for both | 1e-9 |
+| `GainCrystal_PumpAseDecayAndPass_OnTheDevice_EqualTheCpu` | cross-check: GainCrystal.PumpCw (pump sweeps both ways, AseModel.Rates in both directions, sub-steps), Decay with ASE and FastPass on the CPU, 1-D and on a 6 x 6 cartesian basis | 1e-9 |
+| `RegenerativeAmplifierScan_OnTheDevice_EqualsTheCpu` | acceptance of G5: a regenerative-amplifier scan over the pump power (cw pump, steady state of the pulse train, inter-pulse ASE both ways, Frantz-Nodvik energy model) equals the CPU scan | 1e-9 |
 
 ## GpuTests
 

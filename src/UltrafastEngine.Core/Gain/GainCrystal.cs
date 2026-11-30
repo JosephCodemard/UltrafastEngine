@@ -91,7 +91,7 @@ namespace UltrafastEngine.Gain
     /// equations with pump absorption, bleaching and stimulated emission at the pump wavelength), heat load and
     /// thermal lens, and the amplification of a pulse with time-ordered saturation.
     /// </summary>
-    public sealed class GainCrystal
+    public sealed partial class GainCrystal
     {
         const double Hbar = 1.054571817e-34, H = GainMedium.H, C = GainMedium.C;
         public GainMedium Medium { get; }
@@ -166,6 +166,7 @@ namespace UltrafastEngine.Gain
         public void PumpCw(double durationS, int steps = 60, bool tally = true)
         {
             if (Pump.Kind != "cw" || durationS <= 0) { Decay(durationS); return; }
+            if (DevicePumpCw(durationS, steps, tally)) return;   // the same interval on a device (GainCrystal.Device.cs)
             if (tally) Array.Clear(AbsorbedPumpJ, 0, Nz);
             double hv = H * PumpOmega / (2 * Math.PI), tau = Medium.LifetimeS, dt = durationS / steps;
             var phiF = new double[Nz * Cells]; var phiB = new double[Nz * Cells];
@@ -270,6 +271,7 @@ namespace UltrafastEngine.Gain
         {
             if (t <= 0) return;
             if (AseDepletion == null) { double f = Math.Exp(-t / Medium.LifetimeS); for (int k = 0; k < N2.Length; k++) N2[k] *= f; return; }
+            if (DeviceDecay(t)) return;
             // with ASE the decay rate depends on N2 itself: sub-steps of at most a tenth of the lifetime and of 0.3 / W
             int steps = (int)Math.Min(500, Math.Max(1, Math.Ceiling(10 * t / Medium.LifetimeS))); double h = t / steps;
             for (int s = 0; s < steps; s++)
@@ -621,6 +623,7 @@ namespace UltrafastEngine.Gain
         /// </summary>
         public double FastPass(double[] e, Bins b, int c, double area, bool reverse)
         {
+            if (DeviceFastPass(e, b, c, area, reverse, out double dg)) return dg;
             int nb = e.Length; double gained = 0; var gx = new double[nb];
             for (int jj = 0; jj < Nz; jj++)
             {

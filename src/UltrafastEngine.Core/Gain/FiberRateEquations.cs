@@ -19,6 +19,7 @@
 // relation is derived in docs/reference/fibers.md#rate-equation-gain and checked by FiberRateEquationTests).
 // The two-point boundary problem (forward channels start at z = 0, backward ones at z = L) is solved by alternating forward and
 // backward sweeps (relaxation) until N2 changes by less than the tolerance.
+// On a GPU back-end the sweeps and the marches (Newton's residual and Jacobian) run on the device (FiberRateEquations.Device.cs, WP G5).
 //
 // Classes:
 //   FiberChannel        -- one beam: frequency, direction, overlap, cross sections, loss, input flux, ASE bin width.
@@ -41,6 +42,7 @@ using System.Linq;
 using System.Numerics;
 using UltrafastEngine.Engine;
 using UltrafastEngine.Models;
+using UltrafastEngine.Numerics;
 using UltrafastEngine.Physics;
 using UltrafastEngine.Pulses;
 using UltrafastEngine.Serialization;
@@ -63,7 +65,7 @@ namespace UltrafastEngine.Gain
         public double PowerToPhotons => 1 / (GainMedium.H * NuHz);
     }
 
-    public sealed class FiberRateEquations
+    public sealed partial class FiberRateEquations
     {
         public double LengthM { get; }
         public double DopedAreaM2 { get; }
@@ -166,6 +168,13 @@ namespace UltrafastEngine.Gain
         /// slice-averaged fluxes. <paramref name="maxSweeps"/> bounds the sweeps and, separately, ten times as many damped iterations.</summary>
         public bool Solve(double tolerance = 1e-12, int maxSweeps = 400)
         {
+            _deviceOn = true; _deviceRefused = false;
+            try { return SolveAll(tolerance, maxSweeps); }
+            finally { _deviceOn = false; _table = null; }
+        }
+
+        private bool SolveAll(double tolerance, int maxSweeps)
+        {
             if (SolveOnce(tolerance, maxSweeps)) return true;
             // continuation: raise the pumps from 10 % to 100 %, each solve starting from the last inversion
             var full = Channels.Select(c => c.InputPhotonsPerS).ToArray();
@@ -185,6 +194,7 @@ namespace UltrafastEngine.Gain
         private bool SolveOnce(double tolerance, int maxSweeps)
         {
             int K = Channels.Count, S = Slices;
+            _table = null;   // the inputs may have changed (continuation): the device table is rebuilt
             Q = new double[K][];
             for (int k = 0; k < K; k++)
             {
@@ -204,6 +214,7 @@ namespace UltrafastEngine.Gain
             {
                 double change = 0;
                 bool forward = sweep % 2 == 0;
+                if (!DeviceSweep(forward, ref change))   // the same sweep on a device (FiberRateEquations.Device.cs), else here
                 for (int jj = 0; jj < S; jj++)
                 {
                     int j = forward ? jj : S - 1 - jj;
@@ -285,7 +296,9 @@ namespace UltrafastEngine.Gain
         /// <summary>d r_i / d x_j by forward differences (step 1e-7 in x, away from the bounds).</summary>
         private double[,] Jacobian(double[] r0, double[] R, double[] W)
         {
-            int S = Slices; var J = new double[S, S];
+            int S = Slices;
+            var Jd = DeviceJacobian(r0); if (Jd != null) return Jd;   // the S perturbed marches in one device launch
+            var J = new double[S, S];
             for (int j = 0; j < S; j++)
             {
                 double x = N2[j] / Nt, h = x > 0.5 ? -1e-7 : 1e-7;
@@ -326,6 +339,7 @@ namespace UltrafastEngine.Gain
         private void March(double[] R, double[] W)
         {
             int K = Channels.Count, S = Slices; double dz = Dz;
+            if (DeviceMarch(R, W)) return;
             if (R != null) { Array.Clear(R, 0, S); Array.Clear(W, 0, S); }
             for (int k = 0; k < K; k++)
             {
@@ -568,6 +582,7 @@ namespace UltrafastEngine.Gain
 
         public PulseField Execute(ActiveContext ctx, PulseField p)
         {
+            RateEquationDevices.Begin();
             var rec = ctx.Record; var notes = rec.Notes; var g = p.Grid; int n = g.N;
             var seg = Owner?.Nonlinear;
             if (seg != null && seg.CarrierResolved)
@@ -576,6 +591,7 @@ namespace UltrafastEngine.Gain
             if (!(rep > 0)) throw new ModelException("fiber '" + Id + "': rateEquations needs a repetition rate (the inversion is set by the average powers): give rateEquations.repRateHz or the pulse's repRateHz");
             double e0 = p.TotalEnergyJ();
             var re = Solve(p, rep, ctx.Result.Warnings);
+            { var dn = RateEquationDevices.Note(); if (dn != null) notes.Add(dn); }   // where the steady state was solved (WP G5)
             var med = Spec.Medium; double gs = SignalOverlap;
 
             // ---- linear operator of the fibre (frame-referenced), split over the pulse slices

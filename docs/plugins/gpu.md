@@ -64,7 +64,8 @@ CPU (`cuda: small problem (4096 samples < gpuMinPoints 8192); ran on the CPU`).
 | χ(2) crystals in the 1-D coupled-wave model: SHG, SFG / DFG / OPA (three waves), χ(3) SPM / XPM, self-steepening, averaged or domain-resolved QPM (the stepper lands on every domain wall, as on the CPU), crossing beams | yes |
 | `ionization` in 1-D χ(2) crystals: each field's MPI or Keldysh rate evaluated in closed form (no table, so the device equals the CPU to rounding), each field's density history by one work-item, the Drude index and the loss on every field at its own carrier; double precision only ([ionisation in χ(2) crystals](../reference/ionization.md#limits)) | yes |
 | χ(2) crystals in the spatial (radial / cartesian) models, with or without `ionization`: each field to space by the transverse transform, the 1-D coupled-wave operator at every transverse point with the local intensity (area 1), one density history per point and field (WP G7) | yes |
-| carrier-resolved field propagation, amplifiers | CPU |
+| the rate equations of gain media (WP G5): the fibre `rateEquations` steady state (forward / backward pumps, two-way spectrally resolved ASE: the sweeps and Newton's marches), and in `gain` / `amplifier` elements the cw pumping interval with the inter-pulse ASE (`aseModel`), the decay with ASE and the energy-model passes of the pulse-train iteration; double precision only ([below](#rate-equation-gain)) | yes |
+| carrier-resolved field propagation; the full-model pass of `gain` / `amplifier` elements (field, SPM, time-ordered saturation, the random ASE seed) | CPU |
 
 The built-in GPU FFT needs power-of-two lengths (the grid planner always picks them); with cuFFT any even length
 works for the time axis. Cartesian transverse grids must be powers of two on the device.
@@ -238,6 +239,45 @@ Large batches are handed to the device in blocks of about 4 million samples. The
 (scan phase to pulse, squared pulse to SHG spectrum) and copies the data between them through the host. The row transforms
 need no new kernels: they reuse the batched FFT of the elements.
 
+## Rate-equation gain
+
+The rate equations of gain media run on the device of the run's `compute` back-end (an explicit `cuda` or `opencl`, or the devices
+`auto` would pick), with the same algorithm as the CPU (WP G5):
+
+* **Fibre `rateEquations`** ([fibres](../reference/fibers.md#rate-equation-gain)): each Gauss-Seidel sweep is one launch. One work group
+  walks the slices in order. For each slice, every work item steps its channels exactly (pump, signal bins, ASE bins in both directions)
+  and the pump and stimulated-emission rates are summed in local memory. All items then take the same regula falsi decision for the
+  slice's N2. Newton's residual is one launch, and so is its Jacobian: the S perturbed inversions are marched in one launch, one work
+  group per profile. The convergence tests, Newton's linear solve and the line search stay on the host.
+* **`gain` and `amplifier` elements** ([gain](../reference/gain.md)): a cw pumping interval between pulses is one launch. It contains the
+  pump sweeps, the spectrally resolved inter-pulse ASE of `aseModel` (one work item per transverse cell, frequency and direction), the
+  sub-steps and the exact exponential update of the inversion. The decay with ASE and each energy-model pass of the pulse-train
+  iteration (Frantz-Nodvik scale and depletion per slice) are one launch each. The iteration itself and the full-model pass of the
+  pulse stay on the CPU.
+
+The results equal the CPU's to rounding: 1e-9 is required, and the tests print about 1e-13 on PoCL. The algorithm is the same; only the
+order of the sums over channels differs, which can move a stopping test (and so an iteration count) by one. The element's notes say where the jobs ran, for example
+`rate equations on the device: 412 job(s) on opencl #0 (<device name>)`, and why any ran on the CPU.
+
+A job runs on the CPU, with the same result, when:
+
+* the back-end is `cpu`, or no device is usable;
+* the device has no double precision. The kernels exist in double only, so an FP32-only device (the Apple GPU, every Metal device)
+  never takes them, also under `"precision": "single"`. The note says `has no double precision`;
+* under `auto`, the job is smaller than `gpuMinPoints` channel-slice steps (default 8192). A 1-D amplifier with a 24-point `aseModel`
+  is below this, so it stays on the CPU;
+* all `deviceSlots` of the device are busy (`auto` only; an explicit back-end waits);
+* the job is above `gpuMemoryLimitBytes` or the free device memory;
+* the device reports an error.
+
+Under `"precision": "mixed"` or `"single"`, a device with double precision runs the jobs in double, and the note says so.
+
+On the speed: a 1-D amplifier has one cell and a few dozen ASE frequencies, so a launch per pumping interval or pass costs more than
+the CPU loop. The sweep, the pumping interval and the pass run in one work group (one compute unit), so a gain is expected only where
+the parallel part is large: Newton's Jacobian of a fibre with many channels (one work group per perturbed profile), and the ASE columns of
+spatial gain elements. Neither is timed on a GPU yet. A pumping interval of many lifetimes on a large spatial grid is one long launch, which a
+Windows display driver may stop (TDR); the job then runs on the CPU with a note: [Speed](../reference/speed.md#what-gains-from-a-gpu).
+
 ## Concurrent runs (studies, fits)
 
 Every thread that runs a simulation gets its own CUDA stream / OpenCL command queue, so parallel study points, fit
@@ -266,7 +306,8 @@ the CPU (CPU and GPU then work together) and an explicit back-end waits.
 `GpuTests` compare every device kernel with the CPU result (field, B-integral, step count) in double precision, and `MetalTests` the Metal
 back-end with the OpenCL single-precision result and the CPU:
 the FFT (contiguous and strided), 1-D scalar and vector Kerr with Raman and steepening, the radial and cartesian
-spatial models and the UPPE coupling; `GpuMemoryTests` check the fit-in-memory decision and the CPU fall-back.
+spatial models and the UPPE coupling; `GpuRateEquationTests` the rate-equation jobs (fibre sweeps, Newton and two-way ASE; the gain
+crystal's pumping, ASE, decay and passes, 1-D and cartesian; a regenerative-amplifier scan) and their CPU fall-backs; `GpuMemoryTests` check the fit-in-memory decision and the CPU fall-back.
 Verified devices: CUDA and OpenCL on one RTX 3060 Ti, PoCL (CPU OpenCL, FP64) on macOS arm64 and in the Linux CI job, and the Apple M3
 GPU through OpenCL and Metal (single precision).
 Not checked: AMD and Intel OpenCL, data-centre cards. Without a double-precision device the tests skip. Details: [Testing](../testing.md).
@@ -285,6 +326,7 @@ Source: `plugins/gpu/src/`.
 | `SpatialStepper.cs` | `DeviceTransverse` (the radial Hankel matrix product or the cartesian 2-D FFT, for any number of components, in either precision) and the spatial operator (mirrors `SpatialEnvelopeProblem.Nonlinear`) |
 | `Chi2Stepper.cs` | the χ(2) coupled-wave operator, 1-D and spatial (mirrors `Chi2Problem.Nonlinear`; spatial: `DeviceTransverse` to space, the same pointwise kernels with area 1, and back), with the plasma term of `Chi2PlasmaDeviceSpec` (kernels `uf_chi2_plasma_rate`, `_scan`, `_add`: rates in closed form, density history per field and transverse point, Drude index and loss per carrier) |
 | `GpuBackend.cs` | `cuda` / `opencl` back-ends: discovery, device choice, `WhyNot(problem)`, slots, CPU fall-back on device errors |
+| `RateKernels.cs`, `GpuBackend.Rate.cs` | the rate-equation jobs of `Numerics/RateEquationDevice.cs` (WP G5): kernels `uf_fre_sweep`, `uf_fre_march` (fibre), `uf_gc_pump`, `uf_gc_fastpass` (gain crystal), appended to the double-precision program only; `TryRateJob` (device choice, FP64, auto threshold, memory, slots) and `HoldSlot` (tests). The core side packs the jobs in `Gain/FiberRateEquations.Device.cs` and `Gain/GainCrystal.Device.cs` |
 | `MetalDevice.cs` | the `metal` back-end: the Objective-C runtime and Metal through typed `objc_msgSend` function pointers (no binding library), context (one pipeline per kernel), stream (one open command buffer, commit and wait on read / write) |
 | `MetalSource.cs` | generates the Metal Shading Language program from the single-precision program of `Kernels.cs` (platform macros, `#ifdef UF_SINGLE` resolved, kernel signatures rewritten with `[[buffer(i)]]` and one packed scalar block) |
 | `GpuSelfTest.cs` | standard problems, self-test and benchmark |

@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Rate-equation gain on the GPU (2026-11-30, WP G5)**
+- With a `cuda` or `opencl` back-end the rate equations of gain media run on the device: the fibre `rateEquations` steady state (sweeps, Newton's residual and Jacobian; forward / backward pumps, two-way ASE), and in `gain` / `amplifier` elements the cw pumping interval with the inter-pulse ASE, the decay with ASE and the energy-model passes. Equal to the CPU to 1e-9 (a regenerative-amplifier scan agrees to 2e-13 on PoCL; tests `GpuRateEquationTests`). Double precision only: an FP32-only device and Metal leave the jobs to the CPU and say why; `mixed` / `single` run them in double on an FP64 device with a note; `auto` keeps small 1-D amplifiers on the CPU and does not wait for a busy slot ([GPU](docs/plugins/gpu.md#rate-equation-gain)). W3's comparison with a published Yb-fibre amplifier is still missing.
+
 **Spatial χ(2) crystals and spatial mixed / single precision on the GPU (2026-11-30, WP G7)**
 - χ(2) crystals in the radial and cartesian models (SHG, SFG / DFG / OPA, χ(3), QPM, with or without `ionization`) run on the device; they used to stay on the CPU. Equal to the CPU to 1e-9 (observed 2e-14 to 7e-14 on PoCL; tests `GpuTests.Chi2Spatial_*`, `Chi2Plasma_SpatialCrystals_*`).
 - `compute.precision` `"mixed"` and `"single"` now apply to spatial envelope and spatial χ(2) elements too (they ran in double); on a Mac the Apple GPU runs them with `"single"`. Energy within 1e-6 of double on the Apple GPU and PoCL, except a strongly driven radial SHG at 1.1e-6 ([speed](docs/reference/speed.md#single-precision-on-the-gpu)). Gas, user-defined and plasma responses and a cubic Kerr anisotropy still run in double, with a note.

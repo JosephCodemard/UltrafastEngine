@@ -16,7 +16,7 @@ namespace UltrafastEngine.Plugins.Gpu
     /// (kernels compiled on first use), one stream per (device, thread) so concurrent runs overlap, the decision which
     /// problems go to the device, and a fall-back to the CPU with a note if the device fails.
     /// </summary>
-    public abstract class GpuBackend : IEnsembleBackend, IBatchTransformBackend
+    public abstract partial class GpuBackend : IEnsembleBackend, IBatchTransformBackend
     {
         public abstract string Name { get; }
         public abstract int Priority { get; }
