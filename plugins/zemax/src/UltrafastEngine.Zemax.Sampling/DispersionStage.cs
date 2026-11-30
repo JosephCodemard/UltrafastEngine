@@ -136,11 +136,11 @@ namespace UltrafastEngine.Zemax
                     var sf = e.Json.GetDoubleArray("surfaces");
                     if (sf == null || sf.Length != 2) continue;
                     int lo = (int)sf[0], hi = (int)sf[1];
-                    bool gap = e.Type == "dispersion" || e.Type == "bulk";
+                    bool gap = e.Type == "dispersion" || e.Type == "bulk" || e.Type == "crystal";
                     if (!gap || e.Id.StartsWith("vignette", StringComparison.Ordinal)) continue;
                     if (lo >= st.FromSurface && hi <= st.ToSurface && hi > lo)
                     {
-                        if (e.Type == "bulk") throw new JsonException("export stages: stage '" + st.Id + "' contains the nonlinear element '" + e.Id + "' (surfaces " + lo + "-" + hi + "); end the stage before it or after it.");
+                        if (e.Type == "bulk" || e.Type == "crystal") throw new JsonException("export stages: stage '" + st.Id + "' contains the nonlinear element '" + e.Id + "' (surfaces " + lo + "-" + hi + "); end the stage before it or after it.");
                         inside.Add(i);
                     }
                 }

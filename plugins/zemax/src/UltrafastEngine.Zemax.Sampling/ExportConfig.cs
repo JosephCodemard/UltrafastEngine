@@ -112,6 +112,7 @@ namespace UltrafastEngine.Zemax
     ///   "beam": { "waistRadiusM": 1e-3, "waistToSurface1M": 0, "m2": 1.1 },   // input beam for GBPS/GBPW
     ///   "media":    [ { "matchMaterial": "ARGON", "material": "Ar@1.5bar", "nonlinear": true,
     ///                   "definition": { "gas": { "species": "Ar", "pressureBar": 1.5 } } } ],
+    ///   "crystals": [ { "matchMaterial": "BBO_O", "interaction": { "process": "shg" }, "orientation": { "axis": [0, 0, 1] } } ],  // optional: crystal surfaces -> "crystal" elements
     ///   "coatings": [ { "matchComment": "MPC_MIRROR", "coating": { "kind": "gdd", "R": 0.999, "gddS2": -150e-30 } } ],
     ///   "coatingSource": "rules" | "zemaxOperand",  "coatingOperand": { ... },
     ///   "zernike": { "field": 1, "maxTerm": 37 },              // optional: OpticStudio's wavefront -> a "wavefront" element
@@ -140,6 +141,8 @@ namespace UltrafastEngine.Zemax
         public double BeamM2 { get; set; } = 1.0;
         public List<MediumRule> Media { get; } = new List<MediumRule>();
         public List<CoatingRule> Coatings { get; } = new List<CoatingRule>();
+        /// <summary>Rows that are a chi(2) crystal: each pass through them becomes an engine "crystal" element (<see cref="CrystalRule"/>).</summary>
+        public List<CrystalRule> Crystals { get; } = new List<CrystalRule>();
         public string CoatingSource { get; set; } = "rules";
         public CoatingOperandSpec CoatingOperand { get; set; }
         public bool Apertures { get; set; } = true;
@@ -172,6 +175,7 @@ namespace UltrafastEngine.Zemax
             var b = o.GetObject("beam");
             if (b != null) { c.BeamWaistM = b.GetDoubleOrNull("waistRadiusM"); c.BeamWaistToSurface1M = b.GetDouble("waistToSurface1M", 0); c.BeamM2 = b.GetDouble("m2", 1.0); }
             foreach (var m in o.GetArray("media") ?? new JsonArray()) c.Media.Add(MediumRule.FromJson(m.AsObject()));
+            foreach (var m in o.GetArray("crystals") ?? new JsonArray()) c.Crystals.Add(CrystalRule.FromJson(m.AsObject()));
             foreach (var m in o.GetArray("coatings") ?? new JsonArray()) c.Coatings.Add(CoatingRule.FromJson(m.AsObject()));
             c.CoatingSource = o.GetString("coatingSource", "rules");
             var co = o.GetObject("coatingOperand");

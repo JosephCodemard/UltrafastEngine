@@ -55,9 +55,31 @@ Each mode prints `OpticStudio found at ...` and `Connected to OpticStudio <versi
 | standalone | `info --standalone --file <lens.zos>` | the surfaces of that file; afterwards **no** `OpticStudio.exe` left in the Task Manager |
 | standalone, Ctrl+C | `export export.json --standalone --file <lens.zos>`, press Ctrl+C during sampling | "interrupted: closing the standalone OpticStudio instance"; no `OpticStudio.exe` left |
 | standalone, bad file | `info --standalone --file nothere.zos` | the "could not load" message; no `OpticStudio.exe` left |
-| user extension | copy `artifacts\plugins\zemax\tools\net48\` to `Documents\Zemax\ZOS-API\Extensions\UltrafastEngine\`, start `UltrafastEngine.Zemax.exe` from Programming > User Extensions with the arguments `info --extension` if your version allows arguments | the system's surfaces; OpticStudio stays open (if arguments cannot be passed, say so: Z6 adds the menu integration) |
+| user extension | copy `artifacts\plugins\zemax\tools\net48\` to `Documents\Zemax\ZOS-API\Extensions\UltrafastEngine\`, start `UltrafastEngine.Zemax.exe` from Programming > User Extensions with the arguments `info --extension` if your version allows arguments | the system's surfaces; OpticStudio stays open (if arguments cannot be passed, that is expected: step 3c uses the program's own `extension` command, which needs none) |
 | wrong folder | `info --opticstudio C:\nothere` | the "found no OpticStudio in 'C:\nothere'" message |
 | licence | only if you have a Standard licence or a ZOS-API-less seat | the licence message naming the `LicenseStatus` value |
+
+## 3c. The menu entry: Programming > User Extensions (Z6)
+
+```
+artifacts\plugins\zemax\tools\net48\UltrafastEngine.Zemax.exe install-extension --dry-run
+artifacts\plugins\zemax\tools\net48\UltrafastEngine.Zemax.exe install-extension
+```
+
+Then copy `ZOSAPI_NetHelper.dll` from `<OpticStudio folder>\ZOS-API\Libraries` into `Documents\Zemax\ZOS-API\Extensions\UltrafastEngine\` yourself, put the
+export.json of step 4 next to a saved lens file, restart OpticStudio, open the lens.
+
+| step | expect |
+|---|---|
+| `install-extension --dry-run` | "Would copy N files ... to ...\Extensions\UltrafastEngine"; nothing is written |
+| `install-extension` | "Copied N files"; the list "not copied (OpticStudio's own)" names `ZOSAPI_NetHelper.dll` (when the build copied it) and no `ZOSAPI*.dll` is in the target folder |
+| Programming tab | **User Extensions** lists "UltrafastEngine" (if not: where does your version list extensions? paste the Programming ribbon) |
+| run the entry | a console window opens, prints "UltrafastEngine extension ...", `Connected to OpticStudio <version>, User Extension`, the export log and `Wrote ...\UltrafastEngine\<lens>.ufs` (confirms that OpticStudio starts the program with no arguments and that `ConnectToApplication` works there) |
+| afterwards | OpticStudio is still open with the lens; the entry can be run a second time |
+| no export.json beside the lens (rename it) | the message "No export configuration found. Looked for: ..." with three paths, exit code 1; window waits for a key |
+| unsaved lens (File > New) | the message "The lens in OpticStudio has no file name. Save it first" |
+| `UltrafastEngine.Zemax.extension.json` with `"runSpec": "run.json"` | the run's log and `Results: ...\UltrafastEngine\results` |
+| arguments (not needed; for information) | does your OpticStudio version offer a way to pass arguments to a user extension? If so, say how |
 
 ## 4. Export a system with a known answer
 
@@ -141,6 +163,30 @@ the axis, each grating 700 mm from its mirror, the second grating parallel to th
 | `negative glass path` in the prism system | the ray at a wavelength other than the carrier meets the second prism's first face at a point where the glass thickness is negative (the surface is an infinite plane): OpticStudio must still trace it, otherwise place the second prism further into the beam (the GDD then adds the glass of the insertion) |
 | surface numbers | `fromSurface` and `toSurface` count Lens Data Editor rows (object = 0); paste the stage note if the GDD is off by a large factor |
 
+## 4e. Crystal surfaces (Z5)
+
+Build a system with a tilted nonlinear crystal: a 2 mm plate of BBO (a glass row from the OpticStudio catalogue or a model glass with n_o of BBO),
+cut at 29.2 deg to the face normal (type I SHG at 1.03 um), the beam at 10 deg incidence, the plate's optic axis in the plane of incidence
+(use a coordinate break for the tilt, then a *Birefringent In* surface or a plain row and the cut in your head). Add to `export.json`:
+
+```
+"crystals": [ { "matchMaterial": "<the glass name>", "crystal": "BBO", "interaction": { "process": "shg", "type": "I" },
+                "orientation": { "axis": [0.4886, 0, 0.8725] } } ]
+```
+
+(`axis` = [sin 29.2 deg, 0, cos 29.2 deg] in the local frame of the entry surface.) Run `export export.json -o system.ufs --save-sample sample.ufsample.json`, then check:
+
+| check | expect |
+|---|---|
+| the note `... chief ray at 1030.00 nm makes theta = ... deg, phi = ... deg` | no "no local-to-global matrix" message (otherwise `GetGlobalMatrix` failed: paste it) |
+| theta | equals the angle between the refracted chief ray and the optic axis, worked out by hand: with the plate tilted by 10 deg about y and the axis in the plane of incidence it is 29.2 deg +/- (10 deg - asin(sin 10 deg / n)), the sign depending on which side the axis leans. Compare with a ray trace: the direction cosines RAGA/B/C after the entry surface and the axis in global coordinates |
+| phi | 0 or 180 deg for an axis in the plane of incidence (the sign decides on which side the ray leans); 90 deg when the axis is perpendicular to it |
+| `lengthM` of the crystal element | 2 mm / cos(refraction angle), the chief-ray path inside the plate (GetGlobalMatrix and the ray coordinates agree: the geometry cross-check line says "agree") |
+| the frames in `sample.ufsample.json` | `frames[s]` is the rotation of surface `s` (row-major, local to global): for a surface behind a coordinate break with a 10 deg tilt about x its rows are those of that rotation, not its transpose (if the transpose appears, theta is wrong: report it) |
+| a mirror or a second coordinate break between the entry surface and the crystal | the `orientation.surface` given by number still works; theta changes with the frame, not with the order of the rows |
+
+Report any disagreement above 0.01 deg with the matrix OpticStudio's *Prescription Data* (Global Vertex Coordinates, orientation) gives for the same surface.
+
 ## 5. Run
 
 ```
@@ -164,6 +210,7 @@ shows the expected focal length. Close the file without saving.
 * `ZOSAPI_Initializer.GetZemaxDirectory()`, `ZOSAPI_Connection.ConnectToApplication()`, `IZOSAPI_Application.LicenseStatus`, `ZOSMajorVersion` / `ZOSMinorVersion` / `ZOSSPVersion` exist with these names (step 1 fails to compile otherwise: paste the errors).
 * `ConnectAsExtension` returns null when no OpticStudio waits; the minimum version 20.1 is right; not calling `CloseApplication` in interactive mode leaves no stale connection (ZOSPy calls it there).
 
+* Menu entry (step 3c): that OpticStudio starts a program in `Documents\Zemax\ZOS-API\Extensions` from Programming > User Extensions without arguments, lists it by file name, and that `ConnectToApplication` works in a console program started that way.
 * ZemaxUnits member names (`Millimeters`, `Centimeters`, `Meters`, `Inches`).
 * `AddRay(wave, Hx, Hy, Px, Py, OPDMode)` and the column order of `ReadNextResult`.
 * `GetGlobalMatrix`: rotation row-major, origin in lens units.
@@ -172,4 +219,5 @@ shows the expected focal length. Close the file without saving.
 * ZERN parameters [Term, Wave, Samp (1 = 32x32, 2 = 64x64...), Field, Type (1 = Standard), Epsilon, Vertex]; ENPD / EXPD return diameters in lens units; positive OPD = wavefront ahead of the reference sphere (`opdSign` -1) (step 4b).
 * Paraxial rays (step 4c): the operand names PARX, PARY, PARA, PARB, PARC and their argument order (Surf, Wave, Hx, Hy, Px, Py); that PARA / PARB / PARC are direction cosines and PARX / PARY heights in lens units; the slope convention after mirrors (the code takes the cosine over |PARC| and the absolute index).
 * Dispersion stages (step 4d): that tilted plane surfaces and gratings in sequential mode give the signed gap lengths the group delay needs, including a negative glass path between two infinite planes, and that two concave mirrors facing each other trace the folded stretcher.
+* Crystal surfaces (step 4e): that `GetGlobalMatrix` returns the local-to-global rotation row-major (the same matrix the geometry cross-check already uses), and that the chief ray of a standard glass row is the ray inside the crystal.
 * Gradient 1: n0 is taken at the primary wavelength, the glass dispersion from the catalogue.

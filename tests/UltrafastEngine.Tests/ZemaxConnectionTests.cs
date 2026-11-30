@@ -4,6 +4,7 @@
 // The real ZOS-API calls behind the interfaces (ZosConnection.cs) need OpticStudio: plugins/zemax/HARDWARE-CHECKLIST.md step 3.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UltrafastEngine.Zemax;
 
 namespace UltrafastEngine.Tests
@@ -151,6 +152,53 @@ namespace UltrafastEngine.Tests
             var userOs = new FakeApi(); userOs.App.HasSystem = false;
             Assert.True(Fails(() => ZosSession.Open(userOs, Opts())).Failure == ZosConnectionFailure.NoSystem, "no primary system");
             Assert.Equal(0, userOs.App.Closed, "the user's OpticStudio stays open after a failed check");
+        }
+
+        // ---------------------------------------------------------------- menu extension (Z6): what the extension does, as a plan
+
+        [Test]
+        public void Extension_PlanFindsSettingsAndExportBesideTheLensThenBesideTheProgram()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "uf_ext_plan"));
+            string lensDir = System.IO.Path.Combine(root, "project"), exeDir = System.IO.Path.Combine(root, "program");
+            string lens = System.IO.Path.Combine(lensDir, "stretcher.zos");
+            Func<string, bool> has(params string[] names) => p => Array.IndexOf(names, p) >= 0;
+            string E(string d, string f) => System.IO.Path.Combine(d, f);
+            // 1. an export named after the lens wins over export.json beside the lens and beside the program
+            var a = ExtensionPlan.Resolve(lens, exeDir, has(E(lensDir, "stretcher.export.json"), E(lensDir, "export.json"), E(exeDir, "export.json")));
+            Assert.True(a.Error == null, "no error");
+            Assert.Equal(E(lensDir, "stretcher.export.json"), a.ExportConfigPath, "<lens>.export.json first");
+            Assert.Equal(E(E(lensDir, "UltrafastEngine"), "stretcher.ufs"), a.SystemFilePath, "output beside the lens, in UltrafastEngine/");
+            Assert.Equal(E(E(lensDir, "UltrafastEngine"), "stretcher.ufsample.json"), a.SamplePath, "raw sample by default");
+            Assert.True(a.RunSpecPath == null, "no run");
+            // 2. beside the program as the last resort
+            var b = ExtensionPlan.Resolve(lens, exeDir, has(E(exeDir, "export.json")));
+            Assert.Equal(E(exeDir, "export.json"), b.ExportConfigPath, "export.json beside the program");
+            // 3. a settings file names the export, the run spec, the output folder and switches the sample off (relative to the settings file)
+            string settings = E(lensDir, ExtensionPlan.SettingsName);
+            var c = ExtensionPlan.Resolve(lens, exeDir, has(settings, E(lensDir, "cfg/my.json"), E(lensDir, "run.json")),
+                _ => ExtensionSettings.FromJson(UltrafastEngine.Serialization.JsonValue.Parse("{ \"exportConfig\": \"cfg/my.json\", \"runSpec\": \"run.json\", \"outputDir\": \"out\", \"saveSample\": false, \"pause\": false }").AsObject(), lensDir));
+            Assert.True(c.Error == null, "settings plan has no error: " + c.Error);
+            Assert.Equal(E(lensDir, "cfg/my.json").Replace('/', System.IO.Path.DirectorySeparatorChar), c.ExportConfigPath, "exportConfig relative to the settings file");
+            Assert.Equal(E(lensDir, "run.json"), c.RunSpecPath, "runSpec");
+            Assert.Equal(E(E(lensDir, "out"), "stretcher.ufs"), c.SystemFilePath, "outputDir");
+            Assert.True(c.SamplePath == null && !c.Settings.Pause, "saveSample and pause off");
+        }
+
+        [Test]
+        public void Extension_PlanSaysWhatIsMissingAndInstallNeverCopiesZosApiFiles()
+        {
+            var noLens = ExtensionPlan.Resolve("", "/p", _ => true);
+            Assert.True(noLens.Error != null && noLens.Error.Contains("Save"), "an unsaved lens: save it first");
+            var none = ExtensionPlan.Resolve("/work/a.zos", "/p", _ => false);
+            Assert.True(none.Error != null && none.Error.Contains("a.export.json") && none.Error.Contains("export.json") && none.Searched.Count == 3, "the message lists every place searched: " + none.Error);
+            var noRun = ExtensionPlan.Resolve("/work/a.zos", "/p", f => f.EndsWith("export.json") || f.EndsWith(ExtensionPlan.SettingsName),
+                _ => ExtensionSettings.FromJson(UltrafastEngine.Serialization.JsonValue.Parse("{ \"runSpec\": \"nothere.json\" }").AsObject(), "/work"));
+            Assert.True(noRun.Error != null && noRun.Error.Contains("nothere.json"), "a named run spec that does not exist");
+            var files = ExtensionPlan.FilesToInstall(new[] { "x/UltrafastEngine.Zemax.exe", "x/ZOSAPI_NetHelper.dll", "x/ZOSAPI.dll", "x/zosapi_interfaces.dll", "x/UltrafastEngine.Core.dll", "x/examples/export.json" });
+            Assert.Equal(3, files.Count, "program, core and example are copied");
+            Assert.False(files.Any(f => f.IndexOf("zosapi", StringComparison.OrdinalIgnoreCase) >= 0), "never an OpticStudio assembly (Ansys property)");
+            Assert.True(ExtensionPlan.DefaultInstallFolder("/docs").EndsWith(System.IO.Path.Combine("Zemax", "ZOS-API", "Extensions", "UltrafastEngine")), "the folder OpticStudio lists");
         }
     }
 }

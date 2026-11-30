@@ -25,6 +25,11 @@ namespace UltrafastEngine.Zemax
   UltrafastEngine.Zemax thermal-lens <results dir> --element <id> --surface <n> [connection] [--dry-run]
         Write the thermal lens of a gain element into OpticStudio: surface n becomes a Gradient 1 surface,
         n(r) = n0 + Nr2 r^2 (z-averaged; set the surface thickness to the crystal length).
+  UltrafastEngine.Zemax extension [--no-pause]
+        What OpticStudio runs from Programming > User Extensions (also what no arguments do): export the open system with the export.json
+        next to the lens file (or named in UltrafastEngine.Zemax.extension.json), write <lens>.ufs into an UltrafastEngine folder beside it.
+  UltrafastEngine.Zemax install-extension [--target <folder>] [--dry-run]
+        Copy this program to <Documents>\Zemax\ZOS-API\Extensions\UltrafastEngine (never a ZOSAPI*.dll).
   UltrafastEngine.Zemax selftest
         Export the built-in fake systems (no OpticStudio needed) and run them.
 
@@ -43,16 +48,19 @@ Docs: docs/plugins/zemax.md";
         {
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
             System.Threading.Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
-            if (args.Length == 0 || args[0] == "-h" || args[0] == "--help") { Console.WriteLine(Usage); return args.Length == 0 ? 1 : 0; }
+            // started by OpticStudio from Programming > User Extensions: no arguments (or only connection flags)
+            if (args.Length > 0 && args[0].StartsWith("--", StringComparison.Ordinal) && args[0] != "--help") args = new[] { "extension" }.Concat(args).ToArray();
+            if (args.Length == 0) args = new[] { "extension" };
+            if (args[0] == "-h" || args[0] == "--help") { Console.WriteLine(Usage); return 0; }
 #if ZOSAPI_STUBS
-            if (args[0] != "selftest") { Console.Error.WriteLine("This build of UltrafastEngine.Zemax was compiled against ZOS-API STUBS (OpticStudio was not found at build time).\nRebuild with -p:ZosApiDir=<OpticStudio install folder>. Only 'selftest' works."); return 3; }
+            if (args[0] != "selftest" && args[0] != "install-extension") { Console.Error.WriteLine("This build of UltrafastEngine.Zemax was compiled against ZOS-API STUBS (OpticStudio was not found at build time).\nRebuild with -p:ZosApiDir=<OpticStudio install folder>. Only 'selftest' works."); return 3; }
 #endif
             try
             {
                 string cmd = args[0].ToLowerInvariant();
                 // ZOSAPI_NetHelper must hook the resolution of OpticStudio's assemblies before a command method that names a ZOSAPI
                 // type is compiled (ZosConnection.cs). A failure is reported with its message by ZosSession.Open, not here.
-                if (cmd == "export" || cmd == "run" || cmd == "info" || cmd == "thermal-lens")
+                if (cmd == "export" || cmd == "run" || cmd == "info" || cmd == "thermal-lens" || cmd == "extension")
                     try { ZosApiInitializer.Initialize(ConnectionOptions.FromArgs(args).OpticStudioDirectory); } catch { }
                 switch (cmd)
                 {
@@ -60,6 +68,8 @@ Docs: docs/plugins/zemax.md";
                     case "run": return Export(args, runAfter: true);
                     case "info": return Info(args);
                     case "thermal-lens": return ThermalLens(args);
+                    case "extension": return ZosExtension.Run(args);
+                    case "install-extension": return ZosExtension.Install(args);
                     case "selftest": return SelfTest();
                     default: Console.Error.WriteLine("unknown command '" + args[0] + "'\n\n" + Usage); return 1;
                 }
@@ -112,7 +122,7 @@ Docs: docs/plugins/zemax.md";
             var sys = SystemBuilder.Build(sample, cfg, notes);
             foreach (var w in sample.Warnings) log("  WARNING: " + w);
             foreach (var n in notes) log("  " + n);
-            log("System: " + sys.Elements.Count + " elements (" + sys.Elements.Count(e => e.Type == "bulk") + " nonlinear passes, " + sys.Elements.Count(e => e.Type == "interface") + " surfaces)");
+            log("System: " + sys.Elements.Count + " elements (" + sys.Elements.Count(e => e.Type == "bulk" || e.Type == "crystal") + " nonlinear passes, " + sys.Elements.Count(e => e.Type == "interface") + " surfaces)");
             return (sys, sample);
         }
 

@@ -1232,3 +1232,23 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
   claim is limited to a lossless ramp. Recorded as open: overrides other than the four taper-aware keys are not warned about; provenance and
   material names carry the `~k` segment ids; a taper in a loop sees only the last segment's group delay; a gas material defined with `base:` or
   with a material-level `n2` cannot be pressure-tapered; per-segment notes are many for large `segments`.
+
+## Stage 92 -- WP Z5/Z6: crystal surfaces and the OpticStudio menu entry  (2026-11-30, `dev/wp-Z5`, macOS arm64)
+
+* Z5: `crystals[]` in `export.json` (`CrystalSurfaces.cs`: `CrystalRule`, `CrystalOrientation`, `CrystalNames`, `CrystalExport`). A matched LDE row is a `Medium`
+  with `Nonlinear = true` and a crystal rule, so passes group like the `bulk` ones; `FlushPass` writes a `crystal` element (lengthM = chief-ray path, sampled beam,
+  rule keys copied) instead. Decisions (owner away): the export, not OpticStudio, says what is a crystal and what the process is (`interaction` required);
+  the orientation is the optic axis (and x axis) in the local frame of an LDE row, read from the sample's new `frames` (`GetGlobalMatrix`, captured from the
+  call the sampler already makes, so recorded sessions still replay); the cut is the chief ray after the entry surface at the carrier in that frame; the
+  Zemax medium in the pass is named after the Zemax material (`_zemax` suffix if it equals the crystal's name) so the interface elements' index table
+  cannot shadow the built-in crystal. Not read from OpticStudio: a *Birefringent In* surface's axis, a biaxial glass, walk-off. Stages containing a crystal are
+  an error like `bulk`.
+* Z6: OpticStudio starts a User Extension with no arguments, so settings come from files: `ExtensionPlan` (core, tested) resolves `<lens>.export.json`,
+  `export.json` beside the lens, then beside the program, and an optional `UltrafastEngine.Zemax.extension.json`; `ZosExtension` (net48) connects with
+  `ConnectToApplication`, exports, optionally runs, pauses for a key. `install-extension` copies the program to the folder OpticStudio lists and never a
+  `ZOSAPI*.dll` (the user copies `ZOSAPI_NetHelper.dll`, checklist step 3c). Builds net48 against the stubs; not run.
+* Tests: `ZemaxTests.CrystalSurface_*` (3: cut angles against direction cosines of a refracted ray in rotated frames to 1e-9 deg, engine run, frames in sample
+  and replay, material mapping, config errors) and `ZemaxConnectionTests.Extension_*` (2).
+* Open: checklist steps 3c and 4e on a real OpticStudio (Z7); reading the axis from a Birefringent In surface; `crystal` elements from a coordinate-break
+  tilt without a hand-given axis; a pump arm (`aux`) taken from a second traced beam.
+
