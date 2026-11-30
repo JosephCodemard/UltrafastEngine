@@ -161,7 +161,13 @@ namespace UltrafastEngine.Schema
                 .Int("points", "Camera pixels across the overlap", "256").Num("delayOffsetS", "s", "Delay at the centre of the overlap", "0")
                 .Num("dynamicRangeDb", "dB", "Camera floor below the peak", "60").Num("noiseFloor", "", "Floor relative to the peak (alternative to dynamicRangeDb)")
                 .Bool("noise", "Fluctuating floor (else flat)", "true").Int("seed", "Noise seed", "1")
-                .Num("windowAroundPeakS", "s", "Pre / post-pulse contrast is read outside this distance from the peak", "5 x FWHM"));
+                .Num("windowAroundPeakS", "s", "Pre / post-pulse contrast is read outside this distance from the peak", "5 x FWHM")
+                .Enum("model", new[] { "analytic", "propagated" }, "analytic: the correlation of the intensities with the depth rectangle; propagated: the crossed beams through the crystal with the chi(2) stepper, one 1-D sum-frequency run per column", "analytic")
+                .Num("beamHeightM", "m", "propagated: height H of the flat-top overlap (the area W x H sets the intensities)", "beamWidthM")
+                .Num("deffPmPerV", "pm/V", "propagated: effective nonlinear coefficient of the sum-frequency process", "2")
+                .Num("samplingEnergyJ", "J", "propagated: energy of the sampling pulse over the overlap", "the pulse energy")
+                .Int("steps", "propagated: fixed RK4IP steps through the crystal (0: from the walk and the coupling)", "0")
+                .Int("samplesPerPixel", "propagated: columns averaged per pixel", "ceil(2 pixel delay / pulse FWHM), at most 16"));
         }
 
         private static void Models(Action<ComponentSpec> add)

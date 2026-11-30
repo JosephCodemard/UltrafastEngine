@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **826 tests** in 89 classes. **553** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **31** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **820 tests** in 89 classes. **551** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **31** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -30,7 +30,6 @@ Every C# test of the engine: **826 tests** in 89 classes. **553** of them check 
 | [Cameras, wavefront sensor, Wigner and space-time probes](#diagnosticstests) | `DiagnosticsTests` | 5 | 4 |
 | [Diffraction by apertures](#diffractiontests) | `DiffractionTests` | 8 | 6 |
 | [Fibres: frequency-dependent effective area and shock time](#fibermodeareatests) | `FiberModeAreaTests` | 7 | 7 |
-| [Fibre rate-equation gain with forward and backward ASE](#fiberrateequationtests) | `FiberRateEquationTests` | 10 | 6 |
 | [Fibres: solitons, dispersion, loss and gain, Raman, noise and coherence](#fibertests) | `FiberTests` | 12 | 12 |
 | [Fidelity switch](#fidelitytests) | `FidelityTests` | 6 | 0 |
 | [Cw sources, nonlinear absorbing boundary, Gerchberg-Saxton, near-field maps](#fieldtoolstests) | `FieldToolsTests` | 6 | 5 |
@@ -81,6 +80,7 @@ Every C# test of the engine: **826 tests** in 89 classes. **553** of them check 
 | [Identical elements (sameAs) with transverse models](#sameastests) | `SameAsTests` | 1 | 1 |
 | [Schemas, validation and migrations](#schematests) | `SchemaTests` | 9 | 1 |
 | [Single-shot time-to-space cross-correlator (window, resolution, position to delay)](#singleshotcorrelatortests) | `SingleShotCorrelatorTests` | 8 | 8 |
+| [Single-shot time-to-space cross-correlator: crossed beams propagated through the crystal](#singleshotpropagationtests) | `SingleShotPropagationTests` | 4 | 4 |
 | [Small-scale self-focusing](#smallscaletests) | `SmallScaleTests` | 4 | 3 |
 | [Position-dependent properties of spatial elements](#spatialpropertytests) | `SpatialPropertyTests` | 4 | 2 |
 | [Large spatial runs: frequency streaming, profile retention, cylindrical lens, full-panel budget](#spatialstreamingtests) | `SpatialStreamingTests` | 7 | 7 |
@@ -538,23 +538,6 @@ Fibres: frequency-dependent effective area and shock time.
 | `LinearAreaSlope_ShiftsTheSteepeningTime_ByOneThirdOfTheSlope` | first-order expansion of the Laegsgaard (2007) form: tau_eff = 1/w0 - (dlnA_eff/dw)/3 (derived in docs/reference/fibers.md) | 1 % |
 | `PhotonNumber_IsConserved_WithAStronglyVaryingEffectiveArea` | Laegsgaard, Opt. Express 15, 16110 (2007): photon-number-conserving pseudo-field form | 1e-6 |
 | `UserShockTime_DelaysThePeak_AndSteepensTheEdge_AsTheKinematicSolution` | Anderson & Lisak, PRA 27, 1393 (1983): Gaussian shock distance; kinematic self-steepening | 1 % (peak delay), 3 % (edge slope) |
-
-## FiberRateEquationTests
-
-Fibre rate-equation gain with forward and backward ASE.
-
-| test | reference | tolerance |
-|---|---|---|
-| `Ase_UniformInversion_IsNspHnuDnuGMinusOne_AtBothEnds` | single-mode ASE p n_sp h nu dnu (G - 1) (Desurvire, Erbium-doped fiber amplifiers, 1994) | 1e-6 |
-| `CounterPumped_976nm_ConvergesToTheClosedForm_AndEqualsCoPumping` | analytic: the closed form Q_k,out = Q_k,in exp(-alpha_k L + (Q_in,tot - Q_out,tot) / Q_k,IS), counter-pumped (Saleh et al. 1990) | 1e-9; co- and counter-pumped signal equal to 1e-9 |
-| `FiberElement_Linear_PulseEnergyEqualsTheRateEquationSignal_AndTheLedgerCloses` | consistency: pulse output energy = rate-equation signal output / repetition rate; ledger closes | 1e-9 |
-| `FiberElement_RefusesMixedGainKeys_AndMissingRepRate` | -- | -- |
-| `FiberElement_Saturates_AndTheNonlinearRunKeepsTheLedger` | -- | -- |
-| `FiberElement_WarnsAtTheSaturationEnergy_AndAtALowRepetitionRate` | -- | -- |
-| `Medium_WithBothTables_DoesNotAddTheMcCumberImage` | -- | -- |
-| `PhotonBalance_WithForwardAndBackwardAse_ClosesTo1e9` | photon-number conservation of the two-level rate equations | 1e-9 (acceptance 1e-6) |
-| `SaturatedOutputs_BothDirections_MatchTheClosedForm_AtAnySliceCount` | analytic: Q_k,out = Q_k,in exp(-alpha_k L + (Q_in,tot - Q_out,tot) / Q_k,IS) for every beam, both directions (Saleh et al. 1990) | 1e-9, at 7 and at 200 slices |
-| `SmallSignalGain_MatchesTheIntegratedTwoLevelModel` | analytic: integrated two-level rate equations, G = exp(-alpha_s L + dQ_p / Q_s,IS) (the saturated-gain relation of Saleh et al. 1990) | 1e-9 |
 
 ## FiberTests
 
@@ -1327,6 +1310,17 @@ Single-shot time-to-space cross-correlator (window, resolution, position to dela
 | `SpatialSfgOfTwoCrossedBeams_PutsAReplicaAtTheInstrumentsPosition` (slow) | time-to-space mapping in the engine's own spatial model: two beams crossing at 20 deg (external) in BBO on a Cartesian grid; a replica at delay T lands at x = T c / (2 sin(10 deg)) (tangential continuity), the slope of the instrument | 3 % |
 | `SymmetricEqualIndexGeometry_GivesTwoNSinHalfAngleOverC_AndNoSmearing` | Ma et al. 2018 eq. (1) for two beams of equal index n crossing at the full angle g: T = 2 W n sin(g/2) / c; eq. (2): dtau = 0 | 1e-9 |
 | `WithoutSmearing_TheTraceIsTheCrossCorrelatorsTrace` | with no crystal smearing and fine pixels the single-shot trace is the delay trace of the crossCorrelator (same third-order correlation) | 1 % |
+
+## SingleShotPropagationTests
+
+Single-shot time-to-space cross-correlator: crossed beams propagated through the crystal.
+
+| test | reference | tolerance |
+|---|---|---|
+| `StrongDrive_DepletesThePulse_AndConservesPhotons` | Manley-Rowe: in sum-frequency generation each signal photon takes one photon from each input; depletion keeps the signal below the undepleted law | 1e-5 photon balance (both inputs) |
+| `ThickCrystal_TraceWidthIsTheGeometricResolution_AndConvergesInSteps` (slow) | thick crystal: each column collects light from all depths, whose delay spans the walk L \|dz_T - dz_S\| / c, the geometric resolution of the analytic instrument (group indices; Ma et al. 2018 eq. (2) with dk_z/d omega); doubling the steps leaves the trace unchanged | 5 % (pixel 70 fs on a 1.9 ps rectangle); 1e-4 of the peak |
+| `ThinCrystal_PropagatedTraceEqualsTheCrossCorrelator` | thin crystal, no depletion: the sum-frequency signal of the propagated crossed beams is the third-order correlation integral I(t) \|E(t)^2\|^2(t - tau) dt of the analytic crossCorrelator (pulse with a pre-pulse at -500 fs: asymmetric, so a flipped delay fails) | 1e-6 of the peak |
+| `ThinCrystal_SignalFluenceFollowsTheUndepletedLaw` | undepleted plane-wave sum frequency of obliquely crossing beams: F_3 = (w_3 G L)^2 integral F_T(t) F_S(t) dt / (cos a cos b), G = d_eff sqrt(2 / (eps0 c^3 n_T n_S n_3)) (I = \|A\|^2 along each beam), F_j the power per overlap area, indices from the Sellmeier, written out in the test from the pulse | 1e-6 |
 
 ## SmallScaleTests
 

@@ -3537,6 +3537,18 @@ class SingleShotCorrelatorInstrument(TypedDict, total=False):
     """Noise seed Default: 1."""
     windowAroundPeakS: float
     """Pre / post-pulse contrast is read outside this distance from the peak [s] Default: 5 x FWHM."""
+    model: Literal["analytic", "propagated"]
+    """analytic: the correlation of the intensities with the depth rectangle; propagated: the crossed beams through the crystal with the chi(2) stepper, one 1-D sum-frequency run per column Default: analytic."""
+    beamHeightM: float
+    """propagated: height H of the flat-top overlap (the area W x H sets the intensities) [m] Default: beamWidthM."""
+    deffPmPerV: float
+    """propagated: effective nonlinear coefficient of the sum-frequency process [pm/V] Default: 2."""
+    samplingEnergyJ: float
+    """propagated: energy of the sampling pulse over the overlap [J] Default: the pulse energy."""
+    steps: int
+    """propagated: fixed RK4IP steps through the crystal (0: from the walk and the coupling) Default: 0."""
+    samplesPerPixel: int
+    """propagated: columns averaged per pixel Default: ceil(2 pixel delay / pulse FWHM), at most 16."""
     kind: str
     name: str
     """Name in the results (unique; repeated names get _2, _3) Default: kind_at."""
