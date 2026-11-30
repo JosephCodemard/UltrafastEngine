@@ -147,6 +147,17 @@ The C API from C++, and the experimental OpticStudio (Zemax) export.
 | [zemax-workflow](Interop/zemax-workflow/README.md) | 07 | CLI | experimental: OpticStudio export -> system file -> run; try it with the fake MPC (no OpticStudio) | `ultrafast zemax-demo mpc export.json` |
 | [cpp](Interop/cpp/README.md) | - | C++ | the C API from C++: run a system with callbacks, list compute devices (CMake / Visual Studio) | see README |
 
+## Computing
+
+Optical computing on a digital machine: what light does in parallel, checked against numpy. See [Computing](Computing/README.md).
+
+| example | old no. | interface | what it shows | run |
+|---|---|---|---|---|
+| [4f-correlator](Computing/4f-correlator/README.md) | - | Python | a matched filter in the Fourier plane finds a pattern in a scene in one pass; checked against the correlation theorem | `python correlator.py` |
+| [optical-convolution](Computing/optical-convolution/README.md) | - | Python | the same layout as a convolution engine: blur, edge detection, motion blur | `python convolution.py` |
+| [matrix-vector](Computing/matrix-vector/README.md) | - | Python | y = A x by light: a lens is the DFT matrix, a 4f system a circulant matrix | `python matrix_vector.py` |
+| [parallelism-and-time](Computing/parallelism-and-time/README.md) | - | Python | engine wall time, digital FFT time and the time light needs, N from 64 to 1024 | `python scaling.py` |
+
 ## Figures
 
 Every example folder has a `make_figures.py`; `python docs/examples/make_all.py` runs them (`--group`, `--only`, `--no-animations`, `--jobs`). The
@@ -155,7 +166,7 @@ the README; the Computing, AdaptiveOptics, DigitalTwin (new examples) and Fibres
 
 ## Other groups
 
-`Computing/` (optical computing: 4f correlator, optical convolution, matrix-vector, parallelism and time) is described in [Computing](Computing/README.md).
+The group pages (for example [Computing](Computing/README.md)) give the shared layout and the checks of each group.
 
 ## Old numbers
 

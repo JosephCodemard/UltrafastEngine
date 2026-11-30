@@ -471,6 +471,14 @@ Accessors: `fit_report`, `fitted_system`, `reconstructed_pulse`. Measured data i
 * **Look at the residuals** in `measurements.png`. Structure rather than noise means the model misses something,
   which is often a missing transform operator.
 
+## What is checked
+
+The tests (`FittingConditionsTests`, `FittingMemoryTests`, the transform tests; rows in [Testing](../testing.md)) pin these against analytic answers:
+a transform's phase equals the same dispersion element; every operator inverts; a fit across conditions recovers shared
+parameters (1e-3) and predicts a held-out condition within the noise, or flags that it cannot; every dependence kind
+matches its formula (1e-12); a 28-evaluation fit keeps fewer than 5 full results alive. Not checked: fits to real
+lab recordings (only synthetic data with known answers).
+
 ## Limitations
 
 * Fits are static: one set of recordings, fitted once. Live re-fitting as data arrive is planned (see the

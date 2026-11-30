@@ -283,3 +283,12 @@ acting on transverse profiles and user elements are not recognised from OpticStu
 system file -- e.g. replace an exported crystal slab `bulk`
 element by a `crystal` element with the same `id` and length. Automatic mapping of crystal surfaces is on the
 [roadmap](../roadmap.md).
+
+## What is checked
+
+CI cannot run OpticStudio, so the binding is checked against a fake ZOS-API (`FakeOpticStudio`, `UltrafastEngine.Zemax.exe selftest`):
+a Treacy prism or grating pair sampled through the fake equals the analytic Treacy result, the argon multipass cell gives the
+right passes, mirrors, coating rules, waist and per-pass B-integral, a tilted slab gives the right angle of incidence and Fresnel
+losses, Zernike export recovers pure defocus and astigmatism, and the connection core picks the mode and reports a missing
+licence, version or installation correctly. **Not checked:** any number against OpticStudio itself; that needs a Windows machine
+with OpticStudio, so compare the first export by hand ([Testing](../testing.md)).
