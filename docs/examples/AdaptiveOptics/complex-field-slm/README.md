@@ -99,7 +99,7 @@ figure), with the same table.
         return b.transverse("cartesian", nx=N, ny=N, half_width_m=N * DX / 2, spectral_samples=1, absorbing_boundary=False, initial_profile=initial)
 
 
-    def _cell_map(id, amplitude, phase):                                 # a pixel-exact amplitude and phase map (the core `modulator`; a `mask` file interpolates and would smear the carrier)
+    def _cell_map(id, amplitude, phase):                                 # a pixel-exact amplitude and phase map (the core `modulator`)
         return b.modulator(id, DX, phase_rad=phase, amplitude=amplitude, cells_x=N, cells_y=N, offset_x_m=-DX / 2, offset_y_m=-DX / 2, design_wavelength_m=LAM, chromatic="fixedPhase")
 
 
@@ -177,7 +177,7 @@ figure), with the same table.
 
 **Limits.** The overlap is a number for one pair of fields at one wavelength. The SLM is modelled with 256 linear grey levels, no cross-talk and no fill-factor loss
 (`crosstalkSigmaCells` and `fillFactor` of the [modulator](../../../reference/modulator.md) add them). A real panel's zero-order leak (`zeroOrderLeak`) lands on the axis:
-the Bolduc iris, 32 pixels off axis, rejects it, but double phase has no carrier to separate it. The matched filter needs a pixel-exact cell map: a `mask` of kind `file` averages
-its map over each grid cell, and a trial with it, carrying the 8-pixel carrier phase wrapped to (-pi, pi], lost 16 % of the field's energy and gave an overlap 10 % low. The example
-uses the `modulator` element for that reason.
+the Bolduc iris, 32 pixels off axis, rejects it, but double phase has no carrier to separate it. The example uses the pixel-exact `modulator` element. A `mask` of kind `file` once
+lost 16 % of the field's energy with the 8-pixel carrier phase wrapped to (-pi, pi] (and gave an overlap 10 % low): the cause was the interpolation of the wrapped phase across its
+2 pi jump (6 % at 16 cells per period) and the average of the carrier over each cell (18 % at 4 cells); both are fixed (`BeamSourceTests.MaskFile_WrappedCarrierPhase_TransmitsAllTheEnergy`), so a pure-phase `file` mask now transmits all of the energy.
 Related: [Beam shaping with a phase-only SLM](../slm-beam-shaping/README.md), [ao plugin](../../../plugins/ao.md), [modulator reference](../../../reference/modulator.md).

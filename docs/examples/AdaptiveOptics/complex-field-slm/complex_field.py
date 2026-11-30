@@ -52,7 +52,7 @@ def _grid(initial=None):
     return b.transverse("cartesian", nx=N, ny=N, half_width_m=N * DX / 2, spectral_samples=1, absorbing_boundary=False, initial_profile=initial)
 
 
-def _cell_map(id, amplitude, phase):                                 # a pixel-exact amplitude and phase map (the core `modulator`; a `mask` file interpolates and would smear the carrier)
+def _cell_map(id, amplitude, phase):                                 # a pixel-exact amplitude and phase map (the core `modulator`)
     return b.modulator(id, DX, phase_rad=phase, amplitude=amplitude, cells_x=N, cells_y=N, offset_x_m=-DX / 2, offset_y_m=-DX / 2, design_wavelength_m=LAM, chromatic="fixedPhase")
 
 
