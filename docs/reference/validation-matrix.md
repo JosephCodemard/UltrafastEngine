@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **821 tests** in 88 classes. **549** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **30** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **826 tests** in 89 classes. **553** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **31** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -14,6 +14,7 @@ Every C# test of the engine: **821 tests** in 88 classes. **549** of them check 
 | [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 12 | 8 |
 | [Branched systems: ports, graph compiler, interference, loops](#branchingtests) | `BranchingTests` | 19 | 8 |
 | [Grids: the co-moving frame and the carrier](#carrierframetests) | `CarrierFrameTests` | 5 | 5 |
+| [Carrier-resolved XPW: the vector real-field model with cubic chi(3) anisotropy against the envelope model](#carrierxpwtests) | `CarrierXpwTests` | 5 | 5 |
 | [Material catalogue: values pinned, provenance, user catalogues](#cataloguesnapshottests) | `CatalogueSnapshotTests` | 1 | 1 |
 | [Material catalogue: values pinned, provenance, user catalogues](#cataloguetests) | `CatalogueTests` | 16 | 4 |
 | [Resonators, partial coherence, thermal stress birefringence, amplifier thermal lens](#cavityandcoherencetests) | `CavityAndCoherenceTests` | 10 | 9 |
@@ -257,6 +258,18 @@ Grids: the co-moving frame and the carrier.
 | `GainElement_ArrivalAndCentroid_AreIndependentOfSnapCarrier` | invariance: arrival = host group delay at the requested carrier, whatever the lattice | 1e-9 (arrival), 1e-2 fs (centroid) |
 | `LinearDispersion_OnASnappedLattice_RemovesTheGroupDelayAtThePulseCarrier` | group delay dk/domega = k1 + b2 (omega - w0) of an analytic index: arrival L k1, GDD b2 L, centroid 0 | 1e-9 (arrival), 1e-6 (GDD), 1e-4 fs (centroid) |
 | `SchulteCell_ThreeBounces_IsIndependentOfSnapCarrier` | invariance: the physics does not depend on where the frequency lattice sits relative to the carrier (Schulte et al., Opt. Lett. 41, 4511 (2016) cell) | 1e-5 (asserted; acceptance 1e-3), arrival 1e-9 |
+
+## CarrierXpwTests
+
+Carrier-resolved XPW: the vector real-field model with cubic chi(3) anisotropy against the envelope model.
+
+| test | reference | tolerance |
+|---|---|---|
+| `FieldXpw_IsotropicMedium_StaysScalar` | isotropic Kerr tensor: no XPW, scalar path | exact |
+| `FieldXpw_LongPulse_EqualsTheEnvelopeResult` | cross-model: the 1-D vector envelope model with the cubic chi(3) term (WP G1) | 1e-6 of the peak field; XPW energy 1e-4 relative; B 1e-3 |
+| `FieldXpw_LowConversion_FollowsSin4BetaSquared` | cubic chi(3) tensor (Boyd, Nonlinear Optics, sec. 4.2; Minkovski et al., Opt. Lett. 29, 2237 (2004)): XPW fraction (B sigma_e sin 4beta / 4)^2 / sqrt(3), sigma_e = (1 - fR) sigma | 1 % |
+| `FieldXpw_NonlinearOperator_EqualsTheEnvelopeOperator` | identity: the fundamental of the m3m real-field chi(3) polarisation is the envelope vector Kerr operator (cubic term, coherent coupling, Hellwarth Raman) | 1e-10 of the peak rate (Kerr); 1e-5 (Raman: kernels sampled on two grids); 1e-12 (vector = scalar field form) |
+| `FieldXpw_WithAnExtraResponse_IsRejected` | refusal: vector carrier-resolved propagation does not take extra responses | exact |
 
 ## CatalogueSnapshotTests
 
