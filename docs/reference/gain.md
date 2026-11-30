@@ -38,6 +38,7 @@ The keys that matter; every key with its default is in the option reference:
 | `Yb:YAG` | 0.95 ms | 2 at.% (2.76e26 m⁻³) | 1030 nm, σe ≈ 2.1e-20 cm² | quasi-three-level (zero line 968.8 nm), pumped at 940 / 969 nm |
 | `Ti:sapphire` | 3.2 µs | 3.3e25 m⁻³ | ≈ 795 nm, σe ≈ 3e-19 cm² | four-level, broadband, pumped at 490–532 nm |
 | `Nd:YAG` | 230 µs | 1 at.% | 1064.2 nm, σe ≈ 2.8e-19 cm² | four-level, narrow line, pumped at 808 nm |
+| `Yb:silica` | 0.84 ms | 6e25 m⁻³ | ≈ 1025-1030 nm, σe ≈ 0.6e-20 cm² | Yb-doped silica fibre core, generic (`unverified` cross sections), for the fibre element's [`rateEquations`](fibers.md#rate-equation-gain) |
 
 The numbers of these media (lifetime, doping, bands, thermal and stress constants) are catalogue files (`Data/materials/gain`), each with its source and status (all are `approximate` or `unverified` so far; see [Material catalogue](materials-catalogue.md#gain-media)). A run that uses one says so in its notes and in `summary.json` (`unverifiedInputs`); thermal data are reported only with a thermal lens, stress constants only with `stress`. `physics.strictMaterials` refuses such a run ([strict mode](materials.md#strict-mode)). The cross sections are smooth fits to the published spectra (references in `provenance.json`), good to roughly
 10–20 %; replace them with your own data when it matters. For quasi-three-level media the emission and absorption

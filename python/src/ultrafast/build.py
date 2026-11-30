@@ -125,7 +125,8 @@ def fiber(id: str, length_m: float, betas: Optional[Sequence[float]] = None, gam
           raman: Any = None, **extra) -> "T.FiberElement":
     """Single-mode fibre (docs/reference/fibers.md): Taylor ``betas`` [beta2, beta3, ...] in s^k/m (key ``betasSkPerM``; or ``betas_ps_km``
     in ps^k/km), ``gamma`` in 1/(W m) (or an expression in z), loss, gain, ``raman`` = "silica" | "linAgrawal" |
-    "hollenbeck" | "none". ``extra``: ``dispersion``, ``material``, ``n2``, ``effectiveAreaM2``, ``gain`` (spectrum), ..."""
+    "hollenbeck" | "none". ``extra``: ``dispersion``, ``material``, ``n2``, ``effectiveAreaM2``, ``gain`` (spectrum), ``rateEquations`` (saturated
+    rate-equation gain of a doped core with forward and backward ASE, docs/reference/fibers.md#rate-equation-gain), ..."""
     return _clean({"id": id, "type": "fiber", "lengthM": length_m, "betasSkPerM": list(betas) if betas is not None else None,
                    "betasPsKm": list(betas_ps_km) if betas_ps_km is not None else None, "gamma": gamma,
                    "lossDbPerKm": loss_db_per_km, "gainDbPerM": gain_db_per_m, "raman": raman, **extra})

@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Saturated rate-equation gain in fibres with forward and backward ASE (2026-11-30, WP W3)**
+- New `rateEquations` object on the `fiber` element: a doped-core amplifier in the two-level overlap model of Giles and Desurvire (pumps forward or backward, core or cladding pumped; the pulse spectrum x repetition rate as signal; spectrally resolved ASE in both directions), solved as the steady state of the average powers by forward / backward sweeps with a Newton fallback for counter-pumped, saturated fibres. The pulse crosses the fibre in `pulseSlices` steps of the full fibre equation, each with the gain of its own stretch; the budget books `gain (from inversion)`. Reports gain, pump, signal and ASE powers, the inversion along z, ASE spectra and the photon-balance residual (exact at the solution for any slice count). New generic gain medium `Yb:silica` (lifetime after Lindberg et al. 2016; cross sections `unverified`). Tests `FiberRateEquationTests` against the closed form of the integrated rate equations (Saleh et al. 1990) and the single-mode ASE n_sp h nu dnu (G - 1); a comparison with a published measured Yb-fibre amplifier is still open ([fibres](docs/reference/fibers.md#rate-equation-gain)).
+
 **Multi-GPU study ensembles (2026-11-30, WP G8)**
 - New `compute.devices` (a list of device indices; Python `compute(devices=[...])`): the points of a study's device ensemble are split in order over the listed devices, one stream each, and give the one-device result bit for bit; a failing device hands its points to the others or the CPU; `gpuMemoryLimitBytes`, `deviceSlots` and `gpuUtilisation` apply to each device. `device` is unchanged. OpenCL command-queue creation now takes `OpenClApi.Gate` like the other creation calls. See [Speed](docs/reference/speed.md#several-devices).
 **Cubic Kerr anisotropy (XPW) on the GPU (2026-11-30, WP X3)**
