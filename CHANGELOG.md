@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Complex-field shaping with a phase-only SLM (2026-11-30, WP D4)**
+- New example [`AdaptiveOptics/complex-field-slm`](docs/examples/AdaptiveOptics/complex-field-slm/README.md): a vortex and a pi-step (amplitude and phase) written with Bolduc and double-phase holograms on the `slm` element, a 4f relay with a Fourier-plane iris, and the overlap with the target measured by a matched filter of engine elements: 0.997 and 0.984 (Bolduc), 1.000 (double phase), 0.81 and 0.69 with the phase alone. `python/tests/test_complex_field_slm.py` holds the engine within 0.01 of the NumPy filtering of the written hologram. No engine change.
+
 **PoCL in CI (2026-11-30, WP Q3)**
 - The Linux CI job installs PoCL and prints the OpenCL devices, so `GpuTests` run on a CPU device with FP64 instead of skipping ([GPU plugin](docs/plugins/gpu.md#continuous-integration-linux)); the first CI run is still to be read.
 

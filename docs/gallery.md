@@ -230,6 +230,12 @@ A phase-only SLM with 256 grey levels turns a Gaussian beam into a smiley, a squ
 
 ![Beam shaping with a phase-only SLM: animation](examples/AdaptiveOptics/slm-beam-shaping/animation.gif)
 
+### [Complex-field shaping with a phase-only SLM](examples/AdaptiveOptics/complex-field-slm/README.md)
+
+A phase-only SLM with 256 grey levels delivers a target with amplitude and phase (a vortex, a pi-step): the overlap with the target is 0.997 and 0.984 with a Bolduc hologram and 1.000 with a double-phase hologram, against 0.809 and 0.689 when only the phase is written.
+
+![Complex-field shaping with a phase-only SLM: figure](examples/AdaptiveOptics/complex-field-slm/hero.png)
+
 ### [Temporal pulse shaping](examples/AdaptiveOptics/temporal-shaping/README.md)
 
 A spectral shaper and an AOPDF make double pulses and pulse trains, show the side pulses of pixel gaps, restore a narrowed spectrum and find an unknown chirp in a closed loop.
