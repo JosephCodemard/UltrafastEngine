@@ -21,7 +21,7 @@ Every key with its default is in [options: `fiber`](options.md#fiber-also-fibre-
 |---|---|
 | dispersion | `betasSkPerM` or `betasPsKm`, `referenceWavelengthM`, `dispersion`, `material`, `effectiveIndex` |
 | nonlinearity | `gamma`, or `n2` with `effectiveAreaM2` / `modeFieldDiameterM`; `effectiveArea` (a table), `shockTimeS`; `raman`, `ramanFraction` |
-| loss and gain | `lossDbPerKm`, `loss`, `gainDbPerM`, `gain` |
+| loss and gain | `lossDbPerKm`, `loss`, `gainDbPerM`, `gain`; or `rateEquations` ([below](#rate-equation-gain)) |
 | passed to the inner bulk element | `nonlinear`, `selfSteepening`, `timeResponse`, `replaceKerr`, `transverse`, `ionization` |
 
 ## Model
@@ -115,8 +115,87 @@ an error there.
 | `gainDbPerM` | flat small-signal (power) gain |
 | `gain` | a gain spectrum `{"wavelengthsM", "dbPerM"}`, linear in frequency between the points and 0 outside the table; with `"outputEnergyJ"` (or `"outputPowerW"` and the pulse's `repRateHz`) it is scaled at run time so the linear output reaches that energy (as pyNLO's "propagate to gain goal") |
 
-The gain is linear (unsaturated): for saturation, inversion and pump dynamics use the `gain` and `amplifier` elements
-([Gain media](gain.md)).
+This gain is linear (unsaturated). A saturated gain with its pumps and ASE is the `rateEquations` object below; the bulk
+`gain` and `amplifier` elements are in [Gain media](gain.md).
+
+### Rate-equation gain
+
+`rateEquations` makes the fibre a doped-fibre amplifier: the inversion follows from the pumps, the pulse train and the
+amplified spontaneous emission (ASE) in both directions, and the pulse crosses the fibre with that gain.
+
+```jsonc
+{ "id": "amp", "type": "fiber", "lengthM": 2.5, "betasPsKm": [0.023], "modeFieldDiameterM": 7e-6, "n2": 2.6e-20,
+  "rateEquations": { "medium": "Yb:silica", "dopedCoreDiameterM": 6e-6,
+                     "pumps": [ { "powerW": 0.4, "wavelengthM": 976e-9, "direction": "backward" } ],
+                     "ase": { "points": 60 } } }     // the pulse needs repRateHz (or rateEquations.repRateHz)
+```
+
+| key | meaning | default |
+|---|---|---|
+| `medium` | a gain medium by name or an object as for the [gain element](gain.md#gain-media) (`base`, `dopingDensityM3`, `lifetimeS`, `emission`, `absorption` tables, `zeroLineWavelengthM`) | `"Yb:silica"` |
+| `dopedCoreDiameterM` (required) | diameter of the doped region, area A_d = π d² / 4 | |
+| `signalOverlap` | overlap Γ_s of the signal and the ASE with the doped core | 1 − exp(−2 a² / w²), A_eff = π w² |
+| `claddingDiameterM` | cladding pumping: pump overlap (d / D)² | core pumping, Γ_p = Γ_s |
+| `pumps` (or `pump`) | `[{powerW, wavelengthM, direction: "forward" or "backward", overlap}]` | none |
+| `repRateHz` | repetition rate of the pulse train | the pulse's |
+| `ase` | `true`, `false` or `{points, polarizations, bandLowerM, bandUpperM}` | 100 bins each way, 2 polarisations, where σe > 10⁻³ of its maximum (raise `points` to resolve the narrow 975 nm line of Yb) |
+| `slices`, `pulseSlices` | slices of the rate equations; steps of the pulse, each with the gain of its own stretch | 200, 16 |
+| `tolerance`, `maxSweeps` | convergence of N2 / N_t; most sweeps | 1e-12, 400 |
+
+**Model.** The two-level model of Giles and Desurvire (J. Lightwave Technol. 9, 271 (1991)) in its overlap form. Every beam is a
+channel k: a pump, a bin of the pulse spectrum (its average power: spectral energy × repetition rate), or an ASE bin of width Δν_k
+travelling forwards or backwards. With photon flux Q_k (1/s), direction u_k = ±1, overlap Γ_k and background loss l_k:
+
+u_k dQ_k/dz = γ_k Q_k + s_k,  γ_k = Γ_k (σe,k N2 − σa,k (N_t − N2)) − l_k,  s_k = p Γ_k σe,k N2 Δν_k (ASE bins, p polarisations),
+
+N2 / N_t = R / (R + W + 1/τ),  R = Σ_k σa,k Γ_k Q_k / A_d,  W = Σ_k σe,k Γ_k Q_k / A_d.
+
+The inversion is the steady state of the *average* powers, which holds when the pulse period is much shorter than the
+upper-state lifetime and the pulse energy is well below the saturation energy E_sat = hν A_d / (Γ_s (σe + σa)). Both are
+checked: a warning names the element when the repetition rate is below 10 (R + W + 1/τ), the relaxation rate of the
+pumped inversion (reported as `inversionRecoveryTimeS`; it is much shorter than τ in a strongly pumped fibre), or when the output
+energy exceeds 0.1 E_sat.
+
+**Numerics.** The fibre is cut into `slices` with N2 constant in each. A channel crosses a slice exactly (the exponential of γ with its
+source). N2 of each slice is solved from the *slice-averaged* fluxes of the same exact step, so the photon balance of the fibre,
+
+Σ_k (Q_k,in − Q_k,out) + ∫ Σ_k s_k dz = ∫ A_d N2 / τ dz + ∫ Σ_k l_k Q_k dz,
+
+holds exactly at the solution for any slice count. The element reports the residual (`photonBalanceResidual`) and warns above 1e-6.
+The two-point problem (forward channels start at z = 0, backward ones at z = L) is solved by alternating forward and backward sweeps.
+In a strongly saturated, counter-pumped fibre the sweeps oscillate (more pump gives more signal, a more absorbing core and less pump);
+Newton's method on N2 then finishes, from between the two states of the oscillation, with the pumps raised in steps if it stalls.
+A run that does not converge gets a warning.
+
+**Closed form (no ASE, no background loss).** Divide the propagation equation by Q_k: u_k d ln Q_k / dz = Γ_k (σa,k + σe,k) N2 − α_k with
+α_k = Γ_k σa,k N_t. The rate equation gives Σ_j u_j dQ_j / dz = −A_d N2 / τ. Eliminating N2 and integrating over the fibre,
+
+Q_k,out = Q_k,in exp(−α_k L + (Q_in,tot − Q_out,tot) / Q_k,IS),  Q_k,IS = A_d / (τ Γ_k (σa,k + σe,k)),
+
+for every beam in either direction, so the outputs depend only on the totals (co- and counter-pumping give the same signal). This is
+the saturated-gain relation of Saleh et al. (IEEE Photon. Technol. Lett. 2, 714 (1990)); the derivation above is this page's, that paper was not re-read.
+The slice scheme satisfies it exactly, which the tests use.
+
+**The pulse.** It crosses the fibre in `pulseSlices` steps of the full fibre equation (dispersion, Kerr, Raman, self-steepening as
+for any fibre), each with the power gain ∫ Γ_s (σe(ω) N2 − σa(ω) N1) dz of its own stretch on every frequency bin. For a linear fibre
+the output spectrum is exactly the rate-equation signal. The energy budget books `gain (from inversion)` (negative), `absorption` (the
+background loss) and the nonlinear exchange (`raman+numerical`); it closes exactly. The inversion is solved for the entering spectrum,
+so energy that SPM and Raman move into bins of other gain lands in the nonlinear exchange; `gainReshapingEnergyJ` reports it and a note
+appears when it exceeds 10⁻³ of the output. A delayed-light tail (`grid.tail`) crosses the fibre's dispersion and loss, not its gain.
+
+**Reports** (`elements[].values`): `rateGainDb` (net gain at the carrier), `signalInputPowerW`, `signalOutputPowerW`, `pumpInputPowerW`,
+`pumpOutputPowerW`, `aseForwardPowerW`, `aseBackwardPowerW`, `meanInversionFraction`, `signalOverlap`, `saturationEnergyJ`,
+`photonBalanceResidual`, `rateEquationSweeps`, `repRateHz`, `inversionRecoveryTimeS`, `gainReshapingEnergyJ`, `asePedestalEnergyJ` and `asePedestalEnergyFraction` (forward ASE per
+period, and relative to the output pulse: the strength of an `ase` pedestal for the next stage, as for the [gain element](gain.md#ase)).
+Arrays: `inversionZM`, `inversionFraction`, `aseWavelengthM`, `aseForwardSpectrumWPerHz`, `aseBackwardSpectrumWPerHz`.
+
+**The `Yb:silica` medium** is generic: the lifetime (0.84 ms) is the value Lindberg et al. (Sci. Rep. 6, 34742 (2016)) give for their
+Nufern fibre; the cross sections (2.6e-24 m² at 975 nm, about 0.6e-24 m² near 1030 nm, McCumber-linked about a 975 nm zero line) and the
+doping (6e25 m⁻³) are typical magnitudes, marked `unverified` in the [catalogue](materials-catalogue.md). Give the fibre maker's
+cross-section tables and doping for a quantitative model:
+`"medium": {"base": "Yb:silica", "dopingDensityM3": 9e25, "emission": {"kind": "table", ...}, "absorption": {"kind": "table", ...}}`.
+With both tables the base's McCumber zero line is dropped (a note says so): each table is taken as the full spectrum, so neither band
+is added to the other a second time. Give `zeroLineWavelengthM` in the same object to keep the McCumber link.
 
 ### What the element reports
 
@@ -192,6 +271,25 @@ reported lengths.
   a value of this engine, not read off the published figure.
 * An area table keeps the element off the GPU, and the shock time reaches it as the device factor.
 
+### Rate-equation gain
+
+`FiberRateEquationTests` checks the following:
+
+* Small-signal gain of a 976 nm-pumped fibre (above 20 dB) against the closed form, G = exp(−α_s L + ΔQ_p / Q_s,IS) with the residual pump from
+  its own closed form (1e-9).
+* Saturated outputs with a forward and a backward pump and two signals against the closed form, at 7 and at 200 slices (1e-9).
+* Counter-pumping at 976 nm, where the plain sweeps oscillate: the closed form (1e-9) and co-pumped signal = counter-pumped signal (1e-9), 1 m and 4 m, 0.1 W and 1.5 W.
+* Uniform inversion: each ASE bin leaves both ends with p n_sp hν Δν (G − 1), n_sp = σe N2 / (σe N2 − σa N1) (Desurvire, *Erbium-doped fiber amplifiers*, 1994; 1e-6). <!-- style: ignore -->
+* The photon balance with forward and backward ASE and background loss closes to 1e-9 (the acceptance asks 1e-6).
+* The element: the pulse energy equals the rate-equation signal output / f_rep (1e-9) and the energy budget closes (1e-9); a strong seed saturates
+  the gain; with SPM and Raman the budget still closes and the energy stays within 2 % of the linear signal (a consistency bound, not a
+  physics reference); the saturation-energy and recovery-rate warnings fire at 50 kHz; two tables on the `Yb:silica` base are taken as they are.
+* Not tested yet: the inversion profile N2(z) itself (the closed form fixes only ∫ N2 dz), distributed-gain SPM against
+  B = γ P0 (e^{gL} − 1) / g, and convergence in ASE bins and slices.
+
+Not yet compared with a published measured Yb-fibre amplifier: no openly readable paper with the full parameter set was found
+during the work package (see the limits).
+
 ## Limits
 
 * One guided mode (no mode coupling); the effective area is constant along the fibre (use several
@@ -199,6 +297,12 @@ reported lengths.
   as A_eff(ω, z) = A(z) · A_eff(ω) / A_eff(ω0).
 * The frequency-dependent area uses the Lægsgaard approximation: the overlap of four modes is replaced by the product of
   their areas to the power 1/4, and n_eff(ω0) / n_eff(ω) is taken as 1.
-* The gain is unsaturated and has no pump dynamics.
+* `gainDbPerM` and `gain` are unsaturated and have no pump dynamics.
+* `rateEquations`: the steady state of the average powers (no inversion ripple between pulses, no saturation within one pulse: both
+  are warned about); a two-level medium with overlap factors (no transverse inversion profile, no excited-state absorption, quenching
+  or photodarkening); no Rayleigh back-scatter or end-face reflections; the inversion is set by the linear signal, so a spectrum that
+  SPM and Raman reshape inside the fibre sees the gain of the original spectrum's inversion. The 1-D envelope model only (no `transverse`,
+  no carrier-resolved field mode, no `gamma` expression). The `Yb:silica` cross sections are not those of a particular fibre. The
+  model has not yet been compared with a published measured amplifier.
 * No fibre database: give the fibre's data.
 * `dispersiveWaveWavelengthM` is a phase-matching estimate for Taylor dispersion only.

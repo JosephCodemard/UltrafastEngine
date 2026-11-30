@@ -459,6 +459,7 @@ A single-mode fibre or waveguide: Taylor betas, a dispersion curve or a material
 | `loss` | object (`fiberLossTable`) |  |  | Loss vs wavelength {wavelengthsM, dbPerKm} (alternative) |
 | `gainDbPerM` | number | dB/m | 0 | Flat (small-signal) gain |
 | `gain` | object (`fiberGain`) |  |  | Gain spectrum {wavelengthsM, dbPerM, outputEnergyJ \| outputPowerW} |
+| `rateEquations` | object (`fiberRateEquations`) |  |  | Saturated rate-equation gain of a doped core with forward and backward ASE (Giles-Desurvire, steady state of the pulse train's average powers; docs/reference/fibers.md#rate-equation-gain) |
 | `raman` | any |  | "silica" | Raman model: "silica" (Blow-Wood), "linAgrawal", "hollenbeck", "none" / false, or a delayed-response model |
 | `ramanFraction` | number |  | the model's (0.18; Lin-Agrawal 0.245) | Raman fraction |
 | `nonlinear` | boolean |  | true | false forces linear propagation |
@@ -1617,6 +1618,38 @@ Fibre loss vs wavelength.
 | `wavelengthsM` | number or array | m |  | Wavelengths |
 | `wavelengthsNm` | number or array | nm |  | Wavelengths in nm |
 | `dbPerKm` | number or array | dB/km |  | Loss |
+
+### `fiberPump`
+
+A pump of the fibre rate equations.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `powerW` | number | W |  | Launched pump power **Required.** |
+| `wavelengthM` | number | m |  | Pump wavelength **Required.** |
+| `direction` | `"forward"` \| `"backward"` |  | forward | Forward (enters at z = 0, with the signal) or backward (enters at z = L) |
+| `overlap` | number |  | (core / cladding)^2 with claddingDiameterM, else the signal overlap | Overlap of the pump with the doped core |
+
+### `fiberRateEquations`
+
+Rate-equation gain of a doped fibre core: pumps, the pulse train as signal, spectrally resolved ASE in both directions; the inversion is the steady state of the average powers.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `medium` | any |  | "Yb:silica" | Gain medium: a name ("Yb:silica") or an object as for the gain element ({base, dopingDensityM3, lifetimeS, emission, absorption, zeroLineWavelengthM, ...}) |
+| `dopedCoreDiameterM` | number | m |  | Diameter of the doped region **Required.** |
+| `claddingDiameterM` | number | m |  | Pump cladding diameter: cladding pumping with overlap (core / cladding)^2 (default: core pumping in the signal mode) |
+| `signalOverlap` | number |  | 1 - exp(-2 a^2 / w^2), A_eff = pi w^2 | Overlap Gamma_s of the signal and ASE with the doped core |
+| `dopingDensityM3` | number | 1/m^3 | the medium's | Dopant density (overrides the medium's) |
+| `lifetimeS` | number | s | the medium's | Upper-state lifetime (overrides the medium's) |
+| `pumps` | array of `fiberPump` |  |  | Pumps: a list of {powerW, wavelengthM, direction, overlap} |
+| `pump` | object (`fiberPump`) |  |  | One pump (instead of pumps) |
+| `repRateHz` | number | Hz | the pulse's repRateHz | Repetition rate of the pulse train (sets the signal's average power) |
+| `ase` | any |  | true | true / false or {enabled, points, polarizations, bandLowerM, bandUpperM}: forward and backward ASE over the emission band |
+| `slices` | integer |  | 200 | Slices of the rate equations along z (rounded up to a multiple of pulseSlices) |
+| `pulseSlices` | integer |  | 16 | Steps of the pulse propagation, each with the gain of its own stretch |
+| `tolerance` | number |  | 1e-12 | Convergence of the forward / backward sweeps (largest change of N2 / N_t) |
+| `maxSweeps` | integer |  | 400 | Most forward / backward sweeps |
 
 ### `fitting:backward`
 

@@ -166,7 +166,7 @@ here; Apple's `OpenCL.framework` (Apple GPU, FP32 only) checks the single-precis
 |---|---|---|---|---|---|---|
 | W1 ⚛ | Opus | M | P7 | hollow-capillary gas waveguide: check first what the hollow-core gas fibre model already does; add the Marcatili-Schmeltzer EH₁₁ mode (loss and dispersion, higher modes optional) | loss and β₂ against Marcatili & Schmeltzer (1964) to 1e-6; a published hollow-fibre compression case | open |
 | W2 ⚛ | Sonnet | M | W1 | tapers: core radius and pressure along z (gradient fill) | a uniform taper equals W1; a linear pressure gradient against the analytic effective pressure | open |
-| W3 ⚛ | Opus | L | — | saturated rate-equation gain in fibres with spectrally resolved ASE (Giles-Desurvire model, forward and backward ASE) | small-signal gain and saturated output against a published Yb-fibre amplifier; energy closes to 1e-6 | open |
+| W3 ⚛ | Opus | L | — | saturated rate-equation gain in fibres with spectrally resolved ASE (Giles-Desurvire model, forward and backward ASE) | small-signal gain and saturated output against a published Yb-fibre amplifier; energy closes to 1e-6 | done 2026-11-30: `rateEquations` on the fibre (Giles-Desurvire, two-way ASE, sweeps + Newton); small-signal and saturated outputs equal the closed form of the integrated rate equations (Saleh 1990, derived) to 1e-9, photon balance 1e-9; **open: no published measured Yb-fibre amplifier compared** (no readable paper with full parameters found; history Stage XX) |
 
 #### X. Cross-polarised-wave generation (the 1-D version exists)
 

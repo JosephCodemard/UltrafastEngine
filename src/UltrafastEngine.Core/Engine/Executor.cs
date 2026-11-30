@@ -294,6 +294,12 @@ namespace UltrafastEngine.Engine
                 if (!(el.Active is IReportsCarrierPhase) || actx.PhaseLost) path.PhaseKnown = false;
                 path.PhaseRad *= actx.PathPhaseFactor;
                 if (tail != null && el.Active is Transverse.SpatialBulkElement sbTail) tail.PropagateTail(splitNarrow ? smoothBackground : sbTail.Background, (m, dE) => AddLoss(rec, m, dE));
+                else if (tail != null && el.Active is Gain.FiberAmplifierElement faTail)
+                {
+                    // a fibre with rate-equation gain: the tail crosses the fibre's dispersion and loss (not its gain)
+                    tail.PropagateTail(splitNarrow ? smoothBackground : (IEnumerable<LinearTerm>)el.Nonlinear?.Background ?? faTail.LinearBackground ?? new List<LinearTerm>(), (m, dE) => AddLoss(rec, m, dE));
+                    rec.Notes.Add("delayed-light tail: it crosses the fibre's dispersion and loss, not its rate-equation gain");
+                }
                 else if (tail != null && el.Active is BeamSplitterElement bsTail && bsTail.HasGlass && !actx.InGraph)
                 {
                     // a Sequential splitter's glass moves the main field's frame: the tail must cross the same glass (Branched: GraphExecutor.ScaleTail)

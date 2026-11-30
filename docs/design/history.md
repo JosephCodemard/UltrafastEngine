@@ -1111,3 +1111,38 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
   step size of the validation run (3.1 um, about pi / dk). Open: no energy-balance test of the vector path, no elliptical or
   circular case or separate y linear phase through the engine, no vector z-snapshot test; the Raman cross term is checked at the
   operator level only.
+
+## Stage 87 -- WP W3: saturated rate-equation gain in fibres with forward and backward ASE  (2026-11-30, `dev/wp-W3`, macOS arm64)
+
+* New `Gain/FiberRateEquations.cs`: `FiberRateEquations` (the two-level overlap model of Giles and Desurvire 1991: pumps, signal bins, ASE bins
+  in both directions, photon fluxes on slices with N2 constant per slice; exact exponential step per slice and N2 from the slice-averaged
+  fluxes, so the photon balance and the closed form Q_out = Q_in exp(-alpha L + dQ_tot / Q_IS) hold exactly at the solution for any slice count),
+  `FiberRateSpec` (the fibre's `rateEquations` object), `FiberAmplifierElement` (an active element wrapping the fibre's compiled nonlinear segment:
+  steady state for the pulse's spectrum x repetition rate, then `pulseSlices` envelope solves with each stretch's gain on every bin; budget
+  `gain (from inversion)`, `absorption`, `raman+numerical`). `CompilerFiber.cs` builds it; `BuiltInElements.cs` declares `fiberRateEquations` and
+  `fiberPump`; new catalogue medium `Yb:silica` (lifetime 0.84 ms from Lindberg et al., Sci. Rep. 6, 34742 (2016), read; cross sections and doping
+  typical magnitudes, `unverified`).
+* Solver decision (recorded here, owner away): plain forward / backward sweeps converge in 6-35 sweeps for co-pumped and weakly saturated fibres
+  but oscillate with period 2 when counter-pumped at 976 nm and saturated (more pump -> more signal -> a more absorbing core -> less pump; loop
+  gain above 1 at the fixed point). Under-relaxation of N2, blending of the flux profiles and a damped whole-fibre fixed point were all tried and
+  only slowed the oscillation down; the solver now stops the sweeps when a sweep pair stops contracting and finishes with Newton's method on
+  N2 / N_t (finite-difference Jacobian, one march per slice, chord steps, backtracking), started between the two states of the oscillation, with a
+  pump ramp (10 % ... 100 %) if Newton stalls. All 16 cases of a grid (1 and 4 m, 0.1 and 1.5 W, 30 and 200 slices, ASE off / 40 bins) converge to
+  a residual below 1e-12 within 2 s in total. Non-convergence is a run warning.
+* Pulse coupling decision: the inversion is the steady state of the average powers (high repetition rate); the pulse sees it through slice-wise
+  gain spectra in the full fibre NLSE (no change to `Physics/Nonlinear.cs`, so the GPU path runs each slice as an ordinary envelope problem).
+  Warnings when f_rep tau < 10 or the output energy exceeds 0.1 E_sat. Refused: `gainDbPerM` / `gain` together with it, a `gamma` expression,
+  `transverse`, the carrier-resolved field mode, no repetition rate.
+* Tests `FiberRateEquationTests` (8): small-signal gain and saturated outputs against the closed form (1e-9, 7 and 200 slices), counter-pumped
+  976 nm against it and co = counter (1e-9), uniform-inversion ASE p n_sp h nu dnu (G - 1) (1e-6), photon balance with two-way ASE and loss (1e-9),
+  the element (pulse energy = rate-equation signal 1e-9, budget closes 1e-9, saturation, SPM / Raman run), refused keys.
+* Open: the acceptance asks for a comparison with a *published Yb-fibre amplifier*. No openly readable paper with a complete parameter set and
+  numerical gain / output was found (Lindberg 2016 puts its fibre data in a supplement and gives results as figures; the Southampton and CORE
+  copies of Paschotta 1997 refused the fetch). The closed form of Saleh et al. 1990 (derived in `fibers.md`, that paper not re-read) stands in.
+* Docs: `fibers.md#rate-equation-gain` (keys, model, numerics, derivation, reports, validation, limits), `gain.md` media table, `testing.md`,
+  CHANGELOG; generated files regenerated, catalogue snapshot re-pinned for the new `Yb:silica` entry.
+* Physics review (Opus) fixed: two tables on a base with a zero line double-counted the McCumber image (now dropped, test); the recovery warning
+  used f_rep tau instead of f_rep against R + W + 1/tau (fixed, `inversionRecoveryTimeS`, test); the delayed-light tail skipped the fibre (now
+  crosses its dispersion and loss); SPM reshaping is reported as `gainReshapingEnergyJ` with a note; the slice step no longer cancels (series to
+  x^10, exp for a strongly absorbed beam); ASE default 100 bins. Left open from the review: tests of N2(z) against a Lambert-W profile, of
+  distributed-gain SPM, of convergence in ASE bins and slices; the default core-pump overlap is the signal's.

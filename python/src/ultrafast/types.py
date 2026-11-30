@@ -918,6 +918,8 @@ class FiberElement(TypedDict, total=False):
     """Flat (small-signal) gain [dB/m] Default: 0."""
     gain: Union["FiberGain", str]
     """Gain spectrum {wavelengthsM, dbPerM, outputEnergyJ | outputPowerW}"""
+    rateEquations: Union["FiberRateEquations", str]
+    """Saturated rate-equation gain of a doped core with forward and backward ASE (Giles-Desurvire, steady state of the pulse train's average powers; docs/reference/fibers.md#rate-equation-gain)"""
     raman: Any
     """Raman model: "silica" (Blow-Wood), "linAgrawal", "hollenbeck", "none" / false, or a delayed-response model Default: "silica"."""
     ramanFraction: float
@@ -4016,6 +4018,62 @@ class FiberLossTable(TypedDict, total=False):
     """Free text."""
 
 
+class FiberPump(TypedDict, total=False):
+    """A pump of the fibre rate equations."""
+    powerW: float
+    """Launched pump power [W]"""
+    wavelengthM: float
+    """Pump wavelength [m]"""
+    direction: Literal["forward", "backward"]
+    """Forward (enters at z = 0, with the signal) or backward (enters at z = L) Default: forward."""
+    overlap: float
+    """Overlap of the pump with the doped core Default: (core / cladding)^2 with claddingDiameterM, else the signal overlap."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class FiberRateEquations(TypedDict, total=False):
+    """Rate-equation gain of a doped fibre core: pumps, the pulse train as signal, spectrally resolved ASE in both directions; the inversion is the steady state of the average powers."""
+    medium: Any
+    """Gain medium: a name ("Yb:silica") or an object as for the gain element ({base, dopingDensityM3, lifetimeS, emission, absorption, zeroLineWavelengthM, ...}) Default: "Yb:silica"."""
+    dopedCoreDiameterM: float
+    """Diameter of the doped region [m]"""
+    claddingDiameterM: float
+    """Pump cladding diameter: cladding pumping with overlap (core / cladding)^2 (default: core pumping in the signal mode) [m]"""
+    signalOverlap: float
+    """Overlap Gamma_s of the signal and ASE with the doped core Default: 1 - exp(-2 a^2 / w^2), A_eff = pi w^2."""
+    dopingDensityM3: float
+    """Dopant density (overrides the medium's) [1/m^3] Default: the medium's."""
+    lifetimeS: float
+    """Upper-state lifetime (overrides the medium's) [s] Default: the medium's."""
+    pumps: List["FiberPump"]
+    """Pumps: a list of {powerW, wavelengthM, direction, overlap}"""
+    pump: Union["FiberPump", str]
+    """One pump (instead of pumps)"""
+    repRateHz: float
+    """Repetition rate of the pulse train (sets the signal's average power) [Hz] Default: the pulse's repRateHz."""
+    ase: Any
+    """true / false or {enabled, points, polarizations, bandLowerM, bandUpperM}: forward and backward ASE over the emission band Default: true."""
+    slices: int
+    """Slices of the rate equations along z (rounded up to a multiple of pulseSlices) Default: 200."""
+    pulseSlices: int
+    """Steps of the pulse propagation, each with the gain of its own stretch Default: 16."""
+    tolerance: float
+    """Convergence of the forward / backward sweeps (largest change of N2 / N_t) Default: 1e-12."""
+    maxSweeps: int
+    """Most forward / backward sweeps Default: 400."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 Fitting_backward = TypedDict('Fitting_backward', {
     'from': str,  # Plane where the run's pulse was measured: an element id (after it) or "end" Default: "end".
     'to': str,  # Plane to propagate back to: an element id (after it) or "input" Default: "input".
@@ -5285,4 +5343,4 @@ class ScanOptions(TypedDict, total=False):
     """Free text."""
 
 
-__all__ = ['Aberration', 'Air', 'AmplifierElement', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'FaradayRotatorElement', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_condition', 'Fitting_dependence', 'Fitting_fit', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']
+__all__ = ['Aberration', 'Air', 'AmplifierElement', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'FaradayRotatorElement', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_condition', 'Fitting_dependence', 'Fitting_fit', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']
