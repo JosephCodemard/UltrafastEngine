@@ -73,7 +73,7 @@ still running when this was written: `gh run list --branch dev/2026-11` first. E
 
 ## Next: three sessions (one coordinator session each, in this order)
 
-Start each with the prompt in "Start the next session" above, adding "Run session N of HANDOFF.md". At most three WP agents at once; a WP
+**Superseded for what remains: see "Plan of 2026-11-30" (sessions 3b, 3c, 3d) below.** Start each with the prompt in "Start the next session" above, adding "Run session N of HANDOFF.md". At most three WP agents at once; a WP
 that needs a merged one waits. Sessions 1 and 2 are done; session 3 is done except G5, G7, G9 and V1. Before session 2: CI green on `dev/2026-11` (`gh run list --branch dev/2026-11`), and read the Q3 PoCL output.
 
 ### Session 1: small and medium Sonnet tasks: DONE 2026-11-30 (merged into `dev/2026-11` and pushed)
@@ -165,6 +165,77 @@ crystals (X1); a possible pi slip of the Gouy correction through multi-focus ele
 in the carrier-resolved path (P10).
 
 Last in session 3 (V1): full `/verify`, CI green, update pull request #4.
+
+## Plan of 2026-11-30 (owner): sessions 3b, 3c and 3d
+
+Session 3 is split in three. Nothing of 3b-3d is started (a first attempt at G7, G9 and Z5 was stopped on the owner's instruction before
+any commit). CI: the push run of `52bbc78` (fix-7, one shared OpenCL queue) was green for the first time, the PoCL abort did not recur; the
+pull-request run of the same commit was cancelled by concurrency, not by a failure. Read a few more runs before calling fix-7 closed.
+**End state of 3c: every open item of `roadmap-internal.md` section 0 is closed or moved to `future-plugins.md` with a reason.**
+
+### Session 3b: everything left of session 3 that this Mac can check (coordinator, Sonnet)
+
+| WP | model | task |
+|---|---|---|
+| G7 | Opus | spatial chi(2), spatial mixed / single precision and the spatial plasma term on the device (PoCL 1e-9, Apple GPU 1e-6) |
+| G9 | Opus | native Metal back-end, FP32 (design note first; port the 1-D envelope kernels, list what is left) |
+| G5 | Opus | rate-equation gain with ASE on the device (PoCL 1e-9); after W3's published comparison if one is found, else say so |
+| Z5, Z6 | Sonnet | OpticStudio crystal surfaces; Programming-tab extension (fake path, then checklist steps) |
+| fix-8 | Opus | the "open items to fold in" list of session 3 below: P3 residual and 15 % gain at w = 40 um, spatial loss at omega <= 0 (P11), `fieldHarmonic` 3 drift energy and a warning (P13), no finite-collision / spatial / two-gas ionisation test, filament FROG retrieval stops at its iteration limit, `leakMirror` GDD reference, `Spanning` doubling N, `output_ax_*` labels, fixed stepper vs `MaxSteps`, QPM-wall snapshot test, bare n2 for cubic crystals (X1), Gouy pi slip (P8), `transforms` centre wavelength, shock-time source (P10); each fixed with a test, or recorded in `limitations.md` with the cause |
+| fix-9 | Sonnet | open tests named in the session 1-3 tables (XPW energy balance / elliptical input, X3 sigma = 0 and mixed spatial, S1 strong drive, G6 busy-slot, R1 `GpuContext.Alloc` cap, D5 default cells per actuator, D4 `mask` file energy loss) |
+| V1a | Haiku + Sonnet | `/verify` (net48 only if Mono: ask the owner for `brew install mono`), regen, counts, push, read CI, update pull request #4 |
+
+Order: G7 (GPU lane), then G5; G9 beside G7 (new files only); Z5 then Z6; fix-8 and fix-9 after the GPU WPs (hot files). Closed by 3b: all open
+rows that need no GPU card and no Windows.
+
+### Session 3c: GPU card, Windows and benchmarks (owner at the RTX 3060 Ti; coordinator on that machine), then alpha 3
+
+1. The Windows list of "For the Windows PC" below (steps 1-8): GpuTests on CUDA and OpenCL, `tools/bench`, the mixed and single tables in
+   `speed.md` (machine, date and command recorded), net48 on the real .NET Framework, Python suite on Windows, OpticStudio checklists
+   (steps 3b, 4b, 4c, 4d, and the new Z5 / Z6 steps) = G3, G10, Z7, Q4.
+2. Close what the machine finds as `fix-<n>` WPs. Every open row of section 0 is then `done` or moved to `future-plugins.md`.
+3. `dev/2026-11` CI green on two consecutive runs (the C# coverage number from Q2 goes into `docs/testing.md`). With the owner's permission,
+   merge pull request #4 into `main`; tag `v1.0.0a3` and PyPI are the owner's (`docs/releasing.md`).
+4. From the merge on, every user-visible text says **1.0.0** (the alpha lives only in the tag).
+
+### Session 3d: release 1.0.0 (owner checks, then the coordinator)
+
+1. The owner reads every MkDocs page, every example with its figures, and lists the findings; the coordinator fixes them as WPs
+   (docs, examples, figures; `/example-check` after each).
+2. On the owner's go-ahead: tag `v1.0.0` (owner), `release.yml` publishes to PyPI (owner approves the `pypi` environment).
+3. Prune `docs/design/` to what future development needs (`README.md`, `decisions.md`, `limitations.md`, `future-plugins.md`,
+   `hardware-checklists.md`, `architecture.md`; `history.md` shortened; `HANDOFF.md`, `coordinator.md`, `roadmap-internal.md`, `notes/`
+   removed or folded in); keep `PROJECT_STATUS.md` current; rewrite `ROADMAP.md` (`docs/roadmap.md`): 1.0.0 done, then 1.1.0.
+   Fix every link (`mkdocs build --strict`, `llms.txt`, skills, user pack).
+4. Multi-platform GitHub release: executables / packages from `build.sh` for Windows x64, Linux x64 and arm64, macOS arm64 (no ZOS-API DLLs),
+   attached to the `v1.0.0` release with checksums; the owner creates the release, the coordinator prepares the artefacts and notes.
+5. LaTeX report `UltrafastEngine.pdf` in the repository root (source in `docs/paper/` or `report/`, built by a script; what the engine
+   does: model hierarchy, physics, elements, instruments, retrieval, GPU, validation tables, example figures, benchmarks from 3c;
+   plain English, references to the published results the tests use). It must build with a documented command; no licensed figures.
+
+### Prompts (paste one per session; each starts a new Claude Code session in `UltrafastEngine/`, branch `dev/2026-11`)
+
+**3b.**
+> You are the coordinator of the UltrafastEngine 1.0.0 work packages (Sonnet). Read `docs/design/HANDOFF.md`, then `docs/design/coordinator.md` and
+> section 0 of `docs/design/roadmap-internal.md`. Run session 3b of HANDOFF.md ("Plan of 2026-11-30"): the loop of coordinator.md with at most
+> three WP agents at once, each on the model its row names (Haiku for `test-runner`), in the order given there. Do not do WPs of 3c or 3d. Keep
+> your context small: never read agent transcripts, full diffs or generated files. At the end do "End of the session" in coordinator.md, set the
+> roadmap statuses, update HANDOFF.md (3b done, 3c next) and output the prompt for 3c.
+
+**3c** (on the Windows PC, `python` from `../.venv`).
+> You are the coordinator of the UltrafastEngine 1.0.0 work packages. Read `docs/design/HANDOFF.md` and section 0 of
+> `docs/design/roadmap-internal.md`. Run session 3c: first the Windows / GPU list of HANDOFF.md (steps 1-8: CUDA and OpenCL GpuTests, benchmarks
+> with machine, date and command in `speed.md`, net48 on the real .NET Framework, Python suite, G3, G10; OpticStudio steps only if installed and
+> with me present), then close what they find as `fix-<n>` WPs until every open row of section 0 is done or moved to `future-plugins.md` with a
+> reason. Then get CI green on two runs, add the C# coverage number to `docs/testing.md`, make every user-visible text say 1.0.0, and **ask me**
+> before merging pull request #4 into `main`. Never tag, release or publish. Update HANDOFF.md and output the prompt for 3d.
+
+**3d.**
+> You are the coordinator of the UltrafastEngine 1.0.0 work packages. Read `docs/design/HANDOFF.md` ("Session 3d") and `docs/releasing.md`. I
+> will give you my findings from reading every MkDocs page, example and figure: fix them as WPs (at most three agents, `/example-check` after
+> each, `mkdocs build --strict` 0 warnings). Then, only after I say go: prune `docs/design/` as listed, rewrite `ROADMAP.md`, prepare the
+> multi-platform release artefacts and notes with `build.sh` (no ZOS-API DLLs), and write the LaTeX report `UltrafastEngine.pdf` in the repository
+> root with a documented build command. I tag `v1.0.0`, approve PyPI and create the GitHub release; you never do.
 
 ## Alpha 3 on `main` (owner action)
 
