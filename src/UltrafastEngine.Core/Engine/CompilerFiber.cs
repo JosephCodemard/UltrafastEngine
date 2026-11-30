@@ -205,7 +205,7 @@ namespace UltrafastEngine.Engine
                     HollowCapillaryMode.WaveguideBeta2(w0, ng, cap.A, cap.U) * 1e30, beta2At(w0) * 1e30, aeff / (cap.A * cap.A)));
             }
             ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "fiber: {0}; gamma {1:G4} /(W m){2}; A_eff {3:G3} um^2; {4}", dispDesc, gamma0,
-                gammaExpr != null ? " at z = 0 (gamma(z) = " + gammaExpr + ")" : "", aeff * 1e12, att.Description));
+                gammaExpr != null ? " at z = 0 (gamma(z) = " + gammaExpr + ")" : "", aeff * 1e12, cap != null ? "loss: the capillary mode's (above)" + (att.HasAny ? " + " + att.Description : "") : att.Description));
             // the beam leaves the fibre as its mode: restart beam tracking at a waist of the mode radius at the end face
             if (saved != null)
             {

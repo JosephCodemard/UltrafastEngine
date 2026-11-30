@@ -137,6 +137,38 @@ namespace UltrafastEngine.Tests
             Assert.True(Math.Abs(total - sum) < 2e-3 * Math.Abs(total), $"beta2 {total * 1e30} vs {sum * 1e30} fs^2/m");
         }
 
+        /// <summary>The published hollow-fibre compressor of Nisoli, De Silvestri and Svelto, Appl. Phys. Lett. 68, 2793 (1996): 140 fs,
+        /// 660 uJ Ti:sapphire pulses through a 70 cm fused-silica capillary of 140 um bore filled with krypton at 2 atm, compressed to 10 fs
+        /// with 240 uJ after the prisms. The pulse energies and durations are from the abstract; the bore, length and gas from the CLEO '96
+        /// report in Laser Focus World (1 July 1996), not checked against the APL text; the 800 nm carrier is assumed (the sources say only
+        /// Ti:sapphire). What the 1-D EH11 model must get right: the Kerr-only fibre throughput is the Marcatili-Schmeltzer transmission at
+        /// the carrier (0.569, ideal coupling) to 3 %; with ionisation it stays above the published overall 240 / 660 = 0.36 (coupling and prisms); the
+        /// broadened spectrum supports the published 10 fs. Known disagreement, recorded rather than tuned: the model's transform limit
+        /// (about 2.5 fs with PPT ionisation) is four times shorter than the 10 fs measured; the input is 2.4 x the critical power and the
+        /// coupled energy is not published (docs/reference/fibers.md#hollow-capillary).</summary>
+        [Test(Slow = true, Reference = "Nisoli, De Silvestri & Svelto, Appl. Phys. Lett. 68, 2793 (1996): 140 fs, 660 uJ -> 10 fs, 240 uJ (Kr, 2 atm)", Tolerance = "transmission 3 %; TL <= 10 fs")]
+        public void Nisoli1996_KryptonHollowFibre_Throughput_AndBandwidth()
+        {
+            var mats = O("kr", O("gas", O("species", "Kr", "pressureBar", 2.0265)));
+            var el = O("id", "hf", "type", "fiber", "lengthM", 0.7, "material", "kr", "capillary", O("coreRadiusM", 70e-6));
+            var pulse = O("shape", "gaussian", "centerWavelengthM", Lam, "durationFwhmS", 140e-15, "energyJ", 660e-6);
+            var r = Go(Cap(el, mats), Spec(pulse, O("physics", O("ionization", true))));
+            var m = r.Compiled.Materials["fiber:hf"]; double w0 = r.Compiled.Grid.OmegaCenter;
+            var al = new double[1]; m.Attenuation.Evaluate(new[] { w0 }, al);
+            double tMs = Math.Exp(-al[0] * 0.7);
+            Assert.True(Math.Abs(tMs - 0.569) < 2e-3, "Marcatili-Schmeltzer transmission at the carrier " + tMs);
+            double E0 = Results.PulseMetrics.Summarize(r.Input).EnergyJ;
+            // without ionisation the only loss is the mode's: the broadened spectrum sees the loss of its own wavelengths (3 %)
+            var kerr = Go(Cap(el, mats), Spec(pulse));
+            double Tk = Results.PulseMetrics.Summarize(kerr.Output).EnergyJ / E0;
+            Assert.True(Math.Abs(Tk - tMs) < 0.03 * tMs, $"Kerr-only throughput {Tk} vs Marcatili-Schmeltzer {tMs}");
+            // with ionisation: more loss, still above the published overall throughput, and a spectrum that supports 10 fs
+            var sOut = Results.PulseMetrics.Summarize(r.Output);
+            double T = sOut.EnergyJ / E0;
+            Assert.True(T > 240.0 / 660 && T < Tk, $"throughput with ionisation {T} (Kerr only {Tk}, published overall 0.36)");
+            Assert.True(sOut.TransformLimitFwhmS <= 10e-15, "transform limit " + sOut.TransformLimitFwhmS * 1e15 + " fs");
+        }
+
         /// <summary>Wrong inputs say what to fix: no gas, Taylor betas with a capillary, no radius, an unsupported mode, cladding below the gas.</summary>
         [Test(Reference = "input validation")]
         public void Errors_AreExplicit()
