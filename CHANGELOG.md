@@ -2,6 +2,11 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Spatial χ(2) crystals and spatial mixed / single precision on the GPU (2026-11-30, WP G7)**
+- χ(2) crystals in the radial and cartesian models (SHG, SFG / DFG / OPA, χ(3), QPM, with or without `ionization`) run on the device; they used to stay on the CPU. Equal to the CPU to 1e-9 (observed 2e-14 to 7e-14 on PoCL; tests `GpuTests.Chi2Spatial_*`, `Chi2Plasma_SpatialCrystals_*`).
+- `compute.precision` `"mixed"` and `"single"` now apply to spatial envelope and spatial χ(2) elements too (they ran in double); on a Mac the Apple GPU runs them with `"single"`. Energy within 1e-6 of double on the Apple GPU and PoCL, except a strongly driven radial SHG at 1.1e-6 ([speed](docs/reference/speed.md#single-precision-on-the-gpu)). Gas, user-defined and plasma responses and a cubic Kerr anisotropy still run in double, with a note.
+- A χ(2) crystal on a grid with an odd number of samples now runs on the CPU with a note (the device's centred-order mapping needs an even N; the engine's crystal grids are powers of two).
+
 **Single-shot cross-correlator: face reflections, stripe filter, air scatter, fibre array (2026-11-30, WP S2)**
 - `singleShotCorrelator` (both models): `faceReflections` adds ghost pre- and post-pulses (delay 2 n_g L / (c cos a), intensity R², Fresnel R by default), `stripeWidthM` a neutral-density stripe (`stripeCorrection` divides it out), `airScatterFraction` an even scatter floor, `fibreCount` a fibre array in place of the camera (`fibre_*` outputs). Tests `SingleShotDetectionTests`; docs `reference/instruments.md#single-shot-detection`.
 

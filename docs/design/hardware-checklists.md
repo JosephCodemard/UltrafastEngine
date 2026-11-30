@@ -34,12 +34,16 @@ supports).
 | 1 | gas rotational Raman (today any multipass-cell air gap stays on the CPU) | `Physics/Nonlinear.cs` rotational response | the delayed response is a convolution: use the FFT of the response on the device |
 | 2 | modulator and tile source | `Instruments`, `Optics` modulator | S2 parity test exists; extend |
 | 3 | expression responses compiled to kernels | `Models` expression responses | restrict to the arithmetic subset; fall back to CPU otherwise |
-| 4 | chi(2) | `Crystals/` | |
+| 4 | chi(2) | `Crystals/` | 1-D and spatial (radial, cartesian; WP G7) built; the spatial parity tests `Chi2Spatial_*` and `Chi2Plasma_SpatialCrystals_*` have run on PoCL only |
 | later | carrier-resolved propagation, spatial gain | | |
 
 Batched study points as an ensemble dimension in one launch (N <= 4096 1-D problems are launch-latency bound: 200 points in one launch is the
 good case). Design: `Studies.Run` evaluates points through `Eval`; batch them in `Batch()` and hand the batch to the back-end when
 `compute.backend` is a GPU one.
+
+On CUDA (WP G7, not yet compiled by NVRTC): the spatial kernels now also in the single-precision program (`uf_rowscale_f32`, `uf_matmul_f32`,
+`uf_sp_raman_in_f32`, `uf_sp_raman_mul_f32`, `uf_sp_kerr_f32`, `uf_rowpeak_f32`) and the row-parallel `uf_chi2_plasma_scan`; run
+`GpuTests SpatialReducedPrecision Chi2Spatial Chi2Plasma` on CUDA and OpenCL and paste the printed figures.
 
 ## 3. Mixed precision (FP32), only after parity
 

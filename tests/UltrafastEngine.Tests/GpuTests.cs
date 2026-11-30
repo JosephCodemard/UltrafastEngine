@@ -397,6 +397,7 @@ namespace UltrafastEngine.Tests
                 ("BBO SHG, radial 16 points, rk4ip", "shg", Radial(16, 400e-6), "rk4ip"),
                 ("BBO SHG, cartesian 16 x 16, adaptive", "shg", Cartesian(16, 300e-6), "adaptive"),
                 ("BBO OPA (three waves), radial 16 points, adaptive", "opa", Radial(16, 500e-6), "adaptive"),
+                ("BBO OPA (three waves), cartesian 16 x 8 (Nx != Ny), adaptive", "opa", O("model", "cartesian", "nx", 16, "ny", 8, "halfWidthM", 400e-6), "adaptive"),
             };
             foreach (var (name, process, tv, method) in cases)
             {
