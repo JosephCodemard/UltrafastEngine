@@ -95,7 +95,7 @@ Results do not depend on the provider beyond rounding (1e-12 relative). `ultrafa
 |---|---|
 | `cpu` | the interaction-picture Runge-Kutta steppers on the CPU ([Steppers](nonlinear.md#steppers)) |
 | `auto` | each nonlinear element goes to the highest-priority device back-end that supports it and finds it large enough (CUDA before OpenCL), else to the CPU; the element's notes say which, and why not. `auto` never picks an OpenCL device that is a CPU (PoCL, Intel's CPU runtime) unless `ULTRAFAST_OPENCL_ALLOW_CPU=1` |
-| `cuda`, `opencl` | the [gpu plugin](../plugins/gpu.md): NVIDIA GPUs (CUDA), any OpenCL device with double precision, and with `precision: "single"` OpenCL devices without it (Apple GPUs). Elements the device cannot run stay on the CPU with a note |
+| `cuda`, `opencl`, `metal` | the [gpu plugin](../plugins/gpu.md): NVIDIA GPUs (CUDA), any OpenCL device with double precision, and with `precision: "single"` OpenCL devices without it and Apple GPUs through Metal. Elements the device cannot run stay on the CPU with a note |
 | `cpu-fp32` | a research back-end: the CPU steppers with the nonlinear operator's input and result, and the linear rate, rounded to single precision ([below](#fp32-study-mixed-precision)) |
 
 An unknown back-end name falls back to the CPU with a warning. Device discovery: on Windows and Linux the CUDA driver and
@@ -256,7 +256,7 @@ measured again.
 
 `"compute": {"precision": "single"}` on a GPU back-end runs envelope and χ(2) elements, 1-D and spatial (radial, cartesian), with the state, the linear step and
 the nonlinear operator in single precision (FP32), from the same kernel source as double. This lets devices without double
-precision run them: on a Mac, the Apple GPU through `"backend": "opencl"`. It is off by default. Three details keep it within the
+precision run them: on a Mac, the Apple GPU through `"backend": "opencl"` or `"backend": "metal"`. It is off by default. Three details keep it within the
 FP32 study's criteria:
 
 * the state is kept as a compensated pair of FP32 numbers (hi + lo), updated with error-free sums and products; stored plainly,
@@ -322,6 +322,21 @@ These timings varied by up to a factor of 2 between two runs of the bench on the
 orders of magnitude: the Apple GPU gains from N = 16384 upwards and gains most for vector fields, and it does not gain at N = 4096.
 PoCL runs on the same CPU cores and is not a speed-up. A CUDA row (single precision on the RTX 3060 Ti) is not measured yet.
 
+**Metal** (WP G9) on the same Apple GPU, the same bench on 2026-11-30 (macOS 27.2.1, .NET 10.0.402), with OpenCL on the same GPU in the same
+run. The accuracy rows equal OpenCL's to the last digit (`spm-plate` energy 1.7e-11, `mpc-argon` 4.6e-9):
+
+| problem | CPU, double | Apple GPU, OpenCL, single | Apple GPU, Metal, single |
+|---|---|---|---|
+| scalar, N = 4096 | 0.058 s | 0.099 s | 0.062 s |
+| scalar, N = 16384 | 0.26 s | 0.11 s (×2.3) | 0.21 s (×1.3) |
+| scalar, N = 65536 | 4.6 s | 0.60 s (×7.6) | 0.59 s (×7.7) |
+| vector, N = 4096 | 0.069 s | 0.037 s (×1.9) | 0.028 s (×2.5) |
+| vector, N = 16384 | 0.35 s | 0.066 s (×5.3) | 0.061 s (×5.8) |
+| vector, N = 65536 | 5.0 s | 1.05 s (×4.7) | 0.50 s (×9.9) |
+
+The two are equally fast within the factor-of-2 spread of these timings. Metal commits and waits once per step, as the OpenCL
+queue does when the step error is read back.
+
 ## Validation
 
 * FFT: the Stockham FFT against radix-2 and the DFT for every power of two
@@ -369,8 +384,9 @@ figures).
 
 ## Limits
 
-* Apple GPUs have no double precision: on a Mac the GPU runs only `precision: "single"`, and only envelope and χ(2)
-  elements (1-D and spatial) without gas, user-defined or plasma responses or a cubic Kerr anisotropy; in double precision the CPU with Accelerate is the fast path.
+* Apple GPUs have no double precision: on a Mac the GPU runs only `precision: "single"` (`opencl`: envelope and χ(2) elements, 1-D and
+  spatial, without gas, user-defined or plasma responses or a cubic Kerr anisotropy; `metal`: the same elements); in double
+  precision the CPU with Accelerate is the fast path.
 * The .NET Framework 4.8 build has only the managed FFT and no SIMD kernels.
 * Two speed-ups were measured and not built. **A cache for the compiled system:** a trial on a 128 × 128 grid costs
   10 ms including the compile; revisit if a loop over a much larger system shows the compile taking more than 30 % of a

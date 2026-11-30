@@ -1067,7 +1067,7 @@
       "properties": {
         "backend": {
           "type": "string",
-          "description": "Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl) Default: cpu."
+          "description": "Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl, metal) Default: cpu."
         },
         "threads": {
           "type": "integer",

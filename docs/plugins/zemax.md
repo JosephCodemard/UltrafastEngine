@@ -26,6 +26,8 @@ UltrafastEngine.Zemax export <export.json> [-o system.ufs] [--save-sample s.ufsa
 UltrafastEngine.Zemax run <export.json> <run.json> [-o results]       export, then propagate in-process
 UltrafastEngine.Zemax info                                             surfaces, materials, coatings, wavelengths
 UltrafastEngine.Zemax thermal-lens <results> --element ID --surface N  write a gain element's thermal lens as a Gradient 1 surface
+UltrafastEngine.Zemax extension                                        what Programming > User Extensions runs (also: no arguments)
+UltrafastEngine.Zemax install-extension [--target folder] [--dry-run]  copy the program to the folder OpticStudio lists
 UltrafastEngine.Zemax selftest                                         fake systems, no OpticStudio needed
 connection: --interactive (default)          Interactive Extension -- in OpticStudio: Programming > Interactive Extension, then run
             --instance N                     Interactive Extension instance (default 0)
@@ -112,6 +114,35 @@ GBPS/GBPW rows, appended and removed in one go).
 * **Materials.** Non-air media get OpticStudio's own index at the sampled wavelengths (`table`, relative to
   air) and, when the glass is a known built-in (F_SILICA, N-BK7...), the library's n2 and Raman via `base`.
 
+## OpticStudio menu entry (User Extension)
+
+With **Programming > User Extensions** the export is one click away. OpticStudio lists every program in
+`<Documents>\Zemax\ZOS-API\Extensions` there (the menu text is the program's file name) and starts the one you pick **without
+arguments**; `UltrafastEngine.Zemax.exe` then connects with `ConnectToApplication()` (the `--extension` mode) and exports the system that is
+open. Nothing is typed.
+
+1. Build the plugin (`dotnet build UltrafastEngine.sln -c Release`), then run `artifacts\plugins\zemax\tools\net48\UltrafastEngine.Zemax.exe install-extension`.
+   It copies the program to `<Documents>\Zemax\ZOS-API\Extensions\UltrafastEngine` (`--target` for another folder, `--dry-run` to see
+   what would be copied). It **never copies a `ZOSAPI*.dll`** (Ansys property): copy `ZOSAPI_NetHelper.dll` from
+   `<OpticStudio folder>\ZOS-API\Libraries` into that folder yourself, as for any ZOS-API extension.
+2. Restart OpticStudio; the entry appears under Programming > User Extensions.
+3. Save your lens, and put an `export.json` next to it. The extension looks, in this order, for `<lens>.export.json` and `export.json` beside
+   the lens file, then `export.json` beside the program. `UltrafastEngine.Zemax.extension.json` (beside the lens, else beside the program)
+   changes the defaults:
+
+   ```json
+   { "exportConfig": "export.json", "runSpec": "run.json", "outputDir": "UltrafastEngine", "saveSample": true, "pause": true }
+   ```
+
+   Relative paths are relative to that file. With a `runSpec` the system is also propagated and the results written to `<outputDir>\results`.
+4. Run the entry. A console window shows the same log as `export`; the output is `<lens folder>\UltrafastEngine\<lens>.ufs` (and
+   `.ufsample.json`). OpticStudio stays open with your system; with `"pause": true` (default) the window waits for a key.
+
+A missing `export.json`, an unsaved lens or a failed connection ends with a message that says what to do (exit codes as for `export`;
+the list of places searched is in the message). Why the settings come from files: OpticStudio passes no arguments to a user
+extension. The decisions are in `ExtensionPlan` and are unit-tested (`ZemaxConnectionTests.Extension_*`); that OpticStudio lists
+and starts the program like this is **not** checked without OpticStudio: `HARDWARE-CHECKLIST.md` step 3c.
+
 ## `export.json`
 
 See `plugins/zemax/src/UltrafastEngine.Zemax/examples/export.json` (fully commented) and `docs/examples/Interop/zemax-workflow`.
@@ -129,6 +160,7 @@ See `plugins/zemax/src/UltrafastEngine.Zemax/examples/export.json` (fully commen
 | `zernike` | optional: `field` (1), `maxTerm` (37), `sampling` (64), `position` (`end` / `start`), `radiusM`, `opdSign` (-1), `removePiston` (true), `removeTilt` (false); see [Zernike aberrations](#zernike-aberrations) |
 | `paraxial` | optional: `true` or `{ "field": 1 }` (normalised field of the chief ray, nonzero); see [Paraxial ABCD matrices](#paraxial-abcd-matrices) |
 | `stages[]` | optional: `id`, `fromSurface`, `toSurface`, `fitDegree` (5), `replace` (true): the stretch of the system summarised as one dispersive element; see [Dispersion stages](#dispersion-stages-prism-pairs-and-stretchers) |
+| `crystals[]` | optional: `matchMaterial` / `matchComment` / `matchType`, `crystal`, `interaction` (required), `orientation` or `cut`, any other crystal-element key; see [Crystal surfaces](#crystal-surfaces) |
 | `apertures`, `vectors`, `mergeLinear`, `vignetting` | switches (all true by default) |
 
 ## Zernike aberrations
@@ -236,6 +268,41 @@ quotes. With `stages` in `export.json` the export fits the **traced group delay*
   dispersion at a = b = f. Tests `ZemaxTests.Stage_*`. The operand reads are the ones of the plain export; the owner's check is
   `HARDWARE-CHECKLIST.md` step 4d.
 
+## Crystal surfaces
+
+A crystal in the lens data editor is a glass row (or several) with a thickness; OpticStudio does not know what the crystal is *for*. With
+`crystals` in `export.json` the rows you name become an engine **`crystal` element** (chi(2) frequency conversion, [Crystals](../reference/crystals.md))
+instead of a `bulk` element, with the length, the orientation and the beam taken from the traced system:
+
+```json
+"crystals": [ { "matchMaterial": "BBO_O", "interaction": { "process": "shg", "type": "I" },
+                "orientation": { "surface": 2, "axis": [0.4226, 0, 0.9063], "xAxis": [1, 0, 0] } } ]
+```
+
+* **Material.** `crystal` names the engine crystal (BBO, LBO, KTP, KDP, LiNbO3, MgO:LiNbO3, BiBO, AgGaSe2). Without it the name is mapped from
+  the Zemax material: case and punctuation are ignored and an ordinary / extraordinary / axis tag is dropped (`BBO_O`, `bbo-e`, `LBO (X)` map to
+  BBO and LBO). A glass that is not a crystal (`F_SILICA`) is an error that lists the names. OpticStudio models the two polarisations of a
+  crystal as separate glasses; the engine's crystal carries all its indices, so one entry covers both.
+* **Length.** The geometric length of the chief ray inside the crystal at the carrier (not the thickness: a tilted plate is longer along the ray).
+  The refraction at the faces, the angle of incidence and the Fresnel losses stay with the `interface` elements around it; the crystal
+  element propagates along the refracted ray. The crystal's own dispersion comes from the engine's crystal model, not from the sampled table.
+* **Orientation.** The engine's cut is the direction of the refracted chief ray in the crystal's principal frame: `thetaDeg` from the crystal z axis
+  (the optic axis of a uniaxial crystal), `phiDeg` from the crystal x axis towards y. The frame is the local frame of an LDE row (`surface`;
+  default: the entry surface, so a tilt made with coordinate breaks before it is included), with the crystal axes given in that frame by `axis`
+  and `xAxis` (default z and x; `xAxis` is made perpendicular to `axis`; a uniaxial crystal does not need it). For a uniaxial crystal cut at
+  an angle `a` to the face normal, `axis` is `[sin a, 0, cos a]`. The local-to-global matrices come from `GetGlobalMatrix` and are kept in the
+  sample file (`frames`). Instead of `orientation` give `cut` (`"auto"` or `{ "thetaDeg", "phiDeg" }`, as in the crystal element), or leave both
+  out: the cut is then `"auto"`, the phase-matching angle.
+* **Everything else** in the entry (`temperatureC`, `deffPmPerV`, `aux`, `beam`, `output`, ...) is copied to the element unchanged; `beam`
+  replaces the sampled beam. The pump or signal of a parametric process is yours to add (`aux`), as is the run's pulse.
+* **Limits.** The entry decides what is a crystal: the export does not read the optic axis from OpticStudio's surface parameters (a *Birefringent In*
+  surface, a gradient or a biaxial glass), so give `axis` yourself. Walk-off between polarisations is not traced by OpticStudio's
+  chief ray (it follows the ordinary ray in a standard glass row) and is left to the engine. A crystal inside a `stages` stretch is an error.
+* **Checked against.** The fake slab (a tilted plate, Snell refraction) gives `theta` and `phi` from the direction cosines of the refracted ray in
+  a rotated crystal frame to 1e-9 degrees, the ray-path length, the faces as interfaces, the sampled beam, the mapping of material names and the
+  config errors; the exported element compiles and propagates in the engine; the sample file and a recorded session keep the frames
+  (`ZemaxTests.CrystalSurface_*`). Not checked: the frames OpticStudio returns (`HARDWARE-CHECKLIST.md` step 4e).
+
 ## Debugging without OpticStudio
 
 * `--save-sample` writes the raw sampled data; `ultrafast zemax-build sample.json export.json` rebuilds the
@@ -278,11 +345,9 @@ not saved; save the lens file yourself.
 
 ## Active elements
 
-The binding exports passive optics (surfaces, gaps, gratings, coatings, beam sizes). Nonlinear crystals, lenses
-acting on transverse profiles and user elements are not recognised from OpticStudio yet: add them to the exported
-system file -- e.g. replace an exported crystal slab `bulk`
-element by a `crystal` element with the same `id` and length. Automatic mapping of crystal surfaces is on the
-[roadmap](../roadmap.md).
+The binding exports passive optics (surfaces, gaps, gratings, coatings, beam sizes). Crystals are recognised only when you name them
+([Crystal surfaces](#crystal-surfaces)); lenses acting on transverse profiles and user elements are not recognised from OpticStudio:
+add them to the exported system file.
 
 ## What is checked
 

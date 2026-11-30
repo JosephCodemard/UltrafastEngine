@@ -403,5 +403,95 @@ namespace UltrafastEngine.Tests
             var st = new StageExport { Id = "r", FromSurface = 2, ToSurface = 6 };
             Assert.Close(DispersionStages.Analyse(s, st).GddS2, DispersionStages.Analyse(back, st).GddS2, 1e-12, 0, "stage GDD from the saved sample");
         }
+
+        // ---------------------------------------------------------------- crystal surfaces (Z5)
+
+        private const string SlabBand = "{'minWavelengthM': 1.0e-6, 'maxWavelengthM': 1.06e-6, 'count': 12, 'carrierWavelengthM': 1.03e-6}";
+
+        private static (ZemaxSample Sample, ExportConfig Cfg) SlabCrystal(string crystalsJson)
+        {
+            var cfg = Cfg(("{ 'sampling': " + SlabBand + ", 'beam': {'waistRadiusM': 0.3e-3}, 'crystals': " + crystalsJson + " }").Replace('\'', '"'));
+            return (SampleFake(new FakeOpticStudio("slab"), cfg), cfg);
+        }
+
+        [Test(Reference = "direction cosines: cos(theta) = k.z_c, phi = atan2(k.y_c, k.x_c) in the crystal frame (rotation by beta about y; refracted ray at angle delta = th - asin(sin th / n) on the other side)", Tolerance = "1e-9 deg")]
+        public void CrystalSurface_CutAnglesFromOrientationAndTheRefractedChiefRay()
+        {
+            var (s, cfg) = SlabCrystal("[ { 'matchMaterial': 'F_SILICA', 'crystal': 'BBO', 'interaction': { 'process': 'shg', 'type': 'I' }, 'orientation': { 'axis': [0, 0, 1] } } ]");
+            Assert.True(s.Frames != null && s.Frames[2] != null && s.Frames[2].Length == 12, "the sampler keeps the local-to-global matrix of every surface");
+            // the crystal frame of surface 2 is the global frame rotated by beta about y: z_c = (sin b, 0, cos b), x_c = (cos b, 0, -sin b)
+            double beta = 25 * Math.PI / 180, th = 10 * Math.PI / 180, j = 5;
+            s.Frames[2] = new[] { Math.Cos(beta), 0, Math.Sin(beta), 0, 1, 0, -Math.Sin(beta), 0, Math.Cos(beta), 0, 0, 0 };
+            double lam = s.WavelengthsUm[s.NearestSample(s.CarrierUm)], n = FakeOpticStudio.SilicaIndex(lam), delta = th - Math.Asin(Math.Sin(th) / n);
+            var notes = new System.Collections.Generic.List<string>();
+            var sys = SystemBuilder.Build(s, cfg, notes);
+            var c = sys.Elements.Single(e => e.Type == "crystal");
+            var cut = c.Json.GetObject("cut");
+            Assert.Close(beta + delta, cut.GetDouble("thetaDeg", 0) * Math.PI / 180, 1e-9, 0, "theta: angle between the refracted ray and the optic axis");
+            Assert.Close(Math.PI, Math.Abs(cut.GetDouble("phiDeg", 0)) * Math.PI / 180, 1e-9, 0, "phi: the ray leans to -x_c");
+            Assert.Equal("BBO", c.Json.GetString("crystal"), "crystal name");
+            Assert.Close(5e-3 / Math.Cos(Math.Asin(Math.Sin(th) / FakeOpticStudio.SilicaIndex(lam))), c.Json.GetDouble("lengthM", 0), 1e-9, 0, "length: chief-ray path inside the plate");
+            Assert.False(sys.Elements.Any(e => e.Type == "bulk"), "no bulk element for a crystal surface");
+            Assert.Equal(2, sys.Elements.Count(e => e.Type == "interface"), "the faces stay interface elements");
+            Assert.True(c.Json.GetObject("beam") != null, "sampled beam");
+            Assert.True(notes.Any(x => x.Contains("theta =") && x.Contains("BBO")), "a note with the angles");
+            // rotation about z: the crystal x axis turns, theta is the ray's tilt from the axis, phi follows
+            double gam = 90 * Math.PI / 180;
+            s.Frames[2] = new[] { Math.Cos(gam), -Math.Sin(gam), 0, Math.Sin(gam), Math.Cos(gam), 0, 0, 0, 1, 0, 0, 0 };
+            var cut2 = SystemBuilder.Build(s, cfg).Elements.Single(e => e.Type == "crystal").Json.GetObject("cut");
+            Assert.Close(delta, cut2.GetDouble("thetaDeg", 0) * Math.PI / 180, 1e-9, 0, "theta with the frame turned about z");
+            Assert.Close(90, cut2.GetDouble("phiDeg", 0), 0, 1e-9, "phi = 90 deg when x_c = global y and the ray leans to -x");
+            // the same orientation given through an optic axis in the local frame: axis along the ray inside gives theta = 0
+            s.Frames[2] = new[] { 1.0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
+            var (s3, cfg3) = SlabCrystal("[ { 'matchMaterial': 'F_SILICA', 'crystal': 'LBO', 'interaction': { 'process': 'shg' }, 'orientation': { 'axis': [" + (-Math.Sin(delta)).ToString("R", System.Globalization.CultureInfo.InvariantCulture) + ", 0, " + Math.Cos(delta).ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "], 'xAxis': [0, 1, 0] } } ]");
+            var cut3 = SystemBuilder.Build(s3, cfg3).Elements.Single(e => e.Type == "crystal").Json.GetObject("cut");
+            Assert.Close(0, cut3.GetDouble("thetaDeg", 1), 0, 1e-6, "ray along the axis: theta = 0");
+        }
+
+        [Test]
+        public void CrystalSurface_RunsInTheEngineAndSampleFileKeepsTheFrames()
+        {
+            var (s, cfg) = SlabCrystal("[ { 'matchMaterial': 'F_SILICA', 'interaction': { 'process': 'shg', 'type': 'I' }, 'cut': { 'thetaDeg': 23.4, 'phiDeg': 0 }, 'temperatureC': 25 } ]".Replace("'F_SILICA', ", "'F_SILICA', 'crystal': 'BBO', "));
+            var sys = SystemBuilder.Build(s, cfg);
+            var c = sys.Elements.Single(e => e.Type == "crystal");
+            Assert.Close(23.4, c.Json.GetObject("cut").GetDouble("thetaDeg", 0), 0, 1e-12, "an explicit cut passes through");
+            Assert.Close(25, c.Json.GetDouble("temperatureC", 0), 0, 1e-12, "other keys go to the element");
+            var r = Go(sys, Spec(Gauss(1.03e-6, 200e-15, 1e-6)));
+            Assert.True(r.Compiled.Elements.Any(e => e.Active is Crystals.CrystalElement), "the engine compiles the exported crystal element");
+            Assert.True(r.Output.TotalEnergyJ() > 0, "and propagates through it");
+            var back = ZemaxSample.FromJson(JsonValue.Parse(s.ToJson().ToJson(false)).AsObject());
+            Assert.Equal(s.Frames.Length, back.Frames.Length, "frames survive the sample file");
+            Assert.Close(s.Frames[3][0], back.Frames[3][0], 0, 0, "frame entries");
+            // replay of a recorded session gives the same frames
+            var rec = new RecordingOpticStudio(new FakeOpticStudio("slab"));
+            var s1 = SampleFake(rec, cfg);
+            string path = Path.Combine(Path.GetTempPath(), "uf_session_" + Guid.NewGuid().ToString("N") + ".json");
+            rec.Save(path);
+            var s2 = SampleFake(new ReplayOpticStudio(path), cfg);
+            File.Delete(path);
+            Assert.Close(s1.Frames[2][4], s2.Frames[2][4], 0, 0, "frames from the replayed session");
+        }
+
+        [Test]
+        public void CrystalSurface_MaterialNamesAndConfigErrors()
+        {
+            Assert.Equal("BBO", CrystalNames.FromZemax("BBO"), "name");
+            Assert.Equal("BBO", CrystalNames.FromZemax("bbo_o"), "ordinary tag");
+            Assert.Equal("BBO", CrystalNames.FromZemax("BBO-E"), "extraordinary tag");
+            Assert.Equal("LBO", CrystalNames.FromZemax("LBO (X)"), "axis tag");
+            Assert.Equal("MgO:LiNbO3", CrystalNames.FromZemax("MGO:LINBO3"), "punctuation and case");
+            Assert.True(CrystalNames.FromZemax("N-BK7") == null && CrystalNames.FromZemax("") == null, "glass and empty are not crystals");
+            // automatic mapping from the Zemax material name
+            var os = new FakeOpticStudio("slab"); os.Rows[2].Material = "BBO_O";
+            var cfg = Cfg(("{ 'sampling': " + SlabBand + ", 'crystals': [ { 'matchMaterial': 'BBO_O', 'interaction': { 'process': 'shg' } } ] }").Replace('\'', '"'));
+            var el = SystemBuilder.Build(SampleFake(os, cfg), cfg).Elements.Single(e => e.Type == "crystal");
+            Assert.Equal("BBO", el.Json.GetString("crystal"), "BBO_O mapped to BBO");
+            Assert.Throws<JsonException>(() => SystemBuilder.Build(SampleFake(new FakeOpticStudio("slab"), cfg), Cfg(("{ 'sampling': " + SlabBand + ", 'crystals': [ { 'matchMaterial': 'F_SILICA', 'interaction': { 'process': 'shg' } } ] }").Replace('\'', '"'))), "fused silica is not a crystal and no name was given");
+            Assert.Throws<JsonException>(() => Cfg("{ 'crystals': [ { 'matchMaterial': 'X' } ] }".Replace('\'', '"')), "interaction required");
+            Assert.Throws<JsonException>(() => Cfg("{ 'crystals': [ { 'interaction': {'process': 'shg'} } ] }".Replace('\'', '"')), "needs a match");
+            Assert.Throws<JsonException>(() => Cfg("{ 'crystals': [ { 'matchMaterial': 'X', 'interaction': {'process': 'shg'}, 'cut': 'auto', 'orientation': {} } ] }".Replace('\'', '"')), "cut or orientation");
+            Assert.Throws<JsonException>(() => Cfg("{ 'crystals': [ { 'matchMaterial': 'X', 'interaction': {'process': 'shg'}, 'orientation': { 'axis': [0,0,1], 'xAxis': [0,0,2] } } ] }".Replace('\'', '"')), "x axis along the optic axis");
+            Assert.Throws<JsonException>(() => Cfg("{ 'crystals': [ { 'matchMaterial': 'X', 'interaction': {'process': 'shg'}, 'orientation': { 'axis': [0,0,0] } } ] }".Replace('\'', '"')), "zero axis");
+        }
     }
 }

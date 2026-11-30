@@ -29,7 +29,7 @@ namespace UltrafastEngine.Zemax
     {
         private sealed class Medium
         {
-            public string Name; public bool Nonlinear; public MediumRule Rule; public bool IsAir; public int Row;
+            public string Name; public bool Nonlinear; public MediumRule Rule; public CrystalRule Crystal; public string CrystalName; public bool IsAir; public int Row;
         }
 
         private static readonly double C = PhysicalConstants.SpeedOfLightMPerS;
@@ -95,6 +95,17 @@ namespace UltrafastEngine.Zemax
                 {
                     notes.Add("nonlinear medium " + passMedium.Name + " surfaces " + a + "-" + b + ": zero ray length, skipped");
                     passGaps.Clear(); return;
+                }
+                if (passMedium.Crystal != null)
+                {
+                    string cid = "crystal" + passNo + "_s" + a + "_" + b, clabel = passMedium.CrystalName + " crystal pass " + passNo + " (surfaces " + a + "-" + b + ")";
+                    var ce = CrystalExport.Build(d, passMedium.Crystal, passMedium.CrystalName, cid, clabel, passGaps, jc, len, notes);
+                    var cbeam = BuildBeam(d, passGaps, jc, cfg.BeamM2, carrierUm * 1e-6, out string chow);
+                    if (cbeam != null && !ce.Has("beam")) { ce.Set("beam", cbeam); notes.Add(clabel + ": L = " + (len * 1e3).ToString("F3", CultureInfo.InvariantCulture) + " mm, beam " + chow); }
+                    else if (!ce.Has("beam")) notes.Add(clabel + ": no Gaussian beam data (give export \"beam\" or a \"beam\" in the crystals entry)");
+                    sys.Elements.Add(new SystemElement { Id = cid, Type = "crystal", Label = clabel, Json = ce });
+                    passGaps.Clear(); elementNo++;
+                    return;
                 }
                 var e = new JsonObject().Set("id", "pass" + passNo + "_s" + a + "_" + b).Set("type", "bulk")
                     .Set("label", passMedium.Name + " pass " + passNo + " (surfaces " + a + "-" + b + ")")
@@ -219,8 +230,14 @@ namespace UltrafastEngine.Zemax
             {
                 var row = k < d.Surfaces.Count ? d.Surfaces[k] : new SurfaceRow { Index = k };
                 var rule = k == 0 ? null : rules.FirstOrDefault(r => r.Matches(row));
+                var crule = k == 0 ? null : cfg.Crystals.FirstOrDefault(r => r.Matches(row));
                 Medium med;
-                if (k == 0 || (prev != null && rule == null && (row.IsCoordinateBreak || row.IsMirror)))
+                if (crule != null && !row.IsCoordinateBreak && !row.IsMirror)
+                {
+                    string cname = crule.ResolveCrystal(row), zm = (row.Material ?? "").Trim();
+                    med = new Medium { Name = zm.Equals(cname, StringComparison.OrdinalIgnoreCase) || zm.Length == 0 ? cname + "_zemax" : zm, Nonlinear = true, Crystal = crule, CrystalName = cname, Row = k };
+                }
+                else if (k == 0 || (prev != null && rule == null && (row.IsCoordinateBreak || row.IsMirror)))
                     med = k == 0 ? new Medium { Name = "Air", IsAir = true, Row = 0 } : prev;
                 else
                 {
@@ -230,7 +247,7 @@ namespace UltrafastEngine.Zemax
                     else med = new Medium { Name = rule?.Material ?? (air ? "Air" : zname), Nonlinear = rule?.Nonlinear ?? false, Rule = rule, IsAir = air && rule?.Definition == null, Row = k };
                 }
                 // reuse the same object for consecutive identical media so passes group naturally
-                if (prev != null && med != prev && med.Name == prev.Name && med.Nonlinear == prev.Nonlinear && med.Rule == prev.Rule) med = prev;
+                if (prev != null && med != prev && med.Name == prev.Name && med.Nonlinear == prev.Nonlinear && med.Rule == prev.Rule && med.Crystal == prev.Crystal) med = prev;
                 list.Add(med);
                 prev = med;
             }

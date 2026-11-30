@@ -1233,6 +1233,54 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
   material names carry the `~k` segment ids; a taper in a loop sees only the last segment's group delay; a gas material defined with `base:` or
   with a material-level `n2` cannot be pressure-tapered; per-segment notes are many for large `segments`.
 
+## Stage 92 -- WP Z5/Z6: crystal surfaces and the OpticStudio menu entry  (2026-11-30, `dev/wp-Z5`, macOS arm64)
+
+* Z5: `crystals[]` in `export.json` (`CrystalSurfaces.cs`: `CrystalRule`, `CrystalOrientation`, `CrystalNames`, `CrystalExport`). A matched LDE row is a `Medium`
+  with `Nonlinear = true` and a crystal rule, so passes group like the `bulk` ones; `FlushPass` writes a `crystal` element (lengthM = chief-ray path, sampled beam,
+  rule keys copied) instead. Decisions (owner away): the export, not OpticStudio, says what is a crystal and what the process is (`interaction` required);
+  the orientation is the optic axis (and x axis) in the local frame of an LDE row, read from the sample's new `frames` (`GetGlobalMatrix`, captured from the
+  call the sampler already makes, so recorded sessions still replay); the cut is the chief ray after the entry surface at the carrier in that frame; the
+  Zemax medium in the pass is named after the Zemax material (`_zemax` suffix if it equals the crystal's name) so the interface elements' index table
+  cannot shadow the built-in crystal. Not read from OpticStudio: a *Birefringent In* surface's axis, a biaxial glass, walk-off. Stages containing a crystal are
+  an error like `bulk`.
+* Z6: OpticStudio starts a User Extension with no arguments, so settings come from files: `ExtensionPlan` (core, tested) resolves `<lens>.export.json`,
+  `export.json` beside the lens, then beside the program, and an optional `UltrafastEngine.Zemax.extension.json`; `ZosExtension` (net48) connects with
+  `ConnectToApplication`, exports, optionally runs, pauses for a key. `install-extension` copies the program to the folder OpticStudio lists and never a
+  `ZOSAPI*.dll` (the user copies `ZOSAPI_NetHelper.dll`, checklist step 3c). Builds net48 against the stubs; not run.
+* Tests: `ZemaxTests.CrystalSurface_*` (3: cut angles against direction cosines of a refracted ray in rotated frames to 1e-9 deg, engine run, frames in sample
+  and replay, material mapping, config errors) and `ZemaxConnectionTests.Extension_*` (2).
+* Open: checklist steps 3c and 4e on a real OpticStudio (Z7); reading the axis from a Birefringent In surface; `crystal` elements from a coordinate-break
+  tilt without a hand-given axis; a pump arm (`aux`) taken from a second traced beam.
+
+
+## Stage 93 -- WP G9: native Metal back-end, FP32  (2026-11-30, `dev/wp-G9`, macOS arm64)
+
+* New back-end `metal` in the gpu plugin (`MetalDevice.cs`): Apple GPUs through Metal with no NuGet package or binding library. libobjc,
+  Foundation and Metal.framework are loaded at run time, and every message is sent through `objc_msgSend` cast to a typed unmanaged
+  function pointer, one prototype per cast (never variadic; no struct returns). There is one command queue per context. Each stream keeps
+  one open command buffer with a serial compute encoder; `Copy` is a blit in the same buffer; `Read`, `Write` and `Finish` commit, wait,
+  check the status and copy through shared memory. Autoreleased objects are retained inside a pool that is popped at once.
+* One kernel source (`MetalSource.cs`): the single-precision program of `Kernels.cs` is turned into Metal Shading Language at run time.
+  The generator swaps the platform macro block, resolves `#ifdef UF_SINGLE`, and rewrites signatures with `[[buffer(i)]]`, one packed
+  4-byte scalar block and thread attributes. MSL has no `expm1`, so one is added (series below 1/64, else Kahan's form). The library is compiled with
+  `mathMode = safe`, precise functions and `#pragma METAL fp contract(off)` (as `FP_CONTRACT OFF` in OpenCL). Without the pragma the SPM
+  plate's energy error was 1.6e-9 against OpenCL's 1.7e-11. Nothing is copied, so later single-precision kernels (G7) reach Metal unchanged.
+* Decisions (owner away): Metal devices are FP32-only (`SingleOnly`), so the G2 rule applies unchanged: never double or mixed, also not
+  under `auto`. Priority 5, below `opencl`: OpenCL stays first on a Mac while Apple ships it. Group size 256, at most 1024 groups (Metal
+  does not report the core count). `ULTRAFAST_METAL=0` switches it off. The `devices` self-test now also covers FP32-only devices, in
+  single precision (`GpuSelfTest.SingleTolerance` 1e-4, FFT 2e-6), which includes the Apple GPU under `opencl`.
+* Acceptance (`MetalTests.Metal_G1Cases_EqualOpenClSinglePrecision_ToFp32Rounding`, Apple M3): on the four G1 cases and a vector Kerr +
+  Raman plate with RK4IP, Metal takes the same steps as OpenCL and as the CPU in double precision, and equals OpenCL bit for bit except on BBO SHG (8e-9 in
+  energy, most likely the float division of the χ(3) term, which OpenCL allows to be 2.5 ulp off). The test asserts equal steps and Metal - OpenCL within 10x of OpenCL's own error against double (not bits).
+  Tests `MetalTests` (9): generator (runs on every OS), listing, FFT, the precision rule, fall-back, concurrency (bit for bit), self-test,
+  Beer-Lambert, acceptance.
+* Not ported (double-only kernels; the same list as an FP32-only OpenCL device): spatial elements, rotational Raman, user responses,
+  ionisation, the cubic Kerr anisotropy, χ(2) with ionisation, `mixed`, study ensembles, instrument read-outs, vendor FFTs. Design note:
+  `docs/design/notes/g9-metal.md`.
+* Physics review (Opus): fixed the acceptance criterion, which was scaled by Metal's own error with a 1e-7 floor and so could not catch
+  the missing contraction pragma (now 10x OpenCL's error, floor 1e-10, equal steps); the pragma's use is asserted through
+  `MathOptions` in the self-test, and its fall-back fires only on a pragma error; `expm1` no longer overflows for x > 84; the self-test skips
+  a device that runs neither precision. Open: the self-test tolerance (1e-4) is a guard, not an error model.
 
 ## Stage XX -- WP G7: spatial χ(2) and spatial mixed / single precision on the device  (2026-11-30, `dev/wp-G7`, macOS arm64)
 
@@ -1261,7 +1309,9 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
   test (6e-15); the odd-grid refusal is in CHANGELOG. Its hypothesis for the radial 1.1e-6: local depletion on the axis amplifying a coherent
   1e-7 perturbation (cartesian 16 x 16 does not resolve the axis); proposed checks: per-point SH difference, a resolution sweep, the CPU with
   float-rounded T and g0. Recorded as open: no vector spatial Kerr case in reduced precision, no spatial plasma with self-steepening.
-* Merge note: G7 branches before the G9 Metal merge. The Metal back-end compiles the whole single-precision program, which now also holds
+* Merged with dev/2026-11 after G9: Metal takes spatial elements through the same FP32-only rule; `MetalTests.Metal_SpatialElements_*`
+  (new) gives Metal = OpenCL single on the Apple M3 bit for bit for the plates and radial SHG, 4e-9 to 6e-9 in energy for cartesian SHG and
+  radial OPA, equal steps; `MetalTests` 10 pass, `GpuTests` 41 pass. Earlier note: The Metal back-end compiles the whole single-precision program, which now also holds
   the spatial `_f32` kernels (`uf_sp_kerr_f32` takes 8 buffers); after merging run the Metal tests and check whether a Metal device becomes
   eligible for spatial elements through the relaxed FP32-only check in `GpuBackend.WhyNot` and whether its FFT takes the strided layout of
   `DeviceTransverse`.

@@ -120,7 +120,7 @@ UF_API int         UF_CALL uf_command(const char* request_json, char** result_js
    {"selftest": true, "benchmark": false, "backend": "cuda", "device": 0}: the self-test compares each device with
    the CPU on standard problems. Same as uf_command({"command": "devices", ...}). Free the reply with uf_free. */
 UF_API int         UF_CALL uf_devices_json(const char* options_json, char** json_out);
-/* back-end of runs whose spec has no "compute": {"backend"}: "cpu", "auto", "cuda", "opencl"; NULL or "" restores the
+/* back-end of runs whose spec has no "compute": {"backend"}: "cpu", "auto", "cuda", "opencl", "metal"; NULL or "" restores the
    default (ULTRAFAST_BACKEND, else "cpu"). Returns UF_E_ARGUMENT for an unknown back-end. */
 UF_API int         UF_CALL uf_set_default_backend(const char* name);
 /* phase-matching calculator (docs/reference/crystals.md): JSON request in, JSON result out */

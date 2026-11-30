@@ -362,7 +362,7 @@ namespace UltrafastEngine.Tests
         }
 
         /// <summary>A BBO crystal on a transverse grid (WP G7): type-I SHG of 1030 nm, or a type-I OPA of 800 nm pumped at 515 nm.</summary>
-        private static RunResult SpatialCrystal(string process, JsonObject transverse, JsonObject compute, string method = "adaptive", double shgEnergyJ = 20e-6)
+        internal static RunResult SpatialCrystal(string process, JsonObject transverse, JsonObject compute, string method = "adaptive", double shgEnergyJ = 20e-6)
         {
             JsonObject Gp(double lam, double fwhm, double e) => O("shape", "gaussian", "centerWavelengthM", lam, "durationFwhmS", fwhm, "energyJ", e);
             JsonObject el; JsonObject pulse;
@@ -383,8 +383,8 @@ namespace UltrafastEngine.Tests
                 Specs.RunSpec.FromJson(O("format", "ultrafast-run", "version", 2, "pulse", pulse, "stepper", O("method", method), "compute", compute)));
         }
 
-        private static JsonObject Radial(int points, double radiusM) => O("model", "radial", "points", points, "radiusM", radiusM);
-        private static JsonObject Cartesian(int nx, double halfWidthM) => O("model", "cartesian", "nx", nx, "ny", nx, "halfWidthM", halfWidthM);
+        internal static JsonObject Radial(int points, double radiusM) => O("model", "radial", "points", points, "radiusM", radiusM);
+        internal static JsonObject Cartesian(int nx, double halfWidthM) => O("model", "cartesian", "nx", nx, "ny", nx, "halfWidthM", halfWidthM);
 
         [Test(Category = "gpu", Reference = "cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear on a radial and a cartesian basis: the 1-D operator per transverse point with area 1, diffraction and walk-off in the linear step)", Tolerance = "1e-09")]
         public void Chi2Spatial_ShgAndOpa_RadialAndCartesian_MatchTheCpu()

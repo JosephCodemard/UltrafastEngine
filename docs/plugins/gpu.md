@@ -1,11 +1,12 @@
-# GPU (CUDA and OpenCL)
+# GPU (CUDA, OpenCL and Metal)
 
-The `gpu` plugin runs nonlinear propagation on a graphics card. It adds two compute back-ends:
+The `gpu` plugin runs nonlinear propagation on a graphics card. It adds three compute back-ends:
 
 | back-end | devices | needs |
 |---|---|---|
 | `cuda` | NVIDIA GPUs (compute capability 5.0 or newer) | the NVIDIA driver and NVRTC (the CUDA run-time compiler, from the CUDA toolkit or `pip install nvidia-cuda-nvrtc-cu12`); cuFFT and cuBLAS are used when found |
 | `opencl` | any OpenCL 1.2 device with double precision: NVIDIA, AMD and Intel GPUs; with `compute.precision: "single"` also devices without it (Apple GPUs) | the GPU driver (it installs the OpenCL runtime) |
+| `metal` | Apple GPUs through Metal (macOS), with `compute.precision: "single"` only: Metal has no double precision | nothing (Metal is part of macOS) |
 
 Nothing is linked at build time: the plugin loads on every machine and reports what it found. Without a GPU the
 back-ends say why they are unavailable and every run stays on the CPU. Results on the device agree with the CPU to
@@ -80,8 +81,8 @@ those elements. Both are off by default, warn with the expected difference from 
 more than 70 dB of dynamic range: [Speed](../reference/speed.md#mixed-precision-on-the-gpu),
 [single precision](../reference/speed.md#single-precision-on-the-gpu).
 
-A device without double precision (Apple silicon, many integrated Intel and AMD GPUs) is never chosen silently: `"auto"` and `"opencl"`
-take it only with `"precision": "single"`, and the element note then says `single precision only, used because compute.precision is "single"`.
+A device without double precision (Apple silicon, many integrated Intel and AMD GPUs) is never chosen silently: `"auto"`, `"opencl"`
+and `"metal"` take it only with `"precision": "single"`, and the element note then says `single precision only, used because compute.precision is "single"`.
 With `"precision": "double"` (the default) it is skipped, and when no other device can run the element `auto` notes
 `no device with double precision (single-precision-only devices are used with compute.precision "single")` and uses the CPU. With an FP64
 device and an FP32-only one in the same machine, a single run takes the first device that can run it: pick the one you want with `compute.device`.
@@ -132,6 +133,9 @@ Apple GPUs have no double-precision arithmetic and CUDA does not exist on macOS:
 plasma responses or a cubic Kerr anisotropy, and χ(2) crystals with ionisation, stay on the CPU. Otherwise the CPU with Apple's Accelerate FFT (`"fft": "auto"`)
 is the fast path on a Mac: [single precision](../reference/speed.md#single-precision-on-the-gpu) has the timings.
 
+The `metal` back-end reaches the same GPU through Metal instead of OpenCL, with the same kernels and the same results to FP32
+rounding; it needs nothing installed and keeps working if Apple removes OpenCL from macOS. See [Metal](#metal) below.
+
 The `opencl` back-end on macOS loads Apple's `OpenCL.framework` **and** every vendor library named by an `.icd` file
 in `$OCL_ICD_VENDORS`, `/opt/homebrew/etc/OpenCL/vendors`, `/usr/local/etc/OpenCL/vendors` or `/etc/OpenCL/vendors`,
 directly (no ICD loader needed), and lists the devices of all of them. With Homebrew PoCL (`brew install pocl`) this
@@ -157,6 +161,7 @@ Mac (`GpuTests`, `ultrafast devices --selftest`). An ICD loader (`libOpenCL.dyli
 | `ULTRAFAST_OPENCL_LIBRARY` | the OpenCL library (or libraries, separated by `:` / `;`) to load instead of the search; their devices are listed in that order |
 | `OCL_ICD_VENDORS` | macOS: a further folder of `.icd` files whose vendor libraries are loaded (searched first) |
 | `ULTRAFAST_OPENCL_ALLOW_CPU=1` | let `auto` use OpenCL CPU devices |
+| `ULTRAFAST_METAL=0` | macOS: switch the `metal` back-end off (it then reports `Metal is disabled by ULTRAFAST_METAL=0`) |
 
 ### Troubleshooting
 
@@ -168,6 +173,8 @@ Mac (`GpuTests`, `ultrafast devices --selftest`). An ICD loader (`libOpenCL.dyli
 | `no usable ... device (double precision is required)` | the GPU has no fp64 (Apple, many Intel iGPUs); OpenCL devices without fp64 run `compute.precision: "single"` |
 | `no device with double precision (single-precision-only devices are used with compute.precision "single")` | the only device is FP32-only (Apple silicon, an integrated GPU): set `"precision": "single"` or run on the CPU |
 | `not enough device memory` | smaller grid / fewer transverse points, or `deviceSlots: 1` for parallel studies |
+| `Metal is available on macOS only` | the `metal` back-end exists only on macOS; use `cuda` or `opencl` elsewhere |
+| `metal: no device with double precision ...` | the run asks for `double` or `mixed`; Metal runs `"precision": "single"` only |
 | `cuda failed (...); ran on the CPU` | the run finished on the CPU; send the message with `ultrafast devices --selftest --json` in a bug report |
 
 ### Continuous integration (Linux)
@@ -179,6 +186,35 @@ The Linux job of `.github/workflows/ci.yml` that builds and runs the C# tests in
 precision, selected by `backend: "opencl"`) instead of skipping. This was added without a CI run: **read the output of the
 first run** (the `devices` step must list a `Portable Computing Language` device with double precision, and the test
 log must show `GpuTests` passing, not skipped) before relying on it. The Windows and arm64 jobs do not install PoCL.
+
+## Metal
+
+```jsonc
+"compute": { "backend": "metal", "precision": "single" }   // the Apple GPU through Metal
+```
+
+`ultrafast devices` lists the Apple GPU under `metal` as `single precision only (Metal has no FP64): used only with compute.precision
+"single"`, beside the same GPU under `opencl`. What runs on it is what an FP32-only OpenCL device runs in single precision:
+
+* 1-D envelope propagation: Kerr (scalar or vector, with the coherent coupling), Raman (scalar, or vector with the anisotropic part),
+  self-steepening, dispersion, loss, z-dependent beam area; both steppers (ERK4(3)-IP and RK4IP);
+* 1-D χ(2) coupled waves without ionisation (SHG, SFG / DFG / OPA, χ(3) SPM / XPM, QPM);
+* spatial (radial, cartesian) envelope and χ(2) elements without the terms below (WP G7; `MetalTests.Metal_SpatialElements_*`: equal to
+  OpenCL single precision on the same GPU bit for bit or within 6e-9 in energy, with the same steps).
+
+Not ported, because these kernels exist in double precision only (they stay on the CPU with the reason in the element notes):
+
+* rotational Raman of gases, `expression` / `twoPhotonAbsorption` / `kerr` time responses, ionisation, the cubic Kerr anisotropy (XPW),
+  χ(2) crystals with ionisation;
+* `"precision": "double"` and `"mixed"` (`mixed` needs the double program);
+* study ensembles and instrument read-outs (double only); vendor FFTs (the built-in Stockham FFT runs).
+
+The kernels are not a second copy: `MetalSource.cs` turns the single-precision program of `Kernels.cs` into Metal Shading Language
+when the device is first used. Measured on an Apple M3 (`MetalTests`): on the G1 cases Metal takes the same steps as OpenCL on the
+same GPU and gives the same result bit for bit, except BBO SHG, where they differ by 8e-9 in energy (either differs from double
+by 7e-8).
+Under `"auto"` the `opencl` back-end (priority 10) is tried before `metal` (priority 5), so Metal is used when it is named or when
+OpenCL is missing. Design and decisions: `docs/design/notes/g9-metal.md`.
 
 ## Instrument read-outs
 
@@ -227,10 +263,12 @@ the CPU (CPU and GPU then work together) and an explicit back-end waits.
 
 ## What is checked
 
-`GpuTests` compare every device kernel with the CPU result (field, B-integral, step count) in double precision:
+`GpuTests` compare every device kernel with the CPU result (field, B-integral, step count) in double precision, and `MetalTests` the Metal
+back-end with the OpenCL single-precision result and the CPU:
 the FFT (contiguous and strided), 1-D scalar and vector Kerr with Raman and steepening, the radial and cartesian
 spatial models and the UPPE coupling; `GpuMemoryTests` check the fit-in-memory decision and the CPU fall-back.
-Verified devices: CUDA and OpenCL on one RTX 3060 Ti, and PoCL (CPU OpenCL, FP64) on macOS arm64 and in the Linux CI job.
+Verified devices: CUDA and OpenCL on one RTX 3060 Ti, PoCL (CPU OpenCL, FP64) on macOS arm64 and in the Linux CI job, and the Apple M3
+GPU through OpenCL and Metal (single precision).
 Not checked: AMD and Intel OpenCL, data-centre cards. Without a double-precision device the tests skip. Details: [Testing](../testing.md).
 
 ## How it works (for developers and AI agents)
@@ -247,6 +285,8 @@ Source: `plugins/gpu/src/`.
 | `SpatialStepper.cs` | `DeviceTransverse` (the radial Hankel matrix product or the cartesian 2-D FFT, for any number of components, in either precision) and the spatial operator (mirrors `SpatialEnvelopeProblem.Nonlinear`) |
 | `Chi2Stepper.cs` | the χ(2) coupled-wave operator, 1-D and spatial (mirrors `Chi2Problem.Nonlinear`; spatial: `DeviceTransverse` to space, the same pointwise kernels with area 1, and back), with the plasma term of `Chi2PlasmaDeviceSpec` (kernels `uf_chi2_plasma_rate`, `_scan`, `_add`: rates in closed form, density history per field and transverse point, Drude index and loss per carrier) |
 | `GpuBackend.cs` | `cuda` / `opencl` back-ends: discovery, device choice, `WhyNot(problem)`, slots, CPU fall-back on device errors |
+| `MetalDevice.cs` | the `metal` back-end: the Objective-C runtime and Metal through typed `objc_msgSend` function pointers (no binding library), context (one pipeline per kernel), stream (one open command buffer, commit and wait on read / write) |
+| `MetalSource.cs` | generates the Metal Shading Language program from the single-precision program of `Kernels.cs` (platform macros, `#ifdef UF_SINGLE` resolved, kernel signatures rewritten with `[[buffer(i)]]` and one packed scalar block) |
 | `GpuSelfTest.cs` | standard problems, self-test and benchmark |
 
 Conventions: on the device every spectrum is in natural FFT order (the host swaps halves on upload and download), so

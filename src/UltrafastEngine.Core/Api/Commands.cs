@@ -67,7 +67,7 @@ namespace UltrafastEngine
                 {
                     if (backend != null && !string.Equals(backend, d.Name, StringComparison.OrdinalIgnoreCase)) continue;
                     if (d.Unavailable != null) { tests.Add(new JsonObject().Set("backend", d.Name).Set("passed", false).Set("skipped", true).Set("error", d.Unavailable)); continue; }
-                    var devs = device >= 0 ? new[] { device } : d.Devices.Where(x => x.Usable).Select(x => x.Index).ToArray();
+                    var devs = device >= 0 ? new[] { device } : d.Devices.Where(x => x.Usable || !x.DoublePrecision).Select(x => x.Index).ToArray();   // FP32-only devices self-test in single precision
                     foreach (var i in devs) tests.Add(d.SelfTest(i, benchmark));
                 }
                 res.Set("selftest", new JsonArray(tests.ToArray()));

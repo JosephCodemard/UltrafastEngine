@@ -139,7 +139,7 @@ here; Apple's `OpenCL.framework` (Apple GPU, FP32 only) checks the single-precis
 | G7 ⚛ | Opus | L | G4, G1 | spatial χ(2) and spatial mixed / single precision on the device, including the plasma term of spatial crystals (from G4: per-point intensity, area 1, the `uf_chi2_plasma_*` kernels per row) | parity 1e-9 (double) on PoCL; energy 1e-6 (reduced precision) on the Apple GPU | done 2026-11-30: spatial χ(2) (radial, cartesian, SHG / OPA) and its plasma on PoCL to 7e-14; spatial envelope and χ(2) in mixed / single, energy 1e-6 on the Apple GPU and PoCL except a strongly driven radial SHG at 1.1e-6 (untraced, guarded at 3e-6); CUDA not compiled |
 | G8 | Sonnet | M | G0 | multi-GPU ensembles: one study's points split over devices | two devices (for example two PoCL contexts) give the one-device result bit for bit | done 2026-11-30 |
 | R1 | Sonnet | M | G0 | resource limits (owner request 2026-11-30): extend `compute` (already has `threads`, `memoryLimitBytes`, `deviceSlots`) with a GPU memory cap (`gpuMemoryLimitBytes`, auto falls back to the CPU, explicit back-end errors), a GPU duty-cycle cap (`gpuUtilisation` 0-1), and a study cap so `parallel` never exceeds `threads` and the run's memory estimate times `parallel` is checked against `memoryLimitBytes`; also CLI flags and Python builder | each limit enforced by a test (memory refused / GPU fallback on PoCL; duty cycle stretches wall time by the stated factor; threads caps parallel); docs in `speed.md` and `memory.md` | done 2026-11-30 |
-| G9 | Opus | L | G2 | native Metal back-end, FP32 (no NuGet: Objective-C runtime through P/Invoke, kernels in Metal Shading Language generated from the OpenCL source), so the engine keeps working if Apple removes OpenCL | Metal equals the OpenCL single-precision result to FP32 rounding on the G1 cases | open |
+| G9 | Opus | L | G2 | native Metal back-end, FP32 (no NuGet: Objective-C runtime through P/Invoke, kernels in Metal Shading Language generated from the OpenCL source), so the engine keeps working if Apple removes OpenCL | Metal equals the OpenCL single-precision result to FP32 rounding on the G1 cases | done 2026-11-30 (the whole single-precision program, generated as MSL: 1-D envelope and χ(2); same steps as OpenCL, difference below the FP32 scale; double-only kernels not ported, listed in `docs/plugins/gpu.md#metal`) |
 | G10 | Sonnet | M | G1-G8 | owner's session on the RTX 3060 Ti: CUDA and OpenCL parity, the cuFFT plan, speed tables in `speed.md` | all `GpuTests` pass on CUDA; tables updated | open (owner's machine) |
 
 #### P. Engine accuracy and elements (public roadmap item 4) — one lane, in this order
@@ -194,8 +194,8 @@ as a guide only, never shipped or required; closely ported logic carries attribu
 | Z2 | Opus | M | Z1 | Zernike aberrations (Zernike standard coefficients) → engine wavefront element | fake-path test against known coefficients | done 2026-11-26 |
 | Z3 | Sonnet | S | Z1 | paraxial ABCD matrices from operands | fake-path test against a thick lens | done 2026-11-29 |
 | Z4 | Sonnet | M | Z1 | prism pairs and Martinez stretchers → dispersive engine elements (GDD and TOD from the ray-traced optical path against wavelength) | against the analytic prism-pair and grating-stretcher GDD | done 2026-11-29 |
-| Z5 | Sonnet | S | Z1 | crystal surfaces (orientation and material mapped to engine crystals) | fake-path test | open |
-| Z6 | Sonnet | S | Z1 | menu-integrated OpticStudio extension (Programming tab) | builds; checklist step | open |
+| Z5 | Sonnet | S | Z1 | crystal surfaces (orientation and material mapped to engine crystals) | fake-path test | done 2026-11-30 |
+| Z6 | Sonnet | S | Z1 | menu-integrated OpticStudio extension (Programming tab) | builds; checklist step | done 2026-11-30 |
 | Z7 | — | — | Z1-Z6 | the owner runs `HARDWARE-CHECKLIST.md` on OpticStudio | checklist ticked; fixes as new WPs | open (owner) |
 
 #### V. Close-out

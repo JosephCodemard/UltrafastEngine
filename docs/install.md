@@ -121,11 +121,11 @@ Two details that surprise people:
 
 ### Graphics cards (the gpu plugin)
 
-The **gpu** plugin loads the vendor's driver library from your computer (CUDA on NVIDIA, OpenCL on AMD, Intel and Apple); it contains none.
+The **gpu** plugin loads the vendor's driver library from your computer (CUDA on NVIDIA, OpenCL on AMD, Intel and Apple, Metal on Apple); it contains none.
 `ultrafast devices` lists what it found. A device with double precision (NVIDIA, most AMD GPUs, some Intel GPUs) runs every GPU-capable element.
 Integrated GPUs without double precision (many Intel and AMD iGPUs) and Apple silicon (M1 and later) are listed as
-`single precision only`: they are used only when the run asks for `"compute": {"backend": "opencl", "precision": "single"}`,
-and the element note says so. A double-precision run never lands on them, also under `"backend": "auto"`, and `auto` names the reason when
+`single precision only`: they are used only when the run asks for `"compute": {"backend": "opencl", "precision": "single"}`
+(on a Mac also `"backend": "metal"`, which reaches the same GPU through Metal and needs nothing installed), and the element note says so. A double-precision run never lands on them, also under `"backend": "auto"`, and `auto` names the reason when
 it keeps the element on the CPU. Details: [GPU plugin](plugins/gpu.md#macos).
 
 ### Python: hosted or native engine

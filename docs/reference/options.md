@@ -1560,7 +1560,7 @@ Compute back-end (docs/reference/speed.md).
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `backend` | string |  | cpu | Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl) |
+| `backend` | string |  | cpu | Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl, metal) |
 | `threads` | integer |  | 0 | Worker threads (0 = all cores); also the most points a study runs at once |
 | `fft` | `"auto"` \| `"managed"` \| `"fftw"` \| `"accelerate"` |  | ULTRAFAST_FFT or auto | CPU FFT provider (process-wide): auto = Accelerate on macOS, FFTW when installed, else managed |
 | `device` | integer |  | -1 (first suitable) | GPU device index (ultrafast devices lists them) |

@@ -77,6 +77,7 @@ namespace UltrafastEngine.Zemax
                 }
             }
             var recs = new List<Rec>();
+            double[][] frames = null;
             double maxMismatch = double.NaN;
             var sw = Stopwatch.StartNew();
             try
@@ -104,7 +105,7 @@ namespace UltrafastEngine.Zemax
                         log("  NOTE: OpticStudio accepted only " + set + " wavelengths at once -- batch size reduced.");
                     }
                     double t0 = sw.Elapsed.TotalSeconds;
-                    recs.AddRange(TraceBatch(os, batch, last, opt, res.Warnings, ref maxMismatch));
+                    recs.AddRange(TraceBatch(os, batch, last, opt, res.Warnings, ref maxMismatch, ref frames));
                     batchNo++;
                     log(string.Format(CultureInfo.InvariantCulture, "  batch {0}: {1} wavelengths {2:F1}-{3:F1} nm traced to {4} surfaces in {5:F1} s",
                         batchNo, batch.Count, batch.Min() * 1e3, batch.Max() * 1e3, last, sw.Elapsed.TotalSeconds - t0));
@@ -132,6 +133,7 @@ namespace UltrafastEngine.Zemax
             res.Gl = Take(r => r.Gl); res.Gm = Take(r => r.Gm); res.Gn = Take(r => r.Gn);
             res.Index = Take(r => r.Index); res.Opl = Take(r => r.Opl); res.AoiRad = Take(r => r.Aoi);
             res.Nx = Take(r => r.Nx); res.Ny = Take(r => r.Ny); res.Nz = Take(r => r.Nz);
+            res.Frames = frames;
             res.VignetteSurface = valid.Select(r => r.Vignette).ToArray();
             if (opt.CoatingOperand != null) res.Coating = valid.Select(r => r.Coating).ToArray();
             return res;
@@ -146,7 +148,7 @@ namespace UltrafastEngine.Zemax
             public CoatingSample[] Coating;
         }
 
-        private static List<Rec> TraceBatch(IOpticStudio os, List<double> um, int last, SamplerOptions opt, List<string> warnings, ref double maxMismatch)
+        private static List<Rec> TraceBatch(IOpticStudio os, List<double> um, int last, SamplerOptions opt, List<string> warnings, ref double maxMismatch, ref double[][] frames)
         {
             int nw = um.Count;
             var recs = um.Select(u => new Rec
@@ -179,6 +181,7 @@ namespace UltrafastEngine.Zemax
                 if (!opt.GeometryFromOperands) throw new InvalidOperationException("GetGlobalMatrix failed (" + ex.Message + "); use geometry \"operands\".", ex);
                 warnings.Add("GetGlobalMatrix unavailable (" + ex.Message + "): geometry cross-check skipped, normals left in local coordinates.");
             }
+            if (haveMatrix && frames == null) frames = gm;
             (double, double, double) Rot(double[] g, double x, double y, double z) => (g[0] * x + g[1] * y + g[2] * z, g[3] * x + g[4] * y + g[5] * z, g[6] * x + g[7] * y + g[8] * z);
             for (int w = 0; w < nw; w++)
             {
