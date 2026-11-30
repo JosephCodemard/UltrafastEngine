@@ -770,8 +770,8 @@ def compute(backend: Optional[str] = None, *, threads: Optional[int] = None, fft
     """Where the run computes (docs/reference/speed.md).
 
     ``backend``: "cpu" (default), "auto" (each nonlinear element goes to the fastest device that supports it and is
-    large enough -- a GPU when the gpu plugin finds one -- else the CPU), "cuda" or "opencl" (gpu plugin; elements
-    the device cannot run stay on the CPU with a note). ``threads``: CPU worker threads (0 = all cores). ``fft``: CPU
+    large enough -- a GPU when the gpu plugin finds one -- else the CPU), "cuda", "opencl" or "metal" (gpu plugin; "metal": Apple
+    GPUs, ``precision="single"`` only; elements the device cannot run stay on the CPU with a note). ``threads``: CPU worker threads (0 = all cores). ``fft``: CPU
     FFT provider "auto" (Accelerate on macOS, FFTW when installed, else managed), "managed", "fftw", "accelerate".
     ``device``: GPU index from :func:`ultrafast.devices`. ``devices``: several indices; a study's ensemble points are split over them
     (same result as on one device, a failing device hands its points to the others). ``gpu_min_points``: smallest problem (complex samples per
