@@ -52,9 +52,18 @@ namespace UltrafastEngine.Tests
                 double a = v.Phase, d = a - prev; while (d > Math.PI) d -= 2 * Math.PI; while (d <= -Math.PI) d += 2 * Math.PI;
                 total += d; prev = a;
             }
+            var wideIn = wide.Clone();
             wide.Duct(L, 1.0, g * g, g * g);
             Assert.Greater(Math.Abs(total), 2 * Math.PI, "the reference phase passes several wraps");
             Assert.Close(total, wide.GouyRad, 1e-9, 0, "beam not matched to the duct (two axes, 1/2 arg each)");
+            // the Kerr-lensed beam carried through the same duct (Engine/CarriedBeam.Through): the tracked beam is the mode, the carried one
+            // the wide beam; Through adds the wrapped difference of the two phases to the tracker's continuous sum
+            var tracked = BeamState.FromGaussianSpec(O("zRayleighM", 1 / g), Lam);
+            var el = new CompiledElement { Id = "duct", BeamIn = tracked.Clone() };
+            tracked.Duct(L, 1.0, g * g, g * g); el.BeamOut = tracked;
+            var carried = CarriedBeam.Through(el, wideIn, out string problem);
+            Assert.True(carried != null, "carried through: " + problem);
+            Assert.Close(total, carried.GouyRad, 1e-9, 0, "carried beam through the duct");
         }
 
         [Test(Reference = "Michelson with a symmetric splitter: equal arms send all the light back, none to the output", Tolerance = "1e-9")]

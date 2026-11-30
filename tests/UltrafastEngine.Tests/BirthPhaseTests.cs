@@ -182,8 +182,12 @@ namespace UltrafastEngine.Tests
             var coarse = Cell(true, absorption: false, harmonic: 6);
             double s = coarse.Records[0].Values["fieldSamplesPerCycle"];
             Assert.Less(s, 33, "fieldHarmonic 6 samples the cycle less than 33 times");
-            double corkum = ExpectedEv(coarse, false) - IpAr, excess = LossPerElectronEv(coarse) / corkum - 1;
-            Assert.Close(110 / (s * s), excess, 0.3, 0, "the warning's estimate of the excess drift energy");
+            foreach (int h in new[] { 3, 6, 12 })   // measured excess 0.97 / 0.25 / 0.066 (WP P13); 110 / S^2 gives 0.97 / 0.24 / 0.061
+            {
+                var r = h == 6 ? coarse : Cell(true, absorption: false, harmonic: h);
+                double sh = r.Records[0].Values["fieldSamplesPerCycle"], corkum = ExpectedEv(r, false) - IpAr, excess = LossPerElectronEv(r) / corkum - 1;
+                Assert.Close(110 / (sh * sh), excess, 0.3, 0, "the warning's estimate of the excess drift energy, fieldHarmonic " + h);
+            }
             Assert.True(coarse.Warnings.Any(w => w.Contains("field samples per optical cycle") && w.Contains("fieldHarmonic")), "warned, with the fix");
             var def = Cell(true, absorption: false);
             Assert.True(def.Warnings.Any(w => w.Contains("field samples per optical cycle")), "the default fieldHarmonic 3 warns");
@@ -191,6 +195,14 @@ namespace UltrafastEngine.Tests
             Assert.Greater(fine.Records[0].Values["fieldSamplesPerCycle"], 33, "fieldHarmonic 24");
             Assert.False(fine.Warnings.Any(w => w.Contains("field samples per optical cycle")), "no warning on a fine grid");
             Assert.False(Cell(false).Warnings.Any(w => w.Contains("field samples per optical cycle")), "no warning in the envelope model");
+            var mo = O("format", "ultrafast-system", "version", 2, "name", "cell", "materials", O("argon", O("gas", O("species", "Ar", "pressureBar", 1.0), "n2", 0.0)));
+            mo.Set("elements", A(O("id", "cell", "type", "bulk", "material", "argon", "lengthM", 2e-5, "beam", O("kind", "constant", "areaM2", 1e-7),
+                "ionization", O("model", "mpi", "photons", 4, "sigmaK", 1e11 / Math.Pow(1e18, 4), "avalanche", false, "recombinationTimeS", 1e30, "collisionTimeS", 1e-3, "skipNegligible", false))));
+            var mr = O("format", "ultrafast-run", "version", 2, "physics", O("selfSteepening", false, "fieldMode", "carrier"));
+            mr.Set("pulse", O("shape", "gaussian", "centerWavelengthM", 2e-6, "durationFwhmS", 30e-15, "energyJ", 3.2e-3));
+            var mpi = Simulation.Run(SystemDescription.FromJson(mo), Specs.RunSpec.FromJson(mr));
+            Assert.Greater(mpi.Records[0].Values["peakElectronDensityM3"], 1e20, "MPI made electrons");
+            Assert.False(mpi.Warnings.Any(w => w.Contains("field samples per optical cycle")), "no warning for a cycle-averaged rate (MPI)");
         }
 
         [Test(Reference = "the envelope model with the quasi-static birth-phase weighting books the drift energy of the carrier-resolved model (Corkum 1993)", Tolerance = "3 % in the energy per electron; 2 % in the density")]

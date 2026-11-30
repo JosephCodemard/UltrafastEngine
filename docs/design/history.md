@@ -1319,3 +1319,34 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
   on the device (walls are covered by the 1-D tests); the spatial envelope cartesian check of power-of-two sizes is skipped with a vendor FFT
   although the cartesian FFT is always the built-in one (a non-power-of-two Nx then fails on the device and falls back with a note).
 
+
+## Stage XX -- WP fix-8a: physics leftovers of P3, P8, P11, P13, X1  (2026-11-30, `dev/wp-fix-8a`, macOS arm64)
+
+Bug-hunter method: each item reduced to a minimal test against an analytic or published reference, then fixed, or recorded in
+`limitations.md` with the measured cause. Status of the seven items (the fix-8 roadmap row is the coordinator's):
+
+* **(1) P3 crossed-beam OPA: closed, no engine bug in the overlap.** The 3 % residual is the idler's time walk along z (n_g / (c cos a_i),
+  0.35 ps over 5 mm at 9°), which the plane-wave formula leaves out: 2.8 % at 1 ps, 0.8 % at 2 ps, 0.16 % at 10 ps (the test now runs at
+  10 ps, tolerance 0.5 %, and checks the 1 ps loss). The 15 % at w = 40 µm was the waist at the entrance face (radius 43.9 µm at L / 2; with
+  that radius the formula agrees to 1e-3). On the way: the crystal's Gaussian `beam` took zR with the x principal index (now the main
+  mode's index, 1.4 %), and the parser wrote `n` / `wavelengthM` into the system's JSON, so a second run of the same description used the
+  first run's defaults (found by the GPU χ(2) parity test; now on a copy). The 1-D coupling at one radius is 2.9 % above the z-averaged
+  overlap for that diverging seed: recorded.
+* **(2) P11 spatial loss at ω ≤ 0: fixed.** The spatial drive now stops at zero frequency (as `EnvelopeProblem`), the run flags
+  `zeroFrequency` and books input light at ω ≤ 0 by name. The light it lost before was below 1e-5 of the energy (the damping 1e3 / L keeps
+  the driven amplitude small): the defect was the missing flag. The device spatial kernel has no positive-frequency mask (G5 lane, recorded).
+* **(3) P13 `fieldHarmonic` 3 drift energy: warned.** Carrier-resolved ADK / PPT ionisation below 33 field samples per cycle warns with the
+  estimate 110 / S² of the excess (fitted: 0.97 / 0.25 / 0.066 measured at harmonic 3 / 6 / 12); `fieldSamplesPerCycle` is reported; MPI
+  does not warn. The default grid is not changed (cost).
+* **(4) Ionisation tests: added**, `BirthPhaseTests` +4: finite collision time (inverse bremsstrahlung against ∫σρI dt, birth term against
+  the carrier-resolved model), air with N2 and O2, the radial model across a Gaussian beam (2 %), the warning. Found and recorded, not fixed:
+  `PlasmaResponse.History` gives each sample the density before its own ionisation (8 % of the inverse bremsstrahlung of a 30 fs pulse on
+  the default 2.5 fs grid; the device scan mirrors it, so it needs the G5 lane); the ADK cycle-average formula is 1.2 / 1.8 / 5.0 % above the
+  exact phase average for Ar / N2 / O2 at 10¹⁴ W/cm²; 1.8 % of the inverse bremsstrahlung at τc = 2 fs not separated.
+* **(5) Filament FROG retrieval: fixed.** The retrieval read the trace around its frequency centroid, 0.14 bin off the trace's columns:
+  interpolation made a trace no pulse makes, and PCGPA stalled at 1.9e-4. A trace on the retrieval's own step is now read at its columns:
+  47 iterations to 9.5e-6. Regression test fails without the fix (1.2e-4).
+* **(6) X1 bare n2 for P/P_cr: fixed** (`NonlinearMedium.SelfFocusingN2`, also the 1-D Kerr lens); 1 − σ/2 at 45° to 1e-6.
+* **(7) P8 Gouy π slip: fixed.** The tracker applied a duct as one matrix and 1/2 arg(A + B/q) is defined modulo π; ducts now go in steps of
+  gL ≤ π/4. `CarriedBeam.Through` is right once the tracker is continuous (two beams in one duct stay within π of each other). Test against
+  −gL for the duct's mode and a stepwise unwrap (fails without the fix: −2.43 instead of −15).

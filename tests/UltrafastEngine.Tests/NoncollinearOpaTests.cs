@@ -119,7 +119,7 @@ namespace UltrafastEngine.Tests
         /// <summary>Pulse-averaged signal gain cosh^2(G0 mean(f) L) of crossed Gaussian beams of radii <paramref name="wSig"/> and
         /// <paramref name="wPump"/> (the idler takes 1 / w_i^2 = 1 / w_s^2 + 1 / w_p^2), with f(z) = exp(-(z - L/2)^2 tan^2 a / (w_s^2 + w_p^2)).
         /// <paramref name="crossed"/> false gives the gain without the crossing loss (f = 1).</summary>
-        private static double CrossedAnalytic(System.Collections.Generic.Dictionary<string, double> v, double wSig, double wPump, double fwhm, double ep, double L, bool crossed = true)
+        private static double CrossedAnalytic(System.Collections.Generic.Dictionary<string, double> v, double wSig, double wPump, double fwhm, double ep, double L, bool crossed = true, double couplingScale = 1)
         {
             double ws = 2 * Math.PI * C / 1550e-9, wp = 2 * Math.PI * C / 1030e-9, wi = wp - ws;
             double slope = Math.Tan(v["angleToSignalDeg_pump"] * Math.PI / 180), wsum = Math.Sqrt(wSig * wSig + wPump * wPump);
@@ -130,7 +130,7 @@ namespace UltrafastEngine.Tests
             double g0 = v["deffPmPerV"] * 1e-12 * Math.Sqrt(2 / (Eps0 * Math.Pow(C, 3) * Ne(th) * Ne(th + ai) * Ne(th + ap))) * overlap;
             // mean of exp(-(z - L/2)^2 slope^2 / wsum^2) over the crystal
             double mean = !crossed || slope == 0 ? 1.0 : Math.Sqrt(Math.PI) * wsum / (slope * L) * Erf(slope * L / (2 * wsum));
-            return PulseAverage(p => Math.Pow(Math.Cosh(g0 * Math.Sqrt(ws * wi * p) * mean * L), 2), PeakPower(ep, fwhm), fwhm);
+            return PulseAverage(p => Math.Pow(Math.Cosh(couplingScale * g0 * Math.Sqrt(ws * wi * p) * mean * L), 2), PeakPower(ep, fwhm), fwhm);
         }
 
         [Test(Category = "physics", Reference = "crossed Gaussian beams, phase matched by a grating: signal gain cosh^2(int G(z) dz) with G(z) = G0 exp(-(z - L/2)^2 tan^2(a) / (w_s^2 + w_p^2)), the Gaussian overlap of the two inputs", Tolerance = "0.5 % (10 ps); 1 ps: 1.5-4.5 % low (idler time walk)")]
@@ -148,7 +148,8 @@ namespace UltrafastEngine.Tests
             Assert.Close(expected, gain, 0.005, 0, "signal gain with the crossing (10 ps)");
             // WP fix-8a: the 3 % that WP P3 left open is time walk, not the overlap. Along z the idler (9 deg inside) has the group delay
             // n_g / (c cos a_i): over 5 mm it trails the signal by L n_g (1 / cos a_i - 1) / c = 0.35 ps, a third of a 1 ps pulse. The
-            // residual falls as (walk / FWHM)^2: 2.8 % at 1 ps, 0.8 % at 2 ps, 0.16 % at 10 ps. The analytic formula has no walk.
+            // residual falls about as (walk / FWHM)^2 from 2.8 % at 1 ps to 0.8 % at 2 ps; at 10 ps it is 0.16 %, the level of the collinear
+            // case (0.3 % at a = 0.05 deg on the same grid). The analytic formula has no walk.
             double ai = v["angleToSignalDeg_idler"] * Math.PI / 180, walk = L * NIdeal * (1 / Math.Cos(ai) - 1) / C;
             Assert.Close(0.35e-12, walk, 0.05, 0, "idler time walk over the crystal");
             var (v1, gain1) = CrossedOpa(O("kind", "gaussian", "zRayleighM", 100.0, "w0M", w), w, 1e-12, 2e-6, alphaDeg, L);
@@ -171,6 +172,12 @@ namespace UltrafastEngine.Tests
             double constant = CrossedAnalytic(v, w, w, fwhm, ep, L), atMid = CrossedAnalytic(v, wMid, w, fwhm, ep, L);
             Assert.Less(gain, 0.92 * constant, "the diverging seed gains less than the constant-radius formula");
             Assert.Close(atMid, gain, 1e-3, 0, "waist at the entrance: the radius at L / 2");
+            // the 1-D model takes one radius (at L / 2); the coupling of the diverging seed averaged over z, O(w(z)) / O(w(L / 2))
+            double O3(double a) { double wi = 1 / Math.Sqrt(1 / (a * a) + 1 / (w * w)); return 1 / (a * w * wi) / (1 / (a * a) + 1 / (w * w) + 1 / (wi * wi)); }
+            double avg = 0; int nz = 1000; for (int k = 0; k < nz; k++) { double z = (k + 0.5) * L / nz; avg += O3(w * Math.Sqrt(1 + Math.Pow(z / zr, 2))) / nz; }
+            double alongZ = CrossedAnalytic(v, wMid, w, fwhm, ep, L, couplingScale: avg / O3(wMid));
+            // that is 2.9 % below the engine here: the 1-D model's limit for a beam that diverges in the crystal (limitations.md; spatial model exact)
+            Assert.Close(0.971, alongZ / gain, 0.005, 0, "z-averaged Gaussian coupling against the 1-D model's single radius");
             var (vm, gainMid) = CrossedOpa(O("kind", "gaussian", "w0M", w, "zWaistM", L / 2), w, fwhm, ep, alphaDeg, L);
             Assert.Close(CrossedAnalytic(vm, w, w, fwhm, ep, L), gainMid, 1e-3, 0, "waist at mid-crystal: the waist radius");
         }

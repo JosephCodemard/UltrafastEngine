@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **868 tests** in 94 classes. **589** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **33** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **877 tests** in 94 classes. **598** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **33** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -10,8 +10,8 @@ Every C# test of the engine: **868 tests** in 94 classes. **589** of them check 
 | [Inter-pulse ASE (both directions, spectrally resolved) and the stress-birefringence pattern](#asestresstests) | `AseStressTests` | 9 | 9 |
 | [Beam sources and masks: Hermite-Gauss, Laguerre-Gauss, Bessel, Airy, measured near fields, axicon, zone plate, vortex, slits](#beamsourcetests) | `BeamSourceTests` | 15 | 14 |
 | [Gaussian beam tracking: thermal lenses and spatio-temporal couplings](#beamtrackingtests) | `BeamTrackingTests` | 17 | 16 |
-| [Photo-ionisation and plasma](#birthphasetests) | `BirthPhaseTests` | 3 | 3 |
-| [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 12 | 8 |
+| [Photo-ionisation and plasma](#birthphasetests) | `BirthPhaseTests` | 7 | 7 |
+| [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 13 | 9 |
 | [Branched systems: ports, graph compiler, interference, loops](#branchingtests) | `BranchingTests` | 19 | 8 |
 | [Grids: the co-moving frame and the carrier](#carrierframetests) | `CarrierFrameTests` | 5 | 5 |
 | [Carrier-resolved XPW: the vector real-field model with cubic chi(3) anisotropy against the envelope model](#carrierxpwtests) | `CarrierXpwTests` | 5 | 5 |
@@ -57,7 +57,7 @@ Every C# test of the engine: **868 tests** in 94 classes. **589** of them check 
 | [Lens sampling warning](#lenssamplingtests) | `LensSamplingTests` | 1 | 1 |
 | [Component sheet: linear elements and splitters at 515 nm / 1030 nm / 2 um, 1 ps / 10 fs, Sequential = Branched](#linearcomponenttests) | `LinearComponentTests` | 5 | 4 |
 | [Loss budget and overrides](#lossandoverridetests) | `LossAndOverrideTests` | 4 | 1 |
-| [Materials and crystals: d_eff of explicit cuts, delayed-response split, CS2, cubic chi(3)](#materialscrystalstests) | `MaterialsCrystalsTests` | 14 | 14 |
+| [Materials and crystals: d_eff of explicit cuts, delayed-response split, CS2, cubic chi(3)](#materialscrystalstests) | `MaterialsCrystalsTests` | 15 | 15 |
 | [Measured input spectra, comparisons and satellite room](#measuredspectrumtests) | `MeasuredSpectrumTests` | 13 | 0 |
 | [Sampling apertures, measured data and fits](#measurementtests) | `MeasurementTests` | 13 | 2 |
 | [Memory safety: estimate and limit](#memoryestimatetests) | `MemoryEstimateTests` | 8 | 8 |
@@ -67,8 +67,8 @@ Every C# test of the engine: **868 tests** in 94 classes. **589** of them check 
 | [Modulator: pixelated phase and amplitude devices (SLM, DM surface), quantisation, fill factor, chromatic rules](#modulatortests) | `ModulatorTests` | 24 | 24 |
 | [Multi-trace FROG retrieval (double FROG)](#multitraceretrievaltests) | `MultiTraceRetrievalTests` | 2 | 2 |
 | [Nonlinear ellipse rotation and the vector Kerr / Raman tensor](#nertests) | `NerTests` | 10 | 10 |
-| [Non-collinear OPA and DFG: angle from the arms, output tilts, parametric gain](#noncollinearopatests) | `NoncollinearOpaTests` | 7 | 7 |
-| [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 4 | 4 |
+| [Non-collinear OPA and DFG: angle from the arms, output tilts, parametric gain](#noncollinearopatests) | `NoncollinearOpaTests` | 8 | 8 |
+| [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 5 | 5 |
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 8 | 5 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
@@ -79,7 +79,7 @@ Every C# test of the engine: **868 tests** in 94 classes. **589** of them check 
 | [Reference audit fixes (C4)](#referenceaudittests) | `ReferenceAuditTests` | 9 | 9 |
 | [Instrument axes, resolution and measured-data resolution](#resolutiontests) | `ResolutionTests` | 7 | 1 |
 | [Resource limits (threads, memory, GPU caps)](#resourcelimittests) | `ResourceLimitTests` | 7 | 7 |
-| [Pulse retrieval (FROG, d-scan)](#retrievaltests) | `RetrievalTests` | 2 | 2 |
+| [Pulse retrieval (FROG, d-scan)](#retrievaltests) | `RetrievalTests` | 3 | 3 |
 | [Regressions from the review: M^2, second moments, packets at ports, steady-state loops](#reviewregressiontests) | `ReviewRegressionTests` | 8 | 8 |
 | [Identical elements (sameAs) with transverse models](#sameastests) | `SameAsTests` | 1 | 1 |
 | [Schemas, validation and migrations](#schematests) | `SchemaTests` | 9 | 1 |
@@ -203,9 +203,13 @@ Photo-ionisation and plasma.
 
 | test | reference | tolerance |
 |---|---|---|
+| `CarrierResolvedAdk_OnACoarseGrid_WarnsWithTheDriftEnergyExcess` | Corkum 1993 drift energy <f U_p> per electron; excess from births off the crest ~ 110 / S^2 at S samples per cycle (dt^2 law of the test above) | estimate within 30 % of the measured excess |
 | `CarrierResolvedAdk_TakesTheCorkumDriftEnergyPerElectron` | Corkum, Phys. Rev. Lett. 71, 1994 (1993): drift energy 2 U_p sin²φ0 per electron born at phase φ0; carrier-resolved ADK resolves φ0 from the field | drift 3 % at fieldHarmonic 24, error falls about 4x per doubling; Ip 1 % |
 | `DriftFraction_TendsToTheTunnelLimit_AndIsOneForAUniformBirthPhase` | tunnel limit of the Corkum birth-phase average: f = <2 sin²φ0> -> 3F/κ³ (ADK exponent at the crest, Gaussian of variance 3F/(2κ³)); f = 1 without a static rate | the ratio tends to 1 linearly in F (2 % at F = 0.002 a.u.); table 1e-4 |
+| `EnvelopeAdk_AtAFiniteCollisionTime_BooksIpTheBirthTermAndTheDrudeAbsorption` | Drude inverse bremsstrahlung sigma rho I (Couairon & Mysyrowicz, Phys. Rep. 441, 47 (2007)); birth term against the carrier-resolved model | inverse bremsstrahlung 4 %; birth term 0.3 eV |
+| `EnvelopeAdk_InAir_TwoChannels_AbsorbWhatTheCarrierResolvedModelAbsorbs` | carrier-resolved ADK in air (two channels, birth phase from the field) against the envelope model's per-channel Corkum weighting | 3 % in the energy per electron; density 6 % (the ADK cycle average) |
 | `EnvelopeAdk_TakesTheSameDriftEnergyAsTheCarrierResolvedModel` | the envelope model with the quasi-static birth-phase weighting books the drift energy of the carrier-resolved model (Corkum 1993) | 3 % in the energy per electron; 2 % in the density |
+| `SpatialAdk_BooksIpPlusTheCorkumDriftEnergyAcrossTheBeam` | Corkum 1993 Ip + f U_p per electron, ADK rate (Ammosov, Delone & Krainov 1986), integrated over a Gaussian beam | 2 % |
 
 ## BranchedElementsTests
 
@@ -214,6 +218,7 @@ Branched systems: splitter family, Gouy and crystal phases, mode overlap, profil
 | test | reference | tolerance |
 |---|---|---|
 | `BeamState_GouyPhase_FollowsTheArctangent` | Gouy phase of a Gaussian beam: -atan(z / z_R), from -z_R to +z_R is -pi / 2 | 1e-9 |
+| `BeamState_GouyPhase_ThroughADuctWithSeveralFoci_HasNoPiSlip` | Gouy phase of the fundamental mode of a GRIN duct: -g L (Yariv, Optical Electronics, ch. 2); other beams: the continuous phase of cos(gs) + sin(gs) / (g q) | 1e-9 |
 | `CarriedProfiles_Meet_WithTiltFringes` | two beams at an angle: fringe period lambda / theta | 2 % |
 | `CrystalByproduct_IsAPort_AndTheBudgetCloses` | -- | -- |
 | `Crystal_HarmonicPhase_DoublesThePathsPhase` | carrier phase of a harmonic: twice the fundamental's, plus the crystal's | 1e-6 |
@@ -989,6 +994,7 @@ Materials and crystals: d_eff of explicit cuts, delayed-response split, CS2, cub
 | `Cs2_LongPulse_EllipseRotation_UsesTheOrientationalTensor` | NER rotation = B sin(2chi) ((1-fR)/3 + fR b/2) with b = 3/2 for the orientational part (Maker-Terhune-Savage 1964; Hellwarth tensor) | 2 % |
 | `Cs2_Pulse_PeakPhase_FollowsTheRetardedOrientationalResponse_AndCircularSeesLessThanLinear` | B = k0 n2 I0 L; peak phase = B [(1-fR) + fR d] with d = int h(s) I(-s) ds / I0 (retarded response of a Gaussian pulse); circular: (1-fR) 2/3 + fR d/4 (electronic Kerr + purely orientational, Boyd Nonlinear Optics 3rd ed. sec. 4.4) | 0.5 % |
 | `Cs2_RefractiveIndex_AtSodiumD_MatchesKedenburgAndTheHandbook` | CS2 at 20 C, sodium D line: n = 1.6276 (Kedenburg et al. 2012; refractiveindex.info, CC0); CRC Handbook n_D(20 C) = 1.6319 for the liquid | 0.003 |
+| `CubicKerr_CriticalPowerRatio_UsesTheN2AlongThePolarisation` | cubic chi(3): critical power ~ 1 / n2_eff, n2_eff = n2 [1 - (sigma/2) sin^2(2 beta)] (Marburger, Prog. Quantum Electron. 4, 35 (1975) with the m3m index change) | 1e-6 |
 | `CubicKerr_RotatingCrystalAndInputTogether_ChangesNothing` | covariance: crystal azimuth and input angle rotate together | 1e-9 |
 | `CubicKerr_SpmIndex_DependsOnTheAngleToTheCubicAxis` | cubic chi(3): index change along beta from [100] is n2 [1 - (sigma/2) sin^2(2 beta)] | 0.3 % |
 | `CubicKerr_WithAScalarTransverseModel_IsRejected` | cubic anisotropy needs both polarisations: a scalar spatial model throws instead of dropping the XPW | exact |
@@ -1157,8 +1163,9 @@ Non-collinear OPA and DFG: angle from the arms, output tilts, parametric gain.
 |---|---|---|
 | `AngleFromTheArms_WithoutASignalInput_IsRefused` | the idler must leave with a signal and a pump to set the direction | exact |
 | `NoncollinearDfg_ConservesPhotons` | Manley-Rowe: one signal and one idler photon per pump photon | 1e-4 |
-| `Nopa_CrossedBeams_GainLossFollowsTheGaussianOverlapAverage` | crossed Gaussian beams, phase matched by a grating: signal gain cosh^2(int G(z) dz) with G(z) = G0 exp(-(z - L/2)^2 tan^2(a) / (w_s^2 + w_p^2)), the Gaussian overlap of the two inputs | 5 % |
+| `Nopa_CrossedBeams_GainLossFollowsTheGaussianOverlapAverage` | crossed Gaussian beams, phase matched by a grating: signal gain cosh^2(int G(z) dz) with G(z) = G0 exp(-(z - L/2)^2 tan^2(a) / (w_s^2 + w_p^2)), the Gaussian overlap of the two inputs | 0.5 % (10 ps); 1 ps: 1.5-4.5 % low (idler time walk) |
 | `Nopa_CutFromTheArms_EqualsTheStatedAngle` | the arms, externalAngleDeg and noncollinearDeg state the same geometry | 1e-6 |
+| `Nopa_FocusedSeed_TakesItsRadiusAtMidCrystal` | Gaussian beam radius w0 sqrt(1 + (z / zR)^2), zR = pi w0^2 n / lambda, in the Gaussian three-mode overlap | 0.1 % |
 | `Nopa_OutputTilts_ConserveTransverseMomentum` | transverse momentum at the exit face: w_p sin t_p = w_s sin t_s + w_i sin t_i | 1e-6 |
 | `Nopa_PlaneWaveGain_FollowsTheMismatchedParametricGain` | Cerullo & De Silvestri, Rev. Sci. Instrum. 74, 1 (2003): G = 1 + (Gamma/g)^2 sinh^2(g L), g^2 = Gamma^2 - (dk/2)^2 | 2 % |
 | `SequentialAndBranched_GiveTheSameNopa` | one crystal as a Sequential and as a Branched system | 1e-9 |
@@ -1173,6 +1180,7 @@ Grid, carrier and solver accuracy.
 | `CarrierResolved_OneCyclePulse_FollowsTheSimpleWaveSolution` | exact simple-wave solution e = e0(t - kappa e^2 z) of de/dz + kappa e^2 de/dt = 0 (real-field Kerr, no dispersion) | 2 % of the nonlinear change |
 | `PositiveFrequencyEquation_EqualsAnIndependentIntegration` | independent RK4 integration of the positive-frequency equation dA/dz = i gamma P+[\|A\|^2 A] | 1e-4 of the peak amplitude |
 | `PositiveFrequencyEquation_OneCyclePulse_KeepsEnergyAndPhotonNumber` | conservation laws of dA/dz = i gamma P+[\|A\|^2 A] f(omega): energy (f = 1), photon number (f = omega / omega0) | 1e-6, 1e-5 |
+| `Spatial_OneCyclePulse_KeepsTheEnergyAndFlagsZeroFrequency` | conservation of energy by the positive-frequency equation dA/dz = L A + i k0 n2 P+[\|A\|^2 A] with unitary L (diffraction) | 1e-5 |
 
 ## OpenBugRegressionTests
 
@@ -1326,6 +1334,7 @@ Pulse retrieval (FROG, d-scan).
 |---|---|---|
 | `DScan_RecoversPhaseAndFeedsARun` | known spectral phase | 5 %, 6 % |
 | `Frog_PcgpaAndEpieRecoverAChirpedPulse` | known chirped pulse | 3 %, 5 % |
+| `Frog_Pcgpa_OnASimulatedTraceOffItsCentroid_ConvergesBelowTheTolerance` | a simulated SHG-FROG trace is exactly the trace of the simulated pulse: PCGPA reaches the error floor of rounding | FROG error 1e-7; FWHM 3 % |
 
 ## ReviewRegressionTests
 

@@ -347,7 +347,7 @@ namespace UltrafastEngine.Engine
                     // self-focusing of the 1-D beam: thin Kerr lenses of the power at the entry (Physics/KerrLens.cs)
                     var pw = PulseMetrics.TemporalPower(pulse);
                     lensPowerBefore = KerrLens.EffectivePowerW(pw, seg.KerrLens);
-                    var lensed = KerrLens.Integrate(gb0, seg.Medium.N2, seg.Material.IndexAt(grid.OmegaCenter), lensPowerBefore, seg.LengthM, KerrLens.LensFactor(seg.KerrLensModel), out double collapseAt, out KerrLensExit lensExit);
+                    var lensed = KerrLens.Integrate(gb0, seg.Medium.SelfFocusingN2(pulse), seg.Material.IndexAt(grid.OmegaCenter), lensPowerBefore, seg.LengthM, KerrLens.LensFactor(seg.KerrLensModel), out double collapseAt, out KerrLensExit lensExit);
                     rec.Values["kerrLensPowerW"] = lensPowerBefore;
                     rec.Values["kerrLensExitRadiusXM"] = lensed.RadiusX(seg.LengthM); rec.Values["kerrLensExitRadiusYM"] = lensed.RadiusY(seg.LengthM);
                     // the lensed beam goes on to the later elements when it is the tracked beam (beam tracking on, no beam of the element's own)
@@ -813,11 +813,12 @@ namespace UltrafastEngine.Engine
         /// <summary>WP fix-8a (P13): in carrier-resolved mode the photo-ionisation births of one crest last about 0.25 rad of the cycle (argon,
         /// 10^14 W/cm^2); with S field samples per cycle they sit up to half a sample off the crest and keep extra drift energy, about 110 / S^2
         /// of it (measured: 25 % at S = 21, fieldHarmonic 6; 7 % at fieldHarmonic 12; BirthPhaseTests). Warns when electrons were made and the
-        /// excess is above 10 % (S &lt; 33).</summary>
+        /// excess is above 10 % (S &lt; 33), for rates with a quasi-static limit (ADK, PPT: births at the crests; a cycle-averaged rate such as MPI
+        /// has no burst to miss).</summary>
         internal static void WarnCoarseBirthPhase(RunResult res, string id, NonlinearSegment seg, ElementRecord rec)
         {
             if (!rec.Values.TryGetValue("fieldSamplesPerCycle", out double s) || !(s < 33)) return;
-            var pl = seg.Medium.ExtraResponses.OfType<PlasmaResponse>().FirstOrDefault(r => r.Channels.Count > 0 && r.PeakElectronDensityM3 > r.InitialDensityM3 * (1 + 1e-6) && r.PeakElectronDensityM3 > 0);
+            var pl = seg.Medium.ExtraResponses.OfType<PlasmaResponse>().FirstOrDefault(r => r.Channels.Any(ch => BirthPhase.Applies(ch.Rate)) && r.PeakElectronDensityM3 > r.InitialDensityM3 * (1 + 1e-6) && r.PeakElectronDensityM3 > 0);
             if (pl == null) return;
             res.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "Element '{0}': carrier-resolved photo-ionisation with {1:G3} field samples per optical cycle: electrons are born at the crests within about 0.25 rad, so on this grid their birth phase is off by up to half a sample and the drift energy given to the plasma is too high (about {2:P0} too high for argon at 1e14 W/cm^2). Raise physics.fieldHarmonic to 12 or more where the plasma's energy loss matters.", id, s, Math.Min(2.0, 110 / (s * s))));
         }
