@@ -1063,3 +1063,18 @@ New example `AdaptiveOptics/complex-field-slm`: a vortex (LG 0,1) and a pi-step 
 
 The FROG, d-scan and cross-correlator read-outs are loops of equal-length FFTs, so they became batched row transforms: `Numerics/BatchTransform.cs` (`BatchTransforms.TimeToFreqRows` / `FreqToTimeRows`, same centred convention, sign and normalisation as `SpectralTransform`) asks the run's back-end (`IBatchTransformBackend`, implemented by `GpuBackend.TryRowFft` with the existing `GpuFft`; no new kernel, so no new OpenCL program creation and nothing to hold `OpenClApi.Gate` around) and otherwise loops the CPU provider. Decisions: (1) the device is an implementation detail, so the output carries no note (the CPU and device readings must be identical objects); counters and `LastReason` tell tests where a call ran. (2) The memory check uses `GpuMemory.Fits`, the slot gate the same `SlotGate` as the propagators (`auto` falls back when busy, an explicit back-end waits); no `compute` option was added (WP R1 edits those). (3) The d-scan brings the data back to the host between its two transforms (the squaring is a host loop); a device kernel for it would touch `Kernels.cs`. (4) Blocks of 4 M samples bound the host and device memory. Result: traces equal the CPU well below 1e-9 on PoCL; `ReadoutDeviceTests` 4 tests. Open: the busy-slot fall-back has no test (the slot gate is private); FROG itself needs a power-of-two `points`, so the unsupported-length branch is only reachable from the d-scan and cross-correlator on devices without a vendor FFT (their grids are powers of two too).
 
+## Stage XX -- WP X3: XPW on the GPU (1-D and spatial)  (2026-11-30, `dev/wp-X3`, macOS arm64, PoCL)
+
+* `uf_env_kerr` and `uf_sp_kerr` take three more arguments: sigma (the isotropic electronic share becomes (1 - fR)(1 - sigma), 1.0 exact when sigma = 0, so
+  isotropic kernels are unchanged), kc = k0 n2 (1 - fR) sigma (/ Aeff in 1-D) and a six-double buffer of the cubic axes; the delta_ijkl sum over the three axes
+  is the arithmetic of `EnvelopeProblem.AddCubicTerm`, placed before the peak / D accounting like the CPU. `EnvelopeDeviceSpec` and `SpatialDeviceSpec` carry
+  `CubicAnisotropy` and `CubicAxes`; the "cubic Kerr anisotropy" CPU-fallback reason is gone from both problems.
+* Decisions (owner away): (1) double precision only: `SupportsReduced` is false with a cubic term, so `mixed` / `single` run it in double on a double-capable
+  device with the existing note (now naming the cubic anisotropy) and an FP32-only device refuses it (CPU, reason in the note); the spatial stepper was double-only already.
+  (2) `EnsembleKey` returns null for it (the ensemble kernel `uf_ens_kerr` has no cubic term); study points run one by one on the device. (3) Memory estimates unchanged
+  (48 bytes of axes; WP R1 owns that accounting). (4) The carrier-resolved model stays out (X2).
+* Tests: `GpuTests.CubicKerrXpw_OneDimensionalAndSpatial_MatchTheCpu` (fused silica, [011] cut at 17 deg, sigma = -1.2, Raman, self-steepening, elliptical input at 30 deg;
+  1-D, radial, cartesian; field 1e-9 and B-integral, observed 1.5e-15, 7e-15, 2e-15; a sigma = 0 CPU run differs by more than 1e-3, so the term is exercised),
+  `CubicKerrXpw_ReducedPrecision_RunsInDoubleWithANote`; `SpatialTests.SpatialXpw_PlaneWave_...` now asserts the device spec exists.
+* Docs: `plugins/gpu.md`, `nonlinear.md`, `transverse.md`, `testing.md`, `limitations.md`, CHANGELOG.
+

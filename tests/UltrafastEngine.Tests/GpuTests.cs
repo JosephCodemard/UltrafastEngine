@@ -765,6 +765,54 @@ namespace UltrafastEngine.Tests
             }
         }
 
+        /// <summary>A fused-silica plate with a cubic Kerr anisotropy (sigma = -1.2, [011] cut at 17 deg, Raman, self-steepening), input at 30 deg
+        /// with a little ellipticity so that the cross-polarised wave (XPW) is generated; 1-D, radial or cartesian.</summary>
+        private static RunResult XpwRun(string model, JsonObject compute, double sigma = -1.2)
+        {
+            var el = O("id", "cell", "type", "bulk", "material", "FusedSilica", "lengthM", 2e-3, "kerrAnisotropy", sigma, "kerrCutAxis", A(0.0, 1.0, 1.0), "kerrAzimuthDeg", 17.0,
+                "beam", model == "1d" ? O("kind", "constant", "radiusM", 60e-6) : O("kind", "gaussian", "w0M", 60e-6));
+            if (model == "radial") el.Set("transverse", O("model", "radial", "points", 24, "radiusM", 240e-6));
+            if (model == "cartesian") el.Set("transverse", O("model", "cartesian", "nx", 16, "ny", 16, "halfWidthM", 240e-6));
+            var sys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "xpwgpu", "elements", A(el)));
+            var pulse = O("shape", "gaussian", "centerWavelengthM", 800e-9, "durationFwhmS", 60e-15, "energyJ", model == "1d" ? 2.5e-6 : 6e-6, "polarization", O("angleDeg", 30.0, "ellipticity", 0.15));
+            return Simulation.Run(sys, Specs.RunSpec.FromJson(O("format", "ultrafast-run", "version", 2, "pulse", pulse,
+                "grid", O("auto", false, "n", 512, "windowS", 1.2e-12), "compute", compute)));
+        }
+
+        [Test(Category = "gpu", Reference = "cross-check: the CPU solver (EnvelopeProblem / SpatialEnvelopeProblem with the cubic chi(3) term, WP X1); XPW efficiency above 1e-4 so that the term matters", Tolerance = "1e-09")]
+        public void CubicKerrXpw_OneDimensionalAndSpatial_MatchTheCpu()
+        {
+            var devices = AllDevices();
+            foreach (var model in new[] { "1d", "radial", "cartesian" })
+            {
+                var c = XpwRun(model, O("backend", "cpu"));
+                var plain = c.Records[0].BIntegralRad;
+                Assert.Greater(plain, 0.3, model + ": real nonlinearity");
+                Assert.Greater(Diff(XpwRun(model, O("backend", "cpu"), 0.0), c), 1e-3, model + ": the anisotropic term changes the field (the test would otherwise not test it)");
+                foreach (var b in devices)
+                {
+                    var d = XpwRun(model, On(b));
+                    Assert.True(OnDevice(d), b.Name + " " + model + " ran on the device: " + Notes(d));
+                    Console.WriteLine("    " + b.Name + " " + model + " XPW: rel. field error " + Diff(d, c).ToString("E2") + ", B " + plain.ToString("F2") + " rad");
+                    Assert.Less(Diff(d, c), 1e-9, b.Name + " " + model + ": output field");
+                    Assert.Close(plain, d.Records[0].BIntegralRad, 1e-9, 0, b.Name + " " + model + ": B-integral");
+                }
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "the precision rule: a cubic Kerr anisotropy runs in double under compute.precision mixed (its kernels exist in double only) and says so", Tolerance = "1e-09")]
+        public void CubicKerrXpw_ReducedPrecision_RunsInDoubleWithANote()
+        {
+            foreach (var b in AllDevices())
+            {
+                var c = XpwRun("1d", O("backend", "cpu"));
+                var d = XpwRun("1d", On(b, O("precision", "mixed")));
+                Assert.True(OnDevice(d), b.Name + ": on the device: " + Notes(d));
+                Assert.True(Notes(d).Contains("cubic Kerr anisotropy") && Notes(d).Contains("ran in double"), b.Name + ": the note says it ran in double: " + Notes(d));
+                Assert.Less(Diff(d, c), 1e-9, b.Name + ": the double-precision result");
+            }
+        }
+
         [Test(Category = "gpu", Reference = "cross-check: the CPU solver")]
         public void Spatial_UppeCoupling_MatchesTheCpu()
         {

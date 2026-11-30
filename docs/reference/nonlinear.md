@@ -296,8 +296,8 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
   entry value; use a [transverse model](transverse.md) there. With beam tracking the beam leaving the element is carried to
   the later elements ([Components](components.md#kerr-lensed-beam-after-a-kerrlens-element)); `cellMode` gives the matched mode
   of a multipass cell to launch.
-* **Cubic anisotropy** is implemented for the 1-D envelope model and the spatial (`transverse`) model, both vector and on
-  the CPU (a GPU back-end runs such an element on the CPU and notes why). Carrier-resolved propagation, or
+* **Cubic anisotropy** is implemented for the 1-D envelope model and the spatial (`transverse`) model, both vector, on the CPU and on the
+  GPU in double precision (under `compute.precision` `mixed` it runs in double with a note; an FP32-only device leaves it on the CPU with the reason). Carrier-resolved propagation, or
   `transverse.polarization: "scalar"`, with σ ≠ 0 is an error, never silently ignored.
 * **Carrier-resolved model.** It is scalar (x): a y component is propagated linearly with a warning. It runs on the CPU.
 * **Phase-mismatched χ(2) crystals.** The integrator keeps the mismatch phase Δk·dz below 0.5 rad per step, so the

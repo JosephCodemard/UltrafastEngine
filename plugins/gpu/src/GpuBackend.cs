@@ -163,7 +163,7 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 var spec = ep.DeviceSpec();
                 if (spec == null) return "the element uses " + (ep.DeviceUnsupportedReason ?? "a feature only the CPU implements");
-                if (fp32Only && !EnvelopeStepper.SupportsReduced(spec)) return "the element needs double precision (orientational, user-defined or plasma responses, or a grid that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
+                if (fp32Only && !EnvelopeStepper.SupportsReduced(spec)) return "the element needs double precision (orientational, user-defined or plasma responses, a cubic Kerr anisotropy, or a grid that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
                 if (spec.N % 2 != 0) return "odd grid size";
                 if (!vendorFft && !GpuFft.BuiltInSupports(spec.N)) return "grid size " + spec.N + " is not a power of two (built-in GPU FFT)";
                 int pts = spec.N * (spec.Scalar ? 1 : 2);
@@ -250,7 +250,7 @@ namespace UltrafastEngine.Plugins.Gpu
             if (!(p is EnvelopeProblem ep) || WhyNot(p) != null || ComputeBackends.Settings.Reduced) return null;   // ensembles run in double only
             if (string.Equals(st.Method, "rk4ip", StringComparison.OrdinalIgnoreCase) || string.Equals(st.Method, "fixed", StringComparison.OrdinalIgnoreCase)) return null;
             var s = ep.DeviceSpec();
-            if (s == null || s.Responses != null || s.Plasma != null) return null;
+            if (s == null || s.Responses != null || s.Plasma != null || s.CubicAnisotropy != 0) return null;   // the ensemble kernel has no cubic term (WP X3)
             bool raman = s.RamanKernelFreq != null && s.RamanFraction > 0 && s.N2 != 0;
             var inv = CultureInfo.InvariantCulture;
             return string.Join("|", Name, SelectDevice(IsAuto).ToString(inv), s.N.ToString(inv), s.Scalar ? "s" : "v", raman ? "R" + Hash(s.RamanKernelFreq) + Hash(s.RamanAnisoFreq) : "-",
@@ -341,7 +341,7 @@ namespace UltrafastEngine.Plugins.Gpu
                     {
                         if (prec != DevicePrecision.Double)
                             stats.Notes.Add(stp.Precision == DevicePrecision.Single ? SingleNote : stp.Precision == DevicePrecision.Mixed ? MixedNote
-                                : mode + " precision not available for this element (orientational, user or plasma responses, or a grid that is not a power of two); ran in double");
+                                : mode + " precision not available for this element (orientational, user or plasma responses, a cubic Kerr anisotropy, or a grid that is not a power of two); ran in double");
                         return stp.Propagate(a0, st, stats, progress);
                     }
                 if (p is Crystals.Chi2Problem cp)

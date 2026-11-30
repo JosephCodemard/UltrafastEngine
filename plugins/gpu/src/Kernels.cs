@@ -374,11 +374,15 @@ KERNEL void UF(uf_env_raman_mul)(G cplx* C, G const cplx* K, G const cplx* Kb, i
    D = |Im(Ax* Nx + Ay* Ny)| / (k0 P) for the B-integral; per-group max of P -> part[po + g].
    raman: 0 none, 1 scalar (C0), 2 vector (C0..C4); C already convolved (multiply by dt).
    rot: 0 none, 1 scalar, 2 vector -- the orientational index changes (EnvelopeProblem.Nonlinear), Q already convolved
-   (centred order, padded length m): dnx += Q0, dny += Q1, coupling dnxy = Q2. */
+   (centred order, padded length m): dnx += Q0, dny += Q1, coupling dnxy = Q2.
+   Cubic (m3m) Kerr anisotropy (WP X3, EnvelopeProblem.AddCubicTerm): sg = sigma scales the isotropic electronic share by 1 - sigma,
+   kc = k0 n2 (1 - fR) sigma / Aeff (0 = off) and cu = the transverse components of the three cubic axes (ux0, uy0, ux1, uy1, ux2, uy2). */
 KERNEL void UF(uf_env_kerr)(G const cplx* T, G const cplx* C, int n, int scalar, int raman, real invA, real k0, real n2,
                         real fR, real dt, real cc, G cplx* R, G real* P, G real* D, G real* part, int po,
-                        G const cplx* Q, int rot, int m, G const cplx* U, int user, G const cplx* Dd, int disp)
+                        G const cplx* Q, int rot, int m, G const cplx* U, int user, G const cplx* Dd, int disp,
+                        real sg, real kc, G const real* cu)
 {
+    real el = (RL(1.0) - fR) * (RL(1.0) - sg);   /* isotropic share of the electronic Kerr response */
     LOC real sm[256];
     real pm = RL(0.0);
     int h = n >> 1;
@@ -394,8 +398,8 @@ KERNEL void UF(uf_env_kerr)(G const cplx* T, G const cplx* C, int n, int scalar,
             ry = fR * (iso + C[3 * n + i].x * dt);
             rxy = C[4 * n + i].x * dt;
         }
-        real dnx = n2 * ((RL(1.0) - fR) * (ix + RL(2.0) / RL(3.0) * iy) + rx);
-        real dny = n2 * ((RL(1.0) - fR) * (iy + RL(2.0) / RL(3.0) * ix) + ry);
+        real dnx = n2 * (el * (ix + RL(2.0) / RL(3.0) * iy) + rx);
+        real dny = n2 * (el * (iy + RL(2.0) / RL(3.0) * ix) + ry);
         real qxy = RL(0.0);
         if (rot != 0) {
             int c = i + h; if (c >= n) c -= n;
@@ -421,6 +425,15 @@ KERNEL void UF(uf_env_kerr)(G const cplx* T, G const cplx* C, int n, int scalar,
                 real d = n2 * fR * rxy;
                 nx = cadd(nx, cimul(ay, k0 * d));
                 ny = cadd(ny, cimul(ax, k0 * d));
+            }
+            if (kc != RL(0.0)) {
+                for (int a = 0; a < 3; a++) {
+                    real ux = cu[2 * a], uy = cu[2 * a + 1];
+                    cplx ca = C2(ux * ax.x + uy * ay.x, ux * ax.y + uy * ay.y);
+                    cplx t = cimul(ca, kc * cabs2(ca));
+                    nx = cadd(nx, C2(ux * t.x, ux * t.y));
+                    ny = cadd(ny, C2(uy * t.x, uy * t.y));
+                }
             }
             R[n + i] = ny;
         }
@@ -1027,9 +1040,10 @@ KERNEL void uf_sp_raman_mul(G cplx* C, G const cplx* K, G const cplx* Kb, int n,
    rot: 0 none, 1 scalar, 2 vector orientational index changes from Q (uf_rot_in layout, already convolved; rows of n). */
 KERNEL void uf_sp_kerr(G const cplx* T, G const cplx* C, int block, int vector, int raman, double k0, double n2, double fR, double dt,
                        double cc, G cplx* R, G double* P, G double* D, G const cplx* Q, int rot, int m, int n, int M,
-                       G const cplx* U, int user)
+                       G const cplx* U, int user, double sg, double kc, G const double* cu)
 {
     int h = n >> 1;
+    double el = (1.0 - fR) * (1.0 - sg);   /* isotropic share of the electronic Kerr response (WP X3: sg = cubic anisotropy sigma) */
     for (int i = GID; i < block; i += GSZ) {
         cplx ax = T[i];
         cplx ay = vector ? T[block + i] : C2(0.0, 0.0);
@@ -1042,8 +1056,8 @@ KERNEL void uf_sp_kerr(G const cplx* T, G const cplx* C, int block, int vector, 
             ry = fR * (iso + C[3 * block + i].x * dt);
             rxy = C[4 * block + i].x * dt;
         }
-        double dnx = n2 * ((1.0 - fR) * (ix + (vector ? 2.0 / 3.0 * iy : 0.0)) + rx);
-        double dny = vector ? n2 * ((1.0 - fR) * (iy + 2.0 / 3.0 * ix) + ry) : 0.0;
+        double dnx = n2 * (el * (ix + (vector ? 2.0 / 3.0 * iy : 0.0)) + rx);
+        double dny = vector ? n2 * (el * (iy + 2.0 / 3.0 * ix) + ry) : 0.0;
         double qxy = 0.0;
         if (rot != 0) {
             int r = i / n, t = i - r * n, c = t + h; if (c >= n) c -= n;
@@ -1069,6 +1083,15 @@ KERNEL void uf_sp_kerr(G const cplx* T, G const cplx* C, int block, int vector, 
                 double d = n2 * fR * rxy;
                 nx = cadd(nx, cimul(ay, k0 * d));
                 ny = cadd(ny, cimul(ax, k0 * d));
+            }
+            if (kc != 0.0) {   /* cubic (m3m) anisotropy: the delta_ijkl term of EnvelopeProblem.AddCubicTerm, kc = k0 n2 s (1 - fR) sigma */
+                for (int a = 0; a < 3; a++) {
+                    double ux = cu[2 * a], uy = cu[2 * a + 1];
+                    cplx ca = C2(ux * ax.x + uy * ay.x, ux * ax.y + uy * ay.y);
+                    cplx t = cimul(ca, kc * cabs2(ca));
+                    nx = cadd(nx, C2(ux * t.x, ux * t.y));
+                    ny = cadd(ny, C2(uy * t.x, uy * t.y));
+                }
             }
             R[block + i] = ny;
         }
