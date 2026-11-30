@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **801 tests** in 86 classes. **534** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **29** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **805 tests** in 87 classes. **538** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **29** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -70,6 +70,7 @@ Every C# test of the engine: **801 tests** in 86 classes. **534** of them check 
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
 | [Nonlinear envelope propagation](#propagationtests) | `PropagationTests` | 11 | 7 |
 | [Pulse calculator: time-bandwidth product, transform limit, chirp](#pulsecalculatortests) | `PulseCalculatorTests` | 7 | 6 |
+| [Instrument read-outs on the device (FROG, d-scan, cross-correlator)](#readoutdevicetests) | `ReadoutDeviceTests` | 4 | 4 |
 | [Reference audit fixes (C4)](#referenceaudittests) | `ReferenceAuditTests` | 9 | 9 |
 | [Instrument axes, resolution and measured-data resolution](#resolutiontests) | `ResolutionTests` | 7 | 1 |
 | [Resource limits (threads, memory, GPU caps)](#resourcelimittests) | `ResourceLimitTests` | 7 | 7 |
@@ -1171,6 +1172,17 @@ Pulse calculator: time-bandwidth product, transform limit, chirp.
 | `Tbp_OfGaussianAndSech2_MatchesTheTextbookValues` | Diels & Rudolph, Ultrashort Laser Pulse Phenomena, table 2.1: 2 ln2 / pi = 0.4413, sech^2 0.3148 | 1e-4 |
 | `Tbp_OfLorentzianAndAsymmetricExponential_MatchesANumericalTransform` | closed forms ln2 sqrt(sqrt2-1)/pi and ln2/(2 pi) against a brute-force Fourier transform of the field | 1e-3 |
 | `Tbp_OfLorentzianAndAsymmetricExponential_MatchesTheTable` | Diels & Rudolph table 2.1: Lorentzian 0.142, one-sided (asymmetric) exponential 0.110 | 1e-3 |
+
+## ReadoutDeviceTests
+
+Instrument read-outs on the device (FROG, d-scan, cross-correlator).
+
+| test | reference | tolerance |
+|---|---|---|
+| `BatchTransforms_RowsMatchSpectralTransform_AndRoundTrip` | G6: the transform of a row of known spectrum; Parseval | 1e-9 |
+| `CpuBackend_RunsReadoutsOnTheCpu` | G6: no device back-end: the read-out runs on the CPU and says why | -- |
+| `Fallback_SmallProblem_RunsOnTheCpu_WithTheSameOutput` | G6: the fall-back to the CPU gives the same output | -- |
+| `Traces_OnTheDevice_EqualTheCpu` | G6: device read-outs equal the CPU read-outs | 1e-9 |
 
 ## ReferenceAuditTests
 
