@@ -1035,10 +1035,11 @@ namespace UltrafastEngine.Tests
 
         /// <summary>A fused-silica plate with a cubic Kerr anisotropy (sigma = -1.2, [011] cut at 17 deg, Raman, self-steepening), input at 30 deg
         /// with a little ellipticity so that the cross-polarised wave (XPW) is generated; 1-D, radial or cartesian.</summary>
-        private static RunResult XpwRun(string model, JsonObject compute, double sigma = -1.2)
+        private static RunResult XpwRun(string model, JsonObject compute, double sigma = -1.2, bool withoutKeys = false)
         {
             var el = O("id", "cell", "type", "bulk", "material", "FusedSilica", "lengthM", 2e-3, "kerrAnisotropy", sigma, "kerrCutAxis", A(0.0, 1.0, 1.0), "kerrAzimuthDeg", 17.0,
                 "beam", model == "1d" ? O("kind", "constant", "radiusM", 60e-6) : O("kind", "gaussian", "w0M", 60e-6));
+            if (withoutKeys) { el.Remove("kerrAnisotropy"); el.Remove("kerrCutAxis"); el.Remove("kerrAzimuthDeg"); }
             if (model == "radial") el.Set("transverse", O("model", "radial", "points", 24, "radiusM", 240e-6));
             if (model == "cartesian") el.Set("transverse", O("model", "cartesian", "nx", 16, "ny", 16, "halfWidthM", 240e-6));
             var sys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "xpwgpu", "elements", A(el)));
@@ -1073,7 +1074,7 @@ namespace UltrafastEngine.Tests
         {
             foreach (var b in AllDevices())
             {
-                foreach (var model in new[] { "1d", "radial" })   // radial: WP G7 (spatial elements run mixed / single unless they carry such a term)
+                foreach (var model in new[] { "1d", "radial", "cartesian" })   // spatial: WP G7 (spatial elements run mixed / single unless they carry such a term)
                 {
                     var c = XpwRun(model, O("backend", "cpu"));
                     var d = XpwRun(model, On(b, O("precision", "mixed")));
@@ -1082,6 +1083,24 @@ namespace UltrafastEngine.Tests
                     Assert.Less(Diff(d, c), 1e-9, b.Name + " " + model + ": the double-precision result");
                 }
             }
+        }
+
+        [Test(Category = "gpu", Reference = "identity: kerrAnisotropy = 0 is the isotropic Kerr tensor, so the device run equals the run of the same element without the anisotropy keys bit for bit (double), and under mixed / single precision it is not forced into double", Tolerance = "exact")]
+        public void CubicKerrXpw_SigmaZero_IsBitIdenticalToNoAnisotropy()
+        {
+            foreach (var b in AllDevices())
+                foreach (var model in new[] { "1d", "radial", "cartesian" })
+                {
+                    var zero = XpwRun(model, On(b), 0.0); var none = XpwRun(model, On(b), 0.0, true);
+                    Assert.True(OnDevice(zero) && OnDevice(none), b.Name + " " + model + ": on the device: " + Notes(zero));
+                    Assert.Greater(zero.Output.Ax.Max(c => c.Magnitude), 0, "field present");
+                    for (int i = 0; i < zero.Output.Ax.Length; i++)
+                    {
+                        Assert.True(zero.Output.Ax[i] == none.Output.Ax[i] && zero.Output.Ay[i] == none.Output.Ay[i], b.Name + " " + model + ": sample " + i + " differs bit for bit");
+                    }
+                    var red = XpwRun(model, On(b, O("precision", "mixed")), 0.0);
+                    Assert.False(Notes(red).Contains("cubic Kerr anisotropy"), b.Name + " " + model + ": sigma = 0 is not treated as anisotropic: " + Notes(red));
+                }
         }
 
         [Test(Category = "gpu", Reference = "cross-check: the CPU solver")]
@@ -1134,6 +1153,43 @@ namespace UltrafastEngine.Tests
                 Assert.Less(Diff(r, cpu), 1e-9, "concurrent run matches the CPU");
             }
             Assert.Equal(0, b.RunningOn(b.Devices.First(d => d.Usable).Index), "all device slots released");
+        }
+
+        [Test(Category = "gpu", Reference = "R1: GpuContext.Alloc enforces compute.gpuMemoryLimitBytes on the live total (buffers and built-in FFT scratch, all streams of the context): the request that would pass the cap throws, nothing is counted for it, freeing makes room again; no cap: no limit", Tolerance = "exact byte counts")]
+        public void GpuMemoryLimit_AllocEnforcesTheCap_AndFftPlansAreCounted()
+        {
+            var b = Device();
+            var ctx = b.Context(b.Devices.First(d => d.Usable).Index);
+            var prev = ComputeBackends.Settings;
+            try
+            {
+                long baseline = ctx.AllocatedBytes;
+                ComputeBackends.Settings = new ComputeSettings { GpuMemoryLimitBytes = baseline + 10000 };
+                var a = ctx.Alloc(6000);
+                Assert.Equal(baseline + 6000, ctx.AllocatedBytes, "6000 bytes counted");
+                string msg = null;
+                try { ctx.Alloc(6000); } catch (GpuException e) { msg = e.Message; }
+                Assert.True(msg != null && msg.Contains("compute.gpuMemoryLimitBytes"), "the second buffer passes the cap and is refused, naming the option: " + msg);
+                Assert.Equal(baseline + 6000, ctx.AllocatedBytes, "the refused request counts nothing");
+                var c = ctx.Alloc(4000);   // exactly at the cap: allowed
+                a.Dispose();
+                var d = ctx.Alloc(6000);   // freed: room again
+                c.Dispose(); d.Dispose();
+                Assert.Equal(baseline, ctx.AllocatedBytes, "everything given back");
+                // an FFT plan: its scratch and twiddles go through Alloc and are counted, so a plan above the cap is refused
+                ComputeBackends.Settings = new ComputeSettings { GpuMemoryLimitBytes = baseline + 1000 };
+                var s = GpuBackend.StreamFor(ctx);
+                msg = null;
+                try { using (new GpuFft(s, 4096, 4, false)) { } } catch (GpuException e) { msg = e.Message; }
+                Assert.True(msg != null && msg.Contains("compute.gpuMemoryLimitBytes"), "FFT plan above the cap is refused: " + msg);
+                Assert.Equal(baseline, ctx.AllocatedBytes, "the refused plan leaves nothing allocated");
+                ComputeBackends.Settings = new ComputeSettings { GpuMemoryLimitBytes = baseline + (4L << 20) };
+                using (var plan = new GpuFft(s, 4096, 4, false)) Assert.Greater(ctx.AllocatedBytes, baseline, "the plan holds counted memory");
+                Assert.Equal(baseline, ctx.AllocatedBytes, "released with the plan");
+                ComputeBackends.Settings = new ComputeSettings();
+                using (var big = ctx.Alloc(1L << 24)) Assert.Greater(ctx.AllocatedBytes, baseline, "no cap: no limit");
+            }
+            finally { ComputeBackends.Settings = prev; }
         }
 
         [Test(Reference = "pure function: a problem above compute.gpuMemoryLimitBytes is named, one at or below it, or with no limit, is not", Tolerance = "exact")]

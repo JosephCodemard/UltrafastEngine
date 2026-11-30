@@ -106,6 +106,62 @@ namespace UltrafastEngine.Tests
             Assert.True(MaxRel(Arr(small, "xc", "signal"), Arr(cpu, "xc", "signal")) == 0, "cross-correlator likewise");
         }
 
+        /// <summary>Takes (and later gives back) every slot of every usable device of every back-end: the slot gate is private, so the test
+        /// enters it through reflection exactly as a running propagation would.</summary>
+        private sealed class SlotHolder : IDisposable
+        {
+            private readonly System.Collections.Generic.List<(object gate, System.Reflection.MethodInfo exit)> _held = new System.Collections.Generic.List<(object, System.Reflection.MethodInfo)>();
+            public SlotHolder(int limit)
+            {
+                foreach (GpuBackend b in new GpuBackend[] { GpuPlugin.Cuda, GpuPlugin.OpenCl })
+                {
+                    if (b.Unavailable != null) continue;
+                    var gateM = typeof(GpuBackend).GetMethod("Gate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                    foreach (var d in b.Devices.Where(x => x.Usable))
+                    {
+                        var gate = gateM.Invoke(b, new object[] { d.Index });
+                        var enter = gate.GetType().GetMethod("Enter"); var exit = gate.GetType().GetMethod("Exit");
+                        for (int i = 0; i < limit; i++) { Assert.True((bool)enter.Invoke(gate, new object[] { limit, false }), "slot taken"); _held.Add((gate, exit)); }
+                    }
+                }
+            }
+            public void Dispose() { foreach (var (g, e) in _held) e.Invoke(g, null); _held.Clear(); }
+        }
+
+        [Test(Category = "gpu", Reference = "G6: with every device slot busy an explicit back-end waits for a slot (no loss, no CPU fall-back), and \"auto\" (when it selects a device: a real GPU, not PoCL) runs the batched transforms on the CPU with the reason \"all device slots busy\" and the CPU's bitwise output")]
+        public void BusySlots_ExplicitWaits_AutoFallsBackToTheCpu()
+        {
+            var b = Device();
+            var cpu = Read(O("backend", "cpu"), Instruments());
+            // explicit back-end: the transform waits until the slot is given back, then runs on the device
+            var explicitB = O("backend", b.Name, "gpuMinPoints", 1, "deviceSlots", 1);
+            RunResult waited; long d0 = BatchTransforms.DeviceCalls;
+            var holder = new SlotHolder(1);
+            var task = System.Threading.Tasks.Task.Run(() => Read(explicitB, Instruments()));
+            Assert.False(task.Wait(1500), "all slots busy: the explicit back-end waits");
+            holder.Dispose();
+            Assert.True(task.Wait(60000), "the slot was given back: the read-out finishes");
+            waited = task.Result;
+            Assert.True(BatchTransforms.DeviceCalls > d0, "the waiting transforms then ran on the device");
+            Assert.True(MaxRel(Arr(waited, "shg", "trace"), Arr(cpu, "shg", "trace")) < 1e-9, "result as the CPU's to 1e-9");
+            // auto: only where it selects a device (PoCL is a CPU device and is not chosen by auto)
+            var auto = O("backend", "auto", "gpuMinPoints", 1, "deviceSlots", 1);
+            d0 = BatchTransforms.DeviceCalls;
+            Read(auto, Instruments());
+            if (BatchTransforms.DeviceCalls == d0) { Console.WriteLine("    auto selects no device here (" + BatchTransforms.LastReason + "): the auto fall-back part is skipped"); return; }
+            RunResult busy; long c0;
+            using (new SlotHolder(1))
+            {
+                c0 = BatchTransforms.CpuCalls; d0 = BatchTransforms.DeviceCalls;
+                busy = Read(auto, Instruments());
+                Assert.True(BatchTransforms.DeviceCalls == d0 && BatchTransforms.CpuCalls > c0, "all slots busy: nothing runs on the device");
+                Assert.True(BatchTransforms.LastReason.Contains("all device slots busy"), "reason: " + BatchTransforms.LastReason);
+            }
+            Assert.True(MaxRel(Arr(busy, "shg", "trace"), Arr(cpu, "shg", "trace")) == 0, "FROG fall-back is bitwise the CPU read-out");
+            Assert.True(MaxRel(Arr(busy, "xc", "signal"), Arr(cpu, "xc", "signal")) == 0, "cross-correlator likewise");
+            Assert.True(MaxRel(Arr(busy, "ds", "trace"), Arr(cpu, "ds", "trace")) == 0, "d-scan likewise");
+        }
+
         [Test(Category = "gpu", Reference = "G6: no device back-end: the read-out runs on the CPU and says why")]
         public void CpuBackend_RunsReadoutsOnTheCpu()
         {

@@ -267,10 +267,10 @@ namespace UltrafastEngine.Plugins.Gpu
 
         public override GpuBuffer Alloc(long bytes)
         {
+            Reserve(bytes);
             int err;
             var m = Api.CreateBuffer(Ctx, 1 /* READ_WRITE */, (nuint)Math.Max(16, bytes), null, &err);
-            OpenClApi.Check(err, "clCreateBuffer (" + bytes + " bytes)");
-            Track(bytes);
+            try { OpenClApi.Check(err, "clCreateBuffer (" + bytes + " bytes)"); } catch { Track(-bytes); throw; }
             return new ClBuffer(this, Api, m, bytes);
         }
 

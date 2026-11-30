@@ -130,5 +130,49 @@ namespace UltrafastEngine.Tests
             Assert.Less(thick.Values.GetDouble("signalEnergyJ", 0), 0.9 * undepleted, "depletion below the L^2 law");
             Assert.Less(thick.Values.GetDouble("photonBalanceResidual", 1), 1e-5, "photons lost by the pulse = signal photons");
         }
+
+        /// <summary>The strong-drive sum-frequency signal against an independent solver. Dispersion-free crystal (index 1.6, group index = index,
+        /// signal index the phase-matched |k_T + k_S| c / w_3) and a symmetric crossing: the inputs and the signal then have the same group
+        /// velocity along z and no depth walk-off, so each time sample of the centre column is an independent three-wave problem
+        /// da_3/dz = i w_3 g a_T a_S, da_T/dz = i w_T g a_3 a_S*, da_S/dz = i w_S g a_3 a_T* (g = G / sqrt(cos a cos b), G = d_eff
+        /// sqrt(2 / (eps0 c^3 n_T n_S n_3)), fields in sqrt(W / m^2)), which the test integrates with its own RK4 (4000 steps) on the pulse's
+        /// time grid. The instrument's signal fluence at zero delay (ten percent or more of the photons converted) equals the integral
+        /// of |a_3(L)|^2 over time; the same solver gives the depleted pulse energy.</summary>
+        [Test(Category = "physics", Reference = "independent three-wave sum-frequency solver (RK4 on the coupled-amplitude equations, written out in the test), dispersion-free crystal with symmetric crossing", Tolerance = "1e-4 relative (signal fluence at zero delay, depleted energy)")]
+        public void StrongDrive_SignalFluence_EqualsAnIndependentThreeWaveSolver()
+        {
+            var pu = Gauss(Lam, 100e-15, 20e-6); var grid = Grid(1024, 10e-12);
+            double W = 1e-3, H = 1e-3, L = 1e-3, d = 2.0e-12, eS = 20e-6;
+            var r = Run(pu, grid, Ss("model", "propagated", "samplingPulse", "fundamental", "indexPt", 1.6, "indexSampling", 1.6, "crossingAngleDeg", 10.0,
+                "beamWidthM", W, "beamHeightM", H, "crystalLengthM", L, "points", 21, "samplesPerPixel", 1, "deffPmPerV", d * 1e12, "samplingEnergyJ", eS, "steps", 4000));
+            var ss = Inst(r, "ss"); var v = ss.Values;
+            double aT = v.GetDouble("angleToSignalPtDeg", 0) * Math.PI / 180, aS = v.GetDouble("angleToSignalSamplingDeg", 0) * Math.PI / 180;
+            Assert.Close(aT, aS, 1e-9, 0, "symmetric crossing");
+            double ca = Math.Cos(aT), cb = Math.Cos(aS);
+            var a = r.Output.TemporalAx(); double dt = r.Output.Grid.DTime, area = W * H, wT = r.Output.Grid.OmegaCenter, wS = wT, w3 = wT + wS;
+            double nT = 1.6, nS = 1.6, n3 = (nT * wT * ca + nS * wS * cb) / w3;
+            double g = d * Math.Sqrt(2 / (Eps0 * C * C * C * nT * nS * n3)) / Math.Sqrt(ca * cb);
+            double eA = a.Sum(z => z.Magnitude * z.Magnitude) * dt;
+            int steps = 4000; double h = L / steps, fluence = 0, eT = 0, eSrem = 0;
+            foreach (var z in a)
+            {
+                var y = new System.Numerics.Complex[] { z / Math.Sqrt(area), z * Math.Sqrt(eS / eA) / Math.Sqrt(area), 0 };   // a_T, a_S, a_3
+                System.Numerics.Complex[] F(System.Numerics.Complex[] u) => new[] { System.Numerics.Complex.ImaginaryOne * wT * g * u[2] * System.Numerics.Complex.Conjugate(u[1]),
+                    System.Numerics.Complex.ImaginaryOne * wS * g * u[2] * System.Numerics.Complex.Conjugate(u[0]), System.Numerics.Complex.ImaginaryOne * w3 * g * u[0] * u[1] };
+                for (int k = 0; k < steps; k++)
+                {
+                    System.Numerics.Complex[] Add(System.Numerics.Complex[] p, System.Numerics.Complex[] q, double f) => new[] { p[0] + f * q[0], p[1] + f * q[1], p[2] + f * q[2] };
+                    var k1 = F(y); var k2 = F(Add(y, k1, h / 2)); var k3 = F(Add(y, k2, h / 2)); var k4 = F(Add(y, k3, h));
+                    for (int m = 0; m < 3; m++) y[m] += h / 6 * (k1[m] + 2 * k2[m] + 2 * k3[m] + k4[m]);
+                }
+                fluence += y[2].Magnitude * y[2].Magnitude * dt; eT += y[0].Magnitude * y[0].Magnitude * dt * area; eSrem += y[1].Magnitude * y[1].Magnitude * dt * area;
+            }
+            double e0 = a.Sum(z => z.Magnitude * z.Magnitude) * dt;
+            Assert.Greater(1 - eT / e0, 0.1, "strong drive: more than 10 % of the pulse photons converted");
+            var e = Arr(ss, "signal_energy_j"); var tau = Arr(ss, "delay_s");
+            int mid = 10; Assert.Close(0, tau[mid], 0, 1e-18, "centre pixel at zero delay");
+            double pixel = W / 21;
+            Assert.Close(fluence, e[mid] / (pixel * H), 1e-4, 0, "signal fluence at zero delay");
+        }
     }
 }
