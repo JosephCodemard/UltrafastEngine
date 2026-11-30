@@ -32,10 +32,17 @@ namespace UltrafastEngine.Engine
             double wRef = e.Json.Has("referenceWavelengthM") ? 2 * Math.PI * Cl / Num(c, e, "referenceWavelengthM", 0) : w0;
             double nEff = Num(c, e, "effectiveIndex", 1.45);
 
-            // ---- dispersion: Taylor coefficients, a D(lambda) / beta2(lambda) curve, or a material
+            // ---- dispersion: Taylor coefficients, a D(lambda) / beta2(lambda) curve, or a material (a gas fill, optionally guided by a hollow capillary)
             IRefractiveIndex index; string dispDesc; Func<double, double> beta2At;
             double[] betas = null;
-            if (e.Json.Has("betasSkPerM") || e.Json.Has("betas") || e.Json.Has("betasPsKm"))
+            Material fill = null; Capillary cap = null;
+            var capJ = e.Json.GetObject("capillary");
+            if (e.Json.Has("capillary") && capJ == null) throw new JsonException("fiber '" + e.Id + "': \"capillary\" is an object {coreRadiusM, mode, claddingMaterial | claddingIndex}.");
+            if (capJ != null && !e.Json.Has("material"))
+                throw new JsonException("fiber '" + e.Id + "': a \"capillary\" needs the gas that fills it as \"material\" (for example \"Ar\" or a material with a gas block); its dispersion is the gas's plus the Marcatili-Schmeltzer waveguide term, so do not give \"betasSkPerM\", \"betasPsKm\" or \"dispersion\".");
+            if (capJ != null && (e.Json.Has("betasSkPerM") || e.Json.Has("betas") || e.Json.Has("betasPsKm") || e.Json.Has("dispersion")))
+                throw new JsonException("fiber '" + e.Id + "': with a \"capillary\" the dispersion comes from the gas (\"material\") and the Marcatili-Schmeltzer mode; remove \"betasSkPerM\" / \"betasPsKm\" / \"dispersion\".");
+            if (capJ == null && (e.Json.Has("betasSkPerM") || e.Json.Has("betas") || e.Json.Has("betasPsKm")))
             {
                 // "betas" is the old name of "betasSkPerM"; files are migrated on load (Schema/Migrations.cs), a hand-built element may still carry it
                 string sk = e.Json.Has("betasSkPerM") ? "betasSkPerM" : "betas";
@@ -50,7 +57,7 @@ namespace UltrafastEngine.Engine
                 beta2At = w => { double d = w - wRef, s = 0, f = 1; for (int k = 0; k < bb.Length; k++) { s += bb[k] * Math.Pow(d, k) / f; f *= k + 1; } return s; };
                 dispDesc = "Taylor beta_2..beta_" + (betas.Length + 1) + " at " + (2 * Math.PI * Cl / wRef * 1e9).ToString("G6", CultureInfo.InvariantCulture) + " nm";
             }
-            else if (e.Json.Has("dispersion"))
+            else if (capJ == null && e.Json.Has("dispersion"))
             {
                 var d = e.Json.GetObject("dispersion") ?? throw new JsonException("fiber \"dispersion\": an object {wavelengthsM, dPsNmKm | beta2S2PerM}");
                 var wl = d.GetDoubleArray("wavelengthsM") ?? d.GetDoubleArray("wavelengthsNm")?.Select(x => x * 1e-9).ToArray() ?? throw new JsonException("fiber dispersion needs wavelengthsM");
@@ -64,9 +71,17 @@ namespace UltrafastEngine.Engine
             else if (e.Json.Has("material"))
             {
                 var m0 = GetMaterial(c, Str(c, e, "material", null));
+                fill = m0;
                 index = m0.Index;
-                beta2At = w => { double h = w * 1e-3; var o = new[] { w - h, w, w + h }; var n = new double[3]; m0.Index.Evaluate(o, n); return (n[2] * o[2] - 2 * n[1] * o[1] + n[0] * o[0]) / (Cl * h * h); };
                 dispDesc = "material " + m0.Name;
+                if (capJ != null)
+                {
+                    cap = CapillarySpec(c, e, capJ, m0, w0);
+                    index = new CapillaryIndex(m0.Index, cap.A, cap.U, cap.Mode);
+                    dispDesc = index.Description;
+                }
+                var ix = index;
+                beta2At = w => { double h = w * 1e-3; var o = new[] { w - h, w, w + h }; var n = new double[3]; ix.Evaluate(o, n); return (n[2] * o[2] - 2 * n[1] * o[1] + n[0] * o[0]) / (Cl * h * h); };
             }
             else throw new JsonException("fiber needs its dispersion: \"betasSkPerM\" (s^n/m from beta2), \"betasPsKm\" (ps^n/km), \"dispersion\" {wavelengthsM, dPsNmKm} or \"material\".");
 
@@ -87,6 +102,7 @@ namespace UltrafastEngine.Engine
                 areaDesc = string.Format(CultureInfo.InvariantCulture, "A_eff(lambda) table: {0:G4} um^2 at the carrier, {1:G4} um^2 at its shortest and {2:G4} um^2 at its longest wavelength",
                     a0 * 1e12, at(double.PositiveInfinity) * 1e12, at(0) * 1e12);
             }
+            if (cap != null && double.IsNaN(aeff)) aeff = HollowCapillaryMode.AreaFactor(cap.U) * cap.A * cap.A;   // the J0 mode: 1.4972 a^2 for EH11
             double shockTime = Num(c, e, "shockTimeS", double.NaN);
             if (double.IsInfinity(shockTime) || (e.Json.Has("shockTimeS") && double.IsNaN(shockTime)))
                 throw new JsonException("fiber '" + e.Id + "': \"shockTimeS\" must be a finite number of seconds (1/omega0 = " + (1 / w0).ToString("G4", CultureInfo.InvariantCulture) + " s is the default).");
@@ -105,7 +121,8 @@ namespace UltrafastEngine.Engine
             }
             else
             {
-                n2 = Num(c, e, "n2", 2.6e-20);
+                // a gas fill brings its own (pressure-scaled) n2; otherwise silica's
+                n2 = Num(c, e, "n2", fill != null && fill.IsGas ? fill.N2 : 2.6e-20);
                 if (double.IsNaN(aeff)) throw new JsonException("fiber needs \"gamma\" (1/(W m)), or \"n2\" with \"effectiveAreaM2\" / \"modeFieldDiameterM\".");
                 gamma0 = n2 * w0 / (Cl * aeff);
             }
@@ -126,8 +143,21 @@ namespace UltrafastEngine.Engine
             var att = new FiberLossGain(loss, flatGain, gainShape);
 
             // ---- the material and the inner bulk element
-            var mat = new Material { Name = "fiber:" + e.Id, Index = index, N2 = n2, Attenuation = att.HasAny ? att : null };
-            string ramanKind = "silica";
+            IAttenuation attenuation = att.HasAny ? att : null;
+            if (cap != null) attenuation = new CapillaryLoss(fill.Index, cap.Cladding, cap.A, cap.U, attenuation, fill.Attenuation);
+            var mat = new Material { Name = "fiber:" + e.Id, Index = index, N2 = n2, Attenuation = attenuation };
+            bool gas = fill != null && fill.IsGas;
+            if (gas)
+            {
+                // a gas fill keeps what makes it a gas: the orientational (rotational Raman) response, and the species and state the
+                // ionisation model reads; the electronic Kerr response of a gas has no vibrational Raman part (raman "none" by default)
+                // "raman": false switches off every delayed response, the rotational one included (as on any other element)
+                bool ramanOff = e.Json.TryGet("raman", out var rOff) && rOff.Kind == JsonKind.Bool && !rOff.AsBool();
+                mat.IsGas = true; mat.Rotational = ramanOff ? null : fill.Rotational; mat.GasSpecies = fill.GasSpecies; mat.GasPressureBar = fill.GasPressureBar; mat.GasTemperatureK = fill.GasTemperatureK;
+                foreach (var kv in fill.Used) mat.Used[kv.Key] = kv.Value;
+                if (!e.Json.Has("gamma") && !e.Json.Has("n2") && fill.Provenance.TryGetValue("n2", out var pn2)) mat.Provenance["n2"] = pn2;
+            }
+            string ramanKind = gas ? "none" : "silica";
             if (e.Json.TryGet("raman", out var rj) && rj.Kind == JsonKind.String) ramanKind = rj.AsString();
             if (e.Json.TryGet("raman", out rj) && rj.Kind == JsonKind.Bool && !rj.AsBool()) ramanKind = "none";
             if (rj != null && rj.Kind == JsonKind.Object)
@@ -165,12 +195,24 @@ namespace UltrafastEngine.Engine
                 if (!double.IsNaN(shockTime)) ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "shock time {0:G4} fs (1/omega0 = {1:G4} fs){2}", shockTime * 1e15, 1e15 / w0,
                     areaRatio != null ? "; with an effectiveArea table as well: a published shock time that already includes the area slope counts it twice" : ""));
             }
+            if (cap != null)
+            {
+                if (ce.Active != null && ce.Nonlinear == null)
+                    throw new ModelException("fiber '" + e.Id + "': the \"capillary\" mode is a 1-D model of the EH_1m mode (its loss and dispersion); a transverse (spatial) model would propagate a free beam instead: remove the \"transverse\" setting.");
+                double ng = fill.IndexAt(w0), ncl = HollowCapillaryMode.IndexAt(cap.Cladding, w0);
+                double aLoss = 2 * HollowCapillaryMode.FieldAttenuationPerM(w0, ng, ncl, cap.A, cap.U);
+                ce.Notes.Add(string.Format(CultureInfo.InvariantCulture,
+                    "capillary {0}: core radius {1:G4} um, cladding n = {2:G6} ({3}); at the carrier: loss {4:G4} dB/m (transmission {5:G4} over {6:G4} m), waveguide beta2 {7:G4} fs^2/m, total beta2 {8:G4} fs^2/m, A_eff {9:G4} a^2 (Marcatili-Schmeltzer 1964)",
+                    cap.Mode, cap.A * 1e6, ncl, cap.CladdingName, aLoss * 10 / Math.Log(10), Math.Exp(-aLoss * L), L,
+                    HollowCapillaryMode.WaveguideBeta2(w0, ng, cap.A, cap.U) * 1e30, beta2At(w0) * 1e30, aeff / (cap.A * cap.A)));
+            }
             ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "fiber: {0}; gamma {1:G4} /(W m){2}; A_eff {3:G3} um^2; {4}", dispDesc, gamma0,
-                gammaExpr != null ? " at z = 0 (gamma(z) = " + gammaExpr + ")" : "", aeff * 1e12, att.Description));
+                gammaExpr != null ? " at z = 0 (gamma(z) = " + gammaExpr + ")" : "", aeff * 1e12, cap != null ? "loss: the capillary mode's (above)" + (att.HasAny ? " + " + att.Description : "") : att.Description));
             // the beam leaves the fibre as its mode: restart beam tracking at a waist of the mode radius at the end face
             if (saved != null)
             {
-                double wMode = Math.Sqrt(aeff / Math.PI), lam = 2 * Math.PI * Cl / w0;
+                // a capillary's EH11 mode couples best to a Gaussian of waist 0.6435 a (Abrams, IEEE JQE 8, 838 (1972)); other modes: sqrt(A_eff / pi)
+                double wMode = cap != null && cap.Mode == "EH11" ? 0.6435 * cap.A : Math.Sqrt(aeff / Math.PI), lam = 2 * Math.PI * Cl / w0;
                 var q = new Complex(0, Math.PI * wMode * wMode / lam);
                 c.Track = new Optics.BeamState(q, q, lam);
                 ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "beam tracking restarts at the fibre end: mode radius {0:G3} um", wMode * 1e6));
@@ -353,6 +395,35 @@ namespace UltrafastEngine.Engine
                 double b = w < _gw[0] || w > _gw[_gw.Length - 1] ? double.NaN : _betaSpline.Evaluate(w);
                 nOut[i] = double.IsNaN(b) ? double.NaN : c * (_n * _w0 / c + _n * (w - _w0) / c + b) / w;
             }
+        }
+    }
+
+    public static partial class Compiler
+    {
+        /// <summary>A fibre's hollow-capillary block, resolved: core radius a, the J0 zero u of the EH_1m mode, the cladding index.</summary>
+        private sealed class Capillary { public double A, U; public string Mode, CladdingName; public IRefractiveIndex Cladding; }
+
+        private static Capillary CapillarySpec(Ctx c, SystemElement e, JsonObject j, Material gas, double w0)
+        {
+            string pre = "fiber '" + e.Id + "' capillary: ";
+            var ov = Find(c, e, "capillary.coreRadiusM");
+            double a = ov != null ? ov.RawValue.AsDouble() : j.GetDouble("coreRadiusM", double.NaN);
+            if (!(a > 0) || double.IsInfinity(a)) throw new JsonException(pre + "\"coreRadiusM\" (the bore radius in m, for example 125e-6) is required and must be positive.");
+            string mode = j.GetString("mode", "EH11");
+            int m = 0;
+            if (mode.Length == 4 && mode.StartsWith("EH1", StringComparison.OrdinalIgnoreCase)) int.TryParse(mode.Substring(3), NumberStyles.Integer, CultureInfo.InvariantCulture, out m);
+            if (m < 1 || m > HollowCapillaryMode.J0Zeros.Length)
+                throw new JsonException(pre + "\"mode\" '" + mode + "' is not supported: give EH11 (the fundamental mode, default) to EH1" + HollowCapillaryMode.J0Zeros.Length + ".");
+            var cap = new Capillary { A = a, U = HollowCapillaryMode.J0Zeros[m - 1], Mode = "EH1" + m };
+            if (j.Has("claddingIndex") && j.Has("claddingMaterial")) throw new JsonException(pre + "give the cladding once: \"claddingMaterial\" or \"claddingIndex\", not both.");
+            if (j.Has("claddingIndex")) { double n = j.GetDouble("claddingIndex", 1.45); cap.Cladding = new ConstantIndex(n); cap.CladdingName = "constant"; }
+            else { var cm = GetMaterial(c, j.GetString("claddingMaterial", "FusedSilica")); cap.Cladding = cm.Index; cap.CladdingName = cm.Name; }
+            double ng = gas.IndexAt(w0), nc = HollowCapillaryMode.IndexAt(cap.Cladding, w0);
+            if (!(nc > ng)) throw new JsonException(pre + string.Format(CultureInfo.InvariantCulture, "the cladding index {0:G6} must exceed the gas index {1:G6} at the carrier (Marcatili-Schmeltzer leaky modes need nu > 1).", nc, ng));
+            if (!gas.IsGas) c.Out.Notes.Add("fiber '" + e.Id + "': the capillary is filled with '" + gas.Name + "', which is not a gas; the Marcatili-Schmeltzer mode holds for any core index below the cladding's, but check the n2 and Raman defaults.");
+            if (a < 20 * 2 * Math.PI * Cl / w0)
+                c.Out.Notes.Add(string.Format(CultureInfo.InvariantCulture, "fiber '{0}': core radius {1:G3} um is under 20 wavelengths; Marcatili-Schmeltzer is first order in lambda / a, so loss and dispersion are approximate.", e.Id, a * 1e6));
+            return cap;
         }
     }
 

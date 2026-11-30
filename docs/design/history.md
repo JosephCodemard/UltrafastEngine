@@ -1169,3 +1169,31 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
   test stays qualitative plus the photon balance; the walk-beyond-padding case only notes.
 * Cost: points x samplesPerPixel runs of a few hundred steps for a thick crystal (tens of seconds); left for S2 and later: scatter, stripe
   filter, face reflections, fibre array, beam envelope across the overlap, extraordinary signal index, d_eff from the tensor, device back-end.
+
+## Stage 89 -- WP W1: hollow-capillary gas waveguide (Marcatili-Schmeltzer EH1m)  (2026-11-30, `dev/wp-W1`, macOS arm64)
+
+* What the model did before: a `fiber` with a gas `material` took the gas's index only. Its material was a new one without the gas
+  flags, so n2 defaulted to silica's 2.6e-20, `raman` to silica's Blow-Wood (fR 0.18), the rotational response was dropped, and
+  `ionization` went down the solid (Keldysh) branch. It had no waveguide dispersion and no mode loss.
+* New `capillary` block on the `fiber` element (`Materials/HollowCapillary.cs`, `Engine/CompilerFiber.cs`): the EH1m mode of Marcatili and
+  Schmeltzer (Bell Syst. Tech. J. 43, 1783 (1964), citation confirmed; the paper itself not re-read). Gas fill by k1 = n_gas omega / c and
+  nu = n_clad / n_gas (reduces to the paper at n_gas = 1): n_eff = n_gas - u^2 c^2 / (2 n_gas omega^2 a^2), power loss 2 u^2 nu_n / (k1^2 a^3)
+  per frequency with the fused-silica (Malitson) wall index per frequency, A_eff from the J0 profile (1.4972 a^2 for EH11). The J0 zeros are
+  those of Abramowitz and Stegun table 9.5. `coreRadiusM` takes a run override as `capillary.coreRadiusM` (an object key, so W2 can make it a
+  function of z in the same place).
+* Decision (owner away): a gas `material` now carries its gas physics into the fibre with or without a capillary (n2 of the gas, raman
+  "none", rotational response, gas ionisation). This changes results of old gas-filled fibres; no test or example used one. Recorded in the
+  CHANGELOG as a behaviour change.
+* Tests `HollowCapillaryTests` (first 6, one slow): MS loss / beta to 1e-9 and beta2 to 1e-6; an end-to-end linear run (transmission 1e-9, phase
+  1e-6); A_eff against scipy quadrature; gas fill; the Nisoli et al. 1996 krypton compressor; input errors.
+* Published case: Nisoli, De Silvestri and Svelto, APL 68, 2793 (1996). The abstract gives 140 fs, 660 uJ in and 10 fs, 240 uJ out. The
+  geometry (70 cm, 140 um bore, Kr at 2 atm) is from Laser Focus World's CLEO '96 report. The JSTQE 1998 PDF on attoworld is a scan with no
+  text layer. The carrier (800 nm) is assumed. Throughput agrees: 0.569 Marcatili-Schmeltzer, 0.40 with ionisation, against 0.36 overall
+  published. Bandwidth does not: the transform limit is 1.4 fs (Kerr only) or 2.5 fs (with ionisation) against 10 fs measured. The input is
+  2.4 P_cr and the coupled energy is unknown; at about 100 uJ the model's transform limit is 10 fs. Recorded in `fibers.md`; not tuned.
+* Physics review (Opus): fixed `"raman": false` on a molecular gas fill keeping the rotational response (test); added the SPM test of gamma
+  (gas n2, 1.497 a^2, L_eff with the mode loss); the Nisoli test is called a consistency check (one-sided bounds); 0.61598 dB/m (computed);
+  beam tracking restarts at 0.6435 a for EH11 (Abrams 1972). Recorded as limits: ionisation from the mode-averaged intensity (on-axis 1.77x),
+  gain-goal scaling ignores the capillary loss. Tests `HollowCapillaryTests`: 8 (one slow).
+* Open: a published case with the coupled energy and output spectrum stated (Nisoli 1997 OL 22, 522 and Vozzi 2005 paywalled);
+  a `docs/papers/` replication; TE0m / TM0m modes and mode coupling; bend loss; W2 (tapers, pressure gradients).

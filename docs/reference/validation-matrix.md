@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **830 tests** in 90 classes. **557** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **31** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **834 tests** in 90 classes. **561** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **31** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -45,6 +45,7 @@ Every C# test of the engine: **830 tests** in 90 classes. **557** of them check 
 | [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 37 | 32 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
+| [Fibres: hollow-capillary gas waveguide (Marcatili-Schmeltzer)](#hollowcapillarytests) | `HollowCapillaryTests` | 8 | 8 |
 | [Component sheet: instruments and chi(2) crystals at 515 nm / 1030 nm / 2 um](#instrumentcrystalcomponenttests) | `InstrumentCrystalComponentTests` | 4 | 4 |
 | [Instrument device models: resolution, acceptance, detectors, filters](#instrumentdevicetests) | `InstrumentDeviceTests` | 8 | 3 |
 | [Instrument fixes: band edges, IAC peak, cross-correlator resolution and arms](#instrumentfixestests) | `InstrumentFixesTests` | 5 | 5 |
@@ -81,7 +82,6 @@ Every C# test of the engine: **830 tests** in 90 classes. **557** of them check 
 | [Identical elements (sameAs) with transverse models](#sameastests) | `SameAsTests` | 1 | 1 |
 | [Schemas, validation and migrations](#schematests) | `SchemaTests` | 9 | 1 |
 | [Single-shot time-to-space cross-correlator (window, resolution, position to delay)](#singleshotcorrelatortests) | `SingleShotCorrelatorTests` | 8 | 8 |
-| [Single-shot time-to-space cross-correlator: crossed beams propagated through the crystal](#singleshotpropagationtests) | `SingleShotPropagationTests` | 4 | 4 |
 | [Small-scale self-focusing](#smallscaletests) | `SmallScaleTests` | 4 | 3 |
 | [Position-dependent properties of spatial elements](#spatialpropertytests) | `SpatialPropertyTests` | 4 | 2 |
 | [Large spatial runs: frequency streaming, profile retention, cylindrical lens, full-panel budget](#spatialstreamingtests) | `SpatialStreamingTests` | 7 | 7 |
@@ -804,6 +804,21 @@ HITRAN plugin: line shapes, files, partition sums, absorption in air.
 | `WaterLines_TailLedger_ReproducesTheBruteForce2nsWindow` | cross-check: one 2 ns window | 1e-05, 0.1 %, 2 % |
 | `WaterVapour_FractionFollowsTheSaturationPressure` | saturation vapour pressure of water, 2339 Pa at 20 °C | 1e-12, 0.5 % |
 
+## HollowCapillaryTests
+
+Fibres: hollow-capillary gas waveguide (Marcatili-Schmeltzer).
+
+| test | reference | tolerance |
+|---|---|---|
+| `EffectiveArea_OfTheJ0Mode` | integral of the J0 mode profile (independent quadrature: 1.497169, 1.145533) | 1e-5 |
+| `Eh11_LossAndBeta2_MatchMarcatiliSchmeltzer` | Marcatili & Schmeltzer, Bell Syst. Tech. J. 43, 1783 (1964): gamma_nm of the EH modes of a hollow dielectric guide | 1e-6 |
+| `Errors_AreExplicit` | input validation | -- |
+| `GasFill_KeepsGasNonlinearity_AndAddsWaveguideDispersion` | identity: the gas material's own n2 and rotational response; beta2 = beta2_gas + beta2_wg to first order in the waveguide term | 1e-12, 2e-3 |
+| `GasFill_RamanFalse_DropsRotational` | identity: raman false = no delayed response | -- |
+| `GasFill_SpmPhase_IsGammaP0Leff` | SPM phase gamma P0 L_eff with gamma from the gas n2 and A_eff = 1.497 a^2 (EH11) | 0.5 % |
+| `LinearRun_TransmissionAndPhase_AreExpIGammaL` | Marcatili & Schmeltzer (1964): exp(i gamma L) per frequency | 1e-9 (transmission), 1e-6 (phase) |
+| `Nisoli1996_KryptonHollowFibre_Throughput_AndBandwidth` (slow) | Nisoli, De Silvestri & Svelto, Appl. Phys. Lett. 68, 2793 (1996): 140 fs, 660 uJ -> 10 fs, 240 uJ (Kr, 2 atm) | transmission 3 %; TL <= 10 fs |
+
 ## InstrumentCrystalComponentTests
 
 Component sheet: instruments and chi(2) crystals at 515 nm / 1030 nm / 2 um.
@@ -1328,17 +1343,6 @@ Single-shot time-to-space cross-correlator (window, resolution, position to dela
 | `SpatialSfgOfTwoCrossedBeams_PutsAReplicaAtTheInstrumentsPosition` (slow) | time-to-space mapping in the engine's own spatial model: two beams crossing at 20 deg (external) in BBO on a Cartesian grid; a replica at delay T lands at x = T c / (2 sin(10 deg)) (tangential continuity), the slope of the instrument | 3 % |
 | `SymmetricEqualIndexGeometry_GivesTwoNSinHalfAngleOverC_AndNoSmearing` | Ma et al. 2018 eq. (1) for two beams of equal index n crossing at the full angle g: T = 2 W n sin(g/2) / c; eq. (2): dtau = 0 | 1e-9 |
 | `WithoutSmearing_TheTraceIsTheCrossCorrelatorsTrace` | with no crystal smearing and fine pixels the single-shot trace is the delay trace of the crossCorrelator (same third-order correlation) | 1 % |
-
-## SingleShotPropagationTests
-
-Single-shot time-to-space cross-correlator: crossed beams propagated through the crystal.
-
-| test | reference | tolerance |
-|---|---|---|
-| `StrongDrive_DepletesThePulse_AndConservesPhotons` | Manley-Rowe: in sum-frequency generation each signal photon takes one photon from each input; depletion keeps the signal below the undepleted law | 1e-5 photon balance (both inputs) |
-| `ThickCrystal_TraceWidthIsTheGeometricResolution_AndConvergesInSteps` (slow) | thick crystal: each column collects light from all depths, whose delay spans the walk L \|dz_T - dz_S\| / c, the geometric resolution of the analytic instrument (group indices; Ma et al. 2018 eq. (2) with dk_z/d omega); doubling the steps leaves the trace unchanged | 5 % (pixel 70 fs on a 1.9 ps rectangle); 1e-4 of the peak |
-| `ThinCrystal_PropagatedTraceEqualsTheCrossCorrelator` | thin crystal, no depletion: the sum-frequency signal of the propagated crossed beams is the third-order correlation integral I(t) \|E(t)^2\|^2(t - tau) dt of the analytic crossCorrelator (pulse with a pre-pulse at -500 fs: asymmetric, so a flipped delay fails) | 1e-6 of the peak |
-| `ThinCrystal_SignalFluenceFollowsTheUndepletedLaw` | undepleted plane-wave sum frequency of obliquely crossing beams: F_3 = (w_3 G L)^2 integral F_T(t) F_S(t) dt / (cos a cos b), G = d_eff sqrt(2 / (eps0 c^3 n_T n_S n_3)) (I = \|A\|^2 along each beam), F_j the power per overlap area, indices from the Sellmeier, written out in the test from the pulse | 1e-6 |
 
 ## SmallScaleTests
 
