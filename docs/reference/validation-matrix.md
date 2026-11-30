@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **863 tests** in 94 classes. **586** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **31** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **868 tests** in 94 classes. **589** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **33** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -43,7 +43,7 @@ Every C# test of the engine: **863 tests** in 94 classes. **586** of them check 
 | [Gain media, pumping, thermal lens and position-dependent properties](#gaintests) | `GainTests` | 10 | 6 |
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 37 | 32 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 41 | 36 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
 | [Fibres: hollow-capillary gas waveguide (Marcatili-Schmeltzer)](#hollowcapillarytests) | `HollowCapillaryTests` | 8 | 8 |
@@ -62,7 +62,7 @@ Every C# test of the engine: **863 tests** in 94 classes. **586** of them check 
 | [Sampling apertures, measured data and fits](#measurementtests) | `MeasurementTests` | 13 | 2 |
 | [Memory safety: estimate and limit](#memoryestimatetests) | `MemoryEstimateTests` | 8 | 8 |
 | [Metal mirrors: Ag, Au, Al from the Rakic table, complex Fresnel reflection, ellipticity of circular light](#metalmirrortests) | `MetalMirrorTests` | 3 | 2 |
-| [GPU back-ends: Metal (Apple GPUs, single precision)](#metaltests) | `MetalTests` | 9 | 9 |
+| [GPU back-ends: Metal (Apple GPUs, single precision)](#metaltests) | `MetalTests` | 10 | 10 |
 | [Modelled instruments: IAC, FTS, FROG from elements; study node cache and array outputs](#modelledinstrumentstests) | `ModelledInstrumentsTests` | 4 | 3 |
 | [Modulator: pixelated phase and amplitude devices (SLM, DM surface), quantisation, fill factor, chromatic rules](#modulatortests) | `ModulatorTests` | 24 | 24 |
 | [Multi-trace FROG retrieval (double FROG)](#multitraceretrievaltests) | `MultiTraceRetrievalTests` | 2 | 2 |
@@ -742,6 +742,8 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `Chi2CoupledWaves_ShgQpmAndOpa_MatchTheCpu` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear, Steppers.AdaptiveErk43Ip with domain walls) | 1e-09 |
 | `Chi2Plasma_IonisationDrudeAndLossInCrystals_MatchTheCpu` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear with PlasmaResponse.History) on the 1-D runs of Chi2IonizationTests; the device evaluates the MPI and Keldysh rates in closed form | 1e-09 |
 | `Chi2Plasma_RunsInDoubleUnderReducedPrecision` | the precision rule: a crystal with a plasma runs in double under compute.precision mixed (its kernels exist in double only) | 1e-09 |
+| `Chi2Plasma_SpatialCrystals_MatchTheCpu_AndRunInDoubleUnderMixed` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear with PlasmaResponse.History per transverse point, area 1) on radial and cartesian crystals with MPI and Keldysh rates | 1e-09 |
+| `Chi2Spatial_ShgAndOpa_RadialAndCartesian_MatchTheCpu` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear on a radial and a cartesian basis: the 1-D operator per transverse point with area 1, diffraction and walk-off in the linear step) | 1e-09 |
 | `ComputeDevices_Option_IsParsed` | G8: compute.devices is parsed (whole numbers, 0 or more), kept in the run spec, and the CLI --device override wins | exact |
 | `ConcurrentRuns_ShareTheDevice_AndMatchTheCpu` | -- | -- |
 | `CubicKerrXpw_OneDimensionalAndSpatial_MatchTheCpu` | cross-check: the CPU solver (EnvelopeProblem / SpatialEnvelopeProblem with the cubic chi(3) term, WP X1); XPW efficiency above 1e-4 so that the term matters | 1e-09 |
@@ -762,11 +764,13 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `MixedPrecision_IsRefusedForHighDynamicRangeInstruments_AndIgnoredOnTheCpu` | -- | -- |
 | `MixedPrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria` | acceptance of the FP32 study (docs/reference/speed.md): energy 1e-6, spectrum L1 1e-4 against double precision | 1e-6, 1e-4 |
 | `Plasma_IonisationDrudeAndAvalanche_MatchTheCpu` | cross-check: the CPU solver (PlasmaResponse.Run, DispersiveResponses.AddRate); the device takes the rate from a ln W / ln I table (PlasmaDeviceSpec) | 1e-12 with an exact table (MPI); 1e-4 field, 1e-3 peak density and B for PPT / Keldysh (table at channel kinks, step path) |
-| `SinglePrecisionOnlyDevice_TakesSingleRunsOnly_OtherElementsAndRunsStayOnTheCpu` | G1: a device without FP64 (the Apple GPU) is used only with compute.precision single, and only for 1-D envelope and chi(2) elements | -- |
+| `SinglePrecisionOnlyDevice_TakesSingleRunsOnly_OtherElementsAndRunsStayOnTheCpu` | G1, G7: a device without FP64 (the Apple GPU) is used only with compute.precision single, and only for elements whose kernels exist in single precision | -- |
 | `SinglePrecision_BeerLambertAndVectorPlate_BothSteppers_MatchDouble` | Beer-Lambert law exp(-alpha L) (analytic); cross-check: the CPU in double for a vector Kerr + Raman plate with both steppers | 1e-6 (energy), 1e-5 (field at e^-40) |
 | `SinglePrecision_IsRefusedForHighDynamicRange_AndEveryReducedRunWarnsWithTheExpectedError` | G1: the 70 dB limit of the FP32 study (docs/reference/speed.md) holds for single as for mixed; every reduced-precision run on a GPU back-end warns with the expected error, with or without a device | -- |
 | `SinglePrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria` | acceptance of G1 (docs/reference/speed.md): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run, on every device that runs single precision (on a Mac: the Apple GPU and PoCL) | 1e-6, 1e-4 |
 | `SmallOrUnsupportedProblems_StayOnTheCpu_WithANote` | -- | -- |
+| `SpatialReducedPrecision_EnvelopeAndChi2_MeetTheFp32Criteria` | acceptance of G7 (the FP32 criteria of docs/reference/speed.md for spatial elements): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run; single on every device that runs it (on a Mac: the Apple GPU and PoCL), mixed on the FP64 devices | 1e-6, 1e-4 |
+| `SpatialRotationalGas_ReducedPrecision_RunsInDoubleWithANote` | the precision rule: a spatial element with an orientational (rotational Raman) response runs in double under compute.precision mixed (its kernels exist in double only) and says so | 1e-09 |
 | `Spatial_RadialAndCartesian_MatchTheCpu` | cross-check: the CPU solver | 1e-09 |
 | `Spatial_UppeCoupling_MatchesTheCpu` | cross-check: the CPU solver | -- |
 | `StudyEnsemble_FailingDevice_FallsBack` | G8: a device that fails hands its ensemble points to the others, then the CPU; the study still equals the one-device result to rounding and says so | 1e-09 |
@@ -1074,6 +1078,7 @@ GPU back-ends: Metal (Apple GPUs, single precision).
 | `Metal_G1Cases_EqualOpenClSinglePrecision_ToFp32Rounding` | acceptance of G9: on the G1 cases Metal meets the G1 criteria against the double-precision CPU run (energy 1e-6, spectrum L1 1e-4, the regression guards) and differs from the OpenCL single-precision run on the same Apple GPU by no more than FP32 rounding: within 10 x OpenCL's own difference from double precision, with the same accepted steps | Metal - OpenCL <= 10 x max(OpenCL - double, 1e-10) for energy and spectrum L1 (OpenCL's own FP32 error on each case); equal accepted steps |
 | `Metal_IsListed_AsSinglePrecisionOnly` | G9: the Metal device is listed by `ultrafast devices`, as single precision only | -- |
 | `Metal_SelfTest_Passes` | G9: `ultrafast devices --selftest --backend metal` checks the FFT and the scalar and vector problems in single precision against the CPU | -- |
+| `Metal_SpatialElements_EqualOpenClSinglePrecision_ToFp32Rounding` | G7 after G9: spatial elements (radial and cartesian envelope, radial and cartesian chi(2)) on Metal meet the G7 criteria against the double-precision CPU run (energy 1e-6, spectrum L1 1e-4) and differ from OpenCL single precision on the same Apple GPU by no more than FP32 rounding (10 x OpenCL's own error against double), with the same accepted steps | energy 1e-6; Metal - OpenCL <= 10 x max(OpenCL - double, 1e-10); equal steps |
 | `Metal_Unavailable_FallsBackToTheCpu_WithTheReason` | G9: without Metal (another OS, ULTRAFAST_METAL=0, no device) the back-end is unavailable with the reason and every element runs on the CPU, bit for bit the CPU result | exact |
 
 ## ModelledInstrumentsTests

@@ -2,6 +2,11 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Spatial χ(2) crystals and spatial mixed / single precision on the GPU (2026-11-30, WP G7)**
+- χ(2) crystals in the radial and cartesian models (SHG, SFG / DFG / OPA, χ(3), QPM, with or without `ionization`) run on the device; they used to stay on the CPU. Equal to the CPU to 1e-9 (observed 2e-14 to 7e-14 on PoCL; tests `GpuTests.Chi2Spatial_*`, `Chi2Plasma_SpatialCrystals_*`).
+- `compute.precision` `"mixed"` and `"single"` now apply to spatial envelope and spatial χ(2) elements too (they ran in double); on a Mac the Apple GPU runs them with `"single"`. Energy within 1e-6 of double on the Apple GPU and PoCL, except a strongly driven radial SHG at 1.1e-6 ([speed](docs/reference/speed.md#single-precision-on-the-gpu)). Gas, user-defined and plasma responses and a cubic Kerr anisotropy still run in double, with a note.
+- A χ(2) crystal on a grid with an odd number of samples now runs on the CPU with a note (the device's centred-order mapping needs an even N; the engine's crystal grids are powers of two).
+
 **Zemax: crystal surfaces and the OpticStudio menu entry (2026-11-30, WPs Z5, Z6)**
 - Export key `crystals[]` (`matchMaterial` / `matchComment` / `matchType`, `crystal`, `interaction`, `orientation` or `cut`): the named lens-data rows become an engine `crystal` element instead of a `bulk` element. Length = the chief-ray path inside the crystal; the cut (`thetaDeg`, `phiDeg`) = the refracted chief ray in the crystal frame given by `orientation` (optic axis and x axis in the local frame of an LDE row, from `GetGlobalMatrix`, kept as `frames` in the sample file); the Zemax material name (`BBO_O`, `LBO (X)`) maps to the built-in crystal. The faces stay `interface` elements. Fake-path tests `ZemaxTests.CrystalSurface_*` (3). Checklist step 4e.
 - `UltrafastEngine.Zemax.exe extension` (also: no arguments) is what Programming > User Extensions runs: it exports the open system with the `export.json` beside the lens file (or `UltrafastEngine.Zemax.extension.json`) into `<lens folder>\UltrafastEngine`. `install-extension` copies the program to `<Documents>\Zemax\ZOS-API\Extensions\UltrafastEngine` and never a `ZOSAPI*.dll`. The plan is tested (`ZemaxConnectionTests.Extension_*`, 2); that OpticStudio lists and starts it is checklist step 3c.

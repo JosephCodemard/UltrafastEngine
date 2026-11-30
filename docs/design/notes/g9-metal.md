@@ -61,11 +61,11 @@ device with `precision: "single"`:
 * 1-D envelope propagation with Kerr (scalar or vector, with the coherent coupling), Raman (scalar or vector with the
   anisotropic part), self-steepening, dispersion, loss and z-dependent beam area, with ERK4(3)-IP and RK4IP;
 * 1-D χ(2) coupled waves (SHG, SFG / DFG / OPA, χ(3) SPM / XPM, QPM) without ionisation;
-* the built-in Stockham FFT, contiguous and strided.
+* the built-in Stockham FFT, contiguous and strided;
+* since G7, spatial (radial, cartesian) envelope and χ(2) elements in single precision (`MetalTests.Metal_SpatialElements_*`).
 
 It does not run what exists only in double precision, which an FP32-only OpenCL device cannot run either:
 
-* spatial elements (radial and cartesian; spatial single precision is G7);
 * rotational Raman, user-defined (`expression`, `twoPhotonAbsorption`, `kerr`) responses, ionisation, and the cubic Kerr
   anisotropy;
 * χ(2) crystals with ionisation;

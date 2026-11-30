@@ -297,5 +297,46 @@ namespace UltrafastEngine.Tests
             if (odev < 0) Console.WriteLine("    (no OpenCL Apple GPU: Metal checked against double precision only)");
             Assert.True(failures.Count == 0, string.Join("; ", failures));
         }
+
+        [Test(Category = "gpu", Reference = "G7 after G9: spatial elements (radial and cartesian envelope, radial and cartesian chi(2)) on Metal meet the G7 criteria against the double-precision CPU run (energy 1e-6, spectrum L1 1e-4) and differ from OpenCL single precision on the same Apple GPU by no more than FP32 rounding (10 x OpenCL's own error against double), with the same accepted steps", Tolerance = "energy 1e-6; Metal - OpenCL <= 10 x max(OpenCL - double, 1e-10); equal steps")]
+        public void Metal_SpatialElements_EqualOpenClSinglePrecision_ToFp32Rounding()
+        {
+            int mdev = MetalDevice();
+            int odev = OpenClAppleGpu();
+            var cases = new (string name, Func<JsonObject, RunResult> run)[]
+            {
+                ("radial Kerr + Raman plate (24 points)", c => { var (s, r) = GpuSelfTest.Problem("radial", 256, 24, c); return Simulation.Run(s, r); }),
+                ("cartesian Kerr + Raman plate (16 x 16)", c => { var (s, r) = GpuSelfTest.Problem("cartesian", 128, 16, c); return Simulation.Run(s, r); }),
+                ("BBO SHG 5 uJ, radial 16 points", c => GpuTests.SpatialCrystal("shg", GpuTests.Radial(16, 400e-6), c, "adaptive", 5e-6)),
+                ("BBO SHG 20 uJ, cartesian 16 x 16", c => GpuTests.SpatialCrystal("shg", GpuTests.Cartesian(16, 300e-6), c)),
+                ("BBO OPA, radial 16 points", c => GpuTests.SpatialCrystal("opa", GpuTests.Radial(16, 500e-6), c)),
+            };
+            var failures = new System.Collections.Generic.List<string>();
+            foreach (var (name, run) in cases)
+            {
+                var dbl = run(O("backend", "cpu"));
+                var met = run(O("backend", "metal", "device", mdev, "precision", "single", "gpuMinPoints", 1));
+                if (!(OnDevice(met) && Notes(met).Contains(GpuBackend.SingleNote))) { failures.Add(name + ": Metal did not run it in single precision: " + Notes(met)); continue; }
+                var (em, lm, dm) = Metrics(dbl, met);
+                int sm = met.Records.Where(x => x.Steps != null).Sum(x => x.Steps.Accepted);
+                string line = string.Format(System.Globalization.CultureInfo.InvariantCulture, "    {0}: Metal - double: energy {1:E2}, L1 {2:E2}, max |dI| {3:E2}, steps {4}", name, em, lm, dm, sm);
+                if (!(em < 1e-6)) failures.Add(name + ": Metal energy " + em.ToString("E2"));
+                if (!(lm < 1e-4)) failures.Add(name + ": Metal spectrum L1 " + lm.ToString("E2"));
+                if (odev >= 0)
+                {
+                    var ocl = run(O("backend", "opencl", "device", odev, "precision", "single", "gpuMinPoints", 1));
+                    if (!OnDevice(ocl)) { failures.Add(name + ": OpenCL did not run it on the Apple GPU: " + Notes(ocl)); continue; }
+                    var (eo, lo, _) = Metrics(dbl, ocl);
+                    var (emo, lmo, _) = Metrics(ocl, met);
+                    int so = ocl.Records.Where(x => x.Steps != null).Sum(x => x.Steps.Accepted);
+                    line += string.Format(System.Globalization.CultureInfo.InvariantCulture, "; OpenCL - double: energy {0:E2}, L1 {1:E2}; Metal - OpenCL: energy {2:E2}, L1 {3:E2}, steps {4}", eo, lo, emo, lmo, so);
+                    if (!(emo <= 10 * Math.Max(eo, 1e-10))) failures.Add(name + ": Metal - OpenCL energy " + emo.ToString("E2") + " above 10 x OpenCL's FP32 error");
+                    if (!(lmo <= 10 * Math.Max(lo, 1e-10))) failures.Add(name + ": Metal - OpenCL spectrum L1 " + lmo.ToString("E2") + " above 10 x OpenCL's FP32 error");
+                    if (sm != so) failures.Add(name + ": accepted steps Metal " + sm + ", OpenCL " + so);
+                }
+                Console.WriteLine(line);
+            }
+            Assert.True(failures.Count == 0, string.Join("; ", failures));
+        }
     }
 }

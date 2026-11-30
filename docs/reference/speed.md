@@ -226,11 +226,11 @@ contrast or pedestal instrument asks for more than about 70 dB of dynamic range*
 
 ### Mixed precision on the GPU
 
-`"compute": {"precision": "mixed"}` on a GPU back-end runs the nonlinear operator of 1-D envelope and χ(2) elements,
+`"compute": {"precision": "mixed"}` on a GPU back-end runs the nonlinear operator of envelope and χ(2) elements (1-D and spatial),
 **including its FFTs**, in single precision; the state, the linear step and the Runge-Kutta combinations stay double.
 It is off by default. A run whose instruments ask for more than 70 dB of dynamic range (`contrast` and `crossCorrelator`
-at their defaults, any `dynamicRangeDb` or detector above 70 dB) is refused with an error; spatial elements and elements
-with orientational (gas) or user-response kernels run in double with a note; the CPU back-end ignores the key with a
+at their defaults, any `dynamicRangeDb` or detector above 70 dB) is refused with an error; elements with orientational (gas),
+user-response or plasma kernels or a cubic Kerr anisotropy run in double with a note; the CPU back-end ignores the key with a
 warning; studies do not form device ensembles in mixed precision.
 
 Against the double-precision CPU run, on the RTX 3060 Ti above (CUDA and OpenCL agree;
@@ -254,7 +254,7 @@ measured again.
 
 ### Single precision on the GPU
 
-`"compute": {"precision": "single"}` on a GPU back-end runs 1-D envelope and χ(2) elements with the state, the linear step and
+`"compute": {"precision": "single"}` on a GPU back-end runs envelope and χ(2) elements, 1-D and spatial (radial, cartesian), with the state, the linear step and
 the nonlinear operator in single precision (FP32), from the same kernel source as double. This lets devices without double
 precision run them: on a Mac, the Apple GPU through `"backend": "opencl"` or `"backend": "metal"`. It is off by default. Three details keep it within the
 FP32 study's criteria:
@@ -267,7 +267,7 @@ FP32 study's criteria:
   1e-7 rounding of the state can still be met; the reductions use Kahan sums.
 
 As for `mixed`: a run whose instruments ask for more than 70 dB of dynamic range is refused; every run warns with the expected error;
-studies do not form device ensembles; elements with gas, user-defined or plasma responses, and spatial elements, run in double on a
+studies do not form device ensembles; elements with gas, user-defined or plasma responses or a cubic Kerr anisotropy run in double on a
 device with double precision and on the CPU on an FP32-only device (the notes say so); the CPU back-end ignores the key with a warning.
 Runs in double precision never use an FP32-only device.
 
@@ -283,6 +283,27 @@ which asserts energy 1e-6, spectrum L1 1e-4 and the B-integral to 1e-3 on every 
 | BBO type-I SHG | 7e-8 to 8e-8 | 3e-7 | 7e-7 to 8e-7 | 79 (79) |
 
 The errors are those of `mixed` on the same cases: what is left comes from the operator and its FFTs in FP32, not from the state.
+
+**Spatial elements** (WP G7, 2026-11-30, same machine; test `GpuTests.SpatialReducedPrecision_EnvelopeAndChi2_MeetTheFp32Criteria`,
+`dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll SpatialReducedPrecision`): energy and spectrum L1
+against the double-precision CPU run, range over the Apple GPU (single), PoCL (single) and PoCL (mixed); the B-integral agrees to 1e-4
+in every case:
+
+| case | energy | spectrum L1 | max abs(dI) / peak |
+|---|---|---|---|
+| radial Kerr + Raman plate (24 points, N = 256) | 3e-10 to 8e-10 | 7e-9 to 9e-9 | 2e-8 |
+| cartesian Kerr + Raman plate (16 x 16, N = 128) | 2e-10 to 1.4e-9 | 8e-9 to 1.1e-8 | 1e-8 to 2e-8 |
+| BBO SHG 5 µJ, radial 16 points | 9e-9 to 2e-8 | 3e-8 to 4e-8 | 5e-8 to 8e-8 |
+| BBO SHG 10 µJ, radial 16 points | 4e-7 to 5.5e-7 | 5e-7 to 6e-7 | 4e-6 to 5e-6 |
+| BBO SHG 20 µJ, radial 16 points (B 1.9 rad, 73 % conversion) | **7e-7 to 1.1e-6** | 4e-6 to 5e-6 | 2e-5 |
+| BBO SHG 20 µJ, cartesian 16 x 16 | 1.1e-7 to 1.7e-7 | 1.2e-6 to 1.3e-6 | 4e-6 |
+| BBO OPA, radial 16 points | 5e-9 to 5e-8 | 4e-7 | 6e-6 to 8e-6 |
+
+The strongly driven radial SHG is the one case at the 1e-6 limit, in `single` and `mixed` alike and on every device. It was not traced:
+it is not the transverse transform (the same with the Hankel product in double, and with the matrix split into two floats), not the step
+control (the same with fixed steps), not a conditioning of the output on the input (d ln E_SH / d ln E_in = 0.9), and the 1-D model stays
+below 4e-7 up to B = 12 rad. The double-precision reference of that case has a step error of its own of 6e-5 (adaptive against fixed
+steps). The test asserts 1e-6 on the other cases and guards this one at 3e-6.
 
 Wall time of one run of the GPU self-test plate (5 mm, Kerr + Raman + self-steepening, 100 fs, 2 µJ, window 2 ps; median of 3
 after a warm-up), the same machine and date, `dotnet run -c Release --project tools/bench -- single`. CPU in double precision
@@ -363,8 +384,9 @@ figures).
 
 ## Limits
 
-* Apple GPUs have no double precision: on a Mac the GPU (`opencl` or `metal`) runs only `precision: "single"`, and only 1-D envelope and χ(2)
-  elements; in double precision the CPU with Accelerate is the fast path.
+* Apple GPUs have no double precision: on a Mac the GPU runs only `precision: "single"` (`opencl`: envelope and χ(2) elements, 1-D and
+  spatial, without gas, user-defined or plasma responses or a cubic Kerr anisotropy; `metal`: the same elements); in double
+  precision the CPU with Accelerate is the fast path.
 * The .NET Framework 4.8 build has only the managed FFT and no SIMD kernels.
 * Two speed-ups were measured and not built. **A cache for the compiled system:** a trial on a 128 × 128 grid costs
   10 ms including the compile; revisit if a loop over a much larger system shows the compile taking more than 30 % of a

@@ -59,11 +59,12 @@ CPU (`cuda: small problem (4096 samples < gpuMinPoints 8192); ran on the CPU`).
 | rotational (orientational) Raman of molecular gases (N2, O2, CO2, air, mixtures; `n2Scale`), 1-D and spatial: the causal response is a zero-padded linear convolution, done with the same kernel spectrum as the CPU | yes |
 | `timeResponse` models `expression`, `twoPhotonAbsorption` and `kerr` (any number, summed in order; every variable, including the running fluence `F`), 1-D and spatial: each element's responses are translated to C and compiled into a kernel of their own the first time they are seen (NVRTC or the OpenCL compiler), then cached per device | yes |
 | `ionization` (photo-ionisation, avalanche, recombination, Drude index at the carrier or at every frequency) in 1-D envelope elements: rates from a table of ln W / ln I (exact for MPI, 4e-6 in the ionised density for PPT / Keldysh), the density integrated in time order by one work-item ([ionisation](../reference/ionization.md)) | yes |
-| `timeResponse` callbacks (user code), position-dependent properties, ionisation in spatial elements | CPU |
+| `timeResponse` callbacks (user code), position-dependent properties, ionisation in spatial envelope (bulk) elements | CPU |
 | cubic Kerr anisotropy (XPW; [Nonlinear](../reference/nonlinear.md#cubic-anisotropy)), 1-D vector and spatial (radial, cartesian): the delta_ijkl term of the CPU is evaluated per sample in the Kerr kernel; double precision only (under `mixed` the element runs in double with a note; an FP32-only device refuses it, so it stays on the CPU with the reason); not in a study ensemble (such points run one by one on the device) | yes |
 | χ(2) crystals in the 1-D coupled-wave model: SHG, SFG / DFG / OPA (three waves), χ(3) SPM / XPM, self-steepening, averaged or domain-resolved QPM (the stepper lands on every domain wall, as on the CPU), crossing beams | yes |
 | `ionization` in 1-D χ(2) crystals: each field's MPI or Keldysh rate evaluated in closed form (no table, so the device equals the CPU to rounding), each field's density history by one work-item, the Drude index and the loss on every field at its own carrier; double precision only ([ionisation in χ(2) crystals](../reference/ionization.md#limits)) | yes |
-| spatial (radial / cartesian) χ(2) crystals (with or without ionisation), carrier-resolved field propagation, amplifiers | CPU |
+| χ(2) crystals in the spatial (radial / cartesian) models, with or without `ionization`: each field to space by the transverse transform, the 1-D coupled-wave operator at every transverse point with the local intensity (area 1), one density history per point and field (WP G7) | yes |
+| carrier-resolved field propagation, amplifiers | CPU |
 
 The built-in GPU FFT needs power-of-two lengths (the grid planner always picks them); with cuFFT any even length
 works for the time axis. Cartesian transverse grids must be powers of two on the device.
@@ -74,7 +75,7 @@ launches of a few µs each. An explicit `"cuda"` / `"opencl"` uses the device fo
 `gpuMinPoints` is set. `"auto"` never picks an OpenCL device that is a CPU (PoCL, Intel's CPU runtime) unless
 `ULTRAFAST_OPENCL_ALLOW_CPU=1`. What speed-up to expect: [Speed](../reference/speed.md#what-gains-from-a-gpu).
 
-`"compute": {"precision": "mixed"}` evaluates the nonlinear operator of 1-D envelope and χ(2) elements in single precision;
+`"compute": {"precision": "mixed"}` evaluates the nonlinear operator of envelope and χ(2) elements (1-D and spatial) in single precision;
 `"single"` also keeps the state and the linear step in single precision, so a GPU without double precision (Apple silicon) can run
 those elements. Both are off by default, warn with the expected difference from double and are refused when an instrument asks for
 more than 70 dB of dynamic range: [Speed](../reference/speed.md#mixed-precision-on-the-gpu),
@@ -127,9 +128,9 @@ not, and are listed as not usable).
 
 Apple GPUs have no double-precision arithmetic and CUDA does not exist on macOS: `ultrafast devices` lists the Apple GPU as
 `single precision only (no FP64): not usable`, and runs in double precision never use it. With
-`"compute": {"backend": "opencl", "precision": "single"}` the 1-D envelope and χ(2) elements run on it in single precision
-(the element notes say `single precision only, used because compute.precision is "single"`); spatial elements, elements
-with gas, user-defined or plasma responses and χ(2) crystals with ionisation stay on the CPU. Otherwise the CPU with Apple's Accelerate FFT (`"fft": "auto"`)
+`"compute": {"backend": "opencl", "precision": "single"}` envelope and χ(2) elements, 1-D and spatial, run on it in single precision
+(the element notes say `single precision only, used because compute.precision is "single"`); elements with gas, user-defined or
+plasma responses or a cubic Kerr anisotropy, and χ(2) crystals with ionisation, stay on the CPU. Otherwise the CPU with Apple's Accelerate FFT (`"fft": "auto"`)
 is the fast path on a Mac: [single precision](../reference/speed.md#single-precision-on-the-gpu) has the timings.
 
 The `metal` back-end reaches the same GPU through Metal instead of OpenCL, with the same kernels and the same results to FP32
@@ -197,11 +198,12 @@ log must show `GpuTests` passing, not skipped) before relying on it. The Windows
 
 * 1-D envelope propagation: Kerr (scalar or vector, with the coherent coupling), Raman (scalar, or vector with the anisotropic part),
   self-steepening, dispersion, loss, z-dependent beam area; both steppers (ERK4(3)-IP and RK4IP);
-* 1-D χ(2) coupled waves without ionisation (SHG, SFG / DFG / OPA, χ(3) SPM / XPM, QPM).
+* 1-D χ(2) coupled waves without ionisation (SHG, SFG / DFG / OPA, χ(3) SPM / XPM, QPM);
+* spatial (radial, cartesian) envelope and χ(2) elements without the terms below (WP G7; `MetalTests.Metal_SpatialElements_*`: equal to
+  OpenCL single precision on the same GPU bit for bit or within 6e-9 in energy, with the same steps).
 
 Not ported, because these kernels exist in double precision only (they stay on the CPU with the reason in the element notes):
 
-* spatial elements, radial and cartesian (spatial single precision is work package G7);
 * rotational Raman of gases, `expression` / `twoPhotonAbsorption` / `kerr` time responses, ionisation, the cubic Kerr anisotropy (XPW),
   χ(2) crystals with ionisation;
 * `"precision": "double"` and `"mixed"` (`mixed` needs the double program);
@@ -280,8 +282,8 @@ Source: `plugins/gpu/src/`.
 | `Kernels.cs` | **one** kernel source, compiled as OpenCL C or CUDA C++ (NVRTC) through a few macros: element-wise RK operations, reductions, radix-4 Stockham FFT passes, the 1-D and spatial nonlinear operators, the Hankel matrix product. The source is written in a `real` type and compiled twice: double (the default program) and float (`-D UF_SINGLE`, kernel names ending in `_f32`, no `double` anywhere, built when a run asks for `mixed` or `single`, and as the only program on an FP32-only device) |
 | `OpenClDevice.cs`, `CudaDevice.cs` | the two runtimes (function pointers to the C APIs; cuFFT / cuBLAS optional) |
 | `EnvelopeStepper.cs` | `DeviceStepper`: ERK4(3)-IP and RK4IP exactly as `Steppers.AdaptiveErk43Ip` / `FixedRk4Ip`, and the 1-D operator (mirrors `EnvelopeProblem.NonlinearFast`) |
-| `SpatialStepper.cs` | the spatial operator (mirrors `SpatialEnvelopeProblem.Nonlinear`) |
-| `Chi2Stepper.cs` | the 1-D χ(2) coupled-wave operator (mirrors `Chi2Problem.Nonlinear`), with the plasma term of `Chi2PlasmaDeviceSpec` (kernels `uf_chi2_plasma_rate`, `_scan`, `_add`: rates in closed form, density history per field, Drude index and loss per carrier) |
+| `SpatialStepper.cs` | `DeviceTransverse` (the radial Hankel matrix product or the cartesian 2-D FFT, for any number of components, in either precision) and the spatial operator (mirrors `SpatialEnvelopeProblem.Nonlinear`) |
+| `Chi2Stepper.cs` | the χ(2) coupled-wave operator, 1-D and spatial (mirrors `Chi2Problem.Nonlinear`; spatial: `DeviceTransverse` to space, the same pointwise kernels with area 1, and back), with the plasma term of `Chi2PlasmaDeviceSpec` (kernels `uf_chi2_plasma_rate`, `_scan`, `_add`: rates in closed form, density history per field and transverse point, Drude index and loss per carrier) |
 | `GpuBackend.cs` | `cuda` / `opencl` back-ends: discovery, device choice, `WhyNot(problem)`, slots, CPU fall-back on device errors |
 | `MetalDevice.cs` | the `metal` back-end: the Objective-C runtime and Metal through typed `objc_msgSend` function pointers (no binding library), context (one pipeline per kernel), stream (one open command buffer, commit and wait on read / write) |
 | `MetalSource.cs` | generates the Metal Shading Language program from the single-precision program of `Kernels.cs` (platform macros, `#ifdef UF_SINGLE` resolved, kernel signatures rewritten with `[[buffer(i)]]` and one packed scalar block) |
@@ -292,8 +294,8 @@ the engine's centred spectral transforms become plain FFTs; the time→frequency
 unnormalised, frequency→time exponent -1 with 1/N, as `SpectralTransform`. A new physics term must be added to the
 CPU operator, to `DeviceSpec()` (or make it return null), to the kernel and to `GpuTests`. Literals in the shared kernels are
 written `RL(1.0)` and kernels are declared `UF(uf_name)`, so the single-precision program stays free of `double`; a kernel that
-exists only in double goes inside `#ifndef UF_SINGLE` (and its element must then be rejected by `EnvelopeStepper.SupportsReduced`
-or `Chi2Stepper.SupportsReduced`).
+exists only in double goes inside `#ifndef UF_SINGLE` (and its element must then be rejected by `EnvelopeStepper.SupportsReduced`,
+`SpatialStepper.SupportsReduced` or `Chi2Stepper.SupportsReduced`).
 
 Single precision (`DevicePrecision.Single`): the state is a compensated pair of float buffers (hi + lo) updated with error-free
 transformations (two-sum, fma two-product), the linear propagator carries a norm correction, the embedded error is

@@ -1,8 +1,9 @@
 // Chi2Problem.cs -- coupled-wave chi(2) propagation (plus chi(3) SPM / XPM and photo-ionisation with its plasma) of 2 or 3 fields that
-// share one time grid, 1-D (assumed Gaussian modes) or spatial (a transverse basis); and what a device back-end needs to run the 1-D model.
+// share one time grid, 1-D (assumed Gaussian modes) or spatial (a transverse basis); and what a device back-end needs to run it (1-D, or
+// spatial on a radial or cartesian basis: the same pointwise operator per transverse point with area 1, WP G7).
 //
 // Classes: Chi2Problem (IPropagationProblem: Nonlinear(state, z, rate), CouplingAt(z), DeviceSpec(), DeviceUnsupportedReason, Plasmas),
-//   Chi2Field (one field), Chi2DeviceSpec (1-D model for a device), Chi2PlasmaDeviceSpec (its plasma term: per-field rate parameters,
+//   Chi2Field (one field), Chi2DeviceSpec (the model for a device), Chi2PlasmaDeviceSpec (its plasma term: per-field rate parameters,
 //   density-history constants, Drude coefficients)
 using System;
 using System.Collections.Generic;
@@ -17,11 +18,20 @@ using UltrafastEngine.Transverse;
 
 namespace UltrafastEngine.Crystals
 {
-    /// <summary>What a device back-end needs to evaluate a 1-D <see cref="Chi2Problem"/> (arrays in the engine's centred order;
-    /// field j of the state at j N). XpmFactor / XpmArea are K x K row-major; Steepening holds 1 + Omega_offset / Omega_center per field.</summary>
+    /// <summary>What a device back-end needs to evaluate a <see cref="Chi2Problem"/> (arrays in the engine's centred order; field j of the
+    /// state at j M N, transverse point m of it at m N). XpmFactor / XpmArea are K x K row-major (spatial: XpmArea all 1, the local
+    /// intensity); Steepening holds 1 + Omega_offset / Omega_center per field (N per field). Spatial models (M &gt; 1 or a basis): radial
+    /// (<see cref="Matrix"/>, <see cref="Scale"/> of <see cref="RadialBasis"/>) or cartesian (<see cref="Nx"/> x <see cref="Ny"/>).</summary>
     public sealed class Chi2DeviceSpec
     {
         public int N, K;
+        /// <summary>Transverse points (1 for the 1-D model).</summary>
+        public int M = 1;
+        /// <summary>True for a spatial model (a transverse basis), also when it has a single point.</summary>
+        public bool Spatial, Cartesian;
+        public int Nx, Ny;
+        /// <summary>Radial basis: the orthogonal Hankel matrix (M x M row-major) and the point scale factors.</summary>
+        public double[] Matrix, Scale;
         public bool Shg;
         public double[] Omega0, XpmFactor, XpmArea, Steepening;
         public double N2, LengthM;
@@ -201,7 +211,8 @@ namespace UltrafastEngine.Crystals
         }
 
         /// <summary>Why <see cref="DeviceSpec"/> is null (null when it is not).</summary>
-        public string DeviceUnsupportedReason => _b != null ? "a spatial chi(2) model (" + _b.Kind + ")" : (_K != 2 && _K != 3 ? "an unusual field count" : PlasmaUnsupportedReason);
+        public string DeviceUnsupportedReason => _b != null && !(_b is RadialBasis) && !(_b is CartesianBasis) ? "a spatial chi(2) model on a " + _b.Kind + " basis"
+            : _n % 2 != 0 ? "an odd grid size" : (_K != 2 && _K != 3 ? "an unusual field count" : PlasmaUnsupportedReason);
 
         private string PlasmaUnsupportedReason
         {
@@ -218,7 +229,7 @@ namespace UltrafastEngine.Crystals
             }
         }
 
-        /// <summary>The plasma term for a device (1-D model), or null without one.</summary>
+        /// <summary>The plasma term for a device, or null without one (spatial models: area 1, the intensity is the local |A|^2).</summary>
         private Chi2PlasmaDeviceSpec PlasmaDeviceSpec()
         {
             if (Plasmas == null) return null;
@@ -237,7 +248,7 @@ namespace UltrafastEngine.Crystals
                     q[o + Chi2PlasmaDeviceSpec.GapJ] = k.BandGapJ; q[o + Chi2PlasmaDeviceSpec.NeutralM3] = k.NeutralDensity; q[o + Chi2PlasmaDeviceSpec.RateN0] = k.N0;
                 }
                 double wj = _f[j].Omega0;
-                q[o + Chi2PlasmaDeviceSpec.AreaM2] = _xpmArea[j, j];
+                q[o + Chi2PlasmaDeviceSpec.AreaM2] = _b == null ? _xpmArea[j, j] : 1.0;   // as Nonlinear: W/m^2 = P / A_eff (1-D) or |A|^2 (spatial)
                 q[o + Chi2PlasmaDeviceSpec.DensityM3] = ch.DensityM3;
                 q[o + Chi2PlasmaDeviceSpec.EnergyJ] = ch.Rate.EnergyJ;
                 q[o + Chi2PlasmaDeviceSpec.AvalancheSigma] = p.AvalancheCrossSection(wj, _f[j].N0);   // History: ctx.N0 = the field's index
@@ -261,7 +272,8 @@ namespace UltrafastEngine.Crystals
             };
         }
 
-        /// <summary>What a device back-end needs to evaluate this problem itself (1-D coupled waves); null for spatial models.</summary>
+        /// <summary>What a device back-end needs to evaluate this problem itself (1-D, radial or cartesian coupled waves); null when
+        /// <see cref="DeviceUnsupportedReason"/> is not.</summary>
         public Chi2DeviceSpec DeviceSpec()
         {
             if (DeviceUnsupportedReason != null) return null;
@@ -269,12 +281,16 @@ namespace UltrafastEngine.Crystals
             if (steep != null)
                 for (int j = 0; j < _K; j++) { var g = _f[j].Grid; for (int i = 0; i < _n; i++) steep[j * _n + i] = 1.0 + g.OmegaOffset[i] / g.OmegaCenter; }
             var xf = new double[_K * _K]; var xa = new double[_K * _K];
-            for (int a = 0; a < _K; a++) for (int b = 0; b < _K; b++) { xf[a * _K + b] = _xpmFactor[a, b]; xa[a * _K + b] = _xpmArea[a, b]; }
-            return new Chi2DeviceSpec
+            for (int a = 0; a < _K; a++) for (int b = 0; b < _K; b++) { xf[a * _K + b] = _xpmFactor[a, b]; xa[a * _K + b] = _b == null ? _xpmArea[a, b] : 1.0; }
+            var spec = new Chi2DeviceSpec
             {
                 N = _n, K = _K, Shg = _shg, Omega0 = _f.Select(f => f.Omega0).ToArray(), N2 = _n2, XpmFactor = xf, XpmArea = xa, Steepening = steep,
-                LinearRate = LinearRate, LengthM = LengthM, CouplingAt = CouplingAt, NextBreakpoint = NextBreakpoint, Plasma = PlasmaDeviceSpec()
+                LinearRate = LinearRate, LengthM = LengthM, CouplingAt = CouplingAt, NextBreakpoint = NextBreakpoint, Plasma = PlasmaDeviceSpec(),
+                M = _M, Spatial = _b != null
             };
+            if (_b is RadialBasis rb) { spec.Matrix = rb.Matrix; spec.Scale = rb.Scale; }
+            else if (_b is CartesianBasis cb) { spec.Cartesian = true; spec.Nx = cb.Nx; spec.Ny = cb.Ny; }
+            return spec;
         }
 
         public double Nonlinear(Complex[] state, double z, Complex[] rate)
