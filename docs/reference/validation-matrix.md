@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **937 tests** in 100 classes. **644** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **952 tests** in 102 classes. **658** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -23,6 +23,7 @@ Every C# test of the engine: **937 tests** in 100 classes. **644** of them check
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#chi2tests) | `Chi2Tests` | 16 | 8 |
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
 | [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
+| [Coatings plugin: linear analysis (K5)](#coatingstests) | `CoatingsTests` | 12 | 11 |
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#componenttests) | `ComponentTests` | 25 | 19 |
 | [CPU FFTs and compute back-ends](#computetests) | `ComputeTests` | 5 | 1 |
 | [Core sweep: element keys that override the material's must be read from the element itself](#coresweeptests) | `CoreSweepTests` | 5 | 5 |
@@ -47,6 +48,7 @@ Every C# test of the engine: **937 tests** in 100 classes. **644** of them check
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 5 | 5 |
 | [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 48 | 43 |
+| [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [HITRAN plugin: speed and caching of the line sum](#hitranspeedtests) | `HitranSpeedTests` | 8 | 1 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
@@ -419,6 +421,25 @@ Fitting plugin: coating operators and hold.
 | `Resonance_GroupDelayIntegral_IsTheAnalyticLorentzian` | Lorentzian group delay 2g/(x^2+g^2): integral 4 atan(W/g), peak 2/g, phase winding 2 pi | 1e-9 |
 | `Resonance_ImpulseResponse_IsZeroBeforeZeroAndTheAnalyticExponentialAfter` | a causal response is analytic in the upper half plane: the Lorentzian all-pass (x - ig)/(x + ig) has h(t) = -2g exp(-g t) for t > 0 and nothing before | 1e-3 of the peak (band-limited sum) |
 | `Resonance_WithReflectanceDip_StaysCausal` | Lorentz oscillator + all-pass: Kramers-Kronig consistent amplitude and phase | 1e-3 of the peak |
+
+## CoatingsTests
+
+Coatings plugin: linear analysis (K5).
+
+| test | reference | tolerance |
+|---|---|---|
+| `CausalCompletion_RecoversTheMinimumPhase_FromTheMagnitudeAlone` | Kramers-Kronig: a minimum-phase response H = (w0^2 - w^2 - i w ga)/(w0^2 - w^2 - i w gb) has phase atan2(-w ga, w0^2 - w^2) - atan2(-w gb, w0^2 - w^2), recovered from \|H\| alone | 3e-4 rad |
+| `Commands_AreReachableThroughTheEngineCommandApi_WithCatalogueMaterials` | -- | -- |
+| `EmulateMeasurement_ResolutionAverages_AndTheWindowKeepsADelay` | Incoherent Fabry-Perot average of a thick plate: R_avg = (R1 + R2 - 2 R1 R2)/(1 - R1 R2); Gaussian slit of FWHM w convolved with a Gaussian of FWHM f gives sqrt(f^2 + w^2); a pure delay is not changed by complex smoothing | 1e-4 (plate), 1e-12 (Gaussian widths and delay) |
+| `EnergyConservation_ReflectedTransmittedAndAbsorbed_SumToTheIncidentPower` | Energy conservation: R + T + A = 1 with A from the Poynting-flux drop across each layer, and A_j = 2 k0 n k int \|E\|^2 dz / Re(eta0) from the field integral | 1e-12 flux balance, 1e-9 field integral |
+| `FieldMap_NodesAndAntinodes_SitAtTheStandingWavePositions` | Standing wave in front of a (near-)perfect mirror: nodes at m lambda/(2n) and antinodes at (2m+1) lambda/(4n) from the mirror surface | 1e-3 lambda (the mirror has k = 2000, phase 1.5e-3 rad from -pi) |
+| `GiresTournois_GroupDelayAndGdd_MatchTheAiryFormula` | Gires-Tournois interferometer, Kuhl & Heppner, IEEE JQE 22, 1986: r = (rho + z)/(1 + rho z), z = exp(i Phi); GD = T (1 - rho^2)/(1 + rho^2 + 2 rho cos Phi), GDD = T^2 (1 - rho^2) 2 rho sin Phi / (1 + rho^2 + 2 rho cos Phi)^2, T = 2 n d cos(theta)/c | 1e-6 GD, 1e-5 GDD |
+| `QuarterWaveMirror_BandEdges_AreTheBlochEdges` | Macleod 4th ed. eq. (5.x): the stop band of an infinite quarter-wave stack has half-width (2/pi) asin((nH - nL)/(nH + nL)) in g = lambda0/lambda; Bloch condition \|cos(K Lambda)\| = 1 at the edge | 1e-12 on the unit-cell half trace |
+| `QuarterWaveMirror_GroupDelayAtTheCentre_MatchesTheAdmittanceRecursion` | Admittance transformation of a quarter-wave layer, Y_in = (eta^2 / Y)(1 - i d (Y/eta - eta/Y)) for a phase detuning d, summed over the layers; GD = d phi / d omega | 1e-6 (finite-difference step 1e-4 omega) |
+| `QuarterWaveMirror_PeakReflectance_MatchesTheClosedForm` | Macleod, Thin-Film Optical Filters 4th ed., ch. 5: (HL)^N on a substrate has Y = (nH/nL)^(2N) ns, R = ((n0 - Y)/(n0 + Y))^2 at the design wavelength | 1e-12 |
+| `SpPhaseDifference_At45Degrees_MatchesFresnelAndTheSingleLayerFormula` | Fresnel equations (Born & Wolf 7.1, convention r_s = r_p at normal incidence) and the single-layer Airy formula r = (r01 + r12 e^{2i delta})/(1 + r01 r12 e^{2i delta}) | 1e-12 |
+| `StoredEnergyOverPower_EqualsTheGroupDelay_OfALosslessTotallyReflectingStack` | Wigner delay: for \|r\| = 1 the reflection group delay at fixed transverse wavenumber equals the stored energy per unit area divided by the incident power flux; energy density (eps0/4)[n(2 n_g - n)\|E\|^2 + \|H/Y0\|^2]; the incident-medium standing wave contributes its regularised interference term | 1e-6 |
+| `StoredEnergyOverPower_WithDispersiveLayers_StillEqualsTheGroupDelay` | Wigner delay with dispersive layers: the group-index term n(2 n_g - n) of the energy density (catalogue Ta2O5 and SiO2 films) | 1e-4 |
 
 ## ComponentTests
 
@@ -847,6 +868,16 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `StudyPoints_AsOneDeviceEnsemble_MatchTheCpuStudy` | cross-check: the same study on the CPU (each point integrated alone) | 1e-09 |
 | `TilesAndModulator_IntoANonlinearPlate_MatchTheCpu` | cross-check (C6 of the S2 roadmap): the S2 primitives -- a coherent tile source and a modulator -- feeding a nonlinear spatial plate give the CPU result on the device | 1e-9 relative |
 
+## GridBoundaryTests
+
+Transverse grid boundary check and adaptive widening.
+
+| test | reference | tolerance |
+|---|---|---|
+| `BoundaryThreshold_IsAnOption_AndWideningStopsAtMaxWidenings` | threshold option | exact |
+| `SelfFocusingPlate_TooNarrowGrid_TripsTheFlag_AndTheAdaptiveRunConservesEnergy` | Gaussian beam: energy beyond 0.85 R = exp(-2 (0.85 R / w)^2) = 0.7 % at R = 1.8 w; P = 3 P_cr | flag at 1e-3; energy to 1e-3 |
+| `WideGrid_RaisesNoFlag_AndIsNotWidened` | a grid that holds the beam does not trip the flag or widen | exact |
+
 ## GridSolverTests
 
 Grid, carrier and solver accuracy.
@@ -1254,7 +1285,7 @@ Fitting plugin: nonlinear operators (kerr, freeCarriers).
 
 | test | reference | tolerance |
 |---|---|---|
-| `FreeCarriers_AbsorbedEnergy_IsKPhotonsPerCarrier_AndKerrAddsItsB` | energy balance of K-photon absorption: each carrier takes K hbar omega0, so the absorbed energy is K hbar omega0 rho A Leff (small depletion) | 2e-3 |
+| `FreeCarriers_AbsorbedEnergy_IsKPhotonsPerCarrier_AndKerrAddsItsB` | energy balance of K-photon absorption: each carrier takes K hbar omega0, so the absorbed energy is K hbar omega0 rho A Leff (small depletion) | 5e-3 (the density falls by about 1e-3 x K along Leff) |
 | `FreeCarriers_DrudeShift_EqualsTheAnalyticBlueShift` | Drude blue shift of a K-photon density (Couairon & Mysyrowicz, Phys. Rep. 441, 47 (2007), eq. 6 and 15, first order in rho) for a Gaussian, in closed form; the shift is blue | 2e-3 (measured 3.5e-4: the density is sampled before each time step, a second-order offset in dt / tau) |
 | `FreeCarriers_WarnsNearTheDamageDensity` | dielectric coatings damage at 1e26-1e27 m^-3 with femtosecond pulses: the operator warns from 1e26 m^-3 | -- |
 | `Kerr_BIntegral_IsLinearInPulseEnergy` | B = k0 n2Leff P_peak / A with the physical intensity: linear in the pulse energy; the phase at the peak equals B (no self-steepening) | 1e-9 (ratio), 1e-6 (phase) |
