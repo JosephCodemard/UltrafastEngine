@@ -240,7 +240,7 @@ Models follow 0.1: **Opus** for device kernels and the physics-critical rows, **
 
 | WP | model | size | deps | scope (note section) | acceptance | status |
 |---|---|---|---|---|---|---|
-| MA1 | Sonnet | S | — | measured pedestal import: warning, `floor` modes, upper limits, TOCC-to-intensity helper (3) | each floor mode on a synthetic trace with zeros | open |
+| MA1 | Sonnet | S | — | measured pedestal import: warning, `floor` modes, upper limits, TOCC-to-intensity helper (3) | each floor mode on a synthetic trace with zeros | done 2026-12-01 |
 | MA2 | Sonnet | S-M | — | radial grid: per-element boundary-energy flag, adaptive widening, worst element in the summary (3) | self-focusing case trips the flag; adaptive run conserves energy to 1e-3 | open |
 | MA3 | Sonnet | S | — | `vswhere` found by `build_engine.py --aot` and `setup.py`; `docs/install.md` (3) | AOT build on Windows without `vswhere` on PATH | open |
 | K1 | Sonnet | M | — | fitting plugin in the NativeAOT library (`UF_WITH_FITTING`); linear transforms on the GPU stepper; `sameAs` evaluated once per grid (1) | plugin transform on every pass equals the `table` coating to 1e-6, within 2x its time | done 2026-12-01 |

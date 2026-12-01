@@ -210,7 +210,14 @@ namespace UltrafastEngine.Schema
                 .P("relativeIntensities", ParamType.Any, "", "measured: intensity relative to the main peak at each delay (alternative to csv)")
                 .Num("excludeWithinS", "s", "measured: trace points closer than this to t = 0 are ignored (the main pulse is already there)", "0")
                 .Str("outside", "measured: \"zero\" (no pedestal beyond the trace) or \"hold\" (the end values continue)", "zero")
+                .Enum("trace", new[] { "intensity", "tocc" }, "measured: what the trace is. intensity: intensity relative to the main peak. tocc: a third-order cross-correlator signal, converted with I / I_max = toccKappa x S / S_max (docs/reference/measured-data.md)", "intensity")
+                .Num("toccKappa", "", "measured, trace tocc: kappa = integral(I^3) / (I_max integral(I^2)) of the main pulse; sqrt(2/3) for a Gaussian, 0.8 for sech^2", "0.8165")
+                .Obj("floor", "measured: what to do with points that are zero, negative or under the noise floor (floor: mode drop / clip / value, value, noiseFloor)", "pedestalFloor")
                 .Int("seed", "Random seed", "1"));
+            add(new ComponentSpec("pedestalFloor", "", "Floor handling of a measured pedestal trace (docs/reference/run-spec.md#pedestal).")
+                .Enum("mode", new[] { "drop", "clip", "value" }, "drop: remove points that are zero, negative or not a number (warns with the count and the largest gap bridged). clip: raise every point below value to value. value: replace points <= 0 by value", "drop")
+                .Num("value", "", "Relative intensity used by modes clip and value (above 0)")
+                .Num("noiseFloor", "", "Points under this relative intensity are upper limits: flagged (upperLimit), reported in a warning, left out of fits", "0"));
             add(new ComponentSpec("stepper", "", "Nonlinear solver (docs/reference/nonlinear.md#steppers).")
                 .Enum("method", new[] { "adaptive", "rk4ip" }, "Adaptive ERK4(3)-IP or fixed-step RK4IP", "adaptive")
                 .Num("tolerance", "", "Adaptive: local relative error per step", "1e-6")
