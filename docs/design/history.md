@@ -1449,3 +1449,8 @@ Bug-hunter method: each item reduced to a minimal test against an analytic or pu
   S = 33); `SelfFocusingN2` is tested for linear light only (circular light and vector Raman not), σ > 2 gives n2 ≤ 0 without a message;
   input light at ω ≤ 0 in the spatial model is booked but not tested; several tolerances sit near the measured residuals (4 % vs 3.6 % at
   τc = 2 fs, air density 6 % vs 4.7 %). The branch was cut before G5 and fix-8b: merge `Nonlinear.cs` and `limitations.md` with care.
+
+## Stage XX -- WP fix-10: verify failures after the session 3b merges  (2026-12-01, `dev/wp-fix-10`, macOS arm64)
+
+* `test_device_twin_matches_the_engine_deformable_mirror`: the default `samplesPerActuator` 5 (fix-9 D5) gives 50 um surface cells that the engine resamples onto the 31 um bench grid; the aliasing adds 4.2 % rms against the continuous NumPy twin (0.026 at 7 cells, 0.029 at 4). `DmBench` got a `samples_per_actuator` argument and the test pins 7. The twin and the 4 % tolerance are unchanged.
+* `aberrated-high-power` and `filament`: the `example.json` summaries were stale (0.60 rad, 50.3 / 51.3 fs); they now match the re-run README numbers (0.69 rad, 50.0 / 50.9 fs). Gallery regenerated.

@@ -64,7 +64,7 @@ A 60 fs, 0.1 µJ pulse at 800 nm crosses 0.2 mm of fused silica whose index is m
 
 ### [Air at a focus: rotational Raman, ionisation and pulse retrieval](examples/Nonlinear/filament/README.md)
 
-A 0.4 mJ, 40 fs pulse at 800 nm focused (w0 = 100 µm) in the middle of 1 m of air gains B = 6.65 rad, loses 8.1 % of its energy to photo-ionisation and shifts its spectral centroid from 800 nm to 815 nm; a simulated SHG-FROG of the output retrieves a 50.3 fs pulse (51.3 fs simulated).
+A 0.4 mJ, 40 fs pulse at 800 nm focused (w0 = 100 µm) in the middle of 1 m of air gains B = 6.65 rad, loses 8.1 % of its energy to photo-ionisation and shifts its spectral centroid from 800 nm to 815 nm; a simulated SHG-FROG of the output retrieves a 50.0 fs pulse (50.9 fs simulated).
 
 ![Air at a focus: rotational Raman, ionisation and pulse retrieval: figure](examples/Nonlinear/filament/hero.png)
 
@@ -154,7 +154,7 @@ A 30 degree linear pulse meets a 45 degree dielectric mirror, a Brewster window,
 
 ### [4f correlator](examples/Computing/4f-correlator/README.md)
 
-A scene of five letters on a clutter background, and a matched filter for the letter T in the Fourier plane of a 4f system.
+A scene of five letters on a clutter background and a matched filter for the letter T in the Fourier plane of a 4f system: one pass of light puts a peak at the centre of both T copies, and the engine's map agrees with the correlation theorem in numpy to the pixel.
 
 ![4f correlator: figure](examples/Computing/4f-correlator/hero.png)
 
@@ -162,7 +162,7 @@ A scene of five letters on a clutter background, and a matched filter for the le
 
 ### [Matrix-vector multiplication by light](examples/Computing/matrix-vector/README.md)
 
-y = A x with A a fixed matrix and x a vector of N complex numbers written on N pixels (amplitude and phase).
+y = A x by light: one lens is the DFT matrix and a 4f system is a circulant matrix, and the camera's |y|² agrees with |A x|² from numpy to a relative l2 error below 0.02 (lens) and 0.005 (4f).
 
 ![Matrix-vector multiplication by light: figure](examples/Computing/matrix-vector/hero.png)
 
@@ -170,7 +170,7 @@ y = A x with A a fixed matrix and x a vector of N complex numbers written on N p
 
 ### [Optical convolution](examples/Computing/optical-convolution/README.md)
 
-The same 4f layout as a convolution engine.
+The 4f layout as a convolution engine: a Gaussian blur, an edge detector and a motion blur are each a filter in the Fourier plane, and the output intensity agrees with numpy's FFT, multiply, inverse FFT to a relative l2 error below 0.005.
 
 ![Optical convolution: figure](examples/Computing/optical-convolution/hero.png)
 
@@ -178,7 +178,7 @@ The same 4f layout as a convolution engine.
 
 ### [Parallelism and time](examples/Computing/parallelism-and-time/README.md)
 
-The same Gaussian blur on N x N pixels (pitch 20 µm; the aperture and the focal length f = N dx² / λ grow with N), done three ways: by the engine, by numpy (two FFTs and a product: the digital way), and "optically" (the light crosses 4 f once, plus an assumed sensor exposure).
+The same Gaussian blur on N x N pixels for N from 64 to 1024, done by the engine, by numpy FFTs and by the time light needs (4 f / c, 0.43 ns to 6.83 ns): a direct digital convolution costs N⁴ multiply-accumulates, and the engine's wall time is the cost of simulating the light, not the physical time.
 
 ![Parallelism and time: figure](examples/Computing/parallelism-and-time/hero.png)
 
@@ -191,6 +191,12 @@ The same Gaussian blur on N x N pixels (pitch 20 µm; the aperture and the focal
 A deformable mirror removes the hot spots of an aberrated 2 GW beam and cuts the peak nonlinear phase in a Kerr plate from 1.55 to 0.69 rad.
 
 ![An aberrated high-power beam: what a deformable mirror does for the nonlinear phase: figure](examples/AdaptiveOptics/aberrated-high-power/hero.png)
+
+### [Complex-field shaping with a phase-only SLM](examples/AdaptiveOptics/complex-field-slm/README.md)
+
+A phase-only SLM with 256 grey levels delivers a target with amplitude and phase (a vortex, a pi-step): the overlap with the target is 0.997 and 0.984 with a Bolduc hologram and 1.000 with a double-phase hologram, against 0.809 and 0.689 when only the phase is written.
+
+![Complex-field shaping with a phase-only SLM: figure](examples/AdaptiveOptics/complex-field-slm/hero.png)
 
 ### [The ao elements side by side](examples/AdaptiveOptics/component-gallery/README.md)
 
@@ -229,12 +235,6 @@ A phase-only SLM with 256 grey levels turns a Gaussian beam into a smiley, a squ
 ![Beam shaping with a phase-only SLM: figure](examples/AdaptiveOptics/slm-beam-shaping/hero.png)
 
 ![Beam shaping with a phase-only SLM: animation](examples/AdaptiveOptics/slm-beam-shaping/animation.gif)
-
-### [Complex-field shaping with a phase-only SLM](examples/AdaptiveOptics/complex-field-slm/README.md)
-
-A phase-only SLM with 256 grey levels delivers a target with amplitude and phase (a vortex, a pi-step): the overlap with the target is 0.997 and 0.984 with a Bolduc hologram and 1.000 with a double-phase hologram, against 0.809 and 0.689 when only the phase is written.
-
-![Complex-field shaping with a phase-only SLM: figure](examples/AdaptiveOptics/complex-field-slm/hero.png)
 
 ### [Temporal pulse shaping](examples/AdaptiveOptics/temporal-shaping/README.md)
 
