@@ -93,8 +93,8 @@ dA/dz = [ L_1D(ω) + i (√(k(ω)² − k⊥²) − k(ω)) ] A  +  N(A)        A
   linearly; see [vector fields](#vector-fields-and-the-uppe-coupling)).
 * The integrator and its error control are the same as in 1-D; one extra FFT/Hankel transform pair per stage.
 * Diffraction is unitary (the Hankel matrix is made exactly orthogonal): linear spatial propagation conserves
-  energy to rounding. If more than 0.01 % of the output energy lies in the outer 15 % of the grid the engine warns
-  ("reached the edge of the transverse grid -- enlarge transverse.radiusM"): beyond that the field would wrap
+  energy to rounding. If more than 0.1 % of the output energy lies in the outer 15 % of the grid the element raises the
+  validity flag `gridBoundary` ([grid boundary check](#grid-boundary-check)): beyond that the field would wrap
   (cartesian) or reflect (radial). `absorbingBoundary` removes that light instead ([below](#diffraction-and-apertures)).
 * **Linear elements** (no Kerr or other nonlinearity, no position-dependent properties, a scalar field) propagate
   only the carried profile at its stored frequencies: the operator factorises into the 1-D dispersion of the
@@ -146,6 +146,23 @@ tracked beam model, as in 1-D.
 The per-element record then reports `beam.radiusXM`, `radiusYM` (second-moment, 1/e² equivalent) and `beam.m2`
 (M² from the second moments in space and spatial frequency, along x on a cartesian grid). Moments are central: a tilted or decentred
 beam keeps its size and M². The `beamProfile` instrument gives the fluence across the beam, `m2`, and on a 2-D grid `m2Y`.
+
+### Grid boundary check
+
+A strong Kerr lens changes the beam size inside an element (a beam of P / P_cr about 100 grew from 0.62 mm to 2.5 mm), and the grid is sized
+from the beam model before the run, so a standard grid can end up too small. Every spatial element therefore reports, after it ran,
+`boundaryEnergyFraction`: the share of its exit energy in the outer 15 % of the grid radius (with `absorbingBoundary`, the share the absorber took).
+The same value is stored in the element record as `boundaryEnergyFraction` together with `gridExtentM`.
+
+* `boundaryEnergyThreshold` (default 1e-3): above it the element raises the validity flag `gridBoundary` (summary.json `validity`, one warning naming the
+  element and the fix). `physics.strictValidity` turns it into an error.
+* `adaptiveGrid` (default false; `true` or `{"maxWidenings": 1, "factor": 2}`): an element above the threshold is discarded and run again
+  on a grid `factor` times wider with `factor` times more points (the same spacing), at most `maxWidenings` times. The carried profile is resampled onto the wider grid.
+  The note `adaptive grid: ...` and `gridWidenings` in the record say what happened; the flag is raised only if the last grid still exceeds the threshold.
+  A run that widens costs the extra runs of that element.
+* summary.json `gridBoundary` names the worst element: `worstElement`, `worstEnergyFraction`, `flaggedElements`, `widenedElements`.
+
+Test: `GridBoundaryTests` (a self-focusing plate at P = 3 P_cr on a grid of 1.8 w trips the flag; the adaptive run loses less than 1e-3 of the energy).
 
 ### Diffraction and apertures
 

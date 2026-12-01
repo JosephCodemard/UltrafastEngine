@@ -47,6 +47,23 @@ namespace UltrafastEngine.Transverse
         /// <summary>Width of the absorbing boundary layer as a fraction of the grid extent (0 = none; linear and nonlinear spatial elements).</summary>
         public double AbsorbingBoundary { get; set; }
 
+        /// <summary>Share of the exit energy at the grid edge (outer 15 % of the radius) above which the element raises the "gridBoundary" validity flag (and, with <see cref="AdaptiveGrid"/>, is repeated on a wider grid).</summary>
+        public double BoundaryEnergyThreshold { get; set; } = 1e-3;
+        /// <summary>Repeat an element whose grid-edge energy exceeds <see cref="BoundaryEnergyThreshold"/> on a wider grid (<see cref="WidenFactor"/> x extent and points), up to <see cref="MaxWidenings"/> times.</summary>
+        public bool AdaptiveGrid { get; set; }
+        public int MaxWidenings { get; set; } = 1;
+        public double WidenFactor { get; set; } = 2;
+
+        /// <summary>A copy on a grid <paramref name="f"/> times wider with <paramref name="f"/> times more points (the spacing is unchanged).</summary>
+        public TransverseSpec Widened(double f)
+        {
+            var s = (TransverseSpec)MemberwiseClone();
+            s.ExtentFactor *= f; s.RadiusM *= f; s.HalfWidthXM *= f; s.HalfWidthYM *= f;
+            s.Points = (int)Math.Round(Points * f);
+            s.Nx = (int)Math.Round(Nx * f); s.Ny = Ny > 1 ? (int)Math.Round(Ny * f) : Ny;
+            return s;
+        }
+
         public bool IsSpatial => Model == "radial" || Model == "cartesian";
 
         public static TransverseSpec FromJson(JsonValue v)
@@ -76,6 +93,15 @@ namespace UltrafastEngine.Transverse
             if (s.SpectralSamples < 1) throw new JsonException("transverse.spectralSamples must be at least 1.");
             s.FrequencyBlock = o.GetInt("frequencyBlock", 0);
             if (s.FrequencyBlock < 0) throw new JsonException("transverse.frequencyBlock must be 0 (all at once) or positive.");
+            s.BoundaryEnergyThreshold = o.GetDouble("boundaryEnergyThreshold", 1e-3);
+            if (!(s.BoundaryEnergyThreshold > 0 && s.BoundaryEnergyThreshold < 1)) throw new JsonException("transverse.boundaryEnergyThreshold must be between 0 and 1.");
+            var ag = o["adaptiveGrid"];
+            if (ag != null && !ag.IsNull)
+            {
+                if (ag.Kind == JsonKind.Bool) s.AdaptiveGrid = ag.AsBool();
+                else { var ao = ag.AsObject(); s.AdaptiveGrid = true; s.MaxWidenings = ao.GetInt("maxWidenings", 1); s.WidenFactor = ao.GetDouble("factor", 2); }
+                if (s.MaxWidenings < 1 || !(s.WidenFactor > 1)) throw new JsonException("transverse.adaptiveGrid needs maxWidenings >= 1 and factor > 1.");
+            }
             var ab = o["absorbingBoundary"];
             if (ab != null && !ab.IsNull)
             {

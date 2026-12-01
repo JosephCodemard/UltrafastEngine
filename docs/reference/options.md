@@ -2350,6 +2350,8 @@ Spatial model of an element (docs/reference/transverse.md).
 | `equation` | `"envelope"` \| `"uppe"` |  | envelope | Nonlinear coupling: paraxial envelope, or UPPE (n omega / c k_z per plane wave) |
 | `spectralSamples` | integer |  | 48 | Frequencies at which the transverse profile is stored and (linear elements) propagated; fewer is faster for narrowband pulses |
 | `frequencyBlock` | integer |  | 0 | Streaming: a linear spatial element propagates the stored frequencies in blocks of this many, so its propagator holds a block instead of all of them and a block-sized work buffer is added (saves memory for blocks under half the stored frequencies); the result does not depend on it. 0 = all at once |
+| `boundaryEnergyThreshold` | number |  | 1e-3 | Share of the exit energy in the outer 15 % of the grid radius above which the 'gridBoundary' validity flag is raised (the grid is too small there) |
+| `adaptiveGrid` | any |  | false | Repeat an element that trips boundaryEnergyThreshold on a wider grid -- true (once, twice the extent and points) or {maxWidenings, factor}; summary.json 'gridBoundary' names the worst element (docs/reference/transverse.md#grid-boundary-check) |
 | `absorbingBoundary` | any |  | false | Absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures) |
 
 ## Model kinds

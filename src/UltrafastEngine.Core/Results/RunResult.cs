@@ -224,6 +224,15 @@ namespace UltrafastEngine.Results
             o.Set("notes", JsonValue.FromArray(Notes));
             o.Set("warnings", JsonValue.FromArray(Warnings));
             o.Set("validity", new JsonArray(Validity.Select(v => (JsonValue)v.ToJson())));
+            var gridSpatial = Records.Where(r => r.Values.ContainsKey("boundaryEnergyFraction")).ToList();
+            if (gridSpatial.Count > 0)
+            {
+                // transverse grids: the element with the most energy at the grid edge, and the elements that were repeated on a wider grid
+                var worst = gridSpatial.OrderByDescending(r => r.Values["boundaryEnergyFraction"]).First();
+                o.Set("gridBoundary", new JsonObject().Set("worstElement", worst.Id).Set("worstEnergyFraction", worst.Values["boundaryEnergyFraction"])
+                    .Set("flaggedElements", JsonValue.FromArray(Validity.Where(v => v.Code == "gridBoundary").Select(v => v.ElementId)))
+                    .Set("widenedElements", JsonValue.FromArray(gridSpatial.Where(r => r.Values.TryGetValue("gridWidenings", out double w) && w > 0).Select(r => r.Id))));
+            }
             if (FidelityReport != null) o.Set("fidelityReport", FidelityReport);
             o.Set("unverifiedInputs", Compiled?.Provenance?.UnverifiedInputsJson() ?? new JsonArray());
             return o;

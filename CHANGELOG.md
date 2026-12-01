@@ -7,6 +7,9 @@
 
 **Thin-film materials catalogue (2026-12-01, WP K4)**
 - The six film materials (`Ta2O5`, `Nb2O5`, `HfO2`, `TiO2`, `Al2O3_film`, `SiO2_film`; aliases `Ta2O5_film` ... `TiO2_film`) gain a sourced n, k table `indexDatabase` (verified, from refractiveindex.info pages), `bandgapEv` and `multiphotonOrder` (unverified), `n2` for `Ta2O5` (6.2e-19 m²/W at 1550 nm, Jung 2021, verified) and `Nb2O5` (1e-18, approximate), indicative `n2Indicative` for three others, and the Ta2O5 femtosecond damage thresholds (unverified). The default `index` is unchanged (so no run moves); `n2` of `Ta2O5` and `Nb2O5` is no longer 0. The default Cauchy fits are 0.014 to 0.098 away from the tables at 1.03 µm. [Materials](docs/reference/materials.md#thin-film-materials), `FilmCatalogueTests`.
+**Transverse grid boundary check (2026-12-01, WP MA2)**
+- Every spatial element records `boundaryEnergyFraction` (exit energy in the outer 15 % of the grid, or taken by the absorbing boundary) and `gridExtentM`, and raises the validity flag `gridBoundary` above the new `transverse.boundaryEnergyThreshold` (default 1e-3; it replaces the 1e-4 warning). New `transverse.adaptiveGrid` (`true` or `{maxWidenings, factor}`) repeats such an element on a wider grid; summary.json has `gridBoundary` with the worst element. Test: `GridBoundaryTests`.
+
 **Measured pedestal import (2026-12-01, WP MA1)**
 - `pulse.pedestal` kind `measured` no longer drops zero or negative trace points silently: the run warns with the number of points dropped and the largest gap bridged. New `floor: {mode: drop | clip | value, value, noiseFloor}` (points under `noiseFloor` are flagged upper limits) and `trace: "tocc"` with `toccKappa` (third-order cross-correlator signal to intensity contrast; `PedestalTrace.ToccKappa`). Tests: `Pedestal_Measured_FloorModes`, `Pedestal_Measured_ZerosWarnAndFloorValueWorks`, `Pedestal_ToccKappa_Analytic`.
 
