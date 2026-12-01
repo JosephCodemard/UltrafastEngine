@@ -501,7 +501,45 @@ namespace UltrafastEngine.Transverse
         public double OutputOmega0 => double.NaN;
         public bool TransverseAware => true;
 
+        /// <summary>
+        /// Runs the element; with <c>transverse.adaptiveGrid</c> a run whose exit field has more than <c>boundaryEnergyThreshold</c> of its energy
+        /// at the grid edge is discarded and repeated once (up to <c>maxWidenings</c> times) on a grid <c>factor</c> times wider with as many times
+        /// more points. The element records <c>boundaryEnergyFraction</c>, <c>gridExtentM</c> and <c>gridWidenings</c>, and raises the validity
+        /// flag "gridBoundary" when the final grid still exceeds the threshold.
+        /// </summary>
         public PulseField Execute(ActiveContext ctx, PulseField p)
+        {
+            var rec = ctx.Record;
+            var lossBefore = new Dictionary<string, double>(rec.LossJ, StringComparer.OrdinalIgnoreCase);
+            int notes0 = rec.Notes.Count, arrays0 = rec.Arrays.Count, warn0 = ctx.Result.Warnings.Count, valid0 = ctx.Result.Validity.Count;
+            var values0 = new Dictionary<string, double>(rec.Values);
+            var q = ExecuteOnce(ctx, p);
+            double thr = Spec.BoundaryEnergyThreshold;
+            int widenings = 0; var element = this;
+            while (Spec.AdaptiveGrid && widenings < Spec.MaxWidenings && rec.Values.TryGetValue("boundaryEnergyFraction", out double edge) && edge > thr)
+            {
+                double before = edge;
+                // discard the attempt: losses, notes, arrays, warnings and values added by it
+                rec.LossJ.Clear(); foreach (var kv in lossBefore) rec.LossJ[kv.Key] = kv.Value;
+                rec.Notes.RemoveRange(notes0, rec.Notes.Count - notes0); rec.Arrays.RemoveRange(arrays0, rec.Arrays.Count - arrays0);
+                ctx.Result.Warnings.RemoveRange(warn0, ctx.Result.Warnings.Count - warn0); ctx.Result.Validity.RemoveRange(valid0, ctx.Result.Validity.Count - valid0);
+                rec.Values.Clear(); foreach (var kv in values0) rec.Values[kv.Key] = kv.Value;
+                widenings++;
+                element = (SpatialBulkElement)MemberwiseClone();
+                element.Spec = Spec.Widened(Math.Pow(Spec.WidenFactor, widenings));
+                q = element.ExecuteOnce(ctx, p);
+                ctx.Note(string.Format(CultureInfo.InvariantCulture, "adaptive grid: {0:P2} of the energy was at the grid edge (limit {1:P2}); repeated on a grid widened {2} x ({3:G4} mm, {4} points)",
+                    before, thr, Math.Pow(Spec.WidenFactor, widenings), rec.Values["gridExtentM"] * 1e3, element.Spec.Model == "radial" ? element.Spec.Points : element.Spec.Nx));
+            }
+            rec.Values["gridWidenings"] = widenings;
+            if (rec.Values.TryGetValue("boundaryEnergyFraction", out double fin) && fin > thr)
+                ctx.Result.Flag("gridBoundary", ctx.Element.Id, fin, thr, string.Format(CultureInfo.InvariantCulture,
+                    "Element '{0}': {1:P2} of the energy is at the edge of the transverse grid (limit {2:P2}); the result is not valid there. Enlarge transverse.radiusM / halfWidthM or extentFactor{3}.",
+                    ctx.Element.Id, fin, thr, Spec.AdaptiveGrid ? ", or raise transverse.adaptiveGrid.maxWidenings" : ", or set transverse.adaptiveGrid to true"));
+            return q;
+        }
+
+        private PulseField ExecuteOnce(ActiveContext ctx, PulseField p)
         {
             var g = p.Grid; int n = g.N;
             Func<double, double> idx = w => Material.IndexAt(w);
@@ -511,6 +549,7 @@ namespace UltrafastEngine.Transverse
             var basis = Spec.CreateBasis(wexp);
             var prof = TransverseStart.Initial(Spec, basis, p, Beam, idx, ctx.Element.Id, ctx.Record.Notes);
             basis = prof.Basis;
+            ctx.Record.Values["gridExtentM"] = basis.Extent;
             var axis = OmegaAxis.FromGrid(g);
             Executor.Combine(Bg(ctx), axis, out var phX, out var ampX, out var phY, out var ampY);
             double tauEl = Bg(ctx).Sum(b => b.GroupDelayAt(g.FrameOmega));
@@ -583,7 +622,7 @@ namespace UltrafastEngine.Transverse
             ctx.Record.Values["peakFluenceOutJPerM2"] = flu.Max();
             SmallScaleDiagnostics(ctx, basis, fluIn, flu, wexp, p, g);
             ctx.Record.Values["onAxisFluenceOutJPerM2"] = flu[Array.IndexOf(basis.Radius, basis.Radius.Min())];
-            if (!boundary) EdgeWarning(ctx, basis, flu);
+            RecordBoundary(ctx, basis, flu, double.NaN);
             ctx.Record.Steps = stats; ctx.Record.BIntegralRad = stats.BIntegralRad;
             if (Medium != null) foreach (var rr in Medium.ExtraResponses.OfType<IReportingResponse>()) rr.Report(ctx.Record.Values);
             ctx.Record.Representation = basis.Describe() + " x " + n + " samples";
@@ -608,6 +647,7 @@ namespace UltrafastEngine.Transverse
                 }
             }
             bool absorbs = Bg(ctx).Any(b => b.Mechanism == "absorption") || (Medium?.ExtraResponses.Count ?? 0) > 0 || Properties?.Absorption != null;
+            if (boundary && !absorbs) ctx.Record.Values["boundaryEnergyFraction"] = Math.Max(0, e0 - e1) / Math.Max(1e-300, e0);   // the absorber took it: that is the energy that reached the edge
             ctx.Energy(boundary && !absorbs ? "grid boundary" : absorbs ? "absorption" : (Medium != null && Medium.EffectiveRamanFraction > 0 && Medium.IsActive ? "raman+numerical" : "numerical"), e0 - e1);
             return q;
         }
@@ -709,7 +749,7 @@ namespace UltrafastEngine.Transverse
             ctx.Record.Values["peakFluenceOutJPerM2"] = flu.Max();
             SmallScaleDiagnostics(ctx, basis, fluIn, flu, wexp, p, g);
             ctx.Record.Values["onAxisFluenceOutJPerM2"] = flu[Array.IndexOf(basis.Radius, basis.Radius.Min())];
-            if (absorber == null) EdgeWarning(ctx, basis, flu);
+            RecordBoundary(ctx, basis, flu, double.NaN);
             ctx.Record.Steps = new StepStatistics { Method = "linear (exact exponential)", Accepted = LengthM > 0 ? steps : 0 };
             if (LengthM > 0) { ctx.Record.Steps.MinStepM = dz; ctx.Record.Steps.MaxStepM = dz; }
             ctx.Record.Representation = basis.Describe() + " x " + nf + " frequency samples (linear: the profile is propagated " + (steps == 1 ? "in one step)" : "in " + steps + " steps)");
@@ -723,6 +763,7 @@ namespace UltrafastEngine.Transverse
                 eb = Math.Max(0, Math.Min(eb, e0 - e1));
                 ctx.Record.Values["absorbedAtBoundaryJ"] = eb;
                 ctx.Record.Values["absorbedAtBoundaryFraction"] = eb / Math.Max(1e-300, e0);
+                ctx.Record.Values["boundaryEnergyFraction"] = eb / Math.Max(1e-300, e0);
                 ctx.Energy("grid boundary", eb);
                 e0 -= eb;
             }
@@ -730,12 +771,13 @@ namespace UltrafastEngine.Transverse
             return q;
         }
 
-        private static void EdgeWarning(ActiveContext ctx, ITransverseBasis basis, double[] flu)
+        /// <summary>Records the share of the exit energy in the outer 15 % of the grid radius (<c>boundaryEnergyFraction</c>) and the grid extent.</summary>
+        private static void RecordBoundary(ActiveContext ctx, ITransverseBasis basis, double[] flu, double unused)
         {
             double edge = 0, tot = 0; double rmax = basis.Extent;
             for (int m = 0; m < basis.M; m++) { double e = flu[m] * basis.Weights[m]; tot += e; if (basis.Radius[m] > 0.85 * rmax) edge += e; }
-            if (tot > 0 && edge / tot > 1e-4)
-                ctx.Result.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "Element '{0}': {1:P2} of the energy reached the edge of the transverse grid (reflection/aliasing) -- enlarge transverse.radiusM / halfWidthM or extentFactor.", ctx.Element.Id, edge / tot));
+            ctx.Record.Values["boundaryEnergyFraction"] = tot > 0 ? edge / tot : 0;
+            ctx.Record.Values["gridExtentM"] = rmax;
         }
     }
 }

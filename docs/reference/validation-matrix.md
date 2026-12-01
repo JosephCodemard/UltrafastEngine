@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **919 tests** in 98 classes. **627** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **922 tests** in 99 classes. **630** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -46,6 +46,7 @@ Every C# test of the engine: **919 tests** in 98 classes. **627** of them check 
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 5 | 5 |
 | [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 47 | 42 |
+| [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [HITRAN plugin: speed and caching of the line sum](#hitranspeedtests) | `HitranSpeedTests` | 8 | 1 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
@@ -825,6 +826,16 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `StudyEnsemble_SplitOverDevices_EqualsOneDeviceBitForBit` | G8: compute.devices splits a study's ensemble points over devices (a device listed twice: two streams); the outputs equal the one-device ensemble bit for bit, in the same point order | exact |
 | `StudyPoints_AsOneDeviceEnsemble_MatchTheCpuStudy` | cross-check: the same study on the CPU (each point integrated alone) | 1e-09 |
 | `TilesAndModulator_IntoANonlinearPlate_MatchTheCpu` | cross-check (C6 of the S2 roadmap): the S2 primitives -- a coherent tile source and a modulator -- feeding a nonlinear spatial plate give the CPU result on the device | 1e-9 relative |
+
+## GridBoundaryTests
+
+Transverse grid boundary check and adaptive widening.
+
+| test | reference | tolerance |
+|---|---|---|
+| `BoundaryThreshold_IsAnOption_AndWideningStopsAtMaxWidenings` | threshold option | exact |
+| `SelfFocusingPlate_TooNarrowGrid_TripsTheFlag_AndTheAdaptiveRunConservesEnergy` | Gaussian beam: energy beyond 0.85 R = exp(-2 (0.85 R / w)^2) = 0.7 % at R = 1.8 w; P = 3 P_cr | flag at 1e-3; energy to 1e-3 |
+| `WideGrid_RaisesNoFlag_AndIsNotWidened` | a grid that holds the beam does not trip the flag or widen | exact |
 
 ## GridSolverTests
 

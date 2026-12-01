@@ -20,6 +20,8 @@ ENTRIES: List[Dict[str, Any]] = [
      "action": "The real optic would be damaged. Enlarge the beam, lower the energy, or lengthen the pulse before the element.", "docs": "reference/results.md#per-element-records"},
     {"id": "windowEdge", "re": r"window|edgeEnergyFraction|wrap", "meaning": "Energy reached the edge of the time window, so wrap-around corrupts the result (edgeEnergyFraction above about 1e-6).",
      "action": "Let the grid planner size the window (remove a manual grid override), or enlarge grid.windowS to cover stretched pulses and satellites.", "docs": "concepts.md"},
+    {"id": "gridBoundary", "re": r"edge of the transverse grid|boundaryEnergyFraction|gridBoundary", "meaning": "More than transverse.boundaryEnergyThreshold (default 1e-3) of the energy of a spatial element is at the edge of its transverse grid, so the field there is reflected or wrapped.",
+     "action": "Enlarge transverse.radiusM / halfWidthM / extentFactor, or set transverse.adaptiveGrid to true to repeat the element on a wider grid.", "docs": "reference/transverse.md#grid-boundary-check"},
     {"id": "quickStronglyNonlinear", "re": r"strongly nonlinear", "meaning": "Fidelity 'quick' with a total B-integral above 3 rad: every term quick drops (Raman, self-steepening, full polarisation) can matter.",
      "action": "Re-run in 'full'. Do not use quick numbers for this region.", "docs": "reference/fidelity.md"},
     {"id": "quickSteepening", "re": r"self-steepening dropped", "meaning": "Quick dropped self-steepening while B / (omega0 T0) is above 0.01.", "action": "Re-run in 'standard' or 'full' for this point.", "docs": "reference/fidelity.md"},
