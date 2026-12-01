@@ -13,6 +13,71 @@ using UltrafastEngine.Systems;
 namespace UltrafastEngine.Plugins.Fitting
 {
     /// <summary>
+    /// The frame-referenced transfer of a run of linear operators, shared by every copy of the same element in one compile
+    /// ("sameAs" copies of a mirror on every pass of a multipass cell): the transfer is computed once per frequency grid and
+    /// handed out as a copy. The key is the operators' JSON, so a different parameter never reads another element's transfer.
+    /// </summary>
+    public sealed class TransferCache
+    {
+        private const int MaxGrids = 4, MaxElements = 8;
+        private IReadOnlyList<TransformOperator> _linearOperators;
+
+        /// <summary>For a run of purely linear operators: the first copy's operator objects, used by every identical copy so that
+        /// the work inside them (a spline through hundreds of knots, a minimum-phase integral) is also done once. The operators
+        /// hold no run state; elements with field operators keep their own.</summary>
+        public IReadOnlyList<TransformOperator> ShareLinear(IReadOnlyList<TransformOperator> ops)
+        {
+            lock (_lock) return _linearOperators ?? (_linearOperators = ops);
+        }
+        private readonly object _lock = new object();
+        private readonly List<(string Key, JonesSpectrum H)> _items = new List<(string, JonesSpectrum)>();
+
+        private static string Fingerprint(OmegaAxis a)
+        {
+            var w = a.Omega; int n = a.N;
+            return string.Join("|", n, a.CarrierIndex, a.FrameOmega.ToString("R", CultureInfo.InvariantCulture), w[0].ToString("R", CultureInfo.InvariantCulture),
+                w[n / 2].ToString("R", CultureInfo.InvariantCulture), w[n - 1].ToString("R", CultureInfo.InvariantCulture));
+        }
+
+        public JonesSpectrum GetOrAdd(OmegaAxis axis, Func<JonesSpectrum> compute)
+        {
+            string key = Fingerprint(axis);
+            lock (_lock)
+            {
+                foreach (var it in _items) if (it.Key == key) return Copy(it.H);
+                var h = compute();
+                _items.Add((key, h));
+                if (_items.Count > MaxGrids) _items.RemoveAt(0);
+                return Copy(h);
+            }
+        }
+
+        private static JonesSpectrum Copy(JonesSpectrum h)
+        {
+            Complex[] c(Complex[] a) => a == null ? null : (Complex[])a.Clone();
+            if (h.IsScalar) return JonesSpectrum.Scalar(c(h.Xx));
+            if (h.IsDiagonal) return JonesSpectrum.Diagonal(c(h.Xx), c(h.Yy));
+            return JonesSpectrum.Full(c(h.Xx), c(h.Xy), c(h.Yx), c(h.Yy));
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Dictionary<string, TransferCache>> PerCompile =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<object, Dictionary<string, TransferCache>>();
+
+        /// <summary>The cache shared by all elements of this run (keyed on the run spec object) whose operators (and carrier) are identical.</summary>
+        public static TransferCache For(CompilerServices s, string operatorsJson, double omega0)
+        {
+            var d = PerCompile.GetOrCreateValue((object)s.Run ?? s.System);
+            string key = omega0.ToString("R", CultureInfo.InvariantCulture) + "#" + operatorsJson;
+            lock (d)
+            {
+                if (d.TryGetValue(key, out var c)) return c;
+                if (d.Count >= MaxElements) d.Clear();   // a fit changes the parameters between compiles: keep memory bounded
+                return d[key] = new TransferCache();
+            }
+        }
+    }
+
+    /// <summary>
     /// A run of consecutive linear transform operators as one engine linear term, so the grid planner, arrival times,
     /// the loss budget and backward propagation treat it like any other optic.
     /// </summary>
@@ -20,13 +85,27 @@ namespace UltrafastEngine.Plugins.Fitting
     {
         public IReadOnlyList<TransformOperator> Operators { get; }
         private readonly string _id;
-        public TransformTerm(IReadOnlyList<TransformOperator> ops, string elementId) { Operators = ops; _id = elementId; Mechanism = "transform"; }
+        private readonly TransferCache _cache;
+
+        /// <summary>Number of transfers computed (cache misses) since the process started or the counter was reset: tests and timing
+        /// notes use it to check that identical copies of an element share one evaluation per grid.</summary>
+        public static long EvaluationCount;
+
+        public TransformTerm(IReadOnlyList<TransformOperator> ops, string elementId, TransferCache cache = null)
+        { Operators = ops; _id = elementId; Mechanism = "transform"; _cache = cache; }
         public override string Description => "transform " + _id + ": " + string.Join("; ", Operators.Select(o => o.Description));
         public override double GroupDelayAt(double omega) => Operators.Sum(o => o.GroupDelayAt(omega));
         public override bool IsFlat => Operators.All(o => o is EnergyOperator);
 
         public override JonesSpectrum Evaluate(OmegaAxis axis)
         {
+            if (_cache == null) return Compute(axis);
+            return _cache.GetOrAdd(axis, () => Compute(axis));
+        }
+
+        private JonesSpectrum Compute(OmegaAxis axis)
+        {
+            System.Threading.Interlocked.Increment(ref EvaluationCount);
             var h = JonesSpectrum.Identity(axis.N);
             foreach (var o in Operators) h = h.Then(o.Transfer(axis));
             return FrameReferenced(h, axis, GroupDelayAt);
@@ -102,16 +181,26 @@ namespace UltrafastEngine.Plugins.Fitting
                 if (!o.GetBool("enabled", true)) { k++; continue; }
                 ops.Add(TransformOperators.Create(o, k++, ctx));
             }
+            string key = arr.ToString();
+            if (e.Json.Has("hold"))
+            {
+                var linear = ops.Where(o => o.IsLinear).ToList();
+                if (linear.Count == 0) throw new JsonException("transform '" + e.Id + "': \"hold\" needs at least one linear operator");
+                ops.Add(new HoldOperator(linear) { Spec = e.Json, Kind = "hold", Index = k, Context = ctx });
+                key += "#hold" + e.Json.GetObject("hold");
+            }
+            var cache = TransferCache.For(s, key, s.Omega0);
             int first = ops.FindIndex(o => !o.IsLinear), last = ops.FindLastIndex(o => !o.IsLinear);
             if (first < 0)
             {
-                if (ops.Count > 0) ce.Pre.Add(new TransformTerm(ops, e.Id));
+                if (ops.Count > 0) ops = cache.ShareLinear(ops).ToList();
+                if (ops.Count > 0) ce.Pre.Add(new TransformTerm(ops, e.Id, cache));
             }
             else
             {
-                if (first > 0) ce.Pre.Add(new TransformTerm(ops.Take(first).ToList(), e.Id));
+                if (first > 0) ce.Pre.Add(new TransformTerm(ops.Take(first).ToList(), e.Id, TransferCache.For(s, key + "#pre" + first, s.Omega0)));
                 ce.Active = new TransformActive(ops.Skip(first).Take(last - first + 1).ToList(), ctx);
-                if (last < ops.Count - 1) ce.Post.Add(new TransformTerm(ops.Skip(last + 1).ToList(), e.Id));
+                if (last < ops.Count - 1) ce.Post.Add(new TransformTerm(ops.Skip(last + 1).ToList(), e.Id, TransferCache.For(s, key + "#post" + last, s.Omega0)));
                 if (ops.Skip(first).Take(last - first + 1).Any(o => o.IsLinear && Math.Abs(o.GroupDelayAt(s.Omega0)) > 0))
                     ce.Notes.Add("linear operators between field operators are applied inside the element: the grid planner does not see their dispersion (put large GDD before or after the pedestal / wavefront operators)");
             }
@@ -128,9 +217,10 @@ namespace UltrafastEngine.Plugins.Fitting
             const string D = "plugins/fitting.md#";
             yield return new ComponentSpec("element", "transform", "Fittable physical changes to the beam: spectral phase / amplitude, energy, polarisation, contrast (replicas, phase noise, pedestals), wavefront.").DocAt(D + "transform-elements")
                 .ListOf("operators", "fitting:operator", "The operators, applied in order", required: true)
-                .Num("regularization", "", "Backward propagation: relative Tikhonov level for inverting this element", "the run's backward.regularization");
+                .Num("regularization", "", "Backward propagation: relative Tikhonov level for inverting this element", "the run's backward.regularization")
+                .Free("hold", ParamType.Object, "Hold the GDD of all the element's linear operators with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)}");
             var op = new ComponentSpec("fitting:operator", "", "One transform operator (kind + parameters; numbers may be fit objects).").DocAt(D + "operators")
-                .Enum("kind", new[] { "spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase" }, "Operator kind (plugins may add more)", required: true)
+                .Enum("kind", new[] { "spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase", "resonance", "gdSpline", "coatingTable" }, "Operator kind (plugins may add more)", required: true)
                 .Bool("enabled", "false skips the operator", "true")
                 .Free("fit", ParamType.Array, "Names of parameters to fit (dotted for nested: \"knots.phaseRad\" fits every knot), alternative to fit objects")
                 .Free("bounds", ParamType.Object, "Bounds for the names in \"fit\": {name: [min, max]}")
@@ -141,7 +231,7 @@ namespace UltrafastEngine.Plugins.Fitting
                 .Num("fodFs4", "fs^4", "spectralPhase: FOD").Fittable().Num("fifthFs5", "fs^5", "spectralPhase: fifth order").Fittable()
                 .Num("gddS2", "s^2", "spectralPhase: GDD in s^2").Fittable().Num("todS3", "s^3", "spectralPhase: TOD in s^3").Fittable().Num("fodS4", "s^4", "spectralPhase: FOD in s^4").Fittable()
                 .Num("centerWavelengthM", "m", "Reference / centre wavelength", "the element's carrier").Fittable().Num("centerWavelengthNm", "nm", "Reference / centre wavelength in nm").Fittable()
-                .Obj("knots", "Spline knots: wavelengthsM | wavelengthsNm with phaseRad (spectralPhase) or transmission | transmissionDb (spectralAmplitude)", "fitting:knots")
+                .Obj("knots", "Spline knots: wavelengthsM | wavelengthsNm with phaseRad (spectralPhase), transmission | transmissionDb (spectralAmplitude), groupDelayFs (gdSpline) or reflectance and / or gddFs2 (coatingTable)", "fitting:knots")
                 // spectralAmplitude
                 .Enum("shape", new[] { "gaussian", "superGaussian", "tilt", "spline", "model" }, "spectralAmplitude: shape", "from the keys given")
                 .Num("fwhmM", "m", "spectralAmplitude: band FWHM").Fittable().Num("fwhmNm", "nm", "spectralAmplitude: band FWHM in nm").Fittable()
@@ -150,6 +240,12 @@ namespace UltrafastEngine.Plugins.Fitting
                 .Model("model", "filter", "spectralAmplitude: any filter model (shape: model)")
                 .Bool("passive", "spectralAmplitude: clip the transmission to <= 1", "true").Bool("causal", "spectralAmplitude: add the minimum phase (Kramers-Kronig)", "false")
                 .Num("floor", "", "causal: smallest relative transmission used in the logarithm", "1e-8")
+                // resonance, hold
+                .Num("count", "", "resonance: number of identical resonances (rounded to an integer)", "1").Fittable()
+                .Num("peakGroupDelayFs", "fs", "resonance: peak group delay of one resonance (2 / gamma); one of fwhmNm, peakGroupDelayFs, gddAmplitudeFs2").Fittable()
+                .Num("gddAmplitudeFs2", "fs^2", "resonance: largest |GDD| of one resonance (9 / (4 sqrt 3 gamma^2))").Fittable()
+                .Num("reflectanceDip", "", "resonance: power reflectance dip at the centre (Lorentz oscillator, minimum phase), 0..1", "0").Fittable()
+                .Free("hold", ParamType.Object, "Any linear operator: hold its GDD with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)}")
                 // nonlinearPhase
                 .Num("bRad", "rad", "nonlinearPhase: peak nonlinear phase (B-integral of a thin Kerr plate), phi(t) = bRad I(t)/max I").Fittable()
                 // energy, delay
@@ -180,7 +276,10 @@ namespace UltrafastEngine.Plugins.Fitting
                 .Arr("wavelengthsM", "m", "Knot wavelengths").Arr("wavelengthsNm", "nm", "Knot wavelengths in nm")
                 .Free("phaseRad", ParamType.Array, "spectralPhase: phase at the knots (numbers or fit objects)")
                 .Free("transmission", ParamType.Array, "spectralAmplitude: power transmission at the knots")
-                .Free("transmissionDb", ParamType.Array, "spectralAmplitude: transmission in dB at the knots");
+                .Free("transmissionDb", ParamType.Array, "spectralAmplitude: transmission in dB at the knots")
+                .Free("groupDelayFs", ParamType.Array, "gdSpline: group delay in fs at the knots")
+                .Free("reflectance", ParamType.Array, "coatingTable: power reflectance (0..1) at the knots")
+                .Free("gddFs2", ParamType.Array, "coatingTable: GDD in fs^2 at the knots");
             yield return new ComponentSpec("fitting:value", "", "A fit parameter in place of a number: its value, and how to fit it.").DocAt(D + "marking-parameters-for-fitting")
                 .Num("value", "", "The value (used by plain runs; the start value of a fit)", required: true)
                 .Bool("fit", "Fit this number", "false")

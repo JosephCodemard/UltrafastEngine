@@ -37,7 +37,7 @@ ultrafast-mcp --help                                   # the MCP server for agen
 
 The package name on PyPI is **`ultrafast-engine`**; the module you import is `ultrafast`. The wheel without a platform tag holds the managed engine, which loads
 plugins (fitting, gpu, hitran, ao, twin) and needs the .NET 10 runtime; `clr_loader`, which starts it, is a default dependency (the extra `[hosted]` is kept for older instructions). Where a platform wheel is published
-(Windows x64 first) pip takes it instead: it carries the NativeAOT engine, needs no .NET, and cannot load plugin folders (gpu, hitran and ao are compiled in).
+(Windows x64 first) pip takes it instead: it carries the NativeAOT engine, needs no .NET, and cannot load plugin folders (gpu, hitran, ao and fitting are compiled in).
 There is no source distribution: the package needs the compiled engine. Plugins that need a vendor library (CUDA, OpenCL) load it from your computer.
 The Zemax plugin is never in the wheel. A release candidate is on TestPyPI first (`pip install --pre --index-url https://test.pypi.org/simple/
 --extra-index-url https://pypi.org/simple/ "ultrafast-engine[hosted]"`).
@@ -87,7 +87,7 @@ git clone https://github.com/JosephCodemard/UltrafastEngine.git && cd UltrafastE
 |---|---|---|
 | `--cli` (default) | the `ultrafast` program and the chosen plugins | `artifacts/cli/<platform>/ultrafast` |
 | `--python` | the engine for Python, then `pip install -e python` | `python/src/ultrafast/bin/` |
-| `--python-engine native` | the NativeAOT engine instead (no .NET at run time; `gpu`, `hitran`, `ao` are compiled in) | `python/src/ultrafast/bin/native/` |
+| `--python-engine native` | the NativeAOT engine instead (no .NET at run time; `gpu`, `hitran`, `ao`, `fitting` are compiled in) | `python/src/ultrafast/bin/native/` |
 | `--cpp` | the C API library | `artifacts/native/<platform>/`, header `src/UltrafastEngine.Native/include/ultrafast.h` |
 | `--plugins A B` | only these plugins, plus the ones they require (`twin` needs `fitting`); `all` (default) or `none` | in the CLI / Python build |
 | `--plugin-only A` | rebuild one plugin and refresh it in the builds you already made | |
@@ -115,7 +115,7 @@ How the engine finds plugins, and how to write one: [Installing plugins](plugins
 Two details that surprise people:
 
 * In a source checkout the Python package also scans `artifacts/plugins/`, so `uf.plugins.installed()` lists every plugin you ever built;
-  the engine itself loads those in `bin/hosted/plugins/` (hosted) or the ones compiled in (NativeAOT: `gpu`, `hitran`, `ao`).
+  the engine itself loads those in `bin/hosted/plugins/` (hosted) or the ones compiled in (NativeAOT: `gpu`, `hitran`, `ao`, `fitting`).
 * The **zemax** plugin never contains the ZOS-API: its OpticStudio extension compiles against your own OpticStudio installation
   ([Zemax plugin](plugins/zemax.md)).
 
@@ -135,7 +135,7 @@ The Python package loads the engine as a native library. Two builds exist:
 | | hosted (default) | native (`--python-engine native`) |
 |---|---|---|
 | needs at run time | the .NET 10 runtime and `clr_loader` | nothing |
-| plugins | all, as folders | `gpu`, `hitran`, `ao` compiled in |
+| plugins | all, as folders | `gpu`, `hitran`, `ao`, `fitting` compiled in |
 | build | any OS, fast | a C toolchain, slower |
 | use it for | development, all plugins | the pip wheel, sharing |
 

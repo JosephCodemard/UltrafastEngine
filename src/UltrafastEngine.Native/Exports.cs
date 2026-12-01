@@ -83,6 +83,9 @@ namespace UltrafastEngine.Native
 #if UF_WITH_COATINGS
             UltrafastEngine.Plugins.Coatings.CoatingsPlugin.RegisterStatic();
 #endif
+#if UF_WITH_FITTING
+            UltrafastEngine.Plugins.Fitting.FittingPlugin.RegisterStatic();
+#endif
         }
     }
 

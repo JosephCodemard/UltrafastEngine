@@ -99,6 +99,9 @@ namespace UltrafastEngine.Plugins.Fitting
             { "pedestal", o => new PedestalOperator() },
             { "wavefront", o => new WavefrontOperator() },
             { "nonlinearPhase", o => new NonlinearPhaseOperator() },
+            { "resonance", o => new ResonanceOperator() },
+            { "gdSpline", o => new GdSplineOperator() },
+            { "coatingTable", o => new CoatingTableOperator() },
         };
 
         /// <summary>Add an operator kind (e.g. from another plugin: a learned operator, a measured transfer matrix).</summary>
@@ -112,6 +115,12 @@ namespace UltrafastEngine.Plugins.Fitting
             lock (Factories) if (!Factories.TryGetValue(kind, out f)) throw new JsonException("transform operator #" + index + ": unknown kind \"" + kind + "\" (" + string.Join(", ", Kinds) + ")");
             var op = f(spec);
             op.Spec = spec; op.Kind = kind; op.Index = index; op.Context = ctx;
+            if (spec.Has("hold"))
+            {
+                if (!op.IsLinear) throw new JsonException("transform operator #" + index + " (" + kind + "): \"hold\" needs a linear operator (a field operator has no transfer function to compensate)");
+                var held = new HeldOperator(op) { Spec = spec, Kind = kind, Index = index, Context = ctx };
+                return held;
+            }
             return op;
         }
     }
@@ -492,6 +501,37 @@ namespace UltrafastEngine.Plugins.Fitting
                 A[n - 1, n - 3] = b1; A[n - 1, n - 2] = -(b0 + b1); A[n - 1, n - 1] = b0;
             }
             _m = FitMath.Solve(A, d) ?? new double[n];
+        }
+
+        /// <summary>First and last knot position.</summary>
+        public double First => _x[0];
+        public double Last => _x[_x.Length - 1];
+
+        private double[] _cum;
+        private static readonly double[] GaussX = { -Math.Sqrt(0.6), 0, Math.Sqrt(0.6) }, GaussW = { 5.0 / 9, 8.0 / 9, 5.0 / 9 };
+        private double Piece(double a, double b)   // exact (a cubic, 3-point Gauss is exact to degree 5), a and b inside one interval
+        {
+            double m = (a + b) / 2, h = (b - a) / 2, s = 0;
+            for (int k = 0; k < 3; k++) s += GaussW[k] * Eval(m + h * GaussX[k]);
+            return s * h;
+        }
+
+        /// <summary>The integral of the spline from the first knot to v, exact for the cubic pieces; outside the knots the spline
+        /// is constant, so the integral continues linearly.</summary>
+        public double Antiderivative(double v)
+        {
+            int n = _x.Length;
+            if (_cum == null)
+            {
+                var c = new double[n];
+                for (int i = 1; i < n; i++) c[i] = c[i - 1] + Piece(_x[i - 1], _x[i]);
+                _cum = c;
+            }
+            if (v <= _x[0]) return _y[0] * (v - _x[0]);
+            if (v >= _x[n - 1]) return _cum[n - 1] + _y[n - 1] * (v - _x[n - 1]);
+            int lo = 0, hi = n - 1;
+            while (hi - lo > 1) { int mid = (lo + hi) / 2; if (_x[mid] <= v) lo = mid; else hi = mid; }
+            return _cum[lo] + Piece(_x[lo], v);
         }
 
         public double Eval(double v)

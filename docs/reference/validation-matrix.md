@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **923 tests** in 98 classes. **630** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **945 tests** in 101 classes. **652** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -22,8 +22,9 @@ Every C# test of the engine: **923 tests** in 98 classes. **630** of them check 
 | [Ionisation in chi(2) crystals](#chi2ionizationtests) | `Chi2IonizationTests` | 7 | 7 |
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#chi2tests) | `Chi2Tests` | 16 | 8 |
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
+| [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
 | [Coatings plugin: linear analysis (K5)](#coatingstests) | `CoatingsTests` | 12 | 11 |
-| [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#componenttests) | `ComponentTests` | 22 | 16 |
+| [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#componenttests) | `ComponentTests` | 25 | 19 |
 | [CPU FFTs and compute back-ends](#computetests) | `ComputeTests` | 5 | 1 |
 | [Core sweep: element keys that override the material's must be read from the element itself](#coresweeptests) | `CoreSweepTests` | 5 | 5 |
 | [Crystal chains and phase-matching limits: SHG to THG, length against bandwidth](#crystalchaintests) | `CrystalChainTests` | 16 | 16 |
@@ -46,7 +47,8 @@ Every C# test of the engine: **923 tests** in 98 classes. **630** of them check 
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 5 | 5 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 46 | 41 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 47 | 42 |
+| [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [HITRAN plugin: speed and caching of the line sum](#hitranspeedtests) | `HitranSpeedTests` | 8 | 1 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
@@ -98,6 +100,7 @@ Every C# test of the engine: **923 tests** in 98 classes. **630** of them check 
 | [Branched systems: glass in beam splitters and polarising splitters](#splitterglasstests) | `SplitterGlassTests` | 8 | 7 |
 | [Study grid union and point cache](#studycachetests) | `StudyCacheTests` | 3 | 0 |
 | [Coherent tile source: N sub-beams with piston, tilt and delay; combined far field, grating lobes, phase and delay errors](#tilesourcetests) | `TileSourceTests` | 11 | 11 |
+| [Fitting plugin: transforms in the native library and in multipass cells](#transformspeedtests) | `TransformSpeedTests` | 4 | 4 |
 | [Fitting plugin: transforms, backward propagation, fits](#transformtests) | `TransformTests` | 25 | 4 |
 | [The test framework and the generated validation matrix](#validationmatrixtests) | `ValidationMatrixTests` | 2 | 0 |
 | [Run validity and pulse metrics](#validitytests) | `ValidityTests` | 11 | 7 |
@@ -400,6 +403,24 @@ Retrieval from the command line.
 | `Cli_Pcgpa_And_Epie_RetrieveAnShgFrogFile` | known chirped pulse (the FROG of the engine's own frog instrument) | FROG error 5e-3, duration 3 % |
 | `Cli_Xfrog_UsesAMeasuredReferenceFile` | known chirped pulse, reference given as a spectrum file | FROG error 1e-2, duration 3 %, GDD 8 % with its sign |
 
+## CoatingOperatorTests
+
+Fitting plugin: coating operators and hold.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CoatingTable_GddAndReflectance_GiveAmplitudeAndTheTwiceIntegratedPhase` | GDD table integrated twice: g(u) = g0 + s u gives phase g0 u^2/2 + s u^3/6 | 1e-9 rad |
+| `CoatingTable_ReflectanceOnly_GetsItsMinimumPhase` | minimum phase of R (Kramers-Kronig): causal; \|H\|^2 = R | 1e-3 energy before t = 0 |
+| `GdSpline_QuadraticDelay_IntegratesToTheCubicPhase` | a quadratic group delay integrates to a cubic phase; the spline reproduces quadratics exactly | 1e-9 rad |
+| `Hold_GddAtAWavelength_IsExact` | hold: the GDD of the held transfer is the stated value (exact solve of c2 + c3 d = target - GDD) | 1e-9 (quadratic delay: central difference exact) |
+| `Hold_OnTheElement_CancelsTheOperatorsAndSameAsCopiesAdd` | element-level hold cancels the GDD of the element's operators; identical copies add | 1e-4 |
+| `Hold_PointAndBand_SolveBothExactly` | hold: two conditions fix GDD and TOD terms exactly | 1e-9 |
+| `Resonance_DipPhase_IsTheMinimumPhaseOfItsReflectance` | folded-cepstrum minimum phase (Kramers-Kronig) of the Lorentz dip equals the dip factor's phase | 0.02 rad (band-limited) |
+| `Resonance_GddAmplitude_FixesTheWidthAndMatchesThePhase` | GDD of the all-pass: -4 g x / (x^2+g^2)^2, extremes +-9 / (4 sqrt 3 g^2) at x = -+g / sqrt 3 | 1e-4 |
+| `Resonance_GroupDelayIntegral_IsTheAnalyticLorentzian` | Lorentzian group delay 2g/(x^2+g^2): integral 4 atan(W/g), peak 2/g, phase winding 2 pi | 1e-9 |
+| `Resonance_ImpulseResponse_IsZeroBeforeZeroAndTheAnalyticExponentialAfter` | a causal response is analytic in the upper half plane: the Lorentzian all-pass (x - ig)/(x + ig) has h(t) = -2g exp(-g t) for t > 0 and nothing before | 1e-3 of the peak (band-limited sum) |
+| `Resonance_WithReflectanceDip_StaysCausal` | Lorentz oscillator + all-pass: Kramers-Kronig consistent amplitude and phase | 1e-3 of the peak |
+
 ## CoatingsTests
 
 Coatings plugin: linear analysis (K5).
@@ -437,8 +458,11 @@ Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday ro
 | `NdFilter_AbsorptiveAndReflectiveOd` | T = 10^−OD | 0.2 % |
 | `NdFilter_OdPerWavelengthShapesTheSpectrum` | T = 10^−OD(λ) | 1 % |
 | `Pedestal_AseLevelAndPhaseNoiseConservesEnergy` | -- | -- |
+| `Pedestal_Measured_FloorModes` | floor handling of a measured pedestal trace with zeros: drop removes them and reports the largest gap bridged, clip / value raise them, noiseFloor flags upper limits | exact |
 | `Pedestal_Measured_FollowsTheRecordedTrace` | a recorded contrast trace as the input pedestal: the pulse's intensity follows the trace | 25 % (a random field: ~100 independent speckles in the averaging window, 10 % rms) |
+| `Pedestal_Measured_ZerosWarnAndFloorValueWorks` | the engine warns when a measured pedestal trace has zeros; floor mode value keeps them at the stated level | 25 % (random field) |
 | `Pedestal_ReplicaPostPulseAndPrePulse` | -- | -- |
+| `Pedestal_ToccKappa_Analytic` | third-order cross-correlator factor kappa = int I^3 / (Imax int I^2): Gaussian sqrt(2/3), sech^2 4/5 | 1e-4 (quadrature) |
 | `Plate_GhostReplicaDelayAndIntensity` | ghost delay 2 n_g d / c, level R² | 0.2 %, 3 % |
 | `Plate_GhostTiltedOutOfTheBeamByAWedge` | -- | -- |
 | `ThickPolarizerAndLens_AddTheirGlassDispersion` | GDD of a glass path = beta2 L, beta2 = d^2 k / d omega^2 with k = n(omega) omega / c (finite differences of the Sellmeier index) | 1e-4 (finite differences) |
@@ -821,6 +845,7 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `GpuMemoryLimit_UnderAuto_WhyNotNamesTheCap_SoTheElementRunsOnTheCpu` | compute.gpuMemoryLimitBytes under auto: the back-end's WhyNot (which auto asks) names the cap when the element would exceed it, with no cap or a large one it accepts; runs on a fake device, no GPU needed | exact |
 | `GpuUtilisation_StretchesTheWallTime_ByTheStatedFactor` | compute.gpuUtilisation u: after busy time t the device rests t (1/u - 1), so rest / busy = 1/u - 1 and the wall time grows accordingly | rest/busy within 1e-6 of 1/u - 1; wall time 1.5x to 8x for u = 0.25 |
 | `IcdFiles_NameTheVendorLibraries` | the OpenCL ICD convention: a vendors/*.icd file holds the path of the vendor library | exact |
+| `LinearTransformBetweenPlates_KeepsThePlatesOnTheDevice` | WP K1: a linear transform (fitting plugin) between Kerr plates is a spectral multiply between the device runs, not a reason for the CPU fall-back; the result equals the CPU run | 1e-9 |
 | `MacOs_ListsTheAppleGpuAsSinglePrecision_AndPoclAsUsable` | G0: on macOS both Apple's OpenCL.framework and the .icd vendor libraries (Homebrew PoCL) are enumerated | -- |
 | `MixedPrecision_IsRefusedForHighDynamicRangeInstruments_AndIgnoredOnTheCpu` | -- | -- |
 | `MixedPrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria` | acceptance of the FP32 study (docs/reference/speed.md): energy 1e-6, spectrum L1 1e-4 against double precision | 1e-6, 1e-4 |
@@ -840,6 +865,16 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `StudyEnsemble_SplitOverDevices_EqualsOneDeviceBitForBit` | G8: compute.devices splits a study's ensemble points over devices (a device listed twice: two streams); the outputs equal the one-device ensemble bit for bit, in the same point order | exact |
 | `StudyPoints_AsOneDeviceEnsemble_MatchTheCpuStudy` | cross-check: the same study on the CPU (each point integrated alone) | 1e-09 |
 | `TilesAndModulator_IntoANonlinearPlate_MatchTheCpu` | cross-check (C6 of the S2 roadmap): the S2 primitives -- a coherent tile source and a modulator -- feeding a nonlinear spatial plate give the CPU result on the device | 1e-9 relative |
+
+## GridBoundaryTests
+
+Transverse grid boundary check and adaptive widening.
+
+| test | reference | tolerance |
+|---|---|---|
+| `BoundaryThreshold_IsAnOption_AndWideningStopsAtMaxWidenings` | threshold option | exact |
+| `SelfFocusingPlate_TooNarrowGrid_TripsTheFlag_AndTheAdaptiveRunConservesEnergy` | Gaussian beam: energy beyond 0.85 R = exp(-2 (0.85 R / w)^2) = 0.7 % at R = 1.8 w; P = 3 P_cr | flag at 1e-3; energy to 1e-3 |
+| `WideGrid_RaisesNoFlag_AndIsNotWidened` | a grid that holds the beam does not trip the flag or widen | exact |
 
 ## GridSolverTests
 
@@ -1598,6 +1633,17 @@ Coherent tile source: N sub-beams with piston, tilt and delay; combined far fiel
 | `TiltedTile_FocusesAtFocalLengthTimesAngle` | a tile tilted by theta (tileTiltXRad) focuses at F theta (Goodman, Fourier optics ch. 5) | 1 % |
 | `TophatTile_HasTheSlitFarField` | a tophat tile on a line grid is a slit of width 2a: its far field is sinc^2 with the first zero at F lambda / (2 a) (Fraunhofer, Goodman sec. 4.4); a = 8.5 grid steps so that the slit holds exactly 17 samples | 1 grid step of the focal plane |
 | `UnequalAmplitudes_CostTheCombiningEfficiency` | two in-phase tiles with amplitudes a_1, a_2 (unit total energy): the on-axis far-field peak scales as \|a_1 + a_2\|^2 / (a_1^2 + a_2^2); [1, 0.5] gives 0.9 of the equal-amplitude peak | 1 % |
+
+## TransformSpeedTests
+
+Fitting plugin: transforms in the native library and in multipass cells.
+
+| test | reference | tolerance |
+|---|---|---|
+| `DifferentParameters_AreNotSharedThroughTheCache` | a changed parameter is not served from the cache | -- |
+| `FittingPlugin_RegistersStatically` | NativeAOT library registration: the plugin is registered in-process with no plugin folder | -- |
+| `SameAsCopies_EvaluateTheTransferOncePerGrid` | identical sameAs copies share one transfer evaluation per grid | -- |
+| `Transform_OnEveryPassOf46PassCell_EqualsTheTableCoating` | a flat-amplitude, spline-phase transform and a table coating with the same knots are the same linear mirror (a quadratic phase is reproduced by both cubic splines far from the ends, power R = 0.99) | 1e-6 |
 
 ## TransformTests
 

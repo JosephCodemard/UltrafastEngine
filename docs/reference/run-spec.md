@@ -89,9 +89,20 @@ instruments, ghosts and nonlinear elements work on a realistic field:
 | `ase` | amplified spontaneous emission: a flat incoherent floor (random spectral phase) | `durationS` (10 ns), `relativeIntensity` or `energyFraction`, `bandwidthFwhmM` / `bandwidthFwhmNm`, `centerWavelengthM`, `seed` |
 | `phaseNoise` | spectral phase (and amplitude) noise: the coherent pedestal of a stretcher-compressor | `rmsRad`, `amplitudeRms`, `correlationNm` / `correlationRadPerS`, `seed` |
 | `exponential` | an incoherent exponential pedestal (scattering in a stretcher, ...) | `level` (at the peak), `riseS`, `fallS`, bandwidth as for `ase` |
-| `measured` | an incoherent pedestal whose intensity follows a recorded contrast trace (intensity relative to the main peak against delay), with the pulse's spectrum | `csv` (columns `time_<unit>` or `delay_<unit>`, and `relativeIntensity`, `intensity` or `contrast_dB`), or `timesS` with `relativeIntensities`; `excludeWithinS` (ignore points near t = 0, where the trace shows the pulse itself), `outside` (`zero` or `hold` beyond the trace), `seed` |
+| `measured` | an incoherent pedestal whose intensity follows a recorded contrast trace (intensity relative to the main peak against delay), with the pulse's spectrum | `csv` (columns `time_<unit>` or `delay_<unit>`, and `relativeIntensity`, `intensity` or `contrast_dB`), or `timesS` with `relativeIntensities`; `excludeWithinS` (ignore points near t = 0, where the trace shows the pulse itself), `outside` (`zero` or `hold` beyond the trace), `floor` (zeros and noise-floor points, below), `trace` (`intensity` or `tocc`), `toccKappa`, `seed` |
 
-A `measured` pedestal is random: its level follows the trace on average, with the speckle statistics of an incoherent field. Between points the trace is interpolated linearly in log intensity. A third-order cross-correlator trace already reads as intensity contrast, so it can be used as it is.
+A `measured` pedestal is random: its level follows the trace on average, with the speckle statistics of an incoherent field. Between points the trace is interpolated linearly in log intensity. 
+Points that are zero, negative or not a number cannot be interpolated in log intensity. `floor` says what to do with them:
+
+| `floor` key | meaning |
+|---|---|
+| `mode` | `drop` (default): remove them; the trace is interpolated across the gap and the run warns with the number of points and the largest gap bridged. `clip`: raise every point below `value` to `value`. `value`: replace the points <= 0 by `value` |
+| `value` | relative intensity used by `clip` and `value` (above 0, required by them) |
+| `noiseFloor` | points below this relative intensity are upper limits (the detector saw nothing): they are counted in a warning, flagged in the component's `upperLimit` array (1 = limit) so that fits and plots can treat them as limits, and handled by `mode` like the zeros |
+
+A trace recorded with its floor set to 0 should use `{"mode": "value", "value": <detection limit>}` or `clip`; `drop` makes the pedestal vanish between the points on either side of the zeros, or follow a straight line in log intensity across them.
+
+A third-order cross-correlator (TOCC) trace S(tau) is not yet the contrast: away from the peak S(tau) = I(tau) times the integral of I^2, so I(tau) / I_max = kappa S(tau) / S_max with kappa = integral(I^3) / (I_max integral(I^2)) of the main pulse (sqrt(2/3) = 0.8165 for a Gaussian, 0.8 for sech^2). Give `"trace": "tocc"` (and `toccKappa` for another pulse shape) and the engine converts the trace; with the default `"trace": "intensity"` the trace is used as given. The same helper is `PedestalTrace.ToccKappa` / `ToccToContrast` in the C# core (`ComponentTests.Pedestal_ToccKappa_Analytic`).
 
 The grid planner widens the time window to hold every component (a 10 ns ASE floor makes a long window: give
 `grid.windowS` and accept the large grid, or drop the ASE term for the propagation and model it in the

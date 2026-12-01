@@ -528,6 +528,13 @@
           "type": "integer",
           "description": "Streaming: a linear spatial element propagates the stored frequencies in blocks of this many, so its propagator holds a block instead of all of them and a block-sized work buffer is added (saves memory for blocks under half the stored frequencies); the result does not depend on it. 0 = all at once Default: 0."
         },
+        "boundaryEnergyThreshold": {
+          "type": "number",
+          "description": "Share of the exit energy in the outer 15 % of the grid radius above which the 'gridBoundary' validity flag is raised (the grid is too small there) Default: 1e-3."
+        },
+        "adaptiveGrid": {
+          "description": "Repeat an element that trips boundaryEnergyThreshold on a wider grid -- true (once, twice the extent and points) or {maxWidenings, factor}; summary.json 'gridBoundary' names the worst element (docs/reference/transverse.md#grid-boundary-check) Default: false."
+        },
         "absorbingBoundary": {
           "description": "Absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures) Default: false."
         },
@@ -11789,7 +11796,7 @@
       "properties": {
         "kind": {
           "type": "string",
-          "enum": ["spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase"],
+          "enum": ["spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase", "resonance", "gdSpline", "coatingTable"],
           "description": "Operator kind (plugins may add more)"
         },
         "enabled": {
@@ -11920,7 +11927,7 @@
               "type": "string"
             }
           ],
-          "description": "Spline knots: wavelengthsM | wavelengthsNm with phaseRad (spectralPhase) or transmission | transmissionDb (spectralAmplitude)"
+          "description": "Spline knots: wavelengthsM | wavelengthsNm with phaseRad (spectralPhase), transmission | transmissionDb (spectralAmplitude), groupDelayFs (gdSpline) or reflectance and / or gddFs2 (coatingTable)"
         },
         "shape": {
           "type": "string",
@@ -12027,6 +12034,54 @@
         "floor": {
           "type": "number",
           "description": "causal: smallest relative transmission used in the logarithm Default: 1e-8."
+        },
+        "count": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "resonance: number of identical resonances (rounded to an integer) Default: 1. May be a fit object {value, fit, min, max, prior}."
+        },
+        "peakGroupDelayFs": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "resonance: peak group delay of one resonance (2 / gamma); one of fwhmNm, peakGroupDelayFs, gddAmplitudeFs2 [fs] May be a fit object {value, fit, min, max, prior}."
+        },
+        "gddAmplitudeFs2": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "resonance: largest |GDD| of one resonance (9 / (4 sqrt 3 gamma^2)) [fs^2] May be a fit object {value, fit, min, max, prior}."
+        },
+        "reflectanceDip": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "resonance: power reflectance dip at the centre (Lorentz oscillator, minimum phase), 0..1 Default: 0. May be a fit object {value, fit, min, max, prior}."
+        },
+        "hold": {
+          "type": "object",
+          "description": "Any linear operator: hold its GDD with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)}"
         },
         "bRad": {
           "anyOf": [
@@ -12479,6 +12534,18 @@
           "type": "array",
           "description": "spectralAmplitude: transmission in dB at the knots"
         },
+        "groupDelayFs": {
+          "type": "array",
+          "description": "gdSpline: group delay in fs at the knots"
+        },
+        "reflectance": {
+          "type": "array",
+          "description": "coatingTable: power reflectance (0..1) at the knots"
+        },
+        "gddFs2": {
+          "type": "array",
+          "description": "coatingTable: GDD in fs^2 at the knots"
+        },
         "comment": {
           "description": "Free text."
         },
@@ -12508,6 +12575,10 @@
         "regularization": {
           "type": "number",
           "description": "Backward propagation: relative Tikhonov level for inverting this element Default: the run's backward.regularization."
+        },
+        "hold": {
+          "type": "object",
+          "description": "Hold the GDD of all the element's linear operators with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)}"
         },
         "id": {
           "type": "string",

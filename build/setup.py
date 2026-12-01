@@ -5,7 +5,7 @@
     python build/setup.py --python                     # + Python package (hosted engine) installed editable into the active Python
     python build/setup.py --python --venv .venv        # ... into a new virtual environment
     python build/setup.py --cli --plugins fitting hitran    # CLI with only these plugins (and what they require)
-    python build/setup.py --python --python-engine native   # NativeAOT engine inside the package (needs a C toolchain; gpu / hitran / ao compiled in)
+    python build/setup.py --python --python-engine native   # NativeAOT engine inside the package (needs a C toolchain; gpu / hitran / ao / fitting compiled in)
     python build/setup.py --cpp                        # C API: artifacts/native/<rid>/ (ultrafast.h is in src/UltrafastEngine.Native/include)
     python build/setup.py --plugin-only fitting        # rebuild one plugin and refresh it in the CLI and Python builds already made
     python build/setup.py --python --check             # build, then smoke-test (CLI runs, `import ultrafast`, plugins listed)
@@ -102,7 +102,7 @@ def build_python(a, ids):
 
 def build_cpp(a, ids):
     run(["dotnet", "publish", be.NATIVE, "-c", a.configuration, "-r", a.rid, "-o", REPO / "artifacts" / "native" / a.rid]
-        + ["-p:UF_WITH_%s=false" % p.upper() for p in ("gpu", "hitran", "ao", "coatings") if p not in ids])
+        + ["-p:UF_WITH_%s=false" % p.upper() for p in ("gpu", "hitran", "ao", "fitting", "coatings") if p not in ids])
     print("-> C API library: artifacts/native/%s ; header: src/UltrafastEngine.Native/include/ultrafast.h" % a.rid)
 
 

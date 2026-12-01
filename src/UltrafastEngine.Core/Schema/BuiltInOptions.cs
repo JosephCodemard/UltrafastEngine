@@ -210,7 +210,14 @@ namespace UltrafastEngine.Schema
                 .P("relativeIntensities", ParamType.Any, "", "measured: intensity relative to the main peak at each delay (alternative to csv)")
                 .Num("excludeWithinS", "s", "measured: trace points closer than this to t = 0 are ignored (the main pulse is already there)", "0")
                 .Str("outside", "measured: \"zero\" (no pedestal beyond the trace) or \"hold\" (the end values continue)", "zero")
+                .Enum("trace", new[] { "intensity", "tocc" }, "measured: what the trace is. intensity: intensity relative to the main peak. tocc: a third-order cross-correlator signal, converted with I / I_max = toccKappa x S / S_max (docs/reference/measured-data.md)", "intensity")
+                .Num("toccKappa", "", "measured, trace tocc: kappa = integral(I^3) / (I_max integral(I^2)) of the main pulse; sqrt(2/3) for a Gaussian, 0.8 for sech^2", "0.8165")
+                .Obj("floor", "measured: what to do with points that are zero, negative or under the noise floor (floor: mode drop / clip / value, value, noiseFloor)", "pedestalFloor")
                 .Int("seed", "Random seed", "1"));
+            add(new ComponentSpec("pedestalFloor", "", "Floor handling of a measured pedestal trace (docs/reference/run-spec.md#pedestal).")
+                .Enum("mode", new[] { "drop", "clip", "value" }, "drop: remove points that are zero, negative or not a number (warns with the count and the largest gap bridged). clip: raise every point below value to value. value: replace points <= 0 by value", "drop")
+                .Num("value", "", "Relative intensity used by modes clip and value (above 0)")
+                .Num("noiseFloor", "", "Points under this relative intensity are upper limits: flagged (upperLimit), reported in a warning, left out of fits", "0"));
             add(new ComponentSpec("stepper", "", "Nonlinear solver (docs/reference/nonlinear.md#steppers).")
                 .Enum("method", new[] { "adaptive", "rk4ip" }, "Adaptive ERK4(3)-IP or fixed-step RK4IP", "adaptive")
                 .Num("tolerance", "", "Adaptive: local relative error per step", "1e-6")
@@ -238,6 +245,8 @@ namespace UltrafastEngine.Schema
                 .Enum("equation", new[] { "envelope", "uppe" }, "Nonlinear coupling: paraxial envelope, or UPPE (n omega / c k_z per plane wave)", "envelope")
                 .Int("spectralSamples", "Frequencies at which the transverse profile is stored and (linear elements) propagated; fewer is faster for narrowband pulses", "48")
                 .Int("frequencyBlock", "Streaming: a linear spatial element propagates the stored frequencies in blocks of this many, so its propagator holds a block instead of all of them and a block-sized work buffer is added (saves memory for blocks under half the stored frequencies); the result does not depend on it. 0 = all at once", "0")
+                .Num("boundaryEnergyThreshold", "", "Share of the exit energy in the outer 15 % of the grid radius above which the 'gridBoundary' validity flag is raised (the grid is too small there)", "1e-3")
+                .P("adaptiveGrid", ParamType.Any, "", "Repeat an element that trips boundaryEnergyThreshold on a wider grid -- true (once, twice the extent and points) or {maxWidenings, factor}; summary.json 'gridBoundary' names the worst element (docs/reference/transverse.md#grid-boundary-check)", "false")
                 .P("absorbingBoundary", ParamType.Any, "", "Absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures)", "false"));
             add(new ComponentSpec("initialProfile", "", "Initial transverse field.")
                 .Enum("kind", new[] { "gaussian", "superGaussian", "flatTop", "tophat", "hermiteGauss", "laguerreGauss", "besselGauss", "airy", "measured", "tiles" }, "Shape: Gaussian, super-Gaussian (order), flatTop (super-Gaussian of order 10), tophat (hard edge, uniform), Hermite-Gauss (modeX, modeY), Laguerre-Gauss (modeP, modeL), Bessel-Gauss (coneAngleRad), Airy (radiusM = scale, truncation), measured (file)", "gaussian")

@@ -318,8 +318,12 @@ class Builder:
         """Likewise the coatings plugin (multilayer analysis)."""
         return [] if "coatings" in self.a.plugins else ["-p:UF_WITH_COATINGS=false"]
 
+    def _fitting_flag(self):
+        """Likewise the fitting plugin (transform elements, fits, backward propagation)."""
+        return [] if "fitting" in self.a.plugins else ["-p:UF_WITH_FITTING=false"]
+
     def _compiled_in_flags(self):
-        return self._gpu_flag() + self._hitran_flag() + self._ao_flag() + self._coatings_flag()
+        return self._gpu_flag() + self._hitran_flag() + self._ao_flag() + self._fitting_flag() + self._coatings_flag()
 
     def cpp(self, rid, root: Path):
         lib = self.aot(rid)
@@ -363,9 +367,9 @@ class Builder:
                 dst.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(self._hosted_wheel, dst / self._hosted_wheel.name)
         else:
-            left = [p for p in self.a.plugins if p not in ("gpu", "hitran", "ao", "coatings")]
+            left = [p for p in self.a.plugins if p not in ("gpu", "hitran", "ao", "fitting", "coatings")]
             if left:
-                Log.warn("the native (NativeAOT) Python engine cannot load plugins at run time: %s are left out of the wheel (gpu, hitran, ao and coatings are compiled in); use --python-engine hosted to ship them" % ", ".join(left))
+                Log.warn("the native (NativeAOT) Python engine cannot load plugins at run time: %s are left out of the wheel (gpu, hitran, ao, fitting and coatings are compiled in); use --python-engine hosted to ship them" % ", ".join(left))
             w = self._wheel("native", rid)
             if w and not Log.dry:
                 dst.mkdir(parents=True, exist_ok=True)
