@@ -60,6 +60,21 @@ namespace UltrafastEngine.Plugins.Gpu
 
         private long _allocated;
         internal void Track(long delta) => System.Threading.Interlocked.Add(ref _allocated, delta);
+        /// <summary>Counts <paramref name="bytes"/> of new device memory (a buffer or a vendor FFT plan's work area) before it is requested and
+        /// refuses it when the live total would be above compute.gpuMemoryLimitBytes (R1: the cap holds for what the engine allocates on
+        /// this device, all concurrent runs together; memory taken by the driver for kernels and contexts is not counted). The caller gives
+        /// the bytes back with <c>Track(-bytes)</c> if the allocation then fails.</summary>
+        internal void Reserve(long bytes)
+        {
+            long cap = UltrafastEngine.Numerics.ComputeBackends.Settings.GpuMemoryLimitBytes;
+            long now = System.Threading.Interlocked.Add(ref _allocated, bytes);
+            if (cap > 0 && now > cap)
+            {
+                System.Threading.Interlocked.Add(ref _allocated, -bytes);
+                throw new GpuException(UltrafastEngine.Numerics.ComputeSettings.GpuMemoryLimitReason + ": the device holds " + UltrafastEngine.Engine.MemoryEstimate.Human(now - bytes) + " and a further " + UltrafastEngine.Engine.MemoryEstimate.Human(bytes)
+                    + " would pass the limit of " + UltrafastEngine.Engine.MemoryEstimate.Human(cap) + ". Raise compute.gpuMemoryLimitBytes or use a smaller grid.");
+            }
+        }
         /// <summary>Device memory held by this context's live buffers (bytes).</summary>
         public long AllocatedBytes => System.Threading.Interlocked.Read(ref _allocated);
         /// <summary>Free device memory now (bytes), -1 when unknown. CUDA asks the driver (cuMemGetInfo, which also counts other processes);

@@ -157,6 +157,44 @@ namespace UltrafastEngine.Tests
             finally { Directory.Delete(dir, true); }
         }
 
+        [Test(Reference = "D4: a pure-phase mask transmits all the energy: a mask file with a wrapped blazed-grating phase (period 4 to 64 cells, in [-pi, pi]), on the grid's own pixels or on a map four times finer, passes 1 of the energy; the same grating unwrapped likewise; with amplitude 0.5 it passes 0.25. Before the fix the interpolation across the 2 pi jump and the cell average of the carrier lost 6 % (16 cells) to 36 % (4 cells)", Tolerance = "1e-9")]
+        public void MaskFile_WrappedCarrierPhase_TransmitsAllTheEnergy()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "uf-mask-wrap-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir);
+            try
+            {
+                int n = 128; double half = 3e-3, dx = 2 * half / n;
+                foreach (bool wrapped in new[] { true, false })
+                    foreach (int fine in new[] { 1, 4 })
+                        foreach (double period in new[] { 64.0, 16, 8, 4 })
+                            foreach (double amplitude in new[] { 1.0, 0.5 })
+                            {
+                                int m = fine * n; double dm = 2 * half / m;
+                                var mx = Enumerable.Range(0, m).Select(i => -half + (i + 0.5) * dm).ToArray();
+                                var ph = new double[m * m]; var am = Enumerable.Repeat(amplitude, m * m).ToArray();
+                                for (int i = 0; i < m; i++) for (int j = 0; j < m; j++) { double phi = 2 * Math.PI * mx[i] / (period * dx); ph[i * m + j] = wrapped ? Math.Atan2(Math.Sin(phi), Math.Cos(phi)) : phi; }
+                                string f = Path.Combine(dir, "m.npz");
+                                NpzWriter.Write(f, new[] { new NdArray("x_m", mx, m), new NdArray("y_m", mx, m), new NdArray("amplitude", am, m, m), new NdArray("phase_rad", ph, m, m) });
+                                var g = O("model", "cartesian", "nx", n, "ny", n, "halfWidthM", half, "spectralSamples", 1, "absorbingBoundary", false, "initialProfile", O("kind", "gaussian", "radiusM", 0.8e-3));
+                                var gm = O("model", "cartesian", "nx", n, "ny", n, "halfWidthM", half, "spectralSamples", 1, "absorbingBoundary", false);
+                                var r = Go(Sys(Source(g), O("id", "m", "type", "mask", "kind", "file", "file", f), Free("z", 0.0, gm)), Pulse());
+                                Assert.Close(amplitude * amplitude, Rec(r, "m").Values["transmission"], 1e-9, 0, "wrapped " + wrapped + ", map " + fine + "x finer, period " + period + " cells, amplitude " + amplitude);
+                            }
+            }
+            finally { Directory.Delete(dir, true); }
+        }
+
+        [Test(Reference = "D4: phase interpolation of a map is periodic: halfway between samples of 3.0 and -3.0 rad (a step of 0.28 rad through pi) the phase is pi, not 0; a smooth unwrapped map is interpolated linearly as before", Tolerance = "1e-12")]
+        public void TransverseMap_SamplePhase_InterpolatesAcrossTheWrap()
+        {
+            var map = new UltrafastEngine.Transverse.TransverseMap { X = new[] { 0.0, 1.0 }, Y = new[] { 0.0 }, Amplitude = new[] { 1.0, 1.0 }, Phase = new[] { 3.0, -3.0 } };
+            double expected = 3.0 + 0.5 * (2 * Math.PI - 6.0);   // 3.14159...
+            Assert.Close(expected, map.SamplePhase(0.5, 0), 1e-12, 0, "across the jump");
+            Assert.Close(3.0, map.SamplePhase(0, 0), 1e-12, 0, "at the first sample");
+            var smooth = new UltrafastEngine.Transverse.TransverseMap { X = new[] { 0.0, 1.0 }, Y = new[] { 0.0 }, Amplitude = new[] { 1.0, 1.0 }, Phase = new[] { 0.0, 2.0 } };
+            Assert.Close(0.5, smooth.SamplePhase(0.25, 0), 1e-12, 0, "smooth: linear");
+        }
+
         [Test(Reference = "a mask file of one row is constant along y: a transmission of 0.5 everywhere passes 0.25 of the energy on a grid with ny = 1 and ny = 4", Tolerance = "1e-9")]
         public void MaskFile_OfOneRow_IsConstantAlongY()
         {

@@ -14,7 +14,7 @@ C = 299792458.0
 # ---------------------------------------------------------------------------------------------------------------- deformable mirror
 def deformable_mirror(poke_m=100e-9):
     """One actuator of a 10 x 10 mirror (pitch 0.4 mm) moved by ``poke_m``; the wavefront sensor sees 2 x poke (the beam reflects off the surface and back)."""
-    bench = DmBench(actuators=10, pitch_m=0.4e-3, beam_radius_m=1.0e-3, half_width_m=2.0e-3, grid_n=128)
+    bench = DmBench(actuators=10, pitch_m=0.4e-3, beam_radius_m=1.0e-3, half_width_m=2.0e-3, grid_n=128, lenslets=64)
     c = np.zeros(bench.n_actuators)
     k = int(np.argmin(np.hypot(bench.positions[:, 0] - 0.2e-3, bench.positions[:, 1] - 0.2e-3)))     # the actuator next to the axis
     c[k] = poke_m

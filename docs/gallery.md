@@ -188,7 +188,7 @@ The same Gaussian blur on N x N pixels (pitch 20 µm; the aperture and the focal
 
 ### [An aberrated high-power beam: what a deformable mirror does for the nonlinear phase](examples/AdaptiveOptics/aberrated-high-power/README.md)
 
-A deformable mirror removes the hot spots of an aberrated 2 GW beam and cuts the peak nonlinear phase in a Kerr plate from 1.55 to 0.60 rad.
+A deformable mirror removes the hot spots of an aberrated 2 GW beam and cuts the peak nonlinear phase in a Kerr plate from 1.55 to 0.69 rad.
 
 ![An aberrated high-power beam: what a deformable mirror does for the nonlinear phase: figure](examples/AdaptiveOptics/aberrated-high-power/hero.png)
 

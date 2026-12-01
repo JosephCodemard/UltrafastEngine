@@ -96,7 +96,7 @@ runs on the CPU, with both figures in its notes. `compute.deviceSlots` is lowere
 least 1, when that many propagations of this size would not fit together. `compute.gpuMemoryLimitBytes` sets a smaller ceiling
 than the device has: an element whose stepper needs more than the cap runs on the CPU with `auto` (the note says
 "above compute.gpuMemoryLimitBytes") and fails with an explicit back-end, and the slots are lowered so that concurrent
-propagations fit under the cap. Details: [GPU](../plugins/gpu.md#memory).
+propagations fit under the cap. The cap is also enforced where the memory is taken: every device buffer (state, spectra, FFT scratch and twiddles, user-response and plasma tables) is counted when it is allocated, all concurrent runs on the device together, and a buffer that would take the total above the cap raises an error that names the option (the element then runs on the CPU with a note). A vendor FFT plan (cuFFT) is counted with an upper-bound estimate of its work area, 16 N x batch bytes; over the cap the built-in FFT is used instead. Memory the driver takes for contexts and kernels is not counted. Details: [GPU](../plugins/gpu.md#memory).
 
 ## Validation
 

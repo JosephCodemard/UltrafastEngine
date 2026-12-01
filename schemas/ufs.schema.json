@@ -3304,7 +3304,7 @@
         },
         "samplesPerActuator": {
           "type": "integer",
-          "description": "Surface cells per actuator pitch along x and y Default: 4."
+          "description": "Surface cells per actuator pitch along x and y (use an odd number: every actuator of a square layout then sits on a cell centre and a poked actuator reads at its peak; 4 reads 6 % low) Default: 5."
         },
         "designWavelengthM": {
           "type": "number",

@@ -97,7 +97,7 @@ namespace UltrafastEngine.Tests
         // ---------------------------------------------------------------------------------------------- through the engine
 
         private static RunResult Plate(string material, double lengthM, double sigma, double betaDeg, double energyJ, string fieldMode, bool raman,
-            double durationS = 1e-12, int n = 1024, double windowS = 12e-12, int steps = 400, double[] cut = null, JsonObject polarization = null)
+            double durationS = 1e-12, int n = 1024, double windowS = 12e-12, int steps = 400, double[] cut = null, JsonValue polarization = null, int zSnaps = 0)
         {
             JsonObject mat;
             if (material == "flat") { mat = FlatMaterial(2e-20); mat.Set("kerrAnisotropy", sigma); }
@@ -109,8 +109,10 @@ namespace UltrafastEngine.Tests
             var pulse = O("shape", "gaussian", "centerWavelengthM", 800e-9, "durationFwhmS", durationS, "energyJ", energyJ);
             pulse.Set("polarization", polarization ?? (JsonValue)"x");
             var stepper = steps > 0 ? O("method", "rk4ip", "steps", steps) : O("tolerance", 1e-10);
-            return Go(SystemDescription.FromJson(j), Spec(pulse, O("physics", O("selfSteepening", true, "raman", raman, "fieldMode", fieldMode),
-                "grid", O("auto", false, "n", n, "windowS", windowS, "snapCarrier", true), "stepper", stepper)));
+            var extra = O("physics", O("selfSteepening", true, "raman", raman, "fieldMode", fieldMode),
+                "grid", O("auto", false, "n", n, "windowS", windowS, "snapCarrier", true), "stepper", stepper);
+            if (zSnaps > 0) extra.Set("outputs", O("zSnapshots", zSnaps));
+            return Go(SystemDescription.FromJson(j), Spec(pulse, extra));
         }
 
         /// <summary>Energy that gives the peak B-integral b (k0 n2 I0 L, light along [100]) for a Gaussian of the given FWHM and a 100 um beam radius (constant beam: A_eff = pi r^2 / 2).</summary>
@@ -194,6 +196,66 @@ namespace UltrafastEngine.Tests
                     foreach (double beta in new[] { 0.0, 45.0 })
                         Assert.Less(PerpFraction(Plate(host, L, sigma, beta, e, "carrier", true, 300e-15, 256, 3e-12, 0).Output, 0), 1e-12, host + ": no XPW at beta = " + beta);
             }
+        }
+
+        /// <summary>Elliptical input (30 deg major axis, ellipticity 0.4) through 1 cm of BaF2 with the [100] axis at 22.5 deg, B ~ 0.04, 3200
+        /// fixed steps: the carrier-resolved vector model equals the envelope model sample by sample (1e-6 of the peak field; both
+        /// polarisation components carry a drive from the start, so the coherent-coupling term is exercised, not only the x-seeded XPW),
+        /// and the field model conserves the pulse energy (lossless medium; the third harmonic it also makes is mismatched by ~1e6 /m
+        /// and holds ~B^2 / (dk L)^2 of the energy) to 1e-6.</summary>
+        [Test(Category = "physics", Reference = "cross-model: elliptical input in the vector envelope model with the cubic chi(3) term; energy conservation of the lossless Kerr operator", Tolerance = "1e-6 of the peak field; 1e-6 relative energy")]
+        public void FieldXpw_EllipticalInput_EqualsTheEnvelopeAndConservesEnergy()
+        {
+            double L = 0.01, e = EnergyForB(0.04, L, 200e-15);
+            var pol = O("angleDeg", 30.0, "ellipticity", 0.4);
+            var env = Plate("BaF2", L, -1.2, 22.5, e, "envelope", false, 200e-15, 256, 2e-12, 3200, null, pol);
+            var fld = Plate("BaF2", L, -1.2, 22.5, e, "carrier", false, 200e-15, 256, 2e-12, 3200, null, pol);
+            Assert.True(fld.Records[0].Steps.Representation.Contains("x and y"), "vector field mode used");
+            Assert.Greater(fld.Output.Ay.Max(c => c.Magnitude) / fld.Output.Ax.Max(c => c.Magnitude), 0.3, "the input is elliptical");
+            var (dev, _) = Compare(env.Output, fld.Output);
+            Assert.Less(dev, 1e-6, "field = envelope, elliptical input");
+            Assert.Close(fld.Input.TotalEnergyJ(), fld.Output.TotalEnergyJ(), 1e-6, 0, "field model energy");
+            Assert.Close(env.Input.TotalEnergyJ(), env.Output.TotalEnergyJ(), 1e-9, 0, "envelope model energy");
+        }
+
+        /// <summary>The vector z snapshots of the field model. Input along x, 2 cm of BaF2 at beta = 22.5 deg, B ~ 0.01 (low conversion), 8
+        /// snapshots: (1) the last one is the element output (field and envelope bookkeeping agree); (2) the cross-polarised amplitude grows
+        /// linearly with z, |A_y(z_k)| / |A_y(L)| = k / 8 within 1 % (the first-order XPW law; the second-order correction is O(B));
+        /// (3) each snapshot's total spectral energy equals the input energy within 1e-6; (4) the snapshots equal the envelope model's.</summary>
+        [Test(Category = "physics", Reference = "first-order XPW: A_y grows linearly with z for a weak drive (Minkovski et al., Opt. Lett. 29, 2237 (2004)); energy conservation; cross-model", Tolerance = "1 % in the z law; 1e-6 energy; 1e-6 of the peak vs the envelope model")]
+        public void FieldXpw_VectorZSnapshots_FollowTheLinearGrowthAndMatchTheEnvelope()
+        {
+            double L = 0.02, e = EnergyForB(0.01, L, 300e-15); int ns = 8;
+            var fld = Plate("BaF2", L, -1.2, 22.5, e, "carrier", false, 300e-15, 256, 3e-12, 3200, null, null, ns);
+            var env = Plate("BaF2", L, -1.2, 22.5, e, "envelope", false, 300e-15, 256, 3e-12, 3200, null, null, ns);
+            double[] Arr(RunResult r, string name) => r.Records[0].Arrays.First(a => a.Name == "el_cell_zsnap_" + name).Data;
+            int n = fld.Output.Grid.N;
+            Assert.True(fld.Records[0].Arrays.Any(a => a.Name == "el_cell_zsnap_ay_re"), "the field model writes the y snapshots");
+            double Norm(RunResult r, string c, int k, bool ey)
+            {
+                var re = Arr(r, c + "_re"); var im = Arr(r, c + "_im"); double s = 0;
+                for (int i = 0; i < n; i++) s += re[k * n + i] * re[k * n + i] + im[k * n + i] * im[k * n + i];
+                return Math.Sqrt(s);
+            }
+            double yL = Norm(fld, "ay", ns - 1, true);
+            double e0 = Math.Pow(Norm(fld, "ax", 0, false), 2) + Math.Pow(Norm(fld, "ay", 0, true), 2);
+            for (int k = 0; k < ns; k++)
+            {
+                Assert.Close((k + 1.0) / ns, Norm(fld, "ay", k, true) / yL, 0.01, 0, "A_y grows linearly, snapshot " + k);
+                double et = Math.Pow(Norm(fld, "ax", k, false), 2) + Math.Pow(Norm(fld, "ay", k, true), 2);
+                Assert.Close(e0, et, 1e-6, 0, "spectral energy, snapshot " + k);
+            }
+            double mx = 0, dev = 0;
+            foreach (var c in new[] { "ax", "ay" })
+                foreach (var part in new[] { "_re", "_im" })
+                {
+                    var a = Arr(fld, c + part); var b = Arr(env, c + part);
+                    for (int i = 0; i < a.Length; i++) { mx = Math.Max(mx, Math.Abs(b[i])); dev = Math.Max(dev, Math.Abs(a[i] - b[i])); }
+                }
+            Assert.Less(dev / mx, 1e-6, "field snapshots = envelope snapshots");
+            var lre = Arr(fld, "ax_re"); var lim = Arr(fld, "ax_im"); double last = 0;
+            for (int i = 0; i < n; i++) last = Math.Max(last, Math.Abs(lre[(ns - 1) * n + i] - fld.Output.Ax[i].Real) + Math.Abs(lim[(ns - 1) * n + i] - fld.Output.Ax[i].Imaginary));
+            Assert.Less(last / mx, 1e-9, "last snapshot = output");
         }
 
         /// <summary>sigma = 0: the medium is isotropic, the field model stays scalar and x-only input gives no y (the WP X2 path is not taken).</summary>

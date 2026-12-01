@@ -323,9 +323,10 @@ namespace UltrafastEngine.Plugins.Gpu
 
         public override GpuBuffer Alloc(long bytes)
         {
+            Reserve(bytes);
             MakeCurrent();
-            ulong p; Api.Check(Api.MemAlloc(&p, (nuint)Math.Max(16, bytes)), "cuMemAlloc (" + bytes + " bytes)");
-            Track(bytes);
+            ulong p;
+            try { Api.Check(Api.MemAlloc(&p, (nuint)Math.Max(16, bytes)), "cuMemAlloc (" + bytes + " bytes)"); } catch { Track(-bytes); throw; }
             return new CuBuffer(this, p, bytes);
         }
 
@@ -427,12 +428,14 @@ namespace UltrafastEngine.Plugins.Gpu
             public override IVendorFft VendorFft(int n, int batch)
             {
                 if (_c.Api.CufftPlan1d == null) return null;
+                long work = 16L * n * batch;   // an upper-bound estimate of the plan's work area (cuFFT does not report it before creation), counted against compute.gpuMemoryLimitBytes
+                try { _c.Reserve(work); } catch (GpuException) { return null; }   // over the cap: the built-in FFT (its scratch goes through Alloc) takes over
                 _c.MakeCurrent();
                 int plan;
                 int e = _c.Api.CufftPlan1d(&plan, n, 0x69 /* CUFFT_Z2Z */, batch);
-                if (e != 0) return null;
+                if (e != 0) { _c.Track(-work); return null; }
                 _c.Api.CufftSetStream(plan, S);
-                return new CuFft(_c, plan);
+                return new CuFft(_c, plan, work);
             }
 
             public override bool VendorDgemmRowMajor(GpuBuffer a, GpuBuffer b, GpuBuffer c, int m, int n, int k, long bOff, long cOff)
@@ -460,8 +463,8 @@ namespace UltrafastEngine.Plugins.Gpu
 
         private sealed class CuFft : IVendorFft
         {
-            private readonly CudaContext _c; private readonly int _plan;
-            public CuFft(CudaContext c, int plan) { _c = c; _plan = plan; }
+            private readonly CudaContext _c; private readonly int _plan; private long _work;
+            public CuFft(CudaContext c, int plan, long work) { _c = c; _plan = plan; _work = work; }
             public void Execute(GpuBuffer data, int exponentSign)
             {
                 _c.MakeCurrent();
@@ -469,7 +472,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 // cuFFT: CUFFT_FORWARD (-1) = exp(-i ...), CUFFT_INVERSE (+1) = exp(+i ...), both unnormalised
                 _c.Api.Check(_c.Api.CufftExecZ2Z(_plan, p, p, exponentSign < 0 ? -1 : 1), "cufftExecZ2Z");
             }
-            public void Dispose() { _c.MakeCurrent(); _c.Api.CufftDestroy(_plan); }
+            public void Dispose() { _c.MakeCurrent(); _c.Api.CufftDestroy(_plan); _c.Track(-_work); _work = 0; }
         }
     }
 }

@@ -34,7 +34,7 @@ between 5 and 25 % of the peak. The mirror's own influence function (1 at the ac
     ```
 
     ```
-    deformable mirror: one actuator moved 100 nm: sensor peak 0.178 waves (2 x poke = 0.194), 0.036 waves one pitch away (coupling 0.15)
+    deformable mirror: one actuator moved 100 nm: sensor peak 0.188 waves (2 x poke = 0.194), 0.029 waves one pitch away (coupling 0.15)
     SLM blazed grating (8 pixels): the spot is 320 um from the axis (lambda f / period = 320 um), 16 pixels of 20 um
     spectral shaper: 2 pulses, 400 fs apart (programmed 400 fs)
     AOPDF: GDD 1000 fs^2 stretches 30.0 fs to 97.2 fs (97.2 fs for a Gaussian)
@@ -59,7 +59,7 @@ between 5 and 25 % of the peak. The mirror's own influence function (1 at the ac
     # ---------------------------------------------------------------------------------------------------------------- deformable mirror
     def deformable_mirror(poke_m=100e-9):
         """One actuator of a 10 x 10 mirror (pitch 0.4 mm) moved by ``poke_m``; the wavefront sensor sees 2 x poke (the beam reflects off the surface and back)."""
-        bench = DmBench(actuators=10, pitch_m=0.4e-3, beam_radius_m=1.0e-3, half_width_m=2.0e-3, grid_n=128)
+        bench = DmBench(actuators=10, pitch_m=0.4e-3, beam_radius_m=1.0e-3, half_width_m=2.0e-3, grid_n=128, lenslets=64)
         c = np.zeros(bench.n_actuators)
         k = int(np.argmin(np.hypot(bench.positions[:, 0] - 0.2e-3, bench.positions[:, 1] - 0.2e-3)))     # the actuator next to the axis
         c[k] = poke_m
@@ -153,7 +153,7 @@ between 5 and 25 % of the peak. The mirror's own influence function (1 at the ac
     ```
 
     ```
-    deformable mirror: one actuator moved 100 nm: sensor peak 0.178 waves (2 x poke = 0.194), 0.036 waves one pitch away (coupling 0.15)
+    deformable mirror: one actuator moved 100 nm: sensor peak 0.188 waves (2 x poke = 0.194), 0.029 waves one pitch away (coupling 0.15)
     SLM blazed grating (8 pixels): the spot is 320 um from the axis (lambda f / period = 320 um), 16 pixels of 20 um
     spectral shaper: 2 pulses, 400 fs apart (programmed 400 fs)
     AOPDF: GDD 1000 fs^2 stretches 30.0 fs to 97.2 fs (97.2 fs for a Gaussian)
@@ -163,16 +163,18 @@ between 5 and 25 % of the peak. The mirror's own influence function (1 at the ac
 **What it shows.**
 
 * The SLM, the shaper and the AOPDF agree with their formulas to the printed precision.
-* **The deformable mirror's sensor reading is 8 % below 2 x poke** (0.178 against 0.194 waves), and the cause is understood: it is not an
-  engine error. Two effects multiply. (1) The sensor map has its piston removed (the mean over the aperture of radius 1.9 mm), and the
-  poke is a bump of volume pi p^2 / |ln c| (pitch p = 0.4 mm, coupling c = 0.15), so the removed piston is p^2 / (|ln c| a^2) = 2.3 % of
-  2 x poke; the far field of the map reads about -0.03 x 2 x poke for the same reason. (2) The mirror's surface is sampled on 4 cells per
-  actuator, so with the actuator at 0.2 mm no cell centre sits on it (the nearest is 0.07 mm away: 0.94 of the peak). With
-  `samplesPerActuator` 5 the actuator is on a cell centre and the reading is 0.975 x 2 x poke, the piston-corrected value. The count of
-  lenslets does not change the peak (16, 32 and 48 lenslets all give 0.178). The neighbour reads 0.036 waves where the coupling alone gives
-  0.029 because the example reads it by bilinear interpolation of a 0.3 mm sensor pixel, coarser than the pitch; take it as a rough
-  figure. `AoDeviceTests.WavefrontSensor_OfAPokedActuator_ReadsTwoPokeLessTheRemovedPiston` pins the piston formula to 0.5 % of
-  2 x poke. To read the surface height, add back the piston or use the mirror's own commands; the sensor map is a wavefront with piston removed.
+* **The deformable mirror's sensor reading is 3 % below 2 x poke** (0.188 against 0.194 waves), and the cause is understood: it is not an
+  engine error. The sensor map has its piston removed (the mean over the aperture of radius 1.9 mm), and the poke is a bump of volume
+  pi p^2 / |ln c| (pitch p = 0.4 mm, coupling c = 0.15), so the removed piston is p^2 / (|ln c| a^2) = 2.3 % of 2 x poke and the peak
+  reads 0.190 waves; the far field of the map reads about -0.03 x 2 x poke for the same reason. The rest (0.188 against 0.190) is the
+  sensor's pixel sampling. The neighbour one pitch away reads 0.029 waves, the coupling 0.15 times the piston-corrected peak.
+  The mirror's surface is sampled on 5 cells per actuator (`samplesPerActuator`, the default): an odd number puts the actuator on a cell
+  centre. The earlier default of 4 put the actuator at 0.2 mm between cell centres (0.07 mm from the nearest), and the reading was 0.94 of
+  the peak, 6 % low whatever the sensor; the sensor itself needs a pixel finer than the bump (the bump is about 0.3 mm wide), hence 64
+  lenslets here (with 16 the reading is 0.168 and depends on how the pixels fall on the actuator).
+  `AoDeviceTests.WavefrontSensor_OfAPokedActuator_ReadsTwoPokeLessTheRemovedPiston` pins the piston formula to 0.5 % of 2 x poke and
+  `DeformableMirror_SamplesPerActuator_OddCountsReadThePeak` the dependence on the number of cells. To read the surface height, add back the
+  piston or use the mirror's own commands; the sensor map is a wavefront with piston removed.
 * To extend it: change `period_pixels` in `slm_steering` and watch the spot move, or try `grey_levels=16` and compare with the
   quantisation figure of [slm-beam-shaping](../slm-beam-shaping/README.md); program three or more pulses with `double_pulse` as a template
   (the comb of [temporal-shaping](../temporal-shaping/README.md)); give the AOPDF a `todFs3` and a `windowS`; close the loop on the mirror

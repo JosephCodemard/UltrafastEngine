@@ -1,12 +1,12 @@
 # An aberrated high-power beam: what a deformable mirror does for the nonlinear phase
 
-A deformable mirror removes the hot spots of an aberrated 2 GW beam and cuts the peak nonlinear phase in a Kerr plate from 1.55 to 0.60 rad.
+A deformable mirror removes the hot spots of an aberrated 2 GW beam and cuts the peak nonlinear phase in a Kerr plate from 1.55 to 0.69 rad.
 
 **The story.** At high peak power an aberrated beam is not just blurry: after some distance of free space its aberrations turn into
 **hot spots**, and a Kerr medium (a window, an amplifier crystal, air) writes the hot spots into the beam as nonlinear phase. A 0.2 mJ,
 100 fs pulse (2 GW) with astigmatism and coma passes 0.6 m of free space and then a 5 mm plate of Kerr material (n₂ = 3 x 10⁻²⁰ m²/W).
 The deformable mirror at the start of the line, set to cancel the aberration, removes the hot spots: peak fluence on the plate falls
-from 234 to 102 J/m², the peak nonlinear phase from 1.55 to 0.60 rad, and the focus gets 3.8 times brighter.
+from 234 to 106 J/m², the peak nonlinear phase from 1.55 to 0.69 rad, and the focus gets 3.9 times brighter.
 
 ![hero](hero.png)
 
@@ -28,7 +28,7 @@ so it contains only what the Kerr effect added.
     beam radius 1 mm, 0.2 mJ, 100 fs: peak power 1.9 GW; aberration (Noll: waves rms) {5: 0.9, 7: 0.7, 8: -0.5}
     5 mm of Kerr medium (n2 3e-20 m^2/W) after 0.6 m of free space, then a lens of 1.0 m
     aberrated peak fluence on the plate 234.5 J/m^2 (the flat-phase Gaussian: 127.3), peak nonlinear phase within 1.5 mm of the axis 1.55 rad, focal peak fluence 269 J/m^2 (the same beam without the Kerr plate's effect: 294)
-    corrected peak fluence on the plate 101.6 J/m^2 (the flat-phase Gaussian: 127.3), peak nonlinear phase within 1.5 mm of the axis 0.60 rad, focal peak fluence 1014 J/m^2 (the same beam without the Kerr plate's effect: 1006)
+    corrected peak fluence on the plate 105.6 J/m^2 (the flat-phase Gaussian: 127.3), peak nonlinear phase within 1.5 mm of the axis 0.69 rad, focal peak fluence 1053 J/m^2 (the same beam without the Kerr plate's effect: 1043)
     checks passed
     ```
 
@@ -111,7 +111,7 @@ so it contains only what the Kerr effect added.
     beam radius 1 mm, 0.2 mJ, 100 fs: peak power 1.9 GW; aberration (Noll: waves rms) {5: 0.9, 7: 0.7, 8: -0.5}
     5 mm of Kerr medium (n2 3e-20 m^2/W) after 0.6 m of free space, then a lens of 1.0 m
     aberrated peak fluence on the plate 234.5 J/m^2 (the flat-phase Gaussian: 127.3), peak nonlinear phase within 1.5 mm of the axis 1.55 rad, focal peak fluence 269 J/m^2 (the same beam without the Kerr plate's effect: 294)
-    corrected peak fluence on the plate 101.6 J/m^2 (the flat-phase Gaussian: 127.3), peak nonlinear phase within 1.5 mm of the axis 0.60 rad, focal peak fluence 1014 J/m^2 (the same beam without the Kerr plate's effect: 1006)
+    corrected peak fluence on the plate 105.6 J/m^2 (the flat-phase Gaussian: 127.3), peak nonlinear phase within 1.5 mm of the axis 0.69 rad, focal peak fluence 1053 J/m^2 (the same beam without the Kerr plate's effect: 1043)
     checks passed
     ```
 

@@ -269,9 +269,9 @@ namespace UltrafastEngine.Plugins.Gpu
 
         public override GpuBuffer Alloc(long bytes)
         {
+            Reserve(bytes);
             var b = Api.NewBuffer(Device, (nuint)Math.Max(16, bytes), 0 /* MTLResourceStorageModeShared */);
-            if (b == IntPtr.Zero) throw new GpuException("Metal: newBufferWithLength (" + bytes + " bytes) returned nil");
-            Track(bytes);
+            if (b == IntPtr.Zero) { Track(-bytes); throw new GpuException("Metal: newBufferWithLength (" + bytes + " bytes) returned nil"); }
             return new MetalBuffer(this, b, Api.Send(b, "contents"), bytes);
         }
 

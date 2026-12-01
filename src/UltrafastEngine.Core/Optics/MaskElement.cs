@@ -57,7 +57,7 @@ namespace UltrafastEngine.Optics
                     return Complex.Zero;
                 }
                 case "file":
-                    return Complex.FromPolarCoordinates(Map.Sample(Map.Amplitude, x, y), Map.Phase == null ? 0 : Map.Sample(Map.Phase, x, y) * omega / DesignOmega);
+                    return Complex.FromPolarCoordinates(Map.Sample(Map.Amplitude, x, y), Map.Phase == null ? 0 : Map.SamplePhase(x, y) * omega / DesignOmega);
             }
             throw new InvalidOperationException("unknown mask kind " + MaskKind);
         }
@@ -65,37 +65,44 @@ namespace UltrafastEngine.Optics
         /// <summary>The mask averaged over each grid cell (cartesian: Sub x Sub points; radial: Sub equal-area rings of each annulus).</summary>
         private Complex[] Cells(ITransverseBasis b, double omega)
         {
-            var t = new Complex[b.M];
+            var t = new Complex[b.M]; var amp = new double[b.M];
             if (b is RadialBasis)
             {
                 double lo2 = 0;
                 for (int m = 0; m < b.M; m++)
                 {
                     double hi2 = lo2 + b.Weights[m] / Math.PI;
-                    Complex s = 0;
-                    for (int i = 0; i < Sub; i++) s += Value(Math.Sqrt(lo2 + (i + 0.5) / Sub * (hi2 - lo2)), 0, omega);
-                    t[m] = s / Sub; lo2 = hi2;
+                    Complex s = 0; double sa = 0;
+                    for (int i = 0; i < Sub; i++) { var v = Value(Math.Sqrt(lo2 + (i + 0.5) / Sub * (hi2 - lo2)), 0, omega); s += v; sa += v.Magnitude; }
+                    t[m] = s / Sub; amp[m] = sa / Sub; lo2 = hi2;
                 }
-                return PurePhase(t);
+                return PurePhase(t, amp);
             }
             var c = (CartesianBasis)b;
             System.Threading.Tasks.Parallel.For(0, b.M, m =>
             {
-                Complex s = 0; int ny = c.Ny > 1 ? Sub : 1;
+                Complex s = 0; double sa = 0; int ny = c.Ny > 1 ? Sub : 1;
                 for (int i = 0; i < Sub; i++)
                     for (int j = 0; j < ny; j++)
-                        s += Value(b.X[m] + ((i + 0.5) / Sub - 0.5) * c.Dx - CenterX, b.Y[m] + (c.Ny > 1 ? ((j + 0.5) / Sub - 0.5) * c.Dy : 0) - CenterY, omega);
-                t[m] = s / (Sub * ny);
+                    {
+                        var v = Value(b.X[m] + ((i + 0.5) / Sub - 0.5) * c.Dx - CenterX, b.Y[m] + (c.Ny > 1 ? ((j + 0.5) / Sub - 0.5) * c.Dy : 0) - CenterY, omega);
+                        s += v; sa += v.Magnitude;
+                    }
+                t[m] = s / (Sub * ny); amp[m] = sa / (Sub * ny);
             });
-            return PurePhase(t);
+            return PurePhase(t, amp);
         }
 
         /// <summary>A phase mask transmits everything: the average over a cell keeps its phase, not its reduced magnitude
         /// (except where the average nearly vanishes: the singular cell on a vortex's axis stays dark).</summary>
-        private Complex[] PurePhase(Complex[] t)
+        private Complex[] PurePhase(Complex[] t, double[] amp)
         {
             if (MaskKind == "axicon" || MaskKind == "vortex")
                 for (int m = 0; m < t.Length; m++) { double a = t[m].Magnitude; if (a > 0.5) t[m] /= a; }
+            else if (MaskKind == "file" && Map.Phase != null)
+                // a map with a phase: the cell keeps the mean amplitude and the phase of the average (a carrier of a few cells per period would otherwise lose the
+                // sinc of the cell: 18 % of the energy at 4 cells per period, although the sampled field is a pure phase); a cell whose phase cancels stays dark
+                for (int m = 0; m < t.Length; m++) { double a = t[m].Magnitude; if (a > 0.5 * amp[m]) t[m] = t[m] / a * amp[m]; }
             return t;
         }
 
