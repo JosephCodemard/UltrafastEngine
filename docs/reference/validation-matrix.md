@@ -2,19 +2,19 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **880 tests** in 95 classes. **594** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **33** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **896 tests** in 96 classes. **605** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
-| [AO plugin: deformable mirror, SLM, spectral shaper and AOPDF elements](#aodevicetests) | `AoDeviceTests` | 27 | 27 |
+| [AO plugin: deformable mirror, SLM, spectral shaper and AOPDF elements](#aodevicetests) | `AoDeviceTests` | 28 | 28 |
 | [Inter-pulse ASE (both directions, spectrally resolved) and the stress-birefringence pattern](#asestresstests) | `AseStressTests` | 9 | 9 |
-| [Beam sources and masks: Hermite-Gauss, Laguerre-Gauss, Bessel, Airy, measured near fields, axicon, zone plate, vortex, slits](#beamsourcetests) | `BeamSourceTests` | 15 | 14 |
+| [Beam sources and masks: Hermite-Gauss, Laguerre-Gauss, Bessel, Airy, measured near fields, axicon, zone plate, vortex, slits](#beamsourcetests) | `BeamSourceTests` | 17 | 16 |
 | [Gaussian beam tracking: thermal lenses and spatio-temporal couplings](#beamtrackingtests) | `BeamTrackingTests` | 17 | 16 |
 | [Photo-ionisation and plasma](#birthphasetests) | `BirthPhaseTests` | 3 | 3 |
 | [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 12 | 8 |
 | [Branched systems: ports, graph compiler, interference, loops](#branchingtests) | `BranchingTests` | 19 | 8 |
 | [Grids: the co-moving frame and the carrier](#carrierframetests) | `CarrierFrameTests` | 5 | 5 |
-| [Carrier-resolved XPW: the vector real-field model with cubic chi(3) anisotropy against the envelope model](#carrierxpwtests) | `CarrierXpwTests` | 5 | 5 |
+| [Carrier-resolved XPW: the vector real-field model with cubic chi(3) anisotropy against the envelope model](#carrierxpwtests) | `CarrierXpwTests` | 7 | 7 |
 | [Material catalogue: values pinned, provenance, user catalogues](#cataloguesnapshottests) | `CatalogueSnapshotTests` | 1 | 1 |
 | [Material catalogue: values pinned, provenance, user catalogues](#cataloguetests) | `CatalogueTests` | 16 | 4 |
 | [Resonators, partial coherence, thermal stress birefringence, amplifier thermal lens](#cavityandcoherencetests) | `CavityAndCoherenceTests` | 10 | 9 |
@@ -43,7 +43,8 @@ Every C# test of the engine: **880 tests** in 95 classes. **594** of them check 
 | [Gain media, pumping, thermal lens and position-dependent properties](#gaintests) | `GainTests` | 10 | 6 |
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 41 | 36 |
+| [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 5 | 5 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 45 | 40 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [HITRAN plugin: speed and caching of the line sum](#hitranspeedtests) | `HitranSpeedTests` | 8 | 1 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
@@ -76,7 +77,7 @@ Every C# test of the engine: **880 tests** in 95 classes. **594** of them check 
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
 | [Nonlinear envelope propagation](#propagationtests) | `PropagationTests` | 11 | 7 |
 | [Pulse calculator: time-bandwidth product, transform limit, chirp](#pulsecalculatortests) | `PulseCalculatorTests` | 7 | 6 |
-| [Instrument read-outs on the device (FROG, d-scan, cross-correlator)](#readoutdevicetests) | `ReadoutDeviceTests` | 4 | 4 |
+| [Instrument read-outs on the device (FROG, d-scan, cross-correlator)](#readoutdevicetests) | `ReadoutDeviceTests` | 5 | 5 |
 | [Reference audit fixes (C4)](#referenceaudittests) | `ReferenceAuditTests` | 9 | 9 |
 | [Instrument axes, resolution and measured-data resolution](#resolutiontests) | `ResolutionTests` | 7 | 1 |
 | [Resource limits (threads, memory, GPU caps)](#resourcelimittests) | `ResourceLimitTests` | 7 | 7 |
@@ -86,7 +87,7 @@ Every C# test of the engine: **880 tests** in 95 classes. **594** of them check 
 | [Schemas, validation and migrations](#schematests) | `SchemaTests` | 9 | 1 |
 | [Single-shot time-to-space cross-correlator (window, resolution, position to delay)](#singleshotcorrelatortests) | `SingleShotCorrelatorTests` | 8 | 8 |
 | [Single-shot correlator: face reflections, stripe filter, air scatter, fibre array](#singleshotdetectiontests) | `SingleShotDetectionTests` | 6 | 6 |
-| [Single-shot time-to-space cross-correlator: crossed beams propagated through the crystal](#singleshotpropagationtests) | `SingleShotPropagationTests` | 4 | 4 |
+| [Single-shot time-to-space cross-correlator: crossed beams propagated through the crystal](#singleshotpropagationtests) | `SingleShotPropagationTests` | 5 | 5 |
 | [Small-scale self-focusing](#smallscaletests) | `SmallScaleTests` | 4 | 3 |
 | [Position-dependent properties of spatial elements](#spatialpropertytests) | `SpatialPropertyTests` | 4 | 2 |
 | [Large spatial runs: frequency streaming, profile retention, cylindrical lens, full-panel budget](#spatialstreamingtests) | `SpatialStreamingTests` | 7 | 7 |
@@ -113,6 +114,7 @@ AO plugin: deformable mirror, SLM, spectral shaper and AOPDF elements.
 | `Aopdf_GddAndTod_HaveTheSameSignAsTheCoreDispersionElement` | sign convention (docs/concepts.md): the aopdf's GDD and TOD are the same spectral phase as the core dispersion element's (+GDD puts red first), so the output pulses agree | peak power and FWHM 1e-3 (measured 8e-5 for GDD + TOD, 1e-6 for GDD alone: the two expand about carriers that differ by the grid snapping); centroids within 0.1 fs of each other and 6 fs from the undispersed pulse (opposite signs would differ by order 1 and 12 fs) |
 | `Aopdf_Gdd_BroadensTheGaussianAsTheTextbookFormula` | linear chirp: a transform-limited Gaussian (FWHM t0) through GDD phi2 has FWHM t0 sqrt(1 + (4 ln2 phi2 / t0^2)^2) (Diels and Rudolph, Ultrashort laser pulse phenomena, eq. 2.4.23) | 0.5 % |
 | `Aopdf_Replica_AddsASecondPulse_AtTheStatedDelay` | spurious replica H (1 + a exp(i omega tau)): a second pulse at tau with amplitude a (energy a^2), by the shift theorem | energy ratio 1e-3, position 0.2 fs |
+| `DeformableMirror_SamplesPerActuator_OddCountsReadThePeak` | surface sampling of the deformable mirror: with an odd number of cells per actuator the actuator sits on a cell centre and the sensor reads the peak 2 h (1 - removed piston); with an even number s the nearest cell centre is p / (2 s) away in x and y, so the peak reads c^(1 / (2 s^2)) of it (Gaussian influence c^(r^2 / p^2)): 0.789 for 2, 0.942 for 4, 0.992 for 8; the default (5) is on a cell centre | 0.5 % (odd counts), 1.5 % (even counts) |
 | `DriveBits_QuantiseTheCommandsToTwoToTheBMinusOneSteps` | drive resolution: a b-bit drive over +-stroke has 2^b - 1 steps, level k = -stroke + k step with step = 2 stroke / (2^b - 1); a tilt ramp driven with driveBits 3 equals the same ramp rounded by hand to those levels and driven continuously | 1e-12 (focus centroid) |
 | `Erf_MatchesTabulatedValues` | erf by series and continued fraction against tabulated values (Abramowitz and Stegun table 7.1): erf(0.5) = 0.5204998778130465, erf(1) = 0.8427007929497149, erf(2) = 0.9953222650189527, erf(3.5) = 0.9999992569016276 | 1e-12 |
 | `HexLayout_HasSixNeighboursAtOnePitch` | hex layout: odd rows shifted by half a pitch, row spacing pitch sqrt(3)/2, so every interior actuator has six neighbours at one pitch | 1e-12 |
@@ -167,10 +169,12 @@ Beam sources and masks: Hermite-Gauss, Laguerre-Gauss, Bessel, Airy, measured ne
 | `HermiteGauss_RadiiFollowTheModeOrders_AtTheWaistAndAfterARayleighRange` | Hermite-Gauss modes: second-moment radius w(z) sqrt(2m + 1) (Siegman, Lasers, ch. 16) | -- |
 | `LaguerreGauss_VortexKeepsItsDarkAxis_AndItsRingScalesWithTheBeam` | Laguerre-Gauss modes: second-moment radius w sqrt(2p + \|l\| + 1), helical phase keeps a dark axis, ring at w sqrt(\|l\| / 2) | -- |
 | `MaskFile_OfOneRow_IsConstantAlongY` | a mask file of one row is constant along y: a transmission of 0.5 everywhere passes 0.25 of the energy on a grid with ny = 1 and ny = 4 | 1e-9 |
+| `MaskFile_WrappedCarrierPhase_TransmitsAllTheEnergy` | D4: a pure-phase mask transmits all the energy: a mask file with a wrapped blazed-grating phase (period 4 to 64 cells, in [-pi, pi]), on the grid's own pixels or on a map four times finer, passes 1 of the energy; the same grating unwrapped likewise; with amplitude 0.5 it passes 0.25. Before the fix the interpolation across the 2 pi jump and the cell average of the carrier lost 6 % (16 cells) to 36 % (4 cells) | 1e-9 |
 | `Mask_WithoutAProfile_WarnsAndPassesThePulse` | -- | -- |
 | `MeasuredNearField_FromAnNpz_PropagatesLikeTheBeamItSampled` | Gaussian beam w(z) from a sampled near field; known background subtracted | -- |
 | `MeasuredScene_OfOneRow_IsConstantAlongY_OnGridsWithAnyNy` | a measured scene of one row (what a '1-D' scene saved at y = (j - ny/2) dx with ny = 1 is: its row is at y = -dx/2) reproduces on a grid with ny = 1, 4 and 128 the same x profile as a full map: radius w of the Gaussian and w sqrt(2) after one Rayleigh length | radius 1 %, w(z_R) 2 % |
 | `SpecialFunctions_MatchTabulatedValues` | Abramowitz & Stegun table 10.11: Ai(0), Ai(1), Ai(-1), Ai(5.5), first zero; H_3, L_2^1 closed forms | 1e-8 |
+| `TransverseMap_SamplePhase_InterpolatesAcrossTheWrap` | D4: phase interpolation of a map is periodic: halfway between samples of 3.0 and -3.0 rad (a step of 0.28 rad through pi) the phase is pi, not 0; a smooth unwrapped map is interpolated linearly as before | 1e-12 |
 | `VortexPlate_ConservesEnergy_AndDarkensTheAxis_AndNeedsACartesianGrid` | Spiral phase plate: a vortex of charge l has zero amplitude on the axis at every z | -- |
 | `ZonePlate_FocusesAtItsFocalLength_AmplitudeAndBinaryPhase` | Fresnel zone plate: amplitude on the axis 2 N_open U0, intensity 4 N_open^2 I0; binary phase plate 16 N_open^2 I0 (Born & Wolf 8.8) | 5 % |
 
@@ -271,10 +275,12 @@ Carrier-resolved XPW: the vector real-field model with cubic chi(3) anisotropy a
 
 | test | reference | tolerance |
 |---|---|---|
+| `FieldXpw_EllipticalInput_EqualsTheEnvelopeAndConservesEnergy` | cross-model: elliptical input in the vector envelope model with the cubic chi(3) term; energy conservation of the lossless Kerr operator | 1e-6 of the peak field; 1e-6 relative energy |
 | `FieldXpw_IsotropicMedium_StaysScalar` | isotropic Kerr tensor: no XPW, scalar path | exact |
 | `FieldXpw_LongPulse_EqualsTheEnvelopeResult` | cross-model: the 1-D vector envelope model with the cubic chi(3) term (WP G1) | 1e-6 of the peak field; XPW energy 1e-4 relative; B 1e-3 |
 | `FieldXpw_LowConversion_FollowsSin4BetaSquared` | cubic chi(3) tensor (Boyd, Nonlinear Optics, sec. 4.2; Minkovski et al., Opt. Lett. 29, 2237 (2004)): XPW fraction (B sigma_e sin 4beta / 4)^2 / sqrt(3), sigma_e = (1 - fR) sigma | 1 % |
 | `FieldXpw_NonlinearOperator_EqualsTheEnvelopeOperator` | identity: the fundamental of the m3m real-field chi(3) polarisation is the envelope vector Kerr operator (cubic term, coherent coupling, Hellwarth Raman) | 1e-10 of the peak rate (Kerr); 1e-5 (Raman: kernels sampled on two grids); 1e-12 (vector = scalar field form) |
+| `FieldXpw_VectorZSnapshots_FollowTheLinearGrowthAndMatchTheEnvelope` | first-order XPW: A_y grows linearly with z for a weak drive (Minkovski et al., Opt. Lett. 29, 2237 (2004)); energy conservation; cross-model | 1 % in the z law; 1e-6 energy; 1e-6 of the peak vs the envelope model |
 | `FieldXpw_WithAnExtraResponse_IsRejected` | refusal: vector carrier-resolved propagation does not take extra responses | exact |
 
 ## CatalogueSnapshotTests
@@ -732,6 +738,18 @@ Memory safety: GPU.
 | `MaxConcurrent_IsBoundedByTheDeviceSize_AndTheSlots` | slots in use: floor(0.8 x total / needed), between 1 and the configured slots | exact |
 | `ProgramCache_IsBounded_AndReleasedOnTeardown` | compiled extra programs are bounded (least recently used released) and released on teardown | count <= MaxPrograms |
 
+## GpuRateEquationTests
+
+GPU back-ends: rate-equation gain against the CPU.
+
+| test | reference | tolerance |
+|---|---|---|
+| `FallBacks_BusySlotFp32MetalAndAutoThreshold_RunOnTheCpu_MixedRunsInDouble` | G5 fall-backs: a busy slot under auto, the auto size threshold, an FP32-only device and Metal (single only) leave the job to the CPU (the CPU result bit for bit) and say why; compute.precision mixed runs the jobs in double on the device and says so | exact (fall-backs), 1e-9 (mixed) |
+| `FiberElement_RateEquations_OnTheDevice_EqualsTheCpu` | cross-check: the CPU run of the fibre element with rateEquations (W3), forward and backward pump, two-way ASE | 1e-9 |
+| `FiberRateEquations_SweepsNewtonAndAse_OnTheDevice_EqualTheCpu` | cross-check: the CPU solver of FiberRateEquations (sweeps with SolveSlice, Newton with the finite-difference Jacobian); W3's closed forms hold for both | 1e-9 |
+| `GainCrystal_PumpAseDecayAndPass_OnTheDevice_EqualTheCpu` | cross-check: GainCrystal.PumpCw (pump sweeps both ways, AseModel.Rates in both directions, sub-steps), Decay with ASE and FastPass on the CPU, 1-D and on a 6 x 6 cartesian basis | 1e-9 |
+| `RegenerativeAmplifierScan_OnTheDevice_EqualsTheCpu` | acceptance of G5: a regenerative-amplifier scan over the pump power (cw pump, steady state of the pulse train, inter-pulse ASE both ways, Frantz-Nodvik energy model) equals the CPU scan | 1e-9 |
+
 ## GpuTests
 
 GPU back-ends (CUDA / OpenCL) against the CPU.
@@ -744,11 +762,13 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `Chi2Plasma_IonisationDrudeAndLossInCrystals_MatchTheCpu` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear with PlasmaResponse.History) on the 1-D runs of Chi2IonizationTests; the device evaluates the MPI and Keldysh rates in closed form | 1e-09 |
 | `Chi2Plasma_RunsInDoubleUnderReducedPrecision` | the precision rule: a crystal with a plasma runs in double under compute.precision mixed (its kernels exist in double only) | 1e-09 |
 | `Chi2Plasma_SpatialCrystals_MatchTheCpu_AndRunInDoubleUnderMixed` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear with PlasmaResponse.History per transverse point, area 1) on radial and cartesian crystals with MPI and Keldysh rates | 1e-09 |
+| `Chi2Plasma_SpatialCrystals_WithSelfSteepening_MatchTheCpu` | cross-check: the CPU solver on the spatial plasma crystals of Chi2IonizationTests with self-steepening on (the steepening factor is expanded over the transverse rows on the device); the steepening changes the field of at least one case by 2e-5 | 1e-09 |
 | `Chi2Spatial_ShgAndOpa_RadialAndCartesian_MatchTheCpu` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear on a radial and a cartesian basis: the 1-D operator per transverse point with area 1, diffraction and walk-off in the linear step) | 1e-09 |
 | `ComputeDevices_Option_IsParsed` | G8: compute.devices is parsed (whole numbers, 0 or more), kept in the run spec, and the CLI --device override wins | exact |
 | `ConcurrentRuns_ShareTheDevice_AndMatchTheCpu` | -- | -- |
 | `CubicKerrXpw_OneDimensionalAndSpatial_MatchTheCpu` | cross-check: the CPU solver (EnvelopeProblem / SpatialEnvelopeProblem with the cubic chi(3) term, WP X1); XPW efficiency above 1e-4 so that the term matters | 1e-09 |
 | `CubicKerrXpw_ReducedPrecision_RunsInDoubleWithANote` | the precision rule: a cubic Kerr anisotropy runs in double under compute.precision mixed (its kernels exist in double only) and says so | 1e-09 |
+| `CubicKerrXpw_SigmaZero_IsBitIdenticalToNoAnisotropy` | identity: kerrAnisotropy = 0 is the isotropic Kerr tensor, so the device run equals the run of the same element without the anisotropy keys bit for bit (double), and under mixed / single precision it is not forced into double | exact |
 | `DevicesCommand_ListsTheCpuAndTheDevice_AndTheSelfTestPasses` | -- | -- |
 | `Envelope_ScalarAndVector_MatchTheCpu_AdaptiveAndFixed` | cross-check: the CPU solver | 1e-09 |
 | `ExpressionResponses_CompiledToKernels_MatchTheCpu` | cross-check: the CPU solver (CompiledExpression.Evaluate, ExpressionTimeResponse, TwoPhotonAbsorptionResponse, ExtraKerrResponse) | 1e-09 |
@@ -756,6 +776,7 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `Fft_BuiltInAndVendor_MatchTheManagedFft` | cross-check: the managed CPU FFT | -- |
 | `GasRotationalRaman_ScalarAndVector_MatchTheCpu` | cross-check: the CPU solver (RotationalRamanResponse.Convolve, EnvelopeProblem.Nonlinear) | 1e-09 |
 | `GasRotationalRaman_Spatial_RadialAndCartesian_MatchTheCpu` | cross-check: the CPU solver (SpatialEnvelopeProblem.Nonlinear with the orientational response) | 1e-09 |
+| `GpuMemoryLimit_AllocEnforcesTheCap_AndFftPlansAreCounted` | R1: GpuContext.Alloc enforces compute.gpuMemoryLimitBytes on the live total (buffers and built-in FFT scratch, all streams of the context): the request that would pass the cap throws, nothing is counted for it, freeing makes room again; no cap: no limit | exact byte counts |
 | `GpuMemoryLimit_ExplicitBackendRefuses_AndALargeCapChangesNothing` | compute.gpuMemoryLimitBytes: an explicit back-end refuses an element above the cap with a clear message; a large cap changes nothing | exact |
 | `GpuMemoryLimit_OverLimit_IsAPureComparison` | pure function: a problem above compute.gpuMemoryLimitBytes is named, one at or below it, or with no limit, is not | exact |
 | `GpuMemoryLimit_UnderAuto_WhyNotNamesTheCap_SoTheElementRunsOnTheCpu` | compute.gpuMemoryLimitBytes under auto: the back-end's WhyNot (which auto asks) names the cap when the element would exceed it, with no cap or a large one it accepts; runs on a fake device, no GPU needed | exact |
@@ -772,6 +793,7 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `SmallOrUnsupportedProblems_StayOnTheCpu_WithANote` | -- | -- |
 | `SpatialReducedPrecision_EnvelopeAndChi2_MeetTheFp32Criteria` | acceptance of G7 (the FP32 criteria of docs/reference/speed.md for spatial elements): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run; single on every device that runs it (on a Mac: the Apple GPU and PoCL), mixed on the FP64 devices | 1e-6, 1e-4 |
 | `SpatialRotationalGas_ReducedPrecision_RunsInDoubleWithANote` | the precision rule: a spatial element with an orientational (rotational Raman) response runs in double under compute.precision mixed (its kernels exist in double only) and says so | 1e-09 |
+| `SpatialVectorKerr_ReducedPrecision_MeetsTheFp32Criteria` | acceptance of G7 for the vector spatial Kerr operator (coherent coupling x-y and the anisotropic Raman, radial and cartesian): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run, single on every device that runs it, mixed on FP64 devices | 1e-6, 1e-4 |
 | `Spatial_RadialAndCartesian_MatchTheCpu` | cross-check: the CPU solver | 1e-09 |
 | `Spatial_UppeCoupling_MatchesTheCpu` | cross-check: the CPU solver | -- |
 | `StudyEnsemble_FailingDevice_FallsBack` | G8: a device that fails hands its ensemble points to the others, then the CPU; the study still equals the one-device result to rounding and says so | 1e-09 |
@@ -1287,6 +1309,7 @@ Instrument read-outs on the device (FROG, d-scan, cross-correlator).
 | test | reference | tolerance |
 |---|---|---|
 | `BatchTransforms_RowsMatchSpectralTransform_AndRoundTrip` | G6: the transform of a row of known spectrum; Parseval | 1e-9 |
+| `BusySlots_ExplicitWaits_AutoFallsBackToTheCpu` | G6: with every device slot busy an explicit back-end waits for a slot (no loss, no CPU fall-back), and "auto" (when it selects a device: a real GPU, not PoCL) runs the batched transforms on the CPU with the reason "all device slots busy" and the CPU's bitwise output | -- |
 | `CpuBackend_RunsReadoutsOnTheCpu` | G6: no device back-end: the read-out runs on the CPU and says why | -- |
 | `Fallback_SmallProblem_RunsOnTheCpu_WithTheSameOutput` | G6: the fall-back to the CPU gives the same output | -- |
 | `Traces_OnTheDevice_EqualTheCpu` | G6: device read-outs equal the CPU read-outs | 1e-9 |
@@ -1418,6 +1441,7 @@ Single-shot time-to-space cross-correlator: crossed beams propagated through the
 | test | reference | tolerance |
 |---|---|---|
 | `StrongDrive_DepletesThePulse_AndConservesPhotons` | Manley-Rowe: in sum-frequency generation each signal photon takes one photon from each input; depletion keeps the signal below the undepleted law | 1e-5 photon balance (both inputs) |
+| `StrongDrive_SignalFluence_EqualsAnIndependentThreeWaveSolver` | independent three-wave sum-frequency solver (RK4 on the coupled-amplitude equations, written out in the test), dispersion-free crystal with symmetric crossing | 1e-4 relative (signal fluence at zero delay, depleted energy) |
 | `ThickCrystal_TraceWidthIsTheGeometricResolution_AndConvergesInSteps` (slow) | thick crystal: each column collects light from all depths, whose delay spans the walk L \|dz_T - dz_S\| / c, the geometric resolution of the analytic instrument (group indices; Ma et al. 2018 eq. (2) with dk_z/d omega); doubling the steps leaves the trace unchanged | 5 % (pixel 70 fs on a 1.9 ps rectangle); 1e-4 of the peak |
 | `ThinCrystal_PropagatedTraceEqualsTheCrossCorrelator` | thin crystal, no depletion: the sum-frequency signal of the propagated crossed beams is the third-order correlation integral I(t) \|E(t)^2\|^2(t - tau) dt of the analytic crossCorrelator (pulse with a pre-pulse at -500 fs: asymmetric, so a flipped delay fails) | 1e-6 of the peak |
 | `ThinCrystal_SignalFluenceFollowsTheUndepletedLaw` | undepleted plane-wave sum frequency of obliquely crossing beams: F_3 = (w_3 G L)^2 integral F_T(t) F_S(t) dt / (cos a cos b), G = d_eff sqrt(2 / (eps0 c^3 n_T n_S n_3)) (I = \|A\|^2 along each beam), F_j the power per overlap area, indices from the Sellmeier, written out in the test from the pulse | 1e-6 |
