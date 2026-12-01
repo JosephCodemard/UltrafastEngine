@@ -378,6 +378,11 @@ profile): 2.2 s, and 260 MB held after the run with `keepProfiles: "used"`, 491 
 the slow test `SpatialStreamingTests.FullPanel_1920x1080_SingleFrequency_RunsWithinTheSpikeBudget` prints these
 figures).
 
+**Gas lines (hitran plugin).** Real H2O and CO2 lines (202 412) on a 2 ns delayed-light grid: one line sum 3.2 s before, 0.66 s on
+8 threads, 0.002 s when the same air meets the same grid again (a process-wide cache). A cell of 20 gaps, each with its own air: 74-81 s
+before, 1.5 s after (Apple M3, 2026-11-30 / 2026-12-01). Table, command and what the cache keys on:
+[HITRAN plugin, Speed](../plugins/hitran.md#speed).
+
 **GPU** (RTX 3060 Ti): [Device ensembles for studies](#device-ensembles-for-studies) and
 [Mixed precision on the GPU](#mixed-precision-on-the-gpu). **Apple GPU** (M3, single precision):
 [Single precision on the GPU](#single-precision-on-the-gpu). Not measured: a data-centre GPU (full-rate FP64).

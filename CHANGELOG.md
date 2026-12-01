@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**HITRAN speed (2026-12-01, WP H1)**
+- The hitran plugin's line sum runs in parallel over frequency bins (same result bit for bit) and is cached process-wide by the content of the lines, the cutoff and the whole frequency axis, so identical air paths (multipass, Herriott and MPC cells, studies, repeated runs) compute it once; line files are parsed once per path, size and time. Measured on an Apple M3 with 202 412 real lines and a 2 ns tail grid: a 20-gap cell with a model per gap 74-81 s -> 1.5 s, one 10 m gap 3.7 s -> 1.05 s, the same run again 0.04 s. Memory bound `ULTRAFAST_HITRAN_CACHE_MB` (default 256; 0 turns it off). Tests `HitranSpeedTests`; table in `docs/plugins/hitran.md#speed`.
+
 **Fixes from the physics reviews, second half (2026-11-30, WP fix-8b)**
 - A merge of beams on different carriers stays on the larger grid when the light of both beams is inside its band (all but 1e-12 of each beam's energy); it used to double N for everything after the merge as soon as the carriers were more than half a frequency step apart (a 5 nm detuning). A 515 nm beam beside a 1030 nm one still gets the wider grid.
 - `output_ax_*`, `output_spectrum` and `probe_*_spectrum` are labelled as what they are, grid units (the unnormalised DFT of the sqrt(W) envelope, not sqrt(W) and not per unit omega); `docs/reference/results.md` gives the conversions (energy = sum * dtS / N). Values are unchanged.

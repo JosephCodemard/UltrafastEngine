@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **872 tests** in 94 classes. **593** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **33** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **880 tests** in 95 classes. **594** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **33** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -45,6 +45,7 @@ Every C# test of the engine: **872 tests** in 94 classes. **593** of them check 
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 41 | 36 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
+| [HITRAN plugin: speed and caching of the line sum](#hitranspeedtests) | `HitranSpeedTests` | 8 | 1 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
 | [Fibres: hollow-capillary gas waveguide (Marcatili-Schmeltzer)](#hollowcapillarytests) | `HollowCapillaryTests` | 8 | 8 |
 | [Component sheet: instruments and chi(2) crystals at 515 nm / 1030 nm / 2 um](#instrumentcrystalcomponenttests) | `InstrumentCrystalComponentTests` | 4 | 4 |
@@ -798,6 +799,21 @@ Grid, carrier and solver accuracy.
 | `ResponseMemory_OfSmoothResponses_IsTheOriginalValue` | no change for smooth responses: the memory of every built-in delayed response and of every catalogue material is the value of the original scan, so their grids are unchanged | exact (bit-identical); dense scan 0.1 % of 9.21 tau |
 | `Shg_StronglyPhaseMismatchedThickCrystal_FollowsTheSincLaw_AtTheDefaultStepper` | plane-wave SHG at low conversion: eta(L) ~ sin^2(dk L / 2) (Armstrong et al., Phys. Rev. 127, 1918 (1962), eq. 2.14 limit) | 4 % (dispersion of the 5 ps pulse and finite bandwidth) |
 | `TimeResponseCallback_DeclaredMemory_IsHeldByTheWindow` | periodic time grid: a user time response that declares its memory (memoryS) gets a window that holds it (convergence against a window four times larger at the same time step) | centroid shift and rms broadening 1e-6 relative |
+
+## HitranSpeedTests
+
+HITRAN plugin: speed and caching of the line sum.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Benchmark_RealLines_PrintsTheTimingTable` | -- | -- |
+| `Cache_ManyThreadsAskingForOneKey_ComputeItOnce` | -- | -- |
+| `Cache_ModelsOfTheSameAir_ShareTheWork_AndEveryChangedInputIsANewKey` | -- | -- |
+| `Cache_ReturnsTheUncachedResult_BitForBit_AndCopies` | -- | -- |
+| `Cache_StaysWithinItsByteBound_AndShortAxesAreNotCached` | -- | -- |
+| `LineSum_BinMajorAndParallel_EqualsTheLineByLineLoop_BitForBit` | line-by-line reference loop (the pre-H1 implementation) | bit for bit |
+| `LineSum_OnAnUnsortedAxis_EqualsTheSortedAxisPermuted` | -- | -- |
+| `MultipassCell_WithAndWithoutTheCache_GivesTheSameField` | -- | -- |
 
 ## HitranTests
 

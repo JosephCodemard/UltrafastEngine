@@ -1346,3 +1346,25 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
   0.56 fs, which was calculated including the frequency dependence of the guided mode in the fiber using Eq. (3)", with T0 = 28.4 fs <!-- style: ignore -->
   (50 fs FWHM), P0 = 10 kW, 835 nm (read in a publicly hosted copy of the paper; no copy kept). The example's note stands, now primary.
 * Not done by design: the quantitative comparison with the published spectrum (open since P10).
+
+## Stage XX -- WP H1: HITRAN speed and repeated-path caching  (2026-12-01, `dev/wp-H1`, macOS arm64)
+
+* Measured first (Apple M3, .NET 10.0.402, real H2O + CO2 lines 6500-14000 cm-1, 202 412 lines, 2 ns tail grid; opt-in
+  `HitranSpeedTests.Benchmark_RealLines_PrintsTheTimingTable`). The time was in the line sum, not the grid or Kramers-Kronig (analytic):
+  one serial sum on the 2 ns grid 3.2 s; about 400 short finite-difference probes per gap, each looping over every line with two binary
+  searches (6 s for 20 gaps); nothing reused across model instances, so a cell whose gaps each carry their own `air` did 20 full sums
+  (72 s) and read the files 20 times. The old per-model cache (6 entries keyed by N and the end points) was also thrashed by the probes
+  and could confuse two grids with the same ends.
+* `HitranCache.cs` (new): `LineSet` holds the prepared lines (sorted centres, Voigt prefactor, 1/gamma_D, gamma_L/gamma_D) and sums bin
+  by bin with two pointers, blocks of 512 bins in parallel; the summation order per bin is the old one, so the result equals the old
+  code bit for bit (checked on three axes with real lines against a dump of HEAD, and by a test against a line-by-line loop). The
+  process-wide caches: parsed files (path, size, last-write time, range), prepared line sets (string of every input), line sums (content
+  hash of lines, cutoff, hash of the whole axis; element-wise check on a hit; `Lazy` per key; LRU byte bound `ULTRAFAST_HITRAN_CACHE_MB`,
+  default 256 MiB; axes under 64 points not kept). `Compute` returns copies; `ComputeUncached` is for tests and timing.
+* Result: a 20-gap cell with a model per gap 74-81 s -> 1.5 s; one 10 m gap 3.7 -> 1.05 s; the same run again 0.04 s. The HAPI comparison
+  was repeated offline from the already downloaded HAPI tables (scratch variant of `make_hapi_reference.py` without the download): H2O
+  9690-9730 and 7180-7200, CO2 6970-7000 at 250/296/350 K pass with the same ratios as 2026-10-29; O2 not checked (no local tables).
+* Decisions: no schema key (the cache is an execution resource, so an environment variable, like the thread count); `Compiler.cs`
+  untouched (hot file); a real-arithmetic w(z) was measured no faster and changes the last bits, so not kept; GPU line sum left open
+  (plugins/gpu is G5's lane; CUDA is G10). With the cache off every evaluation recomputes (slower than before: the old per-model memo
+  is gone), stated in the docs.
