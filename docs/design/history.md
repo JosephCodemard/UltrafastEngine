@@ -1381,3 +1381,30 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
 * D5: the sensor reading of a poked actuator against cells per actuator (128-pixel sensor, reading / (2 poke (1 - removed piston))): 1: 0.9987, 2: 0.783, 3: 0.998, 4: 0.940, 5: 0.998, 6: 0.972, 7: 0.991, 8: 0.983, 16: 0.986. Cause: with the 0.5 pitch margin the actuators sit on cell centres only for an odd count; an even count s samples the peak p / (2 s) off in x and y, c^(1 / (2 s^2)) of it (0.942 for 4: matches). Default changed to 5. A coarse sensor aliases against the cells (16 lenslets: 0.168 with 5, 0.178 with 4; 0.188 with 64), so the gallery now uses 64 lenslets. Examples re-run: component-gallery (README rewritten), aberrated-high-power (numbers re-quoted; the corrected beam is slightly less flat: 0.69 rad against 0.60, with a 4 % brighter focus), dm-correction (unchanged). A uniform piston on an odd count leaves a 3 um centroid offset (0.08 focal pixel) from the cell / pixel overlap, so the drive-bit test pins 4 cells.
 * D4 (the 16 % loss of a `mask` file with the wrapped carrier): two causes, both in `MaskElement` / `TransverseMap`. (1) The bilinear interpolation of the wrapped phase across its 2 pi jump gave spurious phases (6 % of the energy at 16 cells per period, 17 % at 8, when the sub-cell points fall between samples); (2) the cell average of a carrier is a sinc (energy 0.815 at 4 cells per period) although the sampled field is a pure phase. Fixed by `TransverseMap.SamplePhase` (neighbours moved by 2 pi multiples to within pi of the first sample) and by keeping the mean amplitude and the phase of the average for a `file` map with a phase (as the axicon and the vortex do). Transmission is 1 to 1e-9 for 4 to 64 cells per period, wrapped or not, on the grid's pixels or a map four times finer.
 
+
+## Stage 98 -- WP H1: HITRAN speed and repeated-path caching  (2026-12-01, `dev/wp-H1`, macOS arm64)
+
+* Measured first (Apple M3, .NET 10.0.402, real H2O + CO2 lines 6500-14000 cm-1, 202 412 lines, 2 ns tail grid; opt-in
+  `HitranSpeedTests.Benchmark_RealLines_PrintsTheTimingTable`). The time was in the line sum, not the grid or Kramers-Kronig (analytic):
+  one serial sum on the 2 ns grid 3.2 s; about 400 short finite-difference probes per gap, each looping over every line with two binary
+  searches (6 s for 20 gaps); nothing reused across model instances, so a cell whose gaps each carry their own `air` did 20 full sums
+  (72 s) and read the files 20 times. The old per-model cache (6 entries keyed by N and the end points) was also thrashed by the probes
+  and could confuse two grids with the same ends.
+* `HitranCache.cs` (new): `LineSet` holds the prepared lines (sorted centres, Voigt prefactor, 1/gamma_D, gamma_L/gamma_D) and sums bin
+  by bin with two pointers, blocks of 512 bins in parallel; the summation order per bin is the old one, so the result equals the old
+  code bit for bit (checked on three axes with real lines against a dump of HEAD, and by a test against a line-by-line loop). The
+  process-wide caches: parsed files (path, size, last-write time, range), prepared line sets (string of every input), line sums (content
+  hash of lines, cutoff, hash of the whole axis; element-wise check on a hit; `Lazy` per key; LRU byte bound `ULTRAFAST_HITRAN_CACHE_MB`,
+  default 256 MiB; axes under 64 points not kept). `Compute` returns copies; `ComputeUncached` is for tests and timing.
+* Result: a 20-gap cell with a model per gap 74-81 s -> 1.5 s; one 10 m gap 3.7 -> 1.05 s; the same run again 0.04 s. The HAPI comparison
+  was repeated offline from the already downloaded HAPI tables (scratch variant of `make_hapi_reference.py` without the download): H2O
+  9690-9730 and 7180-7200, CO2 6970-7000 at 250/296/350 K pass with the same ratios as 2026-10-29; O2 not checked (no local tables).
+* Decisions: no schema key (the cache is an execution resource, so an environment variable, like the thread count); `Compiler.cs`
+  untouched (hot file); a real-arithmetic w(z) was measured no faster and changes the last bits, so not kept; GPU line sum left open
+  (plugins/gpu is G5's lane; CUDA is G10). With the cache off every evaluation recomputes (slower than before: the old per-model memo
+  is gone), stated in the docs.
+* Physics review (opus): no wrong result on an ascending axis. Fixed: the byte bound now counts the line set an entry keeps alive (a
+  humidity scan would otherwise have held thousands of line sets under a nominal 256 MiB); the docs say bit for bit on ascending axes
+  (the old code took a different path on non-ascending ones) and that a file replaced with the same size and time stamp is not noticed.
+  Left: the 16-thread test does not prove the threads overlapped; duplicate building of a prepared set by two threads at once (wasted
+  work, never a wrong result). C# suite 868 pass, 0 fail, 12 skipped.

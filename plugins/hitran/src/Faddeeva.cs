@@ -37,6 +37,14 @@ namespace UltrafastEngine.Plugins.Hitran
             return a;
         }
 
+        /// <summary>w(x + i y) as two doubles (the line sum's inner loop). It calls <see cref="W(Complex)"/>: a real-arithmetic version
+        /// was measured no faster on .NET 10 (2026-11-30) and changes the last bits.</summary>
+        public static void W(double x, double y, out double re, out double im)
+        {
+            var w = W(new Complex(x, y));
+            re = w.Real; im = w.Imaginary;
+        }
+
         /// <summary>w(z), Im z >= 0 (a slightly negative imaginary part from round-off is clamped to 0).</summary>
         public static Complex W(Complex z)
         {
