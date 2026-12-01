@@ -80,6 +80,9 @@ namespace UltrafastEngine.Native
 #if UF_WITH_AO
             UltrafastEngine.Plugins.Ao.AoPlugin.RegisterStatic();
 #endif
+#if UF_WITH_FITTING
+            UltrafastEngine.Plugins.Fitting.FittingPlugin.RegisterStatic();
+#endif
         }
     }
 

@@ -29,6 +29,12 @@ namespace UltrafastEngine.Plugins.Fitting
         public string Version => PluginVersion;
         public string Description => "Fittable \"transform\" elements, fits to recorded data with replaceable estimators (\"fit\") and backward propagation (\"backward\").";
 
+        /// <summary>Registers the plugin in-process (hosts that cannot load plugin folders, e.g. the NativeAOT library, <c>UF_WITH_FITTING</c>).</summary>
+        public static void RegisterStatic()
+        {
+            try { PluginManager.Register(new FittingPlugin(), "built-in"); } catch { }
+        }
+
         public void Register(PluginContext ctx)
         {
             var specs = TransformElement.Specs().ToList();

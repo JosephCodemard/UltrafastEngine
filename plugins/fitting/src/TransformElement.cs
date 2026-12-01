@@ -13,6 +13,71 @@ using UltrafastEngine.Systems;
 namespace UltrafastEngine.Plugins.Fitting
 {
     /// <summary>
+    /// The frame-referenced transfer of a run of linear operators, shared by every copy of the same element in one compile
+    /// ("sameAs" copies of a mirror on every pass of a multipass cell): the transfer is computed once per frequency grid and
+    /// handed out as a copy. The key is the operators' JSON, so a different parameter never reads another element's transfer.
+    /// </summary>
+    public sealed class TransferCache
+    {
+        private const int MaxGrids = 4, MaxElements = 8;
+        private IReadOnlyList<TransformOperator> _linearOperators;
+
+        /// <summary>For a run of purely linear operators: the first copy's operator objects, used by every identical copy so that
+        /// the work inside them (a spline through hundreds of knots, a minimum-phase integral) is also done once. The operators
+        /// hold no run state; elements with field operators keep their own.</summary>
+        public IReadOnlyList<TransformOperator> ShareLinear(IReadOnlyList<TransformOperator> ops)
+        {
+            lock (_lock) return _linearOperators ?? (_linearOperators = ops);
+        }
+        private readonly object _lock = new object();
+        private readonly List<(string Key, JonesSpectrum H)> _items = new List<(string, JonesSpectrum)>();
+
+        private static string Fingerprint(OmegaAxis a)
+        {
+            var w = a.Omega; int n = a.N;
+            return string.Join("|", n, a.CarrierIndex, a.FrameOmega.ToString("R", CultureInfo.InvariantCulture), w[0].ToString("R", CultureInfo.InvariantCulture),
+                w[n / 2].ToString("R", CultureInfo.InvariantCulture), w[n - 1].ToString("R", CultureInfo.InvariantCulture));
+        }
+
+        public JonesSpectrum GetOrAdd(OmegaAxis axis, Func<JonesSpectrum> compute)
+        {
+            string key = Fingerprint(axis);
+            lock (_lock)
+            {
+                foreach (var it in _items) if (it.Key == key) return Copy(it.H);
+                var h = compute();
+                _items.Add((key, h));
+                if (_items.Count > MaxGrids) _items.RemoveAt(0);
+                return Copy(h);
+            }
+        }
+
+        private static JonesSpectrum Copy(JonesSpectrum h)
+        {
+            Complex[] c(Complex[] a) => a == null ? null : (Complex[])a.Clone();
+            if (h.IsScalar) return JonesSpectrum.Scalar(c(h.Xx));
+            if (h.IsDiagonal) return JonesSpectrum.Diagonal(c(h.Xx), c(h.Yy));
+            return JonesSpectrum.Full(c(h.Xx), c(h.Xy), c(h.Yx), c(h.Yy));
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Dictionary<string, TransferCache>> PerCompile =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<object, Dictionary<string, TransferCache>>();
+
+        /// <summary>The cache shared by all elements of this run (keyed on the run spec object) whose operators (and carrier) are identical.</summary>
+        public static TransferCache For(CompilerServices s, string operatorsJson, double omega0)
+        {
+            var d = PerCompile.GetOrCreateValue((object)s.Run ?? s.System);
+            string key = omega0.ToString("R", CultureInfo.InvariantCulture) + "#" + operatorsJson;
+            lock (d)
+            {
+                if (d.TryGetValue(key, out var c)) return c;
+                if (d.Count >= MaxElements) d.Clear();   // a fit changes the parameters between compiles: keep memory bounded
+                return d[key] = new TransferCache();
+            }
+        }
+    }
+
+    /// <summary>
     /// A run of consecutive linear transform operators as one engine linear term, so the grid planner, arrival times,
     /// the loss budget and backward propagation treat it like any other optic.
     /// </summary>
@@ -20,13 +85,27 @@ namespace UltrafastEngine.Plugins.Fitting
     {
         public IReadOnlyList<TransformOperator> Operators { get; }
         private readonly string _id;
-        public TransformTerm(IReadOnlyList<TransformOperator> ops, string elementId) { Operators = ops; _id = elementId; Mechanism = "transform"; }
+        private readonly TransferCache _cache;
+
+        /// <summary>Number of transfers computed (cache misses) since the process started or the counter was reset: tests and timing
+        /// notes use it to check that identical copies of an element share one evaluation per grid.</summary>
+        public static long EvaluationCount;
+
+        public TransformTerm(IReadOnlyList<TransformOperator> ops, string elementId, TransferCache cache = null)
+        { Operators = ops; _id = elementId; Mechanism = "transform"; _cache = cache; }
         public override string Description => "transform " + _id + ": " + string.Join("; ", Operators.Select(o => o.Description));
         public override double GroupDelayAt(double omega) => Operators.Sum(o => o.GroupDelayAt(omega));
         public override bool IsFlat => Operators.All(o => o is EnergyOperator);
 
         public override JonesSpectrum Evaluate(OmegaAxis axis)
         {
+            if (_cache == null) return Compute(axis);
+            return _cache.GetOrAdd(axis, () => Compute(axis));
+        }
+
+        private JonesSpectrum Compute(OmegaAxis axis)
+        {
+            System.Threading.Interlocked.Increment(ref EvaluationCount);
             var h = JonesSpectrum.Identity(axis.N);
             foreach (var o in Operators) h = h.Then(o.Transfer(axis));
             return FrameReferenced(h, axis, GroupDelayAt);
@@ -102,16 +181,18 @@ namespace UltrafastEngine.Plugins.Fitting
                 if (!o.GetBool("enabled", true)) { k++; continue; }
                 ops.Add(TransformOperators.Create(o, k++, ctx));
             }
+            var cache = TransferCache.For(s, arr.ToString(), s.Omega0);
             int first = ops.FindIndex(o => !o.IsLinear), last = ops.FindLastIndex(o => !o.IsLinear);
             if (first < 0)
             {
-                if (ops.Count > 0) ce.Pre.Add(new TransformTerm(ops, e.Id));
+                if (ops.Count > 0) ops = cache.ShareLinear(ops).ToList();
+                if (ops.Count > 0) ce.Pre.Add(new TransformTerm(ops, e.Id, cache));
             }
             else
             {
-                if (first > 0) ce.Pre.Add(new TransformTerm(ops.Take(first).ToList(), e.Id));
+                if (first > 0) ce.Pre.Add(new TransformTerm(ops.Take(first).ToList(), e.Id, TransferCache.For(s, arr.ToString() + "#pre" + first, s.Omega0)));
                 ce.Active = new TransformActive(ops.Skip(first).Take(last - first + 1).ToList(), ctx);
-                if (last < ops.Count - 1) ce.Post.Add(new TransformTerm(ops.Skip(last + 1).ToList(), e.Id));
+                if (last < ops.Count - 1) ce.Post.Add(new TransformTerm(ops.Skip(last + 1).ToList(), e.Id, TransferCache.For(s, arr.ToString() + "#post" + last, s.Omega0)));
                 if (ops.Skip(first).Take(last - first + 1).Any(o => o.IsLinear && Math.Abs(o.GroupDelayAt(s.Omega0)) > 0))
                     ce.Notes.Add("linear operators between field operators are applied inside the element: the grid planner does not see their dispersion (put large GDD before or after the pedestal / wavefront operators)");
             }
