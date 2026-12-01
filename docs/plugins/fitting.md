@@ -141,11 +141,11 @@ stepper with the other linear terms.
   extremes are ±9 / (4√3 γ²) at x = ∓γ/√3, which is what `gddAmplitudeFs2` fixes. One width key is enough: for one pole pair
   the FWHM, the peak delay and the GDD amplitude are the same number, and giving two is an error. `reflectanceDip` d adds the
   minimum-phase Lorentz dip |f|² = (x² + γ²(1 − d)²) / (x² + γ²) with power reflectance 1 − `reflectanceDip` at the centre. It
-  carries the group *advance* an absorption always brings (anomalous dispersion); the reported peak delay is the all-pass's.
+  is limited to just below 1 (a full zero on the real axis is not physical). It carries the group *advance* an absorption always brings (anomalous dispersion); the reported peak delay is the all-pass's.
   `count` multiplies identical resonances (the number of bounces).
 * `gdSpline` takes knots of group delay against wavelength, builds a cubic spline in ω (not-a-knot ends, so quadratic delay is
   exact) and integrates it exactly to the phase. Beyond the knots the delay is constant. Only differences of delay matter,
-  because the frame follows the pulse.
+  because the frame follows the pulse; the constant phase is zero at the first knot, so the carrier-envelope phase of a table is arbitrary.
 * `coatingTable` takes the knots of a measured reflectance R(λ) and / or GDD(λ). With both, the amplitude is √R and the phase is
   the GDD integrated twice (the delay is zero at the first knot; beyond the knots the GDD is constant). With the GDD alone the
   amplitude is 1. With R alone the phase is the minimum phase of R (the folded cepstrum, as `spectralAmplitude` with `causal`);

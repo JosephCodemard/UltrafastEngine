@@ -31,7 +31,7 @@ namespace UltrafastEngine.Plugins.Fitting
     public sealed class ResonanceOperator : TransformOperator
     {
         private int Count => Math.Max(1, (int)Math.Round(Num("count", 1)));
-        private double Dip => Math.Min(1, Math.Max(0, Num("reflectanceDip", 0)));
+        private double Dip => Math.Min(1 - 1e-9, Math.Max(0, Num("reflectanceDip", 0)));
         private double CentreOmega => 2 * Math.PI * C / (Wavelength("centerWavelength", 2 * Math.PI * C / Context.Omega0));
 
         /// <summary>Half width at half maximum of the group-delay Lorentzian (rad/s), from the one width key given.</summary>
