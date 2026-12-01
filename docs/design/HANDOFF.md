@@ -173,7 +173,28 @@ any commit). CI: the push run of `52bbc78` (fix-7, one shared OpenCL queue) was 
 pull-request run of the same commit was cancelled by concurrency, not by a failure. Read a few more runs before calling fix-7 closed.
 **End state of 3c: every open item of `roadmap-internal.md` section 0 is closed or moved to `future-plugins.md` with a reason.**
 
-### Session 3b: everything left of session 3 that this Mac can check (coordinator, Sonnet)
+### Session 3b: DONE 2026-12-01 (merged into `dev/2026-11` and pushed)
+
+| WP | result |
+|---|---|
+| Z5, Z6 | OpticStudio crystal surfaces (`export.json` `crystals[]`, chief-ray length, built-in crystal by material name) and the Programming-tab extension (`extension`, `install-extension`; never copies a ZOSAPI DLL). Fake path only; checklist steps 3c, 4e. Open: optic axis given in the export, no walk-off |
+| G9 | native Metal back-end (`MetalDevice.cs`, MSL generated from the single-precision OpenCL source), FP32 only, never chosen for double or mixed, off with `ULTRAFAST_METAL=0`. Equals OpenCL single on the Apple M3 bit for bit (BBO SHG 8e-9); spatial elements checked after the G7 merge (4e-9 to 6e-9). Not ported: rotational Raman, user responses, ionisation, cubic anisotropy, mixed, ensembles, read-outs, vendor FFTs. Open: self-test tolerance 1e-4 is a guard, not derived |
+| G7 | spatial chi(2) (radial, cartesian, plasma) and spatial single / mixed on the device; PoCL 2e-16 to 7e-14. Open: radial SHG at 20 uJ misses 1e-6 (1.1e-6 on every device, cause not traced); NVRTC compile of the new kernels unchecked; odd-sample chi(2) crystals run on the CPU |
+| G5 | rate-equation gain with ASE on the device (fibre sweeps and Newton batch, cw and energy-model amplifier passes), double only; scan equals CPU to 2.1e-13 on PoCL. Open: no real-GPU timing, no CUDA compile, pulse-train loop on the host. W3's published Yb-fibre comparison is still missing |
+| H1 | HITRAN: parallel line sum and a process-wide repeated-path cache (key: line content, cutoff, whole frequency axis; `ULTRAFAST_HITRAN_CACHE_MB`, default 256). Apple M3, 202 412 lines: 20-gap cell 75 s to 1.5 s; one 2 ns sum 3.2 s to 0.66 s, 0.002 s on a hit; bit for bit on ascending grids. Open: GPU line sum, O2 HAPI check (no tables here), a swapped line file with equal size and timestamp |
+| fix-8a | P3 no engine bug (idler time walk 3 %, waist at the face 15 %); spatial omega <= 0 flagged; `fieldHarmonic` warning below 33 samples per cycle; four ionisation tests; filament FROG converges; X1 uses the pulse polarisation's n2; Gouy slip fixed. Recorded: plasma density half a sample late (8 % of inverse bremsstrahlung on the default grid, GPU scan too), ADK cycle average 5 % high for O2 |
+| fix-8b | Spanning, grid-unit labels, fixed-stepper cap, QPM-wall snapshot test, `transforms` data regenerated (1.3 sigma), shock time source (Dudley, Genty, Coen 2006: 0.56 fs). Recorded: `leakMirror` GDD reference |
+| fix-9 | 13 tests (X2, X3, S1, G6, R1, G7); `GpuContext.Alloc` enforces `gpuMemoryLimitBytes`; default `samplesPerActuator` 4 to 5 (examples re-quoted); D4's two file-mask bugs fixed. Open: `auto` busy-slot fall-back and cuFFT plan counting need real hardware |
+| fix-10 | the twin bench is pinned at 7 samples per actuator (the default 5 aliases onto the 31 um bench grid: 4.2 %); two stale example summaries |
+
+Checkpoint (`dev/2026-11` at `ee09497`, before fix-10): net10.0 and net48 build, 0 errors; C# `--slow` 903 passed, 0 failed, 2 skipped; Python with pyNLO
+and `ULTRAFAST_SLOW=1` 582 passed, 2 failed (both fixed by fix-10), 1 skipped; mkdocs strict, style lint (41 baseline hits) green; example lint 2 problems
+(fixed by fix-10). net48 tests not run (no Mono: needs `brew install mono`, owner). **CI:** the run of `ee09497` was cancelled by the push of
+fix-10; read the run of the push after it (`gh run list --branch dev/2026-11`) before 3c. Q2's C# coverage number is still to be read from a green run.
+
+Next: session 3c (below). Old plan of 3b, kept for the record:
+
+### Session 3b (old plan)
 
 | WP | model | task |
 |---|---|---|
