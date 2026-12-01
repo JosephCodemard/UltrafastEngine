@@ -29,13 +29,13 @@ Python tab is its core with the system written out with the builders. Both print
 
     ```
     grid 256 x 256, pitch 20 um, wavelength 800 nm, focal length f = N dx^2 / lambda = 128.0 mm
-    engine against numpy (correlation theorem): correlation above 0.998, relative l2 error below 0.05
+    engine against numpy (correlation theorem): correlation above 0.998, relative l2 error below 0.005
     correlation peaks (pixel i, j; height relative to the strongest):
-      engine ( 72,  82) 1.000   numpy ( 72,  82) 1.000
-      engine ( 52, 192) 0.989   numpy ( 52, 192) 0.994
-      engine (112, 172) 0.636   numpy (112, 172) 0.637
-      engine (182, 189) 0.345   numpy (182, 189) 0.347
-      engine (131, 172) 0.337   numpy (131, 172) 0.334
+      ( 72,  82) numpy 1.000, engine within 0.01
+      ( 52, 192) numpy 0.994, engine within 0.01
+      (112, 172) numpy 0.637, engine within 0.01
+      (182, 189) numpy 0.347, engine within 0.01
+      (131, 172) numpy 0.334, engine within 0.01
     the two T copies are the two highest peaks; offsets from their true centres (pixels): [(0, 0), (0, 0)]
     strongest decoy (another letter) / weakest T peak: 0.64
     multiply-accumulates of the equivalent digital correlation (N x N filter on N x N pixels): N^4 = 4.29e+09
@@ -83,7 +83,9 @@ Python tab is its core with the system written out with the builders. Both print
     pe, pn = op.find_peaks(engine, 5), op.find_peaks(ref, 5)
     print("correlation peaks (pixel i, j; height relative to the strongest):")
     for (i, j, v), (i2, j2, v2) in zip(pe, pn):
-        print(f"  engine ({i:3d}, {j:3d}) {v / pe[0][2]:.3f}   numpy ({i2:3d}, {j2:3d}) {v2 / pn[0][2]:.3f}")
+        # the engine's heights move in the third digit between platforms (FFT rounding): print numpy's and check the agreement
+        assert (i, j) == (i2, j2) and abs(v / pe[0][2] - v2 / pn[0][2]) < 0.01, (i, j, i2, j2)
+        print(f"  ({i:3d}, {j:3d}) numpy {v2 / pn[0][2]:.3f}, engine within 0.01")
     true = sorted((i + SIZE // 2, j + SIZE // 2) for name, (i, j) in PLACES.items() if name.startswith("T"))
     found = sorted((i, j) for i, j, _ in pe[:2])
     print("the two T copies are the two highest peaks; offsets from their true centres (pixels):", [(a - c, b_ - d) for (a, b_), (c, d) in zip(found, true)])
@@ -93,13 +95,13 @@ Python tab is its core with the system written out with the builders. Both print
 
     ```
     grid 256 x 256, pitch 20 um, wavelength 800 nm, focal length f = N dx^2 / lambda = 128.0 mm
-    engine against numpy (correlation theorem): correlation above 0.998, relative l2 error below 0.05
+    engine against numpy (correlation theorem): correlation above 0.998, relative l2 error below 0.005
     correlation peaks (pixel i, j; height relative to the strongest):
-      engine ( 72,  82) 1.000   numpy ( 72,  82) 1.000
-      engine ( 52, 192) 0.989   numpy ( 52, 192) 0.994
-      engine (112, 172) 0.636   numpy (112, 172) 0.637
-      engine (182, 189) 0.345   numpy (182, 189) 0.347
-      engine (131, 172) 0.337   numpy (131, 172) 0.334
+      ( 72,  82) numpy 1.000, engine within 0.01
+      ( 52, 192) numpy 0.994, engine within 0.01
+      (112, 172) numpy 0.637, engine within 0.01
+      (182, 189) numpy 0.347, engine within 0.01
+      (131, 172) numpy 0.334, engine within 0.01
     the two T copies are the two highest peaks; offsets from their true centres (pixels): [(0, 0), (0, 0)]
     strongest decoy (another letter) / weakest T peak: 0.64
     multiply-accumulates of the equivalent digital correlation (N x N filter on N x N pixels): N^4 = 4.29e+09

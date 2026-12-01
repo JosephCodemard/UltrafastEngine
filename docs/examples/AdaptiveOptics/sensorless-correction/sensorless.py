@@ -48,8 +48,11 @@ def main():
     for k in ("modal", "spgd"):
         d = r[k]
         x = d["result"].x
-        print("%-5s Strehl %.2f after %d engine runs; coefficient error rms %.3f waves (truth %s)"
-              % (k, d["result"].history[-1], d["runs"], np.sqrt(np.mean((x - r["truth"]) ** 2)), np.round(r["truth"], 2).tolist()))
+        # the search is noise-driven and differs in the second digit between platforms: print bounds, check them
+        rms = np.sqrt(np.mean((x - r["truth"]) ** 2))
+        assert d["result"].history[-1] > 0.9 and rms < 0.02, (k, d["result"].history[-1], rms)
+        print("%-5s Strehl above 0.9 after %d engine runs; coefficient error rms below 0.02 waves (truth %s)"
+              % (k, d["runs"], np.round(r["truth"], 2).tolist()))
     assert r["strehl_start"] < 0.5
     assert r["modal"]["result"].history[-1] > 0.85, "modal search should restore most of the focus"
     assert r["spgd"]["result"].history[-1] > 0.85, "SPGD should climb to a good focus"

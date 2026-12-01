@@ -1454,3 +1454,8 @@ Bug-hunter method: each item reduced to a minimal test against an analytic or pu
 
 * `test_device_twin_matches_the_engine_deformable_mirror`: the default `samplesPerActuator` 5 (fix-9 D5) gives 50 um surface cells that the engine resamples onto the 31 um bench grid; the aliasing adds 4.2 % rms against the continuous NumPy twin (0.026 at 7 cells, 0.029 at 4). `DmBench` got a `samples_per_actuator` argument and the test pins 7. The twin and the 4 % tolerance are unchanged.
 * `aberrated-high-power` and `filament`: the `example.json` summaries were stale (0.60 rad, 50.3 / 51.3 fs); they now match the re-run README numbers (0.69 rad, 50.0 / 50.9 fs). Gallery regenerated.
+
+## Stage 101 -- WP fix-11: CI failures of run 46562899607  (2026-12-01, `dev/wp-fix-11`, macOS arm64)
+
+* Windows: `ZemaxConnectionTests.Extension_PlanFindsSettingsAndExportBesideTheLensThenBesideTheProgram` built the expected path with `"cfg/my.json"` (mixed separators); the plan resolves it to `cfg\my.json`, so the fake file-exists lookup missed it. The test now builds it with `Path.Combine`. No product code changed.
+* Linux example check: `ppln-dfg` README quoted an older CLI line (2.12E-07 J, 879.1 fs); now the current 2.121E-07 J (gain x21.21), 879.2 fs (TL 98.85 fs). `4f-correlator` README typo (l2 error below 0.005, not 0.05); engine peak heights differ in the third digit between platforms, so the script prints numpy's height and asserts the engine is within 0.01. `dm-correction` and `sensorless-correction` are noise-driven: quoted as bounds or one digit, with a sentence saying why (script, README, `example.json`, index).

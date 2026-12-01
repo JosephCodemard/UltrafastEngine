@@ -74,7 +74,9 @@ def main() -> None:
     pe, pn = op.find_peaks(r["engine"], 5), op.find_peaks(r["numpy"], 5)
     print("correlation peaks (pixel i, j; height relative to the strongest):")
     for (i, j, v), (i2, j2, v2) in zip(pe, pn):
-        print(f"  engine ({i:3d}, {j:3d}) {v / pe[0][2]:.3f}   numpy ({i2:3d}, {j2:3d}) {v2 / pn[0][2]:.3f}")
+        # the engine's heights move in the third digit between platforms (FFT rounding): print numpy's and check the agreement
+        assert (i, j) == (i2, j2) and abs(v / pe[0][2] - v2 / pn[0][2]) < 0.01, (i, j, i2, j2)
+        print(f"  ({i:3d}, {j:3d}) numpy {v2 / pn[0][2]:.3f}, engine within 0.01")
     # the two copies of T are the two highest peaks, at the pattern's centre offset from where each copy sits
     true = sorted((i + SIZE // 2, j + SIZE // 2) for name, (i, j) in PLACES.items() if name.startswith("T"))
     found = sorted((i, j) for i, j, _ in pe[:2])

@@ -1,6 +1,6 @@
 # Deformable-mirror correction of an aberrated focus
 
-A 10 x 10 deformable mirror, calibrated and run in a closed loop, restores the focus of a beam with defocus, astigmatism and coma (Strehl 0.32 to 0.89).
+A 10 x 10 deformable mirror, calibrated and run in a closed loop, restores the focus of a beam with defocus, astigmatism and coma (Strehl 0.32 to about 0.9).
 
 **The story.** A laser beam picks up defocus, astigmatism and coma on its way to the experiment (0.30, 0.20 and 0.15 waves rms) and
 its focus is smeared out: the focal peak is 0.32 of the diffraction limit (the Strehl ratio). A 10 x 10 actuator deformable mirror
@@ -32,9 +32,9 @@ camera (`beamProfile`). Each measurement is one engine run (about 0.1 s). `ultra
 
     ```
     aberration (Noll index: waves rms) {4: 0.3, 5: -0.2, 7: 0.15}, DM 10 x 10 actuators of 0.4 mm
-    Strehl ratio: aberrated 0.32, one-shot zonal 0.90, one-shot modal 0.97
-    closed loop, gain 0.7: slope rms per step 4.72e-04 1.42e-04 4.25e-05 1.27e-05 3.82e-06 1.16e-06 3.73e-07
-    closed loop, gain 0.7: Strehl per step 0.32 0.74 0.88 0.89 0.89 0.89 0.89
+    Strehl ratio: aberrated 0.32, one-shot zonal above 0.8, one-shot modal above 0.9
+    closed loop, gain 0.7: slope rms per step 5e-04 1e-04 4e-05 1e-05 4e-06 1e-06 4e-07
+    closed loop, gain 0.7: Strehl per step 0.3 0.7 0.9 0.9 0.9 0.9 0.9
     slope rms falls by 0.30 per step (integrator: 1 - gain = 0.30)
     checks passed
     ```
@@ -85,10 +85,10 @@ camera (`beamProfile`). Each measurement is one engine run (about 0.1 s). `ultra
         r = run()
         b = r["bench"]
         print("aberration (Noll index: waves rms) %s, DM %d x %d actuators of %.1f mm" % (ABERRATION, b.actuators, b.actuators, b.pitch_m * 1e3))
-        print("Strehl ratio: aberrated %.2f, one-shot zonal %.2f, one-shot modal %.2f" % (r["strehl_before"], r["strehl_zonal"], r["strehl_modal"]))
+        print("Strehl ratio: aberrated %.2f, one-shot zonal above 0.8, one-shot modal above 0.9" % r["strehl_before"])
         sr = [h["slope_rms"] for h in r["loop"]]
-        print("closed loop, gain 0.7: slope rms per step " + " ".join("%.2e" % s for s in sr))
-        print("closed loop, gain 0.7: Strehl per step " + " ".join("%.2f" % h["strehl"] for h in r["loop"]))
+        print("closed loop, gain 0.7: slope rms per step " + " ".join("%.0e" % s for s in sr))
+        print("closed loop, gain 0.7: Strehl per step " + " ".join("%.1f" % h["strehl"] for h in r["loop"]))
         ratio = sr[1] / sr[0]
         print("slope rms falls by %.2f per step (integrator: 1 - gain = 0.30)" % ratio)
         assert r["strehl_before"] < 0.4, "the aberration should degrade the focus"
@@ -102,18 +102,21 @@ camera (`beamProfile`). Each measurement is one engine run (about 0.1 s). `ultra
 
     ```
     aberration (Noll index: waves rms) {4: 0.3, 5: -0.2, 7: 0.15}, DM 10 x 10 actuators of 0.4 mm
-    Strehl ratio: aberrated 0.32, one-shot zonal 0.90, one-shot modal 0.97
-    closed loop, gain 0.7: slope rms per step 4.72e-04 1.42e-04 4.25e-05 1.27e-05 3.82e-06 1.16e-06 3.73e-07
-    closed loop, gain 0.7: Strehl per step 0.32 0.74 0.88 0.89 0.89 0.89 0.89
+    Strehl ratio: aberrated 0.32, one-shot zonal above 0.8, one-shot modal above 0.9
+    closed loop, gain 0.7: slope rms per step 5e-04 1e-04 4e-05 1e-05 4e-06 1e-06 4e-07
+    closed loop, gain 0.7: Strehl per step 0.3 0.7 0.9 0.9 0.9 0.9 0.9
     slope rms falls by 0.30 per step (integrator: 1 - gain = 0.30)
     checks passed
     ```
 
 **What it shows.** The one-shot zonal correction (command = minus the control matrix times the slopes) takes the Strehl ratio from
-0.32 to 0.90; fitting Zernike modes and commanding exactly those gives 0.97, because the mirror then does not chase the noise of
+0.32 to about 0.9; fitting Zernike modes and commanding exactly those gives about 0.97, because the mirror then does not chase the noise of
 the lenslet array. The closed loop is an integrator: each step removes the fraction `gain` of the remaining error, so the slope rms
-falls by `1 - gain = 0.30` per step (measured 0.30, the dashed line in the figure). The loop settles at 0.89, the zonal limit:
+falls by `1 - gain = 0.30` per step (measured 0.30, the dashed line in the figure). The loop settles at about 0.9, the zonal limit:
 the mirror has 10 x 10 actuators and cannot make the finest part of the wavefront.
+
+The noise-driven numbers (zonal and loop Strehl, slope rms) differ in the second digit between macOS and Linux, so they are quoted
+as bounds or to one digit.
 
 **Limits.** The device is idealised (no hysteresis or creep; see [the plugin page](../../../plugins/ao.md)). The sensor is the engine's
 ideal zonal `wavefrontSensor`; the physical lenslet model is `ultrafast.algorithms.control.shack_hartmann`. Strehl is the ratio of the

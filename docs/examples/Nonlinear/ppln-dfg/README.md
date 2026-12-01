@@ -28,7 +28,7 @@ with `rangeM` = 0.4e-6, `temperature_tuning` with `rangeK` = 200), a spectromete
     ```
 
     ```
-    energy 2.12E-07 J (gain x21.2), FWHM 879.1 fs (TL 98.81 fs), peak 2.86E+05 W, B = 0.176 rad
+    energy 2.121E-07 J (gain x21.21), FWHM 879.2 fs (TL 98.85 fs), peak 2.86E+05 W, B = 0.176 rad
     ```
 
 === "Python"
@@ -66,7 +66,7 @@ with `rangeM` = 0.4e-6, `temperature_tuning` with `rangeK` = 200), a spectromete
     ```
 
     ```
-    energy 2.12E-07 J (T = 2,120.22 %), FWHM 879.1 fs (TL 98.81 fs), peak 2.86E+05 W, B = 0.176 rad
+    energy 2.121E-07 J (T = 2,120.22 %), FWHM 879.2 fs (TL 98.85 fs), peak 2.86E+05 W, B = 0.176 rad
       QPM period 30.6 um, deff 15.9 pm/V, idler 3.39 um 212 nJ, pump left 325 nJ (68 % depleted)
       acceptance: period 0.17 um, temperature 52 K (FWHM)
     ```

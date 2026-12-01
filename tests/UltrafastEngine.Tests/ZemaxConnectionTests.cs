@@ -176,10 +176,10 @@ namespace UltrafastEngine.Tests
             Assert.Equal(E(exeDir, "export.json"), b.ExportConfigPath, "export.json beside the program");
             // 3. a settings file names the export, the run spec, the output folder and switches the sample off (relative to the settings file)
             string settings = E(lensDir, ExtensionPlan.SettingsName);
-            var c = ExtensionPlan.Resolve(lens, exeDir, has(settings, E(lensDir, "cfg/my.json"), E(lensDir, "run.json")),
+            var c = ExtensionPlan.Resolve(lens, exeDir, has(settings, E(lensDir, System.IO.Path.Combine("cfg", "my.json")), E(lensDir, "run.json")),
                 _ => ExtensionSettings.FromJson(UltrafastEngine.Serialization.JsonValue.Parse("{ \"exportConfig\": \"cfg/my.json\", \"runSpec\": \"run.json\", \"outputDir\": \"out\", \"saveSample\": false, \"pause\": false }").AsObject(), lensDir));
             Assert.True(c.Error == null, "settings plan has no error: " + c.Error);
-            Assert.Equal(E(lensDir, "cfg/my.json").Replace('/', System.IO.Path.DirectorySeparatorChar), c.ExportConfigPath, "exportConfig relative to the settings file");
+            Assert.Equal(E(lensDir, System.IO.Path.Combine("cfg", "my.json")), c.ExportConfigPath, "exportConfig relative to the settings file");
             Assert.Equal(E(lensDir, "run.json"), c.RunSpecPath, "runSpec");
             Assert.Equal(E(E(lensDir, "out"), "stretcher.ufs"), c.SystemFilePath, "outputDir");
             Assert.True(c.SamplePath == null && !c.Settings.Pause, "saveSample and pause off");
