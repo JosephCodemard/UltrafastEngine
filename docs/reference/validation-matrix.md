@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **919 tests** in 98 classes. **627** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **927 tests** in 99 classes. **635** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -22,7 +22,8 @@ Every C# test of the engine: **919 tests** in 98 classes. **627** of them check 
 | [Ionisation in chi(2) crystals](#chi2ionizationtests) | `Chi2IonizationTests` | 7 | 7 |
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#chi2tests) | `Chi2Tests` | 16 | 8 |
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
-| [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#componenttests) | `ComponentTests` | 25 | 19 |
+| [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
+| [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#componenttests) | `ComponentTests` | 22 | 16 |
 | [CPU FFTs and compute back-ends](#computetests) | `ComputeTests` | 5 | 1 |
 | [Core sweep: element keys that override the material's must be read from the element itself](#coresweeptests) | `CoreSweepTests` | 5 | 5 |
 | [Crystal chains and phase-matching limits: SHG to THG, length against bandwidth](#crystalchaintests) | `CrystalChainTests` | 16 | 16 |
@@ -400,6 +401,24 @@ Retrieval from the command line.
 | `Cli_Pcgpa_And_Epie_RetrieveAnShgFrogFile` | known chirped pulse (the FROG of the engine's own frog instrument) | FROG error 5e-3, duration 3 % |
 | `Cli_Xfrog_UsesAMeasuredReferenceFile` | known chirped pulse, reference given as a spectrum file | FROG error 1e-2, duration 3 %, GDD 8 % with its sign |
 
+## CoatingOperatorTests
+
+Fitting plugin: coating operators and hold.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CoatingTable_GddAndReflectance_GiveAmplitudeAndTheTwiceIntegratedPhase` | GDD table integrated twice: g(u) = g0 + s u gives phase g0 u^2/2 + s u^3/6 | 1e-9 rad |
+| `CoatingTable_ReflectanceOnly_GetsItsMinimumPhase` | minimum phase of R (Kramers-Kronig): causal; \|H\|^2 = R | 1e-3 energy before t = 0 |
+| `GdSpline_QuadraticDelay_IntegratesToTheCubicPhase` | a quadratic group delay integrates to a cubic phase; the spline reproduces quadratics exactly | 1e-9 rad |
+| `Hold_GddAtAWavelength_IsExact` | hold: the GDD of the held transfer is the stated value (exact solve of c2 + c3 d = target - GDD) | 1e-9 (quadratic delay: central difference exact) |
+| `Hold_OnTheElement_CancelsTheOperatorsAndSameAsCopiesAdd` | element-level hold cancels the GDD of the element's operators; identical copies add | 1e-4 |
+| `Hold_PointAndBand_SolveBothExactly` | hold: two conditions fix GDD and TOD terms exactly | 1e-9 |
+| `Resonance_DipPhase_IsTheMinimumPhaseOfItsReflectance` | folded-cepstrum minimum phase (Kramers-Kronig) of the Lorentz dip equals the dip factor's phase | 0.02 rad (band-limited) |
+| `Resonance_GddAmplitude_FixesTheWidthAndMatchesThePhase` | GDD of the all-pass: -4 g x / (x^2+g^2)^2, extremes +-9 / (4 sqrt 3 g^2) at x = -+g / sqrt 3 | 1e-4 |
+| `Resonance_GroupDelayIntegral_IsTheAnalyticLorentzian` | Lorentzian group delay 2g/(x^2+g^2): integral 4 atan(W/g), peak 2/g, phase winding 2 pi | 1e-9 |
+| `Resonance_ImpulseResponse_IsZeroBeforeZeroAndTheAnalyticExponentialAfter` | a causal response is analytic in the upper half plane: the Lorentzian all-pass (x - ig)/(x + ig) has h(t) = -2g exp(-g t) for t > 0 and nothing before | 1e-3 of the peak (band-limited sum) |
+| `Resonance_WithReflectanceDip_StaysCausal` | Lorentz oscillator + all-pass: Kramers-Kronig consistent amplitude and phase | 1e-3 of the peak |
+
 ## ComponentTests
 
 Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals.
@@ -418,11 +437,8 @@ Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday ro
 | `NdFilter_AbsorptiveAndReflectiveOd` | T = 10^−OD | 0.2 % |
 | `NdFilter_OdPerWavelengthShapesTheSpectrum` | T = 10^−OD(λ) | 1 % |
 | `Pedestal_AseLevelAndPhaseNoiseConservesEnergy` | -- | -- |
-| `Pedestal_Measured_FloorModes` | floor handling of a measured pedestal trace with zeros: drop removes them and reports the largest gap bridged, clip / value raise them, noiseFloor flags upper limits | exact |
 | `Pedestal_Measured_FollowsTheRecordedTrace` | a recorded contrast trace as the input pedestal: the pulse's intensity follows the trace | 25 % (a random field: ~100 independent speckles in the averaging window, 10 % rms) |
-| `Pedestal_Measured_ZerosWarnAndFloorValueWorks` | the engine warns when a measured pedestal trace has zeros; floor mode value keeps them at the stated level | 25 % (random field) |
 | `Pedestal_ReplicaPostPulseAndPrePulse` | -- | -- |
-| `Pedestal_ToccKappa_Analytic` | third-order cross-correlator factor kappa = int I^3 / (Imax int I^2): Gaussian sqrt(2/3), sech^2 4/5 | 1e-4 (quadrature) |
 | `Plate_GhostReplicaDelayAndIntensity` | ghost delay 2 n_g d / c, level R² | 0.2 %, 3 % |
 | `Plate_GhostTiltedOutOfTheBeamByAWedge` | -- | -- |
 | `ThickPolarizerAndLens_AddTheirGlassDispersion` | GDD of a glass path = beta2 L, beta2 = d^2 k / d omega^2 with k = n(omega) omega / c (finite differences of the Sellmeier index) | 1e-4 (finite differences) |
