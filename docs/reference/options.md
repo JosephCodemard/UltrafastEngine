@@ -964,6 +964,7 @@ Fittable physical changes to the beam: spectral phase / amplitude, energy, polar
 |---|---|---|---|---|
 | `operators` | array of `fitting:operator` |  |  | The operators, applied in order **Required.** |
 | `regularization` | number |  | the run's backward.regularization | Backward propagation: relative Tikhonov level for inverting this element |
+| `hold` | object |  |  | Hold the GDD of all the element's linear operators with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)} |
 
 ### `user`
 
@@ -1775,6 +1776,9 @@ Spline knots of a transform operator.
 | `phaseRad` | array |  |  | spectralPhase: phase at the knots (numbers or fit objects) |
 | `transmission` | array |  |  | spectralAmplitude: power transmission at the knots |
 | `transmissionDb` | array |  |  | spectralAmplitude: transmission in dB at the knots |
+| `groupDelayFs` | array |  |  | gdSpline: group delay in fs at the knots |
+| `reflectance` | array |  |  | coatingTable: power reflectance (0..1) at the knots |
+| `gddFs2` | array |  |  | coatingTable: GDD in fs^2 at the knots |
 
 ### `fitting:operator`
 
@@ -1782,7 +1786,7 @@ One transform operator (kind + parameters; numbers may be fit objects). More: [p
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `kind` | `"spectralPhase"` \| `"spectralAmplitude"` \| `"energy"` \| `"delay"` \| `"jones"` \| `"replica"` \| `"phaseNoise"` \| `"pedestal"` \| `"wavefront"` \| `"nonlinearPhase"` |  |  | Operator kind (plugins may add more) **Required.** |
+| `kind` | `"spectralPhase"` \| `"spectralAmplitude"` \| `"energy"` \| `"delay"` \| `"jones"` \| `"replica"` \| `"phaseNoise"` \| `"pedestal"` \| `"wavefront"` \| `"nonlinearPhase"` \| `"resonance"` \| `"gdSpline"` \| `"coatingTable"` |  |  | Operator kind (plugins may add more) **Required.** |
 | `enabled` | boolean |  | true | false skips the operator |
 | `fit` | array |  |  | Names of parameters to fit (dotted for nested: "knots.phaseRad" fits every knot), alternative to fit objects |
 | `bounds` | object |  |  | Bounds for the names in "fit": {name: [min, max]} |
@@ -1797,7 +1801,7 @@ One transform operator (kind + parameters; numbers may be fit objects). More: [p
 | `fodS4` | number or fit object | s^4 |  | spectralPhase: FOD in s^4 |
 | `centerWavelengthM` | number or fit object | m | the element's carrier | Reference / centre wavelength |
 | `centerWavelengthNm` | number or fit object | nm |  | Reference / centre wavelength in nm |
-| `knots` | object (`fitting:knots`) |  |  | Spline knots: wavelengthsM \| wavelengthsNm with phaseRad (spectralPhase) or transmission \| transmissionDb (spectralAmplitude) |
+| `knots` | object (`fitting:knots`) |  |  | Spline knots: wavelengthsM \| wavelengthsNm with phaseRad (spectralPhase), transmission \| transmissionDb (spectralAmplitude), groupDelayFs (gdSpline) or reflectance and / or gddFs2 (coatingTable) |
 | `shape` | `"gaussian"` \| `"superGaussian"` \| `"tilt"` \| `"spline"` \| `"model"` |  | from the keys given | spectralAmplitude: shape |
 | `fwhmM` | number or fit object | m |  | spectralAmplitude: band FWHM |
 | `fwhmNm` | number or fit object | nm |  | spectralAmplitude: band FWHM in nm |
@@ -1809,6 +1813,11 @@ One transform operator (kind + parameters; numbers may be fit objects). More: [p
 | `passive` | boolean |  | true | spectralAmplitude: clip the transmission to <= 1 |
 | `causal` | boolean |  | false | spectralAmplitude: add the minimum phase (Kramers-Kronig) |
 | `floor` | number |  | 1e-8 | causal: smallest relative transmission used in the logarithm |
+| `count` | number or fit object |  | 1 | resonance: number of identical resonances (rounded to an integer) |
+| `peakGroupDelayFs` | number or fit object | fs |  | resonance: peak group delay of one resonance (2 / gamma); one of fwhmNm, peakGroupDelayFs, gddAmplitudeFs2 |
+| `gddAmplitudeFs2` | number or fit object | fs^2 |  | resonance: largest \|GDD\| of one resonance (9 / (4 sqrt 3 gamma^2)) |
+| `reflectanceDip` | number or fit object |  | 0 | resonance: power reflectance dip at the centre (Lorentz oscillator, minimum phase), 0..1 |
+| `hold` | object |  |  | Any linear operator: hold its GDD with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)} |
 | `bRad` | number or fit object | rad |  | nonlinearPhase: peak nonlinear phase (B-integral of a thin Kerr plate), phi(t) = bRad I(t)/max I |
 | `transmission` | number or fit object |  | 1 | energy: power transmission |
 | `gainDb` | number or fit object | dB |  | energy: gain (alternative) |

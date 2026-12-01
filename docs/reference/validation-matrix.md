@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **916 tests** in 98 classes. **624** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **927 tests** in 99 classes. **635** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -22,6 +22,7 @@ Every C# test of the engine: **916 tests** in 98 classes. **624** of them check 
 | [Ionisation in chi(2) crystals](#chi2ionizationtests) | `Chi2IonizationTests` | 7 | 7 |
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#chi2tests) | `Chi2Tests` | 16 | 8 |
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
+| [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#componenttests) | `ComponentTests` | 22 | 16 |
 | [CPU FFTs and compute back-ends](#computetests) | `ComputeTests` | 5 | 1 |
 | [Core sweep: element keys that override the material's must be read from the element itself](#coresweeptests) | `CoreSweepTests` | 5 | 5 |
@@ -399,6 +400,24 @@ Retrieval from the command line.
 | `Cli_MultiFrog_RetrievesTwoPulsesFromASpecFile` | Kida et al. 2014 double FROG; known GDD +195 and +580 fs^2 | trace errors 1.5e-2, GDD 6 % with sign |
 | `Cli_Pcgpa_And_Epie_RetrieveAnShgFrogFile` | known chirped pulse (the FROG of the engine's own frog instrument) | FROG error 5e-3, duration 3 % |
 | `Cli_Xfrog_UsesAMeasuredReferenceFile` | known chirped pulse, reference given as a spectrum file | FROG error 1e-2, duration 3 %, GDD 8 % with its sign |
+
+## CoatingOperatorTests
+
+Fitting plugin: coating operators and hold.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CoatingTable_GddAndReflectance_GiveAmplitudeAndTheTwiceIntegratedPhase` | GDD table integrated twice: g(u) = g0 + s u gives phase g0 u^2/2 + s u^3/6 | 1e-9 rad |
+| `CoatingTable_ReflectanceOnly_GetsItsMinimumPhase` | minimum phase of R (Kramers-Kronig): causal; \|H\|^2 = R | 1e-3 energy before t = 0 |
+| `GdSpline_QuadraticDelay_IntegratesToTheCubicPhase` | a quadratic group delay integrates to a cubic phase; the spline reproduces quadratics exactly | 1e-9 rad |
+| `Hold_GddAtAWavelength_IsExact` | hold: the GDD of the held transfer is the stated value (exact solve of c2 + c3 d = target - GDD) | 1e-9 (quadratic delay: central difference exact) |
+| `Hold_OnTheElement_CancelsTheOperatorsAndSameAsCopiesAdd` | element-level hold cancels the GDD of the element's operators; identical copies add | 1e-4 |
+| `Hold_PointAndBand_SolveBothExactly` | hold: two conditions fix GDD and TOD terms exactly | 1e-9 |
+| `Resonance_DipPhase_IsTheMinimumPhaseOfItsReflectance` | folded-cepstrum minimum phase (Kramers-Kronig) of the Lorentz dip equals the dip factor's phase | 0.02 rad (band-limited) |
+| `Resonance_GddAmplitude_FixesTheWidthAndMatchesThePhase` | GDD of the all-pass: -4 g x / (x^2+g^2)^2, extremes +-9 / (4 sqrt 3 g^2) at x = -+g / sqrt 3 | 1e-4 |
+| `Resonance_GroupDelayIntegral_IsTheAnalyticLorentzian` | Lorentzian group delay 2g/(x^2+g^2): integral 4 atan(W/g), peak 2/g, phase winding 2 pi | 1e-9 |
+| `Resonance_ImpulseResponse_IsZeroBeforeZeroAndTheAnalyticExponentialAfter` | a causal response is analytic in the upper half plane: the Lorentzian all-pass (x - ig)/(x + ig) has h(t) = -2g exp(-g t) for t > 0 and nothing before | 1e-3 of the peak (band-limited sum) |
+| `Resonance_WithReflectanceDip_StaysCausal` | Lorentz oscillator + all-pass: Kramers-Kronig consistent amplitude and phase | 1e-3 of the peak |
 
 ## ComponentTests
 

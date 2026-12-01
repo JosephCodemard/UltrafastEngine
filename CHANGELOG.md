@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Coating operators and the `hold` constraint (2026-12-01, WP K2)**
+- Fitting plugin: three new linear `transform` operators, `resonance` (causal Lorentzian group-delay resonance of a coating, optional Lorentz reflectance dip, `count`), `gdSpline` (measured group delay integrated exactly to a phase) and `coatingTable` (measured R(lambda) and / or GDD(lambda); R alone gets its minimum phase), and a `hold` key on any linear operator or on the transform element that holds the GDD at a wavelength and / or over a band with a compensating GDD + TOD phase solved exactly. Impulse response zero before t = 0, group-delay integral equal to the analytic Lorentzian, `hold` exact. 11 tests (`CoatingOperatorTests`). Docs: `docs/plugins/fitting.md#operators`.
+
 **Thin-film materials catalogue (2026-12-01, WP K4)**
 - The six film materials (`Ta2O5`, `Nb2O5`, `HfO2`, `TiO2`, `Al2O3_film`, `SiO2_film`; aliases `Ta2O5_film` ... `TiO2_film`) gain a sourced n, k table `indexDatabase` (verified, from refractiveindex.info pages), `bandgapEv` and `multiphotonOrder` (unverified), `n2` for `Ta2O5` (6.2e-19 m²/W at 1550 nm, Jung 2021, verified) and `Nb2O5` (1e-18, approximate), indicative `n2Indicative` for three others, and the Ta2O5 femtosecond damage thresholds (unverified). The default `index` is unchanged (so no run moves); `n2` of `Ta2O5` and `Nb2O5` is no longer 0. The default Cauchy fits are 0.014 to 0.098 away from the tables at 1.03 µm. [Materials](docs/reference/materials.md#thin-film-materials), `FilmCatalogueTests`.
 

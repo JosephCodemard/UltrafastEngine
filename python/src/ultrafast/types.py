@@ -2715,6 +2715,8 @@ class TransformElement(TypedDict, total=False):
     """The operators, applied in order"""
     regularization: float
     """Backward propagation: relative Tikhonov level for inverting this element Default: the run's backward.regularization."""
+    hold: Dict[str, Any]
+    """Hold the GDD of all the element's linear operators with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)}"""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -4281,6 +4283,12 @@ class Fitting_knots(TypedDict, total=False):
     """spectralAmplitude: power transmission at the knots"""
     transmissionDb: List[Any]
     """spectralAmplitude: transmission in dB at the knots"""
+    groupDelayFs: List[Any]
+    """gdSpline: group delay in fs at the knots"""
+    reflectance: List[Any]
+    """coatingTable: power reflectance (0..1) at the knots"""
+    gddFs2: List[Any]
+    """coatingTable: GDD in fs^2 at the knots"""
     comment: Any
     """Free text."""
     description: Any
@@ -4291,7 +4299,7 @@ class Fitting_knots(TypedDict, total=False):
 
 class Fitting_operator(TypedDict, total=False):
     """One transform operator (kind + parameters; numbers may be fit objects). (docs/plugins/fitting.md#operators) [plugin: fitting]"""
-    kind: Literal["spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase"]
+    kind: Literal["spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase", "resonance", "gdSpline", "coatingTable"]
     """Operator kind (plugins may add more)"""
     enabled: bool
     """false skips the operator Default: true."""
@@ -4322,7 +4330,7 @@ class Fitting_operator(TypedDict, total=False):
     centerWavelengthNm: Union[float, "Fitting_value"]
     """Reference / centre wavelength in nm [nm] May be a fit object {value, fit, min, max, prior}."""
     knots: Union["Fitting_knots", str]
-    """Spline knots: wavelengthsM | wavelengthsNm with phaseRad (spectralPhase) or transmission | transmissionDb (spectralAmplitude)"""
+    """Spline knots: wavelengthsM | wavelengthsNm with phaseRad (spectralPhase), transmission | transmissionDb (spectralAmplitude), groupDelayFs (gdSpline) or reflectance and / or gddFs2 (coatingTable)"""
     shape: Literal["gaussian", "superGaussian", "tilt", "spline", "model"]
     """spectralAmplitude: shape Default: from the keys given."""
     fwhmM: Union[float, "Fitting_value"]
@@ -4345,6 +4353,16 @@ class Fitting_operator(TypedDict, total=False):
     """spectralAmplitude: add the minimum phase (Kramers-Kronig) Default: false."""
     floor: float
     """causal: smallest relative transmission used in the logarithm Default: 1e-8."""
+    count: Union[float, "Fitting_value"]
+    """resonance: number of identical resonances (rounded to an integer) Default: 1. May be a fit object {value, fit, min, max, prior}."""
+    peakGroupDelayFs: Union[float, "Fitting_value"]
+    """resonance: peak group delay of one resonance (2 / gamma); one of fwhmNm, peakGroupDelayFs, gddAmplitudeFs2 [fs] May be a fit object {value, fit, min, max, prior}."""
+    gddAmplitudeFs2: Union[float, "Fitting_value"]
+    """resonance: largest |GDD| of one resonance (9 / (4 sqrt 3 gamma^2)) [fs^2] May be a fit object {value, fit, min, max, prior}."""
+    reflectanceDip: Union[float, "Fitting_value"]
+    """resonance: power reflectance dip at the centre (Lorentz oscillator, minimum phase), 0..1 Default: 0. May be a fit object {value, fit, min, max, prior}."""
+    hold: Dict[str, Any]
+    """Any linear operator: hold its GDD with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)}"""
     bRad: Union[float, "Fitting_value"]
     """nonlinearPhase: peak nonlinear phase (B-integral of a thin Kerr plate), phi(t) = bRad I(t)/max I [rad] May be a fit object {value, fit, min, max, prior}."""
     transmission: Union[float, "Fitting_value"]

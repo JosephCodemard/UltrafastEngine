@@ -116,6 +116,9 @@ coating to 1e-6 and runs in 0.14 s against 0.23 s for the table (Apple M3, CPU);
 | `phaseNoise` | correlated spectral phase and amplitude noise: the coherent pedestal of stretchers and shapers | `rmsRad`, `amplitudeRms`, `correlationNm` / `correlationRadPerS`, `seed` |
 | `pedestal` | an incoherent background that no linear filter makes: an ASE plateau or exponential wings | `type`: `ase` (`relativeIntensity` / `relativeIntensityDb` or `energyFraction`, `durationS`) or `exponential` (`level` / `levelDb`, `riseS`, `fallS`); `bandwidthFwhmNm`; `seed` |
 | `nonlinearPhase` | a Kerr-like nonlinear phase of the temporal intensity, φ(t) = `bRad` · I(t) / max I (the B-integral of a thin plate; exactly invertible; it changes the spectrum, not the temporal intensity) | `bRad` |
+| `resonance` | a causal group-delay resonance of a coating: the Lorentzian all-pass (ω − ω_r − iγ) / (ω − ω_r + iγ), optionally with a Lorentz-oscillator dip of the reflectance | `centerWavelengthNm`; exactly one width: `fwhmNm` (FWHM of the delay), `peakGroupDelayFs` (2/γ) or `gddAmplitudeFs2` (largest GDD); `reflectanceDip` (power dip at the centre, 0…1); `count` (identical resonances) |
+| `gdSpline` | a measured group delay as a spline, integrated to the phase | `knots`: `{wavelengthsNm` (or `wavelengthsM`), `groupDelayFs}` |
+| `coatingTable` | a measured coating: reflectance and / or GDD against wavelength | `knots`: `{wavelengthsNm, reflectance` (power, 0…1) and / or `gddFs2}`; `floor` |
 | `wavefront` | wavefront error: Zernike terms (Noll index → waves rms) and pointing | `zernike`: `{"4": 0.1, "11": 0.02}`; `radiusM` (default: the beam's 1/e² radius); `wavelengthM` (default: the carrier); `tiltXRad`, `tiltYRad` |
 
 The parameter reference with types and defaults is generated in the [option reference](../reference/options.md)
@@ -127,6 +130,41 @@ sees their dispersion and replica delays, they appear in the loss budget (mechan
 propagation inverts them exactly. `pedestal` adds light and `wavefront` acts on the transverse profile, so they run on
 the whole field. Linear operators placed *between* field operators run inside that step, where the grid planner
 cannot see their dispersion; put large GDD before or after the field operators.
+
+**Coating operators and `hold`.** Group-delay features of dielectric mirrors enter as three linear operators; all are applied
+per frequency, share the transfer cache of [identical elements](#the-same-transform-on-several-passes) and run on the GPU
+stepper with the other linear terms.
+
+* `resonance` has one complex pole pair, so amplitude and phase are Kramers–Kronig consistent by construction (the response is
+  causal: its poles lie in the lower half plane of the engine's e^(−iωt) convention). With x = ω − ω_r and half width γ, the
+  all-pass has group delay 2γ / (x² + γ²): a Lorentzian of peak 2/γ whose integral is 2π (the phase winds once). The GDD
+  extremes are ±9 / (4√3 γ²) at x = ∓γ/√3, which is what `gddAmplitudeFs2` fixes. One width key is enough: for one pole pair
+  the FWHM, the peak delay and the GDD amplitude are the same number, and giving two is an error. `reflectanceDip` d adds the
+  minimum-phase Lorentz dip |f|² = (x² + γ²(1 − d)²) / (x² + γ²) with power reflectance 1 − `reflectanceDip` at the centre. It
+  carries the group *advance* an absorption always brings (anomalous dispersion); the reported peak delay is the all-pass's.
+  `count` multiplies identical resonances (the number of bounces).
+* `gdSpline` takes knots of group delay against wavelength, builds a cubic spline in ω (not-a-knot ends, so quadratic delay is
+  exact) and integrates it exactly to the phase. Beyond the knots the delay is constant. Only differences of delay matter,
+  because the frame follows the pulse.
+* `coatingTable` takes the knots of a measured reflectance R(λ) and / or GDD(λ). With both, the amplitude is √R and the phase is
+  the GDD integrated twice (the delay is zero at the first knot; beyond the knots the GDD is constant). With the GDD alone the
+  amplitude is 1. With R alone the phase is the minimum phase of R (the folded cepstrum, as `spectralAmplitude` with `causal`);
+  the grid planner is then told no group delay, so put the stretching in a GDD table or a `spectralPhase`.
+
+`hold` is a key of any linear operator, or of the `transform` element (then it holds the GDD of all the element's linear
+operators together). It adds a compensating phase c₂Δ²/2 + c₃Δ³/6 (Δ = ω − carrier), solved exactly at every evaluation, so a
+fit of the other parameters never changes the held quantity:
+
+```json
+{ "kind": "resonance", "centerWavelengthNm": 1030, "fwhmNm": 8,
+  "hold": { "gddAtNm": 1045, "gddFs2": 0, "meanGddBandNm": [1000, 1100], "meanGddFs2": 0 } }
+```
+
+`gddAtNm` holds the GDD at one wavelength at `gddFs2` (default 0); `meanGddBandNm` holds the GDD averaged over the angular band,
+(τ(ω_hi) − τ(ω_lo)) / (ω_hi − ω_lo), at `meanGddFs2` (default 0). One condition uses the GDD term alone; two conditions use
+GDD and TOD (a 2 × 2 solve). The element note lists the terms used ("compensating GDD … fs², TOD … fs³ about the carrier").
+`hold` reads the operators' group delay (`GroupDelayAt`), so it sees `spectralPhase`, `resonance`, `gdSpline`, `coatingTable`
+with a GDD column and `delay`, but not the implicit phase of `spectralAmplitude` with `causal` or of a reflectance-only table.
 
 **Causality (Kramers–Kronig).** A physical filter cannot change the amplitude without changing the phase. With
 `"causal": true`, `spectralAmplitude` adds the minimum phase belonging to its amplitude, from the folded cepstrum

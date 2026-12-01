@@ -244,7 +244,7 @@ Models follow 0.1: **Opus** for device kernels and the physics-critical rows, **
 | MA2 | Sonnet | S-M | — | radial grid: per-element boundary-energy flag, adaptive widening, worst element in the summary (3) | self-focusing case trips the flag; adaptive run conserves energy to 1e-3 | open |
 | MA3 | Sonnet | S | — | `vswhere` found by `build_engine.py --aot` and `setup.py`; `docs/install.md` (3) | AOT build on Windows without `vswhere` on PATH | open |
 | K1 | Sonnet | M | — | fitting plugin in the NativeAOT library (`UF_WITH_FITTING`); linear transforms on the GPU stepper; `sameAs` evaluated once per grid (1) | plugin transform on every pass equals the `table` coating to 1e-6, within 2x its time | done 2026-12-01 |
-| K2 | Sonnet | M | K1 | linear operators `resonance`, `gdSpline`, `coatingTable`; `hold` constraint (1) | causal to numerical precision; Lorentzian GDD integral; `hold` exact | open |
+| K2 | Sonnet | M | K1 | linear operators `resonance`, `gdSpline`, `coatingTable`; `hold` constraint (1) | causal to numerical precision; Lorentzian GDD integral; `hold` exact | done 2026-12-01 |
 | MD3 | Sonnet | M | — | fit diagnostics: profile likelihood, bound / constraint flag, per-condition spectral metrics in `fit.json` (1) | profile interval of a known problem; flag on a bound | open |
 | MD4 | Sonnet | S | — | `pulse/energyScale` fit parameter with a prior (3) | recovers a known scale | open |
 | K3 ⚛ | Opus | L | K1, K2 | nonlinear transform operators `kerr` (physical intensity, gamma(omega)) and `freeCarriers` (K-photon, Drude) (1) | flat table equals thin-plate SPM; analytic Drude shift; B linear in energy; GPU or noted CPU fall-back | open |
@@ -282,7 +282,7 @@ Lanes of 0.4 (one running WP per lane; at most three agents at once):
 | gpu | K1 (linear transform on the stepper) → K3 (device mirror) → MB4 → K8a | `plugins/gpu/src/Kernels.cs`, `GpuBackend.cs` |
 | coatings | K4 → K5 → K6, K7 → K8a → K8b, K9 → K10 → K11 | `plugins/coatings/`, core `ThinFilm` |
 | engine | MA1, MA2, MB2, MB5 → MB6 → MC2, MC1 | `Compiler.cs`, `Executor.cs`, `MeasuredSpectrumPreparation.cs`, schema |
-| python / docs | MA3, MB1, MB3, MC3, ME1, then MF1 | `python/src/ultrafast`, `build/`, docs |
+| Python / docs | MA3, MB1, MB3, MC3, ME1, then MF1 | `python/src/ultrafast`, `build/`, docs |
 
 Suggested sittings: **4a** MA1-MA3, MD4, K1, K2, MD3, MB1, K4; **4b** K3, K5, K6, K7, MB2, MC3, MB3, MD2; **4c** MB4, K8a, K8b, K9, MB5, MB6,
 MC1, MC2; **4d** K10, MD1a, MD1b, ME1, K11, MF1, V2. The decisive physics experiment (coating nonlinearity against the owner's spectra) needs K1, K2, K3 and then
