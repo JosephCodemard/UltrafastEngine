@@ -104,6 +104,11 @@ Drude index, so `absorption: false` keeps it.
 
 Every element reports `peakElectronDensityM3` and `peakIonizationFraction`.
 
+The Drude term uses the electron mass m_e in ρ_c (the convention of Couairon & Mysyrowicz). The fitting plugin's `freeCarriers`
+operator, which models carriers in a coating with this plasma, sets a carrier mass m* instead (`PlasmaResponse.DrudeMassRatio`); it
+scales ρ_c in the Drude index, the inverse bremsstrahlung and the avalanche cross-section, on the CPU and the GPU
+([fitting plugin](../plugins/fitting.md#nonlinear-operators)).
+
 **Negligible ionisation is skipped** (`skipNegligible`, default `true`, 1-D elements). Before an element runs, a
 conservative bound is taken from the entry pulse: every rate at 4 × the peak intensity, over 4 × the effective duration
 E / P_peak, with avalanche growth exp(σ 16 I_pk T / U). When the bound keeps the Drude phase below 1e-6 rad and the

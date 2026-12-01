@@ -119,12 +119,14 @@ coating to 1e-6 and runs in 0.14 s against 0.23 s for the table (Apple M3, CPU);
 | `resonance` | a causal group-delay resonance of a coating: the Lorentzian all-pass (ω − ω_r − iγ) / (ω − ω_r + iγ), optionally with a Lorentz-oscillator dip of the reflectance | `centerWavelengthNm`; exactly one width: `fwhmNm` (FWHM of the delay), `peakGroupDelayFs` (2/γ) or `gddAmplitudeFs2` (largest GDD); `reflectanceDip` (power dip at the centre, 0…1); `count` (identical resonances) |
 | `gdSpline` | a measured group delay as a spline, integrated to the phase | `knots`: `{wavelengthsNm` (or `wavelengthsM`), `groupDelayFs}` |
 | `coatingTable` | a measured coating: reflectance and / or GDD against wavelength | `knots`: `{wavelengthsNm, reflectance` (power, 0…1) and / or `gddFs2}`; `floor` |
+| `kerr` | the Kerr phase of a thin nonlinear path (the high-index layers of a coating, a thin plate) at the physical intensity P / A: B = k₀ n2 L_eff P_peak / A | `n2LeffM3PerW` or `gammaTable`: `{wavelengthsNm, n2LeffM3PerW}`; `selfSteepening` (default true); `areaM2` or `beamRadiusM` (default: the [beam at the element](#nonlinear-operators)) |
+| `freeCarriers` | free carriers made by K-photon absorption: the Drude index (blue shift), K-photon and inverse-bremsstrahlung absorption | `order` (K), `sigmaK`, `leffM`; `enhancement` (1), `neutralDensityM3`, `effectiveMass` (1), `layerIndex` (1), `recombinationS`, `collisionTimeS`, `avalanche` (false), `absorption` (true), `frequencyResolved` (true); `areaM2` or `beamRadiusM` |
 | `wavefront` | wavefront error: Zernike terms (Noll index → waves rms) and pointing | `zernike`: `{"4": 0.1, "11": 0.02}`; `radiusM` (default: the beam's 1/e² radius); `wavelengthM` (default: the carrier); `tiltXRad`, `tiltYRad` |
 
 The parameter reference with types and defaults is generated in the [option reference](../reference/options.md)
 (`fitting:operator`).
 
-**Linear and field operators.** All operators except `pedestal`, `nonlinearPhase` and `wavefront` are linear: a 2×2 Jones transfer
+**Linear and field operators.** All operators except `pedestal`, `nonlinearPhase`, `kerr`, `freeCarriers` and `wavefront` are linear: a 2×2 Jones transfer
 H(ω). Consecutive linear operators compile into one ordinary linear term of the engine. The grid planner therefore
 sees their dispersion and replica delays, they appear in the loss budget (mechanism `transform`), and backward
 propagation inverts them exactly. `pedestal` adds light and `wavefront` acts on the transverse profile, so they run on
@@ -165,6 +167,63 @@ fit of the other parameters never changes the held quantity:
 GDD and TOD (a 2 × 2 solve). The element note lists the terms used ("compensating GDD … fs², TOD … fs³ about the carrier").
 `hold` reads the operators' group delay (`GroupDelayAt`), so it sees `spectralPhase`, `resonance`, `gdSpline`, `coatingTable`
 with a GDD column and `delay`, but not the implicit phase of `spectralAmplitude` with `causal` or of a reflectance-only table.
+
+### Nonlinear operators
+
+`kerr` and `freeCarriers` model an intensity-dependent effect inside a coating (or any thin nonlinear path) with the
+**physical intensity**: power over the beam area at the element, so the nonlinear phase grows with the pulse energy (unlike
+`nonlinearPhase`, whose `bRad` is a number to fit per energy). Every number may be a fit object, so a fit across laser powers
+([conditions](#fitting-across-conditions)) fits one set of coating parameters to all of them.
+
+```json
+{ "id": "mirror", "type": "transform", "beam": { "kind": "constant", "radiusM": 0.68e-3 },
+  "operators": [
+    { "kind": "coatingTable", "knots": { "wavelengthsNm": [980, 1030, 1080], "reflectance": [0.999, 0.999, 0.999], "gddFs2": [-250, -250, -250] } },
+    { "kind": "kerr", "n2LeffM3PerW": { "value": 2e-24, "fit": true, "min": 0, "max": 1e-21 } },
+    { "kind": "freeCarriers", "order": 4, "sigmaK": { "value": 1e-51, "fit": true, "min": 0, "max": 1e-47 },
+      "enhancement": 1.5, "leffM": 2e-6, "layerIndex": 2.1, "effectiveMass": 0.5 } ] }
+```
+
+**Beam area.** In order of precedence: the operator's `areaM2` (or `beamRadiusM`, area πw²/2), the element's `beam` (any
+[beam model](../reference/models.md#beam), at the element), the effective area (Σ|u|²)² / Σ|u|⁴ of a carried transverse
+profile, the tracked Gaussian beam, `inputBeam`. Without any of them the run stops with an error that names these keys. The
+element note gives the area and its source. Radial and cartesian models use one effective area for the whole beam; the
+intensity per radial sample is not modelled (the 1-D intensity is the peak intensity of a Gaussian beam of that area).
+
+**`kerr`.** The generalised NLSE term over one thin path, without dispersion inside it,
+
+dA/dz = i F⁻¹[ γ(ω) F[ |A|² A ] ],  γ(ω) = s(ω) n2 L_eff(ω) / (c A),  z from 0 to 1,
+
+with s = ω when `selfSteepening` is true (the shock term, as the core's bulk elements) and the carrier otherwise. `n2LeffM3PerW`
+is ∫ n2(z) η(z) dz, the integral of the nonlinear index times the local intensity enhancement |E(z)|² / |E_inc|² over the
+layers; a Ta₂O₅ estimate is n2 ≈ 7e-19 m²/W over a few µm. The element reports `kerrBRad` and adds B = k₀ n2 L_eff P_peak / A
+to its B-integral. With a number, the path runs as a dispersionless core segment (n2 = n2LeffM3PerW / 1 µm over 1 µm) with the
+run's stepper and compute back-end. `gammaTable` gives n2 L_eff at wavelengths (a cubic spline in ω, constant beyond the knots);
+it runs on the CPU (classical RK4 in z, at most 0.05 rad per step; both polarisations see the total intensity, exact for linear
+light), and the note gives the steps and the time.
+
+**`freeCarriers`.** The core [plasma model](../reference/ionization.md#plasma) with one multiphoton channel, over the effective
+path `leffM` of the absorbing layers:
+
+dρ/dt = σ_K (η I)^K (ρ_n − ρ) + avalanche − ρ / τ_rec,  Δn = −ρ e² / (2 n₀ ε₀ m* ω₀²) · 1 / (1 + 1/(ω₀ τ_c)²),
+
+with I = P / A the incident intensity, η = `enhancement`, K = `order`, σ_K = `sigmaK` per neutral in (m²/W)^K / s (the core's `mpi`
+convention), ρ_n = `neutralDensityM3` (default 2.1e28 m⁻³, the generic dielectric entry `defaults:solidIonization`,
+unverified), n₀ = `layerIndex`, m* = `effectiveMass` m_e, τ_c = `collisionTimeS` (default: none, no inverse bremsstrahlung). The
+index change acts as the phase k₀ Δn L_eff (frequency by frequency with `frequencyResolved`, as in the core), so the carriers made
+during the pulse lower the index and shift it to the blue. Every carrier takes K photons (K ħω₀) from the pulse; with τ_c the
+inverse bremsstrahlung absorbs as well, and `avalanche` adds impact ionisation with the core's cross-section. The enhancement acts
+on the K-photon rate only: the avalanche and the inverse bremsstrahlung use the incident intensity (put their enhancement into
+`collisionTimeS` or `leffM`). The element reports `peakCarrierDensityM3`, `criticalDensityFraction` (of ρ_c = ε₀ m* ω₀² / e²),
+`freeCarrierAbsorbedJ` (energy absorbed per reflection, in the loss budget as `absorption`) and warns (flag `freeCarrierDensity`)
+from 1e26 m⁻³, where dielectric coatings damage with femtosecond pulses. A `kerr` with a number next to a `freeCarriers` shares
+its segment (n2 = n2LeffM3PerW / leffM), so both act at once.
+
+**Speed.** Both run as a short core segment: on the GPU when the run's compute back-end takes it (`compute.backend`, `gpuMinPoints`),
+else on the CPU. The coating's linear transfer (`coatingTable`, `resonance`) stays outside the segment, as an ordinary linear term
+before or after it: the few-µm path is treated as having no dispersion, so the linear operators never enter the solver's
+background. The element reports `transformNonlinearS` (seconds in the nonlinear operators) and the note names where the segment ran.
+Backward propagation undoes `kerr` (the same path with −n2 L_eff) and passes `freeCarriers` through with a note.
 
 **Causality (Kramers–Kronig).** A physical filter cannot change the amplitude without changing the phase. With
 `"causal": true`, `spectralAmplitude` adds the minimum phase belonging to its amplitude, from the folded cepstrum
@@ -541,4 +600,6 @@ lab recordings (only synthetic data with known answers).
   frequency conversion cannot be undone exactly. Incoherent pedestals cannot be removed, and light the system
   absorbed completely is not recoverable.
 * Wavefront operators change the pulse only when the beam carries a transverse profile (spatial models).
+* `kerr` and `freeCarriers` use one effective beam area (no intensity per radial sample) and no dispersion inside the
+  nonlinear path; in `freeCarriers` the enhancement drives only the K-photon rate.
 * General low-rank and learned field operators are not built in: add them as your own operator kinds (above).

@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Nonlinear transform operators with physical intensity (2026-12-01, WP K3)**
+- Fitting plugin: new `transform` operators `kerr` (n2 Leff as a number or a `gammaTable` against wavelength, `selfSteepening`; B = k0 n2Leff P / A from the beam area at the element, so it grows with the pulse energy) and `freeCarriers` (K-photon carriers with the core plasma model: `order`, `sigmaK`, `enhancement`, `leffM`, `effectiveMass`, `layerIndex`, `recombinationS`, `collisionTimeS`, `avalanche`; Drude blue shift, K-photon and inverse-bremsstrahlung absorption; reports `peakCarrierDensityM3`, `criticalDensityFraction`, `freeCarrierAbsorbedJ`, warns from 1e26 m^-3). Both run as a thin dispersionless core segment on the run's compute back-end (GPU or CPU); a `gammaTable` runs on the CPU. The transform element takes a `beam`; operators take `areaM2` / `beamRadiusM`. Core: `PlasmaResponse.DrudeMassRatio` (default 1, unchanged results). Tests `NonlinearOperatorTests` (6), `GpuTests.NonlinearTransformOperators_RunOnTheDevice`. Docs: `docs/plugins/fitting.md#nonlinear-operators`.
+
 **Coating operators and the `hold` constraint (2026-12-01, WP K2)**
 - Fitting plugin: three new linear `transform` operators, `resonance` (causal Lorentzian group-delay resonance of a coating, optional Lorentz reflectance dip, `count`), `gdSpline` (measured group delay integrated exactly to a phase) and `coatingTable` (measured R(lambda) and / or GDD(lambda); R alone gets its minimum phase), and a `hold` key on any linear operator or on the transform element that holds the GDD at a wavelength and / or over a band with a compensating GDD + TOD phase solved exactly. Impulse response zero before t = 0, group-delay integral equal to the analytic Lorentzian, `hold` exact. 11 tests (`CoatingOperatorTests`). Docs: `docs/plugins/fitting.md#operators`.
 
