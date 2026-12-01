@@ -3,9 +3,10 @@
   "kind": "solid",
   "listOrder": 40,
   "aliases": [
-    "TA2O5"
+    "TA2O5",
+    "TA2O5_FILM"
   ],
-  "description": "Ion-beam-sputtered thin film (Cauchy fit)",
+  "description": "Thin-film dielectric (generic Cauchy default; sourced n, k table in indexDatabase)",
   "notes": "thin-film Cauchy approximation",
   "quantities": {
     "index": {
@@ -17,10 +18,77 @@
       "conditions": {}
     },
     "n2": {
-      "valueM2PerW": 0.0,
-      "source": "not set: no value was entered for thin films (give one if the B-integral of a coating matters)",
+      "valueM2PerW": 6.2e-19,
+      "conditions": {
+        "wavelengthM": 1.55e-06
+      },
+      "source": "H. Jung, S.-P. Yu, D. R. Carlson, T. E. Drake, T. C. Briles, S. B. Papp, Optica 8, 811 (2021), doi 10.1364/OPTICA.411968, arXiv:2007.12958 (read in the arXiv PDF: abstract and the sentence on the parametric-oscillation threshold); n2 = 6.2(23)e-19 m^2/W of an ion-beam-sputtered tantala film at 1550 nm, from the threshold of parametric oscillation in ring resonators",
+      "status": "verified",
+      "relativeUncertainty": 0.37,
+      "verification": "value and uncertainty (2.3 of 6.2) read in the cited PDF; the film is IBS but waveguide-grade, so a coating's value at 1030 nm may differ (dispersion of n2 not catalogued)"
+    },
+    "indexDatabase": {
+      "model": "tabulatedNk",
+      "referenceMedium": "vacuum",
+      "name": "database page Ta2O5/nk/Gao.yml",
+      "wavelengthsUm": [
+        0.4, 0.414, 0.428, 0.442, 0.456, 0.47, 0.484, 0.498, 0.512, 0.526, 0.54, 0.554, 0.568, 0.582, 0.596, 0.61,
+        0.624, 0.638, 0.652, 0.666, 0.68, 0.694, 0.708, 0.722, 0.736, 0.75, 0.764, 0.778, 0.792, 0.806, 0.82, 0.834,
+        0.848, 0.862, 0.876, 0.89, 0.904, 0.918, 0.932, 0.946, 0.96, 0.974, 0.988, 1.002, 1.016, 1.03, 1.044, 1.058,
+        1.072, 1.086, 1.1, 1.114, 1.128, 1.142, 1.156, 1.17, 1.184, 1.198, 1.212, 1.226, 1.24, 1.254, 1.268, 1.282,
+        1.296, 1.31, 1.324, 1.338, 1.352, 1.366, 1.38, 1.394, 1.408, 1.422, 1.436, 1.45, 1.464, 1.478, 1.492, 1.506,
+        1.52, 1.534, 1.548, 1.562, 1.576, 1.59, 1.604, 1.618, 1.632, 1.646, 1.66, 1.674, 1.688, 1.702, 1.716, 1.73,
+        1.744, 1.758, 1.772, 1.786, 1.8],
+      "n": [
+        2.246896, 2.233025, 2.220867, 2.210139, 2.200616, 2.192118, 2.184497, 2.177633, 2.171424, 2.165788, 2.160655,
+        2.155964, 2.151665, 2.147714, 2.144074, 2.140712, 2.137602, 2.134717, 2.132037, 2.129541, 2.127213, 2.125038,
+        2.123002, 2.121093, 2.119302, 2.117617, 2.116032, 2.114537, 2.113127, 2.111794, 2.110534, 2.10934, 2.108209,
+        2.107136, 2.106116, 2.105147, 2.104225, 2.103347, 2.102511, 2.101713, 2.100951, 2.100223, 2.099528, 2.098862,
+        2.098225, 2.097615, 2.09703, 2.09647, 2.095931, 2.095415, 2.094918, 2.094441, 2.093982, 2.093541, 2.093116,
+        2.092706, 2.092311, 2.091931, 2.091564, 2.09121, 2.090868, 2.090538, 2.090219, 2.089911, 2.089612, 2.089324,
+        2.089045, 2.088775, 2.088513, 2.08826, 2.088014, 2.087776, 2.087545, 2.087321, 2.087104, 2.086893, 2.086689,
+        2.08649, 2.086297, 2.086109, 2.085926, 2.085749, 2.085577, 2.085409, 2.085245, 2.085087, 2.084932, 2.084781,
+        2.084634, 2.084492, 2.084352, 2.084217, 2.084084, 2.083955, 2.083829, 2.083707, 2.083587, 2.08347, 2.083356,
+        2.083244, 2.083136],
+      "k": [
+        0.000327, 0.000269, 0.00022, 0.000179, 0.000144, 0.000115, 9e-05, 7e-05, 5.3e-05, 3.9e-05, 2.7e-05, 1.8e-05,
+        1.1e-05, 6e-06, 3e-06, 1e-06, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      "validRangeUm": [0.4, 1.8],
+      "conditions": {
+        "temperatureK": 293.15
+      },
+      "source": "L. Gao, F. Lemarchand, M. Lequime, Opt. Express 20, 15734 (2012), doi 10.1364/OE.20.015734; 400 nm monolayer on BK7, ion-assisted electron-beam deposition (page range 0.35-1.8 um); table fetched from the refractiveindex.info database (CC0) page main/Ta2O5/nk/Gao.yml, https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/main/database/data/main/Ta2O5/nk/Gao.yml (sha256 269efa1797dc91c4..., fetched 2026-12-01)",
+      "status": "verified",
+      "verification": "agrees with the page to 0.0e+00 (wavelength, n and k): rows with 0.40 <= wavelength <= 2.00 um, every 7-th row (101 of the 701 rows in that range, first and last kept); written from the fetched page by script, not typed. Not used by default: the default `index` stays the generic Cauchy fit (a coating from another process differs by a few 1e-2); use this table with a user catalogue file or a materials entry (see the film section of materials.md). Default Cauchy fit minus this table: -0.028 at 1.03 um, largest |difference| 0.028 over 0.4-1.8 um"
+    },
+    "bandgapEv": {
+      "valueEv": 3.9,
+      "source": "indicative range 3.8-4.0 eV, indicative order from the work-package note of the 1.0.0 plan (docs/design/notes/session4-wps.md, section 2), 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read)",
       "status": "unverified",
-      "uncertainty": "0 means not set, not a measured zero"
+      "uncertainty": "about 0.2 eV; depends on the film's structure (amorphous or crystalline) and on how the gap is defined (Tauc, absorption edge)"
+    },
+    "multiphotonOrder": {
+      "order": 4,
+      "conditions": {
+        "wavelengthM": 1.03e-06
+      },
+      "source": "derived, not measured: smallest K with K photons of 1.03 um (1.2037 eV) above `bandgapEv`, K = ceil(Eg / hv); the cross-section betaK is not catalogued (no source found, see docs)",
+      "status": "unverified",
+      "uncertainty": "K changes by one when the gap moves by 1.20 eV; the true onset also depends on the Keldysh regime and on band tails"
+    },
+    "damage": {
+      "fluenceJPerCm2": [0.6, 1.8],
+      "durationS": [3e-14, 1.3e-12],
+      "conditions": {
+        "wavelengthM": 8e-07
+      },
+      "source": "M. Mero, J. Liu, W. Rudolph, D. Ristau, K. Starke, Opt. Eng. 44(5) (2005) and Phys. Rev. B 71, 115109 (2005): single-pulse damage threshold of a sputtered Ta2O5 film at 800 nm rises from 0.60 J/cm^2 (30 fs) to 1.8 J/cm^2 (1.3 ps); read in a search summary of the paper, the paper itself was not read",
+      "status": "unverified",
+      "uncertainty": "two points of one film; thresholds depend on the film process, the test (1-on-1, S-on-1) and the spot size; duration scaling is roughly tau^0.3 below about 20 ps (Optics Express 2022 abstract via a search summary)"
     }
   }
 }

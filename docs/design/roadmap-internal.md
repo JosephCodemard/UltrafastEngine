@@ -253,7 +253,7 @@ Models follow 0.1: **Opus** for device kernels and the physics-critical rows, **
 | MC3 | Sonnet | S-M | — | `ner_map`, `ner_vs_ellipticity` (3) | analytic NER transmission, low-B limit | open |
 | MB3 | Sonnet | M-L | — | multipass-cell toolkit and per-pass beam report (3) | ABCD eigenmode; known Herriott re-entrance; Kerr-lens stability limit | open |
 | MD2 | Sonnet | M | MD3 | shape metrics as cost terms and constraints (3) | known constrained problem; penalty and augmented Lagrangian agree | open |
-| K4 | Sonnet | M | — | thin-film materials catalogue, every number cited, status `verified` / `unverified` (2) | catalogue tests; citations in the docs | open |
+| K4 | Sonnet | M | — | thin-film materials catalogue, every number cited, status `verified` / `unverified` (2) | catalogue tests; citations in the docs | done 2026-12-01: `FilmCatalogueTests` (5); verified tables, `Ta2O5` n2 (Jung 2021); gaps, K, damage unverified; beta_K and Keldysh not found, open for K7 |
 | K5 ⚛ | Sonnet | M | K4 | plugin `coatings` (AOT, Python module) and linear analysis: `response`, `field_map`, `penetration`, `emulate_measurement`, `causal_complete` (2) | Bragg, quarter-wave GD, Wigner relation, GTI GDD, s-p phase, node positions, energy | open |
 | K6 ⚛ | Sonnet | M | K5 | design generators (`bragg`, `chirped`, `doubleChirped`, `gti`) and `monte_carlo` tolerances (2) | generated stacks re-evaluated in the core; small-sigma variance equals the delta method | open |
 | K7 | Sonnet | S | K5 | calculators `b_coating_vs_air`, `damage_margin`, `carrier_density`, `blue_shift_estimate` (2) | each against its closed form | open |

@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Thin-film materials catalogue (2026-12-01, WP K4)**
+- The six film materials (`Ta2O5`, `Nb2O5`, `HfO2`, `TiO2`, `Al2O3_film`, `SiO2_film`; aliases `Ta2O5_film` ... `TiO2_film`) gain a sourced n, k table `indexDatabase` (verified, from refractiveindex.info pages), `bandgapEv` and `multiphotonOrder` (unverified), `n2` for `Ta2O5` (6.2e-19 m²/W at 1550 nm, Jung 2021, verified) and `Nb2O5` (1e-18, approximate), indicative `n2Indicative` for three others, and the Ta2O5 femtosecond damage thresholds (unverified). The default `index` is unchanged (so no run moves); `n2` of `Ta2O5` and `Nb2O5` is no longer 0. The default Cauchy fits are 0.014 to 0.098 away from the tables at 1.03 µm. [Materials](docs/reference/materials.md#thin-film-materials), `FilmCatalogueTests`.
+
 **Open tests of the work packages written, and what they found (2026-11-30, WP fix-9)**
 - `mask` of kind `file`: a map with a `phase_rad` now keeps the mean amplitude of each cell and the phase of its average, and the map's phase is interpolated as a periodic quantity. A wrapped blazed grating (period 4 to 16 cells) used to lose 6 to 36 % of the energy (interpolation across the 2 pi jump, then the sinc of the cell average of a carrier); it now passes all of it (`MaskFile_WrappedCarrierPhase_TransmitsAllTheEnergy`, `TransverseMap_SamplePhase_InterpolatesAcrossTheWrap`). An amplitude-only map is unchanged.
 - `compute.gpuMemoryLimitBytes` is enforced in `GpuContext.Alloc` (all three device back-ends) as well as by the estimate: a buffer that would take the live device total above the cap raises an error that names the option, and the element runs on the CPU with a note; cuFFT plans are counted by a 16 N x batch upper bound. New test `GpuMemoryLimit_AllocEnforcesTheCap_AndFftPlansAreCounted`.

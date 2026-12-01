@@ -5,7 +5,7 @@
   "aliases": [
     "SIO2_FILM"
   ],
-  "description": "Ion-beam-sputtered thin film (Cauchy fit)",
+  "description": "Thin-film dielectric (generic Cauchy default; sourced n, k table in indexDatabase)",
   "notes": "thin-film Cauchy approximation",
   "quantities": {
     "index": {
@@ -21,6 +21,65 @@
       "source": "not set: no value was entered for thin films (give one if the B-integral of a coating matters)",
       "status": "unverified",
       "uncertainty": "0 means not set, not a measured zero"
+    },
+    "indexDatabase": {
+      "model": "tabulatedNk",
+      "referenceMedium": "vacuum",
+      "name": "database page SiO2/nk/Lemarchand.yml",
+      "wavelengthsUm": [
+        0.4, 0.415, 0.43, 0.445, 0.46, 0.475, 0.49, 0.505, 0.52, 0.535, 0.55, 0.565, 0.58, 0.595, 0.61, 0.625,
+        0.64, 0.655, 0.67, 0.685, 0.7, 0.715, 0.73, 0.745, 0.76, 0.775, 0.79, 0.805, 0.82, 0.835, 0.85, 0.865,
+        0.88, 0.895, 0.91, 0.925, 0.94, 0.955, 0.97, 0.985, 1.0, 1.015, 1.03, 1.045, 1.06, 1.075, 1.09, 1.105,
+        1.12, 1.135, 1.15, 1.165, 1.18, 1.195, 1.21, 1.225, 1.24, 1.255, 1.27, 1.285, 1.3, 1.315, 1.33, 1.345,
+        1.36, 1.375, 1.39, 1.405, 1.42, 1.435, 1.45, 1.465, 1.48, 1.495, 1.51, 1.525, 1.54, 1.555, 1.57, 1.585,
+        1.6, 1.615, 1.63, 1.645, 1.66, 1.675, 1.69, 1.705, 1.72, 1.735, 1.75, 1.765, 1.78, 1.795, 1.81, 1.825,
+        1.84, 1.855, 1.87, 1.885, 1.9, 1.915, 1.93, 1.945, 1.96, 1.975, 1.99, 2.0],
+      "n": [
+        1.48408, 1.482641, 1.481356, 1.480203, 1.479164, 1.478225, 1.477374, 1.476599, 1.475892, 1.475245, 1.474652,
+        1.474106, 1.473602, 1.473137, 1.472707, 1.472307, 1.471936, 1.471591, 1.471268, 1.470967, 1.470686, 1.470422,
+        1.470174, 1.469942, 1.469723, 1.469517, 1.469323, 1.469139, 1.468966, 1.468802, 1.468646, 1.468499, 1.46836,
+        1.468227, 1.468101, 1.467981, 1.467866, 1.467758, 1.467654, 1.467555, 1.46746, 1.467369, 1.467283, 1.4672,
+        1.467121, 1.467045, 1.466972, 1.466902, 1.466835, 1.466771, 1.466709, 1.466649, 1.466592, 1.466537, 1.466484,
+        1.466433, 1.466384, 1.466336, 1.46629, 1.466246, 1.466204, 1.466162, 1.466123, 1.466084, 1.466047, 1.466011,
+        1.465976, 1.465942, 1.46591, 1.465878, 1.465847, 1.465818, 1.465789, 1.465761, 1.465734, 1.465707, 1.465682,
+        1.465657, 1.465633, 1.465609, 1.465587, 1.465564, 1.465543, 1.465522, 1.465502, 1.465482, 1.465462, 1.465444,
+        1.465425, 1.465408, 1.46539, 1.465373, 1.465357, 1.465341, 1.465325, 1.46531, 1.465295, 1.46528, 1.465266,
+        1.465252, 1.465239, 1.465225, 1.465212, 1.4652, 1.465187, 1.465175, 1.465164, 1.465156],
+      "k": [
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0],
+      "validRangeUm": [0.4, 2.0],
+      "conditions": {
+        "temperatureK": 293.15
+      },
+      "source": "F. Lemarchand, private communication (2013), measurement method of Gao, Lemarchand and Lequime, Opt. Express 20, 15734 (2012); 580 nm monolayer on BK7, magnetron sputtering (page range 0.25-2.5 um); table fetched from the refractiveindex.info database (CC0) page main/SiO2/nk/Lemarchand.yml, https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/main/database/data/main/SiO2/nk/Lemarchand.yml (sha256 ec3bf83d45f74c17..., fetched 2026-12-01)",
+      "status": "verified",
+      "verification": "agrees with the page to 0.0e+00 (wavelength, n and k): rows with 0.40 <= wavelength <= 2.00 um, every 3-th row (108 of the 321 rows in that range, first and last kept); written from the fetched page by script, not typed. Not used by default: the default `index` stays the generic Cauchy fit (a coating from another process differs by a few 1e-2); use this table with a user catalogue file or a materials entry (see the film section of materials.md). Default Cauchy fit minus this table: -0.014 at 1.03 um, largest |difference| 0.014 over 0.4-2.0 um"
+    },
+    "bandgapEv": {
+      "valueEv": 8.5,
+      "source": "indicative range 8-9 eV, indicative order from the work-package note of the 1.0.0 plan (docs/design/notes/session4-wps.md, section 2), 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read)",
+      "status": "unverified",
+      "uncertainty": "about 0.5 eV; depends on the film's structure (amorphous or crystalline) and on how the gap is defined (Tauc, absorption edge)"
+    },
+    "multiphotonOrder": {
+      "order": 8,
+      "conditions": {
+        "wavelengthM": 1.03e-06
+      },
+      "source": "derived, not measured: smallest K with K photons of 1.03 um (1.2037 eV) above `bandgapEv`, K = ceil(Eg / hv); the cross-section betaK is not catalogued (no source found, see docs)",
+      "status": "unverified",
+      "uncertainty": "K changes by one when the gap moves by 1.20 eV; the true onset also depends on the Keldysh regime and on band tails"
+    },
+    "n2Indicative": {
+      "valueM2PerW": 2.5e-20,
+      "source": "indicative order from the work-package note of the 1.0.0 plan (docs/design/notes/session4-wps.md, section 2), 'to be checked against the literature'; no source was fetched; the bulk fused-silica value of the catalogue is 2.6e-20 m^2/W",
+      "status": "unverified",
+      "uncertainty": "order of magnitude; not used by the engine (`n2` stays 0, not set)"
     }
   }
 }

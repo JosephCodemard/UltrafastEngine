@@ -5,7 +5,7 @@
   "aliases": [
     "AL2O3_FILM"
   ],
-  "description": "Ion-beam-sputtered thin film (Cauchy fit)",
+  "description": "Thin-film dielectric (generic Cauchy default; sourced n, k table in indexDatabase)",
   "notes": "thin-film Cauchy approximation",
   "quantities": {
     "index": {
@@ -21,6 +21,59 @@
       "source": "not set: no value was entered for thin films (give one if the B-integral of a coating matters)",
       "status": "unverified",
       "uncertainty": "0 means not set, not a measured zero"
+    },
+    "indexDatabase": {
+      "model": "tabulatedNk",
+      "referenceMedium": "vacuum",
+      "name": "database page Al2O3/nk/Franta.yml",
+      "wavelengthsUm": [
+        0.400258, 0.409581, 0.419121, 0.428884, 0.438874, 0.449097, 0.459558, 0.470262, 0.481216, 0.492425, 0.503895,
+        0.515632, 0.527643, 0.539933, 0.55251, 0.565379, 0.578549, 0.592025, 0.605815, 0.619926, 0.634366, 0.649142,
+        0.664263, 0.679735, 0.695568, 0.71177, 0.72835, 0.745315, 0.762676, 0.780441, 0.798619, 0.817222, 0.836257,
+        0.855736, 0.875669, 0.896066, 0.916938, 0.938296, 0.960152, 0.982517, 1.0054, 1.02882, 1.05279, 1.07731,
+        1.1024, 1.12808, 1.15436, 1.18124, 1.20876, 1.23692, 1.26573, 1.29521, 1.32538, 1.35625, 1.38784, 1.42017,
+        1.45325, 1.4871, 1.52174, 1.55718, 1.59346, 1.63057, 1.66855, 1.70742, 1.74719, 1.78789, 1.82953, 1.87215,
+        1.91575, 1.96038, 1.98308],
+      "n": [
+        1.67316994286, 1.6714798158, 1.66987856361, 1.66836036539, 1.66691992947, 1.66555239204, 1.66425325787,
+        1.66301835754, 1.66184381363, 1.66072601239, 1.65966157944, 1.65864735857, 1.65768039289, 1.65675790817,
+        1.65587729777, 1.65503610916, 1.6542320317, 1.65346288551, 1.65272661139, 1.65202126156, 1.65134499126,
+        1.65069605095, 1.65007277919, 1.64947359606, 1.64889699706, 1.64834154746, 1.64780587709, 1.64728867545,
+        1.64678868714, 1.6463047076, 1.64583557915, 1.64538018719, 1.64493745669, 1.64450634885, 1.64408585788,
+        1.64367500806, 1.64327285081, 1.64287846198, 1.64249093921, 1.64210939939, 1.64173297623, 1.64136081789,
+        1.64099208463, 1.64062594672, 1.64026158201, 1.63989817398, 1.63953490955, 1.6391709769, 1.63880556346,
+        1.63843785385, 1.63806702762, 1.63769225737, 1.63731270642, 1.63692752687, 1.63653585719, 1.63613682033,
+        1.63572952094, 1.63531304343, 1.63488644962, 1.63444877581, 1.63399903072, 1.63353619237, 1.63305920567,
+        1.632566979, 1.63205838203, 1.63153224153, 1.63098733855, 1.63042240476, 1.62983611896, 1.62922710251,
+        1.62891362302],
+      "k": [
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 5.043414e-317, 2.8987118624e-301,
+        2.98013866473e-286, 5.93370570969e-272, 2.46837303889e-258, 2.30635566245e-245, 5.18649793754e-233, 2.99838639045e-221,
+        4.74561778793e-210, 2.18357702767e-199, 3.09316275998e-189, 2.40779493992e-184],
+      "validRangeUm": [0.400258, 1.98308],
+      "conditions": {
+        "temperatureK": 293.15
+      },
+      "source": "D. Franta, D. Necas, I. Ohlidal, A. Giglia, Proc. SPIE 9628, 96281U (2015); 121.5 nm film on c-Si by electron-beam evaporation (page range 0.114-125 um); table fetched from the refractiveindex.info database (CC0) page main/Al2O3/nk/Franta.yml, https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/main/database/data/main/Al2O3/nk/Franta.yml (sha256 e2b3bfc8b42b7c4e..., fetched 2026-12-01)",
+      "status": "verified",
+      "verification": "agrees with the page to 0.0e+00 (wavelength, n and k): rows with 0.40 <= wavelength <= 2.00 um, every 2-th row (71 of the 140 rows in that range, first and last kept); written from the fetched page by script, not typed. Not used by default: the default `index` stays the generic Cauchy fit (a coating from another process differs by a few 1e-2); use this table with a user catalogue file or a materials entry (see the film section of materials.md). Default Cauchy fit minus this table: -0.014 at 1.03 um, largest |difference| 0.014 over 0.4-2.0 um"
+    },
+    "bandgapEv": {
+      "valueEv": 6.5,
+      "source": "typical amorphous alumina film, no source fetched (the work-package note lists no value for Al2O3); the Franta et al. table in `indexDatabase` shows the absorption edge in the ultraviolet",
+      "status": "unverified",
+      "uncertainty": "about 1 eV"
+    },
+    "multiphotonOrder": {
+      "order": 6,
+      "conditions": {
+        "wavelengthM": 1.03e-06
+      },
+      "source": "derived, not measured: K = ceil(Eg / hv) with the unverified `bandgapEv`",
+      "status": "unverified",
+      "uncertainty": "K changes by one when the gap moves by 1.20 eV"
     }
   }
 }

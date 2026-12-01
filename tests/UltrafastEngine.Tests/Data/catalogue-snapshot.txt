@@ -2705,7 +2705,7 @@ mat:N2.sigma	0
 mat:Nb2O5.fR	0
 mat:Nb2O5.indexReference	vacuum
 mat:Nb2O5.isGas	False
-mat:Nb2O5.n2	0
+mat:Nb2O5.n2	1E-18
 mat:Nb2O5.n[0]	2.43
 mat:Nb2O5.n[10]	2.2130578512396695
 mat:Nb2O5.n[11]	2.209220542041055
@@ -2998,7 +2998,7 @@ mat:TGG.sigma	0
 mat:Ta2O5.fR	0
 mat:Ta2O5.indexReference	vacuum
 mat:Ta2O5.isGas	False
-mat:Ta2O5.n2	0
+mat:Ta2O5.n2	6.2E-19
 mat:Ta2O5.n[0]	2.221875
 mat:Ta2O5.n[10]	2.0673485417662727
 mat:Ta2O5.n[11]	2.065250651078407
