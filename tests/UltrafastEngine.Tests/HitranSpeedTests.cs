@@ -202,7 +202,7 @@ namespace UltrafastEngine.Tests
             try
             {
                 var m = Model(SyntheticLines(200));
-                long entry = 3L * 4096 * sizeof(double) + 256;
+                long entry = 3L * 4096 * sizeof(double) + 4L * m.LineCount * sizeof(double) + 256;   // axis, results and the line set it keeps alive
                 HitranCache.MaxBytes = 3 * entry + 100; HitranCache.Clear();
                 for (int k = 0; k < 10; k++) m.Compute(Axis(4096, (10 + k) * 1e-12, Lam));
                 var st = HitranCache.Statistics;

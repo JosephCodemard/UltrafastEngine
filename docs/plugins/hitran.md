@@ -106,8 +106,8 @@ costs nothing extra (the same w(z) gives n and alpha), and building the grid is 
 **What the plugin does about it.**
 
 * **Parallel sum over frequency bins.** Each block of 512 bins is summed by one thread, over the lines whose cutoff window contains the bin
-  (found by two pointers on the sorted line centres), in the order of the centres. The result does not depend on the number of threads and
-  equals the earlier serial loop over lines bit for bit. The thread count follows the engine's (`ParallelismSettings.MaxDegreeOfParallelism`).
+  (found by two pointers on the sorted line centres), in the order of the centres. The result does not depend on the number of threads and,
+  on an ascending axis (every engine grid), equals the earlier serial loop over lines bit for bit; an unsorted axis is sorted first. The thread count follows the engine's (`ParallelismSettings.MaxDegreeOfParallelism`).
 * **Per-line quantities once per gas state.** Strength, Lorentz and Doppler widths and the Voigt prefactor are computed once per
   (temperature, pressure, composition, line scale); line files and partition files are parsed once per (path, size, last-write time, range).
 * **Identical air paths share one line sum.** A multipass, Herriott or MPC cell applies the same air on every pass, and each gap with its
@@ -116,10 +116,12 @@ costs nothing extra (the same w(z) gives n and alpha), and building the grid is 
   collision cannot return another key's result. A changed temperature, pressure, humidity, CO2 fraction, line or partition file, range,
   line scale, cutoff or grid (even one interior frequency) is a new key. The same lines on the same axis are found again in another gap,
   another run of the same process (a parameter study, a fit, a Python session) or another thread (one computes, the others wait for it).
-* **Bounded memory.** Results are evicted least recently used beyond `ULTRAFAST_HITRAN_CACHE_MB` (environment variable, default 256 MiB;
-  a 2 ns grid takes 6.3 MB). Axes shorter than 64 points (the finite-difference probes of the group delay) are summed directly and not
+* **Bounded memory.** Results are evicted least recently used beyond `ULTRAFAST_HITRAN_CACHE_MB` (environment variable, default 256 MiB);
+  an entry counts its axis, its results and the prepared lines it keeps alive (a 2 ns grid 6.3 MB, the 202 412 lines 6.5 MB). At most 8
+  prepared line sets and 8 parsed files are kept besides. Axes shorter than 64 points (the finite-difference probes of the group delay) are summed directly and not
   kept. `ULTRAFAST_HITRAN_CACHE_MB=0` turns every hitran cache off: each evaluation is then recomputed, which is slower than before this
-  cache existed; use it only to check a result.
+  cache existed; use it only to check a result. A file is recognised by path, size and last-write time: a file replaced by one of the same
+  size and time stamp (`cp -p`, `rsync -t`) is not noticed until the process restarts (the line sums themselves are keyed by content).
 
 **Measured** on an Apple M3 (8 cores: 4 performance, 4 efficiency), macOS, .NET 10.0.402, Release, on 2026-11-30 (before) and
 2026-12-01 (after), with the real lines above (22 °C, 45 % humidity, 420 ppm CO2, cutoff 25 cm-1), a 1030 nm, 100 fs, 1 µJ pulse and

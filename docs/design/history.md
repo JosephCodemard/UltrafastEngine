@@ -1368,3 +1368,8 @@ Option: `compute.devices` (a list of indices, `ComputeSettings.Devices`, `RunSpe
   untouched (hot file); a real-arithmetic w(z) was measured no faster and changes the last bits, so not kept; GPU line sum left open
   (plugins/gpu is G5's lane; CUDA is G10). With the cache off every evaluation recomputes (slower than before: the old per-model memo
   is gone), stated in the docs.
+* Physics review (opus): no wrong result on an ascending axis. Fixed: the byte bound now counts the line set an entry keeps alive (a
+  humidity scan would otherwise have held thousands of line sets under a nominal 256 MiB); the docs say bit for bit on ascending axes
+  (the old code took a different path on non-ascending ones) and that a file replaced with the same size and time stamp is not noticed.
+  Left: the 16-thread test does not prove the threads overlapped; duplicate building of a prepared set by two threads at once (wasted
+  work, never a wrong result). C# suite 868 pass, 0 fail, 12 skipped.

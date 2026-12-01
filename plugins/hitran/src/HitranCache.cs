@@ -11,6 +11,7 @@
 // The result cache is keyed by the content of the line set (a hash, then an element-wise check), the cutoff and the whole omega axis
 // (a hash, then an element-wise check): a changed temperature, pressure, composition, line file, cutoff or grid is a different key,
 // and a hash collision can never return a wrong spectrum. Entries are evicted least recently used when their size exceeds MaxBytes.
+// An entry's size counts its axis, its two results and the line set it keeps alive.
 // Axes shorter than MinPoints (finite-difference probes of the group delay) are not cached: their sum is cheap.
 using System;
 using System.Collections.Generic;
@@ -205,7 +206,7 @@ namespace UltrafastEngine.Plugins.Hitran
         internal static (double[] Dn, double[] Alpha) Spectrum(LineSet lines, double cutoffCm1, double[] omega, Func<(double[], double[])> compute)
         {
             int n = omega.Length;
-            long bytes = 3L * n * sizeof(double) + 256;
+            long bytes = 3L * n * sizeof(double) + 4L * lines.Count * sizeof(double) + 256;   // the entry keeps its line set alive: counted with it
             Entry e;
             lock (Gate)
             {
