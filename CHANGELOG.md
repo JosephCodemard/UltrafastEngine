@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Coatings plugin, linear analysis (2026-12-01, WP K5)**
+- New plugin `coatings` (compiled into the NativeAOT library as `UF_WITH_COATINGS`, Python module `ultrafast_coatings`): the JSON commands `coatings.response` (R, T, phase, group delay, GDD, TOD, s-p phase), `coatings.field_map` (|E|^2 per layer, stored energy, absorbed fraction), `coatings.penetration` (effective depth, Wigner delay), `coatings.emulate_measurement` (spectrophotometer slit, interferometer retrieval window) and `coatings.causal_complete` (minimum phase by Kramers-Kronig). New core hook `PluginContext.RegisterJsonCommand`, which adds a command to `Commands.Execute` (CLI, `uf_command`, `ultrafast.command`). [Docs](docs/plugins/coatings.md), `CoatingsTests`.
+
 **Coating operators and the `hold` constraint (2026-12-01, WP K2)**
 - Fitting plugin: three new linear `transform` operators, `resonance` (causal Lorentzian group-delay resonance of a coating, optional Lorentz reflectance dip, `count`), `gdSpline` (measured group delay integrated exactly to a phase) and `coatingTable` (measured R(lambda) and / or GDD(lambda); R alone gets its minimum phase), and a `hold` key on any linear operator or on the transform element that holds the GDD at a wavelength and / or over a band with a compensating GDD + TOD phase solved exactly. Impulse response zero before t = 0, group-delay integral equal to the analytic Lorentzian, `hold` exact. 11 tests (`CoatingOperatorTests`). Docs: `docs/plugins/fitting.md#operators`.
 

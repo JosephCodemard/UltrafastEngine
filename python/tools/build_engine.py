@@ -111,7 +111,7 @@ def build_native(rid, configuration="Release", plugins=None):
     out = PKG / "bin" / "native"
     ids = resolve_plugins(plugins)
     cmd = ["dotnet", "publish", str(NATIVE), "-c", configuration, "-r", rid, "-o", str(REPO / "artifacts" / "native" / rid)]
-    for pid in ("gpu", "hitran", "ao", "fitting"):                       # compiled into the NativeAOT library
+    for pid in ("gpu", "hitran", "ao", "fitting", "coatings"):                       # compiled into the NativeAOT library
         if pid not in ids:
             cmd.append("-p:UF_WITH_%s=false" % pid.upper())
     print(" ".join(cmd)); subprocess.check_call(cmd)
