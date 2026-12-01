@@ -59,6 +59,32 @@ namespace UltrafastEngine.Tests
             }
         }
 
+        // WP fix-8a (open item of WP P13): the filament example's PCGPA stalled at a FROG error of 1.9e-4 and ran to its iteration limit. Its
+        // trace is sampled on the retrieval's own step (dw = 2 pi / (N dt)) but its frequency centroid lay 0.14 bin off a column, and the
+        // retrieval read the trace on a grid centred on the centroid itself: every column was interpolated, which blurs the trace into one that
+        // no pulse makes. Now the centre snaps to a column. Here: an SPM spectrum with self-steepening (asymmetric, so its centroid is off-node).
+        [Test(Reference = "a simulated SHG-FROG trace is exactly the trace of the simulated pulse: PCGPA reaches the error floor of rounding", Tolerance = "FROG error 1e-7; FWHM 3 %")]
+        public void Frog_Pcgpa_OnASimulatedTraceOffItsCentroid_ConvergesBelowTheTolerance()
+        {
+            var o = O("format", "ultrafast-system", "version", 2, "name", "spm");
+            o.Set("materials", O("X", FlatMaterial(3e-20)));
+            o.Set("elements", A(O("id", "x", "type", "bulk", "material", "X", "lengthM", 2e-3, "beam", O("kind", "constant", "radiusM", 100e-6))));
+            var run = O("format", "ultrafast-run", "version", 2);
+            run.Set("pulse", O("shape", "gaussian", "centerWavelengthM", Lam, "durationFwhmS", 40e-15, "energyJ", 4e-6));
+            run.Set("instruments", A(O("kind", "frog", "name", "frog", "type", "shg", "points", 128)));
+            var r = Simulation.Run(SystemDescription.FromJson(o), Specs.RunSpec.FromJson(run));
+            Assert.Greater(r.Records[0].BIntegralRad, 1.5, "SPM broadened the spectrum");
+            var trace = TraceData.FromInstrument(r, "frog");
+            double s = 0, sw = 0;
+            for (int i = 0; i < trace.RowCount; i++) for (int j = 0; j < trace.ColumnCount; j++) { double v = trace.Trace[i * trace.ColumnCount + j]; s += v * trace.Omega[j]; sw += v; }
+            double bins = (s / sw - trace.Omega[0]) / (trace.Omega[1] - trace.Omega[0]), off = Math.Abs(bins - Math.Round(bins));
+            Assert.Greater(off, 0.05, "the centroid is off a column (" + bins.ToString("F3") + " bins)");
+            var res = Retrievals.Run("pcgpa", trace, O("maxIterations", 300, "tolerance", 1e-7));
+            Assert.Less(res.Error, 1e-7, "FROG error (before: a floor near 1e-4)");
+            Assert.Less(res.Iterations, 300, "stops on its tolerance, not on the iteration limit");
+            Assert.Close(PulseMetrics.Summarize(r.Output).FwhmS, res.FwhmS, 0.03, 0, "pulse duration");
+        }
+
         [Test(Reference = "known spectral phase", Tolerance = "5 %, 6 %")]
         public void DScan_RecoversPhaseAndFeedsARun()
         {

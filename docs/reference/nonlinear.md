@@ -171,6 +171,13 @@ for spatial models) uses P_cr = 3.77 λ² / (8π n0 n2) (Marburger, Prog. Quantu
 quote 3.72 for the collapse threshold; the two differ by 1.3 %. The engine uses 3.77 everywhere, so the ratio is
 comparable between elements and with the textbook value. A ratio above 0.3 raises a warning.
 
+In a cubic crystal (`kerrAnisotropy` σ ≠ 0) n2 is the value the pulse sees at its polarisation, taken at its peak-power
+sample: n2 [1 − (1 − f_R) σ (1 − Σ_a |u_a·e|⁴ / iso(e))], with e the unit polarisation, u_a the cubic axes and
+iso(e) = 2/3 + |e·e|²/3 (1 for linear light). For linear light in a [001] cut at β to [100] this is
+n2 [1 − (1 − f_R)(σ/2) sin² 2β], the factor the propagation applies (1.6 × the bare n2 for BaF2 at 45°). The isotropic
+factor of the polarisation (2/3 for circular light) is left out, as in isotropic media
+(`MaterialsCrystalsTests.CubicKerr_CriticalPowerRatio_UsesTheN2AlongThePolarisation`).
+
 ### Kerr lens in a 1-D element
 
 A 1-D element has one beam that is a fixed function of z, so it does not feel the Kerr index of the pulse. With
@@ -303,7 +310,9 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
   propagates the positive-frequency equation dA/dz = i k0 n2 P₊[ … ]. It keeps the energy (with self-steepening, the
   photon number, with the default shock time); nothing is dropped. It still leaves out the third harmonic and the
   coupling to the conjugate field, so the shape there depends on how the light near zero frequency is modelled, and the
-  run warns (`zeroFrequency`). The
+  run warns (`zeroFrequency`). The spatial (transverse) models do the same: their drive stops at zero frequency, the
+  energy is kept and the run warns (before, light driven there was damped by the linear term and booked as `numerical`);
+  input light at ω ≤ 0 is booked as `spectrum at non-positive frequency`. The
   formula a0 exp(iB a0²) is not the answer there: it puts 0.19 % of the energy at ω ≤ 0, and removing that part alone
   changes |A|² by 6 % of the peak (`OneCycleTests`, the 1.5-cycle rows of the component checks).
 * **Delayed responses longer than the window.** The index change of a delayed response (Raman, orientational) lasts its

@@ -336,7 +336,7 @@ namespace UltrafastEngine.Engine
                 if (!seg.Medium.ReplaceKerr && seg.Medium.N2 > 0)
                 {
                     double lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / grid.ReportOmega, n0 = seg.Material.IndexAt(grid.ReportOmega);
-                    double pcr = PhysicalConstants.CriticalPowerFactor * lam * lam / (8 * Math.PI * n0 * seg.Medium.N2);
+                    double pcr = PhysicalConstants.CriticalPowerFactor * lam * lam / (8 * Math.PI * n0 * seg.Medium.SelfFocusingN2(pulse));   // cubic crystals: n2 of the polarisation (WP fix-8a)
                     rec.CriticalPowerRatio = PulseMetrics.TemporalPower(pulse).Max() / pcr;
                     if (rec.CriticalPowerRatio > 0.3 && seg.KerrLens == null)
                         res.Flag("criticalPower", el.Id, rec.CriticalPowerRatio, 0.3, string.Format(CultureInfo.InvariantCulture, "Element '{0}': peak power is {1:G3} x the critical power for self-focusing; spatial effects (Kerr lensing, filamentation) are not modelled in 1-D -- use \"transverse\": {{\"model\": \"radial\"}} on this element.", el.Id, rec.CriticalPowerRatio));
@@ -347,7 +347,7 @@ namespace UltrafastEngine.Engine
                     // self-focusing of the 1-D beam: thin Kerr lenses of the power at the entry (Physics/KerrLens.cs)
                     var pw = PulseMetrics.TemporalPower(pulse);
                     lensPowerBefore = KerrLens.EffectivePowerW(pw, seg.KerrLens);
-                    var lensed = KerrLens.Integrate(gb0, seg.Medium.N2, seg.Material.IndexAt(grid.OmegaCenter), lensPowerBefore, seg.LengthM, KerrLens.LensFactor(seg.KerrLensModel), out double collapseAt, out KerrLensExit lensExit);
+                    var lensed = KerrLens.Integrate(gb0, seg.Medium.SelfFocusingN2(pulse), seg.Material.IndexAt(grid.OmegaCenter), lensPowerBefore, seg.LengthM, KerrLens.LensFactor(seg.KerrLensModel), out double collapseAt, out KerrLensExit lensExit);
                     rec.Values["kerrLensPowerW"] = lensPowerBefore;
                     rec.Values["kerrLensExitRadiusXM"] = lensed.RadiusX(seg.LengthM); rec.Values["kerrLensExitRadiusYM"] = lensed.RadiusY(seg.LengthM);
                     // the lensed beam goes on to the later elements when it is the tracked beam (beam tracking on, no beam of the element's own)
@@ -376,6 +376,7 @@ namespace UltrafastEngine.Engine
                     ? PropagateField(cr, pulse, seg, arrival, tauEl, el.Id, stats, rec, prog, zs)
                     : PropagateEnvelope(cr, pulse, seg, AxisOf(grid), arrival, tauEl, el.Id, stats, prog, out lowFraction, out inputNonPositive, zs);
                 if (inputNonPositive > 0) AddLoss(rec, "spectrum at non-positive frequency", inputNonPositive);   // input light at omega <= 0 that the medium blocks (no index there)
+                if (seg.CarrierResolved) WarnCoarseBirthPhase(res, el.Id, seg, rec);
                 // the field path books what leaves the band (harmonics, low frequencies, input at omega <= 0) itself: that is not numerical
                 // error (WP P11: it was booked twice, once by name and once again as 'numerical')
                 eBefore -= rec.LossJ.Values.Sum() - bookedBefore;
@@ -809,6 +810,19 @@ namespace UltrafastEngine.Engine
             return s1 > 0 && mx > 0 ? s2 / (s1 * mx) : 0;
         }
 
+        /// <summary>WP fix-8a (P13): in carrier-resolved mode the photo-ionisation births of one crest last about 0.25 rad of the cycle (argon,
+        /// 10^14 W/cm^2); with S field samples per cycle they sit up to half a sample off the crest and keep extra drift energy, about 110 / S^2
+        /// of it (measured: 25 % at S = 21, fieldHarmonic 6; 7 % at fieldHarmonic 12; BirthPhaseTests). Warns when electrons were made and the
+        /// excess is above 10 % (S &lt; 33), for rates with a quasi-static limit (ADK, PPT: births at the crests; a cycle-averaged rate such as MPI
+        /// has no burst to miss).</summary>
+        internal static void WarnCoarseBirthPhase(RunResult res, string id, NonlinearSegment seg, ElementRecord rec)
+        {
+            if (!rec.Values.TryGetValue("fieldSamplesPerCycle", out double s) || !(s < 33)) return;
+            var pl = seg.Medium.ExtraResponses.OfType<PlasmaResponse>().FirstOrDefault(r => r.Channels.Any(ch => BirthPhase.Applies(ch.Rate)) && r.PeakElectronDensityM3 > r.InitialDensityM3 * (1 + 1e-6) && r.PeakElectronDensityM3 > 0);
+            if (pl == null) return;
+            res.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "Element '{0}': carrier-resolved photo-ionisation with {1:G3} field samples per optical cycle: electrons are born at the crests within about 0.25 rad, so on this grid their birth phase is off by up to half a sample and the drift energy given to the plasma is too high (about {2:P0} too high for argon at 1e14 W/cm^2). Raise physics.fieldHarmonic to 12 or more where the plasma's energy loss matters.", id, s, Math.Min(2.0, 110 / (s * s))));
+        }
+
         internal static bool ReachedZeroFrequency(FrequencyGrid g, double[] ampX, Complex[] ax, Complex[] ay)
         {
             var w = g.OmegaAbsolute; int n = g.N;
@@ -894,6 +908,7 @@ namespace UltrafastEngine.Engine
             var e0 = map.ToField(p.Ax);
             if (vector) e0 = e0.Concat(map.ToField(p.Ay)).ToArray();
             stats.Representation = "carrier-resolved field (" + nf + " points, x" + map.Oversample + (vector ? ", x and y" : "") + ")";
+            rec.Values["fieldSamplesPerCycle"] = 2 * Math.PI / (g.ReportOmega * map.Field.DTime);   // WP fix-8a: read by the birth-phase warning
             if (vector) rec.Notes.Add("vector (x, y) carrier-resolved propagation (cubic Kerr anisotropy: the orthogonal wave, XPW, needs the y component)");
             if (vector) zs?.Attach(stats, s => (map.ToEnvelope(s.Take(nf).ToArray()), map.ToEnvelope(s.Skip(nf).ToArray())));
             else zs?.Attach(stats, s => (map.ToEnvelope(s), null));

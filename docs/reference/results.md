@@ -90,7 +90,9 @@ criticalPowerRatio, `solver` (method, representation, accepted/rejected steps, m
 * `representation` -- "1-D coupled waves, 3 fields x 1024 samples", "radial Hankel 96 points x 512 samples", ...;
 * `beam` -- `radiusXM`, `radiusYM` (about the centroid), `m2` (along x) after elements that produce a transverse profile;
 * `values` -- element-specific numbers (crystal: angles, deff, Δk, QPM period, `conversionEfficiency`,
-  `energy_<field>_J`, `manleyRoweResidual`; spatial bulk: `peakFluenceOutJPerM2`, `onAxisFluenceOutJPerM2`);
+  `energy_<field>_J`, `manleyRoweResidual`; spatial bulk: `peakFluenceOutJPerM2`, `onAxisFluenceOutJPerM2`; carrier-resolved
+  elements: `fieldSamplesPerCycle`, the field samples per optical cycle at the carrier, which sets how well ionisation births at the
+  crests are placed, see [ionisation](ionization.md));
 * `byproducts` -- pulse metrics of every recorded by-product (`idler`, `pump`, ...);
 * `aux` -- energy of each aux beam; `arrays` -- names of the element's own arrays.
 

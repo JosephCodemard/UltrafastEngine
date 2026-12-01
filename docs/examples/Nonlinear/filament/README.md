@@ -1,6 +1,6 @@
 # Air at a focus: rotational Raman, ionisation and pulse retrieval
 
-A 0.4 mJ, 40 fs pulse at 800 nm focused (w0 = 100 µm) in the middle of 1 m of air gains B = 6.65 rad, loses 8.1 % of its energy to photo-ionisation and shifts its spectral centroid from 800 nm to 815 nm; a simulated SHG-FROG of the output retrieves a 50.3 fs pulse (51.3 fs simulated).
+A 0.4 mJ, 40 fs pulse at 800 nm focused (w0 = 100 µm) in the middle of 1 m of air gains B = 6.65 rad, loses 8.1 % of its energy to photo-ionisation and shifts its spectral centroid from 800 nm to 815 nm; a simulated SHG-FROG of the output retrieves a 50.0 fs pulse (50.9 fs simulated).
 
 **The story.** At a focus in air the Kerr response has two parts: the instantaneous electronic one and the delayed rotational Raman
 response of N2 and O2 ([Gases](../../../reference/gases.md)). At the same time photo-ionisation (PPT rates, Drude plasma) makes free
@@ -29,7 +29,7 @@ carrier only, and print the same key numbers.
 
     ```
     energy 0.0003676 J (T = 91.90 %), FWHM 50.93 fs (TL 15.3 fs), peak 7.121E+09 W, B = 6.65 rad
-    pcgpa: error 0.000186 after 300 iterations, FWHM 50.14 fs
+    pcgpa: error 9.5E-06 after 47 iterations, FWHM 49.96 fs
     ```
 
 === "Python"
@@ -74,7 +74,7 @@ carrier only, and print the same key numbers.
     ```
     energy 0.0003676 J (T = 91.90 %), FWHM 50.93 fs (TL 15.3 fs), peak 7.121E+09 W, B = 6.65 rad
       electrons: 1.95E+22 /m^3, ionisation fraction 0.00079, centroid 815 nm
-    pcgpa: error 0.000186 after 300 iterations, FWHM 50.14 fs
+    pcgpa: error 9.5E-06 after 47 iterations, FWHM 49.96 fs
     carrier-only plasma: centroid 813 nm, energy loss 7.5 % (frequency-resolved: 8.1 %)
     ```
 

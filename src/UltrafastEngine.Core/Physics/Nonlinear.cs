@@ -38,6 +38,25 @@ namespace UltrafastEngine.Physics
         /// <summary>Transverse (lab x, y) components of the three cubic axes [100], [010], [001], [axis, 0/1] (set with <see cref="KerrAnisotropy"/>).</summary>
         public double[,] CubicAxes { get; set; }
         public bool HasCubicAnisotropy => KerrAnisotropy != 0 && CubicAxes != null && !ReplaceKerr && N2 != 0;
+
+        /// <summary>The n2 (m^2/W) that sets the critical power for a pulse of this polarisation, taken at its peak-power sample (WP fix-8a):
+        /// the bare n2 of an isotropic medium; in a cubic crystal n2 [1 - (1 - fR) sigma (1 - sum_a |u_a.e|^4 / iso(e))], with e the unit
+        /// polarisation and iso(e) = 2/3 + |e.e|^2 / 3 the isotropic tensor's factor (1 for linear light). For linear light in a [001] cut at
+        /// beta to [100] this is n2 [1 - (1 - fR)(sigma / 2) sin^2 2 beta], the same factor the propagation applies. The isotropic polarisation
+        /// factor itself (2/3 for circular light) stays out, as for isotropic media.</summary>
+        public double SelfFocusingN2(PulseField p)
+        {
+            if (!HasCubicAnisotropy || p == null) return N2;
+            var ax = p.TemporalAx(); var ay = p.TemporalAy();
+            int k = 0; double best = -1;
+            for (int i = 0; i < ax.Length; i++) { double v = ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary + ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary; if (v > best) { best = v; k = i; } }
+            if (!(best > 0)) return N2;
+            double norm = Math.Sqrt(best);
+            Complex ex = ax[k] / norm, ey = ay[k] / norm;
+            double ee = (ex * ex + ey * ey).Magnitude, iso = 2.0 / 3.0 + ee * ee / 3.0, sum = 0;
+            for (int a = 0; a < CubicAxes.GetLength(0); a++) { double m = (CubicAxes[a, 0] * ex + CubicAxes[a, 1] * ey).Magnitude; sum += m * m * m * m; }
+            return N2 * (1 - (1 - EffectiveRamanFraction) * KerrAnisotropy * (1 - sum / iso));
+        }
         public bool NeedsCarrierResolution => ExtraResponses.Any(r => r.NeedsCarrierResolution);
         public bool IsActive => (!ReplaceKerr && N2 != 0) || ExtraResponses.Count > 0 || Rotational != null;
         public double EffectiveRamanFraction => EnableRaman && Raman != null ? RamanFraction : 0.0;

@@ -61,6 +61,11 @@ namespace UltrafastEngine.Crystals
         public HashSet<string> Record;
         public double DeffOverride = double.NaN;
         public IBeamModel Beam;
+        /// <summary>Index the Gaussian <see cref="Beam"/>'s Rayleigh range was computed with when the user gave no "n" (the x principal index,
+        /// known at parse time); <see cref="Run"/> rescales zR to the main field's mode index (WP fix-8a). NaN: the user's n or zR.</summary>
+        public double BeamIndexAssumed = double.NaN;
+        /// <summary>Carrier (rad/s) the default wavelengthM of that beam was taken at (the compile-time carrier); NaN: the user's wavelength or zR.</summary>
+        public double BeamOmegaAssumed = double.NaN;
         public TransverseSpec Transverse = new TransverseSpec();
         public bool SeedNoise;
         public int NoiseSeed = 12345;
@@ -184,6 +189,15 @@ namespace UltrafastEngine.Crystals
 
         public PulseField Execute(ActiveContext ctx, PulseField p) => Run(ctx, p, double.NaN, out _);
 
+        /// <summary>The main beam with its Rayleigh range in the index of the main field's mode <paramref name="nMode"/> (zR = pi w0^2 n / lambda),
+        /// when the user gave neither n nor zR; otherwise <see cref="Beam"/> as stated.</summary>
+        internal IBeamModel BeamInMainMode(double nMode, double omegaMain)
+        {
+            if (!(Beam is GaussianBeam gb) || double.IsNaN(BeamIndexAssumed) || !(nMode > 0)) return Beam;
+            double f = nMode / BeamIndexAssumed * (BeamOmegaAssumed > 0 && omegaMain > 0 ? omegaMain / BeamOmegaAssumed : 1);   // zR ~ n / lambda
+            return new GaussianBeam { W0X = gb.W0X, W0Y = gb.W0Y, ZwX = gb.ZwX, ZwY = gb.ZwY, ZrX = gb.ZrX * f, ZrY = gb.ZrY * f };
+        }
+
         /// <summary>Run the crystal; <paramref name="delayOverride"/> replaces the aux beams' delay (delay scans).</summary>
         public PulseField Run(ActiveContext ctx, PulseField p, double delayOverride, out Dictionary<string, PulseField> fieldsOut)
         {
@@ -248,7 +262,8 @@ namespace UltrafastEngine.Crystals
             double[] wc = { s1, s2, s3 };
             int[] waveOf = K == 2 ? new[] { 0, 2 } : new[] { 0, 1, 2 };
             // beam radii (1-D overlaps; spatial grid sizing)
-            double wMainBeam = Beam != null ? 0.5 * (Beam.RadiusX(LengthM / 2) + Beam.RadiusY(LengthM / 2)) : double.NaN;
+            var beam = BeamInMainMode(geo.N[mainWave], wMain);
+            double wMainBeam = beam != null ? 0.5 * (beam.RadiusX(LengthM / 2) + beam.RadiusY(LengthM / 2)) : double.NaN;
             if (p.Profile != null && double.IsNaN(wMainBeam)) { var (a, b) = p.Profile.SecondMomentRadius(); wMainBeam = Math.Sqrt(a * b); }
             if (double.IsNaN(wMainBeam) && !spatial && OverlapModel == "planewave" && !double.IsNaN(OverlapRadiusM)) wMainBeam = OverlapRadiusM;
             if (double.IsNaN(wMainBeam) && !spatial && OverlapModel == "area") wMainBeam = Math.Sqrt(2 * OverlapAreaM2 / Math.PI);
@@ -441,7 +456,7 @@ namespace UltrafastEngine.Crystals
                 foreach (var a in Aux) wmax = Math.Max(wmax, Math.Max(a.RadiusXM, a.RadiusYM) * (a.Beam.GetString("kind", "gaussian").ToLowerInvariant() == "gaussian" ? 1 : 1.2));
                 basis = Transverse.CreateBasis(wmax);
                 Func<double, double> idxMain = w => Crystal.Mode(w, geo.Directions[waveOf[mainIdx]], fields[mainIdx].Role).N;
-                mainProfile = TransverseStart.Initial(Transverse, basis, pM, Beam, idxMain, Id, notes);
+                mainProfile = TransverseStart.Initial(Transverse, basis, pM, beam, idxMain, Id, notes);
                 basis = mainProfile.Basis;
                 // walk-off / lateral drift (cartesian only)
                 for (int k = 0; k < K; k++)
@@ -834,8 +849,19 @@ namespace UltrafastEngine.Crystals
             var bspec = j.Has("beam") ? ModelSpec.FromJson(j["beam"], ModelSource.SystemData, "element " + e.Id + ".beam") : tracked == null && (c.Run.InputBeam ?? c.System.InputBeam) != null ? ModelSpec.FromJson(c.Run.InputBeam ?? c.System.InputBeam, ModelSource.SystemData, "inputBeam") : null;
             if (bspec != null)
             {
-                if (bspec.Kind == "gaussian" && !bspec.Json.Has("wavelengthM") && !bspec.Json.Has("zRayleighM")) bspec.Json.Set("wavelengthM", 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0);
-                if (bspec.Kind == "gaussian" && !bspec.Json.Has("n")) bspec.Json.Set("n", CrystalModel.Idx(crystal.Nx, c.Omega0));
+                if (bspec.Kind == "gaussian")
+                {
+                    // the defaults go on a copy: the system's JSON is left as written, so a second run of the same description (another
+                    // carrier, another back-end) is parsed the same way (WP fix-8a)
+                    var copy = new JsonObject(); foreach (var kv in bspec.Json) copy.Set(kv.Key, kv.Value);
+                    bspec = new ModelSpec(bspec.Kind, copy, bspec.Source, bspec.Origin);
+                }
+                if (bspec.Kind == "gaussian" && !bspec.Json.Has("wavelengthM") && !bspec.Json.Has("zRayleighM")) { bspec.Json.Set("wavelengthM", 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0); el.BeamOmegaAssumed = c.Omega0; }
+                if (bspec.Kind == "gaussian" && !bspec.Json.Has("n") && !bspec.Json.Has("zRayleighM") && !bspec.Json.Has("zRayleighXM"))
+                {
+                    el.BeamIndexAssumed = CrystalModel.Idx(crystal.Nx, c.Omega0);
+                    bspec.Json.Set("n", el.BeamIndexAssumed);
+                }
                 el.Beam = c.Registry.Create<IBeamModel>("beam", bspec);
             }
             // QPM

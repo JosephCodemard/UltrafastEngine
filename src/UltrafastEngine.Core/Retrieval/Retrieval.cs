@@ -338,6 +338,17 @@ namespace UltrafastEngine.Retrieval
             double sw = 0, s = 0;
             for (int i = 0; i < d.RowCount; i++) for (int j = 0; j < d.ColumnCount; j++) { double v = d.Trace[i * d.ColumnCount + j]; s += v * d.Omega[j]; sw += v; }
             Wc = s / sw;
+            // WP fix-8a: a trace sampled on the retrieval's own frequency step (a simulated FROG: dw = 2 pi / (N dt)) is read at its nodes.
+            // Centred on the centroid itself, every column was interpolated a fraction of a bin off its node, which blurs the trace into one
+            // no pulse can make: PCGPA then stalled at an error floor (1.9e-4 for the filament example, 0.14 bin off) and ran to its
+            // iteration limit. The centre is arbitrary (it only sets the frame of the retrieved field), so it is snapped to a column.
+            if (d.ColumnCount > 1)
+            {
+                double dwTrace = (d.Omega[d.ColumnCount - 1] - d.Omega[0]) / (d.ColumnCount - 1), dwGrid = 2 * Math.PI / (N * Dt);
+                bool uniform = true;
+                for (int j = 1; j < d.ColumnCount && uniform; j++) uniform = Math.Abs(d.Omega[j] - d.Omega[j - 1] - dwTrace) < 1e-6 * Math.Abs(dwTrace);
+                if (uniform && Math.Abs(Math.Abs(dwTrace) / dwGrid - 1) < 1e-6) Wc = d.Omega[0] + Math.Round((Wc - d.Omega[0]) / dwTrace) * dwTrace;
+            }
             WRef = Gate == "x" ? d.ReferenceOmega0 : 0;
             double w0 = double.IsNaN(d.Omega0) ? PulseCarrier(Gate, Wc, WRef) : d.Omega0;
             G = FrequencyGrid.Create(N, Dt, w0);

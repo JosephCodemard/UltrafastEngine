@@ -218,8 +218,12 @@ namespace UltrafastEngine.Optics
         {
             if (!(n0 > 0)) n0 = 1;
             EnterMedium(n0, null);
-            var mx = DuctMatrix(lengthM, n0, g2xPerM2); var my = DuctMatrix(lengthM, n0, g2yPerM2);
-            Apply(mx[0], mx[1], mx[2], mx[3], my[0], my[1], my[2], my[3]);
+            // WP fix-8a: in steps of at most gL = pi/4, so that the Gouy phase (1/2 arg(A + B / q) per step, defined modulo pi) is summed without
+            // a wrap; a duct longer than its half period (several foci) slipped by pi per wrap when applied as one matrix
+            double gl = Math.Sqrt(Math.Max(0, Math.Max(g2xPerM2, g2yPerM2))) * lengthM;
+            int steps = gl > Math.PI / 4 ? (int)Math.Ceiling(gl / (Math.PI / 4)) : 1;
+            var mx = DuctMatrix(lengthM / steps, n0, g2xPerM2); var my = DuctMatrix(lengthM / steps, n0, g2yPerM2);
+            for (int k = 0; k < steps; k++) Apply(mx[0], mx[1], mx[2], mx[3], my[0], my[1], my[2], my[3]);
             MediumIndex = n0; PathM += lengthM;
         }
 
