@@ -54,6 +54,13 @@
   <ItemGroup Condition="'$(UF_WITH_AO)' != 'false'">
     <ProjectReference Include="..\..\plugins\ao\src\UltrafastEngine.Plugins.Ao.csproj" />
   </ItemGroup>
+  <!-- The coatings plugin (multilayer analysis) likewise; UF_WITH_COATINGS=false leaves it out. -->
+  <PropertyGroup Condition="'$(UF_WITH_COATINGS)' != 'false'">
+    <DefineConstants>$(DefineConstants);UF_WITH_COATINGS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UF_WITH_COATINGS)' != 'false'">
+    <ProjectReference Include="..\..\plugins\coatings\src\UltrafastEngine.Plugins.Coatings.csproj" />
+  </ItemGroup>
   <ItemGroup>
     <None Include="include\ultrafast.h" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

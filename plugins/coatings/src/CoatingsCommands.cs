@@ -1,0 +1,219 @@
+// CoatingsCommands.cs -- the JSON face of the coatings plugin: request in, reply out (units in the key names).
+//
+//   coatings.response            {stack, wavelengthsM, aoiDeg = 0, pol = "both" | "s" | "p", holdKx = false}
+//                                -> per polarisation: reflectance, transmittance, absorptance, phaseRad, groupDelayFs, gddFs2, todFs3, reRe/reIm, spPhaseRad
+//   coatings.field_map           {stack, wavelengthM, aoiDeg, pol, pointsPerLayer = 64, incidentPoints = 0}
+//                                -> layers[]: material, thicknessM, zM[] (depth from the top), intensityRel[], integralIntensityM, storedEnergyS, absorbedFraction
+//   coatings.penetration         {stack, wavelengthM, aoiDeg, pol} -> per material: storedEnergyFs, effectiveDepthM, intensityWeightedPathM; wignerDelayFs, groupDelayFs
+//   coatings.emulate_measurement {stack, wavelengthsM, aoiDeg, pol, instrument: {resolutionM, windowFs, smoothingM}}
+//   coatings.causal_complete     {wavelengthsM, reflectance} -> phaseRad, groupDelayFs, gddFs2 (minimum phase by Kramers-Kronig)
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using UltrafastEngine.Numerics;
+using UltrafastEngine.Serialization;
+
+namespace UltrafastEngine.Plugins.Coatings
+{
+    public static class CoatingsCommands
+    {
+        public static readonly string[] Names = { "coatings.response", "coatings.field_map", "coatings.penetration", "coatings.emulate_measurement", "coatings.causal_complete" };
+        private const double C = PhysicalConstants.SpeedOfLightMPerS;
+
+        public static JsonObject Run(string name, JsonObject req)
+        {
+            switch (name)
+            {
+                case "coatings.response": return Response(req);
+                case "coatings.field_map": return FieldMap(req);
+                case "coatings.penetration": return Penetration(req);
+                case "coatings.emulate_measurement": return Emulate(req);
+                case "coatings.causal_complete": return CausalComplete(req);
+                default: throw new JsonException("unknown coatings command " + name);
+            }
+        }
+
+        private static IEnumerable<(string name, bool p)> Pols(JsonObject req)
+        {
+            string pol = req.GetString("pol", "both").ToLowerInvariant();
+            if (pol == "s" || pol == "both") yield return ("s", false);
+            if (pol == "p" || pol == "both") yield return ("p", true);
+            if (pol != "s" && pol != "p" && pol != "both") throw new JsonException("pol must be \"s\", \"p\" or \"both\".");
+        }
+
+        public static JsonObject Response(JsonObject req)
+        {
+            var stack = Stack.FromJson(req.GetObject("stack"));
+            var wl = req.GetDoubleArray("wavelengthsM") ?? throw new JsonException("coatings.response needs wavelengthsM (m).");
+            double th = req.GetDouble("aoiDeg", 0) * Math.PI / 180;
+            bool hold = req.GetBool("holdKx", false);
+            var o = new JsonObject().Set("wavelengthsM", JsonValue.FromArray(wl));
+            foreach (var (pn, p) in Pols(req))
+            {
+                var pts = wl.Select(l => StackAnalysis.Response(stack, l, th, p, hold)).ToArray();
+                o.Set(pn, new JsonObject()
+                    .Set("reflectance", JsonValue.FromArray(pts.Select(x => x.Reflectance)))
+                    .Set("transmittance", JsonValue.FromArray(pts.Select(x => x.Transmittance)))
+                    .Set("absorptance", JsonValue.FromArray(pts.Select(x => x.Absorptance)))
+                    .Set("rRe", JsonValue.FromArray(pts.Select(x => x.R.Real))).Set("rIm", JsonValue.FromArray(pts.Select(x => x.R.Imaginary)))
+                    .Set("tRe", JsonValue.FromArray(pts.Select(x => x.T.Real))).Set("tIm", JsonValue.FromArray(pts.Select(x => x.T.Imaginary)))
+                    .Set("phaseRad", JsonValue.FromArray(pts.Select(x => x.PhaseRad)))
+                    .Set("groupDelayFs", JsonValue.FromArray(pts.Select(x => x.GroupDelayS * 1e15)))
+                    .Set("gddFs2", JsonValue.FromArray(pts.Select(x => x.GddS2 * 1e30)))
+                    .Set("todFs3", JsonValue.FromArray(pts.Select(x => x.TodS3 * 1e45))));
+            }
+            if (Pols(req).Count() == 2) o.Set("spPhaseRad", JsonValue.FromArray(wl.Select(l => StackAnalysis.SpPhaseDifference(stack, l, th))));
+            return o;
+        }
+
+        private static (PolSolution sol, Stack stack, double lambda, string pol) One(JsonObject req)
+        {
+            var stack = Stack.FromJson(req.GetObject("stack"));
+            double l = req.GetRequiredDouble("wavelengthM", "request");
+            double th = req.GetDouble("aoiDeg", 0) * Math.PI / 180;
+            string pol = req.GetString("pol", "s").ToLowerInvariant();
+            if (pol != "s" && pol != "p") throw new JsonException("pol must be \"s\" or \"p\" for this command.");
+            double w = 2 * Math.PI * C / l;
+            return (StackAnalysis.Solve(stack, w, StackAnalysis.Xi(stack, w, th), pol == "p"), stack, l, pol);
+        }
+
+        public static JsonObject FieldMap(JsonObject req)
+        {
+            var (sol, stack, l, pol) = One(req);
+            int pts = Math.Max(2, req.GetInt("pointsPerLayer", 64));
+            int inc = Math.Max(0, req.GetInt("incidentPoints", 0));
+            double s0sq = sol.IncidentScale * sol.IncidentScale;
+            var layers = new JsonArray(); double z0 = 0;
+            for (int j = 0; j < stack.Layers.Count; j++)
+            {
+                var f = sol.Layers[j]; double d = f.ThicknessM;
+                var z = new double[pts]; var inten = new double[pts];
+                for (int i = 0; i < pts; i++)
+                {
+                    double zz = d * i / (pts - 1);          // depth below the layer top
+                    f.EnergyDensityIntegrand(d - zz, out double e2);
+                    z[i] = z0 + zz; inten[i] = e2 * s0sq;
+                }
+                double integral = f.Integral(f.EofB, f.EofC, 0) * s0sq;
+                double absorbed = (sol.FluxAtInterface[j] - sol.FluxAtInterface[j + 1]) / sol.IncidentFlux;
+                layers.Add(new JsonObject().Set("material", stack.LayerNames[j]).Set("thicknessM", d).Set("topM", z0)
+                    .Set("zM", JsonValue.FromArray(z)).Set("intensityRel", JsonValue.FromArray(inten))
+                    .Set("integralIntensityM", integral)
+                    .Set("storedEnergyFs", StackAnalysis.StoredEnergyOverPower(sol, j) * 1e15)
+                    .Set("absorbedFraction", absorbed));
+                z0 += d;
+            }
+            var o = new JsonObject().Set("wavelengthM", l).Set("pol", pol).Set("reflectance", sol.Reflectance).Set("transmittance", sol.Transmittance)
+                .Set("layers", layers).Set("totalThicknessM", z0);
+            if (inc > 0)
+            {
+                // the incident medium: x = height above the top interface; E = M(x) F_top, evaluated with the layer-0-like decomposition of the incident wave
+                double w = sol.Omega; var n0 = stack.Incident.IndexAt(w); double k0 = w / C;
+                double cos0 = Math.Sqrt(Math.Max(0, 1 - sol.Xi * sol.Xi / (n0 * n0)));
+                double lam = 2 * Math.PI / (k0 * n0 * cos0);
+                var zs = new double[inc]; var vals = new double[inc];
+                for (int i = 0; i < inc; i++)
+                {
+                    double x = -lam * i / Math.Max(1, inc - 1);        // negative depth = above the stack, one wavelength of the standing wave
+                    // tangential fields from incident (1) and reflected (r) waves: B = e^{i b x'} + r e^{-i b x'} for height x' = -x
+                    double h = -x; var beta = k0 * n0 * cos0;
+                    var inc1 = Complex.Exp(-Complex.ImaginaryOne * beta * h); var refl = sol.R * Complex.Exp(Complex.ImaginaryOne * beta * h);
+                    var B = inc1 + refl; var Cc = sol.Eta0 * (inc1 - refl);
+                    double bb = B.Real * B.Real + B.Imaginary * B.Imaginary, cc = Cc.Real * Cc.Real + Cc.Imaginary * Cc.Imaginary;
+                    double xi2 = sol.Xi * sol.Xi;
+                    double e2 = sol.IsP ? bb + xi2 / Math.Pow(n0, 4) * cc : bb;
+                    zs[i] = x; vals[i] = e2 * s0sq;
+                }
+                o.Set("incident", new JsonObject().Set("zM", JsonValue.FromArray(zs)).Set("intensityRel", JsonValue.FromArray(vals)));
+            }
+            return o;
+        }
+
+        public static JsonObject Penetration(JsonObject req)
+        {
+            var (sol, stack, l, pol) = One(req);
+            double th = req.GetDouble("aoiDeg", 0) * Math.PI / 180;
+            double s0sq = sol.IncidentScale * sol.IncidentScale;
+            var byMat = new Dictionary<string, double[]>(); var order = new List<string>();   // stored energy (s), int z u dz weight, int n |E|^2 dz, int u dz check
+            double z0 = 0, total = 0;
+            for (int j = 0; j < stack.Layers.Count; j++)
+            {
+                var f = sol.Layers[j]; double d = f.ThicknessM;
+                double a = f.N * (2 * f.Ng - f.N);
+                double wB = a * f.EofB + f.HofB, wC = a * f.EofC + f.HofC;
+                double norm = 1.0 / (2 * C * sol.Eta0.Real);
+                double u0 = f.Integral(wB, wC, 0) * norm;
+                // int_0^d (depth) u dy: depth = z0 + (d - y) with y the height above the bottom
+                double u1 = f.Integral(wB, wC, 1) * norm;
+                double zU = z0 * u0 + d * u0 - u1;
+                double nI = f.N * f.Integral(f.EofB, f.EofC, 0) * s0sq;
+                string key = stack.LayerNames[j];
+                if (!byMat.TryGetValue(key, out var acc)) { acc = new double[3]; byMat[key] = acc; order.Add(key); }
+                acc[0] += u0; acc[1] += zU; acc[2] += nI;
+                total += u0; z0 += d;
+            }
+            double tail = StackAnalysis.SubstrateTailEnergyOverPower(sol);
+            var mats = new JsonArray();
+            foreach (var k in order)
+            {
+                var acc = byMat[k];
+                mats.Add(new JsonObject().Set("material", k).Set("storedEnergyFs", acc[0] * 1e15).Set("effectiveDepthM", acc[0] > 0 ? acc[1] / acc[0] : 0.0).Set("intensityWeightedPathM", acc[2]));
+            }
+            double inter = StackAnalysis.IncidentInterferenceEnergyOverPower(stack, sol);
+            var resp = StackAnalysis.Response(stack, l, th, pol == "p", req.GetBool("holdKx", false));
+            return new JsonObject().Set("wavelengthM", l).Set("pol", pol).Set("materials", mats)
+                .Set("storedEnergyFs", total * 1e15).Set("substrateEvanescentEnergyFs", tail * 1e15)
+                .Set("incidentInterferenceEnergyFs", inter * 1e15).Set("wignerDelayFs", (total + tail + inter) * 1e15).Set("groupDelayFs", resp.GroupDelayS * 1e15)
+                .Set("reflectance", resp.Reflectance).Set("note", "The Wigner relation: for a lossless stack with |r| = 1 the group delay equals (stored energy) / (incident power); with transmission the stored energy is only part of the delay. holdKx = true takes the derivative at fixed transverse wavenumber (needed at oblique incidence).");
+        }
+
+        public static JsonObject Emulate(JsonObject req)
+        {
+            var stack = Stack.FromJson(req.GetObject("stack"));
+            var wl = req.GetDoubleArray("wavelengthsM") ?? throw new JsonException("coatings.emulate_measurement needs wavelengthsM (m).");
+            double th = req.GetDouble("aoiDeg", 0) * Math.PI / 180;
+            var ins = req.GetObject("instrument") ?? new JsonObject();
+            var spec = new MeasurementSpec { ResolutionM = ins.GetDouble("resolutionM", 0), WindowS = ins.GetDouble("windowFs", 0) * 1e-15, SmoothingM = ins.GetDouble("smoothingM", 0) };
+            string pol = req.GetString("pol", "s").ToLowerInvariant();
+            var res = Measurement.Emulate(stack, th, pol == "p", wl, spec);
+            return new JsonObject().Set("wavelengthsM", JsonValue.FromArray(wl)).Set("pol", pol)
+                .Set("spectrophotometer", new JsonObject().Set("reflectanceIdeal", JsonValue.FromArray(res.ReflectanceIdeal)).Set("reflectance", JsonValue.FromArray(res.ReflectanceMeasured)).Set("transmittance", JsonValue.FromArray(res.TransmittanceMeasured)))
+                .Set("interferometer", new JsonObject()
+                    .Set("groupDelayIdealFs", JsonValue.FromArray(res.GdIdealS.Select(v => v * 1e15))).Set("gddIdealFs2", JsonValue.FromArray(res.GddIdealS2.Select(v => v * 1e30)))
+                    .Set("groupDelayFs", JsonValue.FromArray(res.GdMeasuredS.Select(v => v * 1e15))).Set("gddFs2", JsonValue.FromArray(res.GddMeasuredS2.Select(v => v * 1e30))));
+        }
+
+        public static JsonObject CausalComplete(JsonObject req)
+        {
+            var wl = req.GetDoubleArray("wavelengthsM") ?? throw new JsonException("coatings.causal_complete needs wavelengthsM (m).");
+            var R = req.GetDoubleArray("reflectance") ?? throw new JsonException("coatings.causal_complete needs reflectance (0..1).");
+            if (wl.Length != R.Length || wl.Length < 8) throw new JsonException("wavelengthsM and reflectance must have the same length (at least 8 points).");
+            var idx = Enumerable.Range(0, wl.Length).OrderBy(i => -wl[i]).ToArray();           // ascending omega
+            var wOm = idx.Select(i => 2 * Math.PI * C / wl[i]).ToArray(); var g = idx.Select(i => 0.5 * Math.Log(Math.Max(R[i], 1e-12))).ToArray();
+            int n = Math.Max(wl.Length, 2048); double h = (wOm[wOm.Length - 1] - wOm[0]) / (n - 1);
+            var u = new double[n]; var gu = new double[n]; int k = 0;
+            for (int i = 0; i < n; i++)
+            {
+                u[i] = wOm[0] + i * h;
+                while (k < wOm.Length - 2 && wOm[k + 1] < u[i]) k++;
+                double t = (u[i] - wOm[k]) / (wOm[k + 1] - wOm[k]);
+                gu[i] = g[k] * (1 - t) + g[k + 1] * t;
+            }
+            var phi = KramersKronig.MinimumPhase(u, gu);
+            var phaseOut = new double[wl.Length]; var gd = new double[wl.Length]; var gdd = new double[wl.Length];
+            double step = h;
+            for (int i = 0; i < wl.Length; i++)
+            {
+                double w = 2 * Math.PI * C / wl[i];
+                int m = (int)Math.Max(1, Math.Min(n - 2, Math.Round((w - u[0]) / h)));
+                phaseOut[i] = Measurement.Interp(u, phi, w);
+                gd[i] = (phi[m + 1] - phi[m - 1]) / (2 * step) * 1e15;
+                gdd[i] = (phi[m + 1] - 2 * phi[m] + phi[m - 1]) / (step * step) * 1e30;
+            }
+            return new JsonObject().Set("wavelengthsM", JsonValue.FromArray(wl)).Set("phaseRad", JsonValue.FromArray(phaseOut))
+                .Set("groupDelayFs", JsonValue.FromArray(gd)).Set("gddFs2", JsonValue.FromArray(gdd))
+                .Set("note", "Minimum-phase completion: assumes |r| = 1 outside the table and no zeros of r in the upper half plane. A real coating may add non-minimum-phase terms (a pure delay or all-pass phase) that no magnitude data can reveal.");
+        }
+    }
+}

@@ -88,6 +88,7 @@ nav:
       - Zemax OpticStudio: plugins/zemax.md
       - GPU (CUDA, OpenCL): plugins/gpu.md
       - HITRAN (gas lines in air): plugins/hitran.md
+      - Coatings (multilayer analysis): plugins/coatings.md
   - Testing & validation:
       - Overview: testing.md
       - Component verification (scripts and plots): component-tests.md

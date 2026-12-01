@@ -3,7 +3,7 @@
 A **plugin** adds capabilities to the engine without the core depending on it: element types, instrument kinds,
 models, run modes, hooks that post-process instrument readings, summary sections and result files, CLI commands,
 console reports, and (optionally) a Python module with builders and figures. The first-party plugins are
-[fitting](../plugins/fitting.md), [ao](../plugins/ao.md), [twin](../plugins/twin.md), [zemax](../plugins/zemax.md), [gpu](../plugins/gpu.md) and [hitran](../plugins/hitran.md); a live-data plugin and ML plugins are planned (`docs/design/future-plugins.md`).
+[fitting](../plugins/fitting.md), [ao](../plugins/ao.md), [twin](../plugins/twin.md), [zemax](../plugins/zemax.md), [gpu](../plugins/gpu.md) [hitran](../plugins/hitran.md) and [coatings](../plugins/coatings.md); a live-data plugin and ML plugins are planned (`docs/design/future-plugins.md`).
 
 ## Keys
 
@@ -22,7 +22,7 @@ ultrafast plugins remove my-plugin
 
 ```python
 import ultrafast as uf
-[p.id for p in uf.plugins.installed()]       # ['ao', 'fitting', 'gpu', 'hitran', 'twin', 'zemax'] (those installed)
+[p.id for p in uf.plugins.installed()]       # ['ao', 'coatings', 'fitting', 'gpu', 'hitran', 'twin', 'zemax'] (those installed)
 fitting = uf.plugins.module("fitting")       # the plugin's Python module, or None
 ```
 

@@ -1,0 +1,57 @@
+"""The coatings plugin from Python: typed stack builders, response / field map / penetration / measurement emulation / causal completion
+through ``ultrafast.command``. The analytic checks (Bragg, Wigner, Gires-Tournois, ...) are in CoatingsTests (C#); here the wrappers and units."""
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from conftest import requires_engine
+
+PLUGIN_PY = Path(__file__).resolve().parents[2] / "plugins" / "coatings" / "python"
+if str(PLUGIN_PY) not in sys.path:
+    sys.path.insert(0, str(PLUGIN_PY))
+
+import ultrafast_coatings as co  # noqa: E402
+
+pytestmark = requires_engine
+
+
+def _mirror():
+    return co.stack([co.layer("Ta2O5_film", qwot=1) if i % 2 == 0 else co.layer("SiO2_film", qwot=1) for i in range(26)],
+                    design_wavelength_m=1.03e-6)
+
+
+def test_response_returns_numpy_arrays_in_the_documented_units():
+    wl = np.linspace(0.98e-6, 1.08e-6, 21)
+    r = co.response(_mirror(), wl, aoi_deg=45.0)
+    assert r["s"]["reflectance"].shape == (21,) and r["sp_phase_rad"].shape == (21,)
+    assert r["s"]["reflectance"][10] > 0.99
+    assert np.all(np.abs(r["s"]["group_delay_fs"]) < 1e4) and r["s"]["group_delay_fs"][10] > 0
+
+
+def test_a_quarter_wave_string_and_a_layer_list_describe_the_same_mirror():
+    wl = np.array([1.03e-6])
+    a = co.response(co.quarter_wave("(HL)^6", design_wavelength_m=1.03e-6), wl, pol="s")["s"]["reflectance"][0]
+    b = co.response(co.stack([co.layer("Ta2O5_film" if i % 2 == 0 else "SiO2_film", qwot=1) for i in range(12)], design_wavelength_m=1.03e-6), wl, pol="s")["s"]["reflectance"][0]
+    assert abs(a - b) < 1e-12
+
+
+def test_field_map_and_penetration_energy_bookkeeping():
+    fm = co.field_map(_mirror(), 1.03e-6, pol="s", points_per_layer=16)
+    absorbed = sum(l["absorbed_fraction"] for l in fm["layers"])
+    assert abs(absorbed) < 1e-9, "a lossless stack absorbs nothing"
+    pen = co.penetration(_mirror(), 1.03e-6, pol="s")
+    assert {m["material"] for m in pen["materials"]} == {"Ta2O5", "SiO2_film"}
+    assert pen["wigner_delay_fs"] > 0
+
+
+def test_causal_completion_and_emulation_run():
+    wl = np.linspace(0.9e-6, 1.2e-6, 301)
+    r = co.response(_mirror(), wl, pol="s")["s"]["reflectance"]
+    cc = co.causal_complete(wl, r)
+    assert cc["phase_rad"].shape == wl.shape
+    em = co.emulate_measurement(_mirror(), wl[::30], resolution_m=2e-9, window_fs=500.0)
+    assert em["spectrophotometer"]["reflectance"].shape == (11,)
+    with pytest.raises(Exception):
+        co.response({"layers": [{"n": 2.0}]}, wl)

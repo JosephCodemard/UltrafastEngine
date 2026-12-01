@@ -70,6 +70,7 @@ namespace UltrafastEngine.Tests
             UltrafastEngine.Plugins.PluginManager.Register(new UltrafastEngine.Plugins.Hitran.HitranPlugin());
             UltrafastEngine.Plugins.PluginManager.Register(new UltrafastEngine.Plugins.Ao.AoPlugin());
             UltrafastEngine.Plugins.PluginManager.Register(new UltrafastEngine.Plugins.Twin.TwinPlugin());
+            UltrafastEngine.Plugins.PluginManager.Register(new UltrafastEngine.Plugins.Coatings.CoatingsPlugin());
             int mi = Array.IndexOf(args, "--matrix");
             if (mi >= 0)
             {

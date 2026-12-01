@@ -102,7 +102,7 @@ def build_python(a, ids):
 
 def build_cpp(a, ids):
     run(["dotnet", "publish", be.NATIVE, "-c", a.configuration, "-r", a.rid, "-o", REPO / "artifacts" / "native" / a.rid]
-        + ["-p:UF_WITH_%s=false" % p.upper() for p in ("gpu", "hitran", "ao") if p not in ids])
+        + ["-p:UF_WITH_%s=false" % p.upper() for p in ("gpu", "hitran", "ao", "coatings") if p not in ids])
     print("-> C API library: artifacts/native/%s ; header: src/UltrafastEngine.Native/include/ultrafast.h" % a.rid)
 
 

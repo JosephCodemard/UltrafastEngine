@@ -77,7 +77,7 @@ Paths are under `src/UltrafastEngine.Core/` unless stated. Line counts change; u
 | `Measured/` | `Measurements.cs`: comparison of instruments with recorded data |
 | `Retrieval/` | FROG, d-scan, Gerchberg-Saxton |
 | `Numerics/` | FFTs, SIMD kernels, interpolation, constants |
-| `Plugins/` | how `plugins/` (fitting, zemax, gpu, hitran) connect |
+| `Plugins/` | how `plugins/` (fitting, zemax, gpu, hitran, coatings) connect |
 
 ## Tests
 

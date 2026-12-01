@@ -34,9 +34,19 @@ namespace UltrafastEngine
                     if (request.Has("backend")) Numerics.ComputeBackends.DefaultName = request.GetString("backend", null);
                     if (request.Has("fft")) { var note = Numerics.FftProviders.Select(request.GetString("fft", "auto")); if (note != null) return new JsonObject().Set("backend", Numerics.ComputeBackends.DefaultName).Set("fft", Numerics.Fft.Provider.Name).Set("warning", note); }
                     return new JsonObject().Set("backend", Numerics.ComputeBackends.DefaultName).Set("fft", Numerics.Fft.Provider.Name);
-                default: throw new JsonException("unknown command \"" + cmd + "\" (study, retrieve, memory, cellMode, materials.list, materials.show, materials.import, devices, compute.default)");
+                default:
+                {
+                    Plugins.PluginManager.EnsureLoaded();
+                    if (PluginHandlers.TryGetValue(cmd, out var handler)) return handler(request, baseDirectory);
+                    throw new JsonException("unknown command \"" + cmd + "\" (study, retrieve, memory, cellMode, materials.list, materials.show, materials.import, devices, compute.default"
+                        + (PluginHandlers.Count > 0 ? ", " + string.Join(", ", PluginHandlers.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase)) : "") + ")");
+                }
             }
         }
+
+        /// <summary>JSON commands added by plugins (<c>PluginContext.RegisterJsonCommand</c>), e.g. the coatings plugin's "coatings.response".</summary>
+        internal static readonly Dictionary<string, Func<JsonObject, string, JsonObject>> PluginHandlers =
+            new Dictionary<string, Func<JsonObject, string, JsonObject>>(StringComparer.OrdinalIgnoreCase);
 
         // ------------------------------------------------------------------------------------------ devices
 

@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Coatings plugin, linear analysis (2026-12-01, WP K5)**
+- New plugin `coatings` (compiled into the NativeAOT library as `UF_WITH_COATINGS`, Python module `ultrafast_coatings`): the JSON commands `coatings.response` (R, T, phase, group delay, GDD, TOD, s-p phase), `coatings.field_map` (|E|^2 per layer, stored energy, absorbed fraction), `coatings.penetration` (effective depth, Wigner delay), `coatings.emulate_measurement` (spectrophotometer slit, interferometer retrieval window) and `coatings.causal_complete` (minimum phase by Kramers-Kronig). New core hook `PluginContext.RegisterJsonCommand`, which adds a command to `Commands.Execute` (CLI, `uf_command`, `ultrafast.command`). [Docs](docs/plugins/coatings.md), `CoatingsTests`.
+
 **Thin-film materials catalogue (2026-12-01, WP K4)**
 - The six film materials (`Ta2O5`, `Nb2O5`, `HfO2`, `TiO2`, `Al2O3_film`, `SiO2_film`; aliases `Ta2O5_film` ... `TiO2_film`) gain a sourced n, k table `indexDatabase` (verified, from refractiveindex.info pages), `bandgapEv` and `multiphotonOrder` (unverified), `n2` for `Ta2O5` (6.2e-19 m²/W at 1550 nm, Jung 2021, verified) and `Nb2O5` (1e-18, approximate), indicative `n2Indicative` for three others, and the Ta2O5 femtosecond damage thresholds (unverified). The default `index` is unchanged (so no run moves); `n2` of `Ta2O5` and `Nb2O5` is no longer 0. The default Cauchy fits are 0.014 to 0.098 away from the tables at 1.03 µm. [Materials](docs/reference/materials.md#thin-film-materials), `FilmCatalogueTests`.
 

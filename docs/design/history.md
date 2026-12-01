@@ -1467,3 +1467,10 @@ Bug-hunter method: each item reduced to a minimal test against an analytic or pu
 * **Not found, left open (K7):** beta_K and Keldysh parameters (no source fetched), n2 of HfO2, TiO2, Al2O3, SiO2 films, damage thresholds of the other films. The catalogue has no slot with invented numbers.
 * Tests: `FilmCatalogueTests` (5). Snapshot re-pinned for the two n2 that moved.
 
+## Stage XX -- WP K5: coatings plugin, linear analysis  (2026-12-01, `dev/wp-k5`, macOS arm64)
+
+* **Decisions (owner away).** The analysis is C# (`plugins/coatings/src`), reached as JSON commands through a new core hook, `PluginContext.RegisterJsonCommand` feeding `Commands.Execute`, so the CLI, `uf_command` and `ultrafast.command` all see it and the NativeAOT library needs no new export. The Python module wraps the commands and returns NumPy arrays; stack TypedDicts are written by hand (the plugin declares no schema options). The plugin is compiled into the NativeAOT library (`UF_WITH_COATINGS`) and wired into `package.py`, `setup.py` and `build_engine.py` like hitran.
+* **Physics.** Layer fields are exact forward / backward waves (closed-form integrals, so energy and gamma_c integrals are not sampled). GD, GDD and TOD are phase-difference stencils at fixed angle (instrument convention) or fixed transverse wavenumber (`holdKx`), because the Wigner relation holds at fixed kx only. A first run of the Wigner test was 8.8 % off: the regularised interference term of the standing wave in the incident medium belongs in the stored energy (zero only for real r); with it the relation holds to 1e-6 for s and p. A band-edge test at R = 0.5 was wrong, not the code: a finite stack leaks well beyond the Bloch edge, so the edge is tested with the Bloch half trace instead.
+* **Not done, left for later WPs.** Dispersive-loss energy density (the stored-energy formula uses Re n and the group index; exact for transparent layers), incident media with loss, `emulate_measurement` uses Gaussian slit and window shapes only.
+* Tests: `CoatingsTests` (11), `test_coatings_plugin.py` (4).
+
