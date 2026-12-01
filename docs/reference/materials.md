@@ -38,7 +38,7 @@ generated page [Material catalogue](materials-catalogue.md), which is the comple
 | `Calcite` / `Calcite-e` | Sellmeier, Ghosh 1999 (o / e) | verified | air | **0** (not set) | birefringent |
 | `YVO4` / `YVO4-e`, `aBBO` / `aBBO-e` | vendor Sellmeier sets, vendor not recorded | **unverified** | air | **0** (not set) | birefringent |
 | `TGG` | one-pole Sellmeier fitted to Schlarb & Sugg 1994 (0.40-1.18 µm, residual 6.6e-4) | approximate | air | **0** (not set) | Faraday rotators; give your crystal's data |
-| `Ta2O5`, `TiO2`, `HfO2`, `Nb2O5`, `Al2O3_film`, `SiO2_film` | generic ion-beam-sputtered Cauchy fits (thin films) | approximate | | **0** (not set) | |
+| `Ta2O5`, `Nb2O5`, `HfO2`, `TiO2`, `Al2O3_film`, `SiO2_film` (aliases `Ta2O5_film` ... `TiO2_film`) | generic ion-beam-sputtered Cauchy fits (default), plus a sourced n, k table `indexDatabase`; see [thin films](#thin-film-materials) | approximate (default), verified (table) | | 6.2e-19 (`Ta2O5`, verified), 1e-18 (`Nb2O5`, approximate), **0** (not set) for the others | |
 | `Ag`, `Au`, `Al` | metals: tabulated n + ik, Rakić et al. 1998 (Brendel-Bormann fit; 0.25-12.4, 0.25-6.2, 0.06-248 µm); for a mirror, `"after": "Ag"` gives the complex Fresnel reflection, see [metal mirrors](#metal-mirrors) | verified | vacuum | **0** (not set) | opaque: no propagation through them |
 | `CS2`, `BaF2` | [below](#cs2-liquid-carbon-disulfide-and-baf2) | verified | | 3.0e-18 (total), 2.0e-20 | orientational (CS2); cubic Kerr anisotropy (BaF2) |
 
@@ -46,7 +46,7 @@ The n2 values of the glasses and gases are typical values near 0.8-1 µm (status
 published values spread by 10-30 % (wavelength, measurement method, pulse duration). Override them for quantitative work:
 `{"target": "material:FusedSilica", "property": "n2", "value": 2.2e-20}`. The n2 of CS2 and BaF2, the Kerr anisotropy of BaF2,
 the CS2 Raman fraction and orientational response are `unverified`. **An n2 of 0 means no value was entered** (Calcite,
-YVO4, aBBO, TGG, the thin films): a nonlinear run through these materials has no Kerr effect unless you give `n2`. Thin-film indices are generic ion-beam-sputtered values with no source recorded:
+YVO4, aBBO, TGG, the thin films except Ta2O5 and Nb2O5): a nonlinear run through these materials has no Kerr effect unless you give `n2`. The default thin-film indices are generic ion-beam-sputtered values with no source recorded (see [thin films](#thin-film-materials)):
 use your coating vendor's data for real designs.
 
 Gases: `{"gas": {"species": "Ar", "pressureBar": 2, "temperatureK": 293}}` scales both the refractivity and n2
@@ -180,6 +180,41 @@ ultrafast materials import Si-Li.yml --name Si   # copy into the user library, p
 
 Python: `uf.materials.available()`, `uf.materials.show(name)`, `uf.materials.import_page(path, name=...)`, `uf.materials.refractiveindex(page, pressure_bar=...)` (the index model dict).
 
+## Thin-film materials
+
+Six thin-film materials serve the coating kinds (`quarterWave`, `stack`, `thinFilmPolarizer`; [Coatings](coatings.md)): `Ta2O5`, `Nb2O5`, `HfO2`,
+`TiO2`, `Al2O3_film` and `SiO2_film`. The names `Ta2O5_film`, `Nb2O5_film`, `HfO2_film` and `TiO2_film` are aliases. Each catalogue entry holds the
+quantities below; the generated page [Material catalogue](materials-catalogue.md) lists every number with its source and status.
+
+| quantity | what | status |
+|---|---|---|
+| `index` | the default: a generic Cauchy fit, no source recorded. It is what runs use | approximate |
+| `indexDatabase` | n and k from one published measurement (0.4 to 2.0 µm, every N-th row of the database page), see the sources below | verified |
+| `n2` | Kerr index: `Ta2O5` 6.2(23)e-19 m²/W at 1550 nm, `Nb2O5` about 1e-18 m²/W; 0 (not set) for the others | verified / approximate |
+| `n2Indicative` | `TiO2`, `HfO2`, `SiO2_film`: orders of magnitude for orientation, not used by the engine | unverified |
+| `bandgapEv` | optical band gap | unverified |
+| `multiphotonOrder` | K = ceil(Eg / hν) at 1.03 µm, derived from `bandgapEv` | unverified |
+| `damage` | `Ta2O5` single-pulse threshold at 800 nm: 0.60 J/cm² (30 fs), 1.8 J/cm² (1.3 ps) | unverified |
+
+**Sources of `indexDatabase`** (tables of the [refractiveindex.info](https://refractiveindex.info) database, CC0, written into the files by script and
+compared with the fetched page, difference 0): `Ta2O5` Gao, Lemarchand and Lequime, Opt. Express 20, 15734 (2012) (ion-assisted electron-beam film);
+`Nb2O5` and `SiO2_film` Lemarchand, private communication 2013 (magnetron-sputtered films); `HfO2` and `Al2O3_film` Franta, Nečas, Ohlídal et al., Appl.
+Opt. 54, 9108 (2015) and Proc. SPIE 9628, 96281U (2015) (electron-beam films); `TiO2` Siefke et al., Adv. Opt. Mater. 4, 1780 (2016) (ALD film). The
+table of a film from another process, such as ion-beam sputtering, differs by a few 1e-2: the default Cauchy fit sits 0.014 (`SiO2_film`,
+`Al2O3_film`) to 0.098 (`HfO2`) from the tables at 1.03 µm. To use a table, copy the arrays of `indexDatabase` into a `materials` entry
+(`"index": {"kind": "table", "wavelengthsM": [...], "n": [...]}`, wavelengths converted from µm to m; k is not used there) or put the arrays in a [user catalogue](#the-material-catalogue) file as `index`; `FilmCatalogueTests` checks the tables.
+
+**Sources of the other numbers.** `Ta2O5` n2: Jung et al., Optica 8, 811 (2021), ion-beam-sputtered tantala measured in ring resonators (value and
+uncertainty read in the paper). `Nb2O5` n2: Amotchkina et al., arXiv:1711.08192, a crude first approximation that the authors call overestimated.
+Band gaps are indicative ranges (3.8-4.0, 3.4-3.6, 3.2-3.4, 5.5-5.8 and 8-9 eV for `Ta2O5`, `Nb2O5`, `TiO2`, `HfO2`, `SiO2_film`; 6.5 eV assumed for
+`Al2O3_film`) that no source was fetched for: check them before relying on them. The damage values are those Mero et al., Opt. Eng. 44(5) (2005),
+report for sputtered Ta2O5 at 800 nm; Mero et al., Phys. Rev. B 71, 115109 (2005), find that thresholds follow the band gap and the pulse duration
+(roughly τ^0.3 below about 20 ps). Both papers were known to the author only through search summaries.
+
+**Not in the catalogue yet.** The multiphoton cross-section β_K, Keldysh parameters (effective mass, collision time), the dispersion of n2 and
+k(λ) beyond the tables have no fetched source, so none is given; the damage threshold of the other five films and the bandgap / duration scaling as a
+formula are open (see `docs/design/roadmap-internal.md`, K7).
+
 ## Validation
 
 | check | reference | tolerance | test |
@@ -196,7 +231,7 @@ Python: `uf.materials.available()`, `uf.materials.show(name)`, `uf.materials.imp
 
 * **n2 values are typical, not measured for your sample.** Most are `approximate` (10-30 % spread), several `unverified`,
   and an n2 of 0 means no value was entered. Override them for quantitative nonlinear work, or run with `strictMaterials`.
-* **Thin-film and vendor indices have no recorded source** (the films, YVO4, aBBO): use your vendor's data.
+* **The default thin-film indices and the vendor indices have no recorded source** (the Cauchy fits of the films, YVO4, aBBO): use your vendor's data or the sourced film tables.
 * **Indices are at room temperature**, except the e-ray of `LiNbO3` and `MgO:LiNbO3` ([Crystals](crystals.md#keys)) and the
   gases (scaled with density).
 * **The Sellmeier sets hold inside their validity range** (in the catalogue file, `validRangeUm`); outside it the formula is
