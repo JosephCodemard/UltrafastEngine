@@ -213,8 +213,13 @@ unverified), n₀ = `layerIndex`, m* = `effectiveMass` m_e, τ_c = `collisionTim
 index change acts as the phase k₀ Δn L_eff (frequency by frequency with `frequencyResolved`, as in the core), so the carriers made
 during the pulse lower the index and shift it to the blue. Every carrier takes K photons (K ħω₀) from the pulse; with τ_c the
 inverse bremsstrahlung absorbs as well, and `avalanche` adds impact ionisation with the core's cross-section. The enhancement acts
-on the K-photon rate only: the avalanche and the inverse bremsstrahlung use the incident intensity (put their enhancement into
-`collisionTimeS` or `leffM`). The element reports `peakCarrierDensityM3`, `criticalDensityFraction` (of ρ_c = ε₀ m* ω₀² / e²),
+on the K-photon rate only: the avalanche and the inverse bremsstrahlung use the incident intensity. `leffM` is one path for the
+phase, the inverse bremsstrahlung and the volume in which the carriers take their K photons; to first order the reflected phase
+weights Δn by the local enhancement while the K-photon energy does not, so with η ≠ 1 the two cannot both be exact (a separate
+phase path is not modelled). As every 1-D element, the operator works at the on-axis intensity of a beam of area A: the shift is
+the on-axis value, and for a Gaussian beam the beam-averaged absorbed energy is about 1/K of the reported one (the density falls
+as exp(−2K r²/w²)). In a segment shared with a `kerr` whose `selfSteepening` is true, the ω/ω₀ factor also multiplies the
+plasma terms (as in the core's bulk elements). The element reports `peakCarrierDensityM3`, `criticalDensityFraction` (of ρ_c = ε₀ m* ω₀² / e²),
 `freeCarrierAbsorbedJ` (energy absorbed per reflection, in the loss budget as `absorption`) and warns (flag `freeCarrierDensity`)
 from 1e26 m⁻³, where dielectric coatings damage with femtosecond pulses. A `kerr` with a number next to a `freeCarriers` shares
 its segment (n2 = n2LeffM3PerW / leffM), so both act at once.
@@ -601,5 +606,6 @@ lab recordings (only synthetic data with known answers).
   absorbed completely is not recoverable.
 * Wavefront operators change the pulse only when the beam carries a transverse profile (spatial models).
 * `kerr` and `freeCarriers` use one effective beam area (no intensity per radial sample) and no dispersion inside the
-  nonlinear path; in `freeCarriers` the enhancement drives only the K-photon rate.
+  nonlinear path; in `freeCarriers` the enhancement drives only the K-photon rate, one `leffM` serves the phase and
+  the absorption, and the absorbed energy is the on-axis (flat-top) value.
 * General low-rank and learned field operators are not built in: add them as your own operator kinds (above).

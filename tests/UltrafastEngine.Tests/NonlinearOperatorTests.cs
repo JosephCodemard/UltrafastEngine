@@ -106,7 +106,7 @@ namespace UltrafastEngine.Tests
             Assert.Less(MaxRelDiff(r1.Output.Ax, r.Output.Ax), 1e-12, "enhancement = sigmaK x enhancement^K");
         }
 
-        [Test(Category = "transform", Reference = "energy balance of K-photon absorption: each carrier takes K hbar omega0, so the absorbed energy is K hbar omega0 rho A Leff (small depletion)", Tolerance = "2e-3")]
+        [Test(Category = "transform", Reference = "energy balance of K-photon absorption: each carrier takes K hbar omega0, so the absorbed energy is K hbar omega0 rho A Leff (small depletion)", Tolerance = "5e-3 (the density falls by about 1e-3 x K along Leff)")]
         public void FreeCarriers_AbsorbedEnergy_IsKPhotonsPerCarrier_AndKerrAddsItsB()
         {
             int K = 3; double sigma = 1e-37, rhoN = 2e28, leff = 2e-6, p0 = 1e7;   // absorbs about 1e-3: the density barely falls along Leff

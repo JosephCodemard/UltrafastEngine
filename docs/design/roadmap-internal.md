@@ -247,7 +247,7 @@ Models follow 0.1: **Opus** for device kernels and the physics-critical rows, **
 | K2 | Sonnet | M | K1 | linear operators `resonance`, `gdSpline`, `coatingTable`; `hold` constraint (1) | causal to numerical precision; Lorentzian GDD integral; `hold` exact | done 2026-12-01 |
 | MD3 | Sonnet | M | — | fit diagnostics: profile likelihood, bound / constraint flag, per-condition spectral metrics in `fit.json` (1) | profile interval of a known problem; flag on a bound | open |
 | MD4 | Sonnet | S | — | `pulse/energyScale` fit parameter with a prior (3) | recovers a known scale | open |
-| K3 ⚛ | Opus | L | K1, K2 | nonlinear transform operators `kerr` (physical intensity, gamma(omega)) and `freeCarriers` (K-photon, Drude) (1) | flat table equals thin-plate SPM; analytic Drude shift; B linear in energy; GPU or noted CPU fall-back | open |
+| K3 ⚛ | Opus | L | K1, K2 | nonlinear transform operators `kerr` (physical intensity, gamma(omega)) and `freeCarriers` (K-photon, Drude) (1) | flat table equals thin-plate SPM; analytic Drude shift; B linear in energy; GPU or noted CPU fall-back | done 2026-12-01 |
 | MB1 | Sonnet | S-M | — | `spectrogram(kind=gate / wigner / frog)`, evolution animation (3) | chirped Gaussian tilt equals GDD (sign, value) | open |
 | MB2 ⚛ | Opus | M | — | `measuredField` element / initial condition (3) | own spectrum and phase injected reproduce the downstream result to 1e-9 | open |
 | MC3 | Sonnet | S-M | — | `ner_map`, `ner_vs_ellipticity` (3) | analytic NER transmission, low-B limit | open |

@@ -120,6 +120,7 @@ namespace UltrafastEngine.Plugins.Fitting
             if (HasTable)
             {
                 q = TableKerr.Run(p, N2LAt(), SelfSteepening, area, sign, out int steps);
+                if (TableKerr.Capped) Context.Warnings.Add("transform '" + Context.ElementId + "' operator #" + Index + " (kerr, n2 Leff table): the nonlinear phase needs more than " + TableKerr.MaxSteps + " RK4 steps; the step was capped and the result is less accurate -- reduce n2 Leff or the pulse energy, or use a number (core segment)");
                 Context.Notes.Add(string.Format(CultureInfo.InvariantCulture, "operator #{0} (kerr, n2 Leff table): CPU stepper, {1} RK4 step(s), {2:G3} s (a frequency-dependent n2 Leff has no device kernel)", Index, steps, sw.Elapsed.TotalSeconds));
             }
             else
@@ -215,6 +216,7 @@ namespace UltrafastEngine.Plugins.Fitting
         public override PulseField Apply(PulseField p) => Apply(p, null);
         public override PulseField Apply(PulseField p, ActiveContext ctx) => ThinLayer.RunFreeCarriers(p, ctx, Kerr, Carriers);
         public override PulseField Invert(PulseField p, double regularization) => Carriers.Invert(Kerr.Invert(p, regularization), regularization);
+        /// <summary>Booked as absorption: the free carriers take the energy (the Kerr part only moves it in frequency).</summary>
         public override string LossMechanism => "absorption";
     }
 
@@ -325,6 +327,9 @@ namespace UltrafastEngine.Plugins.Fitting
     /// </summary>
     public static class TableKerr
     {
+        public const int MaxSteps = 100000;
+        /// <summary>True when the last <see cref="Run"/> needed more than <see cref="MaxSteps"/> steps (the phase per step then exceeds 0.05 rad).</summary>
+        [ThreadStatic] public static bool Capped;
         public static PulseField Run(PulseField p, Func<double, double> n2L, bool selfSteepening, double areaM2, double sign, out int steps)
         {
             var g = p.Grid; int n = g.N; double c = PhysicalConstants.SpeedOfLightMPerS, w0 = g.ReportOmega;
@@ -337,7 +342,9 @@ namespace UltrafastEngine.Plugins.Fitting
             }
             bool hasY = p.Ay.Any(z => z != Complex.Zero);
             double pk = Results.PulseMetrics.TemporalPower(p).Max();
-            steps = (int)Math.Min(100000, Math.Max(1, Math.Ceiling(gmax * pk / 0.05)));
+            double want = Math.Ceiling(gmax * pk / 0.05);
+            steps = (int)Math.Min(MaxSteps, Math.Max(1, want));
+            Capped = want > MaxSteps;
             double h = 1.0 / steps;
             var x = (Complex[])p.Ax.Clone(); var y = hasY ? (Complex[])p.Ay.Clone() : null;
             void Rate(Complex[] sx, Complex[] sy, Complex[] dx, Complex[] dy)

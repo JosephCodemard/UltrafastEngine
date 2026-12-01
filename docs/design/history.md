@@ -1488,3 +1488,27 @@ A measured pedestal trace with its floor recorded as 0 was silently handled by d
 * Tests (`CoatingOperatorTests`, 11): impulse response zero before t = 0 (below 1e-3 of the peak with the 1/x tail of H - 1 cut at 2000 gamma; an anti-causal copy fails), analytic -2 gamma exp(-gamma t) after; dip phase against the cepstral `MinimumPhase` (0.02 rad); group-delay integral and winding against 4 atan(W/gamma); GDD extremes; quadratic `gdSpline` and linear-GDD `coatingTable` to 1e-9 rad; reflectance-only table causal; `hold` exact.
 * Left open: the nonlinear K3 operators; Python builders for the new operators (the plugin has none for the existing ones either); a net48 test run (build only).
 
+
+## Stage XX -- WP K3: nonlinear transform operators kerr and freeCarriers  (2026-12-01, `dev/wp-k3`, macOS arm64)
+
+New `plugins/fitting/src/NonlinearOperators.cs`: `kerr` (n2 Leff as a number or `gammaTable`, `selfSteepening`) and `freeCarriers` (K-photon carriers, Drude index with an effective mass, K-photon and inverse-bremsstrahlung absorption, avalanche, recombination) with the physical intensity P / A. The area comes from the operator's `areaM2` / `beamRadiusM`, the element's new `beam` key, the carried profile's effective area, the tracked beam or inputBeam (else an error naming them). Readings: `kerrBRad` (added to the element's B), `peakCarrierDensityM3`, `criticalDensityFraction`, `freeCarrierAbsorbedJ` (loss budget `absorption`), `transformNonlinearS`; flag `freeCarrierDensity` from 1e26 m^-3.
+
+* Decision (the open point of K1): the nonlinear operators are field operators of the transform's active element. Each runs as a thin dispersionless core `EnvelopeProblem` (constant area, no Raman, length `leffM`, 1 um for kerr alone) through `Steppers.Propagate`, so it uses the run's compute back-end (GPU on PoCL checked equal to the CPU to 1e-9). The coating's linear operators stay outside the segment as ordinary linear terms. The few-um path has no dispersion, so `TransformTerm` never needs `TryPhaseAmplitude`. A scalar kerr next to a freeCarriers shares one segment. A `gammaTable` has no device kernel (it is not the core's area-ratio form), so it runs on a CPU RK4 (0.05 rad per step, a warning above 1e5 steps), timed in the note.
+* Decision: freeCarriers reuses the core `PlasmaResponse` with one `MpiRate` channel. sigma_K is per neutral (the core's `mpi` convention) and is multiplied by enhancement^K; each carrier costs K hbar omega0. The `neutralDensityM3` default comes from `defaults:solidIonization` (unverified). There is no collision time unless one is given. Core change: `PlasmaResponse.DrudeMassRatio` (default 1, results unchanged) scales rho_c in the Drude index, the inverse bremsstrahlung, the avalanche cross-section and the device form.
+* Tests (`NonlinearOperatorTests`, 6):
+  * a flat table (CPU, 2e-6) and a number (core, 1e-10) each equal the core thin plate at B = 2, with and without self-steepening;
+  * B = k0 n2Leff P / A doubles with the energy and equals the phase at the peak;
+  * the closed-form Drude blue shift and peak density of a K-photon density for a Gaussian (3.5e-4);
+  * absorbed energy = K hbar omega0 rho A Leff;
+  * the warning, the inputBeam area, the error without a beam, and the inversion.
+
+  Also fixed a net48 build break in `CoatingOperatorTests` (the `^1` index).
+* Physics review: no blocking errors. Fixed: the stated tolerance, and a warning when the RK4 step count hits its cap.
+* Left open, documented as limits:
+  * 1-D on-axis values: for a Gaussian beam, the beam-averaged absorbed energy is about 1/K of the reported one.
+  * One `leffM` serves both the phase and the absorption (no separate phase path for eta != 1).
+  * The enhancement drives only the K-photon rate.
+  * In a segment shared with a self-steepening kerr, the plasma terms are multiplied by omega/omega0.
+  * No intensity per radial sample in radial models.
+* Not tested: frequencyResolved against a closed form, avalanche growth, recombination, and a non-flat gammaTable in the weak limit.
+
