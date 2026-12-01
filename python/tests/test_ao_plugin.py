@@ -60,9 +60,11 @@ def test_strehl_of_an_aberrated_focus_follows_the_exact_axis_field_and_marechal(
 
 def test_device_twin_matches_the_engine_deformable_mirror():
     """The NumPy influence matrix reproduces the engine's wavefront for one driven actuator: correlation above 0.999, rms difference below 4 % of the rms (the sensor
-    averages over lenslets and the modulator over its 4 x 4 sub-cells), peak within 5 %; the surface-to-wavefront factor 2 cos(aoi) is in both."""
+    averages over lenslets and the modulator over its 4 x 4 sub-cells), peak within 5 %; the surface-to-wavefront factor 2 cos(aoi) is in both. The mirror surface is pinned to 7 cells per actuator: the engine resamples the
+    surface cells onto the 31 um bench grid, and at the default 5 cells (50 um) that resampling aliases and adds 4.2 % rms to the twin comparison (0.026 at 7, 0.029 at 4); the twin
+    models a continuous surface, so the test must not measure the engine's cell-to-grid resampling."""
     for aoi in (0.0, 0.8):
-        bn = DmBench(actuators=16, pitch_m=0.25e-3, lenslets=16, incidence_angle_rad=aoi)
+        bn = DmBench(actuators=16, pitch_m=0.25e-3, lenslets=16, incidence_angle_rad=aoi, samples_per_actuator=7)
         cmd = np.zeros(256); cmd[8 * 16 + 8] = 100e-9
         w, x, y = bn.wavefront_waves(cmd)
         X, Y = np.meshgrid(x, y, indexing="ij")

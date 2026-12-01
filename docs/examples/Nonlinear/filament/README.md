@@ -83,7 +83,7 @@ carrier only, and print the same key numbers.
 * `summary.json` → `elements[0].values`: `peakElectronDensityM3` (2.0e22 m⁻³) and `peakIonizationFraction` (7.9e-4).
 * The spectrum broadens (B = 6.65 rad) and its centroid moves to the red (815 nm). The simulated FWHM is 50.93 fs, longer than the
   40 fs input; the transform limit of the broadened spectrum is 15.3 fs.
-* The FROG and its retrieval: `retrieved/retrieval.json` (G = 1.9e-4 when it stops at the 300-iteration limit, FWHM 50.1 fs against 50.9 fs simulated, within 2 %);
+* The FROG and its retrieval: `retrieved/retrieval.json` (G = 1.9e-4 when it stops at the 300-iteration limit, FWHM 50.0 fs against 50.9 fs simulated, within 2 %);
   `retrieved/retrieved_spectrum.csv` can be the input of another run
   (`"pulse": {"shape": "spectrum", "spectrum": {"csv": "retrieved/retrieved_spectrum.csv"}, "energyJ": 3.7e-4}`). The SHG-FROG cannot
   tell E(t) from E*(-t), so the sign of the chirp of the retrieved pulse is ambiguous (the retrieval notes say so).
