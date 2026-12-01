@@ -908,7 +908,7 @@ namespace UltrafastEngine.Engine
             var e0 = map.ToField(p.Ax);
             if (vector) e0 = e0.Concat(map.ToField(p.Ay)).ToArray();
             stats.Representation = "carrier-resolved field (" + nf + " points, x" + map.Oversample + (vector ? ", x and y" : "") + ")";
-            rec.Values["fieldSamplesPerCycle"] = 2 * Math.PI / (g.OmegaCenter * map.Field.DTime);   // WP fix-8a: read by the birth-phase warning
+            rec.Values["fieldSamplesPerCycle"] = 2 * Math.PI / (g.ReportOmega * map.Field.DTime);   // WP fix-8a: read by the birth-phase warning
             if (vector) rec.Notes.Add("vector (x, y) carrier-resolved propagation (cubic Kerr anisotropy: the orthogonal wave, XPW, needs the y component)");
             if (vector) zs?.Attach(stats, s => (map.ToEnvelope(s.Take(nf).ToArray()), map.ToEnvelope(s.Skip(nf).ToArray())));
             else zs?.Attach(stats, s => (map.ToEnvelope(s), null));

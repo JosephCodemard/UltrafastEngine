@@ -1180,7 +1180,7 @@ Grid, carrier and solver accuracy.
 | `CarrierResolved_OneCyclePulse_FollowsTheSimpleWaveSolution` | exact simple-wave solution e = e0(t - kappa e^2 z) of de/dz + kappa e^2 de/dt = 0 (real-field Kerr, no dispersion) | 2 % of the nonlinear change |
 | `PositiveFrequencyEquation_EqualsAnIndependentIntegration` | independent RK4 integration of the positive-frequency equation dA/dz = i gamma P+[\|A\|^2 A] | 1e-4 of the peak amplitude |
 | `PositiveFrequencyEquation_OneCyclePulse_KeepsEnergyAndPhotonNumber` | conservation laws of dA/dz = i gamma P+[\|A\|^2 A] f(omega): energy (f = 1), photon number (f = omega / omega0) | 1e-6, 1e-5 |
-| `Spatial_OneCyclePulse_KeepsTheEnergyAndFlagsZeroFrequency` | conservation of energy by the positive-frequency equation dA/dz = L A + i k0 n2 P+[\|A\|^2 A] with unitary L (diffraction) | 1e-5 |
+| `Spatial_OneCyclePulse_KeepsTheEnergyAndFlagsZeroFrequency` | conservation of energy by the positive-frequency equation dA/dz = L A + i k0 n2 P+[\|A\|^2 A] with unitary L (diffraction) | 1e-7 |
 
 ## OpenBugRegressionTests
 

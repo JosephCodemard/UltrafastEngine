@@ -1350,3 +1350,13 @@ Bug-hunter method: each item reduced to a minimal test against an analytic or pu
 * **(7) P8 Gouy π slip: fixed.** The tracker applied a duct as one matrix and 1/2 arg(A + B/q) is defined modulo π; ducts now go in steps of
   gL ≤ π/4. `CarriedBeam.Through` is right once the tracker is continuous (two beams in one duct stay within π of each other). Test against
   −gL for the duct's mode and a stepwise unwrap (fails without the fix: −2.43 instead of −15).
+* Checks: C# fast run 866 pass, 0 fail, 11 skipped (after regen; one wall-time GPU test failed once under load, passes alone); slow `Uppe_*`
+  and `KerrLensTests` pass; `example_check.py --against dev/2026-11` (strict options): only rounding-level changes (edge fractions at 1e-4);
+  the filament README re-quoted; `Nonlinear/ppln-dfg` reports one quoted line not reproduced with an unchanged summary (pre-existing, not
+  this WP). mkdocs strict and style lint green. Python not changed (not run).
+* Physics review (Opus): fixed — the crystal beam's zR now also follows the main field's carrier (n ω, not n only: a beam after an SHG
+  stage), `fieldSamplesPerCycle` uses the reported carrier, the zR quoted in `limitations.md` (5.5 mm), the spatial energy tolerance (1e-7).
+  Recorded, not fixed: the birth-phase warning's 110 / S² is fitted to argon at 10¹⁴ W/cm² (at lower field the 10 % point lies above
+  S = 33); `SelfFocusingN2` is tested for linear light only (circular light and vector Raman not), σ > 2 gives n2 ≤ 0 without a message;
+  input light at ω ≤ 0 in the spatial model is booked but not tested; several tolerances sit near the measured residuals (4 % vs 3.6 % at
+  τc = 2 fs, air density 6 % vs 4.7 %). The branch was cut before G5 and fix-8b: merge `Nonlinear.cs` and `limitations.md` with care.

@@ -66,7 +66,7 @@ namespace UltrafastEngine.Tests
         /// <summary>WP fix-8a (open item of WP P11): the spatial model drove omega &lt;= 0 too, where its linear term has no index and damps
         /// the light, so a one-cycle pulse lost energy there without a flag (booked as 'numerical'). Its drive is now kept off omega &lt;= 0
         /// as in the 1-D model: with a constant coupling and unitary diffraction the energy is kept, and the zeroFrequency flag is raised.</summary>
-        [Test(Reference = "conservation of energy by the positive-frequency equation dA/dz = L A + i k0 n2 P+[|A|^2 A] with unitary L (diffraction)", Tolerance = "1e-5")]
+        [Test(Reference = "conservation of energy by the positive-frequency equation dA/dz = L A + i k0 n2 P+[|A|^2 A] with unitary L (diffraction)", Tolerance = "1e-7")]
         public void Spatial_OneCyclePulse_KeepsTheEnergyAndFlagsZeroFrequency()
         {
             // 1.5 cycles at 2 um, w = 1 mm (zR = 1.6 m >> L), dispersionless bulk; B = k0 n2 I0 L = 3 on axis
@@ -79,7 +79,7 @@ namespace UltrafastEngine.Tests
             var g = r.Output.Grid;
             Assert.True(g.OmegaAbsolute.Any(x => x <= 0), "the envelope grid reaches zero frequency");
             Assert.Greater(r.Records[0].BIntegralRad, 2.5, "B near 3 on axis");
-            Assert.Close(r.Input.TotalEnergyJ(), r.Output.TotalEnergyJ(), 1e-5, 0, "energy kept (before: lost at omega <= 0)");
+            Assert.Close(r.Input.TotalEnergyJ(), r.Output.TotalEnergyJ(), 1e-7, 0, "energy kept (stepper tolerance; observed 1.7e-8); the flag below is what tells the old code from the new");
             Assert.True(r.Validity.Any(v => v.Code == "zeroFrequency"), "zeroFrequency flagged");
             Assert.True(r.Warnings.Any(x => x.Contains("zero frequency") && x.Contains("transverse grid")), "the warning names the spatial model");
         }
