@@ -7,8 +7,8 @@ panel in 15 s), asserts its key number against a reference, and has an animation
 
 | example | the story | the number it checks |
 |---|---|---|
-| [dm-correction](dm-correction/README.md) | measure, calibrate and correct a defocus + astigmatism + coma aberration with a 10 x 10 deformable mirror; Zernike decomposition before and after | Strehl 0.32 to 0.89 (modal 0.97); slope rms falls by 1 - gain per loop step |
-| [sensorless-correction](sensorless-correction/README.md) | no wavefront sensor: modal search and SPGD from the focal peak alone | Strehl 0.39 to 0.94; 36 against 240 camera exposures |
+| [dm-correction](dm-correction/README.md) | measure, calibrate and correct a defocus + astigmatism + coma aberration with a 10 x 10 deformable mirror; Zernike decomposition before and after | Strehl 0.32 to about 0.9 (modal about 0.97); slope rms falls by 1 - gain per loop step |
+| [sensorless-correction](sensorless-correction/README.md) | no wavefront sensor: modal search and SPGD from the focal peak alone | Strehl 0.39 to about 0.9; 36 against 240 camera exposures |
 | [aberrated-high-power](aberrated-high-power/README.md) | the deformable mirror protects a Kerr plate from hot spots in a 2 GW beam | peak nonlinear phase 1.55 to 0.69 rad |
 | [component-gallery](component-gallery/README.md) | the four `ao` elements side by side, each against an analytic answer: a poked actuator, a blazed-grating SLM, a two-pulse shaper, an AOPDF chirp |
 | [slm-beam-shaping](slm-beam-shaping/README.md) | smiley, square, ring and spot array from a phase-only SLM with 8-bit grey levels; a full 1920 x 1080 panel | engine against the Fourier prediction of the written phase: correlation 0.98-0.99 |
