@@ -300,6 +300,24 @@ namespace UltrafastEngine.Tests
             }
         }
 
+        [Test(Category = "gpu", Reference = "WP K3: the kerr + freeCarriers transform operators run as a thin core segment (Kerr, K-photon plasma with an effective Drude mass) on the device; the result equals the CPU run", Tolerance = "1e-9")]
+        public void NonlinearTransformOperators_RunOnTheDevice()
+        {
+            var tr = O("id", "mirror", "type", "transform");
+            tr.Set("operators", new JsonArray(new JsonValue[] { O("kind", "spectralPhase", "gddFs2", -200.0), O("kind", "kerr", "n2LeffM3PerW", 2e-24, "areaM2", 1e-8),
+                O("kind", "freeCarriers", "order", 3, "sigmaK", 1e-36, "leffM", 2e-6, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "layerIndex", 2.1, "collisionTimeS", 1e-15, "avalanche", true, "areaM2", 1e-8) }));
+            var sys = Sys(tr, O("id", "mirror2", "sameAs", "mirror"));
+            JsonObject Run(JsonObject compute) => O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "peakPowerW", 1e7), "grid", O("auto", false, "n", 2048, "windowS", 3e-12), "compute", compute);
+            var cpu = Go(sys, Specs.RunSpec.FromJson(Run(O("backend", "cpu"))));
+            foreach (var b in AllDevices())
+            {
+                var d = Go(sys, Specs.RunSpec.FromJson(Run(On(b))));
+                Assert.True(d.Records.All(x => x.Notes.Any(n => n.Contains("thin core segment") && n.Contains("device: "))), b.Name + ": both reflections ran on the device: " + string.Join(" | ", d.Records.SelectMany(x => x.Notes)));
+                Assert.Less(Diff(d, cpu), 1e-9, b.Name + ": output field against the CPU");
+                Assert.Close(cpu.Records[1].Values["peakCarrierDensityM3"], d.Records[1].Values["peakCarrierDensityM3"], 1e-9, 0, b.Name + ": peak density");
+            }
+        }
+
         [Test(Category = "gpu", Reference = "cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear, Steppers.AdaptiveErk43Ip with domain walls)", Tolerance = "1e-09")]
         public void Chi2CoupledWaves_ShgQpmAndOpa_MatchTheCpu()
         {

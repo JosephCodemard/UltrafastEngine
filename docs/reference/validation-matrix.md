@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **930 tests** in 99 classes. **638** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **937 tests** in 100 classes. **644** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -46,7 +46,7 @@ Every C# test of the engine: **930 tests** in 99 classes. **638** of them check 
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 5 | 5 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 47 | 42 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 48 | 43 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [HITRAN plugin: speed and caching of the line sum](#hitranspeedtests) | `HitranSpeedTests` | 8 | 1 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
@@ -72,6 +72,7 @@ Every C# test of the engine: **930 tests** in 99 classes. **638** of them check 
 | [Multi-trace FROG retrieval (double FROG)](#multitraceretrievaltests) | `MultiTraceRetrievalTests` | 2 | 2 |
 | [Nonlinear ellipse rotation and the vector Kerr / Raman tensor](#nertests) | `NerTests` | 10 | 10 |
 | [Non-collinear OPA and DFG: angle from the arms, output tilts, parametric gain](#noncollinearopatests) | `NoncollinearOpaTests` | 8 | 8 |
+| [Fitting plugin: nonlinear operators (kerr, freeCarriers)](#nonlinearoperatortests) | `NonlinearOperatorTests` | 6 | 5 |
 | [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 5 | 5 |
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 9 | 6 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
@@ -828,6 +829,7 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `MacOs_ListsTheAppleGpuAsSinglePrecision_AndPoclAsUsable` | G0: on macOS both Apple's OpenCL.framework and the .icd vendor libraries (Homebrew PoCL) are enumerated | -- |
 | `MixedPrecision_IsRefusedForHighDynamicRangeInstruments_AndIgnoredOnTheCpu` | -- | -- |
 | `MixedPrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria` | acceptance of the FP32 study (docs/reference/speed.md): energy 1e-6, spectrum L1 1e-4 against double precision | 1e-6, 1e-4 |
+| `NonlinearTransformOperators_RunOnTheDevice` | WP K3: the kerr + freeCarriers transform operators run as a thin core segment (Kerr, K-photon plasma with an effective Drude mass) on the device; the result equals the CPU run | 1e-9 |
 | `Plasma_IonisationDrudeAndAvalanche_MatchTheCpu` | cross-check: the CPU solver (PlasmaResponse.Run, DispersiveResponses.AddRate); the device takes the rate from a ln W / ln I table (PlasmaDeviceSpec) | 1e-12 with an exact table (MPI); 1e-4 field, 1e-3 peak density and B for PPT / Keldysh (table at channel kinks, step path) |
 | `SinglePrecisionOnlyDevice_TakesSingleRunsOnly_OtherElementsAndRunsStayOnTheCpu` | G1, G7: a device without FP64 (the Apple GPU) is used only with compute.precision single, and only for elements whose kernels exist in single precision | -- |
 | `SinglePrecision_BeerLambertAndVectorPlate_BothSteppers_MatchDouble` | Beer-Lambert law exp(-alpha L) (analytic); cross-check: the CPU in double for a vector Kerr + Raman plate with both steppers | 1e-6 (energy), 1e-5 (field at e^-40) |
@@ -1245,6 +1247,19 @@ Non-collinear OPA and DFG: angle from the arms, output tilts, parametric gain.
 | `Nopa_OutputTilts_ConserveTransverseMomentum` | transverse momentum at the exit face: w_p sin t_p = w_s sin t_s + w_i sin t_i | 1e-6 |
 | `Nopa_PlaneWaveGain_FollowsTheMismatchedParametricGain` | Cerullo & De Silvestri, Rev. Sci. Instrum. 74, 1 (2003): G = 1 + (Gamma/g)^2 sinh^2(g L), g^2 = Gamma^2 - (dk/2)^2 | 2 % |
 | `SequentialAndBranched_GiveTheSameNopa` | one crystal as a Sequential and as a Branched system | 1e-9 |
+
+## NonlinearOperatorTests
+
+Fitting plugin: nonlinear operators (kerr, freeCarriers).
+
+| test | reference | tolerance |
+|---|---|---|
+| `FreeCarriers_AbsorbedEnergy_IsKPhotonsPerCarrier_AndKerrAddsItsB` | energy balance of K-photon absorption: each carrier takes K hbar omega0, so the absorbed energy is K hbar omega0 rho A Leff (small depletion) | 2e-3 |
+| `FreeCarriers_DrudeShift_EqualsTheAnalyticBlueShift` | Drude blue shift of a K-photon density (Couairon & Mysyrowicz, Phys. Rep. 441, 47 (2007), eq. 6 and 15, first order in rho) for a Gaussian, in closed form; the shift is blue | 2e-3 (measured 3.5e-4: the density is sampled before each time step, a second-order offset in dt / tau) |
+| `FreeCarriers_WarnsNearTheDamageDensity` | dielectric coatings damage at 1e26-1e27 m^-3 with femtosecond pulses: the operator warns from 1e26 m^-3 | -- |
+| `Kerr_BIntegral_IsLinearInPulseEnergy` | B = k0 n2Leff P_peak / A with the physical intensity: linear in the pulse energy; the phase at the peak equals B (no self-steepening) | 1e-9 (ratio), 1e-6 (phase) |
+| `Kerr_FlatTableAndNumber_EqualTheCoreThinPlate` | WP K3 acceptance: kerr with a flat n2 Leff table (CPU stepper) and with a number (core segment) equals the core SPM of a thin plate of the same n2 L (envelope NLSE without dispersion, Agrawal), with and without self-steepening | 1e-8 (core segment; measured 1e-10), 2e-5 (CPU table stepper against the adaptive plate, tolerance 1e-6; measured 2e-6) of the peak field |
+| `Kerr_NeedsABeam_AndUsesTheInputBeam_AndInvertsExactly` | -- | -- |
 
 ## OneCycleTests
 
