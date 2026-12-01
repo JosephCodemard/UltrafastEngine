@@ -362,7 +362,7 @@ A parametric deformable mirror on the carried transverse profile: actuator layou
 | `clearApertureRadiusM` | number | m | 0 | Radius of the circular clear aperture (0 = the actuator footprint) |
 | `marginPitches` | number |  | 0.5 | Border around the outermost actuators, in pitches |
 | `reflectivity` | number |  | 1 | Power reflectivity |
-| `samplesPerActuator` | integer |  | 4 | Surface cells per actuator pitch along x and y |
+| `samplesPerActuator` | integer |  | 5 | Surface cells per actuator pitch along x and y (use an odd number: every actuator of a square layout then sits on a cell centre and a poked actuator reads at its peak; 4 reads 6 % low) |
 | `designWavelengthM` | number | m | the carrier | Wavelength at which the optical path becomes a phase |
 
 ### `delay`

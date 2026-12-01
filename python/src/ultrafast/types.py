@@ -592,7 +592,7 @@ class DeformableMirrorElement(TypedDict, total=False):
     reflectivity: float
     """Power reflectivity Default: 1."""
     samplesPerActuator: int
-    """Surface cells per actuator pitch along x and y Default: 4."""
+    """Surface cells per actuator pitch along x and y (use an odd number: every actuator of a square layout then sits on a cell centre and a poked actuator reads at its peak; 4 reads 6 % low) Default: 5."""
     designWavelengthM: float
     """Wavelength at which the optical path becomes a phase [m] Default: the carrier."""
     sameAs: str
