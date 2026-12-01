@@ -40,6 +40,23 @@ jobs:
           dotnet src/UltrafastEngine.Cli/bin/Release/net10.0/ultrafast.dll devices || true
       - name: C# tests, .NET 10, including slow
         run: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --slow
+
+  tests-net48-mono:
+    # Separate job (2026-12-01): net10.0 and net48 slow suites in one job exceeded the 90-minute limit.
+    name: C# tests, .NET Framework 4.8 build on Mono, including slow
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Install Mono (net48 reference assemblies and runtime)
+        run: sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update && sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y mono-complete
+      - name: Install PoCL (a CPU OpenCL device with FP64, so GpuTests run instead of skipping)
+        run: sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y pocl-opencl-icd ocl-icd-libopencl1 clinfo
+      - name: Build everything
+        run: dotnet build UltrafastEngine.sln -c Release
       - name: C# tests, .NET Framework 4.8 build on Mono, including slow
         run: mono tests/UltrafastEngine.Tests/bin/Release/net48/UltrafastEngine.Tests.exe --slow
 
