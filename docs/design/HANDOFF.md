@@ -189,8 +189,11 @@ pull-request run of the same commit was cancelled by concurrency, not by a failu
 
 Checkpoint (`dev/2026-11` at `ee09497`, before fix-10): net10.0 and net48 build, 0 errors; C# `--slow` 903 passed, 0 failed, 2 skipped; Python with pyNLO
 and `ULTRAFAST_SLOW=1` 582 passed, 2 failed (both fixed by fix-10), 1 skipped; mkdocs strict, style lint (41 baseline hits) green; example lint 2 problems
-(fixed by fix-10). net48 tests not run (no Mono: needs `brew install mono`, owner). **CI:** the run of `ee09497` was cancelled by the push of
-fix-10; read the run of the push after it (`gh run list --branch dev/2026-11`) before 3c. Q2's C# coverage number is still to be read from a green run.
+(fixed by fix-10). net48 tests not run (no Mono: needs `brew install mono`, owner). **CI: green on `c34791d` (2026-12-01), every job**, including Windows, arm64, Docs and example check, and the PoCL
+`GpuTests` job (fix-7 closed). Two CI fixes on the way: fix-11 (a Windows path separator in `ZemaxConnectionTests`; four example READMEs whose
+noise-driven numbers differ between macOS and Linux are now quoted as bounds) and the Mono net48 slow suite moved into its own job
+(`tests-net48-mono`; the combined job hit the 90-minute limit; Mono alone takes about 60 minutes). Q2's C# coverage number is still to be
+read from the artefact of the coverage job (`gh run download`) and put into `docs/testing.md`.
 
 Next: session 3c (below). Old plan of 3b, kept for the record:
 
