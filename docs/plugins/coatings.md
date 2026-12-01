@@ -77,6 +77,13 @@ phi(omega) = -(2 omega / pi) PV integral from 0 to infinity of ln|r(omega')| / (
 outside the table; no zeros of r in the upper half plane. A real coating can add a non-minimum-phase part (a pure delay, an all-pass
 phase) that no reflectance table can reveal, so treat the result as the part of the phase that the magnitude forces.
 
+## Limits
+
+* The derivative stencils step 1e-4 of omega: a group delay above about 4 ps at 1 µm, or a feature narrower than about 0.4 nm, is not resolved.
+* An exactly matched coating (r = 0) has no phase; the delay there is meaningless and may return NaN.
+* `emulate_measurement` samples a fixed grid; for a thick plate with fringes finer than a few samples per fringe, narrow the wavelength range.
+* The stored-energy formula uses Re n and the group index: exact for transparent layers, approximate in absorbing ones. The incident medium must be lossless.
+
 ## Validation
 
 Each analytic item has its own test in `CoatingsTests`:

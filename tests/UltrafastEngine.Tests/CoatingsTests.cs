@@ -109,6 +109,22 @@ namespace UltrafastEngine.Tests
             // normal incidence is the same relation with kx = 0 (a stack on a near-perfect absorber is not lossless, so it is covered by the angle cases above)
         }
 
+        [Test(Category = "coatings", Reference = "Wigner delay with dispersive layers: the group-index term n(2 n_g - n) of the energy density (catalogue Ta2O5 and SiO2 films)", Tolerance = "1e-4")]
+        public void StoredEnergyOverPower_WithDispersiveLayers_StillEqualsTheGroupDelay()
+        {
+            var H = UltrafastEngine.Materials.MaterialLibrary.BuiltIn("Ta2O5"); var L = UltrafastEngine.Materials.MaterialLibrary.BuiltIn("SiO2_film");
+            var s = Stack.Of(Stack.Constant(1.5, 0, "glass"), Stack.Constant(1.0, 0, "air"), (H, 130e-9), (L, 200e-9), (H, 120e-9), (L, 150e-9));
+            foreach (bool p in new[] { false, true })
+            {
+                double th = 55 * Math.PI / 180, lambda = 1.03e-6, w = W(lambda);
+                var resp = StackAnalysis.Response(s, lambda, th, p, holdKx: true);
+                var sol = StackAnalysis.Solve(s, w, StackAnalysis.Xi(s, w, th), p);
+                double u = StackAnalysis.SubstrateTailEnergyOverPower(sol) + StackAnalysis.IncidentInterferenceEnergyOverPower(s, sol);
+                for (int j = 0; j < s.Layers.Count; j++) u += StackAnalysis.StoredEnergyOverPower(sol, j);
+                Assert.Close(u, resp.GroupDelayS, 1e-4, 0, "dispersive Wigner delay, p=" + p);
+            }
+        }
+
         [Test(Category = "coatings", Reference = "Gires-Tournois interferometer, Kuhl & Heppner, IEEE JQE 22, 1986: r = (rho + z)/(1 + rho z), z = exp(i Phi); GD = T (1 - rho^2)/(1 + rho^2 + 2 rho cos Phi), GDD = T^2 (1 - rho^2) 2 rho sin Phi / (1 + rho^2 + 2 rho cos Phi)^2, T = 2 n d cos(theta)/c", Tolerance = "1e-6 GD, 1e-5 GDD")]
         public void GiresTournois_GroupDelayAndGdd_MatchTheAiryFormula()
         {
@@ -184,7 +200,7 @@ namespace UltrafastEngine.Tests
             {
                 bool min = I[i] < I[i - 1] && I[i] <= I[i + 1], max = I[i] > I[i - 1] && I[i] >= I[i + 1];
                 if (!min && !max) continue;
-                double den = I[i - 1] - 2 * I[i] + I[i + 1], zi = z[i] + 0.5 * (z[i - 1] - z[i + 1]) / den * (z[i + 1] - z[i - 1]) / 2 * 0 ;
+                double den = I[i - 1] - 2 * I[i] + I[i + 1];
                 double h = z[1] - z[0]; double zc = z[i] + h * 0.5 * (I[i - 1] - I[i + 1]) / den;
                 double fromMirror = (D - zc) / (lambda / (2 * n));          // in half-waves
                 double expect = min ? Math.Round(fromMirror) : Math.Floor(fromMirror) + 0.5;

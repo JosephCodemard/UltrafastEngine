@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **922 tests** in 98 classes. **629** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **923 tests** in 98 classes. **630** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -22,7 +22,7 @@ Every C# test of the engine: **922 tests** in 98 classes. **629** of them check 
 | [Ionisation in chi(2) crystals](#chi2ionizationtests) | `Chi2IonizationTests` | 7 | 7 |
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#chi2tests) | `Chi2Tests` | 16 | 8 |
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
-| [Coatings plugin: linear analysis (K5)](#coatingstests) | `CoatingsTests` | 11 | 10 |
+| [Coatings plugin: linear analysis (K5)](#coatingstests) | `CoatingsTests` | 12 | 11 |
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#componenttests) | `ComponentTests` | 22 | 16 |
 | [CPU FFTs and compute back-ends](#computetests) | `ComputeTests` | 5 | 1 |
 | [Core sweep: element keys that override the material's must be read from the element itself](#coresweeptests) | `CoreSweepTests` | 5 | 5 |
@@ -417,6 +417,7 @@ Coatings plugin: linear analysis (K5).
 | `QuarterWaveMirror_PeakReflectance_MatchesTheClosedForm` | Macleod, Thin-Film Optical Filters 4th ed., ch. 5: (HL)^N on a substrate has Y = (nH/nL)^(2N) ns, R = ((n0 - Y)/(n0 + Y))^2 at the design wavelength | 1e-12 |
 | `SpPhaseDifference_At45Degrees_MatchesFresnelAndTheSingleLayerFormula` | Fresnel equations (Born & Wolf 7.1, convention r_s = r_p at normal incidence) and the single-layer Airy formula r = (r01 + r12 e^{2i delta})/(1 + r01 r12 e^{2i delta}) | 1e-12 |
 | `StoredEnergyOverPower_EqualsTheGroupDelay_OfALosslessTotallyReflectingStack` | Wigner delay: for \|r\| = 1 the reflection group delay at fixed transverse wavenumber equals the stored energy per unit area divided by the incident power flux; energy density (eps0/4)[n(2 n_g - n)\|E\|^2 + \|H/Y0\|^2]; the incident-medium standing wave contributes its regularised interference term | 1e-6 |
+| `StoredEnergyOverPower_WithDispersiveLayers_StillEqualsTheGroupDelay` | Wigner delay with dispersive layers: the group-index term n(2 n_g - n) of the energy density (catalogue Ta2O5 and SiO2 films) | 1e-4 |
 
 ## ComponentTests
 
