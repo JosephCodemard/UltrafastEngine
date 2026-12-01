@@ -12,6 +12,14 @@ session started in the main worktree (`UltrafastEngine/`, branch `dev/2026-11`).
 > done on this Mac is done or the day ends, and finish with "End of the session". Keep your own context small: never read agent transcripts,
 > full diffs or generated files; let sub-agents and the `test-runner` agent do the reading and report in a few lines.
 
+## Platform notes (added 2026-12-01)
+
+* Worktrees live next to the repository (`../uf-wp-<id>`, made by `build/wp/start.sh`). Claude Code only reads and writes inside its allowed working
+  directories: start the coordinator session with the parent folder added (`claude --add-dir ..`), or WP agents cannot edit their worktrees.
+* Do not run timing benchmarks while agents run tests: they share the CPU and the GPU. Record machine, date and command with every timing.
+* Use `python` from the `.venv` and `PYNLO_SRC` from `python/tools/get_pynlo.py`. On Windows run shell scripts from Git Bash.
+* Keep a `HANDOFF.md` per worktree only when a WP stops early; the coordinator's own state is `docs/design/HANDOFF.md`.
+
 ## State
 
 The current state (what is merged, in progress, next, findings for the owner, the Windows PC list) is in [HANDOFF.md](HANDOFF.md),
@@ -24,7 +32,7 @@ updated at the end of every coordinator session.
   Sonnet by default, Opus only for the rows that name it, Haiku (`model: "haiku"`) for `test-runner`. The coordinator itself runs on
   Sonnet and asks a short read-only Opus agent (`physics-reviewer`, `Plan`) when a decision needs depth (roadmap section 0.1, "Models").
 * Order: as in HANDOFF.md "Next", then the rest by section 0.3 (lanes: at most one running WP per lane; dependencies merged first). After all C2: C3 and C4. After D1: the D2 groups one at
-  a time. Prefer WPs that this Mac can verify; G3 and G10 need the owner's RTX 3060 Ti and stay open.
+  a time. Prefer WPs that the machine can verify; GPU rows need a device (PoCL runs FP64 on any machine, CUDA / OpenCL on the Windows PC with the RTX 3060 Ti).
 * Owner-only, never done by any session: tags, releases, PyPI, live agent-eval scoring (decision E20), runs on real OpticStudio. Never touch
   the ZOS-API DLLs; never read `../Experiments/`; no NuGet packages.
 * The coordinator edits only bookkeeping (roadmap status rows, merge resolution, this page). Code and docs work goes to WP agents.
@@ -51,12 +59,12 @@ updated at the end of every coordinator session.
 Fill in `<id>`; add any per-WP notes (the D2 groups: the per-example instructions D1 wrote into the D2 row).
 
 > Work package `<id>` of `docs/design/roadmap-internal.md` section 0 (UltrafastEngine). Work ONLY in the worktree
-> `/Users/josephcodemard/Documents/Projects/UltrafastEngine/uf-wp-<id>` (branch `dev/wp-<id>`). If it contains `HANDOFF.md`, read it first:
+> `<parent>/uf-wp-<id>` (branch `dev/wp-<id>`; `<parent>` is the folder that holds the repository: the coordinator fills in the absolute path). If it contains `HANDOFF.md`, read it first:
 > it holds the state, the next steps, the notes of the original brief and the working rules; continue from it. Otherwise read `CLAUDE.md`,
 > section 0.1 and the `<id>` row of the roadmap, then only the files they name and what grep finds; create `HANDOFF.md` from the section
 > "How to work" of any other WP's handoff only if you must stop early. Rules: do not read generated files (grep them for anchors only);
 > never read `../Experiments/`; never touch the ZOS-API DLLs; no NuGet. Python with numpy / mkdocs:
-> `/Users/josephcodemard/Documents/Projects/UltrafastEngine/UltrafastEngine/.venv/bin/python`. Build `dotnet build UltrafastEngine.sln -c Release`;
+> the `.venv` of the machine (`<parent>/.venv` on the Windows PC: `Scripts/python.exe`; the coordinator fills in the path). Build `dotnet build UltrafastEngine.sln -c Release`;
 > tests through `grep -E "FAIL|passed" | grep -v "^   at"`; `build/wp/regen.sh` after a declaration change; docs follow `docs/style.md`,
 > `mkdocs build --strict` 0 warnings, `build/style_lint.py` green. Physics WPs (⚛): `/physics-change` and a `physics-reviewer` subagent on
 > the diff at the end. The owner is away: never ask, decide and record. If you must stop before finishing: update `HANDOFF.md` and commit

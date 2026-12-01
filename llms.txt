@@ -1,6 +1,6 @@
 # UltrafastEngine
 
-> C# engine for nonlinear ultrafast pulse propagation through optical systems (stretchers, compressors, plates, gas cells, crystals, amplifiers, oscillators, interferometers; table-top optics with some fibre support), with a CLI, a C API, a Python package and plugins. Inputs: a system file (.ufs) and a run spec (run.json); outputs: summary.json, result.npz. Version 1.0.0 (alpha: `pip install --pre ultrafast-engine`).
+> C# engine for nonlinear ultrafast pulse propagation through optical systems (stretchers, compressors, plates, gas cells, crystals, amplifiers, oscillators, interferometers; table-top optics with some fibre support), with a CLI, a C API, a Python package and plugins. Inputs: a system file (.ufs) and a run spec (run.json); outputs: summary.json, result.npz. Version 1.0.0 (`pip install --pre ultrafast-engine`).
 
 Start with docs/agents.md (how to drive the engine) and AGENTS.md (how to change the code; Claude Code: CLAUDE.md). Every option with units and defaults: docs/reference/options.md.
 
@@ -8,7 +8,7 @@ Start with docs/agents.md (how to drive the engine) and AGENTS.md (how to change
 - [Home](docs/index.md)
 - [Install and build](docs/install.md): which command for which goal (release install, source build, Python, C API, plugins), AI-agent steps
 - [Getting started](docs/getting-started.md)
-- [Capabilities and limitations: supported elements, what is modelled, what is not, known limitations of the alpha](docs/capabilities.md#known-limitations-of-the-alpha)
+- [Capabilities and limitations: supported elements, what is modelled, what is not, known limitations](docs/capabilities.md#known-limitations)
 
 ## Tutorials
 - [Overview](docs/tutorials/index.md)

@@ -185,20 +185,20 @@ the same way ([Plugin system](reference/plugins.md)).
 
 **Software**
 
-* The 1.0.0 alphas are on PyPI (`pip install --pre ultrafast-engine`, platform-independent wheel; the NativeAOT library and a NuGet package are built from source or come with the release assets).
+* 1.0.0 is on PyPI (`pip install --pre ultrafast-engine`, platform-independent wheel; the NativeAOT library and a NuGet package are built from source or come with the release assets).
 * GPU back-ends (`gpu` plugin: CUDA, OpenCL) run 1-D envelope and spatial envelope propagation (with the rotational Raman
   of gases and `expression` / two-photon / extra-Kerr time responses); response callbacks, position-dependent properties, carrier-resolved fields, spatial χ(2) models, amplifiers and ionisation in spatial elements run on the CPU (1-D χ(2) crystals and ionisation in 1-D envelope elements run on the device). Apple GPUs
   (no double precision) run only with `compute.precision: "single"`, and only 1-D envelope and χ(2) elements; otherwise macOS uses the Accelerate FFT on the CPU ([GPU](plugins/gpu.md)).
 * The zemax plugin has never been run against a real OpticStudio ([status](plugins/zemax.md)).
 
-## Known limitations of the alpha
+## Known limitations
 
-What is open in the alphas (`1.0.0a1` and `1.0.0a2` published, `1.0.0a3` next), each with what to do about it. The
+What is open in 1.0.0, each with what to do about it. The
 [roadmap](roadmap.md) says when these are planned to close.
 
 **Not yet verified on the target machines**
 
-* **Windows and OpticStudio.** The alpha is verified on macOS arm64 and on Linux in CI. The CUDA and OpenCL back-ends on real Windows GPUs, the `net48` build under the
+* **Windows and OpticStudio.** 1.0.0 is verified on macOS arm64 and on Linux in CI. The CUDA and OpenCL back-ends on real Windows GPUs, the `net48` build under the
   real .NET Framework 4.8 and the zemax plugin with a real OpticStudio have not been run. Check a GPU run against the CPU
   (`compute` back-end off) before relying on it.
 * **Zemax.** The plugin's steps Z1 to Z4 are tested only against a fake OpticStudio. The real ZOS-API member

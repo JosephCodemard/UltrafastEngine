@@ -142,8 +142,8 @@ namespace UltrafastEngine.Plugins.Gpu
             bool ramanOn = p.RamanKernelFreq != null && p.RamanFraction > 0 && p.N2 != 0;
             _raman = !ramanOn ? 0 : (!p.Vector || p.RamanAnisoFreq == null ? 1 : 2);
             _nsig = _raman == 2 ? 5 : 1;
-            _fftRows = new GpuFft(s, _n, _comp * _M, allowVendor && !_op, _op);
-            if (_raman > 0) _fftRaman = new GpuFft(s, _n, _nsig * _M, allowVendor && !_op, _op);
+            _fftRows = new GpuFft(s, _n, _comp * _M, allowVendor, _op);
+            if (_raman > 0) _fftRaman = new GpuFft(s, _n, _nsig * _M, allowVendor, _op);
             _tr = new DeviceTransverse(s, Buf, _n, _M, _comp, p.Cartesian, p.Nx, p.Ny, p.Matrix, p.Scale, _op);
             _X = Buf(Len * (long)ob); _Y = Buf(Len * (long)ob);
             _Cr = Buf((long)_nsig * _block * ob);

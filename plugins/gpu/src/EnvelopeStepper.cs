@@ -312,9 +312,9 @@ namespace UltrafastEngine.Plugins.Gpu
             bool ramanOn = p.RamanKernelFreq != null && p.RamanFraction > 0 && p.N2 != 0;
             _raman = !ramanOn ? 0 : (p.Scalar || p.RamanAnisoFreq == null ? 1 : 2);
             _nsig = _raman == 2 ? 5 : 1;
-            _fftState = new GpuFft(s, _n, _comp, allowVendorFft && !Single, Single);
-            _fftOp = _mixed ? new GpuFft(s, _n, _comp, false, true) : _fftState;
-            if (_raman > 0) _fftRaman = new GpuFft(s, _n, _nsig, allowVendorFft && !_op, _op);
+            _fftState = new GpuFft(s, _n, _comp, allowVendorFft, Single);
+            _fftOp = _mixed ? new GpuFft(s, _n, _comp, allowVendorFft, true) : _fftState;
+            if (_raman > 0) _fftRaman = new GpuFft(s, _n, _nsig, allowVendorFft, _op);
             _T = Buf(Len * (long)Eb);
             _C = Buf(_nsig * _n * (long)ob);
             if (_raman > 0)

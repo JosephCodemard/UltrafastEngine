@@ -170,18 +170,25 @@ allocates 15 MB and one radial `spatial-kerr` run 1.0 GB (bench cases `spm-plate
 With a GPU back-end the points of a study batch run as one ensemble: every 1-D element of every point is integrated in the
 same kernel launches (each point with its own steps), so the launch latency is paid once per step for all points instead
 of once per point. Whole study wall time (compile, nominal run, all points) of a 200-point scan of a Kerr + Raman plate
-(the self-test problem), measured in November 2026 on Windows with an RTX 3060 Ti (FP64 at 1/64 of FP32; driver 610.88,
-CUDA 13.3), .NET 10 and a 20-core CPU; no script in the repository repeats these timings
+(the self-test problem, plate length 3 to 6 mm, 200 points, one run after a 4-point warm-up of the same configuration), measured on
+2026-12-01 (see "Machine" below) with `dotnet run -c Release --project tools/bench -- ensemble`
 (`GpuTests.StudyPoints_AsOneDeviceEnsemble_MatchTheCpuStudy` checks the results):
 
-| case | CPU, `parallel` 4 | CPU, `parallel` 20 | GPU, a stream per point (`ensemble: 0`, `parallel` 4) | GPU ensemble, CUDA / OpenCL |
+| case | CPU, `parallel` 4 | CPU, `parallel` 20 | GPU, a stream per point (`ensemble: 0`, `parallel` 4), CUDA / OpenCL | GPU ensemble, CUDA / OpenCL |
 |---|---|---|---|---|
-| scalar, N = 4096 | 4.4 s | 1.7 s | 13.4 s | 2.2 s / 1.9 s |
-| vector, N = 4096 | 5.9 s | 2.4 s | 8.0 s | 2.3 s / 2.5 s |
-| scalar, N = 16384 | 18.1 s | 11.3 s | 13.8 s | 7.2 s / 9.2 s |
+| scalar, N = 4096 | 4.2 s | 1.7 s | 9.5 s / 17.4 s | 1.7 s / 1.7 s |
+| vector, N = 4096 | 5.6 s | 2.4 s | 5.1 s / 7.8 s | 1.7 s / 1.8 s |
+| scalar, N = 16384 | 18.5 s | 12.4 s | 14.3 s / 33.1 s | 7.6 s / 11.0 s |
 
-The ensemble is 3 to 7 times faster than separate streams at N = 4096 and 1.5 to 1.9 times at N = 16384. On this consumer card it matches a fully loaded 20-core CPU
-at N = 4096 and is 1.6 times faster at N = 16384. A card with full-rate FP64 (A100, H100) was not measured.
+The ensemble is 3 to 10 times faster than separate streams at N = 4096 and 1.9 to 3.0 times at N = 16384. On this consumer card it matches a fully
+loaded 20-thread CPU at N = 4096 and is 1.6 times faster than it at N = 16384 (CUDA; 1.1 times with OpenCL). A card with full-rate FP64
+(A100, H100) was not measured.
+
+**Machine (all RTX 3060 Ti figures on this page).** Intel Core i7-12700F (12 cores, 20 threads), 16 GB, Windows 11 Home build 26300,
+NVIDIA GeForce RTX 3060 Ti (8 GB, FP64 at 1/64 of FP32, WDDM, driver 610.88, CUDA 13.3), .NET 10.0.402, 2026-12-01. It was an ordinary
+desktop session: the card also drove the display and other programs (browsers, VS Code, the NVIDIA overlay, a game launcher) were open, using about
+1.8 GB of the card's memory and 1 to 6 % of its compute at rest. Each figure is one measurement and was not repeated; read them as
+orders of magnitude and repeat them with the machine otherwise idle before quoting a ratio to two digits.
 
 #### Several devices
 
@@ -246,12 +253,26 @@ device):
 | BBO type-I SHG (1 mm, 200 fs, 20 µJ) | 5e-8 to 8e-8 | 2.5e-7 | 7e-7 to 8e-7 |
 
 Single-precision FFTs make the error grow with the number of steps: the 20-pass cell reaches 7e-5 of the peak intensity,
-three orders above the operator-only emulation. Speed on that card: 1.3 to 1.5 times faster than the double-precision
-device run, with 1 to 8 % more steps (the rounding noise enters the error estimate); no script in the repository repeats
-the timings. The double-precision path uses cuFFT, the mixed path the built-in single-precision FFT. These figures were
-measured before WP G1 (2026-11-28), which made the mixed path use the kernels of the single-precision program (the intensity
-and index change of the B-integral are now float as well); on PoCL the results stay within the ranges above, the RTX 3060 Ti ones are to be
-measured again.
+three orders above the operator-only emulation. The double-precision path uses cuFFT, the mixed path the built-in
+single-precision FFT. Since WP G1 (2026-11-28) the mixed path uses the kernels of the single-precision program (the intensity and index
+change of the B-integral are float as well). Measured again on 2026-12-01 (Machine: see "Device ensembles for studies"; accuracy
+`dotnet run -c Release --project tools/bench -- mixed`, rows `spm-plate` and `mpc-argon`: energy 2e-9 / 7e-9 to 9e-9, spectrum L1 1.4e-8 /
+1e-6, the same on CUDA and OpenCL).
+
+Wall time of one run of the GPU self-test plate (5 mm, Kerr + Raman + self-steepening, 100 fs, 2 µJ, window 2 ps; median of 3 after a
+warm-up), same command; speed-up over the CPU (double, managed FFT) in brackets:
+
+| problem | CPU, double | CUDA, double | CUDA, mixed | OpenCL, double | OpenCL, mixed |
+|---|---|---|---|---|---|
+| scalar, N = 4096 | 0.081 s | 0.117 s | 0.077 s (×1.05) | 0.115 s | 0.088 s (×0.92) |
+| scalar, N = 16384 | 0.343 s | 0.104 s | 0.094 s (×3.6) | 0.140 s | 0.125 s (×2.7) |
+| scalar, N = 65536 | 2.73 s | 0.494 s | 0.379 s (×7.2) | 0.578 s | 0.391 s (×7.0) |
+| vector, N = 4096 | 0.098 s | 0.050 s | 0.033 s (×2.9) | 0.048 s | 0.038 s (×2.6) |
+| vector, N = 16384 | 0.442 s | 0.069 s | 0.079 s (×5.6) | 0.079 s | 0.062 s (×7.1) |
+| vector, N = 65536 | 3.44 s | 0.458 s | 0.430 s (×8.0) | 0.489 s | 0.262 s (×13) |
+
+Mixed is 0.9 to 1.9 times as fast as double on the same device (1.1 to 1.5 times in most rows; on this card the double-precision path
+is cuFFT, which is hard to beat), and does not pay at N = 4096. The device gains over the CPU from N = 16384 upwards.
 
 ### Single precision on the GPU
 
@@ -278,8 +299,8 @@ which asserts energy 1e-6, spectrum L1 1e-4 and the B-integral to 1e-3 on every 
 
 | case | energy | spectrum L1 | max abs(dI) / peak | accepted steps (double) |
 |---|---|---|---|---|
-| `spm-plate` | 4e-12 to 2e-9 | 2e-8 | 4e-8 | 11 (11) |
-| `mpc-argon` (20 passes) | 4e-9 to 5e-9 | 1e-6 | 9e-5 | 3523 (3522) |
+| `spm-plate` | 3e-11 to 2e-9 | 2e-8 | 4e-8 | 11 (11) |
+| `mpc-argon` (20 passes) | 1e-9 to 5e-9 | 1e-6 | 9e-5 | 3523 (3522) |
 | N = 3 soliton with a dispersive wave | 2e-11 to 9e-11 | 2e-9 | 6e-9 to 1e-8 | 6 (6) |
 | BBO type-I SHG | 7e-8 to 8e-8 | 3e-7 | 7e-7 to 8e-7 | 79 (79) |
 
@@ -321,7 +342,25 @@ after a warm-up), the same machine and date, `dotnet run -c Release --project to
 
 These timings varied by up to a factor of 2 between two runs of the bench on the same day (the CPU figures most), so read them as
 orders of magnitude: the Apple GPU gains from N = 16384 upwards and gains most for vector fields, and it does not gain at N = 4096.
-PoCL runs on the same CPU cores and is not a speed-up. A CUDA row (single precision on the RTX 3060 Ti) is not measured yet.
+PoCL runs on the same CPU cores and is not a speed-up.
+
+**CUDA and OpenCL on the RTX 3060 Ti** (WP G10, 2026-12-01; Machine: see "Device ensembles for studies"), the same command, run on
+the Windows machine: accuracy of `spm-plate` (energy 3e-11 CUDA, 2e-9 OpenCL; spectrum L1 1.6e-8) and `mpc-argon` (energy 1.3e-9 / 2.2e-9;
+spectrum L1 9e-7) agrees with the Apple and PoCL rows above. Wall time (median of 3 after a warm-up; speed-up over the CPU in double in brackets):
+
+| problem | CPU, double | CUDA, single | CUDA, double | OpenCL, single | OpenCL, double |
+|---|---|---|---|---|---|
+| scalar, N = 4096 | 0.079 s | 0.071 s (×1.1) | 0.108 s | 0.095 s (×0.83) | 0.091 s |
+| scalar, N = 16384 | 0.311 s | 0.091 s (×3.4) | 0.105 s | 0.119 s (×2.6) | 0.131 s |
+| scalar, N = 65536 | 2.52 s | 0.324 s (×7.8) | 0.476 s | 0.363 s (×6.9) | 0.566 s |
+| vector, N = 4096 | 0.098 s | 0.031 s (×3.2) | 0.051 s | 0.039 s (×2.5) | 0.043 s |
+| vector, N = 16384 | 0.428 s | 0.061 s (×7.0) | 0.074 s | 0.062 s (×6.9) | 0.077 s |
+| vector, N = 65536 | 3.16 s | 0.237 s (×13) | 0.439 s | 0.240 s (×13) | 0.486 s |
+
+Single precision is 1.1 to 2.0 times as fast as double on the same device from N = 16384 upwards and does not pay below that. The
+card's FP64 rate is 1/64 of its FP32 rate, yet the double-precision runs are at most 2 times slower than single. That points to runs limited
+by memory traffic and launches rather than by arithmetic (not profiled), so the gain from single precision on a consumer card is much smaller than the
+FP64 ratio.
 
 **Metal** (WP G9) on the same Apple GPU, the same bench on 2026-11-30 (macOS 27.2.1, .NET 10.0.402), with OpenCL on the same GPU in the same
 run. The accuracy rows equal OpenCL's to the last digit (`spm-plate` energy 1.7e-11, `mpc-argon` 4.6e-9):
@@ -377,7 +416,8 @@ A 200-point scan of the fibre length over the same fibre (whole study, compile a
 **Spatial, large grid.** A 1920 × 1080 single-frequency panel on a 2048 × 1280 grid (modulator, 0.2 m gap, beam
 profile): 2.2 s, and 260 MB held after the run with `keepProfiles: "used"`, 491 MB with `all` (Apple M3, 2026-11-26;
 the slow test `SpatialStreamingTests.FullPanel_1920x1080_SingleFrequency_RunsWithinTheSpikeBudget` prints these
-figures).
+figures). The same test on 2026-12-01 on the Windows machine (Machine: see "Device ensembles for studies"): 3.75 s, 260 MB
+and 490 MB held; the 1920 × 1080 8-bit `slm` panel test `AoDeviceTests.Slm_FullPanel_1920x1080_8Bit_RunsWithinTheScaleBudget` took 5.2 s.
 
 **Gas lines (hitran plugin).** Real H2O and CO2 lines (202 412) on a 2 ns delayed-light grid: one line sum 3.2 s before, 0.66 s on
 8 threads, 0.002 s when the same air meets the same grid again (a process-wide cache). A cell of 20 gaps, each with its own air: 74-81 s

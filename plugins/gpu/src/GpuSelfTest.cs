@@ -121,7 +121,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 var ctx = b.Context(device);
                 var s = GpuBackend.StreamFor(ctx);
                 var sw = Stopwatch.StartNew();
-                double err = FftCheck(s, 4096, 3, !single, single);
+                double err = FftCheck(s, 4096, 3, true, single);
                 err = Math.Max(err, FftCheck(s, 2048, 2, false, single));
                 err = Math.Max(err, StridedFftCheck(s, single));
                 Add("fft", err < (single ? SingleFftTolerance : 1e-12), err, single ? "built-in Stockham, single precision" + (ctx is MetalContext mc ? "; Metal " + mc.MathOptions : "") : ctx.VendorFftName ?? "built-in Stockham", sw.Elapsed.TotalSeconds);
@@ -193,7 +193,7 @@ namespace UltrafastEngine.Plugins.Gpu
             if (single) x = x.Select(c => new Complex((float)c.Real, (float)c.Imaginary)).ToArray();
             double worst = 0;
             using (var buf = s.Context.Alloc((single ? 8L : 16L) * n * batch))
-            using (var f = new GpuFft(s, n, batch, vendor && !single, single))
+            using (var f = new GpuFft(s, n, batch, vendor, single))
                 foreach (int sign in new[] { -1, 1 })
                 {
                     s.WriteComplex(buf, x, single);

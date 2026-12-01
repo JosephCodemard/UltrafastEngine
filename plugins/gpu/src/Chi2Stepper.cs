@@ -51,8 +51,8 @@ namespace UltrafastEngine.Plugins.Gpu
             if (_op) C.EnsureSingle();
             _p = p; _n = p.N; _K = p.K; _M = p.M; _block = _M * _n;
             int ob = _op ? 8 : 16;                  // bytes of one complex operator element
-            _fft = new GpuFft(s, _n, _K * _M, allowVendorFft && !Single, Single);
-            _fftOp = _mixed ? new GpuFft(s, _n, _K * _M, false, true) : _fft;
+            _fft = new GpuFft(s, _n, _K * _M, allowVendorFft, Single);
+            _fftOp = _mixed ? new GpuFft(s, _n, _K * _M, allowVendorFft, true) : _fft;
             if (_mixed) { _Tf = Buf(8L * Len); _Rf = Buf(8L * Len); _PartOp = Buf(PartHost.Length * 8L); }
             else _PartOp = Part;
             _T = Buf(Len * (long)Math.Max(ob, Eb));

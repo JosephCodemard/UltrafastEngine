@@ -146,14 +146,14 @@ Framework 4.8/Mono). In Visual Studio set it as start-up project and press Ctrl+
 The CI job `coverage` measures how much of the code the tests run and keeps the reports; it applies no threshold, so it never
 fails a build on a number. The C# suite (net10.0, the slow tests not included) runs under `dotnet-coverage`, installed as a dotnet tool and not
 as a package reference; the Python tests run under `pytest-cov` with the pyNLO and LightPipes cross-checks left out. The job
-prints one line per suite (`coverage: Python tests: lines 90.2 %, ...`), appends a table to the job summary and uploads the Cobertura XML files as the
+prints one line per suite (`coverage: Python tests: lines 90.4 %, ...`), appends a table to the job summary and uploads the Cobertura XML files as the
 artefact `coverage-report`. The line comes from `python build/coverage_summary.py`; an empty report makes that step fail, so a profiler
 that did not attach cannot pass as 100 %.
 
-| suite | lines | how measured |
-|---|---|---|
-| Python tests (`python/src/ultrafast`) | 90.2 % | measured locally on macOS arm64, 506 passed, line coverage only |
-| C# tests | not yet measured | `dotnet-coverage` cannot attach its profiler on the maintainer's Mac (empty report); the first CI run on Linux gives the number |
+| suite | lines | branches | how measured |
+|---|---|---|---|
+| C# tests | 86.2 % | 73.0 % | CI job `coverage` on Linux, 2026-12-01, commit `c25253f` (net10.0, slow tests not included; `dotnet-coverage` cannot attach its profiler on the maintainer's Mac, so the number comes from CI) |
+| Python tests (`python/src/ultrafast`) | 90.4 % | not measured | the same CI run (pyNLO and LightPipes cross-checks left out); 90.2 % locally on macOS arm64 before |
 
 To measure Python yourself: `pip install pytest-cov` and, in `python/`, `python -m pytest tests -k "not pynlo and not lightpipes" --cov=ultrafast --cov-report=term`.
 

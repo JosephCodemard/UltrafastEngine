@@ -80,6 +80,27 @@ namespace UltrafastEngine.Tests
             Assert.Less(GpuSelfTest.StridedFftCheck(s), 1e-13, "strided axis (cartesian transverse FFT)");
         }
 
+        [Test(Category = "gpu", Reference = "WP G3: cuFFT C2C plan for single and mixed precision, cross-check against the double-precision FFT of the same (float-rounded) input", Tolerance = "5e-6 (float rounding)")]
+        public void Fft_SinglePrecision_UsesTheVendorPlanWhereThereIsOne_AndIsAsAccurateAsTheBuiltInKernels()
+        {
+            foreach (var b in AllDevices())
+            {
+                var s = GpuBackend.StreamFor(b.Context(b.Devices.First(d => d.Usable).Index));
+                foreach (int n in new[] { 512, 4096, 16384 })
+                {
+                    // the single-precision vendor plan is opt-in (ULTRAFAST_CUFFT_SINGLE=1): cuFFT C2C measured 10x less accurate than the built-in kernels on
+                    // the 20-pass cell (docs/reference/speed.md, WP G3)
+                    bool optIn = Environment.GetEnvironmentVariable("ULTRAFAST_CUFFT_SINGLE") == "1";
+                    using (var f = new GpuFft(s, n, 3, true, true))
+                        Assert.True(f.Vendor == (b.Name == "cuda" && optIn), b.Name + ": a single-precision vendor plan exactly when the back-end is CUDA and the opt-in is set (N = " + n + ")");
+                    double vendor = GpuSelfTest.FftCheck(s, n, 3, true, true), builtIn = GpuSelfTest.FftCheck(s, n, 3, false, true);
+                    Console.WriteLine("    " + b.Name + " N = " + n + ": single precision, vendor plan (where there is one) " + vendor.ToString("E2") + ", built-in kernels " + builtIn.ToString("E2"));
+                    Assert.Less(vendor, 5e-6, b.Name + ": single-precision FFT, N = " + n);
+                    Assert.Less(builtIn, 5e-6, b.Name + ": built-in single-precision FFT, N = " + n);
+                }
+            }
+        }
+
         [Test(Category = "gpu", Reference = "cross-check: the CPU solver", Tolerance = "1e-09")]
         public void Envelope_ScalarAndVector_MatchTheCpu_AdaptiveAndFixed()
         {

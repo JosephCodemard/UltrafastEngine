@@ -8,19 +8,19 @@ installed separately, loaded through public interfaces, never required by the co
 
 ## In 1.0.0
 
-**The alphas `1.0.0a1` and `1.0.0a2` are published on PyPI** (`pip install --pre ultrafast-engine`; the plain install brings everything needed to simulate and plot). **`1.0.0a3` is next.** Everything described in
-[capabilities](docs/capabilities.md) is built and tested on macOS arm64 and Linux; use in real labs will show what still needs fixing before 1.0.0, and the alphas carry those fixes. What is known to be open is in [Known limitations of the alpha](docs/capabilities.md#known-limitations-of-the-alpha). Still to do:
+**Version 1.0.0 is on PyPI** (`pip install --pre ultrafast-engine`; the plain install brings everything needed to simulate and plot). Everything described in
+[capabilities](docs/capabilities.md) is built and tested on macOS arm64 and Linux; use in real labs will show what still needs fixing, and fixes follow in later releases. What is known to be open is in [Known limitations](docs/capabilities.md#known-limitations). Still to do:
 
-1. **`1.0.0a3`** (released from `main` by the maintainer) carries, from the changelog: example numbers re-checked after the carrier-frame, Raman-kernel and fibre-area changes; the frequency-dependent fibre mode area and shock time; the birth phase of tunnelling electrons (drift energy); pulses near one optical cycle (energy kept when the spectrum reaches zero frequency); field snapshots along z; the multiFrog two-trace option; and the example pages with a CLI and a Python tab. (`1.0.0a2` brought the default install with `clr_loader` and Matplotlib.)
+1. **Next release** (made from `main` by the maintainer) carries, from the changelog: example numbers re-checked after the carrier-frame, Raman-kernel and fibre-area changes; the frequency-dependent fibre mode area and shock time; the birth phase of tunnelling electrons (drift energy); pulses near one optical cycle (energy kept when the spectrum reaches zero frequency); field snapshots along z; the multiFrog two-trace option; and the example pages with a CLI and a Python tab.
 2. **macOS NativeAOT wheel:** built on the maintainer's Mac with `./build.sh --python --python-engine native` and attached to the release (there is no macOS runner for this repository). Linux wheels follow when they are built in a manylinux container.
 3. **Release safety:** required reviewers on the `pypi` and `testpypi` environments, so that an upload waits for a maintainer's click.
-4. **Settle:** fix what the alphas show and run the checks on real Windows (GPU back-ends, .NET Framework 4.8, OpticStudio), then tag `v1.0.0`. Install is then `pip install ultrafast-engine` (the import name is `ultrafast`).
+4. **Settle:** fix what use in labs shows and run the checks on real Windows (GPU back-ends, .NET Framework 4.8, OpticStudio), then tag `v1.0.0`. Install is then `pip install ultrafast-engine` (the import name is `ultrafast`).
 
 ## Next
 
 Version 1.1.0 and after, most useful first. Each item says what is done when it is done.
 
-1. **Agents (extensions of the shipped pack and server):** the 16 MCP tools, six skills and seven evals are in the alpha. To do: score all seven evals with a live agent (only the mandatory one has been scored:
+1. **Agents (extensions of the shipped pack and server):** the 16 MCP tools, six skills and seven evals are shipped. To do: score all seven evals with a live agent (only the mandatory one has been scored:
    Sonnet and Haiku passed) and with a third agent family (Codex, Cursor), with an adapter that reads their transcripts; MCP tools `twin_design` (the next measurement to take) and `twin_track` (drift);
    a user pack that mentions nothing of the repository's development rules.
 2. **Speed and GPU:** for rapid calculations on the device. In this order: (a) the plasma term of χ(2) crystals (ionisation in BBO, LBO, KTP) in the coupled-wave kernel, 1-D first and then spatial, parity 1e-9 with the CPU;

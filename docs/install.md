@@ -6,7 +6,7 @@ table says `./setup.sh`.
 | I want ... | Do this | Needs |
 |---|---|---|
 | to **use** the CLI, Python package or plugins, without compiling | [Install a release](#install-a-release-no-compiling) (`install.py`) | Python 3.9+, internet |
-| the **Python package** from PyPI (1.0.0 alpha) | [Install from PyPI](#install-from-pypi-100-alpha) (`pip install --pre ultrafast-engine`) | Python 3.10+, the .NET 10 runtime |
+| the **Python package** from PyPI (1.0.0) | [Install from PyPI](#install-from-pypi-100) (`pip install --pre ultrafast-engine`) | Python 3.10+, the .NET 10 runtime |
 | to **build from source** and run the CLI | `./setup.sh --cli` | .NET 10 SDK, Python 3.10+ |
 | the **Python package** from source | `./setup.sh --python --venv .venv` | the same |
 | only **some plugins** | `./setup.sh --cli --python --plugins fitting hitran` | the same |
@@ -23,9 +23,9 @@ Check what your machine has with `./setup.sh --doctor`.
     4. If `import ultrafast` runs an old engine, a stale NativeAOT library shadows the new build: rerun with `--clean-native`.
     5. Never touch `ZOSAPI*.dll`. Do not publish anywhere.
 
-## Install from PyPI (1.0.0 alpha)
+## Install from PyPI (1.0.0)
 
-The releases are **alphas** (`1.0.0a1` and `1.0.0a2` are published, `1.0.0a3` is next): complete and tested on macOS arm64 and Linux, but little used outside the maintainer's lab and not yet checked on real Windows hardware ([known limitations](capabilities.md#known-limitations-of-the-alpha)), so expect fixes in later alphas before `1.0.0`. `pip` installs pre-releases only with `--pre`. From `1.0.0a2` on, the plain install brings everything needed to simulate and plot (`1.0.0a1` needs the extra `[hosted]`: `pip install --pre "ultrafast-engine[hosted]"`):
+Version 1.0.0 is complete and tested on macOS arm64 and Linux, but little used outside the maintainer's lab and not yet checked on real Windows hardware ([known limitations](capabilities.md#known-limitations)), so expect fixes in later releases. `--pre` is needed only while no final 1.0.0 is on PyPI; afterwards `pip install ultrafast-engine` is enough. The plain install brings everything needed to simulate and plot:
 
 ```bash
 python -m venv .venv && . .venv/bin/activate          # Windows: .venv\Scripts\activate

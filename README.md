@@ -13,7 +13,7 @@
 <a href="https://github.com/JosephCodemard/UltrafastEngine/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/JosephCodemard/UltrafastEngine/actions/workflows/ci.yml/badge.svg"></a>
 <a href="https://github.com/JosephCodemard/UltrafastEngine/actions/workflows/docs.yml"><img alt="Docs" src="https://github.com/JosephCodemard/UltrafastEngine/actions/workflows/docs.yml/badge.svg"></a>
 <a href="https://josephcodemard.github.io/UltrafastEngine/"><img alt="Documentation" src="https://img.shields.io/badge/docs-GitHub%20Pages-blue"></a>
-<img alt="Version 1.0.0-alpha" src="https://img.shields.io/badge/version-1.0.0--alpha-orange">
+<img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-blue">
 <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-green">
 <a href="mailto:jac318@bath.ac.uk"><img alt="Email" src="https://img.shields.io/badge/email-jac318%40bath.ac.uk-c85a28?logo=gmail&logoColor=white"></a>
 </p>
@@ -31,7 +31,7 @@
 <img alt="Dependencies" src="https://img.shields.io/badge/NuGet%20dependencies-none-success">
 </p>
 
-> **Status: 1.0.0 alpha.** Everything described here is built and tested (see [PROJECT_STATUS](PROJECT_STATUS.md)); the alphas (`1.0.0a1` and `1.0.0a2` are published, `1.0.0a3` is next) are meant for use in real labs so that what that shows is fixed before 1.0.0. Verified on macOS arm64 and Linux, not yet on real Windows hardware ([known limitations](docs/capabilities.md#known-limitations-of-the-alpha)). Install with `pip install --pre ultrafast-engine`.
+> **Status: 1.0.0.** Everything described here is built and tested (see [PROJECT_STATUS](PROJECT_STATUS.md)); use in real labs will show what still needs fixing, and fixes follow in later releases. Verified on macOS arm64 and Linux, not yet on real Windows hardware ([known limitations](docs/capabilities.md#known-limitations)). Install with `pip install --pre ultrafast-engine`.
 
 
 UltrafastEngine propagates an ultrashort pulse through a **complete optical system**: stretchers and compressors,

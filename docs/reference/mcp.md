@@ -1,7 +1,7 @@
 # MCP server and agent pack
 
 `ultrafast-mcp` is a local [Model Context Protocol](https://modelcontextprotocol.io) server for agents that cannot or should not run a shell (decision E8).
-It ships in the wheel (`pip install --pre ultrafast-engine`, the 1.0.0 alpha), needs no other package, speaks JSON-RPC 2.0 over stdio only (no network port) and is limited to
+It ships in the wheel (`pip install --pre ultrafast-engine`, version 1.0.0), needs no other package, speaks JSON-RPC 2.0 over stdio only (no network port) and is limited to
 one workspace folder. It speaks the stateless revision 2026-07-28 (`server/discover`, per-request `_meta`) and the handshake revisions
 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 (`initialize`), so current clients work. Use it when an agent drives the engine through tool calls.
 

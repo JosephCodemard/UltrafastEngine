@@ -129,7 +129,7 @@ and **required reviewers are recommended**: with them the upload waits in the Gi
   Wheels only, **no sdist** (E5). Linux native wheels carry a `manylinux` tag but are built on the runner's glibc, so they are left out of the upload until they are built in a manylinux
   container; Windows and macOS native wheels and the platform-independent wheel go up.
 * `testpypi`: a tag `vX.Y.ZrcN` uploads to TestPyPI (environment `testpypi`). `pypi`: a tag `vX.Y.Z` or `vX.Y.ZaN` uploads to PyPI (environment `pypi`).
-  **The public releases so far are the alphas `v1.0.0a1` and `v1.0.0a2`; `v1.0.0a3` is next** (`pip install --pre ultrafast-engine`); the files keep `1.0.0`, so the same files build every alpha, the candidates and the final release.
+  **Every public release is version 1.0.0**: the files always carry `1.0.0`, so the same files build every alpha tag, the candidates and the final release. While only pre-release tags exist on PyPI, users install with `pip install --pre ultrafast-engine`.
 
 **One-time setup and release steps for a maintainer:**
 

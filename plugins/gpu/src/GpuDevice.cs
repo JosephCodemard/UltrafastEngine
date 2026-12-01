@@ -135,8 +135,9 @@ namespace UltrafastEngine.Plugins.Gpu
         public abstract void Copy(GpuBuffer src, long srcOffsetBytes, GpuBuffer dst, long dstOffsetBytes, long bytes);
         public abstract void Finish();
         public abstract void Dispose();
-        /// <summary>A vendor FFT plan for <paramref name="batch"/> contiguous transforms of length n, or null.</summary>
-        public virtual IVendorFft VendorFft(int n, int batch) => null;
+        /// <summary>A vendor FFT plan for <paramref name="batch"/> contiguous transforms of length n (elements of two floats when
+        /// <paramref name="single"/>, two doubles otherwise), or null.</summary>
+        public virtual IVendorFft VendorFft(int n, int batch, bool single = false) => null;
         /// <summary>Vendor real matrix product C = A B (row-major, A m x k, B k x n) when available.</summary>
         public virtual bool VendorDgemmRowMajor(GpuBuffer a, GpuBuffer b, GpuBuffer c, int m, int n, int k, long bOffsetDoubles, long cOffsetDoubles) => false;
 
@@ -212,7 +213,8 @@ namespace UltrafastEngine.Plugins.Gpu
     /// contiguous rows by default, or one axis of a multi-dimensional array. Contiguous rows use the vendor FFT when
     /// the context has one (cuFFT); otherwise the built-in radix-4 Stockham kernels run (power-of-two lengths; the
     /// same algorithm and twiddle table as the CPU <see cref="StockhamFft"/>). With <c>single</c> the elements are two floats
-    /// (8 bytes) and the kernels of the single-precision program run; twiddles are computed in double and rounded once; no vendor FFT.
+    /// (8 bytes) and the kernels of the single-precision program run; twiddles are computed in double and rounded once; contiguous
+    /// rows use the vendor's single-precision plan (cuFFT C2C) when there is one.
     /// </summary>
     public sealed class GpuFft : IDisposable
     {
@@ -232,8 +234,9 @@ namespace UltrafastEngine.Plugins.Gpu
         {
             _s = s; N = n; Batch = batch; _inner = inner; _os = os; _st = stride; _bfast = inner > 1 ? 1 : 0;
             _single = single; _eb = single ? 8 : 16;
+            if (single) s.Context.EnsureSingle();   // the _f32 kernels (transform and scale) live in the single-precision program
             bool contiguous = inner == 1 && os == n && stride == 1;
-            if (allowVendor && contiguous && !single) _vendor = s.VendorFft(n, batch);
+            if (allowVendor && contiguous && (!single || VendorSingle)) _vendor = s.VendorFft(n, batch, single);
             if (_vendor != null) return;
             if (!BuiltInSupports(n)) throw new GpuException("the built-in GPU FFT needs a power-of-two length (got " + n + ")");
             var tw = new double[2 * n];
@@ -246,6 +249,9 @@ namespace UltrafastEngine.Plugins.Gpu
         private string K(string name) => _single ? name + Kernels.SingleSuffix : name;
         private KArg R(double v) => KArg.Real(v, _single);
 
+        /// <summary>Single-precision transforms use the vendor plan only when ULTRAFAST_CUFFT_SINGLE=1 (WP G3: measured, see docs/reference/speed.md).</summary>
+        private static readonly bool VendorSingle = Environment.GetEnvironmentVariable("ULTRAFAST_CUFFT_SINGLE") == "1";
+
         public static bool BuiltInSupports(int n) => n >= 2 && (n & (n - 1)) == 0;
 
         public void Transform(GpuBuffer data, int exponentSign, bool normalize)
@@ -255,7 +261,7 @@ namespace UltrafastEngine.Plugins.Gpu
             if (_vendor != null)
             {
                 _vendor.Execute(data, exponentSign);
-                if (normalize) _s.Launch("uf_scale", ctx.Groups(total), data, 1.0 / N, (int)total);   // vendor FFTs are double only
+                if (normalize) _s.Launch(K("uf_scale"), ctx.Groups(total), data, R(1.0 / N), (int)total);   // vendor FFTs are unnormalised
                 return;
             }
             double sg = exponentSign > 0 ? -1.0 : 1.0;

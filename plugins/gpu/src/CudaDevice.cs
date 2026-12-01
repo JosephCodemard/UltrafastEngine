@@ -49,6 +49,7 @@ namespace UltrafastEngine.Plugins.Gpu
         public readonly delegate* unmanaged[Cdecl]<int*, int, int, int, int> CufftPlan1d;
         public readonly delegate* unmanaged[Cdecl]<int, IntPtr, int> CufftSetStream;
         public readonly delegate* unmanaged[Cdecl]<int, ulong, ulong, int, int> CufftExecZ2Z;
+        public readonly delegate* unmanaged[Cdecl]<int, ulong, ulong, int, int> CufftExecC2C;   // single precision (WP G3)
         public readonly delegate* unmanaged[Cdecl]<int, int> CufftDestroy;
         // cuBLAS (optional)
         public readonly delegate* unmanaged[Cdecl]<IntPtr*, int> CublasCreate;
@@ -100,6 +101,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 CufftPlan1d = (delegate* unmanaged[Cdecl]<int*, int, int, int, int>)cufft.Get("cufftPlan1d");
                 CufftSetStream = (delegate* unmanaged[Cdecl]<int, IntPtr, int>)cufft.Get("cufftSetStream");
                 CufftExecZ2Z = (delegate* unmanaged[Cdecl]<int, ulong, ulong, int, int>)cufft.Get("cufftExecZ2Z");
+                if (cufft.Find("cufftExecC2C") != IntPtr.Zero) CufftExecC2C = (delegate* unmanaged[Cdecl]<int, ulong, ulong, int, int>)cufft.Get("cufftExecC2C");
                 CufftDestroy = (delegate* unmanaged[Cdecl]<int, int>)cufft.Get("cufftDestroy");
             }
             if (cublas != null)
@@ -425,17 +427,17 @@ namespace UltrafastEngine.Plugins.Gpu
 
             public override void Finish() { _c.MakeCurrent(); _c.Api.Check(_c.Api.StreamSynchronize(S), "cuStreamSynchronize"); }
 
-            public override IVendorFft VendorFft(int n, int batch)
+            public override IVendorFft VendorFft(int n, int batch, bool single = false)
             {
-                if (_c.Api.CufftPlan1d == null) return null;
-                long work = 16L * n * batch;   // an upper-bound estimate of the plan's work area (cuFFT does not report it before creation), counted against compute.gpuMemoryLimitBytes
+                if (_c.Api.CufftPlan1d == null || (single && _c.Api.CufftExecC2C == null)) return null;
+                long work = (single ? 8L : 16L) * n * batch;   // an upper-bound estimate of the plan's work area (cuFFT does not report it before creation), counted against compute.gpuMemoryLimitBytes
                 try { _c.Reserve(work); } catch (GpuException) { return null; }   // over the cap: the built-in FFT (its scratch goes through Alloc) takes over
                 _c.MakeCurrent();
                 int plan;
-                int e = _c.Api.CufftPlan1d(&plan, n, 0x69 /* CUFFT_Z2Z */, batch);
+                int e = _c.Api.CufftPlan1d(&plan, n, single ? 0x29 /* CUFFT_C2C */ : 0x69 /* CUFFT_Z2Z */, batch);
                 if (e != 0) { _c.Track(-work); return null; }
                 _c.Api.CufftSetStream(plan, S);
-                return new CuFft(_c, plan, work);
+                return new CuFft(_c, plan, work, single);
             }
 
             public override bool VendorDgemmRowMajor(GpuBuffer a, GpuBuffer b, GpuBuffer c, int m, int n, int k, long bOff, long cOff)
@@ -463,14 +465,16 @@ namespace UltrafastEngine.Plugins.Gpu
 
         private sealed class CuFft : IVendorFft
         {
-            private readonly CudaContext _c; private readonly int _plan; private long _work;
-            public CuFft(CudaContext c, int plan, long work) { _c = c; _plan = plan; _work = work; }
+            private readonly CudaContext _c; private readonly int _plan; private long _work; private readonly bool _single;
+            public CuFft(CudaContext c, int plan, long work, bool single) { _c = c; _plan = plan; _work = work; _single = single; }
             public void Execute(GpuBuffer data, int exponentSign)
             {
                 _c.MakeCurrent();
                 var p = ((CuBuffer)data).Ptr;
                 // cuFFT: CUFFT_FORWARD (-1) = exp(-i ...), CUFFT_INVERSE (+1) = exp(+i ...), both unnormalised
-                _c.Api.Check(_c.Api.CufftExecZ2Z(_plan, p, p, exponentSign < 0 ? -1 : 1), "cufftExecZ2Z");
+                int dir = exponentSign < 0 ? -1 : 1;
+                if (_single) _c.Api.Check(_c.Api.CufftExecC2C(_plan, p, p, dir), "cufftExecC2C");
+                else _c.Api.Check(_c.Api.CufftExecZ2Z(_plan, p, p, dir), "cufftExecZ2Z");
             }
             public void Dispose() { _c.MakeCurrent(); _c.Api.CufftDestroy(_plan); _c.Track(-_work); _work = 0; }
         }

@@ -229,95 +229,64 @@ A lane is a sequence that shares hot files; lanes run in parallel (at most four 
 
 Suggested first wave (all independent): A2, B1, C1a-f, G0, P1, Q1, AG1, Z1.
 
-## 0b. Completed work packages (2026-11-17 to 2026-11-18)
+### 0.4 Session 4: coatings, transforms and the hybrid-MPC feature requests (added 2026-12-01 for 1.0.0)
 
-| WP | contents | status |
+Owner decision of 2026-12-01: the owner's two requirement documents for the hybrid multipass-cell study are all in scope for 1.0.0. They are summarised for
+agents (who never read `../Experiments/`) in [notes/session4-wps.md](notes/session4-wps.md): read the WP's section there, and `future-plugins.md` E2
+(coating design: Abeles TMM, GD references, needle optimisation, Monte Carlo) and D2 (Bayesian optimisation) where a row names them. Order: session 4 runs after
+the alpha-3 release (session 3d), ends with `V2` (verification and the alpha-4 candidate), then session 5 (`V3`, 1.0.0). All rows start `open`.
+Models follow 0.1: **Opus** for device kernels and the physics-critical rows, **Sonnet** otherwise, **Haiku** for `test-runner`; every physics (marked ⚛) row ends with a
+`physics-reviewer` pass. Several coordinator sittings are expected (usage limits): update `HANDOFF.md` at the end of each.
+
+| WP | model | size | deps | scope (note section) | acceptance | status |
+|---|---|---|---|---|---|---|
+| MA1 | Sonnet | S | — | measured pedestal import: warning, `floor` modes, upper limits, TOCC-to-intensity helper (3) | each floor mode on a synthetic trace with zeros | open |
+| MA2 | Sonnet | S-M | — | radial grid: per-element boundary-energy flag, adaptive widening, worst element in the summary (3) | self-focusing case trips the flag; adaptive run conserves energy to 1e-3 | open |
+| MA3 | Sonnet | S | — | `vswhere` found by `build_engine.py --aot` and `setup.py`; `docs/install.md` (3) | AOT build on Windows without `vswhere` on PATH | open |
+| K1 | Sonnet | M | — | fitting plugin in the NativeAOT library (`UF_WITH_FITTING`); linear transforms on the GPU stepper; `sameAs` evaluated once per grid (1) | plugin transform on every pass equals the `table` coating to 1e-6, within 2x its time | open |
+| K2 | Sonnet | M | K1 | linear operators `resonance`, `gdSpline`, `coatingTable`; `hold` constraint (1) | causal to numerical precision; Lorentzian GDD integral; `hold` exact | open |
+| MD3 | Sonnet | M | — | fit diagnostics: profile likelihood, bound / constraint flag, per-condition spectral metrics in `fit.json` (1) | profile interval of a known problem; flag on a bound | open |
+| MD4 | Sonnet | S | — | `pulse/energyScale` fit parameter with a prior (3) | recovers a known scale | open |
+| K3 ⚛ | Opus | L | K1, K2 | nonlinear transform operators `kerr` (physical intensity, gamma(omega)) and `freeCarriers` (K-photon, Drude) (1) | flat table equals thin-plate SPM; analytic Drude shift; B linear in energy; GPU or noted CPU fall-back | open |
+| MB1 | Sonnet | S-M | — | `spectrogram(kind=gate / wigner / frog)`, evolution animation (3) | chirped Gaussian tilt equals GDD (sign, value) | open |
+| MB2 ⚛ | Opus | M | — | `measuredField` element / initial condition (3) | own spectrum and phase injected reproduce the downstream result to 1e-9 | open |
+| MC3 | Sonnet | S-M | — | `ner_map`, `ner_vs_ellipticity` (3) | analytic NER transmission, low-B limit | open |
+| MB3 | Sonnet | M-L | — | multipass-cell toolkit and per-pass beam report (3) | ABCD eigenmode; known Herriott re-entrance; Kerr-lens stability limit | open |
+| MD2 | Sonnet | M | MD3 | shape metrics as cost terms and constraints (3) | known constrained problem; penalty and augmented Lagrangian agree | open |
+| K4 | Sonnet | M | — | thin-film materials catalogue, every number cited, status `verified` / `unverified` (2) | catalogue tests; citations in the docs | open |
+| K5 ⚛ | Sonnet | M | K4 | plugin `coatings` (AOT, Python module) and linear analysis: `response`, `field_map`, `penetration`, `emulate_measurement`, `causal_complete` (2) | Bragg, quarter-wave GD, Wigner relation, GTI GDD, s-p phase, node positions, energy | open |
+| K6 ⚛ | Sonnet | M | K5 | design generators (`bragg`, `chirped`, `doubleChirped`, `gti`) and `monte_carlo` tolerances (2) | generated stacks re-evaluated in the core; small-sigma variance equals the delta method | open |
+| K7 | Sonnet | S | K5 | calculators `b_coating_vs_air`, `damage_margin`, `carrier_density`, `blue_shift_estimate` (2) | each against its closed form | open |
+| MB4 ⚛ | Opus | L | K3 | ionisation in spatial envelope (bulk) elements on the device (3) | CPU / GPU parity in `GpuTests`; Keldysh rate against a published fused-silica value | open |
+| K8a ⚛ | Opus | L | K3, K5 | Level 1 coating operator (`coating` transform kind), GPU mirror (2) | thick layer equals bulk SPM; K-photon rate; CPU / GPU parity; 46-pass 1-D cell under 30 s on the GPU | open |
+| K8b | Sonnet | M | K8a | per-mirror report: B_coating, peak layer intensity, carriers, damage margin, centroid shift (2) | values equal the calculators of K7 | open |
+| K9 ⚛ | Opus | L | K8a | Level 2 quasi-static nonlinear TMM and Level 3 1-D nonlinear FDTD (validation) (2) | Level 1 against Level 3 on a 20-layer stack and a GTI, B within about 10 % | open |
+| K10 ⚛ | Opus | L | K5, K6, K8a, MD3 | `fit_stack`: ensemble of stacks with gamma_c(lambda) spread (2) | synthetic recovery of gamma_c within the spread | open |
+| MB5 | Sonnet | M | — | `environment` setting (3) | N2 against air at the same pressure; FID level proportional to water column | open |
+| MB6 | Sonnet | M | MB5 | FID / line-response diagnostics (3) | single Lorentzian line: analytic FID amplitude and decay | open |
+| MC1 | Sonnet | M | — | TOCC: response curve as a fit parameter, noise floor, ghost flags, satellite finder (3) | synthetic pulse plus replica: analytic artefact position and level | open |
+| MC2 | Sonnet | M | MB6 | `pedestalDecomposition` analysis (3) | incoherent linear sources recovered exactly | open |
+| MD1a | Sonnet | M | K1 | GPU batching of fit conditions, content-keyed warm-start cache (3) | batch equals sequential | open |
+| MD1b | Sonnet | M | MD3 | Bayesian-optimisation estimator (`future-plugins.md` D2: Matern 5/2 GP, expected improvement) (3) | Branin minimum 0.397887 within 1e-2 in at most 60 evaluations | open |
+| ME1 | Sonnet | M | — | `ultrafast_ao.optimise_shaper` (3) | known GDD / TOD recovered; analytic compressor setting found | open |
+| K11 | Sonnet | M | K10, K9 | `docs/plugins/coatings.md`, worked examples, data copied into `docs/papers/` (2) | `mkdocs build --strict`; examples run strict | open |
+| MF1 | Sonnet | M | all M*, K* | docs: hybrid air-glass MPC worked example, pedestal diagnosis guide, measured-data import, Windows install (3) | `mkdocs build --strict`; `/example-check` | open |
+| V2 | Haiku + Sonnet | S | all above | session 4 close: `/verify` (net10.0, net48, Python with pyNLO, examples strict, docs), `/regen`, counts, push, CI twice, alpha-4 candidate for the owner to tag | all tests pass | open |
+| V3 | Sonnet | M | V2 | session 5: owner's documentation findings, `v1.0.0` release files for all platforms, LaTeX report, prune `docs/design/`, `ROADMAP.md`, remove `PROJECT_STATUS.md` | owner's go-ahead; tags and PyPI are the owner's | open |
+
+Lanes of 0.4 (one running WP per lane; at most three agents at once):
+
+| lane | sequence | shares |
 |---|---|---|
-| WP-1 | design docs consolidated into this folder; engine items from a user's 46-pass MPC report (structured validity and strict switch, zero-frequency false positive, warnings naming every element, pulse- and beam-averaged B, FWHM peak count, radial model through `sameAs` passes); ionisation: negligible-ionisation pre-check and the plasma term on the GPU; QPM sliver steps; dropped `ionization` / `kerrLens` keys on plates; mirror ellipticity test; glass on polarisers; lens thickness note; `uf.scan(fidelity=)` with a run file | done 2026-11-17 ([history](history.md), Stage 11) |
-| WP-1b | memory safety (Phase 3 of the 2026-11-17 plan), a session of its own: fitting residual cache (keep scalars, latest and best results), `keepProfiles: used` in fit and study evaluations, a core memory estimate with an optional limit (`compute.memoryLimitBytes`), GPU free memory and concurrent slots, bounded kernel caches, Python `uf.estimate_memory` and pre-flight, `docs/reference/memory.md` | done 2026-11-17 ([history](history.md), Stage 12) |
-| WP-2 | Python surface: `ultrafast.calc` (pulse, crystal, cell, beam / mode matching, nonlinear estimates; Lorentzian and asymmetric-exponential TBP shapes; the phase-matching calculator accepting `noncollinearDeg` for `sfg`; no `ultrafast-lite`, decision E7); plotting styles `ultrafast` / `paper` / `science` (decision V1), schematics for branched and sequential systems (loops, routing, glyphs, parameters, deterministic), wavelength-time-intensity 3-D plot, evolution animation | done 2026-11-17 ([history](history.md), Stage 12); the MCP slice moved to WP-2b |
-| WP-2b | MCP first slice, a session of its own (decision E8): `ultrafast-mcp` in `python/src/ultrafast/mcp/` (`server.py` hand-written JSON-RPC 2.0 over stdio, `worker.py` persistent sandboxed subprocess killed and respawned on timeout, `policy.py` refusals); tools `describe`, `validate`, `run` (with fidelity; returns the fidelity report, warnings and `validity`), `scan`, `explain_warning`, `plot`; resources (schemas, fidelity table, examples index); `ultrafast_twin serve` starts it (fix its docstring and `plugin.json`); tests (handshake, 6 tools, each refusal, a call over budget killed and the next one works); `docs/agents.md` MCP section with Claude Code / Codex config. Still on the roadmap after it: `compare_to_measured`, `fit`, prompts, agent pack, evals | done 2026-11-18 ([history](history.md), Stage 14): first six tools, resources, worker and policy as planned; the server speaks both protocol eras (2026-07-28 and the `initialize` revisions); `compare_to_measured`, `fit`, prompts, the agent pack and the evals were added on 2026-11-18 ([history](history.md), Stage 15; what is left is in section 4) |
-| WP-3 | WP9 slice 1 (`_template.md`, `example.json`, `build/example_lint.py` in CI, wave 1: the 12 S5 examples); release: version 1.0.0 everywhere, CHANGELOG folded into 1.0.0, `release.yml` with version check, tests, `twine check`, TestPyPI / PyPI trusted publishing behind protected environments (decision E4, no sdist E5), pip install docs; public roadmap in three blocks (`docs/roadmap.md` = `ROADMAP.md`); final docs; LaTeX report (not committed) | groundwork done 2026-11-18 ([history](history.md), Stage 14): version 1.0.0, `release.yml` (version gate, `twine check`, TestPyPI / PyPI behind environments), install docs, owner checklist, WP9 slice 1, public roadmap, `build/example_lint.py`; **open:** the owner's PyPI steps ([releasing](../releasing.md#publishing-to-pypi-maintainers-decisions-e4-e5)), the LaTeX report |
+| fitting | K1 → K2 → K3; MD3 → MD2 → MD1b; MD4; MD1a after K1 | `plugins/fitting/src`, `Exports.cs`, the transform and fit schema |
+| gpu | K1 (linear transform on the stepper) → K3 (device mirror) → MB4 → K8a | `plugins/gpu/src/Kernels.cs`, `GpuBackend.cs` |
+| coatings | K4 → K5 → K6, K7 → K8a → K8b, K9 → K10 → K11 | `plugins/coatings/`, core `ThinFilm` |
+| engine | MA1, MA2, MB2, MB5 → MB6 → MC2, MC1 | `Compiler.cs`, `Executor.cs`, `MeasuredSpectrumPreparation.cs`, schema |
+| python / docs | MA3, MB1, MB3, MC3, ME1, then MF1 | `python/src/ultrafast`, `build/`, docs |
 
-## 1. Release to 1.0.0 (needs the owner)
+Suggested sittings: **4a** MA1-MA3, MD4, K1, K2, MD3, MB1, K4; **4b** K3, K5, K6, K7, MB2, MC3, MB3, MD2; **4c** MB4, K8a, K8b, K9, MB5, MB6,
+MC1, MC2; **4d** K10, MD1a, MD1b, ME1, K11, MF1, V2. The decisive physics experiment (coating nonlinearity against the owner's spectra) needs K1, K2, K3 and then
+K8a: put those first if usage runs short.
 
-| item | class | size | acceptance | blocked by |
-|---|---|---|---|---|
-| First run of `release.yml` on a `v1.0.0rc1` tag; fix the fallout (Linux / Windows NativeAOT jobs, wheel in a fresh venv) | internal | M | all jobs green; TestPyPI install in a fresh venv on Linux, Windows, macOS runs the quickstart, a strict example, `ultrafast devices`, the `ultrafast-mcp` handshake | the owner creates the tag, the PyPI / TestPyPI pending publishers and the two GitHub environments ([releasing](../releasing.md#publishing-to-pypi-maintainers-decisions-e4-e5)) |
-| Real PyPI upload of 1.0.0 | internal | S | `pip install "ultrafast-engine[hosted]"` works on the three OS | the owner's explicit go-ahead (name `ultrafast-engine` checked free on 2026-11-17, decision E13) |
-| GitHub Pages: Settings → Pages → Source: GitHub Actions | internal | S | site deployed from `main` | the owner |
-| macOS NativeAOT wheel | internal | S | built on the owner's Mac and attached to the release | no macOS runner for this repository |
-
-## 2. Engine (core)
-
-| item | class | size | acceptance / notes |
-|---|---|---|---|
-| Kerr-lensed beam carried to later elements (done 2026-11-29, WP P8) | core | M | run-time beam override after a `kerrLens` element; Herriott cell with a Kerr plate per pass against `cellMode` (same lens per pass) to 1 %; P = 0 bit-identical. Physics change: `/physics-change` |
-| Field snapshots along z inside an element (for evolution maps and videos within one fibre or crystal) | core | M | `outputs.zSnapshots: N` stores N fields per element; memory accounted by the memory estimate; snapshot at z = L equals the element output to 1e-12 |
-| Carrier frame (done 2026-11-29, WP P9): the window frame moves with the pulse carrier | core | M | Schulte result independent of `snapCarrier` to 1e-3; 10 fs soliton exact on the default grid |
-| Pulses near one cycle (SPM reaching zero frequency) (done 2026-11-29, WP P11) | core | L | the three KNOWN `media.py` checks pass |
-| Crystal band gaps from a published optical-gap measurement (BBO, LBO, KDP, KTP, LiNbO₃ are estimated from the UV edge, `unverified`); the plasma term of `Chi2Problem` on the GPU | core | S | the owner supplies the sources; catalogue status `verified`; device parity 1e-9 |
-| Built-in metal mirrors (Ag, Au, Al n,k) | core | S | data read from a published table (Rakić et al., Appl. Opt. 37, 5271 (1998), or Johnson & Christy 1972), not from memory; 45° silver: ellipticity of circular light against the Fresnel value |
-| Frequency-dependent effective area and a user-set shock time (see [future-plugins](future-plugins.md) C1) | core | M | Lægsgaard form; constant table equals today to 1e-12 |
-| `multiFrog` two-trace case ends in the time-reversed twin in most starts | core | M | initial guess / step order fixed or documented as a limitation (`docs/papers/kida-2014-double-frog/repro_2.py`) |
-| A schema for study specs (`schemas/study.schema.json`; the keys `mode`, `sampling`, `parameters`, `outputs`, `cache`, `freezeGrid`, `prefixCache`, `ensemble`, ... are documented in `docs/reference/studies.md` only), generated and checked like the other schemas | internal | M | schema generated from a `ComponentSpec("study")`; the Python `study` / `scan` arguments typed from it |
-| Glass in beam splitters (`beamSplitter`, `polarizingSplitter`: the cube's glass on the transmitted and reflected paths) | core | S | per-port glass; today: a `plate` in the arm |
-| GPU plasma term in spatial elements and carrier-resolved propagation; exact (series) PPT / Keldysh rates on the device instead of the table | gpu | M | parity 1e-12 for PPT |
-| Delayed-response window planning for generic `timeResponse` and gas rotational revivals | core | S | planner window covers the response memory; test with a 10 ps revival |
-| Non-collinear OPA crossed-beam overlap test | internal | S | gain loss against the analytic Gaussian-overlap average |
-| `cellMode`: an element option or run mode, astigmatic injection, pulse (not only peak-power) Kerr lens, stability check | core | M | |
-| ~~Birth phase of tunnelling electrons (drift energy assumes a uniform birth phase)~~ | core | M | done 2026-11-29 (WP P13) |
-| Single-shot cross-correlator: crystal propagation, air scatter, stripe filter, face reflections, fibre array | core | L | |
-| XPW / cubic Kerr in the spatial and carrier-resolved models and on the GPU | core | L | 1-D result recovered for a plane wave |
-| Retrieval: multi-trace from the CLI; XFROG with a measured reference file | core | S | |
-
-## 3. GPU (plugin `gpu`)
-
-| item | size | acceptance |
-|---|---|---|
-| Spatial χ(2) and spatial mixed precision on the device | L | parity 1e-9 (double) / energy 1e-6 (mixed) on CUDA and OpenCL |
-| Single-precision cuFFT plan for mixed precision (the mixed path uses the built-in FFT) | S | mixed-precision tolerances kept; speed measured |
-| Carrier-resolved propagation and spatial gain on the device | L | parity 1e-9 |
-| **Plasma term of `Chi2Problem` on the device** (ionisation in χ(2) crystals, Stage 15): the per-field multiphoton rate table, the density integral and the Drude index and loss in the coupled-wave kernel (1-D first, then spatial) | M | device equals the CPU to 1e-9 for the five `Chi2IonizationTests` cases; speed measured against the CPU on a 4096-point SHG with 8 photon-order rates |
-| **Rate-equation gain on the device** (amplifier chains and ASE: the inversion and the gain-saturation update, with the spectrally resolved ASE) | L | a regenerative amplifier scan equals the CPU to 1e-9; the speed-up is measured on an ensemble of pump energies |
-| **Instrument read-outs on the device** (FROG / d-scan / cross-correlator traces: batched 2-D transforms; today the CPU forms them from the pulse the device returns) | M | trace equals the CPU to 1e-9; retrieval and fits that call them run faster |
-| **Multi-GPU ensembles** (one study point set split over devices) and **Apple Metal FP32** for quick-fidelity scans (decision P3: only after the FP32 study; the study says energy and spectrum pass, contrast does not) | M / L | two devices give the one-device result bit for bit; Metal results meet the mixed-precision tolerances |
-| Ensembles with user-response kernels and fixed steps | M | ensemble equals stream-per-point to 1e-12 |
-| PoCL in CI (a CPU OpenCL device with FP64) so `GpuTests` run there | S | `GpuTests` run in CI on Linux |
-| AMD / Intel OpenCL and data-centre NVIDIA cards | — | needs the hardware |
-
-## 4. Agents and MCP (extensions, v1.1.0)
-
-Done by 1.0.0-alpha: 16 MCP tools (`study`, `backward` and the twin tools included), prompts, the agent pack (six skills, `ultrafast-agent` and `ultrafast agent`), seven evals with replays and a live scorer (`tests/agent-evals/run_live.py`), one source for the skills (`build/sync_skills.py`).
-
-| item | size | acceptance |
-|---|---|---|
-| Live scores of all seven evals (only the mandatory one has been run live: Sonnet and Haiku) with a third agent family (Codex, Cursor) | M | table in `docs/reference/mcp.md`; every mandatory eval passes for three agents |
-| An adapter in `run_live.py` for agents other than `claude -p` (a transcript reader for Codex and Cursor sessions) | S | the same scorers on their transcripts |
-| MCP: twin tools `twin_design` (next measurement) and `twin_track` (drift), `ultrafast twin` init through the server | S | each with its refusals and a budget test |
-| Split the user pack from the development `.claude/` folder (`AGENTS.md` and `llms.txt` written for users; development rules in a dev-only file) | S | a user's `AGENTS.md` mentions nothing of the repository's internals |
-
-## 5. Documentation (WP9 remainder)
-
-| item | size | notes |
-|---|---|---|
-| WP9 wave 1 done (12 S5 examples, `example.json`, lint). Waves 2-4 (plus `component-gallery`, `dependence-models`, `transforms`, which do not follow the template yet): `Wavefronts`, `LaserSystems` (several results per chain), `Nonlinear`; then `Diffraction`, `Branched` (with the cavity figure), `Diagnostics`, `Components`, `GettingStarted`, `DigitalTwin/transforms`; then the landing pages (`docs/index`, `examples/README`, `concepts`) and the plugin pages' "what is checked" sections | L | each converted example gets an `example.json`, so `build/example_lint.py` checks it |
-| Fox-Li *convergence history* for `Branched/cavity-and-coherence` (the hero figure shows the final Fox-Li radius against the ABCD eigenmode and the Gaussian-Schell beam against w(z); the engine does not output the radius per round trip) | S | an output array of the radius per round trip; a fourth panel |
-| Deformable-mirror wavefront-sensor reading 8 % below 2 × poke in `AdaptiveOptics/component-gallery` (cause not traced) | S | |
-
-## 6. Data that needs the owner's papers
-
-| item | notes |
-|---|---|
-| CS2 n2 (3.0e-18 m²/W), 90 / 10 electronic-orientational split, 1.6 / 0.2 ps; BaF2 n2 (2.0e-20 m²/W) and σ = -1.2; rotational Raman `T2At1Bar` of N2, O2, CO2, H2; other n2 values | then re-run `liu-2013`, `shimizu-1967`, `kaur-2024` |
-| LBO (Kato 1994), Jundt / Gayer LiNbO3 e-ray forms | |
-| Nd:YAG Stark lines (emission fit is one 1064 nm line, about 8 % of 1/τ) | |
-| Stress: slice-by-slice retardation, radial / tangential lenses on the field, vector gain for a y input (Koechner, read from the source) | package of its own |
-
-## 7. Process
-
-| item | notes |
-|---|---|
-| net48 test run under Mono on the development machines (CI runs it on Linux) | |
-| Code coverage on a Linux CI job (`dotnet-coverage` does not attach on macOS arm64) | |
-| Linting / typing in CI: `mypy` on `build.py` and `types.py` (documented in `python/CLAUDE.md`, not run in CI) | |
+Sections 0b and 1-7 of earlier versions of this file (completed WPs of 2026-11-17/18, release items, engine / GPU / agents / documentation / data lists) were removed on
+2026-12-01: what was done is in [history.md](history.md); what is still open and not scheduled moved to [future-plugins.md](future-plugins.md) ("Moved from the roadmap").

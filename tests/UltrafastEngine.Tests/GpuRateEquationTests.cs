@@ -314,12 +314,19 @@ namespace UltrafastEngine.Tests
             Assert.True(AllNotes(small).Contains("small problem"), "auto threshold: " + AllNotes(small));
             SameBits(small, cpu, "auto, small");
             // a busy slot under auto (one slot, held by the test): the CPU runs every job
-            using (b.HoldSlot(dev))
+            // (every usable device of every back-end is held: with CUDA and OpenCL on one card, auto moves on to the second back-end
+            // when the first is busy, which is right and not what this case tests; found on the RTX 3060 Ti, session 3c)
+            var held = new List<IDisposable>();
+            try
             {
+                foreach (GpuBackend hb in new GpuBackend[] { GpuPlugin.Cuda, GpuPlugin.OpenCl })
+                    if (hb.Unavailable == null)
+                        foreach (var hd in hb.Devices.Where(x => x.Usable)) held.Add(hb.HoldSlot(hd.Index));
                 var busy = Go(Regen(120), RegenRun(O("backend", "auto", "device", dev, "gpuMinPoints", 1, "deviceSlots", 1)));
                 Assert.True(AllNotes(busy).Contains("all device slots busy") && AllNotes(busy).Contains("rate equations on the CPU"), "busy slot: " + AllNotes(busy));
                 SameBits(busy, cpu, "busy slot");
             }
+            finally { foreach (var h in held) h.Dispose(); }
             // the slot free again: the same auto run takes the device
             var auto = Go(Regen(120), RegenRun(O("backend", "auto", "device", dev, "gpuMinPoints", 1, "deviceSlots", 1)));
             Assert.True(AllNotes(auto).Contains("rate equations on the device"), "auto with a free slot: " + AllNotes(auto));
