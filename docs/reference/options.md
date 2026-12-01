@@ -964,6 +964,7 @@ Fittable physical changes to the beam: spectral phase / amplitude, energy, polar
 |---|---|---|---|---|
 | `operators` | array of `fitting:operator` |  |  | The operators, applied in order **Required.** |
 | `regularization` | number |  | the run's backward.regularization | Backward propagation: relative Tikhonov level for inverting this element |
+| `beam` | model (beam) |  | a carried transverse profile, else the tracked beam, else inputBeam | Beam at the element for the kerr and freeCarriers operators (intensity = power / effective area) |
 | `hold` | object |  |  | Hold the GDD of all the element's linear operators with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)} |
 
 ### `user`
@@ -1765,6 +1766,16 @@ Fit (fitting plugin). More: [plugins/fitting.md#fitting](../plugins/fitting.md#f
 | `spread` | number |  | 0.1 | MCMC starting ball (in units of each scale) |
 | `seed` | integer |  | 1 | Random seed (CMA-ES, MCMC) |
 
+### `fitting:gammaTable`
+
+Frequency-dependent n2 Leff of a kerr operator.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `wavelengthsM` | number or array | m |  | Knot wavelengths |
+| `wavelengthsNm` | number or array | nm |  | Knot wavelengths in nm |
+| `n2LeffM3PerW` | array |  |  | n2 Leff (m^3/W) at the knots (numbers or fit objects) |
+
 ### `fitting:knots`
 
 Spline knots of a transform operator.
@@ -1786,7 +1797,7 @@ One transform operator (kind + parameters; numbers may be fit objects). More: [p
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `kind` | `"spectralPhase"` \| `"spectralAmplitude"` \| `"energy"` \| `"delay"` \| `"jones"` \| `"replica"` \| `"phaseNoise"` \| `"pedestal"` \| `"wavefront"` \| `"nonlinearPhase"` \| `"resonance"` \| `"gdSpline"` \| `"coatingTable"` |  |  | Operator kind (plugins may add more) **Required.** |
+| `kind` | `"spectralPhase"` \| `"spectralAmplitude"` \| `"energy"` \| `"delay"` \| `"jones"` \| `"replica"` \| `"phaseNoise"` \| `"pedestal"` \| `"wavefront"` \| `"nonlinearPhase"` \| `"resonance"` \| `"gdSpline"` \| `"coatingTable"` \| `"kerr"` \| `"freeCarriers"` |  |  | Operator kind (plugins may add more) **Required.** |
 | `enabled` | boolean |  | true | false skips the operator |
 | `fit` | array |  |  | Names of parameters to fit (dotted for nested: "knots.phaseRad" fits every knot), alternative to fit objects |
 | `bounds` | object |  |  | Bounds for the names in "fit": {name: [min, max]} |
@@ -1805,7 +1816,7 @@ One transform operator (kind + parameters; numbers may be fit objects). More: [p
 | `shape` | `"gaussian"` \| `"superGaussian"` \| `"tilt"` \| `"spline"` \| `"model"` |  | from the keys given | spectralAmplitude: shape |
 | `fwhmM` | number or fit object | m |  | spectralAmplitude: band FWHM |
 | `fwhmNm` | number or fit object | nm |  | spectralAmplitude: band FWHM in nm |
-| `order` | number or fit object |  | 2 | superGaussian order |
+| `order` | number or fit object |  |  | spectralAmplitude: superGaussian order (default 2); freeCarriers: photons per carrier K (whole number, required) |
 | `peak` | number or fit object |  | 1 | Peak power transmission |
 | `tiltDbPerNm` | number or fit object | dB/nm |  | spectralAmplitude: transmission slope |
 | `curvatureDbPerNm2` | number or fit object | dB/nm^2 |  | spectralAmplitude: curvature |
@@ -1819,6 +1830,22 @@ One transform operator (kind + parameters; numbers may be fit objects). More: [p
 | `reflectanceDip` | number or fit object |  | 0 | resonance: power reflectance dip at the centre (Lorentz oscillator, minimum phase), 0..1 |
 | `hold` | object |  |  | Any linear operator: hold its GDD with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)} |
 | `bRad` | number or fit object | rad |  | nonlinearPhase: peak nonlinear phase (B-integral of a thin Kerr plate), phi(t) = bRad I(t)/max I |
+| `n2LeffM3PerW` | number or fit object | m^3/W |  | kerr: n2 x effective path (integral of n2 times the intensity enhancement over the layers); B = k0 n2Leff P / A |
+| `gammaTable` | object (`fitting:gammaTable`) |  |  | kerr: frequency-dependent n2 Leff, {wavelengthsNm, n2LeffM3PerW} (cubic spline in omega; runs on the CPU) |
+| `selfSteepening` | boolean |  | true | kerr: gamma proportional to omega (the shock term) instead of the carrier |
+| `areaM2` | number or fit object | m^2 | the element's beam, the carried profile, the tracked beam or inputBeam | kerr / freeCarriers: effective beam area at the element |
+| `beamRadiusM` | number or fit object | m |  | kerr / freeCarriers: 1/e^2 beam radius at the element (area pi w^2 / 2) |
+| `sigmaK` | number or fit object | (m^2/W)^K/s |  | freeCarriers: K-photon cross-section per neutral: d rho / dt = sigmaK (enhancement I)^K (neutralDensityM3 - rho) |
+| `enhancement` | number or fit object |  | 1 | freeCarriers: intensity in the layer / incident intensity (drives the K-photon rate) |
+| `leffM` | number or fit object | m |  | freeCarriers: effective path through the absorbing layers (the Drude phase is k0 dn leffM) |
+| `neutralDensityM3` | number or fit object | 1/m^3 | 2.1e28 (catalogue defaults:solidIonization, unverified) | freeCarriers: density of electrons that can be excited |
+| `recombinationS` | number or fit object | s | none | freeCarriers: recombination (trapping) time |
+| `effectiveMass` | number or fit object |  | 1 | freeCarriers: carrier mass / electron mass in the Drude term |
+| `collisionTimeS` | number or fit object | s | none (no collisions) | freeCarriers: electron collision time (inverse bremsstrahlung, avalanche) |
+| `layerIndex` | number or fit object |  | 1 | freeCarriers: linear index n0 of the layer in the Drude term |
+| `avalanche` | boolean |  | false | freeCarriers: impact ionisation (needs collisionTimeS) |
+| `absorption` | boolean |  | true | freeCarriers: K-photon and inverse-bremsstrahlung absorption |
+| `frequencyResolved` | boolean |  | true | freeCarriers: Drude index at every frequency (else at the carrier) |
 | `transmission` | number or fit object |  | 1 | energy: power transmission |
 | `gainDb` | number or fit object | dB |  | energy: gain (alternative) |
 | `delayS` | number or fit object | s |  | delay / replica: delay |

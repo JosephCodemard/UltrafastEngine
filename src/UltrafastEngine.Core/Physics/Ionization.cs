@@ -308,6 +308,12 @@ namespace UltrafastEngine.Physics
         public bool Avalanche { get; set; } = true;
         public bool Absorption { get; set; } = true;
         public double N0 { get; set; } = 1.0;
+        /// <summary>Mass of the free carriers in the Drude term, relative to the electron mass m_e (default 1, the convention of Couairon &amp;
+        /// Mysyrowicz for glasses and gases). It scales the critical density rho_c = eps0 m* omega^2 / e^2 wherever the Drude index, the inverse
+        /// bremsstrahlung and the avalanche cross-section use it (host and device); the Keldysh rate has its own reduced mass.</summary>
+        public double DrudeMassRatio { get; set; } = 1.0;
+        /// <summary>Critical density rho_c = eps0 m* omega^2 / e^2 (1/m^3) at angular frequency omega, with m* = <see cref="DrudeMassRatio"/> m_e.</summary>
+        public double CriticalDensityM3(double omega) => Au.Eps0 * Au.Me * DrudeMassRatio * omega * omega / (Au.E * Au.E);
         /// <summary>Free-electron density present before the pulse (a prepared plasma, a discharge), 1/m^3.</summary>
         public double InitialDensityM3 { get; set; }
         /// <summary>True (default): the Drude index is applied at every frequency of the pulse, Δn(ω) ∝ 1/(ω (ω + iν)) (<see cref="Spectral"/>);
@@ -403,7 +409,7 @@ namespace UltrafastEngine.Physics
         /// <summary>The avalanche cross section σ = k0 ω0 τ_c / (n0 ρ_c (1 + ω0²τ_c²)) (m^2) at carrier ω0 and background index n0, as <see cref="History"/> uses it.</summary>
         public double AvalancheCrossSection(double w0, double n0)
         {
-            double c = PhysicalConstants.SpeedOfLightMPerS, rhoC = Au.Eps0 * Au.Me * w0 * w0 / (Au.E * Au.E);
+            double c = PhysicalConstants.SpeedOfLightMPerS, rhoC = CriticalDensityM3(w0);
             return (w0 / c) * w0 * CollisionTimeS / (n0 * rhoC * (1 + w0 * CollisionTimeS * w0 * CollisionTimeS));
         }
 
@@ -418,7 +424,7 @@ namespace UltrafastEngine.Physics
         {
             int n = ctx.N; double w0 = ctx.Omega0, c = PhysicalConstants.SpeedOfLightMPerS;
             double n0 = double.IsNaN(ctx.N0) ? N0 : ctx.N0;
-            double rhoC = Au.Eps0 * Au.Me * w0 * w0 / (Au.E * Au.E);
+            double rhoC = CriticalDensityM3(w0);
             double wt = w0 * CollisionTimeS, k0 = w0 / c;
             double drude = 1 / (2 * n0 * rhoC) / (1 + 1 / (wt * wt));
             var rho = new double[n]; var loss = new double[n];
@@ -455,7 +461,7 @@ namespace UltrafastEngine.Physics
         /// (inverse bremsstrahlung, when <see cref="Absorption"/>). The ionisation loss is separate (<see cref="History"/>).</summary>
         public (double Re, double Im) Drude(double rho, double omega, double n)
         {
-            double rhoC = Au.Eps0 * Au.Me * omega * omega / (Au.E * Au.E), wt = omega * CollisionTimeS;
+            double rhoC = CriticalDensityM3(omega), wt = omega * CollisionTimeS;
             double d = 1 / (2 * n * rhoC) / (1 + 1 / (wt * wt));
             return (-d * rho, Absorption ? d * rho / wt : 0);
         }
@@ -466,7 +472,7 @@ namespace UltrafastEngine.Physics
 
         public PlasmaDeviceSpec DeviceForm(double omega0, double[] omegaAbsolute)
         {
-            double c = PhysicalConstants.SpeedOfLightMPerS, rhoC = Au.Eps0 * Au.Me * omega0 * omega0 / (Au.E * Au.E), wt = omega0 * CollisionTimeS, k0 = omega0 / c;
+            double c = PhysicalConstants.SpeedOfLightMPerS, rhoC = CriticalDensityM3(omega0), wt = omega0 * CollisionTimeS, k0 = omega0 / c;
             var s = new PlasmaDeviceSpec
             {
                 Channels = Channels.Count, DensityM3 = Channels.Select(ch => ch.DensityM3).ToArray(), EnergyJ = Channels.Select(ch => ch.Rate.EnergyJ).ToArray(),
@@ -528,7 +534,7 @@ namespace UltrafastEngine.Physics
         public bool NegligibleAt(double peakIntensityWPerM2, double energyJ, double peakPowerW, double lengthM, double areaM2, double omega0, out double rhoBoundM3, out double phaseRad, out double lossFraction)
         {
             double c = PhysicalConstants.SpeedOfLightMPerS, M = NegligibleMargin;
-            double rhoC = Au.Eps0 * Au.Me * omega0 * omega0 / (Au.E * Au.E), wt = omega0 * CollisionTimeS, k0 = omega0 / c;
+            double rhoC = CriticalDensityM3(omega0), wt = omega0 * CollisionTimeS, k0 = omega0 / c;
             double drude = 1 / (2 * N0 * rhoC) / (1 + 1 / (wt * wt));
             double T = peakPowerW > 0 ? energyJ / peakPowerW : 0, I = M * peakIntensityWPerM2;
             double rho = 0, uMean = Channels.Count > 0 ? Channels.Average(ch => ch.Rate.EnergyJ) : 1, absorbedPerVolume = 0;

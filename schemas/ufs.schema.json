@@ -11796,7 +11796,7 @@
       "properties": {
         "kind": {
           "type": "string",
-          "enum": ["spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase", "resonance", "gdSpline", "coatingTable"],
+          "enum": ["spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase", "resonance", "gdSpline", "coatingTable", "kerr", "freeCarriers"],
           "description": "Operator kind (plugins may add more)"
         },
         "enabled": {
@@ -11965,7 +11965,7 @@
               "$ref": "#/definitions/obj.fitting:value"
             }
           ],
-          "description": "superGaussian order Default: 2. May be a fit object {value, fit, min, max, prior}."
+          "description": "spectralAmplitude: superGaussian order (default 2); freeCarriers: photons per carrier K (whole number, required) May be a fit object {value, fit, min, max, prior}."
         },
         "peak": {
           "anyOf": [
@@ -12093,6 +12093,154 @@
             }
           ],
           "description": "nonlinearPhase: peak nonlinear phase (B-integral of a thin Kerr plate), phi(t) = bRad I(t)/max I [rad] May be a fit object {value, fit, min, max, prior}."
+        },
+        "n2LeffM3PerW": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "kerr: n2 x effective path (integral of n2 times the intensity enhancement over the layers); B = k0 n2Leff P / A [m^3/W] May be a fit object {value, fit, min, max, prior}."
+        },
+        "gammaTable": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.fitting:gammaTable"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "kerr: frequency-dependent n2 Leff, {wavelengthsNm, n2LeffM3PerW} (cubic spline in omega; runs on the CPU)"
+        },
+        "selfSteepening": {
+          "type": "boolean",
+          "description": "kerr: gamma proportional to omega (the shock term) instead of the carrier Default: true."
+        },
+        "areaM2": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "kerr / freeCarriers: effective beam area at the element [m^2] Default: the element's beam, the carried profile, the tracked beam or inputBeam. May be a fit object {value, fit, min, max, prior}."
+        },
+        "beamRadiusM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "kerr / freeCarriers: 1/e^2 beam radius at the element (area pi w^2 / 2) [m] May be a fit object {value, fit, min, max, prior}."
+        },
+        "sigmaK": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "freeCarriers: K-photon cross-section per neutral: d rho / dt = sigmaK (enhancement I)^K (neutralDensityM3 - rho) [(m^2/W)^K/s] May be a fit object {value, fit, min, max, prior}."
+        },
+        "enhancement": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "freeCarriers: intensity in the layer / incident intensity (drives the K-photon rate) Default: 1. May be a fit object {value, fit, min, max, prior}."
+        },
+        "leffM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "freeCarriers: effective path through the absorbing layers (the Drude phase is k0 dn leffM) [m] May be a fit object {value, fit, min, max, prior}."
+        },
+        "neutralDensityM3": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "freeCarriers: density of electrons that can be excited [1/m^3] Default: 2.1e28 (catalogue defaults:solidIonization, unverified). May be a fit object {value, fit, min, max, prior}."
+        },
+        "recombinationS": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "freeCarriers: recombination (trapping) time [s] Default: none. May be a fit object {value, fit, min, max, prior}."
+        },
+        "effectiveMass": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "freeCarriers: carrier mass / electron mass in the Drude term Default: 1. May be a fit object {value, fit, min, max, prior}."
+        },
+        "collisionTimeS": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "freeCarriers: electron collision time (inverse bremsstrahlung, avalanche) [s] Default: none (no collisions). May be a fit object {value, fit, min, max, prior}."
+        },
+        "layerIndex": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "freeCarriers: linear index n0 of the layer in the Drude term Default: 1. May be a fit object {value, fit, min, max, prior}."
+        },
+        "avalanche": {
+          "type": "boolean",
+          "description": "freeCarriers: impact ionisation (needs collisionTimeS) Default: false."
+        },
+        "absorption": {
+          "type": "boolean",
+          "description": "freeCarriers: K-photon and inverse-bremsstrahlung absorption Default: true."
+        },
+        "frequencyResolved": {
+          "type": "boolean",
+          "description": "freeCarriers: Drude index at every frequency (else at the carrier) Default: true."
         },
         "transmission": {
           "anyOf": [
@@ -12561,6 +12709,57 @@
       },
       "additionalProperties": false
     },
+    "obj.fitting:gammaTable": {
+      "type": "object",
+      "description": "Frequency-dependent n2 Leff of a kerr operator. [plugin: fitting]",
+      "properties": {
+        "wavelengthsM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Knot wavelengths [m]"
+        },
+        "wavelengthsNm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Knot wavelengths in nm [nm]"
+        },
+        "n2LeffM3PerW": {
+          "type": "array",
+          "description": "n2 Leff (m^3/W) at the knots (numbers or fit objects)"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "element.transform": {
       "type": "object",
       "description": "Fittable physical changes to the beam: spectral phase / amplitude, energy, polarisation, contrast (replicas, phase noise, pedestals), wavefront. (docs/plugins/fitting.md#transform-elements) [plugin: fitting]",
@@ -12575,6 +12774,29 @@
         "regularization": {
           "type": "number",
           "description": "Backward propagation: relative Tikhonov level for inverting this element Default: the run's backward.regularization."
+        },
+        "beam": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Beam at the element for the kerr and freeCarriers operators (intensity = power / effective area) Default: a carried transverse profile, else the tracked beam, else inputBeam. A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
         },
         "hold": {
           "type": "object",

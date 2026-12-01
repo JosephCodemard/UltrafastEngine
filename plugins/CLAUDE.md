@@ -5,7 +5,8 @@ imports `build/Plugin.targets` and it is laid out in `artifacts/plugins/<id>/`; 
 engine. Guide: `docs/reference/plugins.md`; extension points in `src/UltrafastEngine.Core/Plugins/Plugins.cs`.
 
 * **fitting** (`fitting/src`): `transform` elements and operators (`TransformOperators.cs`, register more with
-  `TransformOperators.Register`), the `fit` run mode (`Fitting.cs`, `Estimators.cs`: LM, CMA-ES, MCMC), backward
+  `TransformOperators.Register`; `CoatingOperators.cs` linear coating operators; `NonlinearOperators.cs` `kerr` / `freeCarriers`,
+  physical intensity, a thin core segment on the compute back-end), the `fit` run mode (`Fitting.cs`, `Estimators.cs`: LM, CMA-ES, MCMC), backward
   propagation (`Backward.cs`). Recorded-data comparison is **core** (`UltrafastEngine.Measured`); the plugin uses
   `result.Comparisons`. Fit residual vectors must keep their length between evaluations (points outside an
   instrument's range carry residual 0; count points with `Comparison.Points`).

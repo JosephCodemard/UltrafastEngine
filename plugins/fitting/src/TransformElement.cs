@@ -144,15 +144,17 @@ namespace UltrafastEngine.Plugins.Fitting
 
         public PulseField Execute(ActiveContext ctx, PulseField p)
         {
-            _ctx.Notes.Clear(); _ctx.Values.Clear();
+            _ctx.Notes.Clear(); _ctx.Values.Clear(); _ctx.Warnings.Clear(); _ctx.BIntegralRad = 0;
             foreach (var o in Operators)
             {
                 double e0 = p.TotalEnergyJ();
-                p = o.Apply(p);
-                ctx.Energy("transform", e0 - p.TotalEnergyJ());
+                p = o.Apply(p, ctx);
+                ctx.Energy(o.LossMechanism, e0 - p.TotalEnergyJ());
             }
             foreach (var n in _ctx.Notes) ctx.Note(n);
             foreach (var kv in _ctx.Values) ctx.Record.Values[kv.Key] = kv.Value;
+            foreach (var w in _ctx.Warnings) ctx.Result?.Warnings.Add(w);
+            if (_ctx.BIntegralRad != 0) ctx.Record.BIntegralRad += _ctx.BIntegralRad;
             return p;
         }
 
@@ -181,6 +183,8 @@ namespace UltrafastEngine.Plugins.Fitting
                 if (!o.GetBool("enabled", true)) { k++; continue; }
                 ops.Add(TransformOperators.Create(o, k++, ctx));
             }
+            ops = ThinLayer.Merge(ops);
+            if (ops.Any(o => o is KerrOperator || o is FreeCarriersOperator || o is ThinLayerOperator)) ctx.Beam = ResolveBeam(s, e);
             string key = arr.ToString();
             if (e.Json.Has("hold"))
             {
@@ -211,6 +215,29 @@ namespace UltrafastEngine.Plugins.Fitting
             if (nFit > 0) ce.Notes.Add(nFit + " transform parameter(s) marked for fitting (used by \"fit\"; a plain run uses their current values)");
         }
 
+        /// <summary>The beam area for operators that need the intensity: the element's own beam, else the tracked beam, else inputBeam
+        /// (effective area at the element; a carried transverse profile takes precedence over the last two at run time).</summary>
+        private static BeamArea ResolveBeam(CompilerServices s, SystemElement e)
+        {
+            var b = new BeamArea();
+            double lam = 2 * Math.PI * Numerics.PhysicalConstants.SpeedOfLightMPerS / s.Omega0;
+            Models.IBeamModel Make(JsonValue v, Models.ModelSource src, string origin)
+            {
+                var spec = Models.ModelSpec.FromJson(v, src, origin);
+                if (spec.Kind == "gaussian" && !spec.Json.Has("wavelengthM") && !spec.Json.Has("zRayleighM")) spec.Json.Set("wavelengthM", lam);
+                return s.Registry.Create<Models.IBeamModel>("beam", spec);
+            }
+            if (e.Json.Has("beam")) b.ElementAreaM2 = Make(e.Json["beam"], Models.ModelSource.SystemData, "element " + e.Id + " beam").EffectiveArea(0);
+            var tracked = s.TrackedBeam(1.0);
+            if (tracked != null) { b.FallbackAreaM2 = tracked.EffectiveArea(0); b.FallbackSource = "the tracked Gaussian beam"; }
+            else
+            {
+                var ib = s.Run?.InputBeam ?? s.System?.InputBeam;
+                if (ib != null) { b.FallbackAreaM2 = Make(ib, Models.ModelSource.SystemData, "inputBeam").EffectiveArea(0); b.FallbackSource = "inputBeam"; }
+            }
+            return b;
+        }
+
         /// <summary>The element and operator specs for the schema, validation and reference docs.</summary>
         public static IEnumerable<ComponentSpec> Specs()
         {
@@ -218,9 +245,10 @@ namespace UltrafastEngine.Plugins.Fitting
             yield return new ComponentSpec("element", "transform", "Fittable physical changes to the beam: spectral phase / amplitude, energy, polarisation, contrast (replicas, phase noise, pedestals), wavefront.").DocAt(D + "transform-elements")
                 .ListOf("operators", "fitting:operator", "The operators, applied in order", required: true)
                 .Num("regularization", "", "Backward propagation: relative Tikhonov level for inverting this element", "the run's backward.regularization")
+                .Model("beam", "beam", "Beam at the element for the kerr and freeCarriers operators (intensity = power / effective area)", "a carried transverse profile, else the tracked beam, else inputBeam")
                 .Free("hold", ParamType.Object, "Hold the GDD of all the element's linear operators with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)}");
             var op = new ComponentSpec("fitting:operator", "", "One transform operator (kind + parameters; numbers may be fit objects).").DocAt(D + "operators")
-                .Enum("kind", new[] { "spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase", "resonance", "gdSpline", "coatingTable" }, "Operator kind (plugins may add more)", required: true)
+                .Enum("kind", new[] { "spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase", "resonance", "gdSpline", "coatingTable", "kerr", "freeCarriers" }, "Operator kind (plugins may add more)", required: true)
                 .Bool("enabled", "false skips the operator", "true")
                 .Free("fit", ParamType.Array, "Names of parameters to fit (dotted for nested: \"knots.phaseRad\" fits every knot), alternative to fit objects")
                 .Free("bounds", ParamType.Object, "Bounds for the names in \"fit\": {name: [min, max]}")
@@ -235,7 +263,7 @@ namespace UltrafastEngine.Plugins.Fitting
                 // spectralAmplitude
                 .Enum("shape", new[] { "gaussian", "superGaussian", "tilt", "spline", "model" }, "spectralAmplitude: shape", "from the keys given")
                 .Num("fwhmM", "m", "spectralAmplitude: band FWHM").Fittable().Num("fwhmNm", "nm", "spectralAmplitude: band FWHM in nm").Fittable()
-                .Num("order", "", "superGaussian order", "2").Fittable().Num("peak", "", "Peak power transmission", "1").Fittable()
+                .Num("order", "", "spectralAmplitude: superGaussian order (default 2); freeCarriers: photons per carrier K (whole number, required)").Fittable().Num("peak", "", "Peak power transmission", "1").Fittable()
                 .Num("tiltDbPerNm", "dB/nm", "spectralAmplitude: transmission slope").Fittable().Num("curvatureDbPerNm2", "dB/nm^2", "spectralAmplitude: curvature").Fittable()
                 .Model("model", "filter", "spectralAmplitude: any filter model (shape: model)")
                 .Bool("passive", "spectralAmplitude: clip the transmission to <= 1", "true").Bool("causal", "spectralAmplitude: add the minimum phase (Kramers-Kronig)", "false")
@@ -248,6 +276,23 @@ namespace UltrafastEngine.Plugins.Fitting
                 .Free("hold", ParamType.Object, "Any linear operator: hold its GDD with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)}")
                 // nonlinearPhase
                 .Num("bRad", "rad", "nonlinearPhase: peak nonlinear phase (B-integral of a thin Kerr plate), phi(t) = bRad I(t)/max I").Fittable()
+                // kerr, freeCarriers
+                .Num("n2LeffM3PerW", "m^3/W", "kerr: n2 x effective path (integral of n2 times the intensity enhancement over the layers); B = k0 n2Leff P / A").Fittable()
+                .Obj("gammaTable", "kerr: frequency-dependent n2 Leff, {wavelengthsNm, n2LeffM3PerW} (cubic spline in omega; runs on the CPU)", "fitting:gammaTable")
+                .Bool("selfSteepening", "kerr: gamma proportional to omega (the shock term) instead of the carrier", "true")
+                .Num("areaM2", "m^2", "kerr / freeCarriers: effective beam area at the element", "the element's beam, the carried profile, the tracked beam or inputBeam").Fittable()
+                .Num("beamRadiusM", "m", "kerr / freeCarriers: 1/e^2 beam radius at the element (area pi w^2 / 2)").Fittable()
+                .Num("sigmaK", "(m^2/W)^K/s", "freeCarriers: K-photon cross-section per neutral: d rho / dt = sigmaK (enhancement I)^K (neutralDensityM3 - rho)", required: false).Fittable()
+                .Num("enhancement", "", "freeCarriers: intensity in the layer / incident intensity (drives the K-photon rate)", "1").Fittable()
+                .Num("leffM", "m", "freeCarriers: effective path through the absorbing layers (the Drude phase is k0 dn leffM)").Fittable()
+                .Num("neutralDensityM3", "1/m^3", "freeCarriers: density of electrons that can be excited", "2.1e28 (catalogue defaults:solidIonization, unverified)").Fittable()
+                .Num("recombinationS", "s", "freeCarriers: recombination (trapping) time", "none").Fittable()
+                .Num("effectiveMass", "", "freeCarriers: carrier mass / electron mass in the Drude term", "1").Fittable()
+                .Num("collisionTimeS", "s", "freeCarriers: electron collision time (inverse bremsstrahlung, avalanche)", "none (no collisions)").Fittable()
+                .Num("layerIndex", "", "freeCarriers: linear index n0 of the layer in the Drude term", "1").Fittable()
+                .Bool("avalanche", "freeCarriers: impact ionisation (needs collisionTimeS)", "false")
+                .Bool("absorption", "freeCarriers: K-photon and inverse-bremsstrahlung absorption", "true")
+                .Bool("frequencyResolved", "freeCarriers: Drude index at every frequency (else at the carrier)", "true")
                 // energy, delay
                 .Num("transmission", "", "energy: power transmission", "1").Fittable().Num("gainDb", "dB", "energy: gain (alternative)").Fittable()
                 .Num("delayS", "s", "delay / replica: delay").Fittable().Num("delayFs", "fs", "delay / replica: delay in fs").Fittable().Num("delayPs", "ps", "replica: delay in ps").Fittable()
@@ -280,6 +325,9 @@ namespace UltrafastEngine.Plugins.Fitting
                 .Free("groupDelayFs", ParamType.Array, "gdSpline: group delay in fs at the knots")
                 .Free("reflectance", ParamType.Array, "coatingTable: power reflectance (0..1) at the knots")
                 .Free("gddFs2", ParamType.Array, "coatingTable: GDD in fs^2 at the knots");
+            yield return new ComponentSpec("fitting:gammaTable", "", "Frequency-dependent n2 Leff of a kerr operator.")
+                .Arr("wavelengthsM", "m", "Knot wavelengths").Arr("wavelengthsNm", "nm", "Knot wavelengths in nm")
+                .Free("n2LeffM3PerW", ParamType.Array, "n2 Leff (m^3/W) at the knots (numbers or fit objects)");
             yield return new ComponentSpec("fitting:value", "", "A fit parameter in place of a number: its value, and how to fit it.").DocAt(D + "marking-parameters-for-fitting")
                 .Num("value", "", "The value (used by plain runs; the start value of a fit)", required: true)
                 .Bool("fit", "Fit this number", "false")
