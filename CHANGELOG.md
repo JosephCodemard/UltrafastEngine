@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Measured pedestal import (2026-12-01, WP MA1)**
+- `pulse.pedestal` kind `measured` no longer drops zero or negative trace points silently: the run warns with the number of points dropped and the largest gap bridged. New `floor: {mode: drop | clip | value, value, noiseFloor}` (points under `noiseFloor` are flagged upper limits) and `trace: "tocc"` with `toccKappa` (third-order cross-correlator signal to intensity contrast; `PedestalTrace.ToccKappa`). Tests: `Pedestal_Measured_FloorModes`, `Pedestal_Measured_ZerosWarnAndFloorValueWorks`, `Pedestal_ToccKappa_Analytic`.
+
 **Open tests of the work packages written, and what they found (2026-11-30, WP fix-9)**
 - `mask` of kind `file`: a map with a `phase_rad` now keeps the mean amplitude of each cell and the phase of its average, and the map's phase is interpolated as a periodic quantity. A wrapped blazed grating (period 4 to 16 cells) used to lose 6 to 36 % of the energy (interpolation across the 2 pi jump, then the sinc of the cell average of a carrier); it now passes all of it (`MaskFile_WrappedCarrierPhase_TransmitsAllTheEnergy`, `TransverseMap_SamplePhase_InterpolatesAcrossTheWrap`). An amplitude-only map is unchanged.
 - `compute.gpuMemoryLimitBytes` is enforced in `GpuContext.Alloc` (all three device back-ends) as well as by the estimate: a buffer that would take the live device total above the cap raises an error that names the option, and the element runs on the CPU with a note; cuFFT plans are counted by a 16 N x batch upper bound. New test `GpuMemoryLimit_AllocEnforcesTheCap_AndFftPlansAreCounted`.

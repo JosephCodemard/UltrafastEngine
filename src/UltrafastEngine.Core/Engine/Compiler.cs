@@ -1784,6 +1784,7 @@ namespace UltrafastEngine.Engine
         {
             var run = c.Run;
             var ps = run.Pulse;
+            c.Out.Warnings.AddRange(ps.PedestalWarnings);
             if (ps.IsCw)
             {
                 // one spectral bin: no pulse to fit, nothing to plan; the window only sets the energy (power x window)
