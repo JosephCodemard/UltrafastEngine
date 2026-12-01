@@ -88,6 +88,21 @@ The fit parameters exist once, on `mirror`; `mirror2` always has the fitted valu
 the transform: each copy receives its own pulse, spectrum, energy and beam, and has its own record and loss booking. Backward
 propagation undoes each copy on its own pass. Details: [identical elements](../reference/system-file.md#identical-elements).
 
+### Speed in multipass cells
+
+A cell built element by element (a Herriott or multipass cell with a transform for each mirror, 46 passes) costs one transfer evaluation
+per frequency grid, not one per pass: identical copies (`sameAs`, or the same operators written twice) share the transfer function and
+the operator objects (a spline through hundreds of knots is built once). A different number in any operator is a different key, so a fit
+that changes parameters between runs never reads an old transfer; the shared transfers are kept per run and bounded in size.
+
+The fitting plugin is compiled into the NativeAOT library (`libultrafast`, `ultrafast.dll`; the switch is `UF_WITH_FITTING`, on unless
+the plugin is left out of `build/setup.py --plugins` or `build.sh`), so the native Python engine and C programs run `transform`
+elements; before, only the hosted engine did. Purely linear operators are one linear term of the element: the spectral multiply
+happens between the nonlinear segments, so the plates and gas gaps around a transform stay on the GPU with no fall-back. Test
+(`TransformSpeedTests`, 46 passes): a spectral-phase-and-amplitude transform on every pass equals the same mirror given as a `table`
+coating to 1e-6 and runs in 0.14 s against 0.23 s for the table (Apple M3, CPU); the transfer is evaluated once. Field operators
+(pedestal, wavefront, nonlinear phase) act on the whole field and are not shared or cached.
+
 ### Operators
 
 | kind | what it is | parameters (all may be [fit objects](#marking-parameters-for-fitting)) |

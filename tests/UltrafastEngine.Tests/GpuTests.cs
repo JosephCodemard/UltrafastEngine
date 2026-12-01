@@ -282,6 +282,24 @@ namespace UltrafastEngine.Tests
             }
         }
 
+        [Test(Category = "gpu", Reference = "WP K1: a linear transform (fitting plugin) between Kerr plates is a spectral multiply between the device runs, not a reason for the CPU fall-back; the result equals the CPU run", Tolerance = "1e-9")]
+        public void LinearTransformBetweenPlates_KeepsThePlatesOnTheDevice()
+        {
+            var lam = Enumerable.Range(0, 41).Select(i => 400e-9 + i * 90e-9).ToArray();
+            JsonObject Plate(string id) => O("id", id, "type", "bulk", "material", "FusedSilica", "lengthM", 2e-3, "beam", O("kind", "constant", "areaM2", 1e-7));
+            var tr = O("id", "mirror", "type", "transform");
+            tr.Set("operators", new JsonArray(new JsonValue[] { O("kind", "spectralAmplitude", "shape", "gaussian", "fwhmNm", 1e9, "peak", 0.99), O("kind", "spectralPhase", "gddFs2", -300.0) }));
+            var sys = Sys(Plate("p1"), tr, O("id", "mirror2", "sameAs", "mirror"), Plate("p2"));
+            JsonObject Run(JsonObject compute) => O("format", "ultrafast-run", "version", 2, "pulse", Gauss(1030e-9, 80e-15, 4e-6), "grid", O("auto", false, "n", 2048, "windowS", 2e-12), "compute", compute);
+            var cpu = Go(sys, Specs.RunSpec.FromJson(Run(O("backend", "cpu"))));
+            foreach (var b in AllDevices())
+            {
+                var d = Go(sys, Specs.RunSpec.FromJson(Run(On(b))));
+                Assert.True(d.Records.Count(x => x.Steps != null && x.Steps.Notes.Any(n => n.StartsWith("device: "))) == 2, b.Name + ": both plates ran on the device: " + Notes(d));
+                Assert.Less(Diff(d, cpu), 1e-9, b.Name + ": output field against the CPU");
+            }
+        }
+
         [Test(Category = "gpu", Reference = "cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear, Steppers.AdaptiveErk43Ip with domain walls)", Tolerance = "1e-09")]
         public void Chi2CoupledWaves_ShgQpmAndOpa_MatchTheCpu()
         {

@@ -7,7 +7,7 @@
     python tools/build_engine.py --aot --rid osx-arm64
 
 The hosted build needs `pip install clr_loader` and the .NET 10 runtime at run time; the NativeAOT build needs
-nothing at run time (it is what wheels ship). Plugins: default all. With --aot the gpu / hitran / ao plugins are
+nothing at run time (it is what wheels ship). Plugins: default all. With --aot the gpu / hitran / ao / fitting plugins are
 compiled in (the NativeAOT library cannot load plugin folders), the others are not available there.
 """
 import argparse
@@ -111,7 +111,7 @@ def build_native(rid, configuration="Release", plugins=None):
     out = PKG / "bin" / "native"
     ids = resolve_plugins(plugins)
     cmd = ["dotnet", "publish", str(NATIVE), "-c", configuration, "-r", rid, "-o", str(REPO / "artifacts" / "native" / rid)]
-    for pid in ("gpu", "hitran", "ao"):                       # compiled into the NativeAOT library
+    for pid in ("gpu", "hitran", "ao", "fitting"):                       # compiled into the NativeAOT library
         if pid not in ids:
             cmd.append("-p:UF_WITH_%s=false" % pid.upper())
     print(" ".join(cmd)); subprocess.check_call(cmd)
