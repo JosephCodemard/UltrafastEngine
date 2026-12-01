@@ -1,4 +1,5 @@
 #!/bin/bash
+DEVBR=${DEVBR:-$(git branch --show-current)}
 # Regenerates every generated file (the steps of the /regen command) in the worktree it is run from (any worktree may call
 # the main worktree's copy) and lists the ones that changed.
 cd "$(git rev-parse --show-toplevel)"   # the worktree the command is run from

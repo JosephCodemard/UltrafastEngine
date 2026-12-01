@@ -1,13 +1,14 @@
 #!/bin/bash
-# Merges a finished work package branch dev/wp-<id> into dev/2026-11 (roadmap-internal.md section 0), then pushes it.
+DEVBR=${DEVBR:-$(git branch --show-current)}
+# Merges a finished work package branch dev/wp-<id> into $DEVBR (roadmap-internal.md section 0), then pushes it.
 # Usage (from the main worktree): build/wp/merge.sh <id> "<one-line summary>"
 # Append-only files (CHANGELOG, history, roadmap, testing, status, llms.txt, mkdocs.yml) are resolved by keeping both sides;
 # generated files take the WP side and leave a marker so build/wp/regen.sh runs next; history headings "Stage XX" are numbered.
-# On a conflict it cannot resolve, the merge is undone and the WP agent merges dev/2026-11 into its own branch.
+# On a conflict it cannot resolve, the merge is undone and the WP agent merges $DEVBR into its own branch.
 # The worktree and branch are left in place; remove them with build/wp/cleanup.sh <id> after the merge.
 set -e
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
-id=$1; msg=$2; ID=$(echo "$id" | tr a-z A-Z); dev=dev/2026-11
+id=$1; msg=$2; ID=$(echo "$id" | tr a-z A-Z); dev=$DEVBR
 [ "$(git branch --show-current)" = "$dev" ] || { echo "the main worktree must be on $dev"; exit 1; }
 if git cat-file -e "dev/wp-$id:HANDOFF.md" 2>/dev/null; then
   echo "dev/wp-$id still contains HANDOFF.md: the WP is not finished (its final commit deletes HANDOFF.md)"; exit 1
@@ -45,9 +46,9 @@ python3 build/wp/dedupe_roadmap.py >/dev/null
 git add docs/design/history.md docs/design/roadmap-internal.md
 if git diff --name-only --diff-filter=U | grep -q .; then
   echo "CONFLICTS REMAIN:"; git diff --name-only --diff-filter=U
-  # Undo the half-done merge (everything it brought is still on dev/wp-<id>); the WP agent merges dev/2026-11 into its branch instead.
+  # Undo the half-done merge (everything it brought is still on dev/wp-<id>); the WP agent merges $DEVBR into its branch instead.
   git reset -q --hard HEAD
-  echo "merge undone: ask the WP agent to run 'git merge dev/2026-11' in its worktree, resolve, commit; then merge again"; exit 1
+  echo "merge undone: ask the WP agent to run 'git merge $DEVBR' in its worktree, resolve, commit; then merge again"; exit 1
 fi
 if [ -f .git/MERGE_HEAD ]; then git commit -q --no-edit; else git diff --cached --quiet || git commit -q --amend --no-edit; fi
 git log --oneline -1
