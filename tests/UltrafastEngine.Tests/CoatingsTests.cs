@@ -9,6 +9,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 using UltrafastEngine.Plugins.Coatings;
+using UltrafastEngine.Physics;
 using UltrafastEngine.Serialization;
 using static UltrafastEngine.Tests.U;
 

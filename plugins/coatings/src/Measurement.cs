@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using UltrafastEngine.Numerics;
+using UltrafastEngine.Physics;
 using UltrafastEngine.Serialization;
 
 namespace UltrafastEngine.Plugins.Coatings

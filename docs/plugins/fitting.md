@@ -121,12 +121,13 @@ coating to 1e-6 and runs in 0.14 s against 0.23 s for the table (Apple M3, CPU);
 | `coatingTable` | a measured coating: reflectance and / or GDD against wavelength | `knots`: `{wavelengthsNm, reflectance` (power, 0…1) and / or `gddFs2}`; `floor` |
 | `kerr` | the Kerr phase of a thin nonlinear path (the high-index layers of a coating, a thin plate) at the physical intensity P / A: B = k₀ n2 L_eff P_peak / A | `n2LeffM3PerW` or `gammaTable`: `{wavelengthsNm, n2LeffM3PerW}`; `selfSteepening` (default true); `areaM2` or `beamRadiusM` (default: the [beam at the element](#nonlinear-operators)) |
 | `freeCarriers` | free carriers made by K-photon absorption: the Drude index (blue shift), K-photon and inverse-bremsstrahlung absorption | `order` (K), `sigmaK`, `leffM`; `enhancement` (1), `neutralDensityM3`, `effectiveMass` (1), `layerIndex` (1), `recombinationS`, `collisionTimeS`, `avalanche` (false), `absorption` (true), `frequencyResolved` (true); `areaM2` or `beamRadiusM` |
+| `coating` | the Level 1 nonlinear coating: Kerr effect with n2 Leff(ω) computed from a stack (or a table) and free carriers in the layers of one material, then the stack's reflection | `stack` (coatings-plugin stack) or `gammaTable`; `n2M2PerW`; `aoiDeg`; `polarization`; `linear` (true); `carriers` {`material`, `order`, `sigmaK`, ...}; `enhancementTable`; `selfSteepening`; `areaM2` or `beamRadiusM`. See [the coatings plugin](coatings.md#level-1-nonlinear-coating) |
 | `wavefront` | wavefront error: Zernike terms (Noll index → waves rms) and pointing | `zernike`: `{"4": 0.1, "11": 0.02}`; `radiusM` (default: the beam's 1/e² radius); `wavelengthM` (default: the carrier); `tiltXRad`, `tiltYRad` |
 
 The parameter reference with types and defaults is generated in the [option reference](../reference/options.md)
 (`fitting:operator`).
 
-**Linear and field operators.** All operators except `pedestal`, `nonlinearPhase`, `kerr`, `freeCarriers` and `wavefront` are linear: a 2×2 Jones transfer
+**Linear and field operators.** All operators except `pedestal`, `nonlinearPhase`, `kerr`, `freeCarriers`, `coating` and `wavefront` are linear: a 2×2 Jones transfer
 H(ω). Consecutive linear operators compile into one ordinary linear term of the engine. The grid planner therefore
 sees their dispersion and replica delays, they appear in the loss budget (mechanism `transform`), and backward
 propagation inverts them exactly. `pedestal` adds light and `wavefront` acts on the transverse profile, so they run on
@@ -192,15 +193,19 @@ intensity per radial sample is not modelled (the 1-D intensity is the peak inten
 
 **`kerr`.** The generalised NLSE term over one thin path, without dispersion inside it,
 
-dA/dz = i F⁻¹[ γ(ω) F[ |A|² A ] ],  γ(ω) = s(ω) n2 L_eff(ω) / (c A),  z from 0 to 1,
+dA/dz = i (s(ω) / (c A)) (G M + M G) A / 2,  G = n2 L_eff(ω) in frequency, M = |A(t)|² in time,  z from 0 to 1,
 
-with s = ω when `selfSteepening` is true (the shock term, as the core's bulk elements) and the carrier otherwise. `n2LeffM3PerW`
-is ∫ n2(z) η(z) dz, the integral of the nonlinear index times the local intensity enhancement |E(z)|² / |E_inc|² over the
-layers; a Ta₂O₅ estimate is n2 ≈ 7e-19 m²/W over a few µm. The element reports `kerrBRad` and adds B = k₀ n2 L_eff P_peak / A
+the Hermitian form of i F⁻¹[ γ(ω) F[ |A|² A ] ] with γ(ω) = s(ω) n2 L_eff(ω) / (c A): the same phase to first order in the variation of
+n2 L_eff over the pulse band, and the energy is conserved for any table (WP K8a). s = ω when `selfSteepening` is true (the shock term, as
+the core's bulk elements) and the carrier otherwise. For a coating, `n2LeffM3PerW` is ∫ n2(z) η(z) w(z) dz: the nonlinear index times the
+local intensity enhancement η and the weight w of the reflected wave (about |E|² each), see
+[Level 1 nonlinear coating](coatings.md#level-1-nonlinear-coating), whose `coating` operator computes it from a stack; a Ta₂O₅ estimate is
+n2 ≈ 7e-19 m²/W over a few µm. The element reports `kerrBRad` and adds B = k₀ n2 L_eff P_peak / A
 to its B-integral. With a number, the path runs as a dispersionless core segment (n2 = n2LeffM3PerW / 1 µm over 1 µm) with the
 run's stepper and compute back-end. `gammaTable` gives n2 L_eff at wavelengths (a cubic spline in ω, constant beyond the knots);
 it runs on the CPU (classical RK4 in z, at most 0.05 rad per step; both polarisations see the total intensity, exact for linear
-light), and the note gives the steps and the time.
+light), and the note gives the steps and the time. The `coating` operator with a `gammaTable` runs the same term as a core segment on
+the run's compute back-end (the GPU included).
 
 **`freeCarriers`.** The core [plasma model](../reference/ionization.md#plasma) with one multiphoton channel, over the effective
 path `leffM` of the absorbing layers:

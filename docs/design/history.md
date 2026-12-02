@@ -1565,6 +1565,7 @@ The covariance sigma of a fit is a parabola assumption, and the owner's best fit
 
 Decisions: the sub-fits always use Levenberg-Marquardt, whatever estimator found the optimum; the indefinite Hessian of the owner's case cannot arise from the Gauss-Newton JtJ used here (it is positive semi-definite), so the flag is the bound / null-direction test plus the profile; `FitProblem` setters became public so tests and other estimators can build problems. Verified: profile of a two-parameter linear fit equals x +- sqrt(delta) sigma to 1e-3 for both parameters and levels; `exp(u)` cost gives ln(1 +- s); an engine fit with the maximum below the true FWHM reports `atBound`, the warning and a profile cut at the bound. Open: profile intervals for derived predictions (not only parameters), and a two-dimensional profile (contour) for correlated pairs.
 
+
 ## Stage 113 -- WP MB5: `environment` setting (gas, pressure, humidity, regions)  (2026-12-02, `dev/wp-mb5`, macOS arm64)
 
 The `environment` block gets the state of the gas in the beam path: `gas` (air, a species or a mole-fraction mixture), `pressurePa`,
@@ -1654,3 +1655,36 @@ switchable sources; no end-to-end test with the hitran plugin or a Kerr element 
 
 `Fitter.Run` now evaluates (vector, condition) pairs as work items (`EvalMany`): with batching on they run on threads that meet at one `EnsembleGate` (new public `EnsembleGate.RunMembers` and `DeviceAvailable` in `Numerics/Ensemble.cs`, which `Studies` now uses too), so a device back-end integrates them in shared launches; on the CPU `"auto"` keeps the old sequential / `parallel` path, so CPU results are unchanged. `FitProblem.ResidualsBatch` lets `Costs` (CMA-ES, MCMC, Bayesian design) and the LM Jacobian hand several points over at once. `WarmStartCache.cs` is a process-wide LRU (64 MB default) of per-condition residuals keyed by SHA-256 of the compiled documents plus data-file bytes, weight, back-end and version; it is used only on the estimation path without shape terms (final report and Jacobian runs keep full results), and a hit equals the cold run. Decisions: batching defaults to `auto` (device only) because CPU threads gain nothing over `parallel`; the cache defaults to on because hits are exact; file contents are found by resolving every JSON string against the base directories. `FittingBatchTests` (7) pass, the device one on PoCL only; nothing was run on CUDA.
 
+## Stage 124 -- WP K8a: Level 1 nonlinear coating operator  (2026-12-02, `dev/wp-k8a`, macOS arm64, Apple M3)
+
+The hybrid-MPC study needs the Kerr effect and the free carriers inside the mirror coatings at the physical intensity, at GPU speed, from a stack or from
+fitted tables. New `transform` operator `coating` (`plugins/fitting/src/CoatingNonlinear.cs`) on new core code `Physics/ThinFilmFields.cs`: the coatings
+plugin's field solver (`LayerField`, `PolSolution`, the stack JSON reader, now `FilmStack`) moved to the core so that both plugins use one solution, and
+`CoatingNonlinearity.Weights` gives n2 Leff(omega) per grid frequency in closed form per layer.
+
+* Decision (physics): the weight of a layer is the local intensity eta = (n / n0) |E(omega_c)|^2 times the first-order weight of the reflected wave,
+  w = n Re[E . E_rev / r] / (n0 cos theta0), not the single factor integral n2 |E|^2 dz of the session-4 note, `kerr`'s docs, `field_map` and K7. Evidence:
+  a brute-force sliced transfer matrix (400 sublayers per layer) agrees to 5e-5 (s and p, 0 and 30 degrees, quarter-wave, chirped and conductor-backed
+  stacks, on and off the carrier); the one-factor form is off by about 3x for a mirror and |E|^2 in place of Re[E^2 / r] was off by (1 - R) / 2. The
+  acceptance "thick layer equals bulk SPM (B = k n2 I L)" becomes, for a layer in front of a perfect conductor, B = 6 k n2 I L (two passes, each with twice the
+  counter-propagating cross-phase of the standing wave) and the closed-form n2 Leff(omega) off the carrier; a flat n2 Leff equals a core bulk element to 1e-8.
+* Decision (numerics): the frequency dependence enters the core envelope problem as `NonlinearMedium.SpectralWeight` in the Hermitian form (G M + M G) / 2.
+  Weighting only the output of the drive (the K3 `gammaTable` stepper) changed the energy by 1.3e-2 per bounce for a 30 fs pulse on a chirped stack; the
+  Hermitian form conserves it to 1e-14 and has the same phase to first order. The K3 `TableKerr` now uses it too. GPU: the weight runs in the double-precision
+  1-D stepper (new kernel `uf_env_kerr_w`, one extra FFT pair) with one polarisation and no Raman; otherwise the CPU with a note; the ensemble and FP32 paths refuse it.
+* Decision (carriers): a carrier segment after the Kerr segment (the advisor's point: the weight must not touch the plasma terms), with path = thickness of the
+  carrier layers, eta_eff = (integral eta^K dz / L)^(1/K) and a Drude index n_eff = n integral eta^K dz / integral eta^K w dz, so the carrier count, the absorbed
+  energy and the Drude phase are all exact at first order (K3 could only have one of them). One carrier material per operator.
+* With a stack and `linear` the reflection r(omega) is inserted as a linear operator after the nonlinear one (`CoatingOperator.Expand`): grid planner, cache,
+  backward propagation. The stack is solved once per compile and grid (`SolveCount`), so 46 `sameAs` mirrors cost one solve.
+* Tests: `CoatingNonlinearTests` (7), `GpuTests.CoatingOperator_RunsOnTheDevice_AndMatchesTheCpu` (3e-16 on PoCL), `GpuTests.CoatingCell_46Passes_UnderThirtySecondsOnTheDevice`
+  (slow): CPU 4.9 s, OpenCL 4.6 s (machine loaded by other agents). The device here is PoCL on the CPU; CUDA and the Apple GPU (FP32 only, so it refuses the weighted segment) were not run.
+* Physics review (subagent) fixed: carriers at oblique incidence (path L / cos theta0 and n_eff with the cos theta0, so the count, the K-photon energy and the
+  Drude phase hold at any angle; tested at 40 degrees); one polarisation only (a y component is an error, the core rejects a vector weight); a warning when more
+  than 1e-3 of the energy sits where n2 Leff exceeds 3x its carrier value (out of band the weight grows like 1 / |r|); the avalanche wording. Not fixed (low):
+  step control uses the unweighted index change; the FP32-only device message does not name the weight; no independent test of eta's normalisation at oblique
+  incidence (the sliced test builds eta with the same expression), of photon-number conservation with self-steepening, or of broadband dynamics against an
+  independent reference (K9).
+* Open: K7's `b_coating_vs_air` / `layers_from_field_map` and `field_map`'s `integral_intensity_m` still use the one-factor weight (K8b must switch them to
+  `CoatingNonlinearity` before "equal to K7" means anything); no `coatings.*` JSON command or Python helper yet returns n2 Leff(lambda) for a gammaTable fit (the
+  C# `CoatingNonlinearity.Weights` does); Level 1 assumptions (first order, no dispersion while the phase builds, p light with a scalar Kerr index) await K9.

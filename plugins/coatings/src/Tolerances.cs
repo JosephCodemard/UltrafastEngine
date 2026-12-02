@@ -20,6 +20,7 @@ using System.Linq;
 using UltrafastEngine.Materials;
 using UltrafastEngine.Models;
 using UltrafastEngine.Numerics;
+using UltrafastEngine.Physics;
 using UltrafastEngine.Serialization;
 
 namespace UltrafastEngine.Plugins.Coatings

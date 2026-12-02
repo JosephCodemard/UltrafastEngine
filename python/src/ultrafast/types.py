@@ -2769,7 +2769,7 @@ class TransformElement(TypedDict, total=False):
     regularization: float
     """Backward propagation: relative Tikhonov level for inverting this element Default: the run's backward.regularization."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam at the element for the kerr and freeCarriers operators (intensity = power / effective area) Default: a carried transverse profile, else the tracked beam, else inputBeam. A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam at the element for the kerr, freeCarriers and coating operators (intensity = power / effective area) Default: a carried transverse profile, else the tracked beam, else inputBeam. A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
     hold: Dict[str, Any]
     """Hold the GDD of all the element's linear operators with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)}"""
     sameAs: str
@@ -4350,6 +4350,22 @@ class Fitting_dependence(TypedDict, total=False):
     """Free text."""
 
 
+class Fitting_enhancementTable(TypedDict, total=False):
+    """Intensity enhancement of a coating's carrier layers against wavelength. [plugin: fitting]"""
+    wavelengthsM: Union[float, List[float]]
+    """Knot wavelengths [m]"""
+    wavelengthsNm: Union[float, List[float]]
+    """Knot wavelengths in nm [nm]"""
+    enhancement: List[Any]
+    """Layer intensity / incident intensity at the knots (numbers or fit objects)"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 class Fitting_fit(TypedDict, total=False):
     """Fit (fitting plugin). (docs/plugins/fitting.md#fitting) [plugin: fitting]"""
     parameters: List["Fitting_parameter"]
@@ -4476,7 +4492,7 @@ class Fitting_knots(TypedDict, total=False):
 
 class Fitting_operator(TypedDict, total=False):
     """One transform operator (kind + parameters; numbers may be fit objects). (docs/plugins/fitting.md#operators) [plugin: fitting]"""
-    kind: Literal["spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase", "resonance", "gdSpline", "coatingTable", "kerr", "freeCarriers"]
+    kind: Literal["spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase", "resonance", "gdSpline", "coatingTable", "kerr", "freeCarriers", "coating"]
     """Operator kind (plugins may add more)"""
     enabled: bool
     """false skips the operator Default: true."""
@@ -4545,13 +4561,13 @@ class Fitting_operator(TypedDict, total=False):
     n2LeffM3PerW: Union[float, "Fitting_value"]
     """kerr: n2 x effective path (integral of n2 times the intensity enhancement over the layers); B = k0 n2Leff P / A [m^3/W] May be a fit object {value, fit, min, max, prior}."""
     gammaTable: Union["Fitting_gammaTable", str]
-    """kerr: frequency-dependent n2 Leff, {wavelengthsNm, n2LeffM3PerW} (cubic spline in omega; runs on the CPU)"""
+    """kerr / coating: frequency-dependent n2 Leff, {wavelengthsNm, n2LeffM3PerW} (cubic spline in omega; kerr runs it on the CPU, coating on the run's back-end)"""
     selfSteepening: bool
-    """kerr: gamma proportional to omega (the shock term) instead of the carrier Default: true."""
+    """kerr / coating: gamma proportional to omega (the shock term) instead of the carrier Default: true."""
     areaM2: Union[float, "Fitting_value"]
-    """kerr / freeCarriers: effective beam area at the element [m^2] Default: the element's beam, the carried profile, the tracked beam or inputBeam. May be a fit object {value, fit, min, max, prior}."""
+    """kerr / freeCarriers / coating: effective beam area at the element [m^2] Default: the element's beam, the carried profile, the tracked beam or inputBeam. May be a fit object {value, fit, min, max, prior}."""
     beamRadiusM: Union[float, "Fitting_value"]
-    """kerr / freeCarriers: 1/e^2 beam radius at the element (area pi w^2 / 2) [m] May be a fit object {value, fit, min, max, prior}."""
+    """kerr / freeCarriers / coating: 1/e^2 beam radius at the element (area pi w^2 / 2) [m] May be a fit object {value, fit, min, max, prior}."""
     sigmaK: Union[float, "Fitting_value"]
     """freeCarriers: K-photon cross-section per neutral: d rho / dt = sigmaK (enhancement I)^K (neutralDensityM3 - rho) [(m^2/W)^K/s] May be a fit object {value, fit, min, max, prior}."""
     enhancement: Union[float, "Fitting_value"]
@@ -4574,6 +4590,20 @@ class Fitting_operator(TypedDict, total=False):
     """freeCarriers: K-photon and inverse-bremsstrahlung absorption Default: true."""
     frequencyResolved: bool
     """freeCarriers: Drude index at every frequency (else at the carrier) Default: true."""
+    stack: Dict[str, Any]
+    """coating: the multilayer, as the coatings plugin reads it: {incident, substrate, layers: [{material | n, k; thicknessM | qwot}], designWavelengthM} or {kind: quarterWave, design, H, L}"""
+    n2M2PerW: Dict[str, Any]
+    """coating: n2 (m^2/W) by material or layer name, overriding the catalogue n2 (values may be fit objects)"""
+    aoiDeg: Union[float, "Fitting_value"]
+    """coating: angle of incidence on the stack [deg] Default: 0. May be a fit object {value, fit, min, max, prior}."""
+    polarization: Literal["s", "p"]
+    """coating: polarisation of the light on the stack Default: s."""
+    linear: bool
+    """coating: apply the stack's linear reflection r(omega) after the nonlinear part Default: true (with a stack)."""
+    carriers: Dict[str, Any]
+    """coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS, avalanche, absorption, frequencyResolved; with a gammaTable also leffM, layerIndex, enhancement}"""
+    enhancementTable: Union["Fitting_enhancementTable", str]
+    """coating (with a gammaTable): layer intensity / incident intensity of the carrier layers against wavelength, {wavelengthsNm, enhancement}; read at the carrier"""
     transmission: Union[float, "Fitting_value"]
     """energy: power transmission Default: 1. May be a fit object {value, fit, min, max, prior}."""
     gainDb: Union[float, "Fitting_value"]
@@ -5763,4 +5793,4 @@ class ScanOptions(TypedDict, total=False):
     """Free text."""
 
 
-__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']
+__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']

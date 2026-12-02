@@ -56,6 +56,8 @@ namespace UltrafastEngine.Transverse
         {
             if (!vector && medium != null && medium.IsActive && medium.HasCubicAnisotropy)
                 throw new InvalidOperationException("A cubic-anisotropic Kerr medium needs vector (x, y) propagation on the transverse grid: the orthogonal wave (XPW) would be lost.");
+            if (medium?.SpectralWeight != null)
+                throw new InvalidOperationException("a spectral weight of the nonlinear rate (a coating Kerr path) is defined for the 1-D envelope problem only, not on a transverse grid");
             Vector = vector;
             _props = props != null && props.Any ? props : null;
             _g = grid; _b = basis; _m = medium; LengthM = lengthM; _id = elementId;
