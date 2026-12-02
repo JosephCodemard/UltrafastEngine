@@ -4,11 +4,12 @@ compare them with engine runs).
 * :func:`dm_actuators`         actuator positions of a layout (square, hex, ring, explicit), as in ``DmGeometry.Layout``.
 * :func:`dm_influence_matrix`  surface (m) at points (x, y) per unit command of each actuator: ``surface = M @ commands``.
 * :func:`slm_lut`              phase (rad, at the design wavelength) of each grey level for the linear / tanh / table curves of the ``slm`` element.
+* :func:`shaper_pixel_wavelengths_m` and :func:`quantise_phase`  pixel geometry and phase wrapping / quantisation of the ``spectralShaper``.
 * :func:`liquid_crystal_scale` s(lambda) = lambda_d dn(lambda) / (lambda dn(lambda_d)): the factor by which the 2 pi written at the design wavelength is scaled at lambda.
 """
 from __future__ import annotations
 
-from typing import Optional, Sequence, Tuple
+from typing import Any, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -76,3 +77,33 @@ def liquid_crystal_scale(wavelength_m, design_wavelength_m: float, cauchy: Seque
     dn = lambda l: A + B / l ** 2 + C / l ** 4
     lam = np.asarray(wavelength_m, float)
     return design_wavelength_m * dn(lam) / (lam * dn(design_wavelength_m))
+
+
+def shaper_pixel_wavelengths_m(element: dict, carrier_wavelength_m: Optional[float] = None) -> np.ndarray:
+    """Wavelength (m) at the centre of each pixel of a ``spectralShaper`` element dict (the geometry of ``SpectralShaperTerm``): the pixel centre sits at
+    ``x = offsetM - pixels pitch / 2 + (j + 1/2) pitch`` and a wavelength lands at ``x = D (lambda - lambda_c)``, ``D`` = ``dispersionMPerM`` or, from the grating,
+    ``f order lines / sqrt(1 - (order lambda_c lines - sin theta)^2)``. ``lambda_c`` is the element's ``centerWavelengthM``, else ``carrier_wavelength_m``."""
+    lam_c = element.get("centerWavelengthM", carrier_wavelength_m)
+    if lam_c is None:
+        raise ValueError("the shaper has no centerWavelengthM: give carrier_wavelength_m (the pulse's centre)")
+    n, p = int(element["pixels"]), float(element["pixelPitchM"])
+    if "dispersionMPerM" in element:
+        dxdl = float(element["dispersionMPerM"])
+    else:
+        lines, order = float(element["gratingLinesPerMm"]) * 1e3, float(element.get("order", 1))
+        sd = order * lam_c * lines - np.sin(float(element.get("incidenceAngleRad", 0.0)))
+        dxdl = float(element["focalLengthM"]) * order * lines / np.sqrt(1 - sd * sd)
+    x = float(element.get("offsetM", 0.0)) - n * p / 2 + (np.arange(n) + 0.5) * p
+    return lam_c + x / dxdl
+
+
+def quantise_phase(phase_rad: Any, wrap_rad: float = 2 * np.pi, grey_levels: int = 0) -> np.ndarray:
+    """The phase a ``spectralShaper`` pixel applies: wrapped into [0, ``wrap_rad``), then (``grey_levels`` > 0) rounded to the nearest of that many
+    levels over 2 pi (the same arithmetic as the element; the last level wraps to 0)."""
+    ph = np.asarray(phase_rad, float).copy()
+    if wrap_rad > 0:
+        ph -= wrap_rad * np.floor(ph / wrap_rad)
+    if grey_levels > 0:
+        step = 2 * np.pi / grey_levels
+        ph = step * (np.round(ph / step) % grey_levels)
+    return ph
