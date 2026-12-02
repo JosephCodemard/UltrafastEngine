@@ -979,7 +979,7 @@ Fittable physical changes to the beam: spectral phase / amplitude, energy, polar
 |---|---|---|---|---|
 | `operators` | array of `fitting:operator` |  |  | The operators, applied in order **Required.** |
 | `regularization` | number |  | the run's backward.regularization | Backward propagation: relative Tikhonov level for inverting this element |
-| `beam` | model (beam) |  | a carried transverse profile, else the tracked beam, else inputBeam | Beam at the element for the kerr and freeCarriers operators (intensity = power / effective area) |
+| `beam` | model (beam) |  | a carried transverse profile, else the tracked beam, else inputBeam | Beam at the element for the kerr, freeCarriers and coating operators (intensity = power / effective area) |
 | `hold` | object |  |  | Hold the GDD of all the element's linear operators with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)} |
 
 ### `user`
@@ -1766,6 +1766,16 @@ How a fitted number depends on the condition (fitting plugin). More: [plugins/fi
 | `monotone` | `"none"` \| `"increasing"` \| `"decreasing"` |  | none | network: output monotone in the variable (squared weights), exact by construction |
 | `weightDecay` | number |  | 1e-4 | network: L2 penalty on the weights (a prior of sigma 1/sqrt(weightDecay)) |
 
+### `fitting:enhancementTable`
+
+Intensity enhancement of a coating's carrier layers against wavelength.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `wavelengthsM` | number or array | m |  | Knot wavelengths |
+| `wavelengthsNm` | number or array | nm |  | Knot wavelengths in nm |
+| `enhancement` | array |  |  | Layer intensity / incident intensity at the knots (numbers or fit objects) |
+
 ### `fitting:fit`
 
 Fit (fitting plugin). More: [plugins/fitting.md#fitting](../plugins/fitting.md#fitting)
@@ -1826,7 +1836,7 @@ One transform operator (kind + parameters; numbers may be fit objects). More: [p
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `kind` | `"spectralPhase"` \| `"spectralAmplitude"` \| `"energy"` \| `"delay"` \| `"jones"` \| `"replica"` \| `"phaseNoise"` \| `"pedestal"` \| `"wavefront"` \| `"nonlinearPhase"` \| `"resonance"` \| `"gdSpline"` \| `"coatingTable"` \| `"kerr"` \| `"freeCarriers"` |  |  | Operator kind (plugins may add more) **Required.** |
+| `kind` | `"spectralPhase"` \| `"spectralAmplitude"` \| `"energy"` \| `"delay"` \| `"jones"` \| `"replica"` \| `"phaseNoise"` \| `"pedestal"` \| `"wavefront"` \| `"nonlinearPhase"` \| `"resonance"` \| `"gdSpline"` \| `"coatingTable"` \| `"kerr"` \| `"freeCarriers"` \| `"coating"` |  |  | Operator kind (plugins may add more) **Required.** |
 | `enabled` | boolean |  | true | false skips the operator |
 | `fit` | array |  |  | Names of parameters to fit (dotted for nested: "knots.phaseRad" fits every knot), alternative to fit objects |
 | `bounds` | object |  |  | Bounds for the names in "fit": {name: [min, max]} |
@@ -1860,10 +1870,10 @@ One transform operator (kind + parameters; numbers may be fit objects). More: [p
 | `hold` | object |  |  | Any linear operator: hold its GDD with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)} |
 | `bRad` | number or fit object | rad |  | nonlinearPhase: peak nonlinear phase (B-integral of a thin Kerr plate), phi(t) = bRad I(t)/max I |
 | `n2LeffM3PerW` | number or fit object | m^3/W |  | kerr: n2 x effective path (integral of n2 times the intensity enhancement over the layers); B = k0 n2Leff P / A |
-| `gammaTable` | object (`fitting:gammaTable`) |  |  | kerr: frequency-dependent n2 Leff, {wavelengthsNm, n2LeffM3PerW} (cubic spline in omega; runs on the CPU) |
-| `selfSteepening` | boolean |  | true | kerr: gamma proportional to omega (the shock term) instead of the carrier |
-| `areaM2` | number or fit object | m^2 | the element's beam, the carried profile, the tracked beam or inputBeam | kerr / freeCarriers: effective beam area at the element |
-| `beamRadiusM` | number or fit object | m |  | kerr / freeCarriers: 1/e^2 beam radius at the element (area pi w^2 / 2) |
+| `gammaTable` | object (`fitting:gammaTable`) |  |  | kerr / coating: frequency-dependent n2 Leff, {wavelengthsNm, n2LeffM3PerW} (cubic spline in omega; kerr runs it on the CPU, coating on the run's back-end) |
+| `selfSteepening` | boolean |  | true | kerr / coating: gamma proportional to omega (the shock term) instead of the carrier |
+| `areaM2` | number or fit object | m^2 | the element's beam, the carried profile, the tracked beam or inputBeam | kerr / freeCarriers / coating: effective beam area at the element |
+| `beamRadiusM` | number or fit object | m |  | kerr / freeCarriers / coating: 1/e^2 beam radius at the element (area pi w^2 / 2) |
 | `sigmaK` | number or fit object | (m^2/W)^K/s |  | freeCarriers: K-photon cross-section per neutral: d rho / dt = sigmaK (enhancement I)^K (neutralDensityM3 - rho) |
 | `enhancement` | number or fit object |  | 1 | freeCarriers: intensity in the layer / incident intensity (drives the K-photon rate) |
 | `leffM` | number or fit object | m |  | freeCarriers: effective path through the absorbing layers (the Drude phase is k0 dn leffM) |
@@ -1875,6 +1885,13 @@ One transform operator (kind + parameters; numbers may be fit objects). More: [p
 | `avalanche` | boolean |  | false | freeCarriers: impact ionisation (needs collisionTimeS) |
 | `absorption` | boolean |  | true | freeCarriers: K-photon and inverse-bremsstrahlung absorption |
 | `frequencyResolved` | boolean |  | true | freeCarriers: Drude index at every frequency (else at the carrier) |
+| `stack` | object |  |  | coating: the multilayer, as the coatings plugin reads it: {incident, substrate, layers: [{material \| n, k; thicknessM \| qwot}], designWavelengthM} or {kind: quarterWave, design, H, L} |
+| `n2M2PerW` | object |  |  | coating: n2 (m^2/W) by material or layer name, overriding the catalogue n2 (values may be fit objects) |
+| `aoiDeg` | number or fit object | deg | 0 | coating: angle of incidence on the stack |
+| `polarization` | `"s"` \| `"p"` |  | s | coating: polarisation of the light on the stack |
+| `linear` | boolean |  | true (with a stack) | coating: apply the stack's linear reflection r(omega) after the nonlinear part |
+| `carriers` | object |  |  | coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS, avalanche, absorption, frequencyResolved; with a gammaTable also leffM, layerIndex, enhancement} |
+| `enhancementTable` | object (`fitting:enhancementTable`) |  |  | coating (with a gammaTable): layer intensity / incident intensity of the carrier layers against wavelength, {wavelengthsNm, enhancement}; read at the carrier |
 | `transmission` | number or fit object |  | 1 | energy: power transmission |
 | `gainDb` | number or fit object | dB |  | energy: gain (alternative) |
 | `delayS` | number or fit object | s |  | delay / replica: delay |

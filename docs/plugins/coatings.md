@@ -3,8 +3,8 @@
 The `coatings` plugin analyses a dielectric multilayer (a mirror, an anti-reflection coat, a chirped or Gires-Tournois
 mirror) before it is used in a propagation. It reads a stack, computes the complex reflection and transmission, the
 group delay and its derivatives, the field inside every layer, the stored energy, and what a spectrophotometer or a
-white-light interferometer would report. Design generators and manufacturing tolerances are described below; later work packages add calculators and the nonlinear
-coating operator.
+white-light interferometer would report. Design generators, manufacturing tolerances, calculators and the Level 1 nonlinear coating (the `coating`
+operator of a `transform` element) are described below.
 
 The plugin is compiled into the NativeAOT library (`UF_WITH_COATINGS`) and ships as a plugin folder for the hosted
 engine. Its functions are JSON commands (`coatings.*`) reached from the CLI, the C API (`uf_command`) and Python
@@ -43,7 +43,7 @@ the tangential fields are exact sums of forward and backward waves; integrals ov
 | function | returns |
 |---|---|
 | `response(stack, wavelengths_m, aoi_deg, pol)` | per polarisation: `reflectance`, `transmittance`, `absorptance`, complex r and t (`r_re`, `r_im`), `phase_rad`, `group_delay_fs`, `gdd_fs2`, `tod_fs3`; `sp_phase_rad` = phase of r_s minus r_p |
-| `field_map(stack, wavelength_m, ...)` | per layer: depth `z_m`, `intensity_rel`, `integral_intensity_m` (the integral of \|E\|^2 dz, the quantity a Kerr or carrier model weights), `stored_energy_fs`, `absorbed_fraction`; optional samples of the standing wave in the incident medium |
+| `field_map(stack, wavelength_m, ...)` | per layer: depth `z_m`, `intensity_rel`, `integral_intensity_m` (the integral of \|E\|^2 dz; the Kerr weight of a layer is the [Level 1](#level-1-nonlinear-coating) integral, not this one), `stored_energy_fs`, `absorbed_fraction`; optional samples of the standing wave in the incident medium |
 | `penetration(stack, wavelength_m, ...)` | per material: stored energy, `effective_depth_m` (centroid of the stored energy, from the top surface), `intensity_weighted_path_m` (integral of n \|E\|^2 dz); the Wigner delay next to the group delay |
 | `emulate_measurement(stack, wavelengths_m, ..., resolution_m, window_fs, smoothing_m)` | spectrophotometer R and T at a slit width; interferometer group delay and GDD after a phase-retrieval window |
 | `causal_complete(wavelengths_m, reflectance)` | minimum-phase `phase_rad`, `group_delay_fs`, `gdd_fs2` by Kramers-Kronig |
@@ -138,6 +138,76 @@ the delta method must not be used.
 `ultrafast.calc.coatings` (pure Python) turns the field map into the first design numbers: B of a bounce against air, damage margin, carrier
 density and blue shift. See [Calculators](../reference/calculators.md#coatings-calccoatings).
 
+## Level 1 nonlinear coating
+
+The `coating` operator of a [transform element](fitting.md#operators) (fitting plugin) puts the Kerr effect and the free carriers of a stack's layers into a
+propagation, at the physical intensity I = P / A on the mirror. It is meant for the mirrors of a multipass cell: one `transform` per bounce, the copies
+written as `sameAs`.
+
+```jsonc
+{ "id": "m0", "type": "transform", "beam": { "kind": "constant", "radiusM": 0.68e-3 },
+  "operators": [ { "kind": "coating", "stack": { "incident": "Air", "substrate": "FusedSilica", "layers": [ ... ] },
+                   "n2M2PerW": { "Ta2O5": 7e-19 },
+                   "carriers": { "material": "Ta2O5", "order": 4, "sigmaK": 1e-56, "effectiveMass": 0.5 } } ] },
+{ "id": "m1", "sameAs": "m0" }
+```
+
+**Equations.** An index change dn(z) inside a lossless stack moves the phase of the reflection at frequency omega by
+
+d phi(omega) = (omega / c) integral w(z, omega) dn(z) dz,  w = n Re[ E . E_rev / r ] / (n0 cos theta0),
+
+the first-order perturbation d r = (i k0 / (2 n0 cos theta0)) integral d eps E . E_rev dz (reciprocity; E_rev = (Ex, -Ez); fields relative to an incident field
+of unit amplitude). For |r| = 1 and s light, w = n |E|^2 / (n0 cos theta0). The Kerr index of a layer is dn = n2 I eta(z), with eta = (n / n0) |E(z, omega_c)|^2 the
+local intensity over the incident intensity at the carrier omega_c. The stack therefore acts as a thin path with the frequency-dependent coefficient
+
+n2 Leff(omega) = sum over layers of n2 integral eta(z, omega_c) w(z, omega) dz   (m^3/W),
+
+evaluated in closed form per layer at every frequency of the grid (`CoatingNonlinearity` in the core, `Physics/ThinFilmFields.cs`). Note the two field factors:
+the local intensity and the weight of the reflected wave. The calculators of K7 (`b_coating_vs_air`) and the `integral_intensity_m` of `field_map` use one
+factor (integral of n2 |E|^2 dz); for a mirror they underestimate the coating's B (a factor of 3 for a layer in front of a perfect mirror).
+
+The pulse sees
+
+dA = (i omega / c) (G M + M G) / 2 A / A_eff,  G = n2 Leff(omega) in frequency, M = |A(t)|^2 in time,
+
+over one reflection, with the omega factor (self-steepening) unless `selfSteepening` is false. The Hermitian form (G M + M G) / 2 gives the phase
+n2 Leff(omega) I(t) omega / c at each frequency to first order in the variation of n2 Leff over the pulse band and conserves the pulse energy exactly; weighting
+only the output of the drive, i F^-1[gamma(omega) F[|A|^2 A]], changed the energy by 1.3e-2 per bounce for a 30 fs pulse on a chirped stack. It runs as a
+dispersionless core segment (n2 = n2 Leff(omega_c) / 1 um over 1 um) on the run's compute back-end; the frequency dependence is a spectral weight of the core's
+envelope problem (`NonlinearMedium.SpectralWeight`), mirrored on the GPU (one polarisation; two polarisations or a Raman response fall back to the CPU with a note).
+
+**Free carriers.** `carriers` names the material (or layer name) of the absorbing layers and takes the keys of the [freeCarriers](fitting.md#nonlinear-operators)
+operator (`order`, `sigmaK`, `neutralDensityM3`, `effectiveMass`, `recombinationS`, `collisionTimeS`, `avalanche`, `absorption`, `frequencyResolved`). Without
+depletion the density in a layer is rho_1 eta(z)^K, rho_1 the density at the incident intensity. The operator runs the K3 carrier segment with
+
+* path L = the total thickness of the carrier layers and enhancement eta_eff = (integral eta^K dz / L)^(1/K): the number of carriers and the K-photon energy
+  (K hbar omega0 A integral rho dz) are exact;
+* the Drude index n_eff = n integral eta^K dz / integral eta^K w dz in place of the layer index: the Drude phase k0 integral dn(z) w(z) dz is exact as well.
+
+The inverse bremsstrahlung scales like the Drude phase (both come from the same index); the avalanche uses the incident intensity, as in `freeCarriers`. The
+carrier segment follows the Kerr segment (they nearly commute over a dispersionless path of a few um). The reported `peakCarrierDensityM3` is the mean over the
+carrier layers; `peakLayerCarrierDensityM3` scales it to the most loaded layer by (eta_max / eta_eff)^K.
+
+**Inputs.** `stack` takes the coatings plugin's stack (a design generator's `stack` works); material names are looked up in the system's `materials`, then in the
+catalogue. The n2 of a layer is the catalogue's (`Ta2O5` 6.2e-19 m^2/W is the only verified film value) unless `n2M2PerW` gives it by material or layer name; the
+note names the materials whose n2 is 0. `aoiDeg` and `polarization` (`s`, `p`) set the geometry. With `linear` (default true) the stack's reflection r(omega)
+follows the nonlinear part as an ordinary linear term (grid planner, transfer cache, backward propagation). For fitting, give tables instead of a stack:
+`gammaTable` {wavelengthsNm, n2LeffM3PerW} and in `carriers` `leffM`, `layerIndex` and `enhancement` (or `enhancementTable` {wavelengthsNm, enhancement}, read at
+the carrier); the linear part then comes from another operator (`coatingTable`, `resonance`).
+
+**Readings.** `kerrBRad` (B at the carrier, also added to the element's B-integral), `coatingN2LeffM3PerW`, `coatingPeakEnhancement`, the carrier readings of
+`freeCarriers`. The note gives R, the time to solve the stack and where the segments ran. The stack is solved once per grid and compile: the 46 copies of a mirror
+share one solution.
+
+**Speed.** A 46-pass 1-D cell (air gaps of 1.3 m, 175 fs, 40 uJ, a 48-layer chirped stack with Kerr and carriers on every mirror, 8192 points) ran in 3.9 s on
+the CPU and 3.7 s on OpenCL (PoCL on the CPU of an Apple M3; `GpuTests.CoatingCell_46Passes_UnderThirtySecondsOnTheDevice`). The CUDA back-end shares the kernels and
+the stepper but was not run here.
+
+**Assumptions of Level 1.** First order in the index change (the field pattern does not change during the pulse); no dispersion inside the stack while the
+nonlinear phase builds up (the linear reflection is applied after it); the standing-wave pattern of the carrier frequency sets the local intensity at every
+frequency; exact for s light, while for p light the isotropic Kerr index is taken as n2 |E|^2 although Ex and Ez of a standing wave are out of phase; one carrier
+material per operator. Work package K9 checks Level 1 against a quasi-static nonlinear transfer matrix and a 1-D FDTD.
+
 ## Limits
 
 * The derivative stencils step 1e-4 of omega: a group delay above about 4 ps at 1 µm, or a feature narrower than about 0.4 nm, is not resolved.
@@ -165,3 +235,15 @@ Each analytic item has its own test in `CoatingsTests`:
 | Gires-Tournois generator | single-layer Airy formula for the top reflector; Airy group-delay extremes | 1e-12, 3 % |
 | Monte Carlo | delta-method standard deviation of R, GD, GDD (layer and material index errors), Gaussian peak prominence and FWHM, seed determinism | 4 %, 1e-3 |
 | causal completion | phase of H = (w0^2 - w^2 - i w ga)/(w0^2 - w^2 - i w gb) from |H| | 3e-4 rad |
+
+The Level 1 nonlinear coating has its tests in `CoatingNonlinearTests` and `GpuTests`:
+
+| item | reference | tolerance |
+|---|---|---|
+| Level 1 weight | brute-force sliced transfer matrix (400 sublayers per layer, dn = n2 I eta(z)); quarter-wave, chirped and conductor-backed stacks; s at 0 and 30 degrees, p at 30 degrees; at and 3 % off the carrier | 2e-4 (measured below 5e-5) |
+| thick layer on a perfect conductor | B = 6 k0 n2 I L (two passes of SPM, each with twice the counter-propagating cross-phase); closed-form n2 Leff(omega); flat n2 Leff equals a core bulk element | 1e-6; 1e-6; 1e-8 |
+| carriers from a stack | K-photon density and absorbed energy of a flat-top pulse with integral eta^K dz from direct quadrature | 3e-3 |
+| stack and table routes | the same field; the Hermitian table stepper of `kerr` | 1e-6; 2e-5 |
+| energy | a lossless reflection conserves the energy for any n2 Leff(omega) | 1e-9 |
+| CPU and GPU | the same field, density and B on OpenCL (PoCL) | 1e-9 |
+| speed | 46-pass 1-D cell with Kerr and carriers on every mirror | under 30 s |

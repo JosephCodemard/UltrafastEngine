@@ -6,7 +6,7 @@ engine. Guide: `docs/reference/plugins.md`; extension points in `src/UltrafastEn
 
 * **fitting** (`fitting/src`): `transform` elements and operators (`TransformOperators.cs`, register more with
   `TransformOperators.Register`; `CoatingOperators.cs` linear coating operators; `NonlinearOperators.cs` `kerr` / `freeCarriers`,
-  physical intensity, a thin core segment on the compute back-end), the `fit` run mode (`Fitting.cs`, `Estimators.cs`: LM, CMA-ES, MCMC), backward
+  physical intensity, a thin core segment on the compute back-end; `CoatingNonlinear.cs` the Level 1 `coating` operator on the core `CoatingNonlinearity`), the `fit` run mode (`Fitting.cs`, `Estimators.cs`: LM, CMA-ES, MCMC), backward
   propagation (`Backward.cs`). Recorded-data comparison is **core** (`UltrafastEngine.Measured`); the plugin uses
   `result.Comparisons`. Fit residual vectors must keep their length between evaluations (points outside an
   instrument's range carry residual 0; count points with `Comparison.Points`).
@@ -31,5 +31,5 @@ engine. Guide: `docs/reference/plugins.md`; extension points in `src/UltrafastEn
   frame removes only the carrier phase), `AoMath.cs` (erf for net48, map reader). Python module `ao/python/ultrafast_ao` (builders, device twins,
   `DmBench`, tile builder); the algorithms are NumPy in `python/src/ultrafast/algorithms/{holography,control,sensorless}.py`. The tile array is the core
   `initialProfile` kind `tiles`, not an element. Docs: `docs/plugins/ao.md`; tests `AoDeviceTests`, `python/tests/test_ao_*.py`.
-* **coatings** (`coatings/src`): linear analysis of multilayers as the JSON commands `coatings.*` (`CoatingsCommands.cs`, registered through `PluginContext.RegisterJsonCommand`, which feeds `Commands.Execute`, `uf_command` and `ultrafast.command`): `StackAnalysis.cs` (TMM with exact layer fields, stored energy, GD / GDD / TOD at fixed angle or fixed kx), `Measurement.cs` (spectrophotometer / interferometer emulation, Kramers-Kronig). Compiled into the NativeAOT library (`UF_WITH_COATINGS`). Python module `coatings/python/ultrafast_coatings`. Docs: `docs/plugins/coatings.md`; tests `CoatingsTests`, `test_coatings_plugin.py`.
+* **coatings** (`coatings/src`): linear analysis of multilayers as the JSON commands `coatings.*` (`CoatingsCommands.cs`, registered through `PluginContext.RegisterJsonCommand`, which feeds `Commands.Execute`, `uf_command` and `ultrafast.command`): `StackAnalysis.cs` (stored energy, GD / GDD / TOD at fixed angle or fixed kx; the TMM with exact layer fields and the stack reader are in the core, `Physics/ThinFilmFields.cs`), `Measurement.cs` (spectrophotometer / interferometer emulation, Kramers-Kronig). Compiled into the NativeAOT library (`UF_WITH_COATINGS`). Python module `coatings/python/ultrafast_coatings`. Docs: `docs/plugins/coatings.md`; tests `CoatingsTests`, `test_coatings_plugin.py`.
 * After changing a plugin's Python: rerun `python3 python/tools/build_engine.py`.

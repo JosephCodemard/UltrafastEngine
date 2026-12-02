@@ -12065,7 +12065,7 @@
       "properties": {
         "kind": {
           "type": "string",
-          "enum": ["spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase", "resonance", "gdSpline", "coatingTable", "kerr", "freeCarriers"],
+          "enum": ["spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase", "resonance", "gdSpline", "coatingTable", "kerr", "freeCarriers", "coating"],
           "description": "Operator kind (plugins may add more)"
         },
         "enabled": {
@@ -12383,11 +12383,11 @@
               "type": "string"
             }
           ],
-          "description": "kerr: frequency-dependent n2 Leff, {wavelengthsNm, n2LeffM3PerW} (cubic spline in omega; runs on the CPU)"
+          "description": "kerr / coating: frequency-dependent n2 Leff, {wavelengthsNm, n2LeffM3PerW} (cubic spline in omega; kerr runs it on the CPU, coating on the run's back-end)"
         },
         "selfSteepening": {
           "type": "boolean",
-          "description": "kerr: gamma proportional to omega (the shock term) instead of the carrier Default: true."
+          "description": "kerr / coating: gamma proportional to omega (the shock term) instead of the carrier Default: true."
         },
         "areaM2": {
           "anyOf": [
@@ -12398,7 +12398,7 @@
               "$ref": "#/definitions/obj.fitting:value"
             }
           ],
-          "description": "kerr / freeCarriers: effective beam area at the element [m^2] Default: the element's beam, the carried profile, the tracked beam or inputBeam. May be a fit object {value, fit, min, max, prior}."
+          "description": "kerr / freeCarriers / coating: effective beam area at the element [m^2] Default: the element's beam, the carried profile, the tracked beam or inputBeam. May be a fit object {value, fit, min, max, prior}."
         },
         "beamRadiusM": {
           "anyOf": [
@@ -12409,7 +12409,7 @@
               "$ref": "#/definitions/obj.fitting:value"
             }
           ],
-          "description": "kerr / freeCarriers: 1/e^2 beam radius at the element (area pi w^2 / 2) [m] May be a fit object {value, fit, min, max, prior}."
+          "description": "kerr / freeCarriers / coating: 1/e^2 beam radius at the element (area pi w^2 / 2) [m] May be a fit object {value, fit, min, max, prior}."
         },
         "sigmaK": {
           "anyOf": [
@@ -12510,6 +12510,49 @@
         "frequencyResolved": {
           "type": "boolean",
           "description": "freeCarriers: Drude index at every frequency (else at the carrier) Default: true."
+        },
+        "stack": {
+          "type": "object",
+          "description": "coating: the multilayer, as the coatings plugin reads it: {incident, substrate, layers: [{material | n, k; thicknessM | qwot}], designWavelengthM} or {kind: quarterWave, design, H, L}"
+        },
+        "n2M2PerW": {
+          "type": "object",
+          "description": "coating: n2 (m^2/W) by material or layer name, overriding the catalogue n2 (values may be fit objects)"
+        },
+        "aoiDeg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "coating: angle of incidence on the stack [deg] Default: 0. May be a fit object {value, fit, min, max, prior}."
+        },
+        "polarization": {
+          "type": "string",
+          "enum": ["s", "p"],
+          "description": "coating: polarisation of the light on the stack Default: s."
+        },
+        "linear": {
+          "type": "boolean",
+          "description": "coating: apply the stack's linear reflection r(omega) after the nonlinear part Default: true (with a stack)."
+        },
+        "carriers": {
+          "type": "object",
+          "description": "coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS, avalanche, absorption, frequencyResolved; with a gammaTable also leffM, layerIndex, enhancement}"
+        },
+        "enhancementTable": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.fitting:enhancementTable"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "coating (with a gammaTable): layer intensity / incident intensity of the carrier layers against wavelength, {wavelengthsNm, enhancement}; read at the carrier"
         },
         "transmission": {
           "anyOf": [
@@ -13029,6 +13072,57 @@
       },
       "additionalProperties": false
     },
+    "obj.fitting:enhancementTable": {
+      "type": "object",
+      "description": "Intensity enhancement of a coating's carrier layers against wavelength. [plugin: fitting]",
+      "properties": {
+        "wavelengthsM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Knot wavelengths [m]"
+        },
+        "wavelengthsNm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Knot wavelengths in nm [nm]"
+        },
+        "enhancement": {
+          "type": "array",
+          "description": "Layer intensity / incident intensity at the knots (numbers or fit objects)"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "element.transform": {
       "type": "object",
       "description": "Fittable physical changes to the beam: spectral phase / amplitude, energy, polarisation, contrast (replicas, phase noise, pedestals), wavefront. (docs/plugins/fitting.md#transform-elements) [plugin: fitting]",
@@ -13065,7 +13159,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam at the element for the kerr and freeCarriers operators (intensity = power / effective area) Default: a carried transverse profile, else the tracked beam, else inputBeam. A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam at the element for the kerr, freeCarriers and coating operators (intensity = power / effective area) Default: a carried transverse profile, else the tracked beam, else inputBeam. A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
         },
         "hold": {
           "type": "object",
