@@ -246,6 +246,7 @@ namespace UltrafastEngine.Physics
             _areaW = AreaWeights(medium.AreaRatio, grid.OmegaAbsolute);
             _nonPositive = NonPositiveIndices(grid.OmegaAbsolute);
             _specW = SpectralWeights(medium, grid.OmegaAbsolute);
+            if (_specW != null && !scalar) throw new InvalidOperationException("a spectral weight of the Kerr term (a coating path) takes one polarisation: its coherent two-polarisation term would not be Hermitian");
         }
 
         /// <summary>The spectral weight g(omega) per bin (0 at omega &lt;= 0), or null without one; rejects a medium the weight would be ambiguous for.</summary>

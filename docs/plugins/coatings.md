@@ -180,11 +180,14 @@ envelope problem (`NonlinearMedium.SpectralWeight`), mirrored on the GPU (one po
 operator (`order`, `sigmaK`, `neutralDensityM3`, `effectiveMass`, `recombinationS`, `collisionTimeS`, `avalanche`, `absorption`, `frequencyResolved`). Without
 depletion the density in a layer is rho_1 eta(z)^K, rho_1 the density at the incident intensity. The operator runs the K3 carrier segment with
 
-* path L = the total thickness of the carrier layers and enhancement eta_eff = (integral eta^K dz / L)^(1/K): the number of carriers and the K-photon energy
-  (K hbar omega0 A integral rho dz) are exact;
-* the Drude index n_eff = n integral eta^K dz / integral eta^K w dz in place of the layer index: the Drude phase k0 integral dn(z) w(z) dz is exact as well.
+* path L / cos theta0 (L the total thickness of the carrier layers; the footprint of a beam of area A is A / cos theta0) and enhancement
+  eta_eff = (integral eta^K dz / L)^(1/K): the number of carriers and the K-photon energy (K hbar omega0 A integral rho dz / cos theta0) are exact;
+* the Drude index n_eff = n integral eta^K dz / (cos theta0 integral eta^K w dz) in place of the layer index: the Drude phase k0 integral dn(z) w(z) dz at the
+  carrier is exact as well (the frequency-resolved Drude term keeps its 1 / omega^2 law, not the stack's weight at other frequencies).
 
-The inverse bremsstrahlung scales like the Drude phase (both come from the same index); the avalanche uses the incident intensity, as in `freeCarriers`. The
+The inverse bremsstrahlung scales like the Drude phase (both come from the same index). The avalanche cross-section of the core scales with 1 / n as well, so
+with `avalanche` the impact ionisation is driven by the incident intensity times the ratio n / n_eff (a K-photon-weighted mean of the dwell), not by the local
+intensity of each layer: an approximation. The
 carrier segment follows the Kerr segment (they nearly commute over a dispersionless path of a few um). The reported `peakCarrierDensityM3` is the mean over the
 carrier layers; `peakLayerCarrierDensityM3` scales it to the most loaded layer by (eta_max / eta_eff)^K.
 
@@ -206,7 +209,9 @@ the stepper but was not run here.
 **Assumptions of Level 1.** First order in the index change (the field pattern does not change during the pulse); no dispersion inside the stack while the
 nonlinear phase builds up (the linear reflection is applied after it); the standing-wave pattern of the carrier frequency sets the local intensity at every
 frequency; exact for s light, while for p light the isotropic Kerr index is taken as n2 |E|^2 although Ex and Ez of a standing wave are out of phase; one carrier
-material per operator. Work package K9 checks Level 1 against a quasi-static nonlinear transfer matrix and a 1-D FDTD.
+material per operator; one polarisation (a pulse with a y component is an error); the spectrum inside the high-reflection band (out of band the weight grows like
+1 / |r| and the nonlinear change of |r| is not modelled: the operator warns when more than 1e-3 of the energy sits where n2 Leff exceeds 3 times its carrier
+value). Work package K9 checks Level 1 against a quasi-static nonlinear transfer matrix and a 1-D FDTD.
 
 ## Limits
 

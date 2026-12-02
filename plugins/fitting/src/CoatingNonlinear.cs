@@ -158,10 +158,13 @@ namespace UltrafastEngine.Plugins.Fitting
                 double L = nw.CarrierThicknessM;
                 if (!(L > 0) || !(nw.CarrierEtaKIntegralM > 0) || !(nw.CarrierEtaKPathM > 0))
                     throw new Models.ModelException("transform coating: the carrier layers have no field (thickness " + L + " m); check the stack and carriers.material");
-                sol.CarrierPathM = L;
+                // per unit beam cross-section the layers hold L / cos(theta0) of material (the footprint is A / cos theta0): the path of the segment
+                double cos0 = Math.Cos(ThetaRad);
+                sol.CarrierPathM = L / cos0;
                 sol.CarrierEnhancement = Math.Pow(nw.CarrierEtaKIntegralM / L, 1.0 / K);
                 int first = Array.IndexOf(cl, true);
-                sol.CarrierIndex = s.Layers[first].Material.IndexAt(wc) * nw.CarrierEtaKIntegralM / nw.CarrierEtaKPathM;
+                // the Drude phase k0 int dn w dz: eta_eff^K (L / cos) / n_eff = int eta^K w dz / n
+                sol.CarrierIndex = s.Layers[first].Material.IndexAt(wc) * nw.CarrierEtaKIntegralM / (cos0 * nw.CarrierEtaKPathM);
                 sol.CarrierPeakEnhancement = nw.CarrierPeakEnhancement;
             }
             sol.SolveS = sw.Elapsed.TotalSeconds;
@@ -235,6 +238,8 @@ namespace UltrafastEngine.Plugins.Fitting
         private PulseField Run(PulseField p, ActiveContext ctx, double sign, bool kerrOnly = false)
         {
             var tc = Context;
+            if (p.Ay.Any(z => z != Complex.Zero))
+                throw new Models.ModelException("transform '" + tc.ElementId + "' operator #" + Index + " (coating): the Level 1 coating takes one polarisation (its n2 Leff and r are those of \"polarization\"); the pulse has a y component -- put a polariser before it or model the light as linearly polarised");
             double area = BeamArea.For(this, p, out string src);
             var sol = Solve(p);
             var sw = Stopwatch.StartNew();
@@ -250,6 +255,14 @@ namespace UltrafastEngine.Plugins.Fitting
             tc.Notes.Add(string.Format(CultureInfo.InvariantCulture, "operator #{0} (coating): {1}; n2 Leff(carrier) = {2:G4} m^3/W, A_eff = {3:G4} m^2 from {4}; B = {5:G4} rad; peak layer enhancement {6:G4}{7}{8}",
                 Index, sol.Source, sol.N2LeffCarrier, area, src, b, sol.PeakEnhancement, double.IsNaN(sol.Reflectance) ? "" : string.Format(CultureInfo.InvariantCulture, "; R = {0:G6}", sol.Reflectance),
                 sol.SolveS > 0 ? string.Format(CultureInfo.InvariantCulture, "; stack solved on {0} frequencies in {1:G3} s (once per grid)", sol.N2Leff.Length, sol.SolveS) : ""));
+            if (sign > 0 && sol.N2LeffCarrier != 0)
+            {
+                // Level 1 holds where the stack reflects well; out of band the weight grows like 1 / |r| (and spikes at reflectance zeros)
+                var sp = p.SpectralIntensity(); double tot = sp.Sum(), off = 0;
+                for (int i = 0; i < sp.Length; i++) if (Math.Abs(sol.N2Leff[i] / sol.N2LeffCarrier) > 3) off += sp[i];
+                if (tot > 0 && off / tot > 1e-3)
+                    tc.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "transform '{0}' operator #{1} (coating): {2:G2} of the pulse energy is at frequencies where n2 Leff exceeds 3 times its carrier value (band edges, out-of-band resonances of the stack); Level 1 is a first-order, high-reflectance model and is not reliable there -- check the spectrum against the stop band", tc.ElementId, Index, off / tot));
+            }
             if (sol.Invalid > 0) tc.Warnings.Add("transform '" + tc.ElementId + "' operator #" + Index + " (coating): the stack has no finite field at " + sol.Invalid + " frequencies of the grid (material models outside their range); the Kerr weight is 0 there");
             if (sign > 0)
             {

@@ -213,6 +213,21 @@ namespace UltrafastEngine.Tests
             double flatTop = sigma * rhoN * Math.Pow(p0 / Area, K) * 300e-15 * etaK / thick;
             Assert.Close(flatTop, rhoMean, 0.1, 0, "the super-Gaussian is close to the flat top sigma rho_n (eta I0)^K T");
             Assert.Greater(r.Records[0].Values["peakLayerCarrierDensityM3"], r.Records[0].Values["peakCarrierDensityM3"], "the most loaded layer has more carriers than the mean");
+            // oblique incidence (s, 40 degrees): the footprint A / cos theta0 holds the carriers, so the absorbed energy is int int (eta I)^K dz dt A / cos theta0
+            double th = 40 * Math.PI / 180;
+            var opO = O("kind", "coating", "stack", QwStack(), "n2M2PerW", O("H", 0.0, "L", 0.0), "linear", false, "areaM2", Area, "aoiDeg", 40.0,
+                "carriers", O("material", "H", "order", K, "sigmaK", sigma, "neutralDensityM3", rhoN, "effectiveMass", 0.5, "frequencyResolved", false));
+            var ro = Go(Sys(Tr("m", opO)), Run(flat, false, 4096, 10e-12));
+            var so = ThinFilmFields.Solve(fs.Incident, fs.Substrate, fs.Layers, wc, Math.Sin(th), false);
+            double etaKo = 0;
+            for (int l = 0; l < fs.Layers.Count; l++)
+            {
+                if (fs.LayerNames[l] != "H") continue;
+                var f = so.Layers[l]; int m = 4000; double h = f.ThicknessM / m, sum = 0;
+                for (int j = 0; j <= m; j++) sum += (j == 0 || j == m ? 0.5 : 1) * Math.Pow(2.1 * f.IntensityAt(j * h), K);
+                etaKo += sum * h;
+            }
+            Assert.Close(K * hbar * wc * Area * sigma * rhoN * intIK * etaKo / Math.Cos(th), ro.Input.TotalEnergyJ() - ro.Output.TotalEnergyJ(), 3e-3, 0, "40 degrees: absorbed = K hbar omega0 (A / cos theta0) sigma_K rho_n int I^K dt int eta^K dz");
         }
 
         [Test(Category = "transform", Reference = "the stack route and the table route are the same operator: n2 Leff(lambda) of the stack as a gammaTable on the grid frequencies with the carrier numbers as table inputs gives the same field; and the spectral-weight segment equals the independent CPU RK4 stepper of the K3 kerr with the same gammaTable", Tolerance = "1e-6 (table spline against the exact weights); 2e-5 (kerr table stepper, as K3)")]

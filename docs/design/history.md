@@ -1590,6 +1590,12 @@ plugin's field solver (`LayerField`, `PolSolution`, the stack JSON reader, now `
   backward propagation. The stack is solved once per compile and grid (`SolveCount`), so 46 `sameAs` mirrors cost one solve.
 * Tests: `CoatingNonlinearTests` (7), `GpuTests.CoatingOperator_RunsOnTheDevice_AndMatchesTheCpu` (3e-16 on PoCL), `GpuTests.CoatingCell_46Passes_UnderThirtySecondsOnTheDevice`
   (slow): CPU 4.9 s, OpenCL 4.6 s (machine loaded by other agents). The device here is PoCL on the CPU; CUDA and the Apple GPU (FP32 only, so it refuses the weighted segment) were not run.
+* Physics review (subagent) fixed: carriers at oblique incidence (path L / cos theta0 and n_eff with the cos theta0, so the count, the K-photon energy and the
+  Drude phase hold at any angle; tested at 40 degrees); one polarisation only (a y component is an error, the core rejects a vector weight); a warning when more
+  than 1e-3 of the energy sits where n2 Leff exceeds 3x its carrier value (out of band the weight grows like 1 / |r|); the avalanche wording. Not fixed (low):
+  step control uses the unweighted index change; the FP32-only device message does not name the weight; no independent test of eta's normalisation at oblique
+  incidence (the sliced test builds eta with the same expression), of photon-number conservation with self-steepening, or of broadband dynamics against an
+  independent reference (K9).
 * Open: K7's `b_coating_vs_air` / `layers_from_field_map` and `field_map`'s `integral_intensity_m` still use the one-factor weight (K8b must switch them to
   `CoatingNonlinearity` before "equal to K7" means anything); no `coatings.*` JSON command or Python helper yet returns n2 Leff(lambda) for a gammaTable fit (the
   C# `CoatingNonlinearity.Weights` does); Level 1 assumptions (first order, no dispersion while the phase builds, p light with a scalar Kerr index) await K9.
