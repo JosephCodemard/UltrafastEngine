@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**HITRAN FID and line-response diagnostics (2026-12-02, WP MB6)**
+- New command `hitran.fid` (also `ultrafast_hitran.fid`): the field the lines add behind the pulse, its energy in user windows, the breakdown by band and molecule (shares add to 1 when thin), the fitted decay time, the lines that drive it (strength, Lorentz width, decay time), the spectral overlap of the pulse with the lines and the decay against pressure. A single thin Lorentzian line gives the analytic FID amplitude and decay (`HitranFidTests`, 6 tests). Docs: `docs/plugins/hitran.md`.
+
 **Coatings plugin, design generators and tolerances (2026-12-02, WP K6)**
 - `coatings.bragg`, `coatings.chirped`, `coatings.double_chirped` (with a complementary `partner`), `coatings.gti` return an ordinary stack plus core-evaluated `info`; `coatings.monte_carlo` gives statistics of R, group delay and GDD, group-delay and field-enhancement peak counts, heights and widths, and the delta-method standard deviation, which the small-error Monte Carlo reproduces. Python: `bragg`, `chirped`, `double_chirped`, `gti`, `monte_carlo` in `ultrafast_coatings`. Tests: `CoatingDesignTests` (8), Python 2 more. See [docs/plugins/coatings.md](docs/plugins/coatings.md).
 **Fit diagnostics (2026-12-02, WP MD3)**

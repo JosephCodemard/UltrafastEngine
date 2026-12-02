@@ -53,6 +53,14 @@ namespace UltrafastEngine.Plugins.Hitran
             h = HitranCache.HashOf(Pref, h); h = HitranCache.HashOf(InvGd, h); Hash = HitranCache.HashOf(Y, h);
         }
 
+        /// <summary>Line <paramref name="j"/> (in order of centre): centre (cm-1), Lorentz and Doppler half widths (cm-1) and the integrated
+        /// absorption coefficient at the gas state (1/cm x cm-1, i.e. cm-2: number density times line strength).</summary>
+        public (double CentreCm1, double GammaLCm1, double GammaDCm1, double StrengthCm2) LineAt(int j)
+        {
+            double gd = 1.0 / InvGd[j];
+            return (Center[j], Y[j] * gd, gd, Pref[j] * gd * Math.Sqrt(Math.PI));
+        }
+
         /// <summary>The same lines (the same object, or equal arrays bit for bit).</summary>
         internal bool SameAs(LineSet o) => ReferenceEquals(this, o) || (o != null && Hash == o.Hash && HitranCache.BitsEqual(Center, o.Center)
             && HitranCache.BitsEqual(Pref, o.Pref) && HitranCache.BitsEqual(InvGd, o.InvGd) && HitranCache.BitsEqual(Y, o.Y));

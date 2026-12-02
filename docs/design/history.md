@@ -1579,3 +1579,18 @@ cell by region and z range; water FID: equal columns equal tails (1e-3), doubled
 Open: `test_structure` fails on `measured_field` (from MB2, not listed as build-only); gas changes inside an element need a split; no water dilution
 of n2 / Raman; a mixture's lines are not supported.
 
+
+## Stage XX -- WP MB6: FID / line-response diagnostics of the HITRAN air  (2026-12-02, `dev/wp-mb6`, macOS arm64)
+
+New JSON command `hitran.fid` in the hitran plugin (`plugins/hitran/src/FidDiagnostics.cs`, registered with `RegisterJsonCommand`, so the CLI,
+`uf_command` and `ultrafast.command` reach it; Python `ultrafast_hitran.fid`). It needs no declaration in `BuiltIn*.cs`, so nothing was regenerated.
+It is a linear calculation on its own grid: the lines' `H(w) = exp(i w Dn L / c - alpha L / 2)` times the pulse spectrum, FID = field minus the
+undisturbed pulse (the Ciddor index and the frame are left out, time is from the input centroid). Reports energy in user windows, the breakdown
+by band (lines whose centre lies in the band) and by molecule with a **share** (projection of the component's FID on the total; adds to 1 when
+optically thin, interference makes energies non-additive), the fitted decay, the strongest lines (new `LineSet.LineAt`: centre, widths, strength,
+`initialFieldRelPeak = 1e4 c S L |A(w)| / peak`, Lorentz decay `1/Gamma`), the absorbed fraction of the pulse (spectral overlap) and a pressure
+scan. Decision: a command in the plugin, not a run-spec `analysis` key (the line data live in the plugin; no schema churn); the pedestal
+decomposition of the whole run stays MC2. `HitranFidTests` (6): thin Lorentzian line (1.5 cm-1, CSV lines because `.par` F5.4 cannot hold
+widths above 1 cm-1) gives window energies to 3 % and decay times to 2 % of the analytic values; amplitude independent of the width; two bands;
+pressure scan 1/p; against a full tail-ledger run (6 %). Open: the Doppler factor of the decay is documented, not tested; no per-line shares
+inside a band; the nonlinear and ghost parts of a pedestal are MC2.
