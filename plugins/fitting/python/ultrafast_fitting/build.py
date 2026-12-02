@@ -139,12 +139,16 @@ def fit_parameter(path: str, min: Optional[float] = None, max: Optional[float] =
 
 
 def fit(parameters: Optional[Sequence[dict]] = None, estimator: Optional[str] = None, max_iterations: Optional[int] = None,
-        tolerance: Optional[float] = None, freeze_grid: Optional[bool] = None, parallel: Optional[int] = None, **options: Any) -> dict:
+        tolerance: Optional[float] = None, freeze_grid: Optional[bool] = None, parallel: Optional[int] = None,
+        profile: Optional[bool] = None, spectral_bands: Optional[Sequence[Mapping[str, Any]]] = None, **options: Any) -> dict:
     """The "fit" block: fit every transform number marked with fit_value (and ``parameters`` by path) to every instrument
     with measured data. ``estimator`` "levenbergMarquardt" (default), "cmaes" or "mcmc"; ``options`` are the estimator's
-    (population, sigma0, walkers, steps, burnIn, seed, ...). ``uf.run`` returns the best run with ``summary["fit"]``."""
+    (population, sigma0, walkers, steps, burnIn, seed, ...). ``profile=True`` adds profile-likelihood intervals to every
+    parameter of ``fit.json``; ``spectral_bands`` is a list of ``{"name", "fromNm", "toNm"}`` for the per-condition energy fractions
+    (docs/plugins/fitting.md#fit-diagnostics). ``uf.run`` returns the best run with ``summary["fit"]``."""
     return _clean({"parameters": list(parameters) if parameters else None, "estimator": estimator, "maxIterations": max_iterations,
-                   "tolerance": tolerance, "freezeGrid": freeze_grid, "parallel": parallel, **options})
+                   "tolerance": tolerance, "freezeGrid": freeze_grid, "parallel": parallel, "profile": profile,
+                   "spectralBands": list(spectral_bands) if spectral_bands else None, **options})
 
 
 def backward(start: Optional[str] = None, stop: Optional[str] = None, regularization: Optional[float] = None,

@@ -1264,6 +1264,25 @@
           "type": "integer",
           "description": "Random seed (CMA-ES, MCMC) Default: 1."
         },
+        "profile": {
+          "type": "boolean",
+          "description": "Profile-likelihood intervals (68 % and 95 %) for the parameters: one constrained fit per interval end, valid where the covariance sigma is not (bounds, non-linear models) Default: false."
+        },
+        "profileParameters": {
+          "type": "array",
+          "description": "Names of the parameters to profile (default: all)"
+        },
+        "profileMaxRuns": {
+          "type": "integer",
+          "description": "Constrained fits allowed per interval end Default: 12."
+        },
+        "spectralBands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/obj.fitting:band"
+          },
+          "description": "Wavelength bands whose energy fraction is reported per condition and spectrometer next to the centroid and rms width"
+        },
         "comment": {
           "description": "Free text."
         },
@@ -1548,6 +1567,37 @@
         }
       },
       "required": ["name", "variable"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.fitting:band": {
+      "type": "object",
+      "description": "A wavelength band for the spectral metrics of a fit (fitting plugin). (docs/plugins/fitting.md#fit-diagnostics) [plugin: fitting]",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Label Default: fromNm-toNm."
+        },
+        "fromNm": {
+          "type": "number",
+          "description": "Lower edge [nm] Default: 0."
+        },
+        "toNm": {
+          "type": "number",
+          "description": "Upper edge (omit: no upper edge, e.g. everything above 1100 nm) [nm]"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
       "patternProperties": {
         "^_": {}
       },

@@ -1724,6 +1724,16 @@ Backward propagation (fitting plugin). More: [plugins/fitting.md#backward-propag
 | `active` | `"error"` \| `"linearized"` \| `"identity"` |  | error | Amplifiers, crystals and spatial elements: refuse, undo as the filter they were in a forward reference run, or pass through |
 | `referencePulse` | object (`pulse`) |  |  | active = linearized: the input pulse of the forward reference run |
 
+### `fitting:band`
+
+A wavelength band for the spectral metrics of a fit (fitting plugin). More: [plugins/fitting.md#fit-diagnostics](../plugins/fitting.md#fit-diagnostics)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `name` | string |  | fromNm-toNm | Label |
+| `fromNm` | number | nm | 0 | Lower edge |
+| `toNm` | number | nm |  | Upper edge (omit: no upper edge, e.g. everything above 1100 nm) |
+
 ### `fitting:condition`
 
 One operating condition of a multi-condition fit (fitting plugin). More: [plugins/fitting.md#fitting-across-conditions](../plugins/fitting.md#fitting-across-conditions)
@@ -1780,6 +1790,10 @@ Fit (fitting plugin). More: [plugins/fitting.md#fitting](../plugins/fitting.md#f
 | `start` | `"optimum"` \| `"initial"` |  | optimum | MCMC start: a Levenberg-Marquardt optimum or the initial values |
 | `spread` | number |  | 0.1 | MCMC starting ball (in units of each scale) |
 | `seed` | integer |  | 1 | Random seed (CMA-ES, MCMC) |
+| `profile` | boolean |  | false | Profile-likelihood intervals (68 % and 95 %) for the parameters: one constrained fit per interval end, valid where the covariance sigma is not (bounds, non-linear models) |
+| `profileParameters` | array |  |  | Names of the parameters to profile (default: all) |
+| `profileMaxRuns` | integer |  | 12 | Constrained fits allowed per interval end |
+| `spectralBands` | array of `fitting:band` |  |  | Wavelength bands whose energy fraction is reported per condition and spectrometer next to the centroid and rms width |
 
 ### `fitting:gammaTable`
 

@@ -343,7 +343,7 @@ Kalman, Bayesian-optimisation and learned estimators plug in this way.
   * correlations above 0.95;
   * parameters that affect no instrument, or that only their prior determines;
   * unidentifiable combinations (null directions of JᵀJ);
-  * parameters at a bound;
+  * parameters at a bound or within 1 % of one;
   * no convergence;
   * a low MCMC acceptance rate.
 
@@ -384,7 +384,7 @@ To predict an instrument you do not have, add it to the run without `"measured"`
 
 | file / key | contents |
 |---|---|
-| `fit.json` (and `summary.json → fit`) | `estimator`, `converged`, `iterations`, `evaluations`, `points`, `chi2Initial`, `chi2Final`, `dataChi2Final`, `reducedChi2`, `parameters` (name, path, origin, unit, initial, value, sigma, bounds, atBound, prior), `correlation`, `costHistory`, `instruments` (χ² and rms error before / after), `predictions`, `layers`, `influence`, `provenance`, `warnings`, `notes` |
+| `fit.json` (and `summary.json → fit`) | `estimator`, `converged`, `iterations`, `evaluations`, `points`, `chi2Initial`, `chi2Final`, `dataChi2Final`, `reducedChi2`, `parameters` (name, path, origin, unit, initial, value, sigma, bounds, atBound, prior), `correlation`, `diagnostics`, `spectral` (or per condition), `costHistory`, `instruments` (χ² and rms error before / after), `predictions`, `layers`, `influence`, `provenance`, `warnings`, `notes` |
 | `fitted-system.ufs` | your system file with the fitted values in place of the fit objects and the operators' `fit` lists removed: a plain system for new inputs. `source.fitted` records the fitted values with σ and points to `fit.json`. |
 | `fitted-run.json` | the run spec with fitted run-side values (pulse, instrument responses, material overrides) and the grid used |
 | `provenance` (in fit.json) | engine and plugin versions, estimator and options, start time and duration, each data file with its **SHA-256**, and the origin of every parameter (marked in a transform, or listed by path) |
@@ -392,6 +392,32 @@ To predict an instrument you do not have, add it to the run without `"measured"`
 
 The CLI prints the parameters with σ and each instrument before → after. `ultrafast-plot` draws `measurements.png`
 and `fit.png`.
+
+### Fit diagnostics
+
+The covariance sigma assumes the cost is a parabola around the optimum. Three opt-in or automatic diagnostics say when that is wrong.
+
+* **Bound flag (automatic).** `parameters[].atBound` is true when the optimum sits on `min` or `max`; `boundSide` says which, and
+  `nearBound` marks an optimum within 1 % of the range of a bound. `diagnostics` summarises: `optimumOnBound`,
+  `parametersAtBound`, `parametersNearBound`, `unidentifiableDirections` and `covarianceIntervalsValid` (false on a bound
+  or with a null direction: use the profile intervals). A warning names the parameter and the bound.
+* **Profile likelihood (`"profile": true`).** For each parameter (or the names in `profileParameters`) the fit finds the values
+  where the cost, minimised over all other parameters, exceeds its minimum by 1 (68 %) and 3.84 (95 %); both are multiplied
+  by the reduced chi² when that is above 1, as the sigma is. The result is `parameters[].profile`:
+  `interval68`, `interval95` and `limitedByBound68` / `limitedByBound95` (`[lower, upper]`; true when the interval end is the
+  bound because the cost never reached the threshold inside the allowed range). The believed layer repeats them as
+  `profileInterval68` / `profileInterval95`. For a linear model the profile equals the covariance interval exactly; it differs for
+  nonlinear models, skewed minima and bounds. Cost: about 3 constrained Levenberg-Marquardt fits per interval end, each of a few
+  iterations (`profileMaxRuns` caps the search per end); the sub-fits always use Levenberg-Marquardt, whatever `estimator` is.
+  A profile that finds a lower cost than the optimum adds a warning (the estimator stopped short).
+* **Spectral metrics (automatic for spectrometers).** `fit.json → spectral` (single condition) or `conditions[].spectral` gives,
+  for each spectrometer, `simulated` and (with measured data) `measured`: `centroidNm`, `rmsWidthNm` and, for each entry of
+  `spectralBands` (`{"name": "above1100", "fromNm": 1100}`, `toNm` optional), `energyFraction`: the share of the spectrum's
+  energy in the band. Negative or missing points count as zero, so noise in the wings of a measured spectrum inflates its rms width.
+
+```json
+"fit": { "profile": true, "spectralBands": [ {"name": "920-1000", "fromNm": 920, "toNm": 1000}, {"name": ">1100", "fromNm": 1100} ] }
+```
 
 ### Applying the fitted transforms to new inputs
 
@@ -590,10 +616,10 @@ Accessors: `fit_report`, `fitted_system`, `reconstructed_pulse`. Measured data i
 
 ## What is checked
 
-The tests (`FittingConditionsTests`, `FittingMemoryTests`, the transform tests; rows in [Testing](../testing.md)) pin these against analytic answers:
+The tests (`FittingConditionsTests`, `FittingDiagnosticsTests`, `FittingMemoryTests`, the transform tests; rows in [Testing](../testing.md)) pin these against analytic answers:
 a transform's phase equals the same dispersion element; every operator inverts; a fit across conditions recovers shared
 parameters (1e-3) and predicts a held-out condition within the noise, or flags that it cannot; every dependence kind
-matches its formula (1e-12); a 28-evaluation fit keeps fewer than 5 full results alive. Not checked: fits to real
+matches its formula (1e-12); a 28-evaluation fit keeps fewer than 5 full results alive; the profile interval of a linear problem equals the analytic one (1e-3), a nonquadratic cost gives its exact crossings, a bound cuts the interval and raises the flag. Not checked: fits to real
 lab recordings (only synthetic data with known answers).
 
 ## Limitations

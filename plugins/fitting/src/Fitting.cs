@@ -31,6 +31,10 @@ namespace UltrafastEngine.Plugins.Fitting
         /// <summary>Believed layer: median and 68 % / 95 % intervals (from posterior samples, or value +- 1 / 1.96 sigma).</summary>
         public double Median = double.NaN, Lo68 = double.NaN, Hi68 = double.NaN, Lo95 = double.NaN, Hi95 = double.NaN;
         public bool HitBound;
+        /// <summary>"min" / "max" when the optimum sits on that bound; NearBound: within 1 % of the bound range of it.</summary>
+        public string BoundSide; public bool NearBound;
+        /// <summary>Profile-likelihood interval (fit.profile), or null.</summary>
+        public ProfileResult Profile;
         /// <summary>Listed with <c>"perCondition": true</c>: one value per training condition (this slot belongs to <see cref="Condition"/>).</summary>
         public bool PerCondition;
         /// <summary>The condition this value applies to (null: shared by all conditions).</summary>
@@ -93,11 +97,15 @@ namespace UltrafastEngine.Plugins.Fitting
     {
         public string Name; public bool HeldOut; public int Points; public double Chi2, ReducedChi2, Chi2Initial;
         public Dictionary<string, double> Variables = new Dictionary<string, double>();
+        /// <summary>Spectral metrics of each spectrometer at the optimum (centroid, rms width, band fractions), or null.</summary>
+        public JsonObject Spectral;
         public JsonObject ToJson()
         {
             var v = new JsonObject(); foreach (var kv in Variables) v.Set(kv.Key, kv.Value);
-            return new JsonObject().Set("name", Name).Set("heldOut", HeldOut).Set("variables", v).Set("points", Points).Set("chi2Initial", Chi2Initial).Set("chi2", Chi2)
+            var j = new JsonObject().Set("name", Name).Set("heldOut", HeldOut).Set("variables", v).Set("points", Points).Set("chi2Initial", Chi2Initial).Set("chi2", Chi2)
                 .Set("reducedChi2", double.IsNaN(ReducedChi2) || double.IsInfinity(ReducedChi2) ? JsonValue.Null : (JsonValue)ReducedChi2);
+            if (Spectral != null) j.Set("spectral", Spectral);
+            return j;
         }
     }
 
@@ -126,6 +134,10 @@ namespace UltrafastEngine.Plugins.Fitting
         public List<ConditionReport> Conditions = new List<ConditionReport>();
         /// <summary>Multi-condition fit with per-condition parameters: their fitted values per condition ("fitted-conditions.json").</summary>
         public JsonObject FittedConditions;
+        /// <summary>Spectral metrics of the single condition of a fit without fit.conditions (see <see cref="ConditionReport.Spectral"/>).</summary>
+        public JsonObject Spectral;
+        /// <summary>Optimum on a bound (parameters listed), constraint flag and the validity of the covariance intervals.</summary>
+        public JsonObject Diagnostics;
 
         private static JsonValue F(double v) => double.IsNaN(v) || double.IsInfinity(v) ? JsonValue.Null : (JsonValue)v;
 
@@ -134,7 +146,8 @@ namespace UltrafastEngine.Plugins.Fitting
             var o = new JsonObject().Set("estimator", Estimator).Set("converged", Converged).Set("iterations", Iterations).Set("evaluations", Evaluations)
                 .Set("points", Points).Set("chi2Initial", Chi2Initial).Set("chi2Final", Chi2Final).Set("dataChi2Final", DataChi2Final).Set("reducedChi2", F(ReducedChi2));
             o.Set("parameters", new JsonArray(Parameters.Select(p => (JsonValue)new JsonObject().Set("name", p.Name).Set("path", p.Path).Set("origin", p.Origin).Set("unit", p.Unit).Set("condition", p.Condition == null ? JsonValue.Null : (JsonValue)p.Condition)
-                .Set("initial", p.Initial).Set("value", p.Value).Set("sigma", F(p.Sigma)).Set("min", F(p.Min)).Set("max", F(p.Max)).Set("atBound", p.HitBound)
+                .Set("initial", p.Initial).Set("value", p.Value).Set("sigma", F(p.Sigma)).Set("min", F(p.Min)).Set("max", F(p.Max)).Set("atBound", p.HitBound).Set("boundSide", p.BoundSide == null ? JsonValue.Null : (JsonValue)p.BoundSide).Set("nearBound", p.NearBound)
+                .Set("profile", p.Profile == null ? JsonValue.Null : p.Profile.ToJson(new[] { "68", "95" }))
                 .Set("prior", double.IsNaN(p.PriorSigma) ? JsonValue.Null : new JsonObject().Set("mean", p.PriorMean).Set("sigma", p.PriorSigma)))));
             if (Correlation != null)
             {
@@ -154,13 +167,19 @@ namespace UltrafastEngine.Plugins.Fitting
             var believed = new JsonObject().Set("description", Samples > 0 ? "posterior from " + Samples + " MCMC samples: medians and credible intervals; predictions by linear propagation of the sample covariance" : "best fit with 1-sigma (covariance at the optimum) and Gaussian intervals; predictions by linear propagation");
             var bp = new JsonObject();
             foreach (var p in Parameters)
-                bp.Set(p.Name, new JsonObject().Set("value", Samples > 0 ? p.Median : p.Value).Set("sigma", F(p.Sigma)).Set("interval68", new JsonArray(new[] { F(p.Lo68), F(p.Hi68) })).Set("interval95", new JsonArray(new[] { F(p.Lo95), F(p.Hi95) })));
+                {
+                    var bo = new JsonObject().Set("value", Samples > 0 ? p.Median : p.Value).Set("sigma", F(p.Sigma)).Set("interval68", new JsonArray(new[] { F(p.Lo68), F(p.Hi68) })).Set("interval95", new JsonArray(new[] { F(p.Lo95), F(p.Hi95) }));
+                    if (p.Profile != null) bo.Set("profileInterval68", new JsonArray(new[] { F(p.Profile.Lo[0]), F(p.Profile.Hi[0]) })).Set("profileInterval95", new JsonArray(new[] { F(p.Profile.Lo[1]), F(p.Profile.Hi[1]) }));
+                    bp.Set(p.Name, bo);
+                }
             believed.Set("parameters", bp).Set("predictions", pr);
             if (Samples > 0) believed.Set("samples", Samples).Set("acceptanceRate", F(AcceptanceRate));
             o.Set("layers", new JsonObject().Set("simulated", Simulated).Set("inferred", Inferred).Set("believed", believed));
             var inf = new JsonObject();
             foreach (var kv in Influence) { var io = new JsonObject(); foreach (var x in kv.Value) io.Set(x.Key, F(x.Value)); inf.Set(kv.Key, io); }
             o.Set("influence", inf);
+            if (Diagnostics != null) o.Set("diagnostics", Diagnostics);
+            if (Spectral != null) o.Set("spectral", Spectral);
             o.Set("provenance", Provenance);
             o.Set("warnings", JsonValue.FromArray(Warnings));
             o.Set("notes", JsonValue.FromArray(Notes));
@@ -408,10 +427,31 @@ namespace UltrafastEngine.Plugins.Fitting
                 }
                 else { p.Median = p.Value; p.Lo68 = p.Value - p.Sigma; p.Hi68 = p.Value + p.Sigma; p.Lo95 = p.Value - 1.96 * p.Sigma; p.Hi95 = p.Value + 1.96 * p.Sigma; }
                 p.HitBound = Math.Abs(x[a] - p.Min) < 1e-9 * p.Scale || Math.Abs(x[a] - p.Max) < 1e-9 * p.Scale;
-                if (p.HitBound) rep.Warnings.Add("parameter " + p.Name + " ended at a bound (" + p.Value.ToString("G5", CultureInfo.InvariantCulture) + "): widen min/max or check the model");
+                if (p.HitBound) p.BoundSide = Math.Abs(x[a] - p.Min) < Math.Abs(x[a] - p.Max) ? "min" : "max";
+                double range = p.Max - p.Min;
+                p.NearBound = !p.HitBound && !double.IsInfinity(range) && range > 0 && Math.Min(x[a] - p.Min, p.Max - x[a]) < 0.01 * range;
+                if (p.HitBound) rep.Warnings.Add("parameter " + p.Name + " ended at its " + p.BoundSide + " bound (" + p.Value.ToString("G5", CultureInfo.InvariantCulture) + "): the covariance sigma is not valid there" + (fo.GetBool("profile", false) ? "; use the profile interval" : " (set \"profile\": true for the profile-likelihood interval)") + ", or widen min / max and check the model");
+                else if (p.NearBound) rep.Warnings.Add("parameter " + p.Name + " is within 1 % of its range of a bound (" + p.Value.ToString("G5", CultureInfo.InvariantCulture) + "): the bound may be shaping the result");
                 double hd = 0; for (int k = 0; k < md; k++) hd += J[k, a] * J[k, a];
                 double hmax = Enumerable.Range(0, n).Max(b => { double s = 0; for (int k = 0; k < md; k++) s += J[k, b] * J[k, b]; return s; });
                 if (hd <= 1e-12 * Math.Max(1e-300, hmax)) rep.Warnings.Add("parameter " + p.Name + " does not affect any measured instrument: it is not determined by the data" + (double.IsNaN(p.PriorSigma) ? "" : " (only by its prior)"));
+            }
+            // ------------------------------------------------------------ profile likelihood (opt-in: one constrained fit per profile point)
+            if (fo.GetBool("profile", false))
+            {
+                var pp = new FitProblem { N = n, X0 = x, Names = problem.Names, Min = rep.Parameters.Select(q => q.Min).ToArray(), Max = rep.Parameters.Select(q => q.Max).ToArray(), Scale = problem.Scale, Step = problem.Step, Parallel = problem.Parallel, Cancel = cancel, Residuals = problem.Residuals };
+                var wanted = fo.GetArray("profileParameters")?.Select(v => v.AsString()).ToList();
+                var deltas = new[] { 1.0 * s2, 3.841458820694124 * s2 };   // chi^2(1 dof) quantiles of 68.27 % and 95 %
+                int maxRuns = fo.GetInt("profileMaxRuns", 12), total = 0;
+                for (int a = 0; a < n; a++)
+                {
+                    var p = rep.Parameters[a];
+                    if (wanted != null && !wanted.Contains(p.Name, StringComparer.OrdinalIgnoreCase)) continue;
+                    p.Profile = ProfileLikelihood.Run(pp, x, a, cur.Cost, deltas, p.Sigma / Math.Sqrt(s2), maxRuns); total += p.Profile.Runs;
+                    if (p.Profile.LowestDelta < -1e-3 * s2) rep.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "profile of {0} found chi^2 {1:G3} below the optimum: the estimator stopped at a local minimum or short of convergence", p.Name, -p.Profile.LowestDelta));
+                    if (p.Profile.LoUnconverged.Concat(p.Profile.HiUnconverged).Any(u => u)) rep.Warnings.Add("profile of " + p.Name + ": the search for an interval end stopped at profileMaxRuns = " + maxRuns + " before matching the threshold; raise it");
+                }
+                rep.Notes.Add(string.Format(CultureInfo.InvariantCulture, "profile likelihood: {0} constrained fits; the interval is where chi^2 rises by {1:G3} (68 %) / {2:G3} (95 %) over the optimum when the other parameters re-adjust", total, deltas[0], deltas[1]));
             }
             rep.Correlation = new double[n, n];
             for (int a = 0; a < n; a++)
@@ -461,6 +501,16 @@ namespace UltrafastEngine.Plugins.Fitting
                 }
             }
             if (multi) ConditionReports(rep, e0, cur, n, conds);
+            var bands = (fo.GetArray("spectralBands") ?? new JsonArray()).Select(v => SpectralBand.FromJson(v.AsObject())).ToList();
+            if (multi) { for (int k = 0; k < cur.Cond.Count; k++) rep.Conditions[k].Spectral = SpectralMetrics.Compute(cur.Cond[k].Result, bands); }
+            else rep.Spectral = SpectralMetrics.Compute(cur.Cond[0].Result, bands);
+            var onBound = rep.Parameters.Where(q => q.HitBound).ToList();
+            rep.Diagnostics = new JsonObject().Set("optimumOnBound", onBound.Count > 0)
+                .Set("parametersAtBound", JsonValue.FromArray(onBound.Select(q => q.Name + " (" + q.BoundSide + ")").ToList()))
+                .Set("parametersNearBound", JsonValue.FromArray(rep.Parameters.Where(q => q.NearBound).Select(q => q.Name).ToList()))
+                .Set("unidentifiableDirections", nullDirs.Count)
+                .Set("covarianceIntervalsValid", onBound.Count == 0 && nullDirs.Count == 0)
+                .Set("profileComputed", rep.Parameters.Any(q => q.Profile != null));
             rep.Inferred = Layer(cur, rep, x, "the best fit: the forward model with the fitted parameters (" + estimator.Name + ")", multi);
             rep.Evaluations = evals;
             // ------------------------------------------------------------ fitted files and provenance
