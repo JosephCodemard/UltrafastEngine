@@ -65,6 +65,26 @@ namespace UltrafastEngine.Physics
         /// <summary>Called by the device back-end with the peak electron density it found (the CPU path records it itself).</summary>
         public Action<double> ReportPeakDensity;
 
+        /// <summary>Closed-form rate of each channel (WP MB4, the spatial device path): <see cref="RateStride"/> doubles per channel in the slot
+        /// layout of <c>Crystals.Chi2PlasmaDeviceSpec</c> (0 kind, 1 sigma_K, 2 K, 3 omega, 4 m*, 5 Ug, 6 rho_n, 7 n0, 20 e, 21 hbar, 22 eps0, 23 c).
+        /// Kinds <see cref="RateKindMpi"/> and <see cref="RateKindKeldysh"/> are evaluated in closed form with the CPU's arithmetic (the device
+        /// then equals <c>MpiRate.Rate</c> / <c>KeldyshRate.Rate</c> to rounding); <see cref="RateKindTable"/> (PPT, ADK) takes the rate from
+        /// <see cref="LnRate"/>, as the 1-D device path does for every channel.</summary>
+        public double[] RateParameters;
+        public const int RateStride = 24;
+        public const double RateKindMpi = 0, RateKindKeldysh = 1, RateKindTable = 2;
+
+        /// <summary>True when every channel's rate is evaluated in closed form on the spatial device path (no table interpolation).</summary>
+        public bool AllClosedForm
+        {
+            get
+            {
+                if (RateParameters == null) return false;
+                for (int k = 0; k < Channels; k++) if (RateParameters[k * RateStride] == RateKindTable) return false;
+                return true;
+            }
+        }
+
         public double DLnI => (LnIMax - LnIMin) / (TableN - 1);
 
         /// <summary>The rate of channel <paramref name="k"/> at intensity I from the table, exactly as the kernel computes it.</summary>

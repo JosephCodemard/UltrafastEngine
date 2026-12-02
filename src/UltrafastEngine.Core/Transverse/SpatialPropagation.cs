@@ -149,7 +149,10 @@ namespace UltrafastEngine.Transverse
                 if (!Active) return "linear element";
                 if (_props != null) return "position-dependent properties";
                 if (_m.Rotational != null && RotationalKernel() == null) return "rotational Raman of a response without a padded kernel";
-                if (_m.ExtraResponses.Count > 0 && Physics.DeviceResponses.Build(_m.ExtraResponses, out var why) == null) return why;
+                // WP MB4: one plasma response (photo-ionisation) runs on the device with its own kernels; the other responses need a C form
+                if (_m.ExtraResponses.OfType<Physics.PlasmaResponse>().Count() > 1) return "more than one plasma response";
+                var others = _m.ExtraResponses.Where(r => !(r is Physics.PlasmaResponse)).ToList();
+                if (others.Count > 0 && Physics.DeviceResponses.Build(others, out var why) == null) return why;
                 if (!(_b is RadialBasis) && !(_b is CartesianBasis)) return "transverse basis " + _b.Kind;
                 if (_g.N % 2 != 0) return "odd grid size";
                 return null;
@@ -166,11 +169,14 @@ namespace UltrafastEngine.Transverse
             if (DeviceUnsupportedReason != null) return null;
             bool kerr = !_m.ReplaceKerr && _m.N2 != 0;
             double fR = _m.EffectiveRamanFraction;
+            var plasma = _m.ExtraResponses.OfType<Physics.PlasmaResponse>().FirstOrDefault();
+            var others = _m.ExtraResponses.Where(r => !(r is Physics.PlasmaResponse)).ToList();
             var spec = new SpatialDeviceSpec
             {
                 N = _g.N, M = _b.M, Vector = Vector, K0 = _k0, N2 = kerr ? _m.N2 : 0, RamanFraction = fR,
                 RotationalKernelFreq = _m.Rotational != null ? RotationalKernel() : null,
-                Responses = _m.ExtraResponses.Count > 0 ? Physics.DeviceResponses.Build(_m.ExtraResponses, out _) : null,
+                Responses = others.Count > 0 ? Physics.DeviceResponses.Build(others, out _) : null,
+                Plasma = plasma?.DeviceForm(_g.OmegaCenter, _g.OmegaAbsolute), PositiveMask = PositiveMask(),
                 Time = _g.Time, TArrivalAtStart = _tArrival0, ElementCarrierGroupDelay = _tauElement, ResponseOmega0 = _g.OmegaCenter,
                 PointX = _b.X, PointY = _b.Y, PointWeights = _b.Weights,
                 RamanKernelFreq = kerr && fR > 0 ? _ramanKernelFreq : null, RamanAnisoFreq = kerr && fR > 0 && Vector ? _ramanAnisoFreq : null,
@@ -181,6 +187,16 @@ namespace UltrafastEngine.Transverse
             if (_b is RadialBasis rb) { spec.Matrix = rb.Matrix; spec.Scale = rb.Scale; }
             else { var cb = (CartesianBasis)_b; spec.Cartesian = true; spec.Nx = cb.Nx; spec.Ny = cb.Ny; }
             return spec;
+        }
+
+        /// <summary>1 at omega &gt; 0, 0 at omega &lt;= 0 (centred order), or null when the grid has no bin at omega &lt;= 0: the device keeps the drive
+        /// off those bins as <see cref="Nonlinear"/> does (the transverse transform acts at each frequency on its own, so the mask commutes with it).</summary>
+        private double[] PositiveMask()
+        {
+            if (_nonPositive == null) return null;
+            var m = Enumerable.Repeat(1.0, _g.N).ToArray();
+            foreach (int i in _nonPositive) m[i] = 0;
+            return m;
         }
 
         public double AreaAt(double z) => 1.0; // diffraction is in the linear operator: no area-based step limit
@@ -381,6 +397,11 @@ namespace UltrafastEngine.Transverse
         /// device adds the delta_ijkl term with k = k0 n2 (1 - fR) sigma (m/W) and scales the isotropic electronic share by 1 - sigma.</summary>
         public double CubicAnisotropy;
         public double[] CubicAxes;
+        /// <summary>Photo-ionisation and plasma (WP MB4): the one <see cref="Physics.PlasmaResponse"/> of the element in device form, run with one
+        /// density history per transverse point (intensity |E|^2, as <see cref="SpatialEnvelopeProblem.Nonlinear"/>), or null.</summary>
+        public Physics.PlasmaDeviceSpec Plasma;
+        /// <summary>1 at omega &gt; 0, 0 at omega &lt;= 0 (centred order; the positive-frequency equation, WP fix-8a), or null when every bin is positive.</summary>
+        public double[] PositiveMask;
     }
 
     /// <summary>Building the transverse field an element starts from, following the transport rules
