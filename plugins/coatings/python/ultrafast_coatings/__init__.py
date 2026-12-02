@@ -9,7 +9,7 @@ descriptions (typed dictionaries, so editors complete the keys) and returns NumP
 >>> r["s"]["gdd_fs2"].shape
 (200,)
 
-Functions: :func:`response` (R, T, A, phase, group delay, GDD, TOD, s-p phase), :func:`field_map` (|E|^2 per layer, stored energy,
+Functions: :func:`response` (R, T, A, phase, group delay, GDD, TOD, s-p phase), :func:`field_map` (|E|^2 per layer, stored energy, Level 1 Kerr weight, see :func:`n2_leff` and :func:`mirror_report`,
 absorbed fraction), :func:`penetration` (effective depth per material, Wigner delay), :func:`emulate_measurement` (spectrophotometer and
 white-light interferometer at a stated resolution), :func:`causal_complete` (minimum phase from a reflectance table).
 Design generators (each returns a :class:`Design` with an ordinary ``stack`` that every analysis function accepts, plus an ``info`` dictionary of
@@ -24,7 +24,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, TypedDict, Unio
 
 import numpy as np
 
-__all__ = ["Layer", "StackSpec", "Design", "layer", "stack", "quarter_wave", "response", "field_map", "penetration",
+__all__ = ["Layer", "StackSpec", "Design", "layer", "stack", "quarter_wave", "response", "field_map", "n2_leff", "mirror_report", "penetration",
            "emulate_measurement", "causal_complete", "bragg", "chirped", "double_chirped", "gti", "monte_carlo", "register"]
 
 Material = Union[str, Mapping[str, float]]
@@ -137,10 +137,56 @@ def response(stack: StackSpec, wavelengths_m: Sequence[float], aoi_deg: float = 
 
 def field_map(stack: StackSpec, wavelength_m: float, aoi_deg: float = 0.0, pol: str = "s", points_per_layer: int = 64, incident_points: int = 0) -> Dict[str, Any]:
     """|E|^2 relative to the incident field along the stack: ``layers`` with ``z_m``, ``intensity_rel``, ``integral_intensity_m``,
-    ``stored_energy_fs`` (energy over incident power) and ``absorbed_fraction``."""
+    ``stored_energy_fs`` (energy over incident power), ``absorbed_fraction``, and for a reflecting stack the Level 1 Kerr numbers
+    ``kerr_weight_m`` (integral of eta w dz per unit n2, m: what ``ultrafast.calc.coatings`` multiplies with n2; ``integral_intensity_m`` is not the
+    Kerr weight of a mirror) and ``peak_local_intensity_rel`` (largest local intensity over the incident intensity)."""
     r = _cmd({"command": "coatings.field_map", "stack": stack, "wavelengthM": wavelength_m, "aoiDeg": aoi_deg, "pol": pol,
               "pointsPerLayer": points_per_layer, "incidentPoints": incident_points})
     return _arrays(_snake_keys(r))
+
+
+def n2_leff(stack: StackSpec, wavelength_m: float, aoi_deg: float = 0.0, pol: str = "s", *, n2_m2_per_w: Optional[Mapping[str, float]] = None,
+            wavelengths_m: Optional[Sequence[float]] = None, carriers: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+    """Level 1 nonlinear numbers of a coating (the numbers the engine's ``coating`` operator uses): ``n2_leff_at_carrier_m3_per_w`` (n2 Leff at
+    ``wavelength_m``; B of a bounce = (2 pi / lambda) n2 Leff I0), ``n2_leff_m3_per_w`` on ``wavelengths_m`` (n2 Leff(lambda), at the angle and
+    polarisation, the field of the carrier wavelength), ``layers`` (``n2_leff_m3_per_w``, ``peak_local_enhancement``, ``peak_field_enhancement``,
+    ``kerr_path_m`` per layer), ``reflectance``, ``unset_n2`` (materials with no n2: 0 used). ``n2_m2_per_w`` maps a layer or material name to n2
+    (default: the catalogue value). ``carriers`` = ``{"material", "order"}`` adds ``carriers`` with ``effective_enhancement``, ``path_m`` and
+    ``layer_index`` of the carrier layers. A stack that reflects nothing at ``wavelength_m`` has no Level 1 weight and raises."""
+    req: Dict[str, Any] = {"command": "coatings.n2leff", "stack": stack, "wavelengthM": wavelength_m, "aoiDeg": aoi_deg, "pol": pol}
+    if n2_m2_per_w is not None:
+        req["n2M2PerW"] = dict(n2_m2_per_w)
+    if wavelengths_m is not None:
+        req["wavelengthsM"] = [float(x) for x in wavelengths_m]
+    if carriers is not None:
+        req["carriers"] = dict(carriers)
+    return _arrays(_snake_keys(_cmd(req)))
+
+
+def mirror_report(stack: StackSpec, wavelength_m: float, *, pulse_energy_j: float, duration_fwhm_s: float, beam_radius_m: float,
+                  n2_m2_per_w: Mapping[str, float], aoi_deg: float = 0.0, pol: str = "s", pass_elements: Sequence[Mapping[str, Any]] = (),
+                  shape: str = "gaussian", carriers: Optional[Mapping[str, Any]] = None, damage: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+    """Per-mirror report of one bounce: B of the coating (on axis and pulse-averaged) next to B of the rest of the pass, the intensity in the most
+    loaded layer, carriers, damage margin and centroid shift; every number comes from :func:`n2_leff` and the calculators of
+    :mod:`ultrafast.calc.coatings` (see :func:`ultrafast.calc.coatings.mirror_report` for the arguments). ``carriers`` takes ``material``,
+    ``order``, ``beta_k_si``, ``effective_mass_ratio`` (and optionally ``bandgap_ev``); keys of the result are camelCase as in the calculators."""
+    from ultrafast.calc import coatings as calc
+    car_req = {"material": carriers["material"], "order": carriers["order"]} if carriers else None
+    r = _cmd({"command": "coatings.n2leff", "stack": stack, "wavelengthM": wavelength_m, "aoiDeg": aoi_deg, "pol": pol, "n2M2PerW": dict(n2_m2_per_w),
+              **({"carriers": car_req} if car_req else {})})
+    car: Optional[Dict[str, Any]] = None
+    if carriers:
+        c = r["carriers"]
+        car = {"order": carriers["order"], "beta_k_si": carriers.get("beta_k_si"), "effective_mass_ratio": carriers.get("effective_mass_ratio"),
+               "bandgap_ev": carriers.get("bandgap_ev"), "effectiveEnhancement": c["effectiveEnhancement"], "pathM": c["pathM"],
+               "layerIndex": c["layerIndex"], "peakEnhancement": c["peakEnhancement"]}
+    rep = calc.mirror_report(wavelength_m=wavelength_m, pulse_energy_j=pulse_energy_j, duration_fwhm_s=duration_fwhm_s, beam_radius_m=beam_radius_m,
+                             gamma_m3_per_w=r["n2LeffAtCarrierM3PerW"], layers=r["layers"], pass_elements=pass_elements, shape=shape, carriers=car,
+                             damage=damage)
+    out: Dict[str, Any] = dict(rep)
+    out["reflectance"] = r["reflectance"]
+    out["unsetN2"] = r["unsetN2"]
+    return out
 
 
 def penetration(stack: StackSpec, wavelength_m: float, aoi_deg: float = 0.0, pol: str = "s", hold_kx: bool = False) -> Dict[str, Any]:

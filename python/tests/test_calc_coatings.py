@@ -15,9 +15,9 @@ C = 299792458.0
 
 
 def test_a_thick_layer_gives_the_bulk_b_integral_and_the_ratio_to_air():
-    # one layer, |E|^2 = 1 everywhere, thickness L: B = k n2 I L (the bulk SPM formula of the nonlinear module)
+    # one layer with Kerr weight W = L (a layer that sees the incident intensity once: B = k n2 I L, the bulk SPM formula of the nonlinear module)
     n2, length = 6.2e-19, 2e-6
-    layers = [{"material": "x", "n2M2PerW": n2, "integralIntensityM": length, "peakIntensityRel": 1.0}]
+    layers = [{"material": "x", "n2M2PerW": n2, "kerrWeightM": length, "peakIntensityRel": 1.0}]
     kw = dict(wavelength_m=LAM, pulse_energy_j=1e-3, duration_fwhm_s=200e-15, beam_radius_m=1e-3)
     r = coatings.b_coating_vs_air(layers, air_length_m=0.5, n2_air_m2_per_w=8.5e-24, **kw)
     bulk = nonlinear.b_integral_estimate(LAM, n2_m2_per_w=n2, length_m=length, pulse_energy_j=1e-3, duration_fwhm_s=200e-15, beam_radius_m=1e-3)
@@ -33,12 +33,14 @@ def test_a_thick_layer_gives_the_bulk_b_integral_and_the_ratio_to_air():
 
 
 def test_layers_from_field_map_refuses_a_missing_n2():
-    fm = {"layers": [{"material": "Ta2O5", "integral_intensity_m": 1e-7, "intensity_rel": [0.5, 2.0]},
-                     {"material": "SiO2_film", "integral_intensity_m": 2e-7, "intensity_rel": [1.0, 3.0]}]}
+    fm = {"layers": [{"material": "Ta2O5", "kerr_weight_m": 1e-7, "intensity_rel": [0.5, 2.0]},
+                     {"material": "SiO2_film", "kerr_weight_m": 2e-7, "intensity_rel": [1.0, 3.0]}]}
     with pytest.raises(ValueError, match="SiO2_film"):
         coatings.layers_from_field_map(fm, {"Ta2O5": 6e-19})
     ls = coatings.layers_from_field_map(fm, {"Ta2O5": 6e-19, "SiO2_film": 0.0})
-    assert ls[0]["peakIntensityRel"] == 2.0 and ls[1]["integralIntensityM"] == 2e-7 and ls[1]["n2M2PerW"] == 0.0
+    with pytest.raises(ValueError, match="kerr_weight_m"):       # the one-factor integral_intensity_m is not accepted for the Kerr weight
+        coatings.layers_from_field_map({"layers": [{"material": "Ta2O5", "integral_intensity_m": 1e-7, "intensity_rel": [1.0]}]}, {"Ta2O5": 1e-19})
+    assert ls[0]["peakIntensityRel"] == 2.0 and ls[1]["kerrWeightM"] == 2e-7 and ls[1]["n2M2PerW"] == 0.0
 
 
 def test_damage_margin_scaling_and_missing_threshold():
@@ -116,19 +118,105 @@ def test_carriers_to_blue_shift_chain_matches_the_drude_closed_form():
     assert r["deltaOmegaRadPerS"][500] == pytest.approx(w0 / C * 1e-6 * a * rate_n, rel=1e-9)
 
 
-def test_stack_through_the_plugin_gives_the_matched_layer_limit():
-    """A layer index-matched to its surroundings has |E|^2 = 1 everywhere: the field map integral is the thickness and B is bulk SPM."""
+PEC = {"n": 1e-3, "k": 1e7}          # a near-perfect conductor
+
+
+def _plugin():
     from conftest import _engine_available
     if not _engine_available():
         pytest.skip("engine library not built")
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "plugins" / "coatings" / "python"))
     import ultrafast_coatings as co
-    st = co.stack([co.layer(n=1.0, thickness_m=3e-6, name="X")], incident={"n": 1.0}, substrate={"n": 1.0}, design_wavelength_m=LAM)
-    fm = co.field_map(st, LAM, pol="s")
-    layers = coatings.layers_from_field_map(fm, {"X": 1e-19})
-    assert layers[0]["integralIntensityM"] == pytest.approx(3e-6, rel=1e-9)
-    assert layers[0]["peakIntensityRel"] == pytest.approx(1.0, rel=1e-9)
+    return co
+
+
+def _layer_on_conductor(co, length):
+    return co.stack([co.layer(n=1.0, thickness_m=length, name="X")], incident={"n": 1.0}, substrate=PEC, design_wavelength_m=LAM)
+
+
+def _sin4_integral(k, length):
+    """Independent derivation: a layer matched to the incident medium (n = 1) in front of a perfect conductor has the standing wave
+    E = 2 i sin(k x) e^{-ikL} (x = distance from the mirror), so eta = |E|^2 = 4 sin^2(kx) and, because E . E / r = 4 sin^2(kx) for r = -e^{-2ikL},
+    the reflected-wave weight is w = eta. Then W = int eta w dx = 16 int_0^L sin^4(kx) dx."""
+    return 16 * (3 * length / 8 - math.sin(2 * k * length) / (4 * k) + math.sin(4 * k * length) / (32 * k))
+
+
+def test_layer_on_a_conductor_has_the_standing_wave_kerr_weight_not_the_one_factor_integral():
+    """K8a weight: 6 n2 L for L a whole number of half waves (two passes of SPM, each with twice the cross-phase), not n2 int |E|^2 dz = 2 n2 L."""
+    co = _plugin()
+    for length in (3 * LAM / 2, 1.3e-6):
+        st = _layer_on_conductor(co, length)
+        fm = co.field_map(st, LAM, pol="s")
+        w = fm["layers"][0]["kerr_weight_m"]
+        assert w == pytest.approx(_sin4_integral(K0, length), rel=2e-6)
+        assert fm["layers"][0]["peak_local_intensity_rel"] == pytest.approx(4.0, rel=5e-3)   # the peak is sampled (33 points per period)
+    half = 3 * LAM / 2
+    layers = coatings.layers_from_field_map(co.field_map(_layer_on_conductor(co, half), LAM, pol="s"), {"X": 1e-19})
     r = coatings.b_coating_vs_air(layers, wavelength_m=LAM, pulse_energy_j=1e-3, duration_fwhm_s=200e-15, beam_radius_m=1e-3,
                                   air_length_m=1.0, n2_air_m2_per_w=1e-23)
-    bulk = nonlinear.b_integral_estimate(LAM, n2_m2_per_w=1e-19, length_m=3e-6, pulse_energy_j=1e-3, duration_fwhm_s=200e-15, beam_radius_m=1e-3)
-    assert r["bCoatingRad"] == pytest.approx(bulk["bPeakRad"], rel=1e-9)
+    bulk = nonlinear.b_integral_estimate(LAM, n2_m2_per_w=1e-19, length_m=half, pulse_energy_j=1e-3, duration_fwhm_s=200e-15, beam_radius_m=1e-3)
+    assert r["bCoatingRad"] == pytest.approx(6 * bulk["bPeakRad"], rel=2e-6)
+
+
+def test_matched_stack_has_no_kerr_weight():
+    co = _plugin()
+    st = co.stack([co.layer(n=1.0, thickness_m=3e-6, name="X")], incident={"n": 1.0}, substrate={"n": 1.0}, design_wavelength_m=LAM)
+    fm = co.field_map(st, LAM, pol="s")
+    assert "kerr_weight_m" not in fm["layers"][0]
+    with pytest.raises(ValueError, match="kerr_weight_m"):
+        coatings.layers_from_field_map(fm, {"X": 1e-19})
+    with pytest.raises(Exception, match="reflects"):
+        co.n2_leff(st, LAM, n2_m2_per_w={"X": 1e-19})
+
+
+def test_n2_leff_on_a_wavelength_axis_matches_the_closed_form():
+    """n2 Leff(omega) = 16 n2 int_0^L sin^2(k x) sin^2(k_c x) dx = 4 n2 [L - S(2k) - S(2k_c) + (S(2(k - k_c)) + S(2(k + k_c))) / 2], S(q) = sin(q L) / q."""
+    co = _plugin()
+    length, n2 = 1.2e-6, 3e-19
+    lam = np.array([0.98e-6, 1.0e-6, LAM, 1.06e-6, 1.1e-6])
+    r = co.n2_leff(_layer_on_conductor(co, length), LAM, n2_m2_per_w={"X": n2}, wavelengths_m=lam)
+    kc = K0
+
+    def s(q):
+        return length if q == 0 else math.sin(q * length) / q
+    expect = []
+    for l in lam:
+        k = 2 * math.pi / l
+        expect.append(4 * n2 * (length - s(2 * k) - s(2 * kc) + 0.5 * (s(2 * (k - kc)) + s(2 * (k + kc)))))
+    assert np.allclose(r["n2_leff_m3_per_w"], expect, rtol=3e-6)
+    assert r["n2_leff_at_carrier_m3_per_w"] == pytest.approx(n2 * _sin4_integral(K0, length), rel=3e-6)
+    assert r["layers"][0]["n2_leff_m3_per_w"] == pytest.approx(r["n2_leff_at_carrier_m3_per_w"], rel=1e-12)
+    assert r["unset_n2"] == []
+
+
+def test_mirror_report_equals_the_calculators():
+    """Acceptance of K8b: every number of the report is the K7 calculator's, fed with the plugin's n2 Leff."""
+    co = _plugin()
+    length = 3 * LAM / 2
+    st = _layer_on_conductor(co, length)
+    n2, kw = 1e-19, dict(pulse_energy_j=1e-3, duration_fwhm_s=200e-15, beam_radius_m=1e-3)
+    car = {"material": "X", "order": 3, "beta_k_si": 1e-37, "effective_mass_ratio": 0.5}
+    dmg = {"threshold_j_per_m2": 6e3, "threshold_duration_s": 30e-15}
+    air = {"label": "air", "n2M2PerW": 8.5e-24, "lengthM": 0.5}
+    rep = co.mirror_report(st, LAM, n2_m2_per_w={"X": n2}, pass_elements=[air], carriers=car, damage=dmg, **kw)
+    gamma = n2 * _sin4_integral(K0, length)
+    b = coatings.b_coating_vs_air(gamma_m3_per_w=gamma, wavelength_m=LAM, air_length_m=0.5, n2_air_m2_per_w=8.5e-24, **kw)
+    assert rep["bCoatingRad"] == pytest.approx(b["bCoatingRad"], rel=3e-6)
+    assert rep["bCoatingPulseAveragedRad"] == pytest.approx(b["bCoatingPulseAveragedRad"], rel=3e-6)
+    assert rep["bPassRad"] == pytest.approx(b["bAirRad"], rel=1e-12)
+    assert rep["passElements"][0]["bPulseAveragedRad"] == pytest.approx(b["bAirPulseAveragedRad"], rel=1e-12)
+    assert rep["ratioToPass"] == pytest.approx(b["ratio"], rel=3e-6)
+    # peak local intensity 4 I0 (standing wave); damage with the field enhancement |E|^2 = 4
+    assert rep["peakLayerIntensityWPerM2"] == pytest.approx(4 * b["peakIntensityWPerM2"], rel=5e-3)
+    d = coatings.damage_margin(peak_enhancement=4.0, threshold_j_per_m2=6e3, threshold_duration_s=30e-15, **{k: kw[k] for k in ("pulse_energy_j", "beam_radius_m", "duration_fwhm_s")})
+    assert rep["damage"]["margin"] == pytest.approx(d["margin"], rel=5e-3)
+    # carriers: the layer is the carrier layer, eta^K = (2 sin)^(2K) over L: closed form int (4 sin^2)^3 dx = 64 * 5 L / 16 for whole half waves
+    eff = (64 * 5 / 16) ** (1 / 3)
+    t = np.linspace(-8 * 200e-15, 8 * 200e-15, 4001)
+    i_t = b["peakIntensityWPerM2"] * np.exp(-4 * math.log(2) * (t / 200e-15) ** 2)
+    cd = coatings.carrier_density(t, i_t, wavelength_m=LAM, multiphoton_order=3, beta_k_si=1e-37, enhancement=eff)
+    assert rep["carriers"]["carrierDensityM3"] == pytest.approx(cd["carrierDensityM3"], rel=1e-5)
+    # a rising electron density shifts the centroid to the blue (wavelength shift negative); the Kerr phase alone shifts it by zero
+    assert rep["centroidShiftRadPerS"] > 0 and rep["centroidShiftWavelengthM"] < 0
+    assert abs(rep["kerrCentroidShiftRadPerS"]) < 1e-6 * abs(rep["centroidShiftRadPerS"]) + 1e3
+    assert rep["mostLoadedLayerMaterial"] == "X"

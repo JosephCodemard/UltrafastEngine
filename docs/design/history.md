@@ -1688,3 +1688,22 @@ plugin's field solver (`LayerField`, `PolSolution`, the stack JSON reader, now `
 * Open: K7's `b_coating_vs_air` / `layers_from_field_map` and `field_map`'s `integral_intensity_m` still use the one-factor weight (K8b must switch them to
   `CoatingNonlinearity` before "equal to K7" means anything); no `coatings.*` JSON command or Python helper yet returns n2 Leff(lambda) for a gammaTable fit (the
   C# `CoatingNonlinearity.Weights` does); Level 1 assumptions (first order, no dispersion while the phase builds, p light with a scalar Kerr index) await K9.
+
+## Stage XX -- WP K8b: per-mirror report and the Level 1 weight in the calculators  (2026-12-02, `dev/wp-k8b`, macOS arm64, Apple M3)
+
+K8a found that the one-factor Kerr weight of K7 and `field_map` is about 3x low for a mirror. K8b switches both to the K8a weight and adds the report.
+
+* `coatings.n2leff` (new `plugins/coatings/src/NonlinearCommands.cs`, Python `ultrafast_coatings.n2_leff`) returns n2 Leff at the carrier and on a wavelength axis,
+  per layer n2 Leff, the peak local intensity eta and the peak |E|^2, and with `carriers` the effective enhancement, path and Drude index of the operator.
+  It runs the core `CoatingNonlinearity.Weights`, so it is the number the `coating` operator uses. `field_map` gains `kerr_weight_m` and `peak_local_intensity_rel`.
+* Decision: `calc.coatings` layers carry `kerrWeightM` (no `integralIntensityM`); a field map without it raises (a matched stack, R < 1e-9, has no reflected
+  phase: `field_map` omits the keys, `n2leff` errors). Breaking, but unreleased; CHANGELOG says so.
+* `calc.coatings.mirror_report` / `ultrafast_coatings.mirror_report`: B of the bounce (on axis, pulse-averaged) next to the B of `pass_elements`, peak local
+  intensity of the most loaded layer, K-photon carriers (effective enhancement), Drude dn, absorbed fraction, damage margin (|E|^2 field enhancement), centroid
+  shift of the carriers' phase; the Kerr centroid shift is zero to first order (computed numerically as a check). The report is composed from the K7 functions
+  only, so "equal to the calculators" holds by construction and is tested against direct calls plus independent closed forms.
+* Independent derivation in the tests: a layer matched to the incident medium in front of a perfect conductor has eta = w = 4 sin^2(kx), so W = 16 int sin^4
+  (6 L for whole half waves) and n2 Leff(lambda) = 4 n2 [L - S(2k) - S(2kc) + (S(2(k-kc)) + S(2(k+kc)))/2]; both agree with the engine to 3e-6.
+* Known: the layer peaks are sampled (33 points per period), so the peak intensity and damage margin are good to 0.3 %. No C# test of the command itself
+  (the Python tests exercise it); the damage threshold stays an input.
+* Review (physics-reviewer subagent): see the fixes noted below.
