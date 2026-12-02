@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **968 tests** in 104 classes. **669** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **976 tests** in 105 classes. **677** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -22,6 +22,7 @@ Every C# test of the engine: **968 tests** in 104 classes. **669** of them check
 | [Ionisation in chi(2) crystals](#chi2ionizationtests) | `Chi2IonizationTests` | 7 | 7 |
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#chi2tests) | `Chi2Tests` | 16 | 8 |
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
+| [Coatings plugin: design generators and tolerances (K6)](#coatingdesigntests) | `CoatingDesignTests` | 8 | 8 |
 | [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
 | [Coatings plugin: linear analysis (K5)](#coatingstests) | `CoatingsTests` | 12 | 11 |
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#componenttests) | `ComponentTests` | 25 | 19 |
@@ -405,6 +406,21 @@ Retrieval from the command line.
 | `Cli_MultiFrog_RetrievesTwoPulsesFromASpecFile` | Kida et al. 2014 double FROG; known GDD +195 and +580 fs^2 | trace errors 1.5e-2, GDD 6 % with sign |
 | `Cli_Pcgpa_And_Epie_RetrieveAnShgFrogFile` | known chirped pulse (the FROG of the engine's own frog instrument) | FROG error 5e-3, duration 3 % |
 | `Cli_Xfrog_UsesAMeasuredReferenceFile` | known chirped pulse, reference given as a spectrum file | FROG error 1e-2, duration 3 %, GDD 8 % with its sign |
+
+## CoatingDesignTests
+
+Coatings plugin: design generators and tolerances (K6).
+
+| test | reference | tolerance |
+|---|---|---|
+| `Bragg_Generator_GivesTheClosedFormReflectance_AtNormalAndObliqueIncidence` | Macleod 4th ed. ch. 5: (HL)^N H on a substrate has Y = (nH/nL)^(2N) nH^2/ns; at oblique incidence the optical admittances are eta = sqrt(n^2 - xi^2) (s) and each layer has phase thickness pi/2 at the design wavelength | 1e-12 |
+| `ChirpedMirror_FollowsTheChirpLaw_AndDelaysLongWavelengthsMore` | Chirp law: Bragg wavelength lambda_B(u) = lambda_s + (lambda_e - lambda_s) g(u), u = i/(P-1), g = u (linear) or (1-q) u + q u^2 (quadratic); every layer a quarter wave at its own lambda_B; long wavelengths are reflected deeper, so the mean group delay grows with wavelength | 1e-15 m (thickness) |
+| `DoubleChirped_SuppressesTheGddRipple_AndThePairBeatsIdenticalMirrors` | Double-chirped mirror, Kaertner et al., Opt. Lett. 22, 831 (1997) and Szipoecs et al., Opt. Lett. 19, 201 (1994): chirping the coupling (H share of the period) together with the Bragg wavelength suppresses the GDD oscillations; a complementary pair puts the remaining oscillations in antiphase | ripple ratios |
+| `GiresTournoisGenerator_HitsTheTopReflectance_AndTheAiryDelaySwing` | Single-layer Airy formula for the top reflector (H layer of thickness d between air and an L spacer): r = (r01 + r12 e^{2i delta})/(1 + r01 r12 e^{2i delta}); Gires-Tournois group delay extremes T (1 -+ rho)/(1 +- rho), T = 2 n d cos(theta)/c (Kuhl and Heppner 1986) | 1e-12 (reflectance), 3 % (group-delay extremes, reflector dispersion neglected) |
+| `GiresTournoisGenerator_ReachesAHighTopReflectance_WithSeveralLayers` | A multi-layer top reflector: (H L H) with the outermost layer tuned reaches R = 0.6 exactly at lambda0 (core re-evaluation of the top alone) | 1e-12 |
+| `GiresTournoisGenerator_WithAHighIndexSpacer_ReachesTheTarget` | Single-layer Airy formula for the top reflector with an H spacer: air \| L (d) \| infinite H; reflectance falls with d from the bare-surface value, so the target is reached on the falling branch | 1e-12 |
+| `MonteCarlo_PeakFinder_AndDeterminism` | Analytic peak: a Gaussian bump of height h on a flat baseline has prominence h and FWHM 2 sqrt(2 ln 2) sigma; a Monte Carlo is deterministic in its seed and has zero spread without errors | 1e-3 (width), exact (rest) |
+| `MonteCarlo_SmallErrors_HaveTheDeltaMethodVariance` | Delta method: Var Q = sum_p (dQ/dp)^2 sigma_p^2 for small independent Gaussian errors; the Monte Carlo variance of R, group delay and GDD must agree with it | 4 % on the standard deviation (n = 16000: statistical error 0.6 %) |
 
 ## CoatingOperatorTests
 
