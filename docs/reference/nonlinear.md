@@ -81,7 +81,7 @@ A **NER filter** is a quarter-wave plate, a Kerr medium, a second plate and a po
 medium turns the ellipse by an amount that grows with the local intensity; the second plate and the polariser block the weak parts of the pulse
 (pre-pulses, post-pulses, satellites, the foot of the main pulse) and pass the intense centre. In the circular basis the two components keep
 their powers p₊ and p₋ (fractions of the total) and acquire the phases φ± = B (2/3 p± + 4/3 p∓), with B the B-integral of *linear* light of the
-same local intensity. The phase difference is (2/3) B (p₊ − p₋) = (2/3) B sin 2χ, the rotation B sin(2χ)/3 of the table above. The transmission
+same local intensity. With sin 2χ = p₊ − p₋ (the Stokes s3 of the light behind plate 1), the phase difference φ₊ − φ₋ is −(2/3) B sin 2χ; its magnitude gives the rotation B sin(2χ)/3 of the table above. The transmission
 is then exact for every B, T = |v₊ e^{iφ₊} + v₋ e^{iφ₋}|², with v± the amplitudes that each circular component leaves behind plate 2 and the
 polariser (Jones calculus: `ultrafast.calc.ner.transmission`). At B → 0 it is the linear transmission t₀ of the two plates and the polariser; for a
 crossed setting t₀ = 0 and the leading term is t₂ B², so the filter works on the square of the intensity.
@@ -120,7 +120,7 @@ r["efficiency"], r["analyticEfficiency"], r["analyticLowB"]   # engine, analytic
   angle with the smallest linear transmission. `plot_ner_map` and `plot_ner_vs_ellipticity` (`ultrafast.studies`) draw both.
 * The analytic curve is for an instantaneous, dispersionless Kerr medium and ideal plates. The engine adds dispersion, Raman, self-steepening, Kerr
   lensing and the group-delay split of a quarter-wave plate (λ/4c, 0.86 fs at 1030 nm, which changes the local transmission by up to a few percent in the
-  far wing of a picosecond pulse; the energy efficiency does not see it).
+  far wing of a picosecond pulse; the energy efficiency changes by under 0.5 % at the tested settings).
 
 ### B-integral
 

@@ -68,6 +68,8 @@ def _apply_model(sysd: dict, model: str, medium_id: Optional[str], transverse: O
     if medium_id is None:
         if model == "radial":
             raise ValueError('model="radial" needs medium_id: the element that gets the radial model')
+        for e in sysd.get("elements", []):
+            e.pop("transverse", None)                               # 1-D: no element is spatial
         return
     el = _element(sysd, medium_id)
     if model == "1d":
@@ -199,7 +201,7 @@ def ner_vs_ellipticity(system: Any, run_spec: Any, qwp1_deg: Any, qwp2_deg: Unio
     pol = pulse.get("polarization", "x")
     in_angle = float(pol.get("angleDeg", 0.0)) if isinstance(pol, Mapping) else (90.0 if pol == "y" else 0.0)
     kw: Dict[str, Any] = dict(input_angle_deg=in_angle, polarizer_deg=float(pol_el.get("axisDeg", 0.0)),
-                              extinction_ratio=float(pol_el.get("extinctionRatio", 1e5)),
+                              extinction_ratio=max(1.0, float(pol_el.get("extinctionRatio", 1e5))),
                               retardance1_waves=_plate_waves(p1), retardance2_waves=_plate_waves(p2))
     if isinstance(qwp2_deg, str):
         if qwp2_deg != "crossed":

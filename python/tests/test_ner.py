@@ -24,13 +24,11 @@ def test_crossed_circular_filter_blocks_linear_light_and_passes_with_b():
 def test_without_second_plate_the_ellipse_rotates_by_b_sin2chi_over_3(q1):
     """Plate 2 removed (zero retardance): T = (1 + cos 2chi cos(2 (psi + theta - alpha))) / 2 with theta = B sin 2chi / 3 (Maker et al.)."""
     chi = 0.5 * math.asin(math.sin(2 * math.radians(q1)))          # quarter-wave plate: sin 2chi = sin 2 theta1 for x input
-    psi = 0.5 * math.atan2(0, 1)                                    # azimuth of the major axis: along the plate axis side; compare through the analyser angle below
     # analyser at the plate axis (major axis of the ellipse): T = (1 + cos 2chi cos 2 theta_NL) / 2 for the azimuth that equals the plate axis
     for b in (0.05, 0.2, 0.6):
         t = ner.transmission(b, qwp1_deg=q1, qwp2_deg=0, polarizer_deg=q1, retardance2_waves=0.0)
         theta_nl = b * math.sin(2 * chi) / 3
         assert t == pytest.approx(0.5 * (1 + math.cos(2 * chi) * math.cos(2 * theta_nl)), rel=1e-12)
-    assert psi == 0.0
 
 
 def test_taylor_coefficients_are_the_derivatives_of_the_exact_transmission():
@@ -113,7 +111,8 @@ def test_ner_map_at_b_of_one_matches_the_exact_analytic_curve_and_masks_dark_cel
     ref = ner.efficiency(b_lin, qwp1_deg=30.0, qwp2_deg=50.0, beam="flat", extinction_ratio=1e5)
     assert m["efficiency"][0, 0] == pytest.approx(ref, rel=5e-3)
     assert not m["mask"][0, 0]
-    assert m["mask"][1, 1] is np.True_ or bool(m["mask"][1, 1]) is (ner.efficiency(b_lin, qwp1_deg=45.0, qwp2_deg=45.0, beam="flat") < 1e-4)
+    ref_dark = ner.efficiency(b_lin, qwp1_deg=45.0, qwp2_deg=45.0, beam="flat", extinction_ratio=1e5)
+    assert ref_dark < 1e-4 and bool(m["mask"][1, 1])               # circular light: no rotation, only the polariser leak
 
 
 @requires_engine
