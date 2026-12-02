@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1016 tests** in 111 classes. **709** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1027 tests** in 112 classes. **719** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -110,6 +110,7 @@ Every C# test of the engine: **1016 tests** in 111 classes. **709** of them chec
 | [Branched systems: glass in beam splitters and polarising splitters](#splitterglasstests) | `SplitterGlassTests` | 8 | 7 |
 | [Study grid union and point cache](#studycachetests) | `StudyCacheTests` | 3 | 0 |
 | [Coherent tile source: N sub-beams with piston, tilt and delay; combined far field, grating lobes, phase and delay errors](#tilesourcetests) | `TileSourceTests` | 11 | 11 |
+| [Cross-correlator (TOCC)](#toccinstrumenttests) | `ToccInstrumentTests` | 11 | 10 |
 | [Fitting plugin: transforms in the native library and in multipass cells](#transformspeedtests) | `TransformSpeedTests` | 4 | 4 |
 | [Fitting plugin: transforms, backward propagation, fits](#transformtests) | `TransformTests` | 25 | 4 |
 | [The test framework and the generated validation matrix](#validationmatrixtests) | `ValidationMatrixTests` | 2 | 0 |
@@ -1784,6 +1785,24 @@ Coherent tile source: N sub-beams with piston, tilt and delay; combined far fiel
 | `TiltedTile_FocusesAtFocalLengthTimesAngle` | a tile tilted by theta (tileTiltXRad) focuses at F theta (Goodman, Fourier optics ch. 5) | 1 % |
 | `TophatTile_HasTheSlitFarField` | a tophat tile on a line grid is a slit of width 2a: its far field is sinc^2 with the first zero at F lambda / (2 a) (Fraunhofer, Goodman sec. 4.4); a = 8.5 grid steps so that the slit holds exactly 17 samples | 1 grid step of the focal plane |
 | `UnequalAmplitudes_CostTheCombiningEfficiency` | two in-phase tiles with amplitudes a_1, a_2 (unit total energy): the on-axis far-field peak scales as \|a_1 + a_2\|^2 / (a_1^2 + a_2^2); [1, 0.5] gives 0.9 of the equal-amplitude peak | 1 % |
+
+## ToccInstrumentTests
+
+Cross-correlator (TOCC).
+
+| test | reference | tolerance |
+|---|---|---|
+| `ExpectedGhostBelowTheFloor_IsReportedAsNotVisible` | an artefact e^2 under the floor is reported as under the floor | exact |
+| `GateResponse_ChangesKappaAsTheAnalyticGaussianModelSays` | Gaussian gate response: G = exp(-t^2/c), c = (a + 4b)/2 with I = exp(-t^2/a), b = 2 ln2 / dw^2; kappa = sqrt(a / (a + c)) | 0.5 % |
+| `Kappa_OfAGaussianPulse_IsSqrtTwoThirds` | kappa = integral(I^3) / (I_max integral(I^2)) = sqrt(2/3) for a Gaussian pulse (PedestalTrace.ToccKappa) | 0.3 % |
+| `KnownSources_AreMatched_ByDelayAndByPlateThickness` | plate ghost delay 2 k n_g L / c | 1e-3 of the delay |
+| `NoiseFloor_IsRecoveredFromTheQuietReadings` | the median of \|N(0,1)\| is 0.6745: floor = median / 0.6745 | 8 % |
+| `ProbeResponse_ChangesKappaAsTheAnalyticGaussianModelSays` | Gaussian probe filter exp(-b w^2) widens I = exp(-t^2/a) to a' = a + 2b; gate unchanged G = exp(-t^2/c), c = a/2: kappa = sqrt(a' / (a' + c)) | 0.5 % |
+| `ResponseCurves_HaveTheirDefiningPoints` | sinc^2(u) = 1/2 at u = 1.39156; first zero at u = pi; a table interpolates linearly in intensity; detuning moves the centre | 1e-6 |
+| `ResponseIsAFitPath_AsNumberOrAsFwhm` | -- | -- |
+| `Sinc2Response_ChangesTheTrace` | a sinc^2 gate response changes the gate and so kappa from sqrt(2/3) | > 1 % |
+| `SyntheticPostPulse_GivesTheRealFeatureAndTheSquaredArtefact` | gate G = \|E^2\|^2 of pulse + post-pulse (intensity e at T): S(+T) = e, artefact S(-T) = e^2 (relative to S_max) | 2 % in level, 1 step in position |
+| `SyntheticPrePulse_GivesTheArtefactAfterThePulse` | a pre-pulse at -T of intensity e gives its artefact e^2 at +T (mirror of the post-pulse case) | 2 % |
 
 ## TransformSpeedTests
 

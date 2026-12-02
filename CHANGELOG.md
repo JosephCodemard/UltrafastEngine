@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Cross-correlator response, floor and satellite finder (2026-12-02, WP MC1)**
+- `crossCorrelator`: `probeResponse` (spectral weight of the detected channel) and `response` (gate phase-matching curve: a Gaussian FWHM, or `{shape: gaussian | sinc2 | table, fwhmM, detuningM, wavelengthsM, values}`; fit path `instrument:NAME/response`), the report `toccKappa` (the kappa of the TOCC trace conversion for this gate), and `satellites` (satellite finder: delay and level of each feature, the expected gate artefact at the mirrored delay with level squared, ghost flags, matching to known delays or plate ghosts 2 k n L / c, a noise-floor and dynamic-range estimate from the quiet readings). New `ToccAnalysis` in the C# core; tests `ToccInstrumentTests`.
+
 **Bayesian-optimisation estimator (2026-12-02, WP MD1b)**
 - `fit.estimator: "bayesian"`: a Gaussian-process surrogate (Matern 5/2, one length scale per parameter by marginal likelihood, hand-written Cholesky) with expected-improvement sampling, for fits where every simulation is expensive. Bounded, deterministic for a given `seed`; options `evaluations` (60), `initialPoints`, `logCost`. Finds the Branin minimum 0.397887 within 1e-2 in 60 evaluations (`BayesianOptimisationTests`).
 

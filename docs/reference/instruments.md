@@ -201,6 +201,28 @@ S(τ) = ∫ I(t) G(t - τ) dt.
   power factor) and divided by it afterwards, so its floor rises as 1/attenuation and a strong peak no longer saturates.
   Example: `"saturationLevel": 0.5, "segments": [{"fromS": -2e-12, "toS": 2e-12, "attenuation": 1e-3}]`. Notes count the
   saturated points.
+* **Gate response** (`response`). The phase-matching window of the doubling crystal is an intensity curve R over the second-harmonic
+  wavelength, applied to the gate field as H = sqrt(R) (`sinc2` keeps the sign of the sinc, as the second-harmonic amplitude has it). `probeResponse` (same forms, over the fundamental wavelength) weights the detected channel, so a feature spectrally apart from the main pulse (an FID line) is read through it; the gate stays unfiltered. With attenuation `segments` the floor is not estimated. Give a number (the FWHM in m of a Gaussian, the same as `shgAcceptanceFwhmM`)
+  or `{"shape": "gaussian" | "sinc2" | "table", "fwhmM": ..., "detuningM": ..., "wavelengthsM": [...], "values": [...]}`: `sinc2` is the
+  phase-matching curve of a thin crystal (sinc^2 with its half power at the stated FWHM, first zero at 1.129 FWHM from the centre),
+  `table` takes relative intensities against the second-harmonic wavelength, `detuningM` moves the centre of the curve. The response
+  changes the gate width and so the factor between the trace and the contrast: the report `toccKappa` = S_max / (I_max sum G) is the kappa of
+  [the measured-pedestal conversion](run-spec.md#pedestal) for this instrument (sqrt(2/3) = 0.8165 for a Gaussian pulse without response; with a
+  Gaussian response it is sqrt(a / (a + c)), a and c the Gaussian time constants of I and G, tested to 0.5 %). It is a fit parameter:
+  `instrument:NAME/response` (a number) or `instrument:NAME/response/fwhmM`, so a measured FID or pedestal level can fix the response of
+  the real crystal instead of assuming a curve.
+* **Satellite finder** (`satellites`: `true` or an object). Finds the clusters of the trace above `thresholdFactor` (10) times the noise
+  floor, leaving out the main peak and its wings (`mainWindowS`, default 5 trace FWHM; a pedestal that runs on past it and joins a satellite is one cluster, so the satellite is read as the highest point of that cluster), and reports for each `delayS`, `level` (relative to the peak), `contrastIfBroad` (kappa x level: the intensity contrast of a feature broader than the gate; a replica of the pulse's own shape reads its intensity ratio as `level`),
+  the **expected gate artefact** (`expectedGhostDelayS` = -delay, `expectedGhostLevel` = level^2, `expectedGhostVisible`: above the threshold),
+  `isGhost` / `ghostOfDelayS` when another feature at the mirrored delay has a level whose square equals this one's to within
+  `ghostToleranceDb` (3 dB), and `source`, the entry of `sources` within `matchToleranceS` (default 5 % of the delay, at least 100 fs, either sign).
+  A source is `{"name": "echo", "delayS": 5e-12}` or a plate, `{"name": "window", "plateThicknessM": 5e-3, "groupIndex": 1.46, "orders": 3}`
+  (ghosts at 2 k n_g L / c). The reason for the artefact: the gate G = |E^2|^2 of a pulse with a post-pulse of relative intensity e carries
+  e^2 times the main gate at the delay T, so the trace has the real feature S(+T) = e and the artefact S(-T) = e^2 (a real pre-pulse at -T makes its
+  artefact at +T the same way); Read the contrast from the feature whose mirror image is its square root, not from the weaker one; two real features that happen to obey the square rule are flagged alike, and the rule fails for a satellite shorter than the pulse (it overlaps it). `noiseFloorMeasured` and `dynamicRangeMeasuredDb` are estimated from the readings where no signal is expected
+  (median / 0.6745, the median of a half-normal reading), next to the nominal `noiseFloor`. Arrays: `satellite_delay_s`, `satellite_level`,
+  `satellite_is_ghost`; the notes list the satellites in words. The level is the highest reading of the cluster: use a `fineStepS` that
+  resolves the pulse. The same functions (`ToccAnalysis` in the C# core) work on a recorded trace.
 * Reports: `fwhmS`, `noiseFloor`, `dynamicRangeDb`, `prePulseContrastDb` / `prePulseDelayS` and
   `postPulseContrastDb` / `postPulseDelayS` (strongest feature outside `windowS`), `contrastAt_m50ps_db` ... for each
   of `probeDelaysS`; arrays `delay_s`, `signal`, `signal_db`, `signal_ideal`.

@@ -1649,3 +1649,16 @@ Lawson-Hanson NNLS on the window samples with relative weights, against the simu
 nonlinear response, so its alone share is the marginal one. Tests: `PedestalDecompositionTests` (6: NNLS exact; pre-pulse and ghost energies per window with the
 cross term as interaction; synthetic 0.5 / 2 pedestal recovered; switches), Python builder, run and figure. Open: substrate echoes and coating ripple are not
 switchable sources; no end-to-end test with the hitran plugin or a Kerr element (the switches are unit-tested); the figure is a first version.
+
+## Stage XX -- WP MC1: cross-correlator response, noise floor and satellite finder  (2026-12-02, `dev/wp-mc1`, macOS arm64)
+
+`Instruments/ToccAnalysis.cs` (new, pure functions) and `CrossCorrelator.cs`. The roadmap's `instrument:tocc/response` path needed a `response` key on
+the `crossCorrelator` instrument: a number (the Gaussian FWHM, identical to `shgAcceptanceFwhmM`, which still works) or an object with `shape`
+(`gaussian`, `sinc2`, `table`), so both `instrument:NAME/response` and `.../response/fwhmM` are fit paths with no change in the fitting plugin. The
+response is an intensity curve over the SH wavelength applied as sqrt(R) to the gate field. `probeResponse` weights the detected fundamental (the gate stays unfiltered), so a spectrally distant feature (FID line) changes level against the peak; no end-to-end test with such a feature (only the analytic kappa). Review fixes: the main peak is a window of 5 trace FWHM (a continuous pedestal no longer swallows satellites); `contrastIfBroad` (kappa x level holds only for features broader than the gate); no floor estimate with attenuation segments. The instrument reports `toccKappa` (S_max / (I_max sum G), FFT
+scale fixed by the zero-lag sum) so a response moves the measured-FID conversion the way the roadmap describes. `satellites` finds clusters above 10 x the floor
+(not the cluster holding the maximum), gives the expected gate artefact (mirror delay, level squared, exact for T longer than the pulse; cross terms do not
+overlap), flags a feature whose level is the square of the mirrored one (3 dB), matches given delays or plate ghosts, and estimates the floor as median / 0.6745
+of the quiet readings. Decisions: no automatic collection of sources from the run (the user lists them; the pedestal list of the pulse could be added later); the finder
+works on the simulated trace only (the functions take arrays, but no CLI or Python entry takes a recorded trace yet); a feature's level is its highest reading.
+
