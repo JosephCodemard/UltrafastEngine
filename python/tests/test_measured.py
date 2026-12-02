@@ -116,3 +116,18 @@ def test_circular_b_integral_is_two_thirds_of_linear():
     bl = _ner(0, 2e-6).summary["totals"]["bIntegralRad"]
     bc = _ner(math.pi / 4, 2e-6).summary["totals"]["bIntegralRad"]
     assert bc / bl == pytest.approx(2 / 3, rel=5e-3)
+
+
+def test_measured_field_builder_and_chirp_phase():
+    """measuredField from Python: the builder's keys, and a chirp phase on a transform-limited Gaussian gives the analytic
+    chirped duration tau sqrt(1 + (4 ln2 GDD / tau^2)^2) and the GDD it was given."""
+    el = b.measured_field("m", b.measured_spectrum_csv("osa.csv")["spectrum"], phase="file", phase_csv="retrieved_spectrum.csv", energy=1e-6)
+    assert el == {"id": "m", "type": "measuredField", "spectrum": {"csv": "osa.csv"}, "phase": "file",
+                  "phaseData": {"csv": "retrieved_spectrum.csv"}, "energyJ": 1e-6}
+    tau, gdd = 100e-15, 3000e-30
+    res = uf.run(b.system("s", [b.measured_field("m", phase="chirp", gdd_s2=gdd, energy=2e-9)]),
+                 b.run_spec(b.pulse(1030e-9, tau, energy=1e-9), grid=b.grid(n=4096, window_s=8e-12, auto=False)))
+    out = res.summary["output"]
+    assert out["energyJ"] == pytest.approx(2e-9, rel=1e-12)
+    assert out["pulseGddS2"] == pytest.approx(gdd, rel=1e-6)
+    assert out["fwhmS"] == pytest.approx(tau * math.sqrt(1 + (4 * math.log(2) * gdd / tau ** 2) ** 2), rel=5e-3)

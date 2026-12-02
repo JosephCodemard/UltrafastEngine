@@ -1523,3 +1523,22 @@ New `plugins/fitting/src/NonlinearOperators.cs`: `kerr` (n2 Leff as a number or 
   * No intensity per radial sample in radial models.
 * Not tested: frequencyResolved against a closed form, avalanche growth, recombination, and a non-flat gammaTable in the weak limit.
 
+## Stage 109 -- WP MB2: `measuredField` element / initial condition  (2026-12-01, `dev/wp-mb2`, macOS arm64)
+
+The study needed to restart a simulation from a measurement part-way along the beamline. New element `measuredField`
+(`Engine/MeasuredField.cs`, `MeasuredFieldElement : IActiveElement`, compiled by `Compiler.CompileMeasuredField`) replaces the beam by
+A(ω) = √S(ω) e^{iφ(ω)} J(ω) scaled to an energy. S is a measured spectrum parsed and built by `PulseSpec` (the keys and cleaning of
+`pulse.spectrum`: background, threshold, deconvolution, extrapolation, in-band check) on the arriving grid, or the arriving spectrum.
+φ is `simulated`, `flat`, `chirp` (Taylor terms about `referenceWavelengthM`, else the spectrum's centroid, else the carrier; the sign of
+`pulse.chirp`) or `file` (`phaseData` such as a retrieval's `retrieved_spectrum.csv`, or the spectrum's phase column; spline in ω, linear
+continuation with a fitted end slope). J keeps the arriving Jones vector per bin, with the phase of its projection on the dominant
+polarisation removed (orthogonal bins use their own larger component). `energyJ` (default: the arriving energy) and `delayS`; the change is
+booked as `measuredField`; a chirp's GDD and `delayS` get window room. Decisions: default phase is chirp if a chirp is given, file if
+phase data exist, else simulated; inconsistent combinations are errors; the tail and the transverse profile are not replaced. Python
+`b.measured_field`. `MeasuredFieldTests` (10): the run's own spectrum and phase injected between two Kerr plates (B about 4 rad), from
+arrays, a retrieval-style CSV and as the first element, reproduce the output to about 1e-14 (limit 1e-9); identity on an elliptical beam;
+chirp equal to `pulse.chirp` and the analytic chirped-Gaussian width; a steep phase on coarse non-uniform rows; orthogonal bands. The
+physics review found the orthogonal-bin double phase, the re-unwrapping of continuous data, the single-row end slope, the chirp reference
+and a shared-state race; all fixed. Also fixed: a net48 build break (`^1` index) in `CoatingOperatorTests` from K2. Open: the grid planner
+does not see the injected spectrum's bandwidth or a file phase's group delay.
+

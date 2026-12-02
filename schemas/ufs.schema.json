@@ -7784,6 +7784,275 @@
       },
       "additionalProperties": false
     },
+    "obj.measuredPhase": {
+      "type": "object",
+      "description": "A measured or retrieved spectral phase.",
+      "properties": {
+        "csv": {
+          "type": "string",
+          "description": "CSV file: wavelength, intensity, phase (a retrieval's retrieved_spectrum.csv) or wavelength, phase"
+        },
+        "wavelengthUnit": {
+          "type": "string",
+          "description": "Unit of the CSV wavelength column Default: nm."
+        },
+        "wavelengthsM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Wavelengths [m]"
+        },
+        "wavelengthsNm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Wavelengths in nm [nm]"
+        },
+        "phaseRad": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Spectral phase [rad]"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "element.measuredField": {
+      "type": "object",
+      "description": "Replaces the beam by a measured field: a measured spectrum, a phase (simulated, flat, chirp or from a file such as a retrieval result) and an energy. First in the system: an initial condition. (docs/reference/measured-data.md#measured-field-element)",
+      "properties": {
+        "spectrum": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.pulseSpectrum"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Measured spectrum (intensity per unit wavelength): wavelengthsM + intensity (+ phaseRad), or csv; cleaned as the input pulse's Default: the arriving beam's spectrum."
+        },
+        "phase": {
+          "type": "string",
+          "enum": ["simulated", "flat", "chirp", "file"],
+          "description": "Spectral phase: the arriving beam's, flat, the chirp's Taylor terms about the carrier, or a file (phaseData, else the spectrum's phase column) Default: chirp if a chirp is given, file if phase data exist, else simulated."
+        },
+        "chirp": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.chirp"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "phase chirp: gddS2 / todS3 / fodS4 (or gddFs2 / todFs3 / fodFs4) about referenceWavelengthM, the sign of pulse.chirp"
+        },
+        "phaseData": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.measuredPhase"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "phase file: a CSV (wavelength, intensity, phase, as a retrieval's retrieved_spectrum.csv; or wavelength, phase) or wavelengthsM + phaseRad"
+        },
+        "energyJ": {
+          "type": "number",
+          "description": "Energy of the field leaving the element [J] Default: the arriving beam's energy."
+        },
+        "polarization": {
+          "description": "\"simulated\" (the arriving beam's Jones vector in each frequency bin) or a polarisation as in pulse.polarization Default: \"simulated\"."
+        },
+        "referenceWavelengthM": {
+          "type": "number",
+          "description": "Expansion wavelength of the chirp [m] Default: the carrier."
+        },
+        "delayS": {
+          "type": "number",
+          "description": "Time offset added to the phase (positive: later) [s] Default: 0."
+        },
+        "id": {
+          "type": "string",
+          "description": "Unique id"
+        },
+        "type": {
+          "type": "string"
+        },
+        "sameAs": {
+          "type": "string",
+          "description": "Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"
+        },
+        "label": {
+          "type": "string",
+          "description": "Display name"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "false skips the element Default: true."
+        },
+        "next": {
+          "description": "Branched systems: where the light goes. A target (\"bs:1\", {\"id\": \"bs\", \"port\": 1}, \"end\", \"virtual\"), or an object of targets by output port (docs/reference/branches.md)"
+        },
+        "inputs": {
+          "description": "Virtual input beams by input port: the keys of an aux beam, with phaseRad and coherentWith, or {\"virtual\": true} for an input left empty on purpose (docs/reference/branches.md)"
+        },
+        "loop": {
+          "description": "Branched systems: on the element where light enters a loop: kind (\"ringDown\", \"steadyState\"), maxRoundTrips, tolerance (docs/reference/branches.md)"
+        },
+        "surfaces": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "[first, last] source surfaces (OpticStudio rows), informational"
+        },
+        "wavelengthsM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Wavelengths of this element's per-wavelength arrays (default: the file's sampling) [m]"
+        },
+        "indexProfile": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["callback", "constant", "expression", "gaussian", "superGaussian", "table"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Position-dependent index change dn(x, y, z) (docs/reference/spatial-properties.md) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+        },
+        "absorptionProfile": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["callback", "constant", "expression", "gaussian", "superGaussian", "table"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+        },
+        "n2Scale": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["callback", "constant", "expression", "gaussian", "superGaussian", "table"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+        },
+        "params": {
+          "description": "Free parameters (expressions, user elements)"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "element.mirror": {
       "type": "object",
       "description": "A reflecting surface: coating, AOI, s/p phases, curvature. (docs/reference/system-file.md)",
@@ -13577,7 +13846,7 @@
         },
         "type": {
           "type": "string",
-          "enum": ["aberration", "amplifier", "aopdf", "aperture", "beamSplitter", "bulk", "chirpedMirror", "crystal", "custom", "deformableMirror", "delay", "dichroic", "dispersion", "faraday", "faradayRotator", "fiber", "fibre", "filter", "gain", "gap", "grating", "gratingPair", "interface", "leakMirror", "lens", "marker", "mask", "medium", "mirror", "modulator", "ndFilter", "oscillator", "plate", "polarizer", "polarizingSplitter", "prism", "probe", "resonator", "rotator", "saturableAbsorber", "sesam", "slm", "spectralShaper", "surface", "tfp", "thinFilmPolarizer", "transform", "user", "wavefront", "waveguide", "waveplate", "window"],
+          "enum": ["aberration", "amplifier", "aopdf", "aperture", "beamSplitter", "bulk", "chirpedMirror", "crystal", "custom", "deformableMirror", "delay", "dichroic", "dispersion", "faraday", "faradayRotator", "fiber", "fibre", "filter", "gain", "gap", "grating", "gratingPair", "interface", "leakMirror", "lens", "marker", "mask", "measuredField", "medium", "mirror", "modulator", "ndFilter", "oscillator", "plate", "polarizer", "polarizingSplitter", "prism", "probe", "resonator", "rotator", "saturableAbsorber", "sesam", "slm", "spectralShaper", "surface", "tfp", "thinFilmPolarizer", "transform", "user", "wavefront", "waveguide", "waveplate", "window"],
           "description": "Element type."
         }
       },
@@ -13879,6 +14148,19 @@
           },
           "then": {
             "$ref": "#/definitions/element.mask"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": ["measuredField"]
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "$ref": "#/definitions/element.measuredField"
           }
         },
         {
