@@ -41,8 +41,11 @@ Schematics, spectrogram and animation:
 |---|---|
 | `up.system(result, params=False)` | schematic of the system; `params=True` adds the key numbers of each element under its box, for a Branched system |
 | `up.spectrogram_3d(result, at="output", n_time=90, n_wavelength=90, floor=True, elev=28, azim=-58)` | surface over time and wavelength; `at` is `"input"`, `"output"` or a probe id |
-| `up.spectrogram(result, at="output", n_time=120, n_wavelength=120, level=1e-3)` | `{"time_s", "wavelength_m", "intensity", "window_sigma_s"}` for your own plot; `intensity` has shape (n_wavelength, n_time), peak 1, cropped to where the pulse and spectrum exceed `level` of their peaks |
-| `up.animate_evolution(result, path="evolution.gif", probes="all", db=False, fps=3, dpi=80, mp4=False, floor_db=-40)` | GIF (and MP4 with `mp4=True` when `ffmpeg` is installed) of the spectrum and the pulse through the system; returns the writer's dict plus `locations` |
+| `up.spectrogram(field, at="output", n_time=120, n_wavelength=120, level=1e-3, kind="gate", gate_s="auto", axis="wavelength", centre=False)` | time-frequency distribution for your own plot: `{"kind", "time_s", "wavelength_m" (or "frequency_hz"), "intensity", "gate_s", "window_sigma_s"}`; `field` is a result (location `at`) or a tuple `(t_s, envelope, carrier_wavelength_m)`; `intensity` has shape (n_wavelength, n_time), the spectral axis ascends (wavelength increases with the row, upward in `imshow(origin="lower")`), peak 1 (Wigner: the peak of the absolute value is 1), cropped to where the pulse and spectrum exceed `level` of their peaks |
+| `up.chirp_from_spectrogram(d)` | `{"gddFs2", "tiltSPerRadS", ...}`: the tilt of a `gate` or `wigner` distribution as GDD (positive = long wavelengths first) |
+| `up.spectrogram_map(result, at="output", kind="gate", gate_s="auto")` | 2-D heat map of any kind; returns the Figure |
+| `up.animate_evolution(result, path="evolution.gif", probes="all", db=False, fps=3, dpi=80, mp4=False, floor_db=-40, layout="classic", kind="gate")` | GIF (and MP4 with `mp4=True` when `ffmpeg` is installed) of the spectrum and the pulse through the system; `layout="full"` adds the spectrogram and a duration / bandwidth / B trace; returns the writer's dict plus `locations` |
+| `up.evolution_stills(result, n=4, probes="all", kind="gate")` | Figure of `n` stills (spectrogram above, power below, common axes) for a paper |
 
 ## Model
 
@@ -90,11 +93,29 @@ appears as an offset of the pulse inside it.
 
 ![spectrogram of a chirped pulse](../assets/plotting/spectrogram-3d.png)
 
+**Kinds and the gate.** `up.spectrogram(..., kind=)` returns three distributions on the same axes (the time axis is the delay for FROG):
+
+* `"gate"` (default): `|FT{a(t) g(t − T)}|²` with a Gaussian gate of intensity FWHM `gate_s`. `"auto"` takes `√(τ_TL τ_pulse)`, the geometric mean of
+  the transform-limited and the actual FWHM (from the rms widths of the spectrum and the pulse). A shorter gate smears the wavelength axis, a longer
+  one the time axis. A fixed gate in seconds is also accepted.
+* `"wigner"`: the Wigner distribution `∫ a(t + s/2) a*(t − s/2) e^{iωs} ds`, no gate, exact marginals. Negative values are interference terms.
+* `"frog"`: the SHG-FROG trace `|∫ a(t) a(t − τ) e^{iωt} dt|²` at the second-harmonic wavelength (about half the carrier). It is symmetric in τ
+  and so carries no sign of the chirp.
+
+Axis convention (checked by a test against an explicitly summed field): the envelope is `exp(−iωt)`, the spectral axis **ascends** (wavelength
+increases upward), and a pulse with positive GDD falls in wavelength with time. `chirp_from_spectrogram` reads the tilt as
+`GDD = cov(t, ω) / var(ω)`, using the spectral variance of the pulse (the gate's `1/(4σ²)` is removed for `gate`). For a Gaussian pulse with a quadratic
+spectral phase it returns the GDD to better than 0.1 %; for the three glass plates of the test run it agrees with `systemGddS2` to 6 × 10⁻⁴.
+
 **Evolution animation.** One frame per location (input, every probe in element order, output) with the spectrum and the pulse power, the input
 dashed for reference and the axes fixed over all frames. Each frame also notes the pulse width: the main-lobe FWHM (`mainLobeFwhmS`),
 and the outer FWHM `fwhmS` "(with satellites)" when a satellite crosses half maximum. It needs probes (`run_spec(probes="all")`, the
 default). It uses [`plotting.animate`](python.md#plotting-results): defaults `fps=3`, `dpi=80`, the last frame held for
 `pause_last_s=1.5` s. The 2.5 MB size budget is not enforced: the result dict has `overBudget`, which is `True` above 2.5 MB.
+
+`layout="full"` draws four panels per frame: the spectrogram of the location (`kind="gate"` or `"wigner"`, time relative to the pulse centroid, common
+time and wavelength axes and the colour scale 0 to 1 in every frame), the spectrum, the power, and the duration and bandwidth (FWHM) at every location with
+the current one marked and the cumulative B-integral in the note. `up.evolution_stills(result, n=4)` draws `n` of these locations side by side for a paper figure.
 
 ![evolution through three glass plates](../assets/plotting/evolution.gif)
 
@@ -113,11 +134,13 @@ All in `python/tests`:
 | graph layout: lanes, orthogonal routes that end on boxes, loop arc, 46 passes as one box, no crossing of boxes, deterministic | `test_graph_layout.py` |
 | schematics show loops, instruments, parameters | `test_branched_figures_show_loops_instruments_parameters_and_the_dark_panel`, `test_46_pass_same_as_cell_draws_one_box_times_46_in_both_topologies` |
 | spectrogram marginals reproduce the spectrum and the pulse; ridge of positive GDD runs red to blue | `test_spectrogram_marginals_reproduce_the_spectrum_and_the_pulse`, `test_spectrogram_ridge_of_a_positive_gdd_pulse_runs_from_red_to_blue` |
+| tilt of a chirped Gaussian equals the GDD (sign and value, gate and Wigner), wavelength increases upward, auto gate, marginals, FROG symmetric at half the carrier wavelength; the same on a run; stills and the full animation | `python/tests/test_spectrogram.py` |
 | animation: one frame per location; main-lobe and outer FWHM | `test_animate_evolution_writes_a_gif_with_one_frame_per_location`, `test_evolution_plots_the_main_lobe_fwhm_and_the_outer_fwhm_dashed` |
 
 ## Limits
 
 * No more than eight series colours; a ninth series repeats a colour.
 * The GIF size budget is reported (`overBudget`), not enforced: reduce `dpi`, the figure size or the number of probes.
+* A FROG trace is SHG only (no PG, SD or THG) and is computed from the envelope on the grid, not by an instrument.
 * The 3-D spectrogram of a probe is rebuilt from the stored spectrum and phase; it shows what the probe stored, not the full time-domain field.
 * The `science` style needs SciencePlots; without it the figure is drawn in `paper`.
