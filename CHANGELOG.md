@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Windows NativeAOT build finds vswhere (2026-12-02, WP MA3)**
+- `build_engine.py --aot`, `setup.py --cpp` / `--python-engine native` and `package.py` find `vswhere.exe` in `%ProgramFiles(x86)%\Microsoft Visual Studio\Installer` when it is not on the PATH (shared helper `build_engine.find_vswhere`); `docs/install.md` troubleshooting.
+
 **NER study helpers (2026-12-02, WP MC3)**
 - `uf.study.ner_map` (efficiency, duration, bandwidth and per-window contrast improvement of a quarter-wave plate / Kerr medium / quarter-wave plate / polariser filter over two plate angles, `model="1d"` time-averaged or `"radial"` beam-averaged, dark cells masked) and `uf.study.ner_vs_ellipticity` (efficiency against ellipticity with the analytic curve and its low-B series); closed-form model in `ultrafast.calc.ner` (exact Jones / Kerr transmission, Gaussian and sech² averages); the engine agrees to 0.2 % to 0.5 % in the energy efficiency; plots `plot_ner_map`, `plot_ner_vs_ellipticity`.
 

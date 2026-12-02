@@ -102,7 +102,8 @@ def build_python(a, ids):
 
 def build_cpp(a, ids):
     run(["dotnet", "publish", be.NATIVE, "-c", a.configuration, "-r", a.rid, "-o", REPO / "artifacts" / "native" / a.rid]
-        + ["-p:UF_WITH_%s=false" % p.upper() for p in ("gpu", "hitran", "ao", "fitting", "coatings") if p not in ids])
+        + ["-p:UF_WITH_%s=false" % p.upper() for p in ("gpu", "hitran", "ao", "fitting", "coatings") if p not in ids],
+        env=be.env_with_vswhere())      # NativeAOT on Windows finds the MSVC linker with vswhere, which is often not on the PATH
     print("-> C API library: artifacts/native/%s ; header: src/UltrafastEngine.Native/include/ultrafast.h" % a.rid)
 
 

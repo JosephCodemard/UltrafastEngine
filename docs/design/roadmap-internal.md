@@ -242,7 +242,7 @@ Models follow 0.1: **Opus** for device kernels and the physics-critical rows, **
 |---|---|---|---|---|---|---|
 | MA1 | Sonnet | S | — | measured pedestal import: warning, `floor` modes, upper limits, TOCC-to-intensity helper (3) | each floor mode on a synthetic trace with zeros | done 2026-12-01 |
 | MA2 | Sonnet | S-M | — | radial grid: per-element boundary-energy flag, adaptive widening, worst element in the summary (3) | self-focusing case trips the flag; adaptive run conserves energy to 1e-3 | done 2026-12-01 |
-| MA3 | Sonnet | S | — | `vswhere` found by `build_engine.py --aot` and `setup.py`; `docs/install.md` (3) | AOT build on Windows without `vswhere` on PATH | open |
+| MA3 | Sonnet | S | — | `vswhere` found by `build_engine.py --aot` and `setup.py`; `docs/install.md` (3) | AOT build on Windows without `vswhere` on PATH | done 2026-12-02 |
 | K1 | Sonnet | M | — | fitting plugin in the NativeAOT library (`UF_WITH_FITTING`); linear transforms on the GPU stepper; `sameAs` evaluated once per grid (1) | plugin transform on every pass equals the `table` coating to 1e-6, within 2x its time | done 2026-12-01 |
 | K2 | Sonnet | M | K1 | linear operators `resonance`, `gdSpline`, `coatingTable`; `hold` constraint (1) | causal to numerical precision; Lorentzian GDD integral; `hold` exact | done 2026-12-01 |
 | MD3 | Sonnet | M | — | fit diagnostics: profile likelihood, bound / constraint flag, per-condition spectral metrics in `fit.json` (1) | profile interval of a known problem; flag on a bound | done 2026-12-02 |
