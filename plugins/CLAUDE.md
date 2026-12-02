@@ -6,7 +6,7 @@ engine. Guide: `docs/reference/plugins.md`; extension points in `src/UltrafastEn
 
 * **fitting** (`fitting/src`): `transform` elements and operators (`TransformOperators.cs`, register more with
   `TransformOperators.Register`; `CoatingOperators.cs` linear coating operators; `NonlinearOperators.cs` `kerr` / `freeCarriers`,
-  physical intensity, a thin core segment on the compute back-end), the `fit` run mode (`Fitting.cs`, `Estimators.cs`: LM, CMA-ES, MCMC; `BayesianOptimisation.cs`: Gaussian-process estimator), backward
+  physical intensity, a thin core segment on the compute back-end), the `fit` run mode (`Fitting.cs`, `Estimators.cs`: LM, CMA-ES, MCMC; `BayesianOptimisation.cs`: Gaussian-process estimator; `WarmStartCache.cs`: content-keyed cache of condition residuals; batched evaluation in `Fitter.EvalMany` through `EnsembleGate.RunMembers`), backward
   propagation (`Backward.cs`). Recorded-data comparison is **core** (`UltrafastEngine.Measured`); the plugin uses
   `result.Comparisons`. Fit residual vectors must keep their length between evaluations (points outside an
   instrument's range carry residual 0; count points with `Comparison.Points`).

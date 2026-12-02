@@ -4364,6 +4364,14 @@ class Fitting_fit(TypedDict, total=False):
     """Operating conditions fitted together with one set of shared parameters (energies, angles, ...); empty: one condition, the run itself"""
     surfaces: List["Fitting_surface"]
     """Smooth surfaces: several numbers (e.g. the knots of a spectral phase) as Chebyshev series of a condition variable, with smoothness penalties in both directions"""
+    batch: Literal["auto", "on", "off"]
+    """Evaluate the conditions of one evaluation, and the points a population estimator or the Jacobian evaluates together, as one batch: on a GPU back-end they share device launches (auto); on = batch on any back-end (threads), off = one simulation after the other Default: auto."""
+    ensemble: int
+    """Largest number of simulations of one batch that share a device launch (batching only) Default: 64."""
+    warmStart: bool
+    """Keep the residuals of every evaluation in a process-wide cache keyed by the content of the compiled system, the condition and the data files; an identical evaluation (a re-fit, constraint rounds, a changed estimator) reads them instead of simulating. Results equal a cold fit Default: true."""
+    warmStartMB: float
+    """Size bound of the warm-start cache in MB (least recently used entries are dropped) Default: 64."""
     freezeGrid: bool
     """Fix the time/frequency grid (2x the planned bandwidth) for all evaluations Default: true."""
     parallel: int

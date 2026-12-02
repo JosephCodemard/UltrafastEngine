@@ -344,44 +344,13 @@ namespace UltrafastEngine.Engine
         internal static int EnsembleSize(StudySpec spec, RunSpec run)
         {
             if (spec.Ensemble == 0) return 0;
-            var b = ComputeBackends.Get(ComputeBackends.Resolve(run.ComputeBackend));
-            bool device = (b is IEnsembleBackend e && e.Unavailable == null)
-                || (b is AutoBackend && ComputeBackends.Available.OfType<IEnsembleBackend>().Any(x => x.Unavailable == null));
+            bool device = EnsembleGate.DeviceAvailable(run.ComputeBackend);
             if (!device) return 0;
             return spec.Ensemble > 0 ? spec.Ensemble : 64;
         }
 
         /// <summary>Run <paramref name="count"/> points on <paramref name="threads"/> threads that all meet at one ensemble gate.</summary>
-        private static void RunEnsemble(int count, int threads, Action<int> eval, int maxMembers, List<EnsembleGate> gates)
-        {
-            var gate = new EnsembleGate { MaxMembers = maxMembers };
-            lock (gates) gates.Add(gate);
-            int next = -1;
-            Exception first = null;
-            var ts = new Thread[threads];
-            for (int t = 0; t < threads; t++)
-            {
-                gate.Enter();   // registered before any thread starts, so no batch runs short
-                ts[t] = new Thread(() =>
-                {
-                    EnsembleGate.Current = gate;
-                    try
-                    {
-                        while (true)
-                        {
-                            int i = Interlocked.Increment(ref next);
-                            if (i >= count) break;
-                            eval(i);
-                        }
-                    }
-                    catch (Exception ex) { Interlocked.CompareExchange(ref first, ex, null); }
-                    finally { EnsembleGate.Current = null; gate.Leave(); }
-                }) { IsBackground = true, Name = "study-ensemble-" + t };
-            }
-            foreach (var t in ts) t.Start();
-            foreach (var t in ts) t.Join();
-            if (first != null) throw first is OperationCanceledException ? first : new InvalidOperationException(first.Message, first);
-        }
+        private static void RunEnsemble(int count, int threads, Action<int> eval, int maxMembers, List<EnsembleGate> gates) => EnsembleGate.RunMembers(count, threads, eval, maxMembers, gates);
 
         // ------------------------------------------------------------------------------------------ grid union and point cache
 

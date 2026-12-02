@@ -1307,6 +1307,23 @@
           },
           "description": "Smooth surfaces: several numbers (e.g. the knots of a spectral phase) as Chebyshev series of a condition variable, with smoothness penalties in both directions"
         },
+        "batch": {
+          "type": "string",
+          "enum": ["auto", "on", "off"],
+          "description": "Evaluate the conditions of one evaluation, and the points a population estimator or the Jacobian evaluates together, as one batch: on a GPU back-end they share device launches (auto); on = batch on any back-end (threads), off = one simulation after the other Default: auto."
+        },
+        "ensemble": {
+          "type": "integer",
+          "description": "Largest number of simulations of one batch that share a device launch (batching only) Default: 64."
+        },
+        "warmStart": {
+          "type": "boolean",
+          "description": "Keep the residuals of every evaluation in a process-wide cache keyed by the content of the compiled system, the condition and the data files; an identical evaluation (a re-fit, constraint rounds, a changed estimator) reads them instead of simulating. Results equal a cold fit Default: true."
+        },
+        "warmStartMB": {
+          "type": "number",
+          "description": "Size bound of the warm-start cache in MB (least recently used entries are dropped) Default: 64."
+        },
         "freezeGrid": {
           "type": "boolean",
           "description": "Fix the time/frequency grid (2x the planned bandwidth) for all evaluations Default: true."

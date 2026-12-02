@@ -9,7 +9,11 @@
 // nothing is reordered, and every member is integrated exactly as it would be alone (its own step sizes), so results equal a single
 // run's to rounding.
 //
-// Classes: EnsembleJob, IEnsembleBackend (EnsembleKey, PropagateEnsemble), EnsembleGate (Enter, Leave, Submit, Current, counters)
+// Fits use the same gate (WP MD1a): the conditions of one fit evaluation, and the points a population estimator or a Jacobian
+// evaluates together, are work items of EnsembleGate.RunMembers, so they share device launches.
+//
+// Classes: EnsembleJob, IEnsembleBackend (EnsembleKey, PropagateEnsemble), EnsembleGate (Enter, Leave, Submit, Current, counters,
+// DeviceAvailable(backendName), RunMembers(count, threads, eval, maxMembers, gates))
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -48,6 +52,48 @@ namespace UltrafastEngine.Numerics
         [ThreadStatic] private static EnsembleGate _current;
         /// <summary>The gate of the calling thread's study point, or null (no ensemble).</summary>
         public static EnsembleGate Current { get => _current; set => _current = value; }
+
+        /// <summary>True when the compute back-end named <paramref name="computeBackend"/> (null: the default) is, or for "auto" may be, a device back-end that forms ensembles.</summary>
+        public static bool DeviceAvailable(string computeBackend)
+        {
+            var b = ComputeBackends.Get(ComputeBackends.Resolve(computeBackend));
+            return (b is IEnsembleBackend e && e.Unavailable == null)
+                || (b is AutoBackend && ComputeBackends.Available.OfType<IEnsembleBackend>().Any(x => x.Unavailable == null));
+        }
+
+        /// <summary>Run <paramref name="eval"/>(0 .. count-1) on <paramref name="threads"/> threads that all meet at one new gate (the gate is added to
+        /// <paramref name="gates"/> when given). The first exception is rethrown after every thread has finished.</summary>
+        public static EnsembleGate RunMembers(int count, int threads, Action<int> eval, int maxMembers, List<EnsembleGate> gates = null)
+        {
+            var gate = new EnsembleGate { MaxMembers = maxMembers };
+            if (gates != null) lock (gates) gates.Add(gate);
+            int next = -1;
+            Exception first = null;
+            var ts = new Thread[threads];
+            for (int t = 0; t < threads; t++)
+            {
+                gate.Enter();   // registered before any thread starts, so no batch runs short
+                ts[t] = new Thread(() =>
+                {
+                    Current = gate;
+                    try
+                    {
+                        while (true)
+                        {
+                            int i = Interlocked.Increment(ref next);
+                            if (i >= count) break;
+                            eval(i);
+                        }
+                    }
+                    catch (Exception ex) { Interlocked.CompareExchange(ref first, ex, null); }
+                    finally { Current = null; gate.Leave(); }
+                }) { IsBackground = true, Name = "study-ensemble-" + t };
+            }
+            foreach (var t in ts) t.Start();
+            foreach (var t in ts) t.Join();
+            if (first != null) throw first is OperationCanceledException ? first : new InvalidOperationException(first.Message, first);
+            return gate;
+        }
 
         private readonly object _lock = new object();
         private readonly List<EnsembleJob> _pending = new List<EnsembleJob>();

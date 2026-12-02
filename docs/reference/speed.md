@@ -150,6 +150,7 @@ reports the speed-up; it times only devices that pass the self-test (on a Mac: n
 Parameter studies freeze the grid, cache the unchanged prefix of the system, skip instruments no output reads and run
 points in parallel batches ([Parameter studies](studies.md)). With a GPU back-end the points of a batch run as one device
 ensemble ([below](#device-ensembles-for-studies)); `"parallel"` then only matters for elements that cannot join it.
+Fits batch the same way: the conditions of one evaluation and the points of a Jacobian or population share device launches (`fit.batch`), and a content-keyed cache answers repeated evaluations (`fit.warmStart`); see [Faster fits](../plugins/fitting.md#faster-fits-batching-and-the-warm-start-cache).
 
 `tools/bench` (`dotnet run -c Release --project tools/bench -- scan-mpc loop-mpc scan-length loop-length scan-gdd loop-gdd`),
 run 2026-11-26 on an Apple M3 (8 cores, 16 GB), macOS, .NET 10, Accelerate FFT, default threads. "Loop" is the same points

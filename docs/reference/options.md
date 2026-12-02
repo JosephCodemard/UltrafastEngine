@@ -1810,6 +1810,10 @@ Fit (fitting plugin). More: [plugins/fitting.md#fitting](../plugins/fitting.md#f
 | `tolerance` | number |  | 1e-4 (LM), 1e-6 (CMA-ES) | Relative chi^2 change (LM) / cost spread (CMA-ES) that ends the fit |
 | `conditions` | array of `fitting:condition` |  |  | Operating conditions fitted together with one set of shared parameters (energies, angles, ...); empty: one condition, the run itself |
 | `surfaces` | array of `fitting:surface` |  |  | Smooth surfaces: several numbers (e.g. the knots of a spectral phase) as Chebyshev series of a condition variable, with smoothness penalties in both directions |
+| `batch` | `"auto"` \| `"on"` \| `"off"` |  | auto | Evaluate the conditions of one evaluation, and the points a population estimator or the Jacobian evaluates together, as one batch: on a GPU back-end they share device launches (auto); on = batch on any back-end (threads), off = one simulation after the other |
+| `ensemble` | integer |  | 64 | Largest number of simulations of one batch that share a device launch (batching only) |
+| `warmStart` | boolean |  | true | Keep the residuals of every evaluation in a process-wide cache keyed by the content of the compiled system, the condition and the data files; an identical evaluation (a re-fit, constraint rounds, a changed estimator) reads them instead of simulating. Results equal a cold fit |
+| `warmStartMB` | number |  | 64 | Size bound of the warm-start cache in MB (least recently used entries are dropped) |
 | `freezeGrid` | boolean |  | true | Fix the time/frequency grid (2x the planned bandwidth) for all evaluations |
 | `parallel` | integer |  | 1 | Simulations run at the same time (Jacobian columns, CMA-ES population, MCMC walkers) |
 | `population` | integer |  | 4 + 3 ln n | CMA-ES population |

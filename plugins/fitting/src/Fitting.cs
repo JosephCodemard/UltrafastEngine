@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using UltrafastEngine.Engine;
 using UltrafastEngine.Models;
+using UltrafastEngine.Numerics;
 using UltrafastEngine.Results;
 using UltrafastEngine.Measured;
 using UltrafastEngine.Serialization;
@@ -354,46 +355,77 @@ namespace UltrafastEngine.Plugins.Fitting
                 ev.R = q.ToArray();
                 ev.Cost = ev.R.Sum(v => v * v);
             }
-            Eval Evaluate(double[] x, bool withHeld = false, bool track = true)
+            // batching (WP MD1a): "auto" batches on a device back-end, "on" always (threads, no device needed), "off" never
+            string batchMode = fo.GetString("batch", "auto").ToLowerInvariant();
+            if (batchMode != "auto" && batchMode != "on" && batchMode != "off") throw new JsonException("fit.batch must be \"auto\", \"on\" or \"off\"");
+            int ensembleMax = Math.Max(1, fo.GetInt("ensemble", 64));
+            bool batch = batchMode == "on" || (batchMode == "auto" && EnsembleGate.DeviceAvailable(run.ComputeBackend));
+            var gates = new List<EnsembleGate>();
+            bool warm = fo.GetBool("warmStart", true);
+            if (warm) WarmStartCache.Shared.Configure((long)(Math.Max(0, fo.GetDouble("warmStartMB", 64)) * (1 << 20)));
+            int warmHits = 0;
+            // one condition at one parameter vector: write the values into copies of the files, compile, run (or take the residuals of an identical earlier evaluation)
+            CondEval RunCond(FitCondition c, double[] x, bool allowCache)
             {
                 cancel.ThrowIfCancellationRequested();
-                var ev = new Eval();
-                foreach (var c in conds)
+                var sj = (JsonObject)JsonValue.Parse(sysJson.ToJson(false));
+                var rj = (JsonObject)JsonValue.Parse(runJson.ToJson(false));
+                if (c.Grid != null) rj.Set("grid", JsonValue.Parse(c.Grid.ToJson(false)));
+                var outs = rj.GetObject("outputs");
+                if (outs == null || !outs.Has("keepProfiles")) rj.Set("outputs", (outs ?? new JsonObject()).Set("keepProfiles", "used"));   // evaluations need instrument readings only; an explicit keepProfiles of the run spec is honoured
+                foreach (var (path, value) in c.Set) FitValues.SetValue(sj, rj, path, value);
+                for (int i = 0; i < n; i++)
                 {
-                    if (c.HeldOut && !withHeld) continue;
-                    var sj = (JsonObject)JsonValue.Parse(sysJson.ToJson(false));
-                    var rj = (JsonObject)JsonValue.Parse(runJson.ToJson(false));
-                    if (c.Grid != null) rj.Set("grid", JsonValue.Parse(c.Grid.ToJson(false)));
-                    var outs = rj.GetObject("outputs");
-                    if (outs == null || !outs.Has("keepProfiles")) rj.Set("outputs", (outs ?? new JsonObject()).Set("keepProfiles", "used"));   // evaluations need instrument readings only; an explicit keepProfiles of the run spec is honoured
-                    foreach (var (path, value) in c.Set) FitValues.SetValue(sj, rj, path, value);
-                    for (int i = 0; i < n; i++)
-                    {
-                        var p = rep.Parameters[i];
-                        if (p.Dep != null) continue;
-                        if (p.Condition == null || string.Equals(p.Condition, c.Name, StringComparison.OrdinalIgnoreCase)) FitValues.Set(sj, rj, p.Path, x[i]);
-                    }
-                    foreach (var d in deps)
-                        for (int pi = 0; pi < d.Paths.Length; pi++) FitValues.Set(sj, rj, d.Paths[pi], d.Value(x, pi, c.Variables[d.Variable]));
-                    var sd = SystemDescription.FromJson(sj, system.BaseDirectory);
-                    var rs = RunSpec.FromJson(rj, run.BaseDirectory);
-                    var res = Executor.Execute(Compiler.Compile(sd, rs, registry), null, cancel);
-                    EvaluationObserver?.Invoke(res);
-                    int e = Interlocked.Increment(ref evals);
-                    progress?.Invoke("fit", e, 0, 0);
-                    var data = res.Comparisons().SelectMany(q => q.Residuals).ToArray();
-                    if (c.Weight != 1) { double w = Math.Sqrt(c.Weight); for (int k = 0; k < data.Length; k++) data[k] *= w; }
-                    ev.Cond.Add(new CondEval { Cond = c, Result = res, Data = data });
+                    var p = rep.Parameters[i];
+                    if (p.Dep != null) continue;
+                    if (p.Condition == null || string.Equals(p.Condition, c.Name, StringComparison.OrdinalIgnoreCase)) FitValues.Set(sj, rj, p.Path, x[i]);
                 }
-                var train = ev.Cond.Where(q => !q.Cond.HeldOut).ToList();
-                ev.Result = train[0].Result;
-                ev.Data = train.SelectMany(q => q.Data).ToArray();
-                if (shape.Any) ev.M = shape.Metrics(name => name == null ? train[0].Result : train.First(q => string.Equals(q.Cond.Name, name, StringComparison.OrdinalIgnoreCase)).Result);
-                Assemble(ev, x);
-                ev.Key = Key(x);
-                if (track) Track(ev);
-                return ev;
+                foreach (var d in deps)
+                    for (int pi = 0; pi < d.Paths.Length; pi++) FitValues.Set(sj, rj, d.Paths[pi], d.Value(x, pi, c.Variables[d.Variable]));
+                string wkey = null;
+                if (warm)
+                {
+                    wkey = WarmStartCache.Key(sj, rj, c.Weight, system.BaseDirectory, run.BaseDirectory);
+                    if (allowCache && WarmStartCache.Shared.TryGet(wkey, out var hit)) { Interlocked.Increment(ref warmHits); return new CondEval { Cond = c, Data = hit }; }
+                }
+                var sd = SystemDescription.FromJson(sj, system.BaseDirectory);
+                var rs = RunSpec.FromJson(rj, run.BaseDirectory);
+                var res = Executor.Execute(Compiler.Compile(sd, rs, registry), null, cancel);
+                EvaluationObserver?.Invoke(res);
+                int e = Interlocked.Increment(ref evals);
+                progress?.Invoke("fit", e, 0, 0);
+                var data = res.Comparisons().SelectMany(q => q.Residuals).ToArray();
+                if (c.Weight != 1) { double w = Math.Sqrt(c.Weight); for (int k = 0; k < data.Length; k++) data[k] *= w; }
+                if (wkey != null) WarmStartCache.Shared.Put(wkey, data);
+                return new CondEval { Cond = c, Result = res, Data = data };
             }
+            // several parameter vectors at once: every (vector, condition) pair is one work item; with batching on they run on threads
+            // that meet at one ensemble gate, so a device back-end integrates them in shared launches. Results are collected in the
+            // order of the vectors and conditions, so the outcome does not depend on which thread finished first.
+            Eval[] EvalMany(IList<double[]> xs, bool withHeld, bool track, bool allowCache)
+            {
+                var items = new List<(int Xi, FitCondition C)>();
+                for (int k = 0; k < xs.Count; k++) foreach (var c in conds) if (!c.HeldOut || withHeld) items.Add((k, c));
+                var done = new CondEval[items.Count];
+                if (batch && items.Count > 1) EnsembleGate.RunMembers(items.Count, Math.Min(items.Count, ensembleMax), i => done[i] = RunCond(items[i].C, xs[items[i].Xi], allowCache), ensembleMax, gates);
+                else for (int i = 0; i < items.Count; i++) done[i] = RunCond(items[i].C, xs[items[i].Xi], allowCache);
+                var evs = new Eval[xs.Count];
+                for (int k = 0; k < xs.Count; k++)
+                {
+                    var ev = new Eval();
+                    for (int i = 0; i < items.Count; i++) if (items[i].Xi == k) ev.Cond.Add(done[i]);
+                    var train = ev.Cond.Where(q => !q.Cond.HeldOut).ToList();
+                    ev.Result = train[0].Result;
+                    ev.Data = train.SelectMany(q => q.Data).ToArray();
+                    if (shape.Any) ev.M = shape.Metrics(name => name == null ? train[0].Result : train.First(q => string.Equals(q.Cond.Name, name, StringComparison.OrdinalIgnoreCase)).Result);
+                    Assemble(ev, xs[k]);
+                    ev.Key = Key(xs[k]);
+                    if (track && ev.Cond.All(q => q.Result != null)) Track(ev);   // an evaluation that came from the warm-start cache has no result to keep
+                    evs[k] = ev;
+                }
+                return evs;
+            }
+            Eval Evaluate(double[] x, bool withHeld = false, bool track = true) => EvalMany(new[] { x }, withHeld, track, false)[0];
             var x0 = rep.Parameters.Select(p => p.Initial).ToArray();
             var e0 = Evaluate(x0, true);
             if (e0.Data.Length == 0 && !shape.Any) throw new JsonException("fit: no instrument has \"measured\" data to fit (or give fit.terms / fit.constraints)");
@@ -424,7 +456,25 @@ namespace UltrafastEngine.Plugins.Fitting
                 Max = rep.Parameters.Select(p => double.IsInfinity(p.Max) && estimator.Name != "levenbergMarquardt" ? p.Initial + 10 * p.Scale : p.Max).ToArray(),
                 Scale = rep.Parameters.Select(p => p.Scale).ToArray(), Step = rep.Parameters.Select(p => p.Step).ToArray(),
                 Parallel = Math.Max(1, fo.GetInt("parallel", 1)), Cancel = cancel,
-                Residuals = x => { var k = Key(x); lock (cache) if (cache.TryGetValue(k, out var hit)) return hit.R; var ev = Evaluate(x); lock (cache) { if (cache.Count > 64) cache.Clear(); cache[k] = (ev.R, ev.Cost); } return ev.R; }
+                Residuals = x => { var k = Key(x); lock (cache) if (cache.TryGetValue(k, out var hit)) return hit.R; var ev = EvalMany(new[] { x }, false, true, !shape.Any)[0]; lock (cache) { if (cache.Count > 64) cache.Clear(); cache[k] = (ev.R, ev.Cost); } return ev.R; },
+                ResidualsBatch = !batch ? null : (Func<IReadOnlyList<double[]>, double[][]>)(xs =>
+                {
+                    var outR = new double[xs.Count][]; var todo = new List<int>(); var seenK = new Dictionary<string, int>();
+                    for (int i = 0; i < xs.Count; i++)
+                    {
+                        var k = Key(xs[i]);
+                        lock (cache) if (cache.TryGetValue(k, out var hit)) { outR[i] = hit.R; continue; }
+                        if (!seenK.ContainsKey(k)) { seenK[k] = i; todo.Add(i); }
+                    }
+                    if (todo.Count > 0)
+                    {
+                        var evs = EvalMany(todo.Select(i => xs[i]).ToList(), false, true, !shape.Any);
+                        lock (cache) { if (cache.Count > 64) cache.Clear(); for (int t = 0; t < todo.Count; t++) cache[Key(xs[todo[t]])] = (evs[t].R, evs[t].Cost); }
+                        for (int t = 0; t < todo.Count; t++) outR[todo[t]] = evs[t].R;
+                    }
+                    for (int i = 0; i < xs.Count; i++) if (outR[i] == null) outR[i] = outR[seenK[Key(xs[i])]];
+                    return outR;
+                })
             };
             var er = estimator.Estimate(problem, fo);
             rep.CostHistory.AddRange(er.CostHistory.Count > 0 ? er.CostHistory : new List<double> { e0.Cost });
@@ -509,7 +559,7 @@ namespace UltrafastEngine.Plugins.Fitting
             // ------------------------------------------------------------ profile likelihood (opt-in: one constrained fit per profile point)
             if (fo.GetBool("profile", false))
             {
-                var pp = new FitProblem { N = n, X0 = x, Names = problem.Names, Min = rep.Parameters.Select(q => q.Min).ToArray(), Max = rep.Parameters.Select(q => q.Max).ToArray(), Scale = problem.Scale, Step = problem.Step, Parallel = problem.Parallel, Cancel = cancel, Residuals = problem.Residuals };
+                var pp = new FitProblem { N = n, X0 = x, Names = problem.Names, Min = rep.Parameters.Select(q => q.Min).ToArray(), Max = rep.Parameters.Select(q => q.Max).ToArray(), Scale = problem.Scale, Step = problem.Step, Parallel = problem.Parallel, Cancel = cancel, Residuals = problem.Residuals, ResidualsBatch = problem.ResidualsBatch };
                 var wanted = fo.GetArray("profileParameters")?.Select(v => v.AsString()).ToList();
                 var deltas = new[] { 1.0 * s2, 3.841458820694124 * s2 };   // chi^2(1 dof) quantiles of 68.27 % and 95 %
                 int maxRuns = fo.GetInt("profileMaxRuns", 12), total = 0;
@@ -591,6 +641,8 @@ namespace UltrafastEngine.Plugins.Fitting
             best.SetFit(rep);
             best.ElapsedS = clock.Elapsed.TotalSeconds;
             best.Notes.Add(string.Format(CultureInfo.InvariantCulture, "fit ({0}): chi^2 {1:G4} -> {2:G4} in {3} iterations ({4} runs)", estimator.Name, rep.Chi2Initial, rep.Chi2Final, rep.Iterations, evals));
+            if (gates.Count > 0) best.Notes.Add(string.Format(CultureInfo.InvariantCulture, "fit batching: {0} element propagations in {1} device launches (largest {2} members)", gates.Sum(g => g.Members), gates.Sum(g => g.Launches), gates.Max(g => g.Largest)));
+            if (warmHits > 0) best.Notes.Add("fit warm start: " + warmHits + " of " + (evals + warmHits) + " condition evaluations came from the content-keyed cache (" + WarmStartCache.Shared.Count + " entries kept)");
             foreach (var w in rep.Warnings) best.Warnings.Add("Fit: " + w);
             return best;
         }
