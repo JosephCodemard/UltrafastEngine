@@ -1499,8 +1499,17 @@ A strong Kerr lens (P / P_cr about 100) changed the beam size during an element 
 * **Not done, left for later WPs.** Dispersive-loss energy density (the stored-energy formula uses Re n and the group index; exact for transparent layers), incident media with loss, `emulate_measurement` uses Gaussian slit and window shapes only.
 * Tests: `CoatingsTests` (12), `test_coatings_plugin.py` (4).
 
+## Stage 108 -- WP K6: coatings design generators and Monte Carlo tolerances  (2026-12-02, `dev/wp-k6`, macOS arm64)
 
-## Stage 108 -- WP K3: nonlinear transform operators kerr and freeCarriers  (2026-12-01, `dev/wp-k3`, macOS arm64)
+* New files `plugins/coatings/src/Design.cs` (Bragg, chirped, double-chirped with complementary pair, Gires-Tournois) and `Tolerances.cs` (Monte Carlo, delta method, peak finder, deterministic SplitMix64 normals); five new `coatings.*` commands and Python wrappers. `Stack.ResolveMaterial` made public.
+* **Decisions (owner away).** Layers are designed by phase thickness pi/2 per quarter wave with sqrt(n^2 - xi^2), so oblique design is exact. The double chirp is a chirp of the H share of each period (couplingStart to couplingEnd over a fraction of the pairs) on top of the Bragg chirp. The complementary partner is a thickness-scaled copy with an extra thickness on the outermost layer, found by a coordinate grid search on the ripple of the summed GDD; the identical pair is in the search, so it is never worse. GTI top reflectance is hit exactly by thinning the outermost layer of the fewest-layer quarter-wave reflector. Index errors are a constant relative offset (per layer or per material name).
+* **Findings.** The weak-coupling WKB delay is not a reference for a high-contrast chirped mirror (the group delay oscillates by hundreds of fs and the mean exceeds WKB), so the chirp test checks the thickness law exactly and the trend of the mean delay only. Complementary pairs cancel the ripple only partly (low-contrast example: 5.1e3 fs^2 for the pair against 9.1e3 for one mirror, 1.8e4 for two identical); an apodised double chirp did not beat the plain chirp in the low-contrast 250-layer example, so the generators are starting designs, not optimised ones.
+* Tests: `CoatingDesignTests` (8: Bragg closed form, chirp law, ripple and pair, GTI Airy, GTI multi-layer p-pol, Monte Carlo = delta method within 4 % at n = 16000, peaks and determinism), Python 2.
+* Physics-reviewer fixes: GTI with an H spacer (reflectance falls with the tuned thickness; both branches now searched, test added), scrambled seeds (neighbouring seeds were shifted copies of one stream, test added).
+* Left open: merit-function optimisation (needle), a design that targets a given GDD, Monte Carlo with correlated errors across layers; peak width does not stop at a higher neighbouring peak, zero-peak samples enter height / width percentiles as 0, the phase-difference stencil of `Response` can alias for narrow resonances (no guard), the GTI Airy numbers neglect the reflectors' reflection phase.
+
+
+## Stage 109 -- WP K3: nonlinear transform operators kerr and freeCarriers  (2026-12-01, `dev/wp-k3`, macOS arm64)
 
 New `plugins/fitting/src/NonlinearOperators.cs`: `kerr` (n2 Leff as a number or `gammaTable`, `selfSteepening`) and `freeCarriers` (K-photon carriers, Drude index with an effective mass, K-photon and inverse-bremsstrahlung absorption, avalanche, recombination) with the physical intensity P / A. The area comes from the operator's `areaM2` / `beamRadiusM`, the element's new `beam` key, the carried profile's effective area, the tracked beam or inputBeam (else an error naming them). Readings: `kerrBRad` (added to the element's B), `peakCarrierDensityM3`, `criticalDensityFraction`, `freeCarrierAbsorbedJ` (loss budget `absorption`), `transformNonlinearS`; flag `freeCarrierDensity` from 1e26 m^-3.
 
@@ -1523,7 +1532,7 @@ New `plugins/fitting/src/NonlinearOperators.cs`: `kerr` (n2 Leff as a number or 
   * No intensity per radial sample in radial models.
 * Not tested: frequencyResolved against a closed form, avalanche growth, recombination, and a non-flat gammaTable in the weak limit.
 
-## Stage 109 -- WP MB2: `measuredField` element / initial condition  (2026-12-01, `dev/wp-mb2`, macOS arm64)
+## Stage 110 -- WP MB2: `measuredField` element / initial condition  (2026-12-01, `dev/wp-mb2`, macOS arm64)
 
 The study needed to restart a simulation from a measurement part-way along the beamline. New element `measuredField`
 (`Engine/MeasuredField.cs`, `MeasuredFieldElement : IActiveElement`, compiled by `Compiler.CompileMeasuredField`) replaces the beam by
@@ -1543,7 +1552,7 @@ and a shared-state race; all fixed. Also fixed: a net48 build break (`^1` index)
 does not see the injected spectrum's bandwidth or a file phase's group delay.
 
 
-## Stage 110 -- WP K7: coating calculators  (2026-12-01, `dev/wp-k7`, macOS arm64)
+## Stage 111 -- WP K7: coating calculators  (2026-12-01, `dev/wp-k7`, macOS arm64)
 
 * New `python/src/ultrafast/calc/coatings.py`, pure Python like `calc.nonlinear`: `b_coating_vs_air`, `damage_margin`, `carrier_density`, `drude_index_change`, `blue_shift_estimate`, `layers_from_field_map`. Registered in `calc/__init__.py`.
 * Decision: the calculators hold no material number. n2 per film, the damage threshold and its reference duration, `beta_K`, K and the effective mass are arguments; a missing one raises `ValueError` naming it (the K4 catalogue has a verified n2 only for Ta2O5 and no beta_K or mass). The damage-duration exponent 0.3 (Mero 2005) is a default argument. Per-layer inputs come from `ultrafast_coatings.field_map` (`integralIntensityM`, max of `intensityRel`); a `gamma_m3_per_w` value can replace the layers.

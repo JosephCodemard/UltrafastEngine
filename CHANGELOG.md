@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Coatings plugin, design generators and tolerances (2026-12-02, WP K6)**
+- `coatings.bragg`, `coatings.chirped`, `coatings.double_chirped` (with a complementary `partner`), `coatings.gti` return an ordinary stack plus core-evaluated `info`; `coatings.monte_carlo` gives statistics of R, group delay and GDD, group-delay and field-enhancement peak counts, heights and widths, and the delta-method standard deviation, which the small-error Monte Carlo reproduces. Python: `bragg`, `chirped`, `double_chirped`, `gti`, `monte_carlo` in `ultrafast_coatings`. Tests: `CoatingDesignTests` (8), Python 2 more. See [docs/plugins/coatings.md](docs/plugins/coatings.md).
+
 **Coating calculators (2026-12-02, WP K7)**
 - New `ultrafast.calc.coatings` (pure Python): `b_coating_vs_air` (B of one bounce next to the air path, from a field map or a gamma value), `damage_margin` (threshold scaled with the duration over the peak layer fluence), `carrier_density` (K-photon), `drude_index_change`, `blue_shift_estimate` (`d omega = -(omega/c) L d(dn)/dt`), `layers_from_field_map`. Every material number (n2, threshold, beta_K, effective mass) is an argument; a missing one raises an error naming it. Tests in `test_calc_coatings.py`.
 

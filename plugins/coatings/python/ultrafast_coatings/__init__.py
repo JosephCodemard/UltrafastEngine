@@ -12,6 +12,10 @@ descriptions (typed dictionaries, so editors complete the keys) and returns NumP
 Functions: :func:`response` (R, T, A, phase, group delay, GDD, TOD, s-p phase), :func:`field_map` (|E|^2 per layer, stored energy,
 absorbed fraction), :func:`penetration` (effective depth per material, Wigner delay), :func:`emulate_measurement` (spectrophotometer and
 white-light interferometer at a stated resolution), :func:`causal_complete` (minimum phase from a reflectance table).
+Design generators (each returns a :class:`Design` with an ordinary ``stack`` that every analysis function accepts, plus an ``info`` dictionary of
+numbers evaluated by the core): :func:`bragg`, :func:`chirped`, :func:`double_chirped` (``pair=True`` adds a complementary ``partner``), :func:`gti`.
+:func:`monte_carlo` draws manufacturing errors (thickness, index) and returns statistics of R, group delay and GDD, the group-delay resonances and
+the delta-method standard deviation.
 Units: metres, degrees, femtoseconds in the key names (``group_delay_fs``, ``gdd_fs2``, ``tod_fs3``).
 """
 from __future__ import annotations
@@ -20,8 +24,8 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, TypedDict, Unio
 
 import numpy as np
 
-__all__ = ["Layer", "StackSpec", "layer", "stack", "quarter_wave", "response", "field_map", "penetration",
-           "emulate_measurement", "causal_complete", "register"]
+__all__ = ["Layer", "StackSpec", "Design", "layer", "stack", "quarter_wave", "response", "field_map", "penetration",
+           "emulate_measurement", "causal_complete", "bragg", "chirped", "double_chirped", "gti", "monte_carlo", "register"]
 
 Material = Union[str, Mapping[str, float]]
 
@@ -46,6 +50,14 @@ class StackSpec(TypedDict, total=False):
     design: str
     H: Material
     L: Material
+
+
+class Design(TypedDict, total=False):
+    """A generated design: ``stack`` (a :class:`StackSpec`, layers from the incident side), ``info`` (numbers from the core, snake_case keys) and,
+    for ``double_chirped(..., pair=True)``, the complementary ``partner`` stack."""
+    stack: StackSpec
+    partner: StackSpec
+    info: Dict[str, Any]
 
 
 def layer(material: Optional[Material] = None, *, thickness_m: Optional[float] = None, qwot: Optional[float] = None,
@@ -150,6 +162,85 @@ def emulate_measurement(stack: StackSpec, wavelengths_m: Sequence[float], aoi_de
 def causal_complete(wavelengths_m: Sequence[float], reflectance: Sequence[float]) -> Dict[str, Any]:
     """Minimum-phase completion by Kramers-Kronig of a reflectance table: ``phase_rad``, ``group_delay_fs``, ``gdd_fs2``."""
     r = _cmd({"command": "coatings.causal_complete", "wavelengthsM": [float(x) for x in wavelengths_m], "reflectance": [float(x) for x in reflectance]})
+    return _arrays(_snake_keys(r))
+
+
+def _design(command: str, request: Dict[str, Any]) -> Design:
+    request["command"] = command
+    r = _cmd(request)
+    out: Design = {"stack": r["stack"], "info": _snake_keys(r["info"])}
+    if "partner" in r:
+        out["partner"] = r["partner"]
+    return out
+
+
+def _common(req: Dict[str, Any], high: Material, low: Material, incident: Material, substrate: Material, aoi_deg: float, pol: str) -> Dict[str, Any]:
+    req.update({"H": high, "L": low, "incident": incident, "substrate": substrate, "aoiDeg": aoi_deg, "pol": pol})
+    return req
+
+
+def bragg(pairs: int, lambda0_m: float, *, high: Material = "Ta2O5_film", low: Material = "SiO2_film", incident: Material = "Air",
+          substrate: Material = "FusedSilica", aoi_deg: float = 0.0, pol: str = "s", end_with_high: bool = True) -> Design:
+    """A Bragg mirror (HL)^pairs [H]: every layer has a phase thickness of pi/2 at ``lambda0_m`` and the design angle. ``info`` carries the peak
+    reflectance from the core and, at normal incidence, the closed form (``peak_reflectance_macleod``) and the stop band edges."""
+    return _design("coatings.bragg", _common({"pairs": pairs, "lambda0M": lambda0_m, "endWithH": end_with_high}, high, low, incident, substrate, aoi_deg, pol))
+
+
+def chirped(lambda_start_m: float, lambda_end_m: float, layers: int, *, law: str = "linear", chirp_quadratic_fraction: float = 0.5,
+            matching_pairs: int = 0, ar_layers: int = 0, ar_qwot: Optional[Sequence[float]] = None, high: Material = "Ta2O5_film",
+            low: Material = "SiO2_film", incident: Material = "Air", substrate: Material = "FusedSilica", aoi_deg: float = 0.0, pol: str = "s") -> Design:
+    """A chirped mirror of ``layers`` layers (pairs of H, L; an odd count ends with one more H). Pair i is a quarter-wave pair at its Bragg wavelength,
+    running from ``lambda_start_m`` (incident side) to ``lambda_end_m``; ``law`` is ``"linear"`` or ``"quadratic"`` (``chirp_quadratic_fraction`` q:
+    g(u) = (1 - q) u + q u^2). ``matching_pairs`` turns the high-index share of the first pairs on smoothly (impedance-matching front section);
+    ``ar_layers`` adds up to four layers on top (L outermost, thickness ``ar_qwot`` quarter-waves at the band centre)."""
+    req: Dict[str, Any] = {"lambdaStartM": lambda_start_m, "lambdaEndM": lambda_end_m, "layers": layers, "law": law,
+                           "chirpQuadraticFraction": chirp_quadratic_fraction, "matchingPairs": matching_pairs, "arLayers": ar_layers}
+    if ar_qwot is not None:
+        req["arQwot"] = [float(x) for x in ar_qwot]
+    return _design("coatings.chirped", _common(req, high, low, incident, substrate, aoi_deg, pol))
+
+
+def double_chirped(lambda_start_m: float, lambda_end_m: float, layers: int, *, coupling_start: float = 0.15, coupling_end: float = 0.5,
+                   coupling_profile: str = "linear", coupling_ramp_fraction: float = 1.0, pair: bool = False, pair_search_rel: float = 0.03, law: str = "linear",
+                   chirp_quadratic_fraction: float = 0.5, matching_pairs: int = 0, ar_layers: int = 0, ar_qwot: Optional[Sequence[float]] = None,
+                   high: Material = "Ta2O5_film", low: Material = "SiO2_film", incident: Material = "Air", substrate: Material = "FusedSilica",
+                   aoi_deg: float = 0.0, pol: str = "s") -> Design:
+    """A double-chirped mirror: as :func:`chirped`, and the share of each period's phase carried by the H layer (``coupling``; 0.5 = quarter-wave
+    pair) also runs from ``coupling_start`` to ``coupling_end`` (``coupling_profile`` ``"linear"`` or ``"sin2"``, over the first ``coupling_ramp_fraction`` of the pairs), which suppresses the GDD oscillations.
+    With ``pair=True`` the result has a ``partner`` (the same sequence with all thicknesses scaled by ``info["pair"]["thickness_scale_shift"]``)
+    whose GDD oscillations are in antiphase with the first mirror's, found by a search over +-``pair_search_rel``."""
+    req: Dict[str, Any] = {"lambdaStartM": lambda_start_m, "lambdaEndM": lambda_end_m, "layers": layers, "law": law,
+                           "chirpQuadraticFraction": chirp_quadratic_fraction, "matchingPairs": matching_pairs, "arLayers": ar_layers,
+                           "couplingStart": coupling_start, "couplingEnd": coupling_end, "couplingProfile": coupling_profile, "couplingRampFraction": coupling_ramp_fraction,
+                           "pair": pair, "pairSearchRel": pair_search_rel}
+    if ar_qwot is not None:
+        req["arQwot"] = [float(x) for x in ar_qwot]
+    return _design("coatings.double_chirped", _common(req, high, low, incident, substrate, aoi_deg, pol))
+
+
+def gti(lambda0_m: float, spacer_m: float, top_reflectance: float, *, back_pairs: int = 16, spacer: str = "L", high: Material = "Ta2O5_film",
+        low: Material = "SiO2_film", incident: Material = "Air", substrate: Material = "FusedSilica", aoi_deg: float = 0.0, pol: str = "s") -> Design:
+    """A Gires-Tournois mirror: a partial reflector tuned to ``top_reflectance`` (intensity, at ``lambda0_m`` and the design angle, in front of an
+    infinite spacer medium), a spacer of ``spacer_m`` metres of the low (``"L"``) or high (``"H"``) index material, and a ``back_pairs`` Bragg mirror.
+    ``info`` has the Airy estimates (round trip, group-delay extremes, free spectral range) next to core numbers."""
+    return _design("coatings.gti", _common({"lambda0M": lambda0_m, "spacerM": spacer_m, "topReflectance": top_reflectance, "backPairs": back_pairs,
+                                            "spacer": spacer}, high, low, incident, substrate, aoi_deg, pol))
+
+
+def monte_carlo(stack: StackSpec, wavelengths_m: Sequence[float], *, thickness_error_rel: float = 0.0, thickness_error_abs_m: float = 0.0,
+                index_error_rel: float = 0.0, n: int = 1000, seed: int = 1, aoi_deg: float = 0.0, pol: str = "s", index_error_mode: str = "layer",
+                percentiles: Sequence[float] = (5, 50, 95), field_enhancement: bool = False, resonance_min_fs: float = 20.0,
+                enhancement_min: float = 0.25) -> Dict[str, Any]:
+    """Manufacturing tolerances by Monte Carlo. Layer thicknesses get Gaussian errors of standard deviation
+    sqrt((``thickness_error_rel`` d)^2 + ``thickness_error_abs_m``^2), indices a relative offset ``index_error_rel`` (independent per layer, or per
+    material with ``index_error_mode="material"``). Returns, per wavelength, ``reflectance`` / ``group_delay_fs`` / ``gdd_fs2`` with ``mean``,
+    ``std`` and the percentiles (``p5``, ``p50``, ``p95``); ``delta_method`` (first-order standard deviations, equal to ``std`` for small errors);
+    ``resonances`` (count, tallest height and width of the group-delay peaks above ``resonance_min_fs``, and of the field-enhancement peaks when
+    ``field_enhancement``); ``max_deviation`` (largest departure from the nominal group delay and GDD over the band, per sample)."""
+    r = _cmd({"command": "coatings.monte_carlo", "stack": stack, "wavelengthsM": [float(x) for x in wavelengths_m], "thicknessErrorRel": thickness_error_rel,
+              "thicknessErrorAbsM": thickness_error_abs_m, "indexErrorRel": index_error_rel, "n": n, "seed": seed, "aoiDeg": aoi_deg, "pol": pol,
+              "indexErrorMode": index_error_mode, "percentiles": [float(x) for x in percentiles], "fieldEnhancement": field_enhancement,
+              "resonanceMinFs": resonance_min_fs, "enhancementMin": enhancement_min})
     return _arrays(_snake_keys(r))
 
 

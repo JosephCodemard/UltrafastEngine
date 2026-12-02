@@ -55,3 +55,29 @@ def test_causal_completion_and_emulation_run():
     assert em["spectrophotometer"]["reflectance"].shape == (11,)
     with pytest.raises(Exception):
         co.response({"layers": [{"n": 2.0}]}, wl)
+
+
+def test_design_generators_return_stacks_that_the_analysis_accepts():
+    wl = np.linspace(0.9e-6, 1.1e-6, 41)
+    b = co.bragg(10, 1.03e-6)
+    assert b["info"]["peak_reflectance"] > 0.99 and abs(b["info"]["peak_reflectance"] - b["info"]["peak_reflectance_macleod"]) < 1e-12
+    c = co.chirped(0.9e-6, 1.1e-6, 40, ar_layers=1)
+    assert len(c["stack"]["layers"]) == 41 and c["info"]["min_reflectance"] > 0.9
+    d = co.double_chirped(0.9e-6, 1.1e-6, 40, pair=True, matching_pairs=3)
+    assert "partner" in d and d["info"]["pair"]["pair_gdd_ripple_rms_fs2"] <= d["info"]["pair"]["identical_pair_gdd_ripple_rms_fs2"]
+    g = co.gti(1.03e-6, 20e-6, 0.2, back_pairs=14)
+    assert abs(g["info"]["top_reflectance_achieved"] - 0.2) < 1e-10
+    for design in (b, c, d, g):
+        r = co.response(design["stack"], wl, pol="s")
+        assert r["s"]["gdd_fs2"].shape == (41,)
+
+
+def test_monte_carlo_returns_statistics_in_documented_units():
+    st = co.bragg(6, 1.03e-6)["stack"]
+    wl = np.array([1.0e-6, 1.03e-6, 1.06e-6])
+    r = co.monte_carlo(st, wl, thickness_error_rel=1e-4, n=400, seed=2, field_enhancement=True)
+    assert r["gdd_fs2"]["std"].shape == (3,) and r["delta_method"]["gdd_std_fs2"].shape == (3,)
+    assert np.all(r["reflectance"]["p5"] <= r["reflectance"]["p50"]) and np.all(r["reflectance"]["p50"] <= r["reflectance"]["p95"])
+    ratio = r["group_delay_fs"]["std"] / r["delta_method"]["group_delay_std_fs"]
+    assert np.all(np.abs(ratio - 1) < 0.2)
+    assert "field_enhancement" in r["resonances"]

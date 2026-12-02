@@ -101,6 +101,9 @@ namespace UltrafastEngine.Plugins.Coatings
             return s;
         }
 
+        /// <summary>A material from a JSON value: catalogue name, constant index (number) or {"n": .., "k": ..}.</summary>
+        public static Material ResolveMaterial(JsonValue v, string origin) => Resolve(v, origin);
+
         private static Material Resolve(JsonValue v, string origin)
         {
             if (v.Kind == JsonKind.String) return MaterialLibrary.BuiltIn(v.AsString());
