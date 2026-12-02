@@ -1,3 +1,7 @@
+---
+description: "How the UltrafastEngine repository is laid out and how to build it with Visual Studio or dotnet: solution, projects and requirements."
+---
+
 # Getting started
 
 First decide how to get the engine: [Install and build](install.md) has one table for a release install, a source build, the

@@ -1,3 +1,7 @@
+---
+description: "Concepts and conventions of UltrafastEngine: SI units with the unit in the key name, the pulse, sign conventions, grids, and how a system is compiled and executed."
+---
+
 # Concepts and conventions
 
 ## Units

@@ -1,3 +1,7 @@
+---
+description: "UltrafastEngine (ultrafast-engine) simulates nonlinear ultrafast pulse propagation through complete optical systems: crystals, fibres, amplifiers and multipass cells, with a CLI, a Python package and GPU support."
+---
+
 # UltrafastEngine
 
 !!! note "Version 1.0.0"

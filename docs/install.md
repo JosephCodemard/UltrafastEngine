@@ -1,3 +1,7 @@
+---
+description: "Install or build UltrafastEngine: the Python package from PyPI (pip install ultrafast-engine), a release install, a source build, the C API and the plugins (GPU, Zemax, HITRAN)."
+---
+
 # Install and build
 
 Pick the row that matches what you want. Every command below is run from a terminal; on Windows use `setup.bat` where the

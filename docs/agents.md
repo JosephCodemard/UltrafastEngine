@@ -1,3 +1,7 @@
+---
+description: "How AI agents drive UltrafastEngine: writing system files and run specs, running them, reading results, and changing the code."
+---
+
 # For AI agents
 
 This page is for an AI agent (or a person scripting one) that drives UltrafastEngine: writing system files and run

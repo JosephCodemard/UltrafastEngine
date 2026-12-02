@@ -1459,3 +1459,22 @@ Bug-hunter method: each item reduced to a minimal test against an analytic or pu
 
 * Windows: `ZemaxConnectionTests.Extension_PlanFindsSettingsAndExportBesideTheLensThenBesideTheProgram` built the expected path with `"cfg/my.json"` (mixed separators); the plan resolves it to `cfg\my.json`, so the fake file-exists lookup missed it. The test now builds it with `Path.Combine`. No product code changed.
 * Linux example check: `ppln-dfg` README quoted an older CLI line (2.12E-07 J, 879.1 fs); now the current 2.121E-07 J (gain x21.21), 879.2 fs (TL 98.85 fs). `4f-correlator` README typo (l2 error below 0.005, not 0.05); engine peak heights differ in the third digit between platforms, so the script prints numpy's height and asserts the engine is within 0.01. `dm-correction` and `sensorless-correction` are noise-driven: quoted as bounds or one digit, with a sentence saying why (script, README, `example.json`, index).
+
+
+## Stage 102 -- Session 3c: Windows PC, RTX 3060 Ti, and the plan for sessions 3d to 5  (2026-12-01, `dev/2026-11`, Windows 11)
+
+* Machine: Intel Core i7-12700F (20 threads), 16 GB, Windows 11 build 26300, GeForce RTX 3060 Ti (8 GB, WDDM, driver 610.88, CUDA 13.3), .NET 10.0.402, .NET Framework 4.8.10008.
+* Device checks: `ultrafast devices --selftest` passes on CUDA (cuFFT) and OpenCL (1e-16 to 1e-14); `GpuTests` 43 passed, 2 skipped (macOS-only and FP32-only-device cases) on both
+  back-ends, errors 1e-16 to 1e-13, including the new `_f32` kernels, the G7 spatial kernels and the G5 rate-equation kernels (so NVRTC compiles them). The one failure found was in a test
+  (fix-13): the busy-slot case of `GpuRateEquationTests` held only one back-end's slot; with CUDA and OpenCL on one card, `auto` moves on to the other, which is right.
+* net48 on the real .NET Framework: `--slow` 893 passed, 0 failed, 12 skipped. Python on Windows: 551 passed in the first run; the 30 failures and errors were one cause (fix-13): a NativeAOT
+  `ultrafast.dll` from an earlier build in `python/src/ultrafast/bin/native` is preferred to the hosted engine and has no fitting plugin. Against the hosted engine the same files give 222 passed
+  and one style-lint hit (the new roadmap lane name). Noted in `python/CLAUDE.md`.
+* G3: cuFFT single-precision plan (C2C) added to `GpuFft` / `CudaDevice`; `GpuFft` now makes sure the single-precision program exists. Measured: `mpc-argon` energy 1.2e-7 and spectrum
+  L1 9.6e-6 with it, 7e-9 and 9.4e-7 without (criteria 1e-6, 1e-4); the strongly driven radial SHG energy 9e-7 to 2.9e-6 (guard 3e-6); scalar N = 4096 0.042 s against 0.074 s. Decision: opt-in
+  (`ULTRAFAST_CUFFT_SINGLE=1`), the built-in kernels stay the default. The benchmarks ran on a shared desktop (the double baseline varied by a factor of 2 between repeats): repeat on an idle machine.
+* Benchmarks (`speed.md`): `tools/bench` has the cases `single`, `mixed` and `ensemble`; single, mixed and ensemble tables with machine, date and command; FullPanel 1920 x 1080: 3.75 s, 260 / 490 MB.
+* CI numbers: C# coverage 86.2 % lines, 73.0 % branches; Python 90.4 % lines (run of `c25253f`).
+* fix-12: user-visible text says 1.0.0. The owner decided the 1.0.0 scope on this day: the coatings plugin, the transform operators and the hybrid-MPC feature requests all go into 1.0.0
+  (roadmap 0.4, `notes/session4-wps.md`); alpha 3 is released from `dev/2026-11` after session 3c, session 4 builds alpha 4, session 5 the release. The owner's `mpc-hitran-perf` branch (a
+  second implementation of H1) was discarded; old roadmap sections and the reference-audit notes were removed.
