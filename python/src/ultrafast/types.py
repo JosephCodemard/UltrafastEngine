@@ -4384,6 +4384,20 @@ class Fitting_fit(TypedDict, total=False):
     """Constrained fits allowed per interval end Default: 12."""
     spectralBands: List["Fitting_band"]
     """Wavelength bands whose energy fraction is reported per condition and spectrometer next to the centroid and rms width"""
+    terms: List["Fitting_shapeTerm"]
+    """Shape metrics of the simulated spectrum or output pulse driven towards a target: residual (metric - target) / sigma joins the cost"""
+    constraints: List["Fitting_shapeConstraint"]
+    """Shape metrics held below, above or at a limit, by a penalty or an augmented Lagrangian (rounds of fits)"""
+    constraintMethod: Literal["penalty", "augmentedLagrangian"]
+    """How constraints are enforced: penalty weight raised every round, or multipliers updated every round (exact at a finite weight) Default: augmentedLagrangian."""
+    penaltyWeight: float
+    """Starting weight mu of the squared constraint violation (in units of chi^2 per squared constraint scale) Default: 100."""
+    penaltyGrowth: float
+    """Factor that mu grows by when a round did not satisfy the constraints (augmented Lagrangian: when the violation fell by less than 4x) Default: 10."""
+    constraintRounds: int
+    """Most rounds (fits) of the constraint handling Default: 10."""
+    constraintTolerance: float
+    """Largest accepted violation, in units of the constraint scale Default: 1e-3."""
     comment: Any
     """Free text."""
     description: Any
@@ -4630,6 +4644,70 @@ class Fitting_parameter(TypedDict, total=False):
     """Multi-condition fit: one value per training condition instead of one shared value Default: false."""
     prior: Any
     """Gaussian prior: sigma (mean = initial) or {mean, sigma, side: both|upper|lower, location: label}; pulse/energyScale is a factor on the pulse energy"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class Fitting_shapeConstraint(TypedDict, total=False):
+    """A constraint on a shape metric of a fit (fitting plugin). (docs/plugins/fitting.md#shape-metrics-terms-and-constraints) [plugin: fitting]"""
+    metric: Literal["centroidNm", "rmsWidthNm", "bandFraction", "edgeLowNm", "edgeHighNm", "edgeWidthNm", "fwhmS", "mainLobeFraction", "satelliteCount", "peakPowerW", "energyJ", "gddFs2", "systemGddFs2"]
+    """The number read from the simulated run"""
+    relation: Literal["atMost", "atLeast", "equals"]
+    """metric <= value, metric >= value or metric = value"""
+    value: float
+    """The limit [metric unit]"""
+    scale: float
+    """Unit of the violation (tolerances and weights refer to it) [metric unit] Default: abs(value), or 1 when value is 0."""
+    name: str
+    """Label in the report Default: the metric."""
+    instrument: str
+    """Spectrometer name (spectrum metrics) Default: the first spectrometer."""
+    condition: str
+    """Training condition read (multi-condition fits) Default: the first training condition."""
+    fromNm: float
+    """bandFraction / gddFs2 band: lower edge [nm] Default: 0."""
+    toNm: float
+    """bandFraction / gddFs2 band: upper edge [nm]"""
+    level: float
+    """edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe Default: 0.1."""
+    atNm: float
+    """gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band) [nm] Default: the carrier."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class Fitting_shapeTerm(TypedDict, total=False):
+    """A shape metric as a cost term of a fit (fitting plugin). (docs/plugins/fitting.md#shape-metrics-terms-and-constraints) [plugin: fitting]"""
+    metric: Literal["centroidNm", "rmsWidthNm", "bandFraction", "edgeLowNm", "edgeHighNm", "edgeWidthNm", "fwhmS", "mainLobeFraction", "satelliteCount", "peakPowerW", "energyJ", "gddFs2", "systemGddFs2"]
+    """The number read from the simulated run (spectrum: of a spectrometer; the rest: of the output pulse)"""
+    target: float
+    """Value the metric is driven to [metric unit]"""
+    sigma: float
+    """Miss that counts as one unit of chi^2 [metric unit]"""
+    weight: float
+    """Multiplies the squared residual Default: 1."""
+    name: str
+    """Label in the report Default: the metric."""
+    instrument: str
+    """Spectrometer name (spectrum metrics) Default: the first spectrometer."""
+    condition: str
+    """Training condition read (multi-condition fits) Default: the first training condition."""
+    fromNm: float
+    """bandFraction / gddFs2 band: lower edge [nm] Default: 0."""
+    toNm: float
+    """bandFraction / gddFs2 band: upper edge [nm]"""
+    level: float
+    """edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe Default: 0.1."""
+    atNm: float
+    """gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band) [nm] Default: the carrier."""
     comment: Any
     """Free text."""
     description: Any
@@ -5634,4 +5712,4 @@ class ScanOptions(TypedDict, total=False):
     """Free text."""
 
 
-__all__ = ['Aberration', 'Air', 'AmplifierElement', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']
+__all__ = ['Aberration', 'Air', 'AmplifierElement', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']

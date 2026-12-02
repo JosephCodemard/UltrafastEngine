@@ -1817,6 +1817,13 @@ Fit (fitting plugin). More: [plugins/fitting.md#fitting](../plugins/fitting.md#f
 | `profileParameters` | array |  |  | Names of the parameters to profile (default: all) |
 | `profileMaxRuns` | integer |  | 12 | Constrained fits allowed per interval end |
 | `spectralBands` | array of `fitting:band` |  |  | Wavelength bands whose energy fraction is reported per condition and spectrometer next to the centroid and rms width |
+| `terms` | array of `fitting:shapeTerm` |  |  | Shape metrics of the simulated spectrum or output pulse driven towards a target: residual (metric - target) / sigma joins the cost |
+| `constraints` | array of `fitting:shapeConstraint` |  |  | Shape metrics held below, above or at a limit, by a penalty or an augmented Lagrangian (rounds of fits) |
+| `constraintMethod` | `"penalty"` \| `"augmentedLagrangian"` |  | augmentedLagrangian | How constraints are enforced: penalty weight raised every round, or multipliers updated every round (exact at a finite weight) |
+| `penaltyWeight` | number |  | 100 | Starting weight mu of the squared constraint violation (in units of chi^2 per squared constraint scale) |
+| `penaltyGrowth` | number |  | 10 | Factor that mu grows by when a round did not satisfy the constraints (augmented Lagrangian: when the violation fell by less than 4x) |
+| `constraintRounds` | integer |  | 10 | Most rounds (fits) of the constraint handling |
+| `constraintTolerance` | number |  | 1e-3 | Largest accepted violation, in units of the constraint scale |
 
 ### `fitting:gammaTable`
 
@@ -1948,6 +1955,42 @@ One fit parameter.
 | `dependence` | object (`fitting:dependence`) |  |  | The value follows the condition variable: its coefficients are fitted instead (fitting across conditions) |
 | `perCondition` | boolean |  | false | Multi-condition fit: one value per training condition instead of one shared value |
 | `prior` | any |  |  | Gaussian prior: sigma (mean = initial) or {mean, sigma, side: both\|upper\|lower, location: label}; pulse/energyScale is a factor on the pulse energy |
+
+### `fitting:shapeConstraint`
+
+A constraint on a shape metric of a fit (fitting plugin). More: [plugins/fitting.md#shape-metrics-terms-and-constraints](../plugins/fitting.md#shape-metrics-terms-and-constraints)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `metric` | `"centroidNm"` \| `"rmsWidthNm"` \| `"bandFraction"` \| `"edgeLowNm"` \| `"edgeHighNm"` \| `"edgeWidthNm"` \| `"fwhmS"` \| `"mainLobeFraction"` \| `"satelliteCount"` \| `"peakPowerW"` \| `"energyJ"` \| `"gddFs2"` \| `"systemGddFs2"` |  |  | The number read from the simulated run **Required.** |
+| `relation` | `"atMost"` \| `"atLeast"` \| `"equals"` |  |  | metric <= value, metric >= value or metric = value **Required.** |
+| `value` | number | metric unit |  | The limit **Required.** |
+| `scale` | number | metric unit | abs(value), or 1 when value is 0 | Unit of the violation (tolerances and weights refer to it) |
+| `name` | string |  | the metric | Label in the report |
+| `instrument` | string |  | the first spectrometer | Spectrometer name (spectrum metrics) |
+| `condition` | string |  | the first training condition | Training condition read (multi-condition fits) |
+| `fromNm` | number | nm | 0 | bandFraction / gddFs2 band: lower edge |
+| `toNm` | number | nm |  | bandFraction / gddFs2 band: upper edge |
+| `level` | number |  | 0.1 | edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe |
+| `atNm` | number | nm | the carrier | gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band) |
+
+### `fitting:shapeTerm`
+
+A shape metric as a cost term of a fit (fitting plugin). More: [plugins/fitting.md#shape-metrics-terms-and-constraints](../plugins/fitting.md#shape-metrics-terms-and-constraints)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `metric` | `"centroidNm"` \| `"rmsWidthNm"` \| `"bandFraction"` \| `"edgeLowNm"` \| `"edgeHighNm"` \| `"edgeWidthNm"` \| `"fwhmS"` \| `"mainLobeFraction"` \| `"satelliteCount"` \| `"peakPowerW"` \| `"energyJ"` \| `"gddFs2"` \| `"systemGddFs2"` |  |  | The number read from the simulated run (spectrum: of a spectrometer; the rest: of the output pulse) **Required.** |
+| `target` | number | metric unit |  | Value the metric is driven to **Required.** |
+| `sigma` | number | metric unit |  | Miss that counts as one unit of chi^2 **Required.** |
+| `weight` | number |  | 1 | Multiplies the squared residual |
+| `name` | string |  | the metric | Label in the report |
+| `instrument` | string |  | the first spectrometer | Spectrometer name (spectrum metrics) |
+| `condition` | string |  | the first training condition | Training condition read (multi-condition fits) |
+| `fromNm` | number | nm | 0 | bandFraction / gddFs2 band: lower edge |
+| `toNm` | number | nm |  | bandFraction / gddFs2 band: upper edge |
+| `level` | number |  | 0.1 | edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe |
+| `atNm` | number | nm | the carrier | gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band) |
 
 ### `fitting:surface`
 

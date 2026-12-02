@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Shape metrics as fit cost terms and constraints (2026-12-02, WP MD2)**
+- `fit.terms` and `fit.constraints` use shape metrics of the simulated spectrum (`centroidNm`, `rmsWidthNm`, `bandFraction`, `edgeLowNm` / `edgeHighNm` / `edgeWidthNm`) and output pulse (`fwhmS`, `mainLobeFraction`, `satelliteCount`, `peakPowerW`, `energyJ`, `gddFs2` and `systemGddFs2` (output over input) at the carrier, at a wavelength or over a band) as cost terms and as `atMost` / `atLeast` / `equals` constraints, enforced by `penalty` or `augmentedLagrangian` rounds (`constraintMethod`, `penaltyWeight`, `penaltyGrowth`, `constraintRounds`, `constraintTolerance`). A fit needs no recorded data when it has terms. `fit.json -> shape` reports values, violations and multipliers. Python `fit(terms=, constraints=)`, `shape_term`, `shape_constraint`. Test: a chirp constrained to FWHM >= 150 fs reaches the analytic GDD and multiplier by both methods.
+
 **Pulse energy scale fit parameter with a prior (2026-12-02, WP MD4)**
 - `pulse/energyScale` is a standard fit path: a factor on the pulse energy (`energyJ`, `averagePowerW`, `peakPowerW`), start 1. Priors take `side` (`both` / `upper` / `lower`, a one-sided prior for a power measured upstream of the losses) and `location`; the fit report gives each prior with `side`, `location` and `pull`, and a note says what the fitted scale means. Tests: known scale recovered, the Gaussian prior reaches the analytic MAP value (`FittingEnergyScaleTests`). Docs: [Fitting](docs/plugins/fitting.md#pulse-energy-scale).
 

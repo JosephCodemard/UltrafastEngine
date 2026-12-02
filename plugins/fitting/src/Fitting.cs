@@ -159,6 +159,8 @@ namespace UltrafastEngine.Plugins.Fitting
         public JsonObject Spectral;
         /// <summary>Optimum on a bound (parameters listed), constraint flag and the validity of the covariance intervals.</summary>
         public JsonObject Diagnostics;
+        /// <summary>Shape terms and constraints at the optimum (metric values, violations, multipliers, rounds), or null.</summary>
+        public JsonObject Shape;
 
         private static JsonValue F(double v) => double.IsNaN(v) || double.IsInfinity(v) ? JsonValue.Null : (JsonValue)v;
 
@@ -201,6 +203,7 @@ namespace UltrafastEngine.Plugins.Fitting
             o.Set("influence", inf);
             if (Diagnostics != null) o.Set("diagnostics", Diagnostics);
             if (Spectral != null) o.Set("spectral", Spectral);
+            if (Shape != null) o.Set("shape", Shape);
             o.Set("provenance", Provenance);
             o.Set("warnings", JsonValue.FromArray(Warnings));
             o.Set("notes", JsonValue.FromArray(Notes));
@@ -223,6 +226,8 @@ namespace UltrafastEngine.Plugins.Fitting
             public List<CondEval> Cond = new List<CondEval>();
             /// <summary>The first training condition's result (the one returned by the run).</summary>
             public RunResult Result; public double[] Data; public double[] R; public double Cost;
+            /// <summary>Shape metrics (terms, then constraints) read from the simulated runs; null without shape terms / constraints.</summary>
+            public double[] M;
             public string Key;
             /// <summary>Drops what only the final report reads from every condition's result (pulses after each element, transverse profiles,
             /// probe snapshots, the compiled run). Instruments, comparisons and element records stay: <c>Predict</c> and the reports read them.</summary>
@@ -319,6 +324,9 @@ namespace UltrafastEngine.Plugins.Fitting
                 if (double.IsNaN(p.Step)) p.Step = 1e-3 * p.Scale;
             }
             int n = rep.Parameters.Count;
+            var shape = ShapeProblem.FromJson(fo);
+            foreach (var nm in shape.Terms.Select(t => t.Metric.Condition).Concat(shape.Constraints.Select(c => c.Metric.Condition)).Where(c => c != null))
+                if (!conds.Any(c => !c.HeldOut && string.Equals(c.Name, nm, StringComparison.OrdinalIgnoreCase))) throw new JsonException("fit shape metric: condition \"" + nm + "\" is not a training condition of fit.conditions");
             string estName = fo.GetString("estimator", "levenbergMarquardt");
             var estimator = Estimators.Get(estName);
             rep.Estimator = estimator.Name;
@@ -335,6 +343,16 @@ namespace UltrafastEngine.Plugins.Fitting
                     latest = ev; if (bestEval == null || ev.Cost < bestEval.Cost) bestEval = ev;
                     foreach (var o in old) if (o != null && !ReferenceEquals(o, latest) && !ReferenceEquals(o, bestEval)) o.Slim();
                 }
+            }
+            // residual vector: data, shape terms, priors / smoothness, shape constraints (the constraint part depends on the multipliers of the current round)
+            void Assemble(Eval ev, double[] x)
+            {
+                IEnumerable<double> q = ev.Data;
+                if (ev.M != null) q = q.Concat(shape.TermResiduals(ev.M));
+                q = q.Concat(Penalties(x, rep.Parameters, regs, deps));
+                if (ev.M != null) q = q.Concat(shape.ConstraintResiduals(ev.M));
+                ev.R = q.ToArray();
+                ev.Cost = ev.R.Sum(v => v * v);
             }
             Eval Evaluate(double[] x, bool withHeld = false, bool track = true)
             {
@@ -370,15 +388,15 @@ namespace UltrafastEngine.Plugins.Fitting
                 var train = ev.Cond.Where(q => !q.Cond.HeldOut).ToList();
                 ev.Result = train[0].Result;
                 ev.Data = train.SelectMany(q => q.Data).ToArray();
-                ev.R = ev.Data.Concat(Penalties(x, rep.Parameters, regs, deps)).ToArray();
-                ev.Cost = ev.R.Sum(v => v * v);
+                if (shape.Any) ev.M = shape.Metrics(name => name == null ? train[0].Result : train.First(q => string.Equals(q.Cond.Name, name, StringComparison.OrdinalIgnoreCase)).Result);
+                Assemble(ev, x);
                 ev.Key = Key(x);
                 if (track) Track(ev);
                 return ev;
             }
             var x0 = rep.Parameters.Select(p => p.Initial).ToArray();
             var e0 = Evaluate(x0, true);
-            if (e0.Data.Length == 0) throw new JsonException("fit: no instrument has \"measured\" data to fit");
+            if (e0.Data.Length == 0 && !shape.Any) throw new JsonException("fit: no instrument has \"measured\" data to fit (or give fit.terms / fit.constraints)");
             if (fo.GetBool("freezeGrid", true))
             {
                 // twice the planned bandwidth: the parameters move during the fit (more SPM, other chirps); each condition has its own grid
@@ -394,7 +412,7 @@ namespace UltrafastEngine.Plugins.Fitting
             if (firstTrain.Grid != null) runJson.Set("grid", JsonValue.Parse(firstTrain.Grid.ToJson(false)));   // the fitted run keeps the first condition's grid
             rep.Chi2Initial = e0.Cost; rep.Points = e0.Cond.Where(q => !q.Cond.HeldOut).Sum(q => q.Result.Comparisons().Sum(c => c.Points));   // points outside an instrument's range (residual 0) do not count
             var before = e0.Cond.SelectMany(q => q.Result.Comparisons().Select(c => (Key: Pre(q.Cond) + c.Instrument, c.Chi2, c.RmsError))).ToDictionary(t => t.Key, t => (t.Chi2, t.RmsError));
-            if (rep.Points < n) rep.Warnings.Add("fewer data points than parameters: the fit is under-determined (priors and smoothness help)");
+            if (rep.Points < n && !shape.Any) rep.Warnings.Add("fewer data points than parameters: the fit is under-determined (priors and smoothness help)");
             rep.Simulated = Layer(e0, rep, x0, "the system as described (initial parameter values): the forward model before fitting", multi);
             // ------------------------------------------------------------ estimate
             var cache = new Dictionary<string, (double[] R, double Cost)>();
@@ -413,15 +431,42 @@ namespace UltrafastEngine.Plugins.Fitting
             rep.Converged = er.Converged; rep.Iterations = er.Iterations;
             rep.Notes.AddRange(er.Notes); rep.Warnings.AddRange(er.Warnings);
             var x = er.X;
+            double[] shapeM = null; int shapeRounds = 0; bool shapeOk = false;
+            if (shape.Constraints.Count > 0)
+            {
+                // constraint rounds: solve, read the violation, then raise the penalty weight / update the multipliers and solve again from the last point
+                double prevViolation = double.PositiveInfinity;
+                for (int round = 1; ; round++)
+                {
+                    shapeRounds = round;
+                    var ev = Evaluate(x, false, false);
+                    shapeM = ev.M; double violation = shape.MaxViolation(shapeM);
+                    shapeOk = violation <= shape.Tolerance;
+                    if (shapeOk || round >= shape.Rounds) break;
+                    shape.Update(shapeM, violation, prevViolation); prevViolation = violation;
+                    lock (cache) cache.Clear();
+                    lock (trackLock) bestEval = null;
+                    problem.X0 = x;
+                    er = estimator.Estimate(problem, fo);
+                    rep.CostHistory.AddRange(er.CostHistory);
+                    rep.Converged = er.Converged; rep.Iterations += er.Iterations;
+                    rep.Notes.AddRange(er.Notes); rep.Warnings.AddRange(er.Warnings);
+                    x = er.X;
+                }
+                if (!shapeOk) rep.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "constraints not satisfied after {0} rounds (largest violation {1:G3} x its scale, tolerance {2:G3}): the constraints may be infeasible inside the parameter bounds; raise constraintRounds or penaltyWeight, or relax a limit", shapeRounds, shape.MaxViolation(shapeM), shape.Tolerance));
+                rep.Notes.Add(string.Format(CultureInfo.InvariantCulture, "constraints ({0}): {1} round(s), penalty weight {2:G4}; the covariance leaves out the constraint rows (it is that of the data, priors and shape terms; a constraint that is active is not reflected in the sigma)", shape.Method, shapeRounds, shape.Mu));
+            }
             // the optimum with the held-out conditions evaluated too (they are never in the cost)
             Eval cur; string kx = Key(x);
             lock (trackLock) cur = new[] { latest, bestEval }.FirstOrDefault(c => c != null && c.Key == kx && c.Cond.Count == conds.Count);
-            if (cur == null) cur = Evaluate(x, true);
+            if (cur == null) cur = Evaluate(x, true); else if (shape.Any) Assemble(cur, x);   // a stored evaluation may come from an earlier round
+            if (shape.Any) rep.Shape = shape.ToJson(cur.M, shapeRounds, shapeOk || shape.Constraints.Count == 0);
             // ------------------------------------------------------------ uncertainties at the optimum
             var (J, jacRuns) = Jacobian(x, cur, rep, xx => { var je = Evaluate(xx, true, false); je.Slim(); return je; });
             int mm = cur.R.Length, md = cur.Data.Length, mPts = cur.Cond.Where(q => !q.Cond.HeldOut).Sum(q => q.Result.Comparisons().Sum(c => c.Points));   // mPts: compared points only (not those outside a range)
+            int mdt = md + shape.Terms.Count;   // rows that carry information about the parameters from the instruments and the shape terms
             var H = new double[n, n];
-            for (int a = 0; a < n; a++) for (int b = 0; b < n; b++) { double s = 0; for (int k = 0; k < mm; k++) s += J[k, a] * J[k, b]; H[a, b] = s; }
+            for (int a = 0; a < n; a++) for (int b = 0; b < n; b++) { double s = 0; for (int k = 0; k < mm - shape.Constraints.Count; k++) s += J[k, a] * J[k, b]; H[a, b] = s; }   // the constraint rows (the last ones) are a numerical device: their curvature depends on the penalty weight, so they stay out of the covariance
             rep.Chi2Final = cur.Cost; rep.DataChi2Final = cur.Data.Sum(v => v * v);
             rep.ReducedChi2 = mPts > n ? rep.DataChi2Final / (mPts - n) : double.NaN;
             double s2 = rep.ReducedChi2 > 1 ? rep.ReducedChi2 : 1;
@@ -457,9 +502,9 @@ namespace UltrafastEngine.Plugins.Fitting
                 p.NearBound = !p.HitBound && !double.IsInfinity(range) && range > 0 && Math.Min(x[a] - p.Min, p.Max - x[a]) < 0.01 * range;
                 if (p.HitBound) rep.Warnings.Add("parameter " + p.Name + " ended at its " + p.BoundSide + " bound (" + p.Value.ToString("G5", CultureInfo.InvariantCulture) + "): the covariance sigma is not valid there" + (fo.GetBool("profile", false) ? "; use the profile interval" : " (set \"profile\": true for the profile-likelihood interval)") + ", or widen min / max and check the model");
                 else if (p.NearBound) rep.Warnings.Add("parameter " + p.Name + " is within 1 % of its range of a bound (" + p.Value.ToString("G5", CultureInfo.InvariantCulture) + "): the bound may be shaping the result");
-                double hd = 0; for (int k = 0; k < md; k++) hd += J[k, a] * J[k, a];
-                double hmax = Enumerable.Range(0, n).Max(b => { double s = 0; for (int k = 0; k < md; k++) s += J[k, b] * J[k, b]; return s; });
-                if (hd <= 1e-12 * Math.Max(1e-300, hmax)) rep.Warnings.Add("parameter " + p.Name + " does not affect any measured instrument: it is not determined by the data" + (double.IsNaN(p.PriorSigma) ? "" : " (only by its prior)"));
+                double hd = 0; for (int k = 0; k < mdt; k++) hd += J[k, a] * J[k, a];
+                double hmax = Enumerable.Range(0, n).Max(b => { double s = 0; for (int k = 0; k < mdt; k++) s += J[k, b] * J[k, b]; return s; });
+                if (hd <= 1e-12 * Math.Max(1e-300, hmax)) rep.Warnings.Add("parameter " + p.Name + " does not affect any measured instrument or shape term: it is not determined by the data" + (double.IsNaN(p.PriorSigma) ? "" : " (only by its prior)"));
             }
             // ------------------------------------------------------------ profile likelihood (opt-in: one constrained fit per profile point)
             if (fo.GetBool("profile", false))
@@ -493,7 +538,9 @@ namespace UltrafastEngine.Plugins.Fitting
             var rows = new List<(string Owner, int Count)>();
             foreach (var q in cur.Cond.Where(q => !q.Cond.HeldOut))
                 foreach (var c in q.Result.Comparisons()) rows.Add((Pre(q.Cond) + c.Instrument, c.Residuals.Length));
-            rows.Add(("priors", mm - md));
+            if (shape.Terms.Count > 0) rows.Add(("shape terms", shape.Terms.Count));
+            rows.Add(("priors", mm - md - shape.Terms.Count - shape.Constraints.Count));
+            if (shape.Constraints.Count > 0) rows.Add(("constraints", shape.Constraints.Count));
             for (int a = 0; a < n; a++)
             {
                 double tot = 0; for (int k = 0; k < mm; k++) tot += J[k, a] * J[k, a];
