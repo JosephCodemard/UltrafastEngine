@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **995 tests** in 108 classes. **688** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1006 tests** in 109 classes. **699** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -44,6 +44,7 @@ Every C# test of the engine: **995 tests** in 108 classes. **688** of them check
 | [Fitting plugin: diagnostics](#fittingdiagnosticstests) | `FittingDiagnosticsTests` | 6 | 6 |
 | [Fitting plugin: pulse energy scale](#fittingenergyscaletests) | `FittingEnergyScaleTests` | 4 | 3 |
 | [Memory safety: fitting](#fittingmemorytests) | `FittingMemoryTests` | 2 | 2 |
+| [Fitting plugin: shape metrics](#fittingshapetests) | `FittingShapeTests` | 11 | 11 |
 | [Foundations: JSON, expressions, NPZ, FFT, dispersion maths, materials, Fresnel, thin films, Treacy](#foundationtests) | `FoundationTests` | 10 | 7 |
 | [FROG geometries: PG, SD, XFROG, kind inference](#frogkindstests) | `FrogKindsTests` | 5 | 5 |
 | [Gain catalogue consistency (Fuchtbauer-Ladenburg)](#gaincatalogueconsistencytests) | `GainCatalogueConsistencyTests` | 2 | 2 |
@@ -779,6 +780,24 @@ Memory safety: fitting.
 |---|---|---|
 | `Fit_ManyEvaluations_KeepABoundedNumberOfFullResults` | a fit keeps the latest and the best result only (the old residual cache kept up to 65) | at most 4 full results alive at any time, with 28 evaluations |
 | `Fit_ResultIsBitIdenticalToTheUnboundedCacheVersion` | values recorded from the fit before the memory changes (the cache and slimming must not change a number) | 1e-9 relative (the last bits differ between CPU architectures) |
+
+## FittingShapeTests
+
+Fitting plugin: shape metrics.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Constraint_AtMostAndEquality_HoldTheLimit` | the same constraint from the other side: starting at negative GDD the optimum is -g* | 5e-3 relative |
+| `Constraint_AugmentedLagrangian_SolvesTheKnownProblem` | analytic optimum of the constrained chirp problem: \|g\| = T^2 sqrt(1.25) / (4 ln2); multiplier 20 | 5e-3 relative |
+| `Constraint_BadInput_IsExplained` | errors name the key and the fix | message |
+| `Constraint_Inactive_LeavesTheOptimum` | constraint that already holds: no multiplier, the unconstrained optimum is kept | 1e-2 fs^2 |
+| `Constraint_PenaltyAndAugmentedLagrangian_Agree` | penalty and augmented Lagrangian reach the same optimum of the same constrained problem | 5e-3 relative |
+| `GddMetric_ReadsTheLinearSystemGdd` | a transform with a constant GDD of 3000 fs^2 on a transform-limited pulse: the output GDD is 3000 fs^2 at the carrier, at a wavelength and as a band mean | 1e-3 relative |
+| `LobeMetrics_CountsSatellitesAboveTheLevel` | two Gaussians 2 ps apart, the second at 30 % and a third at 5 %: satellites above the 10 % level are counted | exact count |
+| `LobeMetrics_Gaussian_MatchesTheAnalyticFractions` | Gaussian intensity: main lobe above level L holds erf(sqrt(ln(1/L))) of the energy; FWHM T | 1e-3 relative |
+| `ShapeTerm_WithoutConstraint_FindsTheTransformLimit` | Gaussian pulse: FWHM(g) = T sqrt(1 + (4 ln2 g / T^2)^2); unconstrained optimum g = 0 | 1e-2 fs^2 relative 1e-3 |
+| `SpectrumMetrics_Gaussian_MatchesTheAnalyticEdgesAndBands` | Gaussian spectrum exp(-(x - c)^2 / 2 s^2): the 10 % edges are c +- s sqrt(2 ln 10); centroid c, rms width s, band fraction erf | 1e-3 relative |
+| `SpectrumMetrics_OfARun_MatchTheGaussianPulse` | transform-limited Gaussian pulse: spectral rms width in frequency sigma_nu = 0.4413 / (2 sqrt(2 ln2) T) -> sigma_lambda = lambda^2 sigma_nu / c; centroid at the carrier | 1e-2 relative (width), 1e-3 (centroid) |
 
 ## FoundationTests
 

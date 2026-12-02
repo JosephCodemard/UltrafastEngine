@@ -70,7 +70,31 @@ namespace UltrafastEngine.Plugins.Fitting
                 .Bool("profile", "Profile-likelihood intervals (68 % and 95 %) for the parameters: one constrained fit per interval end, valid where the covariance sigma is not (bounds, non-linear models)", "false")
                 .Free("profileParameters", ParamType.Array, "Names of the parameters to profile (default: all)")
                 .Int("profileMaxRuns", "Constrained fits allowed per interval end", "12")
-                .ListOf("spectralBands", "fitting:band", "Wavelength bands whose energy fraction is reported per condition and spectrometer next to the centroid and rms width"));
+                .ListOf("spectralBands", "fitting:band", "Wavelength bands whose energy fraction is reported per condition and spectrometer next to the centroid and rms width")
+                .ListOf("terms", "fitting:shapeTerm", "Shape metrics of the simulated spectrum or output pulse driven towards a target: residual (metric - target) / sigma joins the cost")
+                .ListOf("constraints", "fitting:shapeConstraint", "Shape metrics held below, above or at a limit, by a penalty or an augmented Lagrangian (rounds of fits)")
+                .Enum("constraintMethod", new[] { "penalty", "augmentedLagrangian" }, "How constraints are enforced: penalty weight raised every round, or multipliers updated every round (exact at a finite weight)", "augmentedLagrangian")
+                .Num("penaltyWeight", "", "Starting weight mu of the squared constraint violation (in units of chi^2 per squared constraint scale)", "100")
+                .Num("penaltyGrowth", "", "Factor that mu grows by when a round did not satisfy the constraints (augmented Lagrangian: when the violation fell by less than 4x)", "10")
+                .Int("constraintRounds", "Most rounds (fits) of the constraint handling", "10")
+                .Num("constraintTolerance", "", "Largest accepted violation, in units of the constraint scale", "1e-3"));
+            ctx.RegisterSpecKeys(new ComponentSpec("fitting:shapeTerm", "", "A shape metric as a cost term of a fit (fitting plugin).").DocAt("plugins/fitting.md#shape-metrics-terms-and-constraints")
+                .Enum("metric", ShapeMetric.SpectrumKinds.Concat(ShapeMetric.PulseKinds).ToArray(), "The number read from the simulated run (spectrum: of a spectrometer; the rest: of the output pulse)", required: true)
+                .Num("target", "metric unit", "Value the metric is driven to", required: true).Num("sigma", "metric unit", "Miss that counts as one unit of chi^2", required: true)
+                .Num("weight", "", "Multiplies the squared residual", "1").Str("name", "Label in the report", "the metric")
+                .Str("instrument", "Spectrometer name (spectrum metrics)", "the first spectrometer").Str("condition", "Training condition read (multi-condition fits)", "the first training condition")
+                .Num("fromNm", "nm", "bandFraction / gddFs2 band: lower edge", "0").Num("toNm", "nm", "bandFraction / gddFs2 band: upper edge")
+                .Num("level", "", "edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe", "0.1")
+                .Num("atNm", "nm", "gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band)", "the carrier"));
+            ctx.RegisterSpecKeys(new ComponentSpec("fitting:shapeConstraint", "", "A constraint on a shape metric of a fit (fitting plugin).").DocAt("plugins/fitting.md#shape-metrics-terms-and-constraints")
+                .Enum("metric", ShapeMetric.SpectrumKinds.Concat(ShapeMetric.PulseKinds).ToArray(), "The number read from the simulated run", required: true)
+                .Enum("relation", new[] { "atMost", "atLeast", "equals" }, "metric <= value, metric >= value or metric = value", required: true)
+                .Num("value", "metric unit", "The limit", required: true).Num("scale", "metric unit", "Unit of the violation (tolerances and weights refer to it)", "abs(value), or 1 when value is 0")
+                .Str("name", "Label in the report", "the metric")
+                .Str("instrument", "Spectrometer name (spectrum metrics)", "the first spectrometer").Str("condition", "Training condition read (multi-condition fits)", "the first training condition")
+                .Num("fromNm", "nm", "bandFraction / gddFs2 band: lower edge", "0").Num("toNm", "nm", "bandFraction / gddFs2 band: upper edge")
+                .Num("level", "", "edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe", "0.1")
+                .Num("atNm", "nm", "gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band)", "the carrier"));
             ctx.RegisterSpecKeys(new ComponentSpec("fitting:band", "", "A wavelength band for the spectral metrics of a fit (fitting plugin).").DocAt("plugins/fitting.md#fit-diagnostics")
                 .Str("name", "Label", "fromNm-toNm").Num("fromNm", "nm", "Lower edge", "0").Num("toNm", "nm", "Upper edge (omit: no upper edge, e.g. everything above 1100 nm)"));
             ctx.RegisterSpecKeys(new ComponentSpec("fitting:condition", "", "One operating condition of a multi-condition fit (fitting plugin).").DocAt("plugins/fitting.md#fitting-across-conditions")

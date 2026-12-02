@@ -1283,6 +1283,41 @@
           },
           "description": "Wavelength bands whose energy fraction is reported per condition and spectrometer next to the centroid and rms width"
         },
+        "terms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/obj.fitting:shapeTerm"
+          },
+          "description": "Shape metrics of the simulated spectrum or output pulse driven towards a target: residual (metric - target) / sigma joins the cost"
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/obj.fitting:shapeConstraint"
+          },
+          "description": "Shape metrics held below, above or at a limit, by a penalty or an augmented Lagrangian (rounds of fits)"
+        },
+        "constraintMethod": {
+          "type": "string",
+          "enum": ["penalty", "augmentedLagrangian"],
+          "description": "How constraints are enforced: penalty weight raised every round, or multipliers updated every round (exact at a finite weight) Default: augmentedLagrangian."
+        },
+        "penaltyWeight": {
+          "type": "number",
+          "description": "Starting weight mu of the squared constraint violation (in units of chi^2 per squared constraint scale) Default: 100."
+        },
+        "penaltyGrowth": {
+          "type": "number",
+          "description": "Factor that mu grows by when a round did not satisfy the constraints (augmented Lagrangian: when the violation fell by less than 4x) Default: 10."
+        },
+        "constraintRounds": {
+          "type": "integer",
+          "description": "Most rounds (fits) of the constraint handling Default: 10."
+        },
+        "constraintTolerance": {
+          "type": "number",
+          "description": "Largest accepted violation, in units of the constraint scale Default: 1e-3."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -1598,6 +1633,137 @@
           "description": "Free text."
         }
       },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.fitting:shapeTerm": {
+      "type": "object",
+      "description": "A shape metric as a cost term of a fit (fitting plugin). (docs/plugins/fitting.md#shape-metrics-terms-and-constraints) [plugin: fitting]",
+      "properties": {
+        "metric": {
+          "type": "string",
+          "enum": ["centroidNm", "rmsWidthNm", "bandFraction", "edgeLowNm", "edgeHighNm", "edgeWidthNm", "fwhmS", "mainLobeFraction", "satelliteCount", "peakPowerW", "energyJ", "gddFs2", "systemGddFs2"],
+          "description": "The number read from the simulated run (spectrum: of a spectrometer; the rest: of the output pulse)"
+        },
+        "target": {
+          "type": "number",
+          "description": "Value the metric is driven to [metric unit]"
+        },
+        "sigma": {
+          "type": "number",
+          "description": "Miss that counts as one unit of chi^2 [metric unit]"
+        },
+        "weight": {
+          "type": "number",
+          "description": "Multiplies the squared residual Default: 1."
+        },
+        "name": {
+          "type": "string",
+          "description": "Label in the report Default: the metric."
+        },
+        "instrument": {
+          "type": "string",
+          "description": "Spectrometer name (spectrum metrics) Default: the first spectrometer."
+        },
+        "condition": {
+          "type": "string",
+          "description": "Training condition read (multi-condition fits) Default: the first training condition."
+        },
+        "fromNm": {
+          "type": "number",
+          "description": "bandFraction / gddFs2 band: lower edge [nm] Default: 0."
+        },
+        "toNm": {
+          "type": "number",
+          "description": "bandFraction / gddFs2 band: upper edge [nm]"
+        },
+        "level": {
+          "type": "number",
+          "description": "edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe Default: 0.1."
+        },
+        "atNm": {
+          "type": "number",
+          "description": "gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band) [nm] Default: the carrier."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["metric", "target", "sigma"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.fitting:shapeConstraint": {
+      "type": "object",
+      "description": "A constraint on a shape metric of a fit (fitting plugin). (docs/plugins/fitting.md#shape-metrics-terms-and-constraints) [plugin: fitting]",
+      "properties": {
+        "metric": {
+          "type": "string",
+          "enum": ["centroidNm", "rmsWidthNm", "bandFraction", "edgeLowNm", "edgeHighNm", "edgeWidthNm", "fwhmS", "mainLobeFraction", "satelliteCount", "peakPowerW", "energyJ", "gddFs2", "systemGddFs2"],
+          "description": "The number read from the simulated run"
+        },
+        "relation": {
+          "type": "string",
+          "enum": ["atMost", "atLeast", "equals"],
+          "description": "metric <= value, metric >= value or metric = value"
+        },
+        "value": {
+          "type": "number",
+          "description": "The limit [metric unit]"
+        },
+        "scale": {
+          "type": "number",
+          "description": "Unit of the violation (tolerances and weights refer to it) [metric unit] Default: abs(value), or 1 when value is 0."
+        },
+        "name": {
+          "type": "string",
+          "description": "Label in the report Default: the metric."
+        },
+        "instrument": {
+          "type": "string",
+          "description": "Spectrometer name (spectrum metrics) Default: the first spectrometer."
+        },
+        "condition": {
+          "type": "string",
+          "description": "Training condition read (multi-condition fits) Default: the first training condition."
+        },
+        "fromNm": {
+          "type": "number",
+          "description": "bandFraction / gddFs2 band: lower edge [nm] Default: 0."
+        },
+        "toNm": {
+          "type": "number",
+          "description": "bandFraction / gddFs2 band: upper edge [nm]"
+        },
+        "level": {
+          "type": "number",
+          "description": "edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe Default: 0.1."
+        },
+        "atNm": {
+          "type": "number",
+          "description": "gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band) [nm] Default: the carrier."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["metric", "relation", "value"],
       "patternProperties": {
         "^_": {}
       },

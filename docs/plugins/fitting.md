@@ -451,6 +451,55 @@ The covariance sigma assumes the cost is a parabola around the optimum. Three op
 "fit": { "profile": true, "spectralBands": [ {"name": "920-1000", "fromNm": 920, "toNm": 1000}, {"name": ">1100", "fromNm": 1100} ] }
 ```
 
+### Shape metrics: terms and constraints
+
+A fit can be driven by the shape of the simulated spectrum or pulse as well as by recorded data. A spectrum-only cost, for example, can select an
+unphysical optimum (a pulse that has split, a soliton that has moved to the red) that matches the spectrum and nothing else. Two lists in the
+`fit` block add shape metrics to the problem; with them, `fit` needs no recorded data at all.
+
+* **`terms`** drive a metric to a target: the residual `sqrt(weight) (metric - target) / sigma` joins the cost, so `sigma` is the miss that counts as one unit of chi².
+* **`constraints`** hold a metric `atMost`, `atLeast` or `equals` a `value`. The violation is normalised by `scale` (default `abs(value)`, or 1 for a limit of 0):
+  `c = (metric - value) / scale` for `atMost` and `equals`, `c = (value - metric) / scale` for `atLeast`.
+
+| metric | reads | key |
+|---|---|---|
+| `centroidNm`, `rmsWidthNm` | centroid and rms width of the spectrum of a spectrometer (`instrument`, default the first) | |
+| `bandFraction` | share of the spectrum's energy between `fromNm` and `toNm` | `fromNm`, `toNm` |
+| `edgeLowNm`, `edgeHighNm`, `edgeWidthNm` | outermost wavelengths where the spectrum reaches `level` (default 0.1) of its peak, and their difference | `level` |
+| `fwhmS` | full width at half maximum of the main lobe of the output pulse's intensity | |
+| `mainLobeFraction` | energy of the main lobe over the total energy; the lobes are the contiguous regions with intensity above `level` (default 0.1) of the peak | `level` |
+| `satelliteCount` | number of lobes other than the main lobe, at the same `level` | `level` |
+| `peakPowerW`, `energyJ` | peak power and energy of the output pulse | |
+| `gddFs2`, `systemGddFs2` | group-delay dispersion (fs²) of the output's x spectral phase, or of the phase of output over input: at the carrier, at `atNm`, or averaged over `fromNm` .. `toNm` where the spectrum holds at least 1 % of its peak | `atNm` or `fromNm` / `toNm` |
+
+The metrics are read from the output pulse and the spectrometers of the run (`condition` names the training condition in a multi-condition fit; default the first).
+`gddFs2` is the output's, so it is the system's only for a pulse that enters with a flat spectral phase; `systemGddFs2` is the phase of output over input, the linear system's GDD whatever chirp the input carries (the system must not change the grid). The band mean is weighted by the spectral intensity.
+
+```json
+"fit": {
+  "parameters": [ { "path": "element:comp/operators/0/gddFs2", "min": -9000, "max": 9000 } ],
+  "terms": [ { "metric": "centroidNm", "target": 1030, "sigma": 2 } ],
+  "constraints": [
+    { "metric": "satelliteCount", "relation": "atMost", "value": 0 },
+    { "metric": "mainLobeFraction", "relation": "atLeast", "value": 0.9, "scale": 0.01 },
+    { "metric": "bandFraction", "fromNm": 1100, "relation": "atMost", "value": 0.02, "scale": 0.005 }
+  ],
+  "constraintMethod": "augmentedLagrangian"
+}
+```
+
+**How constraints are enforced.** Each constraint adds one residual, so every estimator handles them and the residual count never changes. The fit then runs
+in rounds, each a full fit started from the last one, until the largest violation is below `constraintTolerance` (default 1e-3, in units of the scale) or
+`constraintRounds` (10) is reached.
+
+* `penalty`: residual `sqrt(mu) max(0, c)` (equality: `sqrt(mu) c`). `mu` starts at `penaltyWeight` (100) and grows by `penaltyGrowth` (10) every round. The violation falls as `1/mu`.
+* `augmentedLagrangian` (default): residual `sqrt(mu) max(0, c + lambda / (2 mu))`, and `lambda <- max(0, lambda + 2 mu c)` after every round (equality: no `max`). `mu` grows only when the violation fell by less than a factor 4.
+  The constraint is met at a finite `mu`, which keeps the problem better conditioned than the penalty at large `mu`.
+
+`lambda` is the multiplier: at the optimum an active constraint costs `lambda` units of chi² per unit of its scale (the price of the limit); it is reported as `multiplier`.
+`fit.json → shape` lists each term (`value`, `residual`) and constraint (`value`, `violation` in the metric's unit, `active`, `multiplier`), the rounds used and whether all constraints are satisfied.
+If they are not (infeasible limits, or too few rounds) a warning says so. The covariance and sigma of the parameters leave the constraint rows out (they depend on the penalty weight), so an active constraint does not narrow them. `satelliteCount` and `edge*` change in jumps or kinks: prefer `cmaes` to `levenbergMarquardt` for them, or constrain a smooth metric such as `mainLobeFraction`.
+
 ### Applying the fitted transforms to new inputs
 
 ```bash
@@ -648,10 +697,10 @@ Accessors: `fit_report`, `fitted_system`, `reconstructed_pulse`. Measured data i
 
 ## What is checked
 
-The tests (`FittingConditionsTests`, `FittingDiagnosticsTests`, `FittingMemoryTests`, the transform tests; rows in [Testing](../testing.md)) pin these against analytic answers:
+The tests (`FittingConditionsTests`, `FittingDiagnosticsTests`, `FittingShapeTests`, `FittingMemoryTests`, the transform tests; rows in [Testing](../testing.md)) pin these against analytic answers:
 a transform's phase equals the same dispersion element; every operator inverts; a fit across conditions recovers shared
 parameters (1e-3) and predicts a held-out condition within the noise, or flags that it cannot; every dependence kind
-matches its formula (1e-12); a 28-evaluation fit keeps fewer than 5 full results alive; the profile interval of a linear problem equals the analytic one (1e-3), a nonquadratic cost gives its exact crossings, a bound cuts the interval and raises the flag. Not checked: fits to real
+matches its formula (1e-12); a 28-evaluation fit keeps fewer than 5 full results alive; the profile interval of a linear problem equals the analytic one (1e-3), a nonquadratic cost gives its exact crossings, a bound cuts the interval and raises the flag; a chirp constrained to a pulse no shorter than 150 fs lands on the analytic GDD with the analytic multiplier, by the penalty method and by the augmented Lagrangian alike (5e-3). Not checked: fits to real
 lab recordings (only synthetic data with known answers).
 
 ## Limitations
