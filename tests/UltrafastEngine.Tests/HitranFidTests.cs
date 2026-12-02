@@ -81,11 +81,15 @@ namespace UltrafastEngine.Tests
                 var air = Air(file); var idx = Index(air); double L = ThinLength(idx, 0);
                 var l = idx.Lines.LineAt(0); double gamma = 2 * Math.PI * 299792458.0 * 100.0 * l.GammaLCm1, t2 = 1.0 / gamma;
                 Assert.True(l.GammaDCm1 < 0.02 * l.GammaLCm1, "the line is Lorentzian (Doppler width 1 % of the Lorentz width)");
-                var res = Commands.Execute(Request(air, L, 220e-12, "windowsS", new[] { new[] { 0.5 * t2, 1.5 * t2 }, new[] { 1.5 * t2, 3.0 * t2 } }, "fitWindowS", new[] { 0.5 * t2, 3.0 * t2 }, "byMolecule", false));
+                var res = Commands.Execute(Request(air, L, 220e-12, "windowsS", new[] { new[] { 0.5 * t2, 1.5 * t2 }, new[] { 1.5 * t2, 3.0 * t2 }, new[] { -20.0 * t2, -200e-15 } }, "fitWindowS", new[] { 0.5 * t2, 3.0 * t2 }, "byMolecule", false));
                 var w = res.GetArray("windows");
                 double e1 = w[0].AsObject().GetDouble("energyJ", 0), e2 = w[1].AsObject().GetDouble("energyJ", 0);
                 Assert.Close(AnalyticEnergy(idx, 0, L, 0, 0.5 * t2, 1.5 * t2), e1, 0.03, 0, "FID energy in the first window");
                 Assert.Close(AnalyticEnergy(idx, 0, L, 0, 1.5 * t2, 3.0 * t2), e2, 0.03, 0, "FID energy in the second window");
+                Assert.True(w[2].AsObject().GetDouble("energyJ", 0) < 1e-4 * e1, "causality: no FID before the pulse");
+                double ln2 = Math.Log(2.0), p0 = Pe / (Tau * Math.Sqrt(Math.PI / (4 * ln2))), a2 = p0 * Tau * Tau * Math.PI / (2 * ln2);
+                double a0L = 100.0 * l.StrengthCm2 / (Math.PI * l.GammaLCm1) * L;
+                Assert.Close(a0L * gamma * a2 / (2 * Pe), res.GetDouble("absorbedFraction", 0), 0.03, 0, "absorbed fraction (spectral overlap) = alpha0 L Gamma |A(w0)|^2 / (2 E)");
                 var dec = res.GetObject("decay");
                 Assert.Close(0.5 * t2, dec.GetDouble("intensityEfoldS", 0), 0.02, 0, "power e-fold = 1/(2 Gamma)");
                 Assert.Close(t2, dec.GetDouble("fieldEfoldS", 0), 0.02, 0, "field e-fold = 1/Gamma");
@@ -99,26 +103,30 @@ namespace UltrafastEngine.Tests
             finally { File.Delete(file); }
         }
 
-        [Test(Reference = "the initial FID amplitude (alpha0 Gamma / 2 = 1e4 c S) does not depend on the line width; the decay rate follows it", Tolerance = "3 % of the energy, 2 % of the e-fold time")]
+        [Test(Reference = "the initial FID amplitude (alpha0 Gamma / 2 = 1e4 c S) does not depend on the line width at equal S L; the decay rate follows the width", Tolerance = "3 % of the extrapolated initial amplitude, 2 % of the e-fold time")]
         public void FidAmplitude_DoesNotDependOnTheWidth_TheDecayDoes()
         {
+            double L = double.NaN; var amps = new double[2]; var listed = new double[2]; int k = 0;
             foreach (double g in new[] { 1.0, 2.0 })
             {
                 string file = WriteLines(Line(Nu0, 1e-21, g));
                 try
                 {
-                    var air = Air(file); var idx = Index(air); double L = ThinLength(idx, 0) * (g / 1.0);   // equal 1e4 c S L: alpha0 L scales with 1/gamma, so a longer path keeps S L fixed
+                    var air = Air(file); var idx = Index(air);
+                    if (double.IsNaN(L)) L = ThinLength(idx, 0);              // the same path for both widths: equal S L
                     double gamma = 2 * Math.PI * 299792458.0 * 100.0 * idx.Lines.LineAt(0).GammaLCm1, t2 = 1.0 / gamma;
                     var res = FidDiagnostics.Run(Request(air, L, 220e-12, "windowsS", new[] { new[] { 0.0, 1.0 * t2 } }, "fitWindowS", new[] { 0.3 * t2, 2.5 * t2 }, "byMolecule", false));
                     double e = res.GetArray("windows")[0].AsObject().GetDouble("energyJ", 0);
-                    double ampExpected = 1e4 * 299792458.0 * idx.Lines.LineAt(0).StrengthCm2 * L;     // initial field / |A(w0)|, times |A(w0)| below
-                    double a0 = 100.0 * idx.Lines.LineAt(0).StrengthCm2 / (Math.PI * idx.Lines.LineAt(0).GammaLCm1);
-                    Assert.Close(ampExpected, a0 * L * gamma / 2.0, 1e-9, 0, "1e4 c S = alpha0 Gamma / 2");
+                    amps[k] = Math.Sqrt(e * 2 * gamma / (1 - Math.Exp(-2 * gamma * t2)));                 // field at t = 0 from the window energy and the decay
+                    listed[k] = res.GetArray("lines")[0].AsObject().GetDouble("initialFieldRelPeak", 0);
                     Assert.Close(AnalyticEnergy(idx, 0, L, 0, 0.0, 1.0 * t2), e, 0.03, 0, "energy behind the pulse, gamma = " + g);
                     Assert.Close(0.5 * t2, res.GetObject("decay").GetDouble("intensityEfoldS", 0), 0.02, 0, "decay time, gamma = " + g);
+                    k++;
                 }
                 finally { File.Delete(file); }
             }
+            Assert.Close(amps[0], amps[1], 0.03, 0, "initial FID amplitude is the same at 1 and 2 cm-1");
+            Assert.Close(listed[0], listed[1], 1e-9, 0, "the line list's initial amplitude does not depend on the width");
         }
 
         [Test(Reference = "two thin Lorentzian lines in two bands: each band gives its own analytic energy; the shares add to 1", Tolerance = "3 % of each band's energy; 2 % for the shares' sum")]
@@ -146,7 +154,7 @@ namespace UltrafastEngine.Tests
             finally { File.Delete(file); }
         }
 
-        [Test(Reference = "Lorentz width proportional to pressure at a fixed water column: the FID decay time scales as 1/p, the initial amplitude does not change", Tolerance = "3 % of the decay-time ratio")]
+        [Test(Reference = "gamma_self = gamma_air: the Lorentz width is proportional to the pressure, so the FID decay time scales as 1/p (with gamma_self != gamma_air the water partial pressure at fixed humidity breaks exact proportionality)", Tolerance = "3 % of the decay-time ratio")]
         public void PressureScan_DecayFollowsTheBroadening()
         {
             string file = WriteLines(Line(Nu0, 1e-21, 1.5));

@@ -52,7 +52,7 @@ namespace UltrafastEngine.Plugins.Hitran
             var omega = g.OmegaAbsolute;
             var (dn, alpha) = air.Compute(omega);
             var h = new Complex[n];
-            double ax = 0, absorbed = 0, total = 0;
+            double absorbed = 0, total = 0;
             for (int i = 0; i < n; i++)
             {
                 double a = alpha[i] * lengthM;
@@ -60,10 +60,9 @@ namespace UltrafastEngine.Plugins.Hitran
                 double p = pulse.Ax[i].Magnitude * pulse.Ax[i].Magnitude + pulse.Ay[i].Magnitude * pulse.Ay[i].Magnitude;
                 total += p; absorbed += p * (1.0 - Math.Exp(-a));
             }
-            ax = total;
             var fx = new Complex[n]; var fy = new Complex[n];
             for (int i = 0; i < n; i++) { fx[i] = pulse.Ax[i] * h[i]; fy[i] = pulse.Ay[i] * h[i]; }
-            return new FidField { X = SpectralTransform.FreqToTime(fx), Y = SpectralTransform.FreqToTime(fy), AbsorbedFraction = ax > 0 ? absorbed / ax : 0 };
+            return new FidField { X = SpectralTransform.FreqToTime(fx), Y = SpectralTransform.FreqToTime(fy), AbsorbedFraction = total > 0 ? absorbed / total : 0 };
         }
 
         /// <summary>sum |field|^2 dt over the samples with t - t0 in [from, to) (J when the field is in sqrt(W)).</summary>
@@ -92,27 +91,36 @@ namespace UltrafastEngine.Plugins.Hitran
             return e * g.DTime;
         }
 
-        /// <summary>Least-squares line through ln(power) against time over the window: the intensity e-fold time (s), and the rms of the residual of ln(power).</summary>
+        /// <summary>Power-weighted least-squares line through ln(power) against time over the window: the intensity e-fold time (s), and the weighted rms of
+        /// the residual of ln(power). Samples below 1e-24 of the largest FID power in the window are left out (numerical floor); the weight (the power)
+        /// keeps beat nulls of several lines from dominating the fit.</summary>
         public static (double IntensityEfoldS, double RmsLogResidual, int Samples) FitDecay(FidField f, FrequencyGrid g, double centroidS, double fromS, double toS)
         {
-            double sx = 0, sy = 0, sxx = 0, sxy = 0; int m = 0;
-            var ts = new List<double>(); var ls = new List<double>();
+            var ts = new List<double>(); var ls = new List<double>(); var ws = new List<double>(); double pmax = 0;
             for (int i = 0; i < g.N; i++)
             {
                 double t = g.Time[i] - centroidS;
                 if (t < fromS || t >= toS) continue;
                 double p = f.X[i].Real * f.X[i].Real + f.X[i].Imaginary * f.X[i].Imaginary + f.Y[i].Real * f.Y[i].Real + f.Y[i].Imaginary * f.Y[i].Imaginary;
-                if (!(p > 1e-300)) continue;
-                double l = Math.Log(p);
-                ts.Add(t - fromS); ls.Add(l);
-                sx += t - fromS; sy += l; sxx += (t - fromS) * (t - fromS); sxy += (t - fromS) * l; m++;
+                pmax = Math.Max(pmax, p);
+                ts.Add(t - fromS); ws.Add(p); ls.Add(p > 0 ? Math.Log(p) : double.NaN);
+            }
+            double sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0; int m = 0;
+            for (int i = 0; i < ts.Count; i++)
+            {
+                if (!(ws[i] > 1e-24 * pmax) || !(ws[i] > 1e-300)) continue;
+                double w = ws[i]; sw += w; sx += w * ts[i]; sy += w * ls[i]; sxx += w * ts[i] * ts[i]; sxy += w * ts[i] * ls[i]; m++;
             }
             if (m < 3) return (double.NaN, double.NaN, m);
-            double den = m * sxx - sx * sx;
+            double den = sw * sxx - sx * sx;
             if (!(Math.Abs(den) > 0)) return (double.NaN, double.NaN, m);
-            double slope = (m * sxy - sx * sy) / den, icpt = (sy - slope * sx) / m, r = 0;
-            for (int i = 0; i < m; i++) { double d = ls[i] - (icpt + slope * ts[i]); r += d * d; }
-            return (slope < 0 ? -1.0 / slope : double.PositiveInfinity, Math.Sqrt(r / m), m);
+            double slope = (sw * sxy - sx * sy) / den, icpt = (sy - slope * sx) / sw, r = 0;
+            for (int i = 0; i < ts.Count; i++)
+            {
+                if (!(ws[i] > 1e-24 * pmax) || !(ws[i] > 1e-300)) continue;
+                double d = ls[i] - (icpt + slope * ts[i]); r += ws[i] * d * d;
+            }
+            return (slope < 0 ? -1.0 / slope : double.PositiveInfinity, Math.Sqrt(r / sw), m);
         }
 
         // ------------------------------------------------------------------------------------------------ the command
@@ -143,6 +151,7 @@ namespace UltrafastEngine.Plugins.Hitran
                 + half.ToString("G4", Ic) + " s): enlarge windowS, or the FID of the lines wraps round onto the pulse.");
             var fitW = req.GetDoubleArray("fitWindowS") ?? windows[0];
 
+            int top0 = Math.Max(1, req.GetInt("topLines", 10)); int top = top0;
             var notes = new List<string>();
             var notesIn = new List<string>();
             var tAxis = grid.Time; var pt = pulse.TemporalAx(); var pty = pulse.TemporalAy();
@@ -207,10 +216,11 @@ namespace UltrafastEngine.Plugins.Hitran
             var fit = FitDecay(fidTotal, grid, tc, fitW[0], fitW[1]);
             o.Set("decay", new JsonObject().Set("fitFromS", fitW[0]).Set("fitToS", fitW[1]).Set("intensityEfoldS", fit.IntensityEfoldS).Set("fieldEfoldS", 2.0 * fit.IntensityEfoldS)
                 .Set("rmsLogResidual", fit.RmsLogResidual).Set("samples", fit.Samples));
+            var topRows = Lines(total, pulse, L, peakAmp, top0);
+            foreach (var tr in topRows) if (tr.AsObject().GetDouble("lorentzFieldEfoldS", 0) > 0.2 * half) { notes.Add("a line's field e-fold (" + tr.AsObject().GetDouble("lorentzFieldEfoldS", 0).ToString("G3", Ic) + " s) is longer than a fifth of the half window (" + half.ToString("G3", Ic) + " s): the FID wraps round or is not resolved; enlarge windowS."); break; }
             if (fit.RmsLogResidual > 0.5) notes.Add("the FID in the fit window is not a single exponential (rms of ln(power) about the fit " + fit.RmsLogResidual.ToString("G3", Ic) + "): several lines beat; read the decay of single lines from \"lines\".");
 
             // lines that drive the FID
-            int top = req.GetInt("topLines", 10);
             o.Set("lines", Lines(total, pulse, L, peakAmp, top));
 
             // pressure scan
@@ -233,7 +243,7 @@ namespace UltrafastEngine.Plugins.Hitran
             }
             if (req.GetBool("returnTrace", false))
             {
-                // log-spaced decimation of the FID power after the pulse, relative to the pulse peak power
+                // decimation (block maximum, linear in time) of the FID power, relative to the pulse peak power
                 var ts = new List<double>(); var pw = new List<double>(); int step = Math.Max(1, n / 4096);
                 for (int i = 0; i < n; i += step)
                 {

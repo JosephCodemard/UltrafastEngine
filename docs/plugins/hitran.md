@@ -130,7 +130,7 @@ The same JSON goes to `ultrafast.command`, the C API (`uf_command`) and the CLI:
 | `fitWindowS` | the first window | where the decay time is fitted (a straight line through ln of the FID power) |
 | `bands` | none | `[{name, rangeNm or rangeCm1}]`: only the lines whose centre lies in the band |
 | `byMolecule` | true | with more than one species, one component per molecule |
-| `pressuresPa` | none | repeats the fit and the first window at other pressures (same gas fractions, same humidity) |
+| `pressuresPa` | none | repeats the fit and the first window at other pressures with the same relative humidity (the water partial pressure then stays fixed, so the Lorentz width is proportional to the pressure only when `gamma_self` equals `gamma_air`; CO2 and O2 keep their mole fractions) |
 | `topLines` | 10 | how many lines to list |
 | `returnTrace` | false | adds `traceTimeS` and `traceFidPowerRelPeak` (FID power over the pulse peak power, at most 4096 points) |
 
@@ -147,7 +147,7 @@ The same JSON goes to `ultrafast.command`, the C API (`uf_command`) and the CLI:
 * `lines`: the lines with the largest FID amplitude, strongest first: centre, Lorentz and Doppler half widths (cm-1), strength (cm-2),
   optical depth at the centre, `initialFieldRelPeak` (initial FID field over the pulse peak field, from the line strength and the pulse spectrum
   at the line) and the Lorentz decay times `lorentzFieldEfoldS = 1 / Gamma` and `lorentzPowerEfoldS = 1 / (2 Gamma)`, `Gamma = 2 pi c gamma_L`.
-* `pressureScan`: the fitted decay time against pressure; the Lorentz width, and so the rate, is proportional to the pressure.
+* `pressureScan`: the fitted decay time against pressure, and the Lorentz e-fold of the strongest line (ranked by initial amplitude, not necessarily the line that drives the fitted window).
 
 **The analytic limit.** One Lorentzian line (half width `gamma_L`, `Gamma = 2 pi c gamma_L`) in the optically thin limit (`alpha0 L << 1`) and a
 pulse much shorter than `1 / Gamma` give, after the pulse,
@@ -158,13 +158,12 @@ pulse much shorter than `1 / Gamma` give, after the pulse,
 
 with `|A(w0)|` the amplitude spectrum of the pulse at the line (`sqrt(W) s`). The field decays with `1 / Gamma` and the power with `1 / (2 Gamma)`.
 The initial amplitude depends on the line strength only, not on its width: pressure broadening shortens the FID and does not raise it.
-A Doppler width multiplies the decay by `exp(-(Gamma_D t)^2 / (4 ln 2))` (`Gamma_D = 2 pi c` times the Doppler half width, in rad/s; the pulse must also be flat across the Doppler width), which is why the 0.1 cm-1 lines of air
-are not simple exponentials at long times.
+A Doppler width multiplies the decay by `exp(-(Gamma_D t)^2 / (4 ln 2))` (`Gamma_D = 2 pi c` times the Doppler half width, in rad/s; the pulse must also be flat across the Doppler width), which is why air lines (Lorentz half width about 0.1 cm-1, Doppler half width about 0.016 cm-1)
+are not simple exponentials at long times. `lorentzFieldEfoldS` and `opticalDepthAtCentre` of the line list ignore the Doppler width.
 
 **What to watch for.**
 
-* The default `cutoffCm1` of 25 truncates the wings of every line, which adds a ripple to the FID of order `1 / (pi Omega_c t)` relative to
-  `Gamma`; raise the cutoff (and keep it inside the grid span) when you compare with analytic values. The reply gives the cutoff used.
+* The default `cutoffCm1` of 25 truncates the wings of every line, which adds a ripple to the FID, growing relative to the decaying signal at times of several `1 / Gamma`; raise the cutoff (and keep it inside the grid span) when you compare with analytic values. The reply gives the cutoff used.
 * The step must cover the pulse bandwidth: lines outside the grid's band are not seen (the default step is a sixth of the pulse duration).
 * The frequency resolution is `1 / windowS`: a window shorter than a few `1 / Gamma` does not resolve the narrow lines.
 
