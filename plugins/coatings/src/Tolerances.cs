@@ -35,7 +35,7 @@ namespace UltrafastEngine.Plugins.Coatings
     internal sealed class NormalSource
     {
         private ulong _s; private bool _have; private double _spare;
-        public NormalSource(ulong seed) { _s = seed * 0x9E3779B97F4A7C15UL + 0x1234567UL; }
+        public NormalSource(ulong seed) { _s = seed; _s = Next() ^ 0x1234567UL; }       // scrambled, so neighbouring seeds give unrelated streams
         private ulong Next()
         {
             _s += 0x9E3779B97F4A7C15UL; ulong z = _s;

@@ -270,23 +270,21 @@ namespace UltrafastEngine.Plugins.Coatings
             List<Seg> chosen = null; int mUsed = 0; double achieved = double.NaN;
             for (int m = 1; m <= 41 && chosen == null; m += 2)
             {
-                double qw = (m % 2 == 1 ? opposite(true) : same(true)).D;      // m odd: the outermost layer is of the opposite kind
-                if (topR(top(m, qw)) < target) continue;
-                int steps = 400; double prevD = 0;
-                if (topR(top(m, 0)) - target > 0) throw new JsonException("topReflectance is below the reflectance of the bare spacer surface (" + topR(top(m, 0)).ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + ").");
+                double qw = opposite(true).D;                                  // the outermost layer is of the opposite kind for odd m
+                int steps = 400; double prevD = 0, prevV = topR(top(m, 0)) - target;
                 for (int i = 1; i <= steps && chosen == null; i++)
                 {
                     double d = qw * i / steps; double v = topR(top(m, d)) - target;
-                    if (v >= 0)
+                    if (v == 0 || (v > 0) != (prevV > 0))
                     {
-                        double lo = prevD, hi = d;
-                        for (int it = 0; it < 80; it++) { double mid = 0.5 * (lo + hi); if (topR(top(m, mid)) - target < 0) lo = mid; else hi = mid; }
-                        double dd = 0.5 * (lo + hi); chosen = top(m, dd); mUsed = m; achieved = topR(chosen);
+                        double lo = prevD, hi = d; bool upward = v >= 0;      // R may rise or fall with the tuned thickness (spacer H: it falls)
+                        for (int it = 0; it < 80; it++) { double mid = 0.5 * (lo + hi); bool above = topR(top(m, mid)) - target >= 0; if (above == upward) hi = mid; else lo = mid; }
+                        chosen = top(m, 0.5 * (lo + hi)); mUsed = m; achieved = topR(chosen);
                     }
-                    prevD = d;
+                    prevD = d; prevV = v;
                 }
             }
-            if (chosen == null) throw new JsonException("topReflectance cannot be reached with at most 41 layers of this H / L pair (the contrast is too small).");
+            if (chosen == null) throw new JsonException("topReflectance cannot be reached with at most 41 layers of this H / L pair by thinning the outermost layer (the contrast is too small, or the value lies outside the range the pair spans); try another value or spacer.");
             var segs = new List<Seg>(chosen); segs.Add(spacerSeg(spacer));
             for (int i = 0; i < backPairs; i++) { segs.Add(opposite(true)); segs.Add(same(true)); }
             segs.Add(opposite(true));                                       // the back mirror starts and ends with the high-contrast kind

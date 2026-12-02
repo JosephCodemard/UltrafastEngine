@@ -135,6 +135,20 @@ namespace UltrafastEngine.Tests
             Assert.Close(0.6, StackAnalysis.Response(top, L0, 20 * Math.PI / 180, true).Reflectance, 0, 1e-12, "top reflector alone");
         }
 
+        [Test(Category = "coatings", Reference = "Single-layer Airy formula for the top reflector with an H spacer: air | L (d) | infinite H; reflectance falls with d from the bare-surface value, so the target is reached on the falling branch", Tolerance = "1e-12")]
+        public void GiresTournoisGenerator_WithAHighIndexSpacer_ReachesTheTarget()
+        {
+            double nH = 2.2, nL = 1.45, target = 0.05;
+            var r = Run("coatings.gti", "H", Mat(nH), "L", Mat(nL), "incident", Mat(1.0), "substrate", Mat(1.45), "lambda0M", L0, "spacerM", 20e-6, "topReflectance", target, "spacer", "H", "backPairs", 14);
+            var info = r.GetObject("info");
+            Assert.Equal(1, info.GetInt("topLayers", 0), "one tuned layer");
+            double d = Stack.FromJson(r.GetObject("stack")).Layers[0].ThicknessM;
+            double r01 = (1 - nL) / (1 + nL), r12 = (nL - nH) / (nL + nH), del = 2 * Math.PI / L0 * nL * d;
+            var e = System.Numerics.Complex.Exp(2 * System.Numerics.Complex.ImaginaryOne * del);
+            double Ra = Math.Pow(((r01 + r12 * e) / (1 + r01 * r12 * e)).Magnitude, 2);
+            Assert.Close(target, Ra, 0, 1e-12, "Airy reflectance of air | L | H");
+        }
+
         private static JsonObject McStack()
         {
             var r = Run("coatings.bragg", "H", "Ta2O5_film", "L", "SiO2_film", "pairs", 6, "lambda0M", 1.03e-6);
@@ -178,6 +192,8 @@ namespace UltrafastEngine.Tests
             var b = Run("coatings.monte_carlo", "stack", McStack(), "wavelengthsM", wl, "thicknessErrorRel", 1e-3, "n", 50, "seed", 3, "fieldEnhancement", true);
             Assert.Equal(a.ToJson(false), b.ToJson(false), "same seed, same result");
             Assert.True(a.Has("enhancementMax") && a.GetObject("resonances").Has("fieldEnhancement"), "field enhancement statistics on request");
+            var c1 = Run("coatings.monte_carlo", "stack", McStack(), "wavelengthsM", wl, "thicknessErrorRel", 1e-3, "n", 50, "seed", 4);
+            Assert.True(c1.ToJson(false) != a.ToJson(false), "different seed, different draws");
             var z = Run("coatings.monte_carlo", "stack", McStack(), "wavelengthsM", wl, "n", 5);
             Assert.True(z.GetObject("reflectance").GetDoubleArray("std").All(v => v < 1e-12), "no errors, no spread");
             Assert.Throws<JsonException>(() => Run("coatings.monte_carlo", "stack", McStack(), "wavelengthsM", new[] { 1e-6, 0.9e-6 }, "n", 5));
