@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1017 tests** in 111 classes. **708** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1023 tests** in 112 classes. **714** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -86,6 +86,7 @@ Every C# test of the engine: **1017 tests** in 111 classes. **708** of them chec
 | [Fitting plugin: nonlinear operators (kerr, freeCarriers)](#nonlinearoperatortests) | `NonlinearOperatorTests` | 6 | 5 |
 | [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 5 | 5 |
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 9 | 6 |
+| [Pedestal decomposition](#pedestaldecompositiontests) | `PedestalDecompositionTests` | 6 | 6 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
@@ -1456,6 +1457,19 @@ Regressions from the open-bug sweep.
 | `SequentialSplitter_FedBeamOutsideTheGrid_IsReportedAndBooked_NotRenormalised` | -- | -- |
 | `SpectrumArrays_AreInGridUnits_AndTheLabelsSayHowToConvert` | Parseval for the engine's unnormalised DFT: E = sum \|A_k\|^2 dt / N = (1/2 pi) integral \|A dt\|^2 d omega; output_ax_* / output_spectrum are in grid units, not sqrt(W) and not per unit omega | 1e-9 |
 | `TiltedPlate_WithoutBeam_HasTheRefractedColoursGdd_AndMatchesTheTrackedBeam` | plane-wave phase of a tilted plate: k_z d with k_z = (w/c) sqrt(n^2 - sin^2 theta), plus the air path to the plane normal to the beam | 1e-4 |
+
+## PedestalDecompositionTests
+
+Pedestal decomposition.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Decomposition_FitsASyntheticMeasuredPedestalExactly` | a synthetic pedestal built as 0.5 x (input alone) + 2 x (ghosts alone) on the clean pulse is explained by NNLS scales 0.5 and 2 | 1e-6 relative |
+| `Decomposition_RecoversIndependentSatellitesAndReportsTheirProduct` | a pre-pulse of relative intensity 1e-3 carries 1e-3 of the pulse energy; the first ghost of a plate carries R^2 (R = ((n-1)/(n+1))^2) at 2 n_g d / c; two satellites in different windows add exactly, their product is the interaction in a third window | 0.1 % (pre-pulse), 3 % (ghost: normal-incidence Fresnel), 10 % (cross term) |
+| `LeaveOneOut_ReportsRemovedSharesOnly` | leave-one-out alone: the removed shares equal the analytic satellite energies, no interaction is reported and no fit is made | 0.1 % |
+| `Nnls_RecoversNonNegativeCoefficientsExactly` | least squares with b = A x_true, x_true >= 0, is solved exactly; a negative unconstrained solution is clamped to 0 (Lawson and Hanson 1974) | 1e-10 relative |
+| `NonlinearAndRamanSources_AreZeroInALinearSystem` | in a system with no nonlinear element the nonlinear and Raman switches change nothing: their shares are 0 (and raman, which needs nonlinear, takes its marginal path) | 1e-9 of the pre-pulse energy |
+| `SwitchOff_EditsOnlyWhatTheSourceIs` | a source that is not in the system is reported absent and costs no run; the hitran switch keeps the state of the air | exact |
 
 ## PhysicsReviewTests
 
