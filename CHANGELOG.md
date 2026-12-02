@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**NER study helpers (2026-12-02, WP MC3)**
+- `uf.study.ner_map` (efficiency, duration, bandwidth and per-window contrast improvement of a quarter-wave plate / Kerr medium / quarter-wave plate / polariser filter over two plate angles, `model="1d"` time-averaged or `"radial"` beam-averaged, dark cells masked) and `uf.study.ner_vs_ellipticity` (efficiency against ellipticity with the analytic curve and its low-B series); closed-form model in `ultrafast.calc.ner` (exact Jones / Kerr transmission, Gaussian and sech² averages); the engine agrees to 0.2 % to 0.5 % in the energy efficiency; plots `plot_ner_map`, `plot_ner_vs_ellipticity`.
+
 **Spectrogram kinds and the evolution animation (2026-12-02, WP MB1)**
 - `up.spectrogram(field, kind="gate" | "wigner" | "frog", gate_s="auto")`: Gaussian-gate spectrogram (auto gate sqrt(TL FWHM x pulse FWHM)), Wigner distribution and SHG-FROG trace of a run's pulse or of a `(t_s, envelope, carrier_wavelength_m)` field; the wavelength axis ascends. `up.chirp_from_spectrogram` returns the tilt as GDD (sign and value equal the analytic GDD to 0.1 %). `up.spectrogram_map`, `up.evolution_stills`, and `animate_evolution(layout="full")` with the spectrogram, a common colour scale and a duration / bandwidth / B trace. The default gate of `spectrogram` is now the auto gate (about 1.4 times shorter in sigma than the old matched window).
 **HITRAN FID and line-response diagnostics (2026-12-02, WP MB6)**

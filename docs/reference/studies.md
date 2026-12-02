@@ -79,6 +79,12 @@ An unknown `mode` is an error: `study mode must be scan, optimize or sensitivity
   total indices, Saltelli / Jansen estimators, N (d + 2) runs for d parameters; the sequence has 2 d dimensions, so at most 8 parameters). `analysis.sensitivities[output][parameter]` is `{first, total}` for `sobol`.
 * **coherence**: `"coherence": {"trials": 10, "at": "end"}` runs the system `trials` times with independent quantum noise (`pulse.noise`, seed + trial) and reports the first-order spectral coherence |g12(λ)| (Dudley, Genty and Coen, Rev. Mod. Phys. 78, 1135 (2006)). It needs no `parameters` or `outputs`. `analysis.coherence` holds `meanCoherence`, `wavelength_m`, `g12` and `spectrum`; `coherence.csv` has the same curves. See [Fibres](fibers.md#noise-and-coherence).
 
+## Ready-made studies
+
+`uf.study.ner_map` and `uf.study.ner_vs_ellipticity` (module `ultrafast.studies`) run the wave-plate angle maps of a nonlinear-ellipse-rotation filter, with time windows and
+the analytic efficiency overlaid: [NER filters](nonlinear.md#ner-filters-efficiency-and-contrast-improvement). They loop over `run`, because the window energies need the
+time trace, which a study output does not give.
+
 ## Output files
 
 `-o DIR` gets `study.json` (`format: "ultrafast-study-result"`, `parameters`, `outputs`, `evaluations`, `elapsedS`, `analysis`, `notes`, `rows`), `study.csv` (one row per point; parameter and output columns and a last `error` column, empty for a point that ran), `study.npz` (with `arrayOutputs`) and `coherence.csv` (coherence mode). A point that fails keeps its row with the message in `error` and NaN outputs.
