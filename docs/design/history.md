@@ -1701,3 +1701,22 @@ overlap), flags a feature whose level is the square of the mirrored one (3 dB), 
 of the quiet readings. Decisions: no automatic collection of sources from the run (the user lists them; the pedestal list of the pulse could be added later); the finder
 works on the simulated trace only (the functions take arrays, but no CLI or Python entry takes a recorded trace yet); a feature's level is its highest reading.
 
+
+## Stage 126 -- WP K8b: per-mirror report and the Level 1 weight in the calculators  (2026-12-02, `dev/wp-k8b`, macOS arm64, Apple M3)
+
+K8a found that the one-factor Kerr weight of K7 and `field_map` is about 3x low for a mirror. K8b switches both to the K8a weight and adds the report.
+
+* `coatings.n2leff` (new `plugins/coatings/src/NonlinearCommands.cs`, Python `ultrafast_coatings.n2_leff`) returns n2 Leff at the carrier and on a wavelength axis,
+  per layer n2 Leff, the peak local intensity eta and the peak |E|^2, and with `carriers` the effective enhancement, path and Drude index of the operator.
+  It runs the core `CoatingNonlinearity.Weights`, so it is the number the `coating` operator uses. `field_map` gains `kerr_weight_m` and `peak_local_intensity_rel`.
+* Decision: `calc.coatings` layers carry `kerrWeightM` (no `integralIntensityM`); a field map without it raises (a matched stack, R < 1e-9, has no reflected
+  phase: `field_map` omits the keys, `n2leff` errors). Breaking, but unreleased; CHANGELOG says so.
+* `calc.coatings.mirror_report` / `ultrafast_coatings.mirror_report`: B of the bounce (on axis, pulse-averaged) next to the B of `pass_elements`, peak local
+  intensity of the most loaded layer, K-photon carriers (effective enhancement), Drude dn, absorbed fraction, damage margin (|E|^2 field enhancement), centroid
+  shift of the carriers' phase; the Kerr centroid shift is zero to first order (computed numerically as a check). The report is composed from the K7 functions
+  only, so "equal to the calculators" holds by construction and is tested against direct calls plus independent closed forms.
+* Independent derivation in the tests: a layer matched to the incident medium in front of a perfect conductor has eta = w = 4 sin^2(kx), so W = 16 int sin^4
+  (6 L for whole half waves) and n2 Leff(lambda) = 4 n2 [L - S(2k) - S(2kc) + (S(2(k-kc)) + S(2(k+kc)))/2]; both agree with the engine to 3e-6.
+* Known: the layer peaks are sampled (33 points per period), so the peak intensity and damage margin are good to 0.3 %. No C# test of the command itself
+  (the Python tests exercise it); the damage threshold stays an input.
+* Review (physics-reviewer subagent): no physics error. Fixed: `warnings` in `n2leff` when R < 1e-3 (weight ~ 1/|r|), carrier path / index / absorbed-energy closed-form tests (path L, n_eff = 2/7 n, eta_eff^3 = 20), `absorbedFraction` renamed `mpaEnergyFraction`, docs on the single damage threshold, the instantaneous Kerr centroid zero and the shared intensity of pass elements. Not done: no oblique / p / sech2 / n != 1 closed-form case for the report, no C# test that n2leff carriers equal the operator's.

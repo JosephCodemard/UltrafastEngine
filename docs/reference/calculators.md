@@ -69,21 +69,41 @@ r["solutions"]          # [{'distanceInputM': -0.97, 'distanceOutputM': 0.34}, {
 Pure Python, no engine. The first numbers to look at before a nonlinear coating model is built. **Every material number is an argument**: the
 film catalogue has a verified Kerr index only for `Ta2O5` and marks band gaps, damage thresholds and orders as `unverified`; a missing
 number raises `ValueError` that names it, never a default ([Thin-film materials](materials.md#thin-film-materials)). Per-layer inputs
-come from `ultrafast_coatings.field_map` through `layers_from_field_map(fm, n2_m2_per_w={material: n2})`.
+come from `ultrafast_coatings.field_map` through `layers_from_field_map(fm, n2_m2_per_w={material: n2})`, or as one number n2 Leff from
+`ultrafast_coatings.n2_leff` (the `coatings.n2leff` command). The Kerr weight is the Level 1 weight of the engine's `coating` operator
+(local intensity times the weight of the reflected wave); since WP K8b it is no longer the single factor `∫|E|² dz`, which is about 3 times too low for a mirror.
 
 | function | answers | formula |
 |---|---|---|
-| `b_coating_vs_air(layers \| gamma_m3_per_w, wavelength_m, pulse_energy_j, duration_fwhm_s, beam_radius_m, air_length_m, n2_air_m2_per_w)` | B of one bounce next to B of the air path | `B = (2π/λ) I0 Σ n2_i ∫\|E\|² dz` against `(2π/λ) n2_air I0 L`; `ratio` does not depend on the beam |
+| `b_coating_vs_air(layers \| gamma_m3_per_w, wavelength_m, pulse_energy_j, duration_fwhm_s, beam_radius_m, air_length_m, n2_air_m2_per_w)` | B of one bounce next to B of the air path | `B = (2π/λ) I0 Σ n2_i W_i`, `W_i = ∫ η w dz` (`kerr_weight_m` of `field_map`, `kerrWeightM` of a layer), against `(2π/λ) n2_air I0 L`; `ratio` does not depend on the beam |
 | `damage_margin(layers \| peak_enhancement, pulse_energy_j, beam_radius_m, duration_fwhm_s, threshold_j_per_m2, threshold_duration_s, exponent=0.3)` | threshold over the peak fluence of the most loaded layer | `F_th(τ) = F_ref (τ/τ_ref)^p`, `F = 2E/(πw²) · max\|E\|²`; margin below 1 is damage |
 | `carrier_density(time_s, intensity_w_per_m2, wavelength_m, multiphoton_order, beta_k_si, enhancement, bandgap_ev)` | free carriers made by the pulse | `dN/dt = β_K (e I)^K / (K ħω)`; no recombination, depletion or avalanche; `bandgap_ev` only checks K |
 | `drude_index_change(N, wavelength_m, n0, effective_mass_ratio)` | index change of a density | `dn = −N e² / (2 n0 ε0 m* ω²)`, collisionless |
 | `blue_shift_estimate(time_s, delta_n, wavelength_m, path_length_m, intensity_w_per_m2)` | frequency shift of a pulse seeing `dn(t)` | `dω = −(ω/c) L d(dn)/dt`; the intensity-weighted centroid shift if an intensity is given |
+| `mirror_report(wavelength_m, pulse_energy_j, duration_fwhm_s, beam_radius_m, gamma_m3_per_w, layers, pass_elements, shape, carriers, damage)` | the per-mirror report of one bounce (below) | composed from the functions above |
 
 The damage exponent 0.3 is the scaling Mero et al., Phys. Rev. B 71, 115109 (2005), report below about 20 ps; give the threshold and the
 duration it was measured at yourself (1 J/cm² = 1e4 J/m²). `beta_k_si` has units m^(2K−3) W^(1−K).
 Tests: `python/tests/test_calc_coatings.py` (thick layer equals bulk SPM and the nonlinear module, ratio to air, duration scaling of the
 threshold, flat-top and Gaussian K-photon carriers, Drude closed form, Kerr and constant-ramp frequency shift, the chain carriers to shift,
-the matched-layer field map through the plugin).
+the Level 1 weight of a layer in front of a conductor against the closed form `16 ∫ sin⁴`, n2 Leff(λ) against its closed form, the report against the calculators).
+
+#### Per-mirror report
+
+`calc.coatings.mirror_report` (pure Python; `ultrafast_coatings.mirror_report(stack, wavelength_m, ...)` first asks the plugin for n2 Leff, the layer
+enhancements and the carrier numbers) answers, for one bounce, in one dictionary:
+
+| key | meaning |
+|---|---|
+| `bCoatingRad`, `bCoatingPulseAveragedRad` | B of the coating on axis at the pulse peak and averaged over the pulse (Gaussian 1/√2, sech² 2/3) |
+| `bPassRad`, `bPassPulseAveragedRad`, `passElements`, `ratioToPass` | B of the rest of the pass (`pass_elements`: `{label, n2M2PerW, lengthM}` for air, windows, a crystal) and the ratio of the bounce to it |
+| `peakLayerIntensityWPerM2`, `peakLayerEnhancement`, `mostLoadedLayer`, `mostLoadedLayerMaterial` | peak local intensity `η I0` of the most loaded layer (η is the local intensity over the incident intensity) |
+| `carriers` | K-photon carrier density at the end of the pulse (effective enhancement of the carrier layers), Drude index change, `mpaEnergyFraction` (K-photon energy over the on-axis fluence; not the linear absorptance of `field_map`) |
+| `damage` | `damage_margin` with the largest |E|² of the layers (the field enhancement, not η) |
+| `centroidShiftRadPerS`, `centroidShiftWavelengthM` | centroid shift of the carriers' Drude phase `(ω/c) Δn path` (Level 1, one pass); `kerrCentroidShiftRadPerS` is the Kerr part, zero to first order for any pulse because `∫ I dI/dt dt = 0` |
+
+The damage threshold is one number applied to the largest |E|² of any layer (give the weakest material's). The Kerr centroid zero assumes an instantaneous response (not covered when the stack delay is comparable to the pulse; K9). `n2_leff` returns `warnings` when R < 1e-3 (the weight grows like 1/|r|). The intensity is the incident peak intensity at the mirror, also used for `pass_elements` (`beam_radius_m` is the 1/e² radius there). The peak of a layer is sampled at 33 points per
+standing-wave period, so η and |E|² are low by at most 0.3 %.
 
 ### Crystals and cells
 

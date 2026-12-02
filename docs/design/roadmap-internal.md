@@ -259,7 +259,7 @@ Models follow 0.1: **Opus** for device kernels and the physics-critical rows, **
 | K7 | Sonnet | S | K5 | calculators `b_coating_vs_air`, `damage_margin`, `carrier_density`, `blue_shift_estimate` (2) | each against its closed form | done 2026-12-01: `calc.coatings`, 8 tests in `test_calc_coatings.py`; all material numbers are arguments (beta_K, effective mass, thresholds not in the catalogue) |
 | MB4 ⚛ | Opus | L | K3 | ionisation in spatial envelope (bulk) elements on the device (3) | CPU / GPU parity in `GpuTests`; Keldysh rate against a published fused-silica value | open |
 | K8a ⚛ | Opus | L | K3, K5 | Level 1 coating operator (`coating` transform kind), GPU mirror (2) | thick layer equals bulk SPM; K-photon rate; CPU / GPU parity; 46-pass 1-D cell under 30 s on the GPU | done 2026-12-02 |
-| K8b | Sonnet | M | K8a | per-mirror report: B_coating, peak layer intensity, carriers, damage margin, centroid shift (2) | values equal the calculators of K7 | open |
+| K8b | Sonnet | M | K8a | per-mirror report: B_coating, peak layer intensity, carriers, damage margin, centroid shift (2) | values equal the calculators of K7 | done 2026-12-02 |
 | K9 ⚛ | Opus | L | K8a | Level 2 quasi-static nonlinear TMM and Level 3 1-D nonlinear FDTD (validation) (2) | Level 1 against Level 3 on a 20-layer stack and a GTI, B within about 10 % | open |
 | K10 ⚛ | Opus | L | K5, K6, K8a, MD3 | `fit_stack`: ensemble of stacks with gamma_c(lambda) spread (2) | synthetic recovery of gamma_c within the spread | open |
 | MB5 | Sonnet | M | — | `environment` setting (3) | N2 against air at the same pressure; FID level proportional to water column | done 2026-12-02 |
