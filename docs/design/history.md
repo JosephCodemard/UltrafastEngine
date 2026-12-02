@@ -1706,4 +1706,4 @@ K8a found that the one-factor Kerr weight of K7 and `field_map` is about 3x low 
   (6 L for whole half waves) and n2 Leff(lambda) = 4 n2 [L - S(2k) - S(2kc) + (S(2(k-kc)) + S(2(k+kc)))/2]; both agree with the engine to 3e-6.
 * Known: the layer peaks are sampled (33 points per period), so the peak intensity and damage margin are good to 0.3 %. No C# test of the command itself
   (the Python tests exercise it); the damage threshold stays an input.
-* Review (physics-reviewer subagent): see the fixes noted below.
+* Review (physics-reviewer subagent): no physics error. Fixed: `warnings` in `n2leff` when R < 1e-3 (weight ~ 1/|r|), carrier path / index / absorbed-energy closed-form tests (path L, n_eff = 2/7 n, eta_eff^3 = 20), `absorbedFraction` renamed `mpaEnergyFraction`, docs on the single damage threshold, the instantaneous Kerr centroid zero and the shared intensity of pass elements. Not done: no oblique / p / sech2 / n != 1 closed-form case for the report, no C# test that n2leff carriers equal the operator's.

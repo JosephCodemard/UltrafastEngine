@@ -157,7 +157,7 @@ def b_coating_vs_air(layers: Optional[Sequence[CoatingLayer]] = None, *, wavelen
     """B-integral of one reflection from a coating next to that of ``air_length_m`` of air at the same peak intensity.
 
     Give either ``layers`` (see :func:`layers_from_field_map`) or ``gamma_m3_per_w`` = n2 Leff = sum n2_i W_i (the engine's ``coatings.n2leff``,
-or a gamma table, at this wavelength).
+    or a gamma table, at this wavelength).
     The ratio ``bCoatingRad / bAirRad`` is the number to look at: it does not depend on the beam or the pulse."""
     k = 2 * math.pi / _pos(wavelength_m, "wavelength_m")
     per_layer: List[float] = []
@@ -284,7 +284,7 @@ def mirror_report(*, wavelength_m: float, pulse_energy_j: float, duration_fwhm_s
     (:func:`blue_shift_estimate`) of the carrier phase ``(omega / c) dn path``. ``damage`` = ``{"threshold_j_per_m2", "threshold_duration_s",
     "exponent"}`` uses the largest |E|^2 of the layers (``peakFieldEnhancement``). The Kerr phase alone shifts the centroid by zero to first order
     (``kerrCentroidShiftRadPerS`` shows the numerical zero); the shift reported is the carriers'. Intensity is the incident peak intensity at the
-    mirror (``beam_radius_m`` at the mirror)."""
+    mirror (``beam_radius_m`` at the mirror); the ``pass_elements`` use the same intensity (same beam radius). ``mpaEnergyFraction`` is the K-photon energy absorbed (N K hbar omega path) over the on-axis fluence, not the linear absorptance of ``field_map``. The damage threshold is one number applied to the largest |E|^2 of any layer (give the threshold of the weakest material); ``mostLoadedLayer`` is chosen by local intensity, ``damage['worstLayer']`` by |E|^2. The Kerr centroid zero assumes an instantaneous response: a stack whose group delay is comparable to the pulse (K9) is not covered."""
     base = b_coating_vs_air(gamma_m3_per_w=gamma_m3_per_w, wavelength_m=wavelength_m, pulse_energy_j=pulse_energy_j, duration_fwhm_s=duration_fwhm_s,
                             beam_radius_m=beam_radius_m, air_length_m=1.0, n2_air_m2_per_w=0.0, shape=shape)
     i0 = base["peakIntensityWPerM2"]
@@ -321,7 +321,7 @@ def mirror_report(*, wavelength_m: float, pulse_energy_j: float, duration_fwhm_s
         # photon energy absorbed per unit volume (K photons per carrier) and its share of the incident fluence over the path
         e_abs = cd["carrierDensityM3"] * order * cd["photonEnergyJ"] * float(carriers["pathM"])
         out_car = {"carrierDensityM3": cd["carrierDensityM3"], "peakEnhancement": carriers.get("peakEnhancement"), "multiphotonOrder": order,
-                   "dnAtPulseEnd": float(dn[-1]), "absorbedFraction": e_abs / _nl.peak_fluence_j_per_m2(pulse_energy_j, beam_radius_m)}
+                   "dnAtPulseEnd": float(dn[-1]), "mpaEnergyFraction": e_abs / _nl.peak_fluence_j_per_m2(pulse_energy_j, beam_radius_m)}
     dmg: Optional[DamageMargin] = None
     if damage is not None:
         if not math.isfinite(field):

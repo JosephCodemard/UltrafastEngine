@@ -98,11 +98,11 @@ enhancements and the carrier numbers) answers, for one bounce, in one dictionary
 | `bCoatingRad`, `bCoatingPulseAveragedRad` | B of the coating on axis at the pulse peak and averaged over the pulse (Gaussian 1/√2, sech² 2/3) |
 | `bPassRad`, `bPassPulseAveragedRad`, `passElements`, `ratioToPass` | B of the rest of the pass (`pass_elements`: `{label, n2M2PerW, lengthM}` for air, windows, a crystal) and the ratio of the bounce to it |
 | `peakLayerIntensityWPerM2`, `peakLayerEnhancement`, `mostLoadedLayer`, `mostLoadedLayerMaterial` | peak local intensity `η I0` of the most loaded layer (η is the local intensity over the incident intensity) |
-| `carriers` | K-photon carrier density at the end of the pulse (effective enhancement of the carrier layers), Drude index change, absorbed fraction of the on-axis fluence |
+| `carriers` | K-photon carrier density at the end of the pulse (effective enhancement of the carrier layers), Drude index change, `mpaEnergyFraction` (K-photon energy over the on-axis fluence; not the linear absorptance of `field_map`) |
 | `damage` | `damage_margin` with the largest |E|² of the layers (the field enhancement, not η) |
 | `centroidShiftRadPerS`, `centroidShiftWavelengthM` | centroid shift of the carriers' Drude phase `(ω/c) Δn path` (Level 1, one pass); `kerrCentroidShiftRadPerS` is the Kerr part, zero to first order for any pulse because `∫ I dI/dt dt = 0` |
 
-The intensity is the incident peak intensity at the mirror (`beam_radius_m` is the 1/e² radius there). The peak of a layer is sampled at 33 points per
+The damage threshold is one number applied to the largest |E|² of any layer (give the weakest material's). The Kerr centroid zero assumes an instantaneous response (not covered when the stack delay is comparable to the pulse; K9). `n2_leff` returns `warnings` when R < 1e-3 (the weight grows like 1/|r|). The intensity is the incident peak intensity at the mirror, also used for `pass_elements` (`beam_radius_m` is the 1/e² radius there). The peak of a layer is sampled at 33 points per
 standing-wave period, so η and |E|² are low by at most 0.3 %.
 
 ### Crystals and cells

@@ -64,7 +64,7 @@ namespace UltrafastEngine.Plugins.Coatings
             var sc = ThinFilmFields.Solve(stack.Incident, stack.Substrate, stack.Layers, wc, stack.Incident.IndexAt(wc) * Math.Sin(th), pol == "p");
             if (sc.Reflectance < 1e-9)
                 throw new JsonException("coatings.n2leff: the stack reflects (almost) nothing at this wavelength (R = " + sc.Reflectance.ToString("G3", System.Globalization.CultureInfo.InvariantCulture)
-                    + "): the Level 1 weight is the phase of the reflected wave and is undefined for a matched stack. Use a mirror, or the Kerr weight of a transmitted stack is not covered.");
+                    + "): the Level 1 weight is the phase of the reflected wave and is undefined for a matched stack. Level 1 describes the reflection from a mirror; for a transmitting coating use a bulk element.");
             var w = CoatingNonlinearity.Weights(stack.Incident, stack.Substrate, stack.Layers, n2, th, pol == "p", wc, omegas, cl, order);
             var layers = new JsonArray();
             for (int l = 0; l < n2.Length; l++)
@@ -74,7 +74,9 @@ namespace UltrafastEngine.Plugins.Coatings
                     .Set("thicknessM", stack.Layers[l].ThicknessM).Set("n2M2PerW", n2[l]).Set("n2LeffM3PerW", w.LayerN2Leff[l])
                     .Set("peakLocalEnhancement", w.LayerPeakEnhancement[l]).Set("peakFieldEnhancement", f.PeakIntensity() * s0sq).Set("kerrPathM", w.LayerPathM[l]));
             }
-            var o = new JsonObject().Set("wavelengthM", lam).Set("pol", pol).Set("aoiDeg", th * 180 / Math.PI).Set("reflectance", sc.Reflectance)
+            var warnings = new JsonArray();
+            if (sc.Reflectance < 1e-3) warnings.Add("R = " + sc.Reflectance.ToString("G3", System.Globalization.CultureInfo.InvariantCulture) + " at this wavelength: the Level 1 weight is the phase of the reflected wave and grows like 1/|r|; do not read it as the B of a bounce for an anti-reflection or transmitting coating");
+            var o = new JsonObject().Set("warnings", warnings).Set("wavelengthM", lam).Set("pol", pol).Set("aoiDeg", th * 180 / Math.PI).Set("reflectance", sc.Reflectance)
                 .Set("n2LeffAtCarrierM3PerW", w.N2LeffAtCarrier).Set("layers", layers).Set("invalid", w.Invalid)
                 .Set("unsetN2", JsonValue.FromArray(unset.ToArray()));
             if (axis.Length > 0) o.Set("wavelengthsM", JsonValue.FromArray(axis)).Set("n2LeffM3PerW", JsonValue.FromArray(w.N2LeffM3PerW));

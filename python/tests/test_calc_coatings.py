@@ -158,6 +158,17 @@ def test_layer_on_a_conductor_has_the_standing_wave_kerr_weight_not_the_one_fact
     assert r["bCoatingRad"] == pytest.approx(6 * bulk["bPeakRad"], rel=2e-6)
 
 
+def test_carrier_numbers_of_the_command_are_the_closed_forms_and_a_weak_reflector_warns():
+    co = _plugin()
+    length = 3 * LAM / 2
+    r = co.n2_leff(_layer_on_conductor(co, length), LAM, n2_m2_per_w={"X": 1e-19}, carriers={"material": "X", "order": 3})
+    c = r["carriers"]
+    assert c["path_m"] == pytest.approx(length, rel=1e-12) and c["layer_index"] == pytest.approx(2 / 7, rel=3e-6)
+    assert c["effective_enhancement"] == pytest.approx(20 ** (1 / 3), rel=3e-6) and r["warnings"] == []
+    ar = co.stack([co.layer(n=1.5 ** 0.5 * 1.0001, thickness_m=LAM / (4 * 1.5 ** 0.5), name="X")], incident={"n": 1.0}, substrate={"n": 1.5}, design_wavelength_m=LAM)
+    assert co.n2_leff(ar, LAM, n2_m2_per_w={"X": 1e-19})["warnings"]
+
+
 def test_matched_stack_has_no_kerr_weight():
     co = _plugin()
     st = co.stack([co.layer(n=1.0, thickness_m=3e-6, name="X")], incident={"n": 1.0}, substrate={"n": 1.0}, design_wavelength_m=LAM)
@@ -216,6 +227,15 @@ def test_mirror_report_equals_the_calculators():
     i_t = b["peakIntensityWPerM2"] * np.exp(-4 * math.log(2) * (t / 200e-15) ** 2)
     cd = coatings.carrier_density(t, i_t, wavelength_m=LAM, multiphoton_order=3, beta_k_si=1e-37, enhancement=eff)
     assert rep["carriers"]["carrierDensityM3"] == pytest.approx(cd["carrierDensityM3"], rel=1e-5)
+    # carriers, closed form for the conductor-backed layer: int eta^3 = 20 L, int eta^3 w = 70 L (w = eta = 4 sin^2), so path = L, n_eff = n 20 / 70 = 2/7
+    n_eff, path = 2 / 7, length
+    assert rep["carriers"]["peakEnhancement"] == pytest.approx(4.0, rel=5e-3)
+    dn = coatings.drude_index_change(cd["carrierDensityTraceM3"], wavelength_m=LAM, n0=n_eff, effective_mass_ratio=0.5)
+    assert rep["carriers"]["dnAtPulseEnd"] == pytest.approx(float(dn[-1]), rel=1e-4)
+    bs = coatings.blue_shift_estimate(t, dn, wavelength_m=LAM, path_length_m=path, intensity_w_per_m2=i_t / b["peakIntensityWPerM2"])
+    assert rep["centroidShiftRadPerS"] == pytest.approx(bs["centroidShiftRadPerS"], rel=1e-3)
+    e_abs = cd["carrierDensityM3"] * 3 * cd["photonEnergyJ"] * path
+    assert rep["carriers"]["mpaEnergyFraction"] == pytest.approx(e_abs / nonlinear.peak_fluence_j_per_m2(1e-3, 1e-3), rel=1e-4)
     # a rising electron density shifts the centroid to the blue (wavelength shift negative); the Kerr phase alone shifts it by zero
     assert rep["centroidShiftRadPerS"] > 0 and rep["centroidShiftWavelengthM"] < 0
     assert abs(rep["kerrCentroidShiftRadPerS"]) < 1e-6 * abs(rep["centroidShiftRadPerS"]) + 1e3
