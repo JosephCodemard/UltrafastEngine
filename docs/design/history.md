@@ -1523,3 +1523,9 @@ New `plugins/fitting/src/NonlinearOperators.cs`: `kerr` (n2 Leff as a number or 
   * No intensity per radial sample in radial models.
 * Not tested: frequencyResolved against a closed form, avalanche growth, recombination, and a non-flat gammaTable in the weak limit.
 
+## Stage XX -- WP K7: coating calculators  (2026-12-01, `dev/wp-k7`, macOS arm64)
+
+* New `python/src/ultrafast/calc/coatings.py`, pure Python like `calc.nonlinear`: `b_coating_vs_air`, `damage_margin`, `carrier_density`, `drude_index_change`, `blue_shift_estimate`, `layers_from_field_map`. Registered in `calc/__init__.py`.
+* Decision: the calculators hold no material number. n2 per film, the damage threshold and its reference duration, `beta_K`, K and the effective mass are arguments; a missing one raises `ValueError` naming it (the K4 catalogue has a verified n2 only for Ta2O5 and no beta_K or mass). The damage-duration exponent 0.3 (Mero 2005) is a default argument. Per-layer inputs come from `ultrafast_coatings.field_map` (`integralIntensityM`, max of `intensityRel`); a `gamma_m3_per_w` value can replace the layers.
+* Tests (`test_calc_coatings.py`, 8): thick layer equals bulk SPM and `nonlinear.b_integral_estimate`; threshold scaling; flat-top and Gaussian K-photon closed forms; Drude; Kerr and ramp frequency shift; the chain carriers to shift; the matched-layer field map through the plugin. mypy gate green.
+* Open: no pulse-resolved layer intensity (the carrier calculator takes a trace and one enhancement), no recombination or avalanche, oblique incidence uses the incident intensity as the normalisation. K8b will call these functions.

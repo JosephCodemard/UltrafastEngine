@@ -63,6 +63,27 @@ r["solutions"]          # [{'distanceInputM': -0.97, 'distanceOutputM': 0.34}, {
 | `b_integral_rad(wavelength_m, *, n2_m2_per_w, peak_intensity_w_per_m2, length_m)` | B for a constant intensity |
 | `b_integral_estimate(wavelength_m, *, n2_m2_per_w, length_m, pulse_energy_j, duration_fwhm_s, beam_radius_m, shape="gaussian", n0=None)` | keys `peakPowerW`, `peakIntensityWPerM2`, `peakFluenceJPerM2`, `bPeakRad`, `bPulseAveragedRad`, `bBeamAveragedRad`, `bPulseAndBeamAveragedRad`, `criticalPowerW`, `powerOverCritical`. The last two are `nan` unless `n0` is given |
 
+### Coatings (`calc.coatings`)
+
+Pure Python, no engine. The first numbers to look at before a nonlinear coating model is built. **Every material number is an argument**: the
+film catalogue has a verified Kerr index only for `Ta2O5` and marks band gaps, damage thresholds and orders as `unverified`; a missing
+number raises `ValueError` that names it, never a default ([Thin-film materials](materials.md#thin-film-materials)). Per-layer inputs
+come from `ultrafast_coatings.field_map` through `layers_from_field_map(fm, n2_m2_per_w={material: n2})`.
+
+| function | answers | formula |
+|---|---|---|
+| `b_coating_vs_air(layers \| gamma_m3_per_w, wavelength_m, pulse_energy_j, duration_fwhm_s, beam_radius_m, air_length_m, n2_air_m2_per_w)` | B of one bounce next to B of the air path | `B = (2π/λ) I0 Σ n2_i ∫\|E\|² dz` against `(2π/λ) n2_air I0 L`; `ratio` does not depend on the beam |
+| `damage_margin(layers \| peak_enhancement, pulse_energy_j, beam_radius_m, duration_fwhm_s, threshold_j_per_m2, threshold_duration_s, exponent=0.3)` | threshold over the peak fluence of the most loaded layer | `F_th(τ) = F_ref (τ/τ_ref)^p`, `F = 2E/(πw²) · max\|E\|²`; margin below 1 is damage |
+| `carrier_density(time_s, intensity_w_per_m2, wavelength_m, multiphoton_order, beta_k_si, enhancement, bandgap_ev)` | free carriers made by the pulse | `dN/dt = β_K (e I)^K / (K ħω)`; no recombination, depletion or avalanche; `bandgap_ev` only checks K |
+| `drude_index_change(N, wavelength_m, n0, effective_mass_ratio)` | index change of a density | `dn = −N e² / (2 n0 ε0 m* ω²)`, collisionless |
+| `blue_shift_estimate(time_s, delta_n, wavelength_m, path_length_m, intensity_w_per_m2)` | frequency shift of a pulse seeing `dn(t)` | `dω = −(ω/c) L d(dn)/dt`; the intensity-weighted centroid shift if an intensity is given |
+
+The damage exponent 0.3 is the scaling Mero et al., Phys. Rev. B 71, 115109 (2005), report below about 20 ps; give the threshold and the
+duration it was measured at yourself (1 J/cm² = 1e4 J/m²). `beta_k_si` has units m^(2K−3) W^(1−K).
+Tests: `python/tests/test_calc_coatings.py` (thick layer equals bulk SPM and the nonlinear module, ratio to air, duration scaling of the
+threshold, flat-top and Gaussian K-photon carriers, Drude closed form, Kerr and constant-ramp frequency shift, the chain carriers to shift,
+the matched-layer field map through the plugin).
+
 ### Crystals and cells
 
 `calc.crystal.phase_match(crystal, process="shg", type=None, *, ...)` is the phase-matching calculator

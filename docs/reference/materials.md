@@ -213,7 +213,7 @@ report for sputtered Ta2O5 at 800 nm; Mero et al., Phys. Rev. B 71, 115109 (2005
 
 **Not in the catalogue yet.** The multiphoton cross-section β_K, Keldysh parameters (effective mass, collision time), the dispersion of n2 and
 k(λ) beyond the tables have no fetched source, so none is given; the damage threshold of the other five films and the bandgap / duration scaling as a
-formula are open (see `docs/design/roadmap-internal.md`, K7).
+formula are open. The calculators of [`calc.coatings`](calculators.md#coatings-calccoatings) take `n2`, the damage threshold, `beta_K` and the effective mass as arguments for that reason.
 
 ## Validation
 
