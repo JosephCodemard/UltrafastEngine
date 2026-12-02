@@ -9,11 +9,11 @@
 
 Submodules: :mod:`pulse` (tbp, shapes, limit, analyze, measure), :mod:`crystal` (phase_match, crystals), :mod:`cell` (cell_mode),
 ``coatings`` (B of a coating against air, damage margin, carriers, blue shift; pure Python), :mod:`beam` (Gaussian beam, ABCD, mode matching, telescope, M^2), :mod:`nonlinear` (critical power, collapse distance, B-integral,
-intensity, fluence). ``beam``, ``nonlinear`` and ``pulse.shapes / tbp`` need only NumPy (no engine, decision E7). The pulse functions
+intensity, fluence), :mod:`ner` (nonlinear ellipse rotation: closed-form transmission and efficiency of a wave-plate / Kerr / polariser filter). ``beam``, ``nonlinear``, ``ner`` and ``pulse.shapes / tbp`` need only NumPy (no engine, decision E7). The pulse functions
 are also available here (``ultrafast.calc.tbp`` ...) under their old names. Arguments are SI with the unit in the name; bad input
 raises ``ValueError``; results are typed dicts (autocompletion).
 """
-from . import beam, cell, coatings, crystal, nonlinear, pulse
+from . import beam, cell, coatings, crystal, nonlinear, ner, pulse
 from .pulse import analyze, limit, measure, shapes, tbp
 
-__all__ = ["beam", "cell", "coatings", "crystal", "nonlinear", "pulse", "analyze", "limit", "measure", "shapes", "tbp"]
+__all__ = ["beam", "cell", "coatings", "crystal", "nonlinear", "ner", "pulse", "analyze", "limit", "measure", "shapes", "tbp"]

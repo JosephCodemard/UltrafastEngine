@@ -75,6 +75,53 @@ silica, Hellwarth); (fb + fc) / (fa + fb + fc) = 0.25 for `linAgrawal`, whose an
 with the oscillator and boson-peak shapes of Lin & Agrawal (an explicit value, even 0, replaces that split); 1.5 for `orientational`; 0 for `dampedOscillator`, `expression` and
 `callback`. Set it on the model to study its effect: `"raman": {"kind": "silica", "anisotropicFraction": 0.3}`.
 
+### NER filters: efficiency and contrast improvement
+
+A **NER filter** is a quarter-wave plate, a Kerr medium, a second plate and a polariser. Linear light leaves the first plate elliptical; the
+medium turns the ellipse by an amount that grows with the local intensity; the second plate and the polariser block the weak parts of the pulse
+(pre-pulses, post-pulses, satellites, the foot of the main pulse) and pass the intense centre. In the circular basis the two components keep
+their powers p₊ and p₋ (fractions of the total) and acquire the phases φ± = B (2/3 p± + 4/3 p∓), with B the B-integral of *linear* light of the
+same local intensity. The phase difference is (2/3) B (p₊ − p₋) = (2/3) B sin 2χ, the rotation B sin(2χ)/3 of the table above. The transmission
+is then exact for every B, T = |v₊ e^{iφ₊} + v₋ e^{iφ₋}|², with v± the amplitudes that each circular component leaves behind plate 2 and the
+polariser (Jones calculus: `ultrafast.calc.ner.transmission`). At B → 0 it is the linear transmission t₀ of the two plates and the polariser; for a
+crossed setting t₀ = 0 and the leading term is t₂ B², so the filter works on the square of the intensity.
+
+The energy efficiency of a pulse is the average of T with the energy as weight, Σ T(B f s) f s / Σ f s, over the pulse profile f(t) and the beam
+profile s(r). In the 1-D model there is no beam profile (one intensity per time slice, `beam="flat"`); in the radial model the beam is Gaussian.
+For a Gaussian beam s dA is uniform in s, so the beam average is a plain integral. The low-B series is η ≈ t₀ + t₁ B m₁ + t₂ B² m₂ with the
+energy-weighted moments m_k = Σ f^{k+1} / Σ f: 1/√(k+1) for a Gaussian pulse (1/√2 for k = 1, the pulse-averaged factor of the B-integral),
+2/3 and 8/15 for sech², and a further 1/(k+1) for a Gaussian beam (1/2 for k = 1).
+
+```python
+import ultrafast as uf
+from ultrafast.calc import ner
+ner.efficiency(0.15, qwp1_deg=40, qwp2_deg=40, beam="gaussian")          # analytic: exact Kerr model, averaged over pulse and beam
+
+m = uf.study.ner_map(system, run_spec, qwp1_deg=range(30, 61, 5), qwp2_deg=range(30, 61, 5), model="1d",
+                     windows={"prePulse": (-20e-12, -5e-12), "postPulse": (5e-12, 20e-12)})
+m["efficiency"]                               # [i1, i2]: output energy / input energy
+m["windows"]["prePulse"]["contrastImprovement"]   # (E_window / E_main) before / after; NaN where nothing is transmitted
+r = uf.study.ner_vs_ellipticity(system, run_spec, qwp1_deg=range(10, 46, 5), qwp2_deg="crossed", model="radial", medium_id="kerr")
+r["efficiency"], r["analyticEfficiency"], r["analyticLowB"]   # engine, analytic curve and its low-B series against r["ellipticity"]
+```
+
+* `uf.study.ner_map(system, run_spec, qwp1_deg, qwp2_deg, windows, model="1d" | "radial", ...)` (also `uf.studies.ner_map`) runs the system for every pair of
+  plate angles (`axisDeg` of the elements `qwp1_id`, `qwp2_id`, default `qwp1`, `qwp2`) and returns NumPy arrays indexed `[i1, i2]`: `efficiency`,
+  `energyOutJ`, `fwhmS`, `spectralFwhmM` of the output, `mask` and, per window, `energyFractionIn`, `energyFractionOut` and `contrastImprovement`.
+  A window is `(start_s, end_s)` relative to the peak of the input pulse; the main pulse is `main_half_width_fwhm` (default 2) input FWHM either side of
+  it. The contrast improvement of a window is (E_window / E_main) of the input divided by the same ratio of the output. Cells whose efficiency is
+  below `min_efficiency` (default 1e-4: nothing transmitted) are masked: contrast improvement, duration and bandwidth are NaN there.
+* `model="1d"` runs the system as written (any `transverse` of the medium is removed): the efficiency is time-averaged. `model="radial"` gives the
+  element `medium_id` a radial grid (`transverse=` to set it; by default 64 points over 4.5 beam radii): the efficiency is averaged over the beam, and
+  the beam can lens itself.
+* `uf.study.ner_vs_ellipticity(system, run_spec, qwp1_deg, qwp2_deg="crossed" | number | list, ...)` returns the efficiency along a line of first-plate
+  angles against the ellipticity tan χ behind it, with the analytic curve (`ner.efficiency` with the medium's linear-light B-integral from a reference
+  run, the pulse shape of the run spec and the beam profile of the model) and its low-B series. `"crossed"` picks, for each first-plate angle, the second-plate
+  angle with the smallest linear transmission. `plot_ner_map` and `plot_ner_vs_ellipticity` (`ultrafast.studies`) draw both.
+* The analytic curve is for an instantaneous, dispersionless Kerr medium and ideal plates. The engine adds dispersion, Raman, self-steepening, Kerr
+  lensing and the group-delay split of a quarter-wave plate (λ/4c, 0.86 fs at 1030 nm, which changes the local transmission by up to a few percent in the
+  far wing of a picosecond pulse; the energy efficiency does not see it).
+
 ### B-integral
 
 The **B-integral** of an element is the integral over z of the peak over the pulse of the effective nonlinear index
@@ -289,6 +336,8 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
 | carrier-resolved against envelope SPM in fused silica | the envelope model | 2 % (rms spectral width), 0.1 % (energy) | `PropagationTests.FieldMode_AgreesWithEnvelopeForSpm` |
 | higher-order soliton (N ≈ 2.4) with and without Raman; `fiber` element with Raman or gain | pyNLO | 0.3 % (L1; 0.5 % with gain) | `python/tests/test_pynlo.py` |
 | circular / linear phase, 1.5 × energy, rotation B sin 2χ / 3 | Maker, Terhune & Savage (1964) | 0.5 % ... 1 % | `NerTests` |
+| NER filter: energy efficiency of plate, medium, plate, polariser (1-D and radial, B = 0.15 and 1.1) | closed-form Jones model averaged over a Gaussian pulse and beam; low-B series | 0.2 % (B = 0.15), 0.5 % (B = 1.1) | `test_ner.py::test_ner_map_*` |
+| NER filter: contrast improvement of a window in the wing of the pulse | analytic T(B f(t)) over the window and the main pulse | 5 % (group delay of the plates) | `test_ner.py::test_ner_map_contrast_*` |
 | rotation and circular light with anisotropic Raman | Hellwarth tensor | 1 % ... 2 % | `NerTests.Rotation_WithAnisotropicRaman_UsesTheAnisotropicShare`, `NerTests.CircularLight_SeesLessRamanThanLinear` |
 | window for a delayed response: a 20 fs revival at 10.1 ps found and held; a callback with `memoryS`; built-in responses keep their memory | four times the window at the same step | 1e-6 (centroid shift, rms broadening); exact | `GridSolverTests.DelayedResponseWithANarrowRevival_TheWindowHoldsTheRevival`, `GridSolverTests.TimeResponseCallback_DeclaredMemory_IsHeldByTheWindow`, `GridSolverTests.ResponseMemory_OfSmoothResponses_IsTheOriginalValue` |
 | pulse- and beam-averaged B-integral | 1/√2, 1/2 (Gaussian), 2/3 (sech²) | 1e-6, 1e-4 | `ValidityTests.BIntegral_PulseAndBeamAveraged_AreTheAnalyticFractionsOfThePeak`, `ValidityTests.BIntegral_PulseAveraged_OfASech2Pulse_IsTwoThirdsOfThePeak_AlsoWhenEstimated` |

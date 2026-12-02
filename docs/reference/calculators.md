@@ -29,6 +29,7 @@ without the engine library.
 | `calc.cell` | Kerr-matched mode of a two-mirror multipass cell ([Components](components.md)) | yes |
 | `calc.beam` | Gaussian beam, ABCD matrices, single- and two-lens mode matching, telescope, M² | no (NumPy only) |
 | `calc.nonlinear` | critical power, Marburger collapse distance, B-integral, peak intensity, fluence | no (NumPy only) |
+| `calc.ner` | nonlinear ellipse rotation filter: transmission, pulse- and beam-averaged efficiency, low-B series, ellipticity ([NER filters](nonlinear.md#ner-filters-efficiency-and-contrast-improvement)) | no (NumPy only) |
 
 ### Beam optics (`calc.beam`)
 
