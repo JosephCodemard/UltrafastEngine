@@ -25,6 +25,10 @@ namespace UltrafastEngine.Physics
         public Func<double, double> AreaRatio { get; set; }
         /// <summary>User-set shock time tau (s): the self-steepening factor is 1 + tau (omega - omega0) instead of omega / omega0. NaN (default): 1 / omega0.</summary>
         public double ShockTimeS { get; set; } = double.NaN;
+        /// <summary>WP K8a: a real weight g(omega) of the whole nonlinear rate at the absolute angular frequency omega (rad/s), multiplied in with the
+        /// self-steepening factor: the frequency-dependent Kerr coefficient of a thin coating path, n2 Leff(omega) / n2 Leff(omega_c). Null: 1. Only for a
+        /// Kerr (+ Raman) medium on the envelope path (no extra responses, no rotational response): the 1-D envelope problem rejects it otherwise.</summary>
+        public Func<double, double> SpectralWeight { get; set; }
         /// <summary>When true the built-in Kerr (+Raman) response is switched off and only <see cref="ExtraResponses"/> act.</summary>
         public bool ReplaceKerr { get; set; }
         public List<ITimeDomainResponse> ExtraResponses { get; } = new List<ITimeDomainResponse>();
@@ -65,7 +69,7 @@ namespace UltrafastEngine.Physics
         public NonlinearMedium WithoutResponse(ITimeDomainResponse response)
         {
             var m = new NonlinearMedium { N2 = N2, RamanFraction = RamanFraction, Raman = Raman, EnableRaman = EnableRaman, EnableSelfSteepening = EnableSelfSteepening,
-                AreaRatio = AreaRatio, ShockTimeS = ShockTimeS, ReplaceKerr = ReplaceKerr, Rotational = Rotational, KerrAnisotropy = KerrAnisotropy, CubicAxes = CubicAxes };
+                AreaRatio = AreaRatio, ShockTimeS = ShockTimeS, SpectralWeight = SpectralWeight, ReplaceKerr = ReplaceKerr, Rotational = Rotational, KerrAnisotropy = KerrAnisotropy, CubicAxes = CubicAxes };
             m.ExtraResponses.AddRange(ExtraResponses.Where(r => !ReferenceEquals(r, response)));
             return m;
         }
@@ -203,6 +207,8 @@ namespace UltrafastEngine.Physics
         private readonly double[] _tLab;
         /// <summary>Laegsgaard area weights w(omega) = [A_eff(omega0) / A_eff(omega)]^(1/4) per frequency bin, or null (constant area).</summary>
         private readonly double[] _areaW;
+        /// <summary>WP K8a: the spectral weight g(omega) of the rate per frequency bin (0 at omega &lt;= 0), or null.</summary>
+        private readonly double[] _specW;
         /// <summary>WP P11: indices of the bins at absolute omega &lt;= 0, where the nonlinear drive is set to zero (the
         /// positive-frequency projection P+), or null when the grid has none. The real field has no light there: on a grid
         /// reaching zero frequency the envelope at omega &gt; 0 is the analytic signal, and with P+ the element propagates
@@ -237,6 +243,23 @@ namespace UltrafastEngine.Physics
             _tLab = new double[n];
             _areaW = AreaWeights(medium.AreaRatio, grid.OmegaAbsolute);
             _nonPositive = NonPositiveIndices(grid.OmegaAbsolute);
+            _specW = SpectralWeights(medium, grid.OmegaAbsolute);
+        }
+
+        /// <summary>The spectral weight g(omega) per bin (0 at omega &lt;= 0), or null without one; rejects a medium the weight would be ambiguous for.</summary>
+        internal static double[] SpectralWeights(NonlinearMedium medium, double[] omegaAbsolute)
+        {
+            if (medium.SpectralWeight == null) return null;
+            if (medium.ExtraResponses.Count > 0 || medium.Rotational != null || medium.AreaRatio != null)
+                throw new InvalidOperationException("a spectral weight of the nonlinear rate is defined for a Kerr (+ Raman) medium only (no extra, rotational or plasma responses and no frequency-dependent area)");
+            var w = new double[omegaAbsolute.Length];
+            for (int i = 0; i < w.Length; i++)
+            {
+                double v = omegaAbsolute[i] > 0 ? medium.SpectralWeight(omegaAbsolute[i]) : 0;
+                if (double.IsNaN(v) || double.IsInfinity(v)) throw new InvalidOperationException("the spectral weight of the nonlinear rate must be finite; got " + v + " at omega = " + omegaAbsolute[i] + " rad/s");
+                w[i] = v;
+            }
+            return w;
         }
 
         /// <summary>The indices with omega &lt;= 0, or null when there are none.</summary>
@@ -474,9 +497,11 @@ namespace UltrafastEngine.Physics
         /// <summary>The cubic axes [axis, 0/1] as a flat array (ux0, uy0, ux1, uy1, ux2, uy2) for a device.</summary>
         internal static double[] FlatAxes(double[,] u) => new[] { u[0, 0], u[0, 1], u[1, 0], u[1, 1], u[2, 0], u[2, 1] };
 
-        /// <summary>1 at omega &gt; 0, 0 at omega &lt;= 0 (centred order), or null when the grid has no bin at omega &lt;= 0.</summary>
+        /// <summary>1 at omega &gt; 0, 0 at omega &lt;= 0 (centred order), times the spectral weight (WP K8a), or null when the grid has no bin at
+        /// omega &lt;= 0 and there is no weight.</summary>
         private double[] PositiveMask()
         {
+            if (_specW != null) return (double[])_specW.Clone();   // already 0 at omega <= 0
             if (_nonPositive == null) return null;
             var m = Enumerable.Repeat(1.0, _g.N).ToArray();
             foreach (int i in _nonPositive) m[i] = 0;
@@ -565,11 +590,12 @@ namespace UltrafastEngine.Physics
             LastMeanToPeak = peak > 0 ? meanDn / peak : 0;
             SpectralTransform.TimeToFreqInPlace(nx);
             if (!_scalar) SpectralTransform.TimeToFreqInPlace(ny);
-            if (_m.EnableSelfSteepening || _areaW != null)
+            if (_m.EnableSelfSteepening || _areaW != null || _specW != null)
                 for (int i = 0; i < n; i++)
                 {
                     double f = _m.EnableSelfSteepening ? SteepeningFactor(_g.OmegaAbsolute[i], _g.ReportOmega, _m.ShockTimeS) : 1.0;
                     if (_areaW != null) f *= _areaW[i];
+                    if (_specW != null) f *= _specW[i];
                     nx[i] *= f;
                     if (ny != null) ny[i] *= f;
                 }
@@ -711,11 +737,12 @@ namespace UltrafastEngine.Physics
 
             var nxF = SpectralTransform.TimeToFreq(nx);
             var nyF = _scalar ? null : SpectralTransform.TimeToFreq(ny);
-            if (_m.EnableSelfSteepening)
+            if (_m.EnableSelfSteepening || _specW != null)
             {
                 for (int i = 0; i < n; i++)
                 {
-                    double f = SteepeningFactor(_g.OmegaAbsolute[i], _g.ReportOmega, _m.ShockTimeS);
+                    double f = _m.EnableSelfSteepening ? SteepeningFactor(_g.OmegaAbsolute[i], _g.ReportOmega, _m.ShockTimeS) : 1.0;
+                    if (_specW != null) f *= _specW[i];
                     nxF[i] *= f;
                     if (nyF != null) nyF[i] *= f;
                 }
@@ -745,7 +772,8 @@ namespace UltrafastEngine.Physics
         /// <summary>With <see cref="OmegaCenter"/>: the self-steepening factor 1 + OmegaOffset / OmegaCenter of the rate (OmegaCenter = 1 / tau for a
         /// user-set shock time tau, else the reference frequency).</summary>
         public bool SelfSteepening;
-        /// <summary>WP P11: 1 at omega &gt; 0 and 0 at omega &lt;= 0 (centred order), multiplied into the rate factor; null when the grid has no bin at omega &lt;= 0.</summary>
+        /// <summary>WP P11: 1 at omega &gt; 0 and 0 at omega &lt;= 0 (centred order), multiplied into the rate factor; null when the grid has no bin at omega &lt;= 0.
+        /// WP K8a: with a spectral weight g(omega) (<see cref="NonlinearMedium.SpectralWeight"/>) this is the mask times g, so it is a real factor, not only 0 / 1.</summary>
         public double[] PositiveMask;
         /// <summary>Cubic (m3m) Kerr anisotropy sigma (0 = none; WP X3) and the transverse components of the three cubic axes (ux0, uy0, ux1, uy1, ux2, uy2):
         /// the device adds <see cref="EnvelopeProblem.AddCubicTerm"/> with k = k0 n2 (1 - fR) sigma / Aeff and scales the isotropic share by 1 - sigma.</summary>
@@ -903,6 +931,7 @@ namespace UltrafastEngine.Physics
             _tArrival0 = tArrivalAtStart; _tauElement = elementCarrierGroupDelay;
             var g = map.Field;
             int nf = g.N;
+            if (medium.SpectralWeight != null) throw new InvalidOperationException("a spectral weight of the nonlinear rate (a coating Kerr path) is defined for the 1-D envelope problem only, not the carrier-resolved one");
             _areaW = medium.AreaRatio == null ? null : EnvelopeProblem.AreaWeights(medium.AreaRatio, g.OmegaAbsolute.Select(Math.Abs).ToArray());
             Length = vector ? 2 * nf : nf;
             LinearRate = new Complex[Length];

@@ -8,8 +8,7 @@
 //   Stack                    incident / substrate Material plus FilmLayer list; Stack.FromJson(spec) reads the JSON form.
 //   StackAnalysis            static: Solve(stack, omega, xi, pol) -> PolSolution; Response(...) -> ResponsePoint (R, T, A, phase, GD, GDD, TOD);
 //                            SpPhaseDifference(...).
-//   PolSolution              r, t, the tangential fields at every interface, and Fields(): LayerField integrals (exact, not sampled).
-//   LayerField               E(y) = p e^{i beta y} + q e^{-i beta y} for B and C of one layer; Integral(wB, wC, power), Value(y).
+//   PolSolution, LayerField  in the core (Physics/ThinFilmFields.cs): r, t and the exact field of every layer.
 //
 // Conventions (as the core, Physics/Interfaces.cs ThinFilm): exp(-i omega t); r = (eta0 B - C)/(eta0 B + C); r_s = r_p at normal incidence;
 // a positive d(phase)/d(omega) is a delay. Fields are relative to an incident field of unit vector amplitude (|E_inc| = 1), so |E|^2 is the
@@ -113,87 +112,8 @@ namespace UltrafastEngine.Plugins.Coatings
         }
     }
 
-    /// <summary>The field of one layer: for the tangential combinations B (electric) and C (magnetic / Y0) at height y above the layer bottom,
-    /// X(y) = p e^{i beta y} + q e^{-i beta y}, beta = k0 N cos(theta). The integrals over y use closed forms.</summary>
-    public sealed class LayerField
-    {
-        public Complex Beta { get; internal set; }
-        public double ThicknessM { get; internal set; }
-        public Complex PB, QB, PC, QC;
-        /// <summary>Weights turning (|B|^2, |C|^2) into |E|^2 (vector) and |H/Y0|^2 for this layer and polarisation.</summary>
-        public double EofB, EofC, HofB, HofC;
-        public double N, Ng;
-        public bool IsSubstrateTail;
-
-        public (Complex B, Complex C) At(double y)
-        {
-            var ep = Complex.Exp(Complex.ImaginaryOne * Beta * y); var em = Complex.Exp(-Complex.ImaginaryOne * Beta * y);
-            return (PB * ep + QB * em, PC * ep + QC * em);
-        }
-        public double EnergyDensityIntegrand(double y, out double e2)
-        {
-            var (b, c) = At(y);
-            double bb = b.Real * b.Real + b.Imaginary * b.Imaginary, cc = c.Real * c.Real + c.Imaginary * c.Imaginary;
-            e2 = EofB * bb + EofC * cc;
-            return N * (2 * Ng - N) * e2 + (HofB * bb + HofC * cc);
-        }
-
-        private static Complex Phi(Complex x) => Complex.Abs(x) < 1e-8 ? 1 + x / 2 + x * x / 6 : (Complex.Exp(x) - 1) / x;
-        // int_0^d e^{kappa y} y dy
-        private static Complex J1(Complex x, double d)
-        {
-            if (Complex.Abs(x * d) < 1e-3)
-            {
-                Complex sum = 0, term = d * d / 2; // m = 0: d^2/2
-                for (int m = 0; m < 8; m++) { sum += term; term = term * x * d * (m + 2) / ((m + 1) * (m + 3)); }
-                return sum;
-            }
-            var ex = Complex.Exp(x * d);
-            return ex * (d / x - 1 / (x * x)) + 1 / (x * x);
-        }
-
-        /// <summary>int_0^d y^power (wB |B|^2 + wC |C|^2) dy for power 0 or 1 (a semi-infinite tail uses d = infinity through <see cref="Tail"/>).</summary>
-        public double Integral(double wB, double wC, int power)
-        {
-            double total = 0;
-            var cB = new[] { PB, QB }; var cC = new[] { PC, QC };
-            for (int a = 0; a < 2; a++)
-                for (int b = 0; b < 2; b++)
-                {
-                    Complex ka = (a == 0 ? 1 : -1) * Beta, kb = (b == 0 ? 1 : -1) * Beta;
-                    var kappa = ka - Complex.Conjugate(kb);             // exponent i*kappa y
-                    var x = Complex.ImaginaryOne * kappa;
-                    Complex I = power == 0 ? ThicknessM * Phi(x * ThicknessM) : J1(x, ThicknessM);
-                    total += (wB * (cB[a] * Complex.Conjugate(cB[b])) * I + wC * (cC[a] * Complex.Conjugate(cC[b])) * I).Real;
-                }
-            return total;
-        }
-
-        /// <summary>Integral of the same quantity over an evanescent half-space (substrate beyond total internal reflection): only e^{i beta y}... decays.</summary>
-        public double Tail(double wB, double wC)
-        {
-            double kap = Beta.Imaginary;   // evanescent: field ~ e^{-kap y}
-            return (wB * (PB * Complex.Conjugate(PB)).Real + wC * (PC * Complex.Conjugate(PC)).Real) / (2 * kap);
-        }
-    }
-
-    /// <summary>The solution for one frequency, angle and polarisation.</summary>
-    public sealed class PolSolution
-    {
-        public Complex R, T;            // R: amplitude reflection; T: power-normalised amplitude transmission (|T|^2 = transmittance)
-        public double Reflectance => R.Real * R.Real + R.Imaginary * R.Imaginary;
-        public double Transmittance => T.Real * T.Real + T.Imaginary * T.Imaginary;
-        public double Absorptance => 1 - Reflectance - Transmittance;
-        public Complex Eta0;
-        public double IncidentScale;    // tangential amplitude of the unit-vector incident field (1 for s, cos(theta0) for p)
-        public List<LayerField> Layers = new List<LayerField>();
-        public LayerField Substrate;    // evanescent tail, or null when the substrate wave propagates
-        public double Omega, Xi;
-        public bool IsP;
-        /// <summary>Poynting flux (units of Y0, unit tangential incident amplitude) across interface j (0 = top, n = into the substrate).</summary>
-        public double[] FluxAtInterface;
-        public double IncidentFlux => 0.5 * Eta0.Real;   // the unit-tangential normalisation of the fields, so a flux ratio is a power fraction
-    }
+    // LayerField and PolSolution moved to the core (src/UltrafastEngine.Core/Physics/ThinFilmFields.cs, WP K8a) so that the fitting plugin's
+    // `coating` operator uses the same field solution.
 
     public struct ResponsePoint
     {
@@ -210,96 +130,9 @@ namespace UltrafastEngine.Plugins.Coatings
         /// <summary>The invariant xi = n0 sin(theta0) at <paramref name="omega"/> for an incidence angle.</summary>
         public static double Xi(Stack s, double omega, double thetaRad) => s.Incident.IndexAt(omega) * Math.Sin(thetaRad);
 
-        /// <summary>Solves the stack at one frequency; <paramref name="xi"/> = n0 sin(theta0) (real for a lossless incident medium).</summary>
-        public static PolSolution Solve(Stack s, double omega, double xi, bool p)
-        {
-            var n0 = ThinFilm.ComplexIndex(s.Incident, omega);
-            var ns = ThinFilm.ComplexIndex(s.Substrate, omega);
-            double k0 = omega / C;
-            var c0 = ThinFilm.CosTheta(n0, xi); var cs = ThinFilm.CosTheta(ns, xi);
-            Complex eta0 = p ? n0 / c0 : n0 * c0, etaS = p ? ns / cs : ns * cs;
-            int n = s.Layers.Count;
-            var Mj = new (Complex a11, Complex a12, Complex a21, Complex a22)[n];
-            var Nj = new Complex[n]; var Cj = new Complex[n]; var etaJ = new Complex[n];
-            Complex m11 = 1, m12 = 0, m21 = 0, m22 = 1;
-            for (int j = 0; j < n; j++)
-            {
-                var L = s.Layers[j];
-                var nj = ThinFilm.ComplexIndex(L.Material, omega); var cj = ThinFilm.CosTheta(nj, xi);
-                var eta = p ? nj / cj : nj * cj;
-                var d = k0 * nj * L.ThicknessM * cj;
-                var cd = Complex.Cos(d); var sd = Complex.Sin(d);
-                Mj[j] = (cd, -I * sd / eta, -I * eta * sd, cd);
-                Nj[j] = nj; Cj[j] = cj; etaJ[j] = eta;
-                var (a11, a12, a21, a22) = Mj[j];
-                var t11 = m11 * a11 + m12 * a21; var t12 = m11 * a12 + m12 * a22;
-                var t21 = m21 * a11 + m22 * a21; var t22 = m21 * a12 + m22 * a22;
-                m11 = t11; m12 = t12; m21 = t21; m22 = t22;
-            }
-            var B = m11 + m12 * etaS; var Cc = m21 + m22 * etaS;
-            var den = eta0 * B + Cc;
-            var r = (eta0 * B - Cc) / den;
-            double norm = Math.Sqrt(Math.Max(0, 4 * eta0.Real * etaS.Real));
-            var tphase = 2 * eta0 / den;
-            var t = tphase.Magnitude > 0 ? Complex.FromPolarCoordinates(norm / den.Magnitude, tphase.Phase) : Complex.Zero;
-            var sol = new PolSolution { R = r, T = t, Eta0 = eta0, Omega = omega, Xi = xi, IsP = p, IncidentScale = p ? c0.Real : 1.0 };
-
-            // fields: unit tangential incident amplitude; field at the substrate side, then upward through the layers
-            var ts = (1 + r) / B;
-            Complex fB = ts, fC = ts * etaS;
-            var tops = new List<(Complex B, Complex C)>();
-            var layers = new LayerField[n];
-            double xi2 = xi * xi;
-            for (int j = n - 1; j >= 0; j--)
-            {
-                var L = s.Layers[j];
-                var (a11, a12, a21, a22) = Mj[j];
-                var beta = k0 * Nj[j] * Cj[j];
-                var eta = etaJ[j];
-                var lf = new LayerField { Beta = beta, ThicknessM = L.ThicknessM };
-                lf.PB = (fB - fC / eta) / 2; lf.QB = (fB + fC / eta) / 2;
-                lf.PC = (fC - eta * fB) / 2; lf.QC = (fC + eta * fB) / 2;
-                FillWeights(lf, p, xi2, Nj[j], L.Material, omega);
-                layers[j] = lf;
-                var nB = a11 * fB + a12 * fC; var nC = a21 * fB + a22 * fC;
-                fB = nB; fC = nC;
-            }
-            sol.Layers.AddRange(layers);
-            // flux of the Poynting vector across each interface (top of layer j = interface j; last = substrate side): 1/2 Re(B C*)
-            var flux = new double[n + 1];
-            {
-                Complex b = 1 + r, c = eta0 * (1 - r);
-                flux[0] = 0.5 * (b * Complex.Conjugate(c)).Real;
-                Complex cb = b, cc = c;
-                for (int j = 0; j < n; j++)
-                {
-                    // field at the bottom of layer j from the top: apply M^-1 (det = 1)
-                    var (a11, a12, a21, a22) = Mj[j];
-                    var nb = a22 * cb - a12 * cc; var nc = -a21 * cb + a11 * cc;
-                    cb = nb; cc = nc;
-                    flux[j + 1] = 0.5 * (cb * Complex.Conjugate(cc)).Real;
-                }
-            }
-            sol.FluxAtInterface = flux;
-            // evanescent substrate (total internal reflection)
-            if (Math.Abs((ns * cs).Real) < 1e-9 && (ns * cs).Imaginary > 0)
-            {
-                var beta = k0 * ns * cs;
-                var tail = new LayerField { Beta = beta, ThicknessM = double.PositiveInfinity, PB = ts, QB = 0, PC = ts * etaS, QC = 0, IsSubstrateTail = true };
-                FillWeights(tail, p, xi2, ns, s.Substrate, omega);
-                sol.Substrate = tail;
-            }
-            return sol;
-        }
-
-        private static void FillWeights(LayerField lf, bool p, double xi2, Complex N, Material m, double omega)
-        {
-            double n = N.Real;
-            lf.N = n; lf.Ng = m.GroupIndexAt(omega);
-            double aN4 = Complex.Abs(N); aN4 = aN4 * aN4 * aN4 * aN4;
-            if (p) { lf.EofB = 1; lf.EofC = xi2 / aN4; lf.HofB = 0; lf.HofC = 1; }
-            else { lf.EofB = 1; lf.EofC = 0; lf.HofB = xi2; lf.HofC = 1; }
-        }
+        /// <summary>Solves the stack at one frequency; <paramref name="xi"/> = n0 sin(theta0) (real for a lossless incident medium). The core
+        /// <see cref="ThinFilmFields.Solve"/>.</summary>
+        public static PolSolution Solve(Stack s, double omega, double xi, bool p) => ThinFilmFields.Solve(s.Incident, s.Substrate, s.Layers, omega, xi, p);
 
         /// <summary>Stored electromagnetic energy of every layer divided by the incident power flux, in seconds
         /// (U/P = int[ n(2 n_g - n)|E|^2 + |H/Y0|^2 ] dz / (2 c Re(eta0) s0^2), s0 the tangential incident amplitude). Lossless media, any dispersion.</summary>
