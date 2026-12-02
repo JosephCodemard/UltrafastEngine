@@ -45,3 +45,7 @@ def cell_mode(wavelength_m: float, *, mirror_radius_m: Union[None, float, Sequen
         req["plates"] = plates
     from ..core import command
     return engine_call(lambda: command(req))
+
+
+from .multipass import (cell_map, eigenmode, kerr_focal_length_m, kerr_lens_stability, pass_report, reentrance, reentrant_separation,  # noqa: E402,F401
+                        spot_pattern)

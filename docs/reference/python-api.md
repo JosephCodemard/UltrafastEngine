@@ -13,7 +13,7 @@ Top level: `import ultrafast as uf`.
 
 UltrafastEngine -- nonlinear ultrafast pulse propagation through complete optical systems.
 
-Exported names: `ElementContext`, `MemoryWarning`, `ResponseContext`, `Result`, `Run`, `Scan`, `System`, `UltrafastError`, `UnverifiedInput`, `algorithms`, `benchmark`, `build`, `calc`, `capabilities`, `cells`, `coherence`, `command`, `components`, `crystal`, `devices`, `estimate_memory`, `instruments`, `laser`, `load`, `materials`, `measured`, `plot`, `plugins`, `results`, `retrieve`, `retrieve_multi`, `run`, `scan`, `set_default_backend`, `sources`, `study`, `system`, `types`, `version`
+Exported names: `ElementContext`, `MemoryWarning`, `ResponseContext`, `Result`, `Run`, `Scan`, `System`, `UltrafastError`, `UnverifiedInput`, `algorithms`, `benchmark`, `build`, `calc`, `capabilities`, `cells`, `coherence`, `command`, `components`, `crystal`, `devices`, `estimate_memory`, `instruments`, `laser`, `load`, `materials`, `measured`, `plot`, `plugins`, `results`, `retrieve`, `retrieve_multi`, `run`, `scan`, `set_default_backend`, `sources`, `studies`, `study`, `system`, `types`, `version`
 
 ### `plot(result, what: str = 'overview', ax = None)`
 
@@ -648,6 +648,59 @@ Kerr-matched mode of a two-mirror multi-pass cell (Herriott or quasi-concentric)
 ### `cell_mode(wavelength_m: float, *, mirror_radius_m: Union[None, float, Sequence[float]] = None, separation_m: Optional[float] = None, reentrant: Optional[Dict[str, int]] = None, passes: int = 2, peak_power_w: float = 0.0, gas: Optional[Dict[str, Any]] = None, plates: Optional[List[Dict[str, Any]]] = None, lens_model: str = 'secondMoment', slices: int = 12) -> dict`
 
 Eigenmode of a cell of two concave mirrors, with the Kerr lens of the intracavity medium at ``peak_power_w`` (W).
+
+## `ultrafast.calc.multipass`
+
+Multipass cell toolkit: ABCD eigenmode, Herriott re-entrance, per-pass beam report, Kerr-lens stability (pure Python; also `ultrafast.calc.cell`).
+
+Multipass cell toolkit (pure Python, no engine): ABCD eigenmode, Herriott re-entrance, beam radius per pass, Kerr-lens stability.
+
+### class `CellMode(TypedDict)`
+
+Result of :func:`eigenmode`.
+
+
+### class `Reentrance(TypedDict)`
+
+Result of :func:`reentrance`.
+
+
+### class `KerrStability(TypedDict)`
+
+Result of :func:`kerr_lens_stability`.
+
+
+### `eigenmode(wavelength_m: float, *, mirror_radius_m: Union[float, Sequence[float]], separation_m: float, plate_position_m: Optional[float] = None, lens_focal_length_m: Optional[float] = None) -> CellMode`
+
+Eigenmode of a two-mirror cell from its round-trip ABCD matrix (Kogelnik-Li).
+
+### `reentrance(mirror_radius_m: float, separation_m: float, passes: int) -> Reentrance`
+
+Nearest Herriott re-entrance for equal mirrors: the order ``k`` with ``passes * theta = 2 pi k``, ``cos(theta) = 1 - L/R``.
+
+### `reentrant_separation(mirror_radius_m: float, passes: int, order: int) -> float`
+
+Spacing ``L = R (1 - cos(2 pi k / passes))`` (m) of an equal-mirror Herriott cell that closes after ``passes`` passes at order ``order``.
+
+### `spot_pattern(mirror_radius_m: float, separation_m: float, passes: int, *, x0_m: float = 0.001, slope0: float = 0.0) -> Dict[str, Any]`
+
+Ray (centroid) positions of a Herriott pattern: ``x`` after each pass from the injection ray ``(x0_m, slope0)`` on mirror 1.
+
+### `kerr_focal_length_m(radius_m: float, peak_power_w: float, *, plate_thickness_m: float, n2_m2_per_w: float, lens_model: str = 'paraxial') -> float`
+
+Focal length (m) of the Kerr lens of a thin plate: ``pi w^4 / (8 n2 P d)`` (``"paraxial"``) or four times that (``"secondMoment"``).
+
+### `kerr_lens_stability(wavelength_m: float, *, mirror_radius_m: Union[float, Sequence[float]], separation_m: float, plate_thickness_m: float, n2_m2_per_w: float, plate_position_m: Optional[float] = None, powers_w: Optional[Sequence[float]] = None, lens_model: str = 'paraxial') -> KerrStability`
+
+Stability limit of a cell with a Kerr plate (thin lens, passed twice per round trip) and the Kerr-modified eigenmode against power.
+
+### `pass_report(wavelength_m: float, *, mirror_radius_m: Union[float, Sequence[float]], separation_m: float, passes: int, plate_position_m: Optional[float] = None, launch_waist_radius_m: Optional[float] = None, launch_waist_distance_m: float = 0.0, plate_thickness_m: Optional[float] = None, n2_m2_per_w: Optional[float] = None, peak_power_w: float = 0.0, pulse_energy_j: Optional[float] = None, lens_model: str = 'paraxial', tolerance: float = 0.05) -> Dict[str, Any]`
+
+Beam radius at the mirror reached and at the plate for every pass, and how far it departs from the linear eigenmode.
+
+### `cell_map(wavelength_m: float, *, mirror_radius_range_m: Tuple[float, float], separation_range_m: Tuple[float, float], passes: int, plate_position_fraction: float = 0.5, points: Tuple[int, int] = (60, 60)) -> Dict[str, Any]`
+
+Heat-map data over a mirror-radius x separation grid (equal mirrors): stability, waist, radius on the mirrors and on the plate, re-entrance.
 
 ## `ultrafast.calc.beam`
 

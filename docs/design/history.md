@@ -1614,3 +1614,13 @@ Open: the analytic curve assumes an instantaneous Kerr medium (no Raman model of
 ## Stage 117 -- WP MA3: vswhere lookup for the Windows NativeAOT build  (2026-12-02, `dev/wp-ma3`, macOS arm64)
 
 `python/tools/build_engine.py` gained `find_vswhere` (PATH, then the standard Visual Studio Installer folder) and `env_with_vswhere` (environment copy with its folder on the PATH). `build_native` (`--aot`) and `setup.py build_cpp` pass that environment to `dotnet publish`; `build/package.py` uses the same `find_vswhere` for `lib.exe`. Decision: the PATH is extended only for the child process, nothing is written to the system. Test `test_vswhere_is_found_in_its_standard_folder_when_not_on_the_path` fakes paths and environment; it could not be run on real Windows. Docs: `docs/install.md` troubleshooting row.
+
+
+## Stage XX -- WP MB3: multipass cell toolkit  (2026-12-02, `dev/wp-mb3`, macOS arm64)
+
+New pure-Python module `python/src/ultrafast/calc/multipass.py` (re-exported from `calc.cell`): `eigenmode` (round-trip ABCD, Kogelnik-Li), `reentrance`, `reentrant_separation`, `spot_pattern` (Herriott), `pass_report` (per-pass radius at mirrors and plate, Kerr focal length, fluence, departure from the linear eigenmode), `kerr_focal_length_m`, `kerr_lens_stability`, `cell_map`. Documented in `docs/reference/calculators.md`.
+
+Decisions: pure Python and NumPy (decision E7), no C# change, so no regen of schemas. A *pass* is one mirror-to-mirror transit; re-entrance is `passes * acos(1 - L/R) = 2 pi k`. The Kerr lens is thin; "paraxial" `f = pi w^4 / (8 n2 P d)`, "secondMoment" four times weaker as in `cellMode`. Derived closed form: for a centred plate the cell is stable only while `1/f < 4/L` (`f_limit = L/4`, independent of R); the power limit uses the empty-cell radius on the plate. The self-consistent mode exists above that power too (the plate radius grows towards the stability edge and weakens the lens; found by bisection, as a physics review showed a damped iteration gave false failures), so it is reported against power rather than as a hard cut-off.
+
+Tests (`python/tests/test_multipass.py`, 15): Kogelnik-Li equal and unequal mirrors (1e-9); confocal and 6 / 10 / 18 / 46-pass Herriott closure; Gouy periodicity of a mismatched launch; limit f = L/4 against an independent trace; off-centre limit by bisection; self-consistent mode.
+Open: the engine run report does not yet print per-pass radii (the Python `pass_report` does); `mode_matching(telescope, tolerances)` of the roadmap text and the owner's 1.56 GW / 1.5 %-off-46-passes figures are not reproduced (the owner's cell parameters are not in the repository); Kerr-lens limit has no thick-plate or astigmatic (tilted) variant.
