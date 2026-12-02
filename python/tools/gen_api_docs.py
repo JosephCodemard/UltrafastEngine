@@ -26,6 +26,7 @@ MODULES = [
     ("ultrafast.calc.pulse", "calc/pulse.py", "Pulse calculator: time-bandwidth product, transform limit, chirp (also `ultrafast.calc.tbp` ...)."),
     ("ultrafast.calc.crystal", "calc/crystal.py", "Phase-matching calculator for χ(2) crystals (also `ultrafast.crystal`)."),
     ("ultrafast.calc.cell", "calc/cell.py", "Kerr-matched mode of a multi-pass cell (also `ultrafast.cells`)."),
+    ("ultrafast.calc.multipass", "calc/multipass.py", "Multipass cell toolkit: ABCD eigenmode, Herriott re-entrance, per-pass beam report, Kerr-lens stability (pure Python; also `ultrafast.calc.cell`)."),
     ("ultrafast.calc.beam", "calc/beam.py", "Gaussian beams, ABCD, mode matching, telescopes, M² (pure Python)."),
     ("ultrafast.calc.nonlinear", "calc/nonlinear.py", "Critical power, collapse distance, B-integral, intensity, fluence (pure Python)."),
     ("ultrafast.plugins", "plugins.py", "Plugin discovery and loading."),

@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Multipass cell toolkit (2026-12-02, WP MB3)**
+- New pure-Python `ultrafast.calc.multipass` (also `calc.cell.<name>`): `eigenmode` (round-trip ABCD, Kogelnik-Li), `reentrance` / `reentrant_separation` / `spot_pattern` (Herriott, `passes * theta = 2 pi k`), `pass_report` (beam radius, fluence and Kerr focal length per pass, departure from the eigenmode), `kerr_focal_length_m`, `kerr_lens_stability` (limit f = L/4 for a centred plate, self-consistent Kerr mode against power) and `cell_map` (heat-map arrays). Tests: `python/tests/test_multipass.py`.
+
 **Windows NativeAOT build finds vswhere (2026-12-02, WP MA3)**
 - `build_engine.py --aot`, `setup.py --cpp` / `--python-engine native` and `package.py` find `vswhere.exe` in `%ProgramFiles(x86)%\Microsoft Visual Studio\Installer` when it is not on the PATH (shared helper `build_engine.find_vswhere`); `docs/install.md` troubleshooting.
 

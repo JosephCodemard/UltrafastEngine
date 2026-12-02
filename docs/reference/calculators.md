@@ -97,6 +97,38 @@ the crystal for `sfg` (0 is the collinear result), and the pump-signal angle or 
 `calc.cell.cell_mode(wavelength_m, *, mirror_radius_m, separation_m, peak_power_w=0, gas=None, passes=2, reentrant=None, plates=None, lens_model="secondMoment", slices=12)`
 is the Kerr-matched cell mode. `mirror_radius_m` may be one number or a sequence (one per mirror).
 
+#### Multipass cell toolkit (`calc.cell`, pure Python)
+
+The design helpers need only NumPy (module `calc.multipass`, also reachable as `calc.cell.<name>`). One *pass* is one transit between
+the two mirrors, so a pattern that returns to the injection mirror has an even number of passes. All beam radii are 1/e² intensity radii.
+
+| function | answers |
+|---|---|
+| `eigenmode(wavelength_m, *, mirror_radius_m, separation_m, plate_position_m=None, lens_focal_length_m=None)` | Round-trip ABCD eigenmode: stability parameter, waist and its position, radius on both mirrors and at the plate, round-trip Gouy phase. An optional thin lens (a Kerr plate) is passed twice per round trip. |
+| `reentrance(mirror_radius_m, separation_m, passes)` | Nearest Herriott order `k` (`passes · θ = 2πk`, `cos θ = 1 − L/R`), the percentage by which `L` is off, the spacing and the mirror radius that close it exactly, and the next candidates. |
+| `reentrant_separation(mirror_radius_m, passes, order)` | `L = R (1 − cos(2πk / passes))`. |
+| `spot_pattern(mirror_radius_m, separation_m, passes, *, x0_m, slope0)` | Ray position on the mirror reached after every pass and the closure error. |
+| `pass_report(wavelength_m, *, mirror_radius_m, separation_m, passes, ...)` | Per-pass beam radius at the mirror reached and at the plate (from a launch waist, or the eigenmode), the Kerr focal length per transit, peak fluence per spot (`pulse_energy_j`) and peak intensity at the plate, and `departureFromEigenmode` with a `departs` flag (default tolerance 5 %). |
+| `kerr_focal_length_m(radius_m, peak_power_w, *, plate_thickness_m, n2_m2_per_w, lens_model)` | Thin Kerr lens `f = π w⁴ / (8 n₂ P d)` (`"paraxial"`) or four times that (`"secondMoment"`, as the engine's `cellMode`). |
+| `kerr_lens_stability(wavelength_m, *, mirror_radius_m, separation_m, plate_thickness_m, n2_m2_per_w, plate_position_m=None, powers_w=None)` | The focal length at which the round trip leaves the stability range, the peak power that gives it at the empty-cell radius on the plate, and the Kerr-modified eigenmode against power. |
+| `cell_map(wavelength_m, *, mirror_radius_range_m, separation_range_m, passes, ...)` | Arrays over radius × spacing for heat maps: stability, waist, radius on the mirror and the plate, distance to the nearest re-entrant spacing. |
+
+**Re-entrance** (Herriott, Kogelnik and Kompfner 1964): for equal mirrors the ray at pass `p` is `x_p = a cos(pθ + φ)`; position and
+slope repeat when `passes · θ = 2πk`. Example: the confocal cell `L = R` has `θ = π/2` and closes after 4 passes.
+
+**Kerr-lens stability limit.** A thin plate of thickness `d` at peak power `P` adds the phase `k n₂ I d`, `I = 2P / (π w²) exp(−2r²/w²)`,
+whose parabolic part is a lens of power `1/f = 8 n₂ P d / (π w⁴)`. For a plate at the cell centre the unit cell lens, L/2, mirror, L/2
+has `(A + D)/2 = 1 − a(φ + ψ) + a² φ ψ / 2` with `a = L/2`, `φ = 1/f`, `ψ = 2/R`, and equals −1 at `φ = 4/L`: the cell is stable only for
+`f > L/4`, **whatever the mirror radius**. The power limit uses the empty-cell radius on the plate, `P_lim = π w⁴ / (2 n₂ d L)`. The
+self-consistent eigenmode (the radius that reproduces its own Kerr lens) can exist above that power: the plate radius grows towards the
+stability edge, which weakens the lens, so the lens power approaches 4/L but does not reach it. `reentrance` needs an even `passes`. Limits: round beams, thin plate (`d` far below `L` and the Rayleigh range), peak power, instantaneous Kerr effect,
+no linear delay of the plate, normal incidence. Not included: the engine report's own per-pass radii (use `pass_report`), tolerance-based
+mode matching of the injection telescope (see `calc.beam`).
+
+Tests: `python/tests/test_multipass.py` (eigenmode against Kogelnik and Li for equal and unequal mirrors, confocal and Herriott
+re-entrance with the ray closing, per-pass radii periodic with the Gouy phase, Kerr limit `f = L/4` against an independent matrix trace,
+second-moment lens four times weaker, off-centre limit by bisection, self-consistent mode).
+
 ## Model
 
 **Beam conventions** follow Siegman, *Lasers* (ch. 17 and 20). The complex beam parameter is `q = z + i zR` (`z` from the waist,
