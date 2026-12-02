@@ -126,8 +126,12 @@ namespace UltrafastEngine.Plugins.Fitting
             return sol;
         }
 
+        /// <summary>Number of stack solutions computed (cache misses) since the process started or the counter was reset (tests: identical copies share one).</summary>
+        public static long SolveCount;
+
         private CoatingSolution FromStack(FrequencyGrid g)
         {
+            System.Threading.Interlocked.Increment(ref SolveCount);
             if (Spec.Has("gammaTable")) throw new JsonException("transform coating: give \"stack\" or \"gammaTable\", not both");
             var sw = Stopwatch.StartNew();
             var s = Stack();

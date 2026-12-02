@@ -454,6 +454,13 @@ KERNEL void UF(uf_env_kerr)(G const cplx* T, G const cplx* C, int n, int scalar,
     if (LID == 0) part[po + GRP] = sm[0];
 }
 
+/* WP K8a, the second half of the Hermitian weighted Kerr term (EnvelopeProblem.WeightedHalf), one polarisation: R[i] = i k0 dn T2[i] / 2 with
+   dn = n2 |T[i]|^2 invA from the unweighted field T and T2 = F^-1[g A]. */
+KERNEL void UF(uf_env_kerr_w)(G const cplx* T, G const cplx* T2, int n, real invA, real k0, real n2, G cplx* R)
+{
+    for (int i = GID; i < n; i += GSZ) R[i] = cimul(T2[i], RL(0.5) * k0 * n2 * cabs2(T[i]) * invA);
+}
+
 /* peak of D over samples with P >= 1e-6 max P (PeakIndexChange); pmax from part[po .. po + npg); result per group
    -> part[ko + g] */
 KERNEL void UF(uf_peak)(G const real* P, G const real* D, int n, G real* part, int po, int npg, int ko)

@@ -241,5 +241,20 @@ namespace UltrafastEngine.Tests
             var kerr = Go(Sys(Tr("m", O("kind", "kerr", "gammaTable", tab, "areaM2", Area))), Run(Pulse(60e-15, p0), true, 4096, 4e-12));
             Assert.Less(MaxRelDiff(kOnly.Output.Ax, kerr.Output.Ax), 2e-5, "coating (core segment with a spectral weight) = kerr gammaTable (CPU RK4)");
         }
+
+        [Test(Category = "transform", Reference = "energy: a lossless total reflector conserves the pulse energy; the weighted Kerr term in the Hermitian form (G M + M G) / 2 does so for any n2 Leff(omega), including a 30 fs pulse whose spectrum reaches the edges of a chirped stack (B = 0.26 rad); weighting only the output of the drive changed the energy by 1.3e-2 per bounce here", Tolerance = "1e-9")]
+        public void KerrWeight_ConservesTheEnergy()
+        {
+            var stack = GpuTests.ChirpedStack();
+            var op = O("kind", "coating", "stack", stack, "n2M2PerW", O("H", 7e-19, "L", 2.5e-20), "linear", false, "areaM2", Area, "selfSteepening", false);
+            var r = Go(Sys(Tr("m", op)), Run(Pulse(30e-15, 1.5e9), false, 4096, 2e-12));
+            double drift = Math.Abs(r.Output.TotalEnergyJ() / r.Input.TotalEnergyJ() - 1);
+            Console.WriteLine("    B " + r.Records[0].BIntegralRad.ToString("F3") + " rad, energy drift " + drift.ToString("E2") + " per bounce");
+            Assert.Greater(r.Records[0].BIntegralRad, 0.2, "a real Kerr phase");
+            Assert.Less(drift, 1e-9, "energy drift per bounce");
+            var flat = O("kind", "coating", "gammaTable", O("wavelengthsNm", new[] { 1030.0 }, "n2LeffM3PerW", new[] { r.Records[0].Values["coatingN2LeffM3PerW"] }), "areaM2", Area, "selfSteepening", false);
+            var rf = Go(Sys(Tr("m", flat)), Run(Pulse(30e-15, 1.5e9), false, 4096, 2e-12));
+            Assert.Close(rf.Input.TotalEnergyJ(), rf.Output.TotalEnergyJ(), 1e-9, 0, "a flat n2 Leff conserves the energy");
+        }
     }
 }

@@ -25,9 +25,11 @@ namespace UltrafastEngine.Physics
         public Func<double, double> AreaRatio { get; set; }
         /// <summary>User-set shock time tau (s): the self-steepening factor is 1 + tau (omega - omega0) instead of omega / omega0. NaN (default): 1 / omega0.</summary>
         public double ShockTimeS { get; set; } = double.NaN;
-        /// <summary>WP K8a: a real weight g(omega) of the whole nonlinear rate at the absolute angular frequency omega (rad/s), multiplied in with the
-        /// self-steepening factor: the frequency-dependent Kerr coefficient of a thin coating path, n2 Leff(omega) / n2 Leff(omega_c). Null: 1. Only for a
-        /// Kerr (+ Raman) medium on the envelope path (no extra responses, no rotational response): the 1-D envelope problem rejects it otherwise.</summary>
+        /// <summary>WP K8a: a real spectral weight g(omega) of the Kerr term at the absolute angular frequency omega (rad/s): the frequency-dependent Kerr
+        /// coefficient of a thin coating path, n2 Leff(omega) / n2 Leff(omega_c). It enters in the Hermitian form N = (G M + M G) / 2 (M: multiplication by the
+        /// index change n2 I(t) in time, G: multiplication by g in frequency), so the phase at omega is g(omega) n2 I to first order in the variation of g
+        /// over the pulse band and the pulse energy is conserved exactly (without self-steepening). Null: 1. Only for a Kerr (+ Raman) medium on the 1-D
+        /// envelope path (no extra or rotational responses, no frequency-dependent area): the problem rejects it otherwise.</summary>
         public Func<double, double> SpectralWeight { get; set; }
         /// <summary>When true the built-in Kerr (+Raman) response is switched off and only <see cref="ExtraResponses"/> act.</summary>
         public bool ReplaceKerr { get; set; }
@@ -452,6 +454,7 @@ namespace UltrafastEngine.Physics
             get
             {
                 if (_m.AreaRatio != null) return "a frequency-dependent effective area (fiber effectiveArea)";
+                if (_specW != null && (!_scalar || _m.EffectiveRamanFraction > 0 || _m.HasCubicAnisotropy)) return "a frequency-dependent Kerr coefficient (coating) with two polarisations or a Raman response";
                 if (_m.Rotational != null && (_m.Rotational as IPaddedKernelResponse)?.PaddedKernelSpectrum(_g.N, _g.DTime) == null) return "a rotational response without a padded kernel";
                 if (_m.ExtraResponses.OfType<PlasmaResponse>().Count() > 1) return "more than one plasma response";
                 var others = _m.ExtraResponses.Where(r => !(r is PlasmaResponse)).ToList();
@@ -466,6 +469,7 @@ namespace UltrafastEngine.Physics
         public EnvelopeDeviceSpec DeviceSpec()
         {
             if (_m.AreaRatio != null) return null;
+            if (_specW != null && (!_scalar || _m.EffectiveRamanFraction > 0 || _m.HasCubicAnisotropy)) return null;
             Complex[] rot = null;
             if (_m.Rotational != null)
             {
@@ -489,7 +493,7 @@ namespace UltrafastEngine.Physics
                 SelfSteepening = _m.EnableSelfSteepening, OmegaOffset = _g.OmegaOffsetFromReport(),
                 OmegaCenter = double.IsNaN(_m.ShockTimeS) ? _g.ReportOmega : 1.0 / _m.ShockTimeS,   // the device factor is 1 + OmegaOffset / OmegaCenter
                 DTime = _g.DTime, LinearRate = LinearRate, LengthM = LengthM, AreaAt = AreaAt,
-                PositiveMask = PositiveMask(),
+                PositiveMask = PositiveMask(), KerrWeight = _specW == null ? null : (double[])_specW.Clone(),
                 CubicAnisotropy = _m.HasCubicAnisotropy && !_scalar ? _m.KerrAnisotropy : 0.0, CubicAxes = _m.HasCubicAnisotropy && !_scalar ? FlatAxes(_m.CubicAxes) : null
             };
         }
@@ -497,11 +501,9 @@ namespace UltrafastEngine.Physics
         /// <summary>The cubic axes [axis, 0/1] as a flat array (ux0, uy0, ux1, uy1, ux2, uy2) for a device.</summary>
         internal static double[] FlatAxes(double[,] u) => new[] { u[0, 0], u[0, 1], u[1, 0], u[1, 1], u[2, 0], u[2, 1] };
 
-        /// <summary>1 at omega &gt; 0, 0 at omega &lt;= 0 (centred order), times the spectral weight (WP K8a), or null when the grid has no bin at
-        /// omega &lt;= 0 and there is no weight.</summary>
+        /// <summary>1 at omega &gt; 0, 0 at omega &lt;= 0 (centred order), or null when the grid has no bin at omega &lt;= 0.</summary>
         private double[] PositiveMask()
         {
-            if (_specW != null) return (double[])_specW.Clone();   // already 0 at omega <= 0
             if (_nonPositive == null) return null;
             var m = Enumerable.Repeat(1.0, _g.N).ToArray();
             foreach (int i in _nonPositive) m[i] = 0;
@@ -560,6 +562,7 @@ namespace UltrafastEngine.Physics
                 else ConvolveInPlace(it, _ramanKernelFreq, _g.DTime, w.C, w.Ram);
             }
             var nx = w.Nx; var ny = _scalar ? null : w.Ny;
+            double[] dnX = _specW != null ? new double[n] : null, dnY = _specW != null && !_scalar ? new double[n] : null;
             bool cubic = kerr && _m.HasCubicAnisotropy && !_scalar;
             double elec = (1 - fR) * (1 - (_m.HasCubicAnisotropy ? _m.KerrAnisotropy : 0.0));   // isotropic share of the electronic Kerr response
             double cc = kerr ? _m.N2 * elec / (3.0 * aeff) : 0.0;
@@ -573,6 +576,7 @@ namespace UltrafastEngine.Physics
                     dnx = _m.N2 * (elec * (ix[i] + 2.0 / 3.0 * iy[i]) + rx);
                     dny = _m.N2 * (elec * (iy[i] + 2.0 / 3.0 * ix[i]) + ry);
                 }
+                if (dnX != null) { dnX[i] = dnx; if (dnY != null) dnY[i] = dny; }
                 nx[i] = Complex.ImaginaryOne * _k0 * new Complex(dnx, 0) * ax[i];
                 if (!_scalar)
                 {
@@ -588,14 +592,21 @@ namespace UltrafastEngine.Physics
             }
             double peak = PeakIndexChange(ax, ay, nx, ny, _k0, out double meanDn);
             LastMeanToPeak = peak > 0 ? meanDn / peak : 0;
+            Complex[] hx = null, hy = null;
+            if (_specW != null) (hx, hy) = WeightedHalf(state, ax, ay, dnX, dnY, nx, ny);
             SpectralTransform.TimeToFreqInPlace(nx);
             if (!_scalar) SpectralTransform.TimeToFreqInPlace(ny);
-            if (_m.EnableSelfSteepening || _areaW != null || _specW != null)
+            if (_specW != null)
+                for (int i = 0; i < n; i++)
+                {
+                    nx[i] = _specW[i] * nx[i] + hx[i];
+                    if (ny != null) ny[i] = _specW[i] * ny[i] + hy[i];
+                }
+            if (_m.EnableSelfSteepening || _areaW != null)
                 for (int i = 0; i < n; i++)
                 {
                     double f = _m.EnableSelfSteepening ? SteepeningFactor(_g.OmegaAbsolute[i], _g.ReportOmega, _m.ShockTimeS) : 1.0;
                     if (_areaW != null) f *= _areaW[i];
-                    if (_specW != null) f *= _specW[i];
                     nx[i] *= f;
                     if (ny != null) ny[i] *= f;
                 }
@@ -603,6 +614,33 @@ namespace UltrafastEngine.Physics
             if (!_scalar) Array.Copy(ny, 0, rate, n, n);
             ProjectPositive(rate);
             return _k0 * peak;
+        }
+
+        /// <summary>
+        /// WP K8a, the Hermitian weighted Kerr term (G M + M G) / 2: the index part i k0 dn a of the time-domain rate <paramref name="nx"/> is halved in place
+        /// (it is then transformed and multiplied by g by the caller, which keeps the coherent and cubic terms whole under g), and the returned spectra are
+        /// (1/2) F[i k0 dn F^-1[g A]] per polarisation.
+        /// </summary>
+        private (Complex[] hx, Complex[] hy) WeightedHalf(Complex[] state, Complex[] ax, Complex[] ay, double[] dnX, double[] dnY, Complex[] nx, Complex[] ny)
+        {
+            int n = _g.N;
+            Complex[] Half(int off, Complex[] a, double[] dn, Complex[] r)
+            {
+                var b = new Complex[n];
+                for (int i = 0; i < n; i++) b[i] = _specW[i] * state[off + i];
+                SpectralTransform.FreqToTimeInPlace(b);
+                for (int i = 0; i < n; i++)
+                {
+                    var d = Complex.ImaginaryOne * (0.5 * _k0 * dn[i]);
+                    r[i] -= d * a[i];   // half of i k0 dn a stays in the rate, under g
+                    b[i] = d * b[i];
+                }
+                SpectralTransform.TimeToFreqInPlace(b);
+                return b;
+            }
+            var hx = Half(0, ax, dnX, nx);
+            var hy = _scalar ? null : Half(n, ay, dnY, ny);
+            return (hx, hy);
         }
 
         /// <summary>The cubic-anisotropy term of the Kerr response: dA_x,y += i k0 n2 sigma electronic sum_a u_a,x|y |u_a.A|^2 (u_a.A) / A_eff, with u_a the
@@ -627,7 +665,7 @@ namespace UltrafastEngine.Physics
 
         public double Nonlinear(Complex[] state, double z, Complex[] rate)
         {
-            if (FastPath) return NonlinearFast(state, z, rate);
+            if (FastPath || _specW != null) return NonlinearFast(state, z, rate);   // a spectral weight implies a Kerr (+ Raman) medium: the fast path's arithmetic
             int n = _g.N;
             double aeff = AreaAt(z);
             Complex[] axF = new Complex[n], ayF = null;
@@ -737,12 +775,11 @@ namespace UltrafastEngine.Physics
 
             var nxF = SpectralTransform.TimeToFreq(nx);
             var nyF = _scalar ? null : SpectralTransform.TimeToFreq(ny);
-            if (_m.EnableSelfSteepening || _specW != null)
+            if (_m.EnableSelfSteepening)
             {
                 for (int i = 0; i < n; i++)
                 {
-                    double f = _m.EnableSelfSteepening ? SteepeningFactor(_g.OmegaAbsolute[i], _g.ReportOmega, _m.ShockTimeS) : 1.0;
-                    if (_specW != null) f *= _specW[i];
+                    double f = SteepeningFactor(_g.OmegaAbsolute[i], _g.ReportOmega, _m.ShockTimeS);
                     nxF[i] *= f;
                     if (nyF != null) nyF[i] *= f;
                 }
@@ -772,9 +809,11 @@ namespace UltrafastEngine.Physics
         /// <summary>With <see cref="OmegaCenter"/>: the self-steepening factor 1 + OmegaOffset / OmegaCenter of the rate (OmegaCenter = 1 / tau for a
         /// user-set shock time tau, else the reference frequency).</summary>
         public bool SelfSteepening;
-        /// <summary>WP P11: 1 at omega &gt; 0 and 0 at omega &lt;= 0 (centred order), multiplied into the rate factor; null when the grid has no bin at omega &lt;= 0.
-        /// WP K8a: with a spectral weight g(omega) (<see cref="NonlinearMedium.SpectralWeight"/>) this is the mask times g, so it is a real factor, not only 0 / 1.</summary>
+        /// <summary>WP P11: 1 at omega &gt; 0 and 0 at omega &lt;= 0 (centred order), multiplied into the rate factor; null when the grid has no bin at omega &lt;= 0.</summary>
         public double[] PositiveMask;
+        /// <summary>WP K8a: the spectral weight g(omega) of the Kerr term (centred order, 0 at omega &lt;= 0; <see cref="NonlinearMedium.SpectralWeight"/>), applied in
+        /// the Hermitian form (G M + M G) / 2, or null. Only with one polarisation and no Raman, cubic, rotational, user or plasma terms.</summary>
+        public double[] KerrWeight;
         /// <summary>Cubic (m3m) Kerr anisotropy sigma (0 = none; WP X3) and the transverse components of the three cubic axes (ux0, uy0, ux1, uy1, ux2, uy2):
         /// the device adds <see cref="EnvelopeProblem.AddCubicTerm"/> with k = k0 n2 (1 - fR) sigma / Aeff and scales the isotropic share by 1 - sigma.</summary>
         public double CubicAnisotropy;

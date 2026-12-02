@@ -320,8 +320,9 @@ namespace UltrafastEngine.Plugins.Fitting
     }
 
     /// <summary>
-    /// CPU stepper for a frequency-dependent Kerr coefficient over one thin path (z from 0 to 1): dA/dz = i F[ gamma(omega) F^-1[ |A|^2 A ] ],
-    /// gamma(omega) = s(omega) n2Leff(omega) / (c A), s = omega (self-steepening) or the carrier, 0 at omega &lt;= 0. Classical RK4 with the step count
+    /// CPU stepper for a frequency-dependent Kerr coefficient over one thin path (z from 0 to 1): dA/dz = i (s(omega) / (c A)) (G M + M G) A / 2, G = n2Leff(omega)
+    /// in frequency, M = |A(t)|^2 in time (the Hermitian form of i F[ gamma(omega) F^-1[ |A|^2 A ] ], WP K8a: energy-conserving for any table),
+    /// s = omega (self-steepening) or the carrier, 0 at omega &lt;= 0. Classical RK4 with the step count
     /// chosen so the peak phase per step is at most 0.05 rad (local error about 1e-9 of the field). Both polarisations see the total intensity
     /// (exact for linear polarisation). No dispersion inside the path.
     /// </summary>
@@ -333,12 +334,15 @@ namespace UltrafastEngine.Plugins.Fitting
         public static PulseField Run(PulseField p, Func<double, double> n2L, bool selfSteepening, double areaM2, double sign, out int steps)
         {
             var g = p.Grid; int n = g.N; double c = PhysicalConstants.SpeedOfLightMPerS, w0 = g.ReportOmega;
-            var gam = new double[n]; double gmax = 0;
+            // Hermitian form (WP K8a): rate = i s(omega) / (c A) (G M + M G) / 2 A, G = n2 Leff(omega), M = |A(t)|^2: the phase at omega is n2 Leff(omega) to first
+            // order in its variation over the pulse band, and the energy is conserved for any table (without self-steepening)
+            var gv = new double[n]; var sf = new double[n]; double gmax = 0;
             for (int i = 0; i < n; i++)
             {
                 double w = g.OmegaAbsolute[i];
-                gam[i] = w > 0 ? sign * (selfSteepening ? w : w0) * n2L(w) / (c * areaM2) : 0;
-                gmax = Math.Max(gmax, Math.Abs(gam[i]));
+                gv[i] = w > 0 ? sign * n2L(w) : 0;
+                sf[i] = w > 0 ? (selfSteepening ? w : w0) / (c * areaM2) : 0;
+                gmax = Math.Max(gmax, Math.Abs(gv[i] * sf[i]));
             }
             bool hasY = p.Ay.Any(z => z != Complex.Zero);
             double pk = Results.PulseMetrics.TemporalPower(p).Max();
@@ -350,13 +354,21 @@ namespace UltrafastEngine.Plugins.Fitting
             void Rate(Complex[] sx, Complex[] sy, Complex[] dx, Complex[] dy)
             {
                 var tx = SpectralTransform.FreqToTime(sx); var ty = sy != null ? SpectralTransform.FreqToTime(sy) : null;
+                var bx = new Complex[n]; var by = sy != null ? new Complex[n] : null;
+                for (int i = 0; i < n; i++) { bx[i] = gv[i] * sx[i]; if (by != null) by[i] = gv[i] * sy[i]; }
+                SpectralTransform.FreqToTimeInPlace(bx); if (by != null) SpectralTransform.FreqToTimeInPlace(by);
                 for (int i = 0; i < n; i++)
                 {
                     double it = tx[i].Real * tx[i].Real + tx[i].Imaginary * tx[i].Imaginary + (ty == null ? 0 : ty[i].Real * ty[i].Real + ty[i].Imaginary * ty[i].Imaginary);
-                    tx[i] *= it; if (ty != null) ty[i] *= it;
+                    tx[i] *= it; bx[i] *= it; if (ty != null) { ty[i] *= it; by[i] *= it; }
                 }
-                SpectralTransform.TimeToFreqInPlace(tx); if (ty != null) SpectralTransform.TimeToFreqInPlace(ty);
-                for (int i = 0; i < n; i++) { dx[i] = new Complex(0, gam[i]) * tx[i]; if (ty != null) dy[i] = new Complex(0, gam[i]) * ty[i]; }
+                SpectralTransform.TimeToFreqInPlace(tx); SpectralTransform.TimeToFreqInPlace(bx);
+                if (ty != null) { SpectralTransform.TimeToFreqInPlace(ty); SpectralTransform.TimeToFreqInPlace(by); }
+                for (int i = 0; i < n; i++)
+                {
+                    var f = new Complex(0, 0.5 * sf[i]);
+                    dx[i] = f * (gv[i] * tx[i] + bx[i]); if (ty != null) dy[i] = f * (gv[i] * ty[i] + by[i]);
+                }
             }
             Complex[] New() => new Complex[n];
             var k1x = New(); var k2x = New(); var k3x = New(); var k4x = New(); var tmpx = New();

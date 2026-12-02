@@ -275,6 +275,8 @@ namespace UltrafastEngine.Plugins.Gpu
         private readonly int _n, _comp, _nsig, _raman, _gN;
         private readonly GpuFft _fftState, _fftRaman, _fftRot;
         private readonly GpuBuffer _T, _C, _K, _Kb, _F, _P, _D, _Q, _Kr;
+        /// <summary>WP K8a: the Kerr spectral weight g (natural order) and the work buffers of the Hermitian weighted term, or null.</summary>
+        private readonly GpuBuffer _G, _T2, _R2;
         private readonly int _rot, _m, _nrot;
         private readonly string _user;              // kernel of the extra time-domain responses, or null
         private readonly bool _op;                  // nonlinear operator in single precision (compute.precision mixed or single)
@@ -292,7 +294,7 @@ namespace UltrafastEngine.Plugins.Gpu
 
         /// <summary>Whether <paramref name="p"/> can run in reduced (mixed or single) precision: not with orientational, user or
         /// plasma responses or a cubic Kerr anisotropy (their kernels exist in double only), and on a power-of-two grid (the built-in FFT).</summary>
-        public static bool SupportsReduced(EnvelopeDeviceSpec p) => p.RotationalKernelFreq == null && p.Responses == null && p.Plasma == null && p.CubicAnisotropy == 0 && GpuFft.BuiltInSupports(p.N);
+        public static bool SupportsReduced(EnvelopeDeviceSpec p) => p.KerrWeight == null && p.RotationalKernelFreq == null && p.Responses == null && p.Plasma == null && p.CubicAnisotropy == 0 && GpuFft.BuiltInSupports(p.N);
 
         public EnvelopeStepper(GpuStream s, EnvelopeDeviceSpec p, bool allowVendorFft = true, bool mixed = false)
             : this(s, p, allowVendorFft, mixed ? DevicePrecision.Mixed : DevicePrecision.Double) { }
@@ -330,6 +332,13 @@ namespace UltrafastEngine.Plugins.Gpu
                 var pm = p.PositiveMask == null ? null : Natural(p.PositiveMask);
                 for (int i = 0; i < _n; i++) f[i] = (p.SelfSteepening ? 1.0 + om[i] / p.OmegaCenter : 1.0) * (pm == null ? 1.0 : pm[i]);
                 _F = Buf(_n * 8L); S.WriteReal(_F, f, Single);   // applied to the rate, in the state's precision
+            }
+            if (p.KerrWeight != null)
+            {
+                if (!p.Scalar || p.RamanFraction != 0 || p.CubicAnisotropy != 0 || p.Responses != null || p.Plasma != null || p.RotationalKernelFreq != null)
+                    throw new InvalidOperationException("a Kerr spectral weight runs on the device with one polarisation and the Kerr term alone");
+                _G = Buf(_n * 8L); S.WriteReal(_G, Natural(p.KerrWeight), false);
+                _T2 = Buf(Len * 16L); _R2 = Buf(Len * 16L);
             }
             if (p.RotationalKernelFreq != null)
             {
@@ -397,7 +406,8 @@ namespace UltrafastEngine.Plugins.Gpu
                        + (p.Plasma.DriftLnF != null ? 8L * (p.Plasma.DriftLnF.Length + (long)K * p.N) : 0)
                        + (p.Plasma.FrequencyResolved ? 16L * (2L * p.N + len) : 0);
             }
-            return 16L * (len * 15 + nsig * p.N * 2 + 2 * p.N + rot) + 8L * 3 * p.N + 8L * user + (user > 0 ? 16L * p.N : 0) + plasma;
+            long weight = p.KerrWeight != null ? 8L * p.N + 32L * len : 0;
+            return 16L * (len * 15 + nsig * p.N * 2 + 2 * p.N + rot) + 8L * 3 * p.N + 8L * user + (user > 0 ? 16L * p.N : 0) + plasma + weight;
         }
 
         protected override double AreaAt(double z) => _p.AreaAt(z);
@@ -486,7 +496,18 @@ namespace UltrafastEngine.Plugins.Gpu
                 _p.CubicAnisotropy, _p.CubicAnisotropy != 0 && !_p.Scalar ? _p.K0 * _p.N2 * (1 - _p.RamanFraction) * _p.CubicAnisotropy / aeff : 0.0, _Cu);
             if (wantPeak) S.Launch("uf_peak", _gN, _P, _D, _n, Part, po, _gN, po + _gN);
             if (wantPeak) S.Launch("uf_pmean", _gN, _P, _D, _n, Part, po, _gN, po + 2 * _gN);   // sum P and sum P D: the pulse-averaged B
+            if (_G != null) S.Launch("uf_scale", GLen, rate, 0.5, Len);   // WP K8a: (G M + M G) / 2, the first half under g
             _fftState.Transform(rate, +1, false);
+            if (_G != null)
+            {
+                S.Launch("uf_scale_real", GLen, rate, _G, _n, Len);
+                S.Copy(state, 0, _T2, 0, 16L * Len);
+                S.Launch("uf_scale_real", GLen, _T2, _G, _n, Len);
+                _fftState.Transform(_T2, -1, true);                // F^-1[g A]
+                S.Launch("uf_env_kerr_w", _gN, _T, _T2, _n, invA, _p.K0, _p.N2, _R2);
+                _fftState.Transform(_R2, +1, false);
+                S.Launch("uf_axpy", GLen, rate, 1.0, _R2, rate, Len);
+            }
             if (_F != null) S.Launch("uf_scale_real", GLen, rate, _F, _n, Len);
             if (disp)
             {
