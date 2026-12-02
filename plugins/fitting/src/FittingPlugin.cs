@@ -110,7 +110,7 @@ namespace UltrafastEngine.Plugins.Fitting
                 .Str("unit", "Unit label for reports")
                 .Obj("dependence", "The value follows the condition variable: its coefficients are fitted instead (fitting across conditions)", "fitting:dependence")
                 .Bool("perCondition", "Multi-condition fit: one value per training condition instead of one shared value", "false")
-                .P("prior", ParamType.Any, "", "Gaussian prior: sigma (mean = initial) or {mean, sigma}"));
+                .P("prior", ParamType.Any, "", "Gaussian prior: sigma (mean = initial) or {mean, sigma, side: both|upper|lower, location: label}; pulse/energyScale is a factor on the pulse energy"));
         }
     }
 

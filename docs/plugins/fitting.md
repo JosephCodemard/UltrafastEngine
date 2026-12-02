@@ -260,7 +260,7 @@ Any number of an operator can be written as a **fit object** in place of the num
 | `value` | the number: used by plain runs, and the start of a fit |
 | `fit` | `true` to fit it (default false: the object is then just a number with metadata) |
 | `min`, `max` | bounds (recommended: they also set the scale) |
-| `prior` | Gaussian prior: a σ (mean = `value`) or `{"mean": ..., "sigma": ...}` |
+| `prior` | Gaussian prior: a σ (mean = `value`) or `{"mean": ..., "sigma": ..., "side": "both" \| "upper" \| "lower", "location": "..."}` ([one-sided priors](#pulse-energy-scale)) |
 | `scale`, `step` | typical change (default (max − min)/4, else a per-quantity default such as 500 fs² for GDD), finite-difference step (1e-3 × scale) |
 | `name`, `unit` | labels for reports (default `ID.kind.key`, unit from the key suffix) |
 
@@ -300,6 +300,7 @@ address any number in the files:
 | path | where |
 |---|---|
 | `pulse/energyJ`, `pulse/chirp/gddFs2`, `pulse/centerWavelengthM` | the run's `pulse` |
+| `pulse/energyScale` | a factor on the pulse energy, 1 = the energy in the run spec ([below](#pulse-energy-scale)) |
 | `element:ID/lengthM`, `element:amp/pump/powerW`, `element:ID/operators/0/gddFs2` | a property of an element (nested objects and lists with `/`, list indices from 0) |
 | `instrument:NAME/resolutionM`, `instrument:NAME/detector/calibration` | an instrument of the run (by name, else by kind): **instrument-response parameters** such as resolution or calibration are fitted like the physics |
 | `material:FusedSilica/n2` | a material property, applied as an [override](../reference/models.md) |
@@ -307,6 +308,37 @@ address any number in the files:
 
 Path entries take `name`, `initial` (default: the value in the files), `min`, `max`, `scale`, `step`, `unit`,
 `prior`.
+
+<span id="pulse-energy-scale"></span>
+
+### Pulse energy scale and priors
+
+The energy that reaches the first element is often known only as a power measured somewhere upstream, and the losses in between are
+not. `pulse/energyScale` is the standard parameter for it: a dimensionless factor that multiplies the pulse energy of the run
+(`energyJ`, and `averagePowerW` and `peakPowerW` when the pulse gives them; for a condition that sets `pulse/energyJ` the
+factor multiplies that value). It starts at 1 and the fitted run spec carries the scaled energy. A spectrometer fitted in absolute
+units (`"normalize": "none"` on the instrument and the measured curve) or an energy meter is what makes it determinable; a peak-normalised
+comparison does not depend on it, and the fit then warns that the parameter is not determined by the data.
+
+```jsonc
+{ "path": "pulse/energyScale", "min": 0.3, "max": 1.2,
+  "prior": { "mean": 0.92, "sigma": 0.03, "side": "upper", "location": "power meter before the first mirror" } }
+```
+
+The prior is Gaussian and enters the cost as one more residual (x − mean) / sigma, so for a model that is linear in the parameter
+the optimum is the maximum a posteriori (MAP) value s = (Σ aᵢyᵢ/σᵢ² + m/τ²) / (Σ aᵢ²/σᵢ² + 1/τ²) (aᵢ the reading at unit scale, yᵢ the
+data, σᵢ their uncertainties, m and τ the prior mean and sigma). A prior as informative as the data (τ = σ / √Σ aᵢ²) puts the optimum half way
+between the data value and m. `prior` takes two optional keys that any fit parameter can use:
+
+| key | meaning |
+|---|---|
+| `side` | `both` (default): the Gaussian above. `upper`: only a value above the mean is penalised, for a power measured upstream of the losses, which is an upper bound on what arrives. `lower`: only a value below it |
+| `location` | where the number was measured, a label that is repeated in the report |
+
+A one-sided prior is zero on its free side and has a kink at the mean, which Levenberg–Marquardt handles; use a sigma well above the
+step size. The report gives each prior with its `side`, `location` and `pull` ((value − mean)/sigma after the fit, zero on the free
+side), and a note says what the fitted scale means ("the pulse carries 0.93 x the energy of the run spec; its prior upper-side mean
+0.92 +- 0.03 (power meter ...) pulls it by 0.4 sigma"). A pull above 2 means the data and the prior disagree: check the measurement.
 
 ### Estimators
 

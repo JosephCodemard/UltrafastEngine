@@ -1350,7 +1350,7 @@
           "description": "Multi-condition fit: one value per training condition instead of one shared value Default: false."
         },
         "prior": {
-          "description": "Gaussian prior: sigma (mean = initial) or {mean, sigma}"
+          "description": "Gaussian prior: sigma (mean = initial) or {mean, sigma, side: both|upper|lower, location: label}; pulse/energyScale is a factor on the pulse energy"
         },
         "comment": {
           "description": "Free text."

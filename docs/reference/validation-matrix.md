@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **985 tests** in 106 classes. **680** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **995 tests** in 108 classes. **688** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -42,6 +42,7 @@ Every C# test of the engine: **985 tests** in 106 classes. **680** of them check
 | [Thin-film materials catalogue (K4)](#filmcataloguetests) | `FilmCatalogueTests` | 5 | 4 |
 | [Fitting plugin: conditions, dependence, surfaces](#fittingconditionstests) | `FittingConditionsTests` | 15 | 9 |
 | [Fitting plugin: diagnostics](#fittingdiagnosticstests) | `FittingDiagnosticsTests` | 6 | 6 |
+| [Fitting plugin: pulse energy scale](#fittingenergyscaletests) | `FittingEnergyScaleTests` | 4 | 3 |
 | [Memory safety: fitting](#fittingmemorytests) | `FittingMemoryTests` | 2 | 2 |
 | [Foundations: JSON, expressions, NPZ, FFT, dispersion maths, materials, Fresnel, thin films, Treacy](#foundationtests) | `FoundationTests` | 10 | 7 |
 | [FROG geometries: PG, SD, XFROG, kind inference](#frogkindstests) | `FrogKindsTests` | 5 | 5 |
@@ -53,6 +54,7 @@ Every C# test of the engine: **985 tests** in 106 classes. **680** of them check
 | [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 48 | 43 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
+| [HITRAN FID diagnostics](#hitranfidtests) | `HitranFidTests` | 6 | 5 |
 | [HITRAN plugin: speed and caching of the line sum](#hitranspeedtests) | `HitranSpeedTests` | 8 | 1 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
 | [Fibres: hollow-capillary gas waveguide (Marcatili-Schmeltzer)](#hollowcapillarytests) | `HollowCapillaryTests` | 8 | 8 |
@@ -758,6 +760,17 @@ Fitting plugin: diagnostics.
 | `Profile_LinearProblem_EqualsTheAnalyticInterval` | linear least squares: the profile interval at delta chi^2 = 1 (3.84) is x +- sqrt(delta) sigma_x, sigma_x^2 = C_xx from (J^T J)^-1 | 1e-3 relative on the half-width |
 | `Profile_NonLinearCost_FindsTheExactCrossings` | profile of a non-quadratic cost: chi^2 = (exp(u) - 1)^2 / s^2 has the exact 1-sigma ends ln(1 +- s) | 1e-3 absolute in u |
 
+## FittingEnergyScaleTests
+
+Fitting plugin: pulse energy scale.
+
+| test | reference | tolerance |
+|---|---|---|
+| `EnergyScale_GaussianPrior_PullsToTheAnalyticMap` | linear least squares with a Gaussian prior: s = (sum a y / sigma^2 + m / tau^2) / (sum a^2 / sigma^2 + 1 / tau^2) | 1e-4 relative |
+| `EnergyScale_NoPrior_RecoversTheKnownScale` | synthetic: data generated at a known energy scale by the same forward model, no prior | 1e-4 relative |
+| `EnergyScale_ScalesEnergyOrPowerOfThePulse` | -- | -- |
+| `EnergyScale_UpperBoundPrior_ActsOnlyAboveTheBound` | one-sided prior: an upper bound below the data value pulls like a Gaussian; one above it does nothing | 1e-4 relative |
+
 ## FittingMemoryTests
 
 Memory safety: fitting.
@@ -945,6 +958,19 @@ Grid, carrier and solver accuracy.
 | `ResponseMemory_OfSmoothResponses_IsTheOriginalValue` | no change for smooth responses: the memory of every built-in delayed response and of every catalogue material is the value of the original scan, so their grids are unchanged | exact (bit-identical); dense scan 0.1 % of 9.21 tau |
 | `Shg_StronglyPhaseMismatchedThickCrystal_FollowsTheSincLaw_AtTheDefaultStepper` | plane-wave SHG at low conversion: eta(L) ~ sin^2(dk L / 2) (Armstrong et al., Phys. Rev. 127, 1918 (1962), eq. 2.14 limit) | 4 % (dispersion of the 5 ps pulse and finite bandwidth) |
 | `TimeResponseCallback_DeclaredMemory_IsHeldByTheWindow` | periodic time grid: a user time response that declares its memory (memoryS) gets a window that holds it (convergence against a window four times larger at the same time step) | centroid shift and rms broadening 1e-6 relative |
+
+## HitranFidTests
+
+HITRAN FID diagnostics.
+
+| test | reference | tolerance |
+|---|---|---|
+| `BadInput_IsRejectedWithAMessageThatSaysWhatToDo` | -- | -- |
+| `Bands_SplitTheEnergyAndTheSharesCloseToOne` | two thin Lorentzian lines in two bands: each band gives its own analytic energy; the shares add to 1 | 3 % of each band's energy; 2 % for the shares' sum |
+| `Command_AgreesWithAFullRunThroughTheTailLedger` | the command (linear response on its own grid) against a full run through the delayed-light ledger (grid.tail) | 6 % of the energy behind the pulse |
+| `FidAmplitude_DoesNotDependOnTheWidth_TheDecayDoes` | the initial FID amplitude (alpha0 Gamma / 2 = 1e4 c S) does not depend on the line width at equal S L; the decay rate follows the width | 3 % of the extrapolated initial amplitude, 2 % of the e-fold time |
+| `PressureScan_DecayFollowsTheBroadening` | gamma_self = gamma_air: the Lorentz width is proportional to the pressure, so the FID decay time scales as 1/p (with gamma_self != gamma_air the water partial pressure at fixed humidity breaks exact proportionality) | 3 % of the decay-time ratio |
+| `SingleLorentzianLine_GivesTheAnalyticFidAmplitudeAndDecay` | one thin Lorentzian line: \|fid(t)\| = (alpha0 L Gamma / 2) \|A(w0)\| exp(-Gamma t), Gamma = 2 pi c gamma_L; power e-fold 1/(2 Gamma), field e-fold 1/Gamma | 3 % of the window energy (cutoff ripple, thin-limit correction alpha0 L / 4); 2 % of the e-fold time |
 
 ## HitranSpeedTests
 
