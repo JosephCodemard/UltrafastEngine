@@ -63,6 +63,8 @@ namespace UltrafastEngine.Materials
         public Physics.IAnisotropicResponse Rotational { get; set; }
         /// <summary>Gas composition and state (for ionisation / plasma models): species (or "Air"), pressure, temperature.</summary>
         public string GasSpecies { get; set; }
+        /// <summary>Mole fractions of a gas mixture (species, fraction), for ionisation and Raman; null for a single gas and for air.</summary>
+        public (string Species, double Fraction)[] GasMixture { get; set; }
         public double GasPressureBar { get; set; } = double.NaN;
         public double GasTemperatureK { get; set; } = double.NaN;
         /// <summary>Photo-ionisation data of a solid (band gap etc.), used by the plasma model; null for gases (taken from GasData).</summary>
@@ -99,7 +101,7 @@ namespace UltrafastEngine.Materials
             {
                 Name = Name, Index = Index, IndexReference = IndexReference, Attenuation = Attenuation, N2 = N2, KerrAnisotropy = KerrAnisotropy,
                 RamanFraction = RamanFraction, Raman = Raman, Lidt = Lidt, IsGas = IsGas, Notes = Notes,
-                Rotational = Rotational, GasSpecies = GasSpecies, GasPressureBar = GasPressureBar, GasTemperatureK = GasTemperatureK, Ionization = Ionization
+                Rotational = Rotational, GasSpecies = GasSpecies, GasMixture = GasMixture, GasPressureBar = GasPressureBar, GasTemperatureK = GasTemperatureK, Ionization = Ionization
             };
             foreach (var kv in Provenance) copy.Provenance[kv.Key] = kv.Value;
             foreach (var kv in Used) copy.Used[kv.Key] = kv.Value;

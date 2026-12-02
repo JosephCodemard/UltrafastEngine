@@ -359,9 +359,27 @@ def air(*, temperature_c: Optional[float] = None, pressure_pa: Optional[float] =
                    "applyToGaps": apply_to_gaps, "kind": kind, **model})
 
 
-def environment(air: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None) -> "T.Environment":
-    """The system's ``environment``: the lab air and whether quoted data are relative to "air" or "vacuum"."""
-    return _clean({"air": air, "indexReference": index_reference})
+def environment(air: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None, *, gas: Any = None,
+                pressure_pa: Optional[float] = None, temperature_k: Optional[float] = None, relative_humidity: Optional[float] = None,
+                dew_point_k: Optional[float] = None, co2_ppm: Optional[float] = None, regions: Optional[Sequence[Any]] = None) -> "T.Environment":
+    """The system's ``environment``: the lab air and whether quoted data are relative to "air" or "vacuum".
+
+    ``gas`` ("air", a species such as "N2" or "Ar", or a mixture ``{"N2": 0.8, "O2": 0.2}`` of mole fractions) with ``pressure_pa``,
+    ``temperature_k``, ``relative_humidity`` (0..1) or ``dew_point_k``, and ``co2_ppm`` set the gas of every gap: index, n2 and rotational
+    Raman follow it, and the hitran plugin's ``air`` is given the same state. ``regions`` (see :func:`environment_region`) change it for
+    some elements (a sealed or gas-filled cell)."""
+    return _clean({"air": air, "indexReference": index_reference, "gas": gas, "pressurePa": pressure_pa, "temperatureK": temperature_k,
+                   "relativeHumidity": relative_humidity, "dewPointK": dew_point_k, "co2Ppm": co2_ppm, "regions": regions})
+
+
+def environment_region(*, elements: Optional[Sequence[str]] = None, z_range_m: Optional[Sequence[float]] = None, name: Optional[str] = None,
+                       gas: Any = None, pressure_pa: Optional[float] = None, temperature_k: Optional[float] = None,
+                       relative_humidity: Optional[float] = None, dew_point_k: Optional[float] = None, co2_ppm: Optional[float] = None) -> "T.EnvironmentRegion":
+    """A region of the environment: ``elements`` (ids, a trailing ``*`` matches a prefix) or ``z_range_m`` ``[z0, z1]`` select whole
+    elements; the other keys replace the environment's state there (``environment_region(elements=["cell*"], gas="Ar", pressure_pa=2e5)``)."""
+    return _clean({"name": name, "elements": list(elements) if elements is not None else None, "zRangeM": list(z_range_m) if z_range_m is not None else None,
+                   "gas": gas, "pressurePa": pressure_pa, "temperatureK": temperature_k, "relativeHumidity": relative_humidity,
+                   "dewPointK": dew_point_k, "co2Ppm": co2_ppm})
 
 
 def grid(*, n: Optional[int] = None, window_s: Optional[float] = None, window_ps: Optional[float] = None, auto: Optional[bool] = None,

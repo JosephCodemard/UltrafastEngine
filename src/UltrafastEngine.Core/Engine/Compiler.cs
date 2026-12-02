@@ -155,6 +155,10 @@ namespace UltrafastEngine.Engine
             public Material EnvAir;
             public bool AirReferenced;
             public bool EnvAirInGaps;
+            /// <summary>The environment's gas state keys and regions (null: only environment.air applies, as before) and the z extent of every element.</summary>
+            public EnvironmentSetting EnvSet;
+            public Dictionary<string, (double Z0, double Z1)> ElementZ;
+            public readonly HashSet<string> EnvNoted = new HashSet<string>();
             public double Omega0;
             public readonly Dictionary<string, double> PortOmega = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             public readonly Dictionary<string, double> PortTiltX = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
@@ -308,6 +312,19 @@ namespace UltrafastEngine.Engine
             };
             // opt-in: the environment's air (humidity, temperature, pressure, gas lines) is the "Air" of every gap
             c.EnvAirInGaps = airSpec != null && airSpec.GetBool("applyToGaps", false);
+            c.EnvSet = EnvironmentSetting.FromJson(env);
+            if (c.EnvSet != null)
+            {
+                if (c.EnvSet.HasBaseState && c.EnvAirInGaps) throw new JsonException("environment gives both gas / pressurePa / temperatureK / relativeHumidity / dewPointK / co2Ppm and environment.air with \"applyToGaps\": the two would describe the same air twice. Remove \"applyToGaps\" (the state keys already apply to every gap) or move the state into environment.air.");
+                c.ElementZ = new Dictionary<string, (double, double)>(StringComparer.OrdinalIgnoreCase);
+                double zAcc = 0;
+                foreach (var el in sys.Elements) { double len = el.Json.GetDouble("lengthM", 0); if (double.IsNaN(len) || len < 0) len = 0; c.ElementZ[el.Id] = (zAcc, zAcc + len); zAcc += len; }
+                if (c.EnvSet.HasBaseState && airSpec == null)
+                {
+                    var baseState = c.EnvSet.StateFor("", 0, 0, null, null, new List<string>(), out _);
+                    if (baseState != null && baseState.IsAir) c.EnvAir.Index = AirIndexFor(c, baseState);
+                }
+            }
             if (c.EnvAirInGaps) c.Out.Notes.Add("environment.air is applied to every air gap: " + c.EnvAir.Index.Description + (c.EnvAir.Index is IAttenuation ? " (with absorption)" : "") + "; a gap's own \"air\" overrides it.");
 
             double lambda0 = run.Pulse.ResolveCenterWavelengthM();
@@ -506,6 +523,38 @@ namespace UltrafastEngine.Engine
         {
             var js = airSpec.Has("kind") ? airSpec : new JsonObject().Set("kind", "ciddor").Set("temperatureC", airSpec.GetDouble("temperatureC", 20)).Set("pressurePa", airSpec.GetDouble("pressurePa", 101325)).Set("humidity", airSpec.GetDouble("humidity", 0)).Set("co2ppm", airSpec.GetDouble("co2ppm", 450));
             return c.Reg.Create<IRefractiveIndex>("index", ModelSpec.FromJson(js, ModelSource.SystemData, origin));
+        }
+
+        /// <summary>The index model of humid air at a state: the environment's air block (an index model such as the hitran plugin's, or Ciddor) given this state.</summary>
+        private static IRefractiveIndex AirIndexFor(Ctx c, GasState st)
+        {
+            var spec = new JsonObject();
+            var envAir = (c.Sys.Environment ?? new JsonObject()).GetObject("air");
+            if (envAir != null) foreach (var kv in envAir) if (kv.Key != "applyToGaps") spec.Set(kv.Key, kv.Value);
+            spec.Set("temperatureC", st.TemperatureK - 273.15).Set("pressurePa", st.PressurePa).Set("humidity", st.ResolvedHumidity).Set("co2ppm", st.Co2Ppm);
+            return AirIndexFrom(c, spec, "environment");
+        }
+
+        /// <summary>The gas of an element that the environment (state keys, regions) or the gap's own air block puts in it; null when none applies
+        /// (the element keeps its old material). Reports the state once per distinct state in the run notes.</summary>
+        private static Material EnvironmentGasFor(Ctx c, SystemElement e, bool isGap, out GasState state)
+        {
+            state = null;
+            if (c.EnvSet == null) return null;
+            var z = c.ElementZ.TryGetValue(e.Id, out var zz) ? zz : (0.0, 0.0);
+            var gapAir = isGap && e.Json.Has("air") && e.Json["air"].Kind == JsonKind.Object ? e.Json.GetObject("air") : null;
+            var envAir = (c.Sys.Environment ?? new JsonObject()).GetObject("air");
+            state = c.EnvSet.StateFor(e.Id, z.Item1, z.Item2, envAir, gapAir, c.Out.Warnings, out var regions);
+            if (state == null) return null;
+            var m = EnvironmentSetting.Build(state, st => AirIndexFor(c, st));
+            if (state.IsAir) { m.Name = "Air"; UseEnvironmentAir(m, m.Index); }
+            else m.Provenance["index"] = (m.Index.Description, ModelSource.SystemData, "system environment");
+            double L = e.Json.GetDouble("lengthM", 0);
+            string note = "environment of " + e.Id + (regions != null ? " (region " + regions + ")" : "") + ": " + state.Describe()
+                + (state.IsAir ? "; water column " + (state.WaterDensityM3 * L).ToString("G4", CultureInfo.InvariantCulture) + " 1/m^2" : "")
+                + (state.IsAir ? "" : (c.Sys.Environment?.GetObject("air")?.Has("kind") == true ? "; the lines of environment.air (kind " + c.Sys.Environment.GetObject("air").GetString("kind") + ") belong to air and are not used in this gas" : ""));
+            if (c.EnvNoted.Add(e.Id)) c.Out.Notes.Add(note);
+            return m;
         }
 
         private static void UseEnvironmentAir(Material m, IRefractiveIndex index)
@@ -1071,7 +1120,7 @@ namespace UltrafastEngine.Engine
             if (m.IsGas)
             {
                 if (spec != null && spec.Has("ionizationEv")) return;
-                var species = string.Equals(m.GasSpecies, "Air", StringComparison.OrdinalIgnoreCase) ? GasData.AirComposition.Select(x => x.Species) : new[] { m.GasSpecies };
+                var species = m.GasMixture != null ? m.GasMixture.Select(x => x.Species) : string.Equals(m.GasSpecies, "Air", StringComparison.OrdinalIgnoreCase) ? GasData.AirComposition.Select(x => x.Species) : new[] { m.GasSpecies };
                 foreach (var sp in species) { var q = GasData.Get(sp)?.Entry?.TryQ("ionization"); if (q != null) prov.UseCatalogue(target, "ionization", q, sp, c.Out.Notes); }
             }
             else if (m.Ionization == null)
@@ -1101,7 +1150,13 @@ namespace UltrafastEngine.Engine
             string matName = matOv != null ? matOv.RawValue.AsString() : e.Json.GetString("material", isGap ? "Air" : null);
             if (string.IsNullOrEmpty(matName)) throw new JsonException("bulk element needs a \"material\".");
             var m = GetMaterial(c, matName);
-            if (isGap && e.Json.Has("air") && e.Json["air"].Kind == JsonKind.Object && string.Equals(MaterialLibrary.Canonical(matName), "Air", StringComparison.OrdinalIgnoreCase))
+            Material envGas = null;
+            if (string.Equals(MaterialLibrary.Canonical(matName), "Air", StringComparison.OrdinalIgnoreCase) && (isGap || c.EnvSet != null))
+            {
+                envGas = EnvironmentGasFor(c, e, isGap, out var gst);
+                if (envGas != null) { m = envGas; ce.Notes.Add("gas of this element (environment): " + gst.Describe()); }
+            }
+            if (envGas == null && isGap && e.Json.Has("air") && e.Json["air"].Kind == JsonKind.Object && string.Equals(MaterialLibrary.Canonical(matName), "Air", StringComparison.OrdinalIgnoreCase))
             {
                 m = GapAir(c, e);
                 ce.Notes.Add("air of this gap: " + m.Index.Description);
@@ -1121,7 +1176,7 @@ namespace UltrafastEngine.Engine
                 background.Add(t);
                 c.Out.Provenance.Record("element:" + e.Id, "dispersion", t.Description, ModelSource.SystemData, "system file (traced)");
                 if (c.AirReferenced && c.Run.Physics.AbsoluteIndex && m.IsGas && string.Equals(MaterialLibrary.Canonical(matName), "Air", StringComparison.OrdinalIgnoreCase))
-                    background.Add(new AirExcessTerm(c.EnvAir, ce.LengthM));
+                    background.Add(new AirExcessTerm(envGas ?? c.EnvAir, ce.LengthM));
             }
             else
             {

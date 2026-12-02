@@ -326,9 +326,13 @@ Scatter as delayed light, not loss. Generic model: ``fraction`` of the power ret
 
 Lab air (Ciddor index from temperature, pressure, relative humidity 0..1 and CO2), for ``environment(air=...)`` or one ``gap(air=...)``. ``apply_to_gaps=True`` uses it as the "Air" of every gap (off by default: existing results do not change). ``kind="hitran"`` (hitran plugin) adds line-by-line absorption and dispersion: see ``ultrafast_hitran.air``.
 
-### `environment(air: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None) -> 'T.Environment'`
+### `environment(air: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None, *, gas: Any = None, pressure_pa: Optional[float] = None, temperature_k: Optional[float] = None, relative_humidity: Optional[float] = None, dew_point_k: Optional[float] = None, co2_ppm: Optional[float] = None, regions: Optional[Sequence[Any]] = None) -> 'T.Environment'`
 
 The system's ``environment``: the lab air and whether quoted data are relative to "air" or "vacuum".
+
+### `environment_region(*, elements: Optional[Sequence[str]] = None, z_range_m: Optional[Sequence[float]] = None, name: Optional[str] = None, gas: Any = None, pressure_pa: Optional[float] = None, temperature_k: Optional[float] = None, relative_humidity: Optional[float] = None, dew_point_k: Optional[float] = None, co2_ppm: Optional[float] = None) -> 'T.EnvironmentRegion'`
+
+A region of the environment: ``elements`` (ids, a trailing ``*`` matches a prefix) or ``z_range_m`` ``[z0, z1]`` select whole elements; the other keys replace the environment's state there (``environment_region(elements=["cell*"], gas="Ar", pressure_pa=2e5)``).
 
 ### `grid(*, n: Optional[int] = None, window_s: Optional[float] = None, window_ps: Optional[float] = None, auto: Optional[bool] = None, max_n: Optional[int] = None, snap_carrier: Optional[bool] = None, spectral_margin: Optional[float] = None, min_span_fraction: Optional[float] = None, min_points_per_fwhm: Optional[float] = None, satellite_level: Optional[float] = None, extend_for_satellites: Optional[bool] = None, strict: Optional[bool] = None, tail: Any = None) -> 'T.Grid'`
 

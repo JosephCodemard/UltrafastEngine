@@ -1565,3 +1565,17 @@ The covariance sigma of a fit is a parabola assumption, and the owner's best fit
 
 Decisions: the sub-fits always use Levenberg-Marquardt, whatever estimator found the optimum; the indefinite Hessian of the owner's case cannot arise from the Gauss-Newton JtJ used here (it is positive semi-definite), so the flag is the bound / null-direction test plus the profile; `FitProblem` setters became public so tests and other estimators can build problems. Verified: profile of a two-parameter linear fit equals x +- sqrt(delta) sigma to 1e-3 for both parameters and levels; `exp(u)` cost gives ln(1 +- s); an engine fit with the maximum below the true FWHM reports `atBound`, the warning and a profile cut at the bound. Open: profile intervals for derived predictions (not only parameters), and a two-dimensional profile (contour) for correlated pairs.
 
+## Stage 113 -- WP MB5: `environment` setting (gas, pressure, humidity, regions)  (2026-12-02, `dev/wp-mb5`, macOS arm64)
+
+The `environment` block gets the state of the gas in the beam path: `gas` (air, a species or a mole-fraction mixture), `pressurePa`,
+`temperatureK`, `relativeHumidity` or `dewPointK`, `co2Ppm`, and `regions` (`elements` ids with a trailing `*`, or `zRangeM` selecting whole
+elements by their middle; a straddling element warns). New `Materials/EnvironmentGas.cs` (`GasState`, `EnvironmentSetting`) resolves the state
+per element (air block, environment, regions in order, the gap's `air`) and builds the material from `MaterialLibrary.Gas`, so index, electronic
+n2, rotational Raman and ionisation follow p and T (the older `environment.air` path swaps only the index and is left as it was). The hitran
+index is built from the same state, so the FID follows the water column N_w L, which the notes report per element. Decisions: Ph8. Python
+`build.environment(gas=...)` and `build.environment_region`. `EnvironmentTests` (8) and `test_environment.py`: default state = built-in air to
+1e-21 s; N2 equals the library's N2 (1e-12); N2 against air at the same pressure (refractivity +1.5 to 2.5 %, n2 8.0 / 8.5, linear in p); an argon
+cell by region and z range; water FID: equal columns equal tails (1e-3), doubled column four times the power (3 %), dew point equals the RH path.
+Open: `test_structure` fails on `measured_field` (from MB2, not listed as build-only); gas changes inside an element need a split; no water dilution
+of n2 / Raman; a mixture's lines are not supported.
+

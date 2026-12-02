@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **976 tests** in 105 classes. **677** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **971 tests** in 104 classes. **666** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -22,7 +22,6 @@ Every C# test of the engine: **976 tests** in 105 classes. **677** of them check
 | [Ionisation in chi(2) crystals](#chi2ionizationtests) | `Chi2IonizationTests` | 7 | 7 |
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#chi2tests) | `Chi2Tests` | 16 | 8 |
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
-| [Coatings plugin: design generators and tolerances (K6)](#coatingdesigntests) | `CoatingDesignTests` | 8 | 8 |
 | [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
 | [Coatings plugin: linear analysis (K5)](#coatingstests) | `CoatingsTests` | 12 | 11 |
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#componenttests) | `ComponentTests` | 25 | 19 |
@@ -32,6 +31,7 @@ Every C# test of the engine: **976 tests** in 105 classes. **677** of them check
 | [Delayed light: the tail ledger, ghosts, echoes, coating ripple, scatter, detectors](#delayedlighttests) | `DelayedLightTests` | 34 | 12 |
 | [Cameras, wavefront sensor, Wigner and space-time probes](#diagnosticstests) | `DiagnosticsTests` | 5 | 4 |
 | [Diffraction by apertures](#diffractiontests) | `DiffractionTests` | 8 | 6 |
+| [Environment setting: gas, pressure, humidity, regions](#environmenttests) | `EnvironmentTests` | 9 | 3 |
 | [Fibres: frequency-dependent effective area and shock time](#fibermodeareatests) | `FiberModeAreaTests` | 7 | 7 |
 | [Fibre rate-equation gain with forward and backward ASE](#fiberrateequationtests) | `FiberRateEquationTests` | 10 | 6 |
 | [Fibres: capillary tapers and gradient fill](#fibertapertests) | `FiberTaperTests` | 5 | 5 |
@@ -40,7 +40,6 @@ Every C# test of the engine: **976 tests** in 105 classes. **677** of them check
 | [Cw sources, nonlinear absorbing boundary, Gerchberg-Saxton, near-field maps](#fieldtoolstests) | `FieldToolsTests` | 6 | 5 |
 | [Thin-film materials catalogue (K4)](#filmcataloguetests) | `FilmCatalogueTests` | 5 | 4 |
 | [Fitting plugin: conditions, dependence, surfaces](#fittingconditionstests) | `FittingConditionsTests` | 15 | 9 |
-| [Fitting plugin: diagnostics](#fittingdiagnosticstests) | `FittingDiagnosticsTests` | 6 | 6 |
 | [Memory safety: fitting](#fittingmemorytests) | `FittingMemoryTests` | 2 | 2 |
 | [Foundations: JSON, expressions, NPZ, FFT, dispersion maths, materials, Fresnel, thin films, Treacy](#foundationtests) | `FoundationTests` | 10 | 7 |
 | [FROG geometries: PG, SD, XFROG, kind inference](#frogkindstests) | `FrogKindsTests` | 5 | 5 |
@@ -407,21 +406,6 @@ Retrieval from the command line.
 | `Cli_Pcgpa_And_Epie_RetrieveAnShgFrogFile` | known chirped pulse (the FROG of the engine's own frog instrument) | FROG error 5e-3, duration 3 % |
 | `Cli_Xfrog_UsesAMeasuredReferenceFile` | known chirped pulse, reference given as a spectrum file | FROG error 1e-2, duration 3 %, GDD 8 % with its sign |
 
-## CoatingDesignTests
-
-Coatings plugin: design generators and tolerances (K6).
-
-| test | reference | tolerance |
-|---|---|---|
-| `Bragg_Generator_GivesTheClosedFormReflectance_AtNormalAndObliqueIncidence` | Macleod 4th ed. ch. 5: (HL)^N H on a substrate has Y = (nH/nL)^(2N) nH^2/ns; at oblique incidence the optical admittances are eta = sqrt(n^2 - xi^2) (s) and each layer has phase thickness pi/2 at the design wavelength | 1e-12 |
-| `ChirpedMirror_FollowsTheChirpLaw_AndDelaysLongWavelengthsMore` | Chirp law: Bragg wavelength lambda_B(u) = lambda_s + (lambda_e - lambda_s) g(u), u = i/(P-1), g = u (linear) or (1-q) u + q u^2 (quadratic); every layer a quarter wave at its own lambda_B; long wavelengths are reflected deeper, so the mean group delay grows with wavelength | 1e-15 m (thickness) |
-| `DoubleChirped_SuppressesTheGddRipple_AndThePairBeatsIdenticalMirrors` | Double-chirped mirror, Kaertner et al., Opt. Lett. 22, 831 (1997) and Szipoecs et al., Opt. Lett. 19, 201 (1994): chirping the coupling (H share of the period) together with the Bragg wavelength suppresses the GDD oscillations; a complementary pair puts the remaining oscillations in antiphase | ripple ratios |
-| `GiresTournoisGenerator_HitsTheTopReflectance_AndTheAiryDelaySwing` | Single-layer Airy formula for the top reflector (H layer of thickness d between air and an L spacer): r = (r01 + r12 e^{2i delta})/(1 + r01 r12 e^{2i delta}); Gires-Tournois group delay extremes T (1 -+ rho)/(1 +- rho), T = 2 n d cos(theta)/c (Kuhl and Heppner 1986) | 1e-12 (reflectance), 3 % (group-delay extremes, reflector dispersion neglected) |
-| `GiresTournoisGenerator_ReachesAHighTopReflectance_WithSeveralLayers` | A multi-layer top reflector: (H L H) with the outermost layer tuned reaches R = 0.6 exactly at lambda0 (core re-evaluation of the top alone) | 1e-12 |
-| `GiresTournoisGenerator_WithAHighIndexSpacer_ReachesTheTarget` | Single-layer Airy formula for the top reflector with an H spacer: air \| L (d) \| infinite H; reflectance falls with d from the bare-surface value, so the target is reached on the falling branch | 1e-12 |
-| `MonteCarlo_PeakFinder_AndDeterminism` | Analytic peak: a Gaussian bump of height h on a flat baseline has prominence h and FWHM 2 sqrt(2 ln 2) sigma; a Monte Carlo is deterministic in its seed and has zero spread without errors | 1e-3 (width), exact (rest) |
-| `MonteCarlo_SmallErrors_HaveTheDeltaMethodVariance` | Delta method: Var Q = sum_p (dQ/dp)^2 sigma_p^2 for small independent Gaussian errors; the Monte Carlo variance of R, group delay and GDD must agree with it | 4 % on the standard deviation (n = 16000: statistical error 0.6 %) |
-
 ## CoatingOperatorTests
 
 Fitting plugin: coating operators and hold.
@@ -606,6 +590,22 @@ Diffraction by apertures.
 | `SquareShapeOnARadialGrid_IsRejected_AndUnknownKindsAreErrors` | -- | -- |
 | `UniformBeamThroughRoundIris_OnAxisFluenceFollowsFresnelZones` | Born & Wolf 8.8: on-axis 4 I0 sin²(πN/2) | 0.3 %, 1.5 % |
 
+## EnvironmentTests
+
+Environment setting: gas, pressure, humidity, regions.
+
+| test | reference | tolerance |
+|---|---|---|
+| `DewPoint_GivesTheRelativeHumidityFromTheVapourPressures` | saturation vapour pressure of water: 1228 Pa at 10 C, 2339 Pa at 20 C (CIPM) | 0.5 % |
+| `EnvironmentN2_IsTheLibraryN2AtThatPressureAndTemperature` | -- | 1e-12 |
+| `Mixture_AddsRefractivityAndN2AtPartialPressure_AndKeepsTheRotationalComposition` | -- | -- |
+| `N2Gap_InTheEngine_HasTheB_AndTheDelayOfItsGas` | -- | B 1e-3 (electronic part: raman off), delay 2 % |
+| `N2_AgainstAirAtTheSamePressure_HasTheCatalogueRatios` | Borzsonyi 2008 (N2) against Ciddor 1996 (dry air): N2 refractivity 1.5-2.5 % above air; catalogue n2 8.0e-24 / 8.5e-24 | refractivity ratio 1.015-1.025; n2 ratio 1e-9; pressure scaling 5e-4 |
+| `RegionOfAnArgonCell_ChangesTheDelayOfItsElementsOnly` | -- | 2 % |
+| `StateKeysAtTheBuiltInAirDefaults_ReproduceTheBuiltInAir` | -- | -- |
+| `StateKeysTogetherWithApplyToGaps_AreAnErrorThatSaysHowToFixIt` | -- | -- |
+| `WaterFid_FollowsTheWaterColumn_AndNotTheHumidityOrTheLengthAlone` | linear response of a thin absorber: FID field proportional to the column density; power ratio 4 for a doubled column | 3 % of the power ratio; 1e-3 for equal columns |
+
 ## FiberModeAreaTests
 
 Fibres: frequency-dependent effective area and shock time.
@@ -727,19 +727,6 @@ Fitting plugin: conditions, dependence, surfaces.
 | `Surface_KnownSmoothSurface_IsRecoveredAcrossSpectrumAndCondition` | synthetic: five spectral knots, each linear in a condition variable | 0.01 absolute on the knots relative to the central one |
 | `Surface_Penalties_VanishOnAPlane_AndGrowWithRoughness` | second differences of a straight line are zero | 1e-12 |
 | `Surface_SmoothnessPenalty_ReducesTheErrorOfASurfaceFittedToNoisyData` | -- | -- |
-
-## FittingDiagnosticsTests
-
-Fitting plugin: diagnostics.
-
-| test | reference | tolerance |
-|---|---|---|
-| `Fit_OptimumOnABound_IsFlagged` | synthetic: the true FWHM (8 nm) lies above the allowed maximum (6 nm) | exact flag |
-| `Fit_Profile_AgreesWithTheCovarianceWhereTheProblemIsNearlyLinear` | a well-determined near-linear fit: the profile 68 % interval matches the covariance sigma | 15 % of sigma |
-| `Fit_SpectralMetrics_PerConditionAndBands` | a Gaussian spectrum: centroid = centre, complementary bands add to 1 | 2e-3 relative |
-| `Profile_BoundInsideTheInterval_StopsAtTheBound` | a bound inside the interval cuts it: the side stops at the bound and is flagged | exact |
-| `Profile_LinearProblem_EqualsTheAnalyticInterval` | linear least squares: the profile interval at delta chi^2 = 1 (3.84) is x +- sqrt(delta) sigma_x, sigma_x^2 = C_xx from (J^T J)^-1 | 1e-3 relative on the half-width |
-| `Profile_NonLinearCost_FindsTheExactCrossings` | profile of a non-quadratic cost: chi^2 = (exp(u) - 1)^2 / s^2 has the exact 1-sigma ends ln(1 +- s) | 1e-3 absolute in u |
 
 ## FittingMemoryTests
 

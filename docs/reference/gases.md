@@ -23,6 +23,8 @@ The keys that matter; every key with its default is in the [option reference](op
 | `n2`, `index` | `material` | override the catalogue's electronic n2 or index |
 | `environment.air` | system file ([`air`](options.md#air)) | `temperatureC`, `pressurePa`, `humidity` (0 to 1), `co2ppm`, `applyToGaps`, or an index model with `kind` |
 | `air` | `gap` | this gap's air, overlaid on `environment.air` |
+| `gas`, `pressurePa`, `temperatureK`, `relativeHumidity` or `dewPointK`, `co2Ppm` | system file ([`environment`](options.md#environment)) | the gas of every gap and its state: [The environment](#the-environment) |
+| `regions` | `environment` ([`environmentRegion`](options.md#environmentregion)) | places where the state differs (a gas-filled or sealed cell) |
 
 ## Model
 
@@ -88,6 +90,47 @@ may also name another index model with `"kind"`: the [hitran plugin](../plugins/
 the dispersion of H2O, CO2 and O2 (a model that provides both an index and an absorption is used for both). Python:
 `build.air(...)`, `build.environment(air=...)`, `build.gap(..., air=...)`.
 
+### The environment
+
+The `environment` block can also hold the **state of the gas** in the beam path, which makes the gaps (and every element whose
+material is "Air") that gas:
+
+```jsonc
+"environment": {
+  "gas": "air",                    // "air", a species ("N2", "Ar", ...) or a mixture {"N2": 0.8, "O2": 0.2} of mole fractions
+  "pressurePa": 100500, "temperatureK": 295.0,
+  "dewPointK": 283.15,             // humidity of air as a dew point; or "relativeHumidity" (0 to 1): RH = Svp(Td) / Svp(T)
+  "co2Ppm": 420,
+  "regions": [ { "name": "argon cell", "elements": ["cell*"], "gas": "Ar", "pressurePa": 2.0e5 } ]
+}
+```
+
+Giving any of `gas`, `pressurePa`, `temperatureK`, `relativeHumidity`, `dewPointK` or `co2Ppm` switches it on for every gap; the
+defaults are the built-in air (20 °C, 101 325 Pa, dry, 450 ppm), so the keys you leave out keep that value, and a system without
+the keys does not change. They replace the matching keys of `environment.air`; giving them **together with** `environment.air`
+and `applyToGaps: true` is an error (it would describe the air twice).
+
+What follows the state, all from one gas material (`MaterialLibrary.Gas`): the **index** (Ciddor for air, with humidity and CO2;
+Börzsönyi, Zhang or Bideau-Mehu for the others), the **electronic n2** (scaled with the density p T_ref / (p_ref T)) and the
+**rotational Raman response** (Boltzmann populations at T, dephasing time scaled with 1/p and √T), and the **ionisation** data of
+the species. A mixture adds the refractivities and the n2 of its species at their partial pressures (both are linear in the
+density) and takes the rotational response of the whole composition (only the molecular share contributes). The
+[hitran plugin](../plugins/hitran.md) follows the state too: put `{"kind": "hitran", ...}` in `environment.air` (without
+`applyToGaps`) and the lines are computed at the environment's temperature, pressure, humidity and CO2, so the water column
+density N_w L = x_w p L / (k T) is what sets the free-induction decay. Lines belong to air: in another gas the plugin is not
+used and a note says so.
+
+**Regions.** A region gives the elements it covers, by `elements` (ids; a trailing `*` matches a prefix, as in
+[overrides](models.md#overrides)) or by `zRangeM` `[z0, z1]` along the beam path (the sum of the `lengthM` of the elements before an
+element is its z). A `zRangeM` selects whole elements by their middle; an element that sticks out of the range produces a warning
+(split the element at the boundary). The keys of a region replace the environment's; regions apply in file order, so a later
+region wins; a gap's own `air` is applied last. A gas-filled cell is a region with its own gas and pressure on the gaps between
+its windows.
+
+**Report.** Each element with an environment gets a run note: the gas, p, T, relative humidity, water mole fraction, CO2, and for
+air the water column density N_w L in m⁻², with the region's name. Python: `build.environment(gas=..., pressure_pa=..., regions=[
+build.environment_region(elements=[...], gas=...)])`.
+
 ### Ionisation
 
 Gases can ionise: see [Ionisation and plasma](ionization.md).
@@ -112,6 +155,12 @@ temperature from the page's SPECS): see [Materials](materials.md#refractiveindex
 * long-pulse SPM uses the total n2, and circular light sees 1/4 of the linear rotational n2 (Hellwarth tensor), 3 % and
   5 % (`RotationalRaman_LongPulseSpmUsesTheTotalN2_AndCircularSeesAQuarter`);
 * `n2Scale` scales the rotational response too, 1e-6 (`N2Scale_In1D_ScalesTheRotationalRamanToo`);
+* the environment (`EnvironmentTests`): the built-in air reproduced by the default state, 1e-21 s; an N2 gap equals the library's N2 at that
+  p and T in index, n2 and rotational n2, 1e-12; **N2 against air at the same pressure**: refractivity 1.5-2.5 % higher (Börzsönyi 2008
+  against Ciddor 1996), n2 ratio 8.0 / 8.5 (catalogue), both linear in p; the B-integral and delay of an N2 gap in the engine, 1e-3 and 2 %;
+  the dew point against the vapour pressures of water (1228 Pa at 10 °C, 2339 Pa at 20 °C), 0.5 %; mixtures; an argon cell by region and by
+  `zRangeM`; **water free-induction decay proportional to the water column** (equal columns give equal tails, 1e-3; a doubled column
+  gives four times the tail power, 3 %; the dew point path equals the RH path);
 * published refractivities of the gases, 2 % (`Gases_IndicesOfNewSpecies`); refractiveindex.info formulas and tables
   (`RefractiveIndexInfo_*`).
 
@@ -120,4 +169,7 @@ temperature from the page's SPECS): see [Materials](materials.md#refractiveindex
 * The rotational response is first order in the field (no saturation of the alignment, no rotational heating), with one
   dephasing time per species.
 * The electronic n2 values are good to 10-30 % (CO2 ±50 %, H2 ±30 %).
+* Environment: `environment.air` keys (and its `kind`) are the base of the state once any state key is given, but a gap's own `air` `kind` is not used there; `zRangeM` and the reported water column use the `lengthM` written in the file (not sweeps or overrides); the gas is uniform in an element (split an element to change gas inside it); water vapour does not dilute the dry-air n2
+  and Raman (about 2 % at 20 °C and full humidity); the hitran lines exist for air only; a mixture's ionisation uses all its species at
+  their fractions, its n2 the catalogue values (±20 %); humidity is air-only (ignored, with no note, for other gases).
 * The built-in air has no absorption lines; use the [hitran plugin](../plugins/hitran.md) for them.

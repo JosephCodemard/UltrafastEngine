@@ -1613,6 +1613,29 @@ Laboratory air.
 |---|---|---|---|---|
 | `indexReference` | `"air"` \| `"vacuum"` |  | vacuum (air for zemax exports) | Quoted data are relative to air (OpticStudio) or vacuum |
 | `air` | object (`air`) |  |  | Air: temperatureC, pressurePa, humidity, co2ppm, or an index model with kind |
+| `gas` | any |  | air | The gas in every gap (and wherever the material is "Air"): "air", a species ("N2", "Ar", ...) or a mixture {"N2": 0.8, "O2": 0.2} of mole fractions. Giving any of the state keys below applies the environment to every gap (docs/reference/gases.md#the-environment) |
+| `pressurePa` | number | Pa | 101325 | Total pressure of the gas |
+| `temperatureK` | number | K | 293.15 | Gas temperature |
+| `relativeHumidity` | number |  | 0 | Relative humidity of air, 0..1 |
+| `dewPointK` | number | K |  | Dew point of air (instead of relativeHumidity): RH = Svp(Td) / Svp(T) |
+| `co2Ppm` | number | ppm | 450 | CO2 of air |
+| `regions` | array of `environmentRegion` |  |  | Places where the gas differs (a sealed or gas-filled cell): each names elements or a z range and gives the keys to change |
+
+### `environmentRegion`
+
+One region of the environment: the elements it covers and the gas state there.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `name` | string |  |  | Name in the run notes |
+| `elements` | array |  |  | Element ids; a trailing * matches a prefix ("cell*") |
+| `zRangeM` | number or array | m |  | [z0, z1] along the beam path (sum of the lengthM of the elements before): the whole elements whose middle lies inside |
+| `gas` | any |  |  | Gas in the region: a species or a mixture of mole fractions |
+| `pressurePa` | number | Pa |  | Pressure |
+| `temperatureK` | number | K |  | Temperature |
+| `relativeHumidity` | number |  |  | Relative humidity of air, 0..1 |
+| `dewPointK` | number | K |  | Dew point of air |
+| `co2Ppm` | number | ppm |  | CO2 of air |
 
 ### `fiberCapillary`
 
