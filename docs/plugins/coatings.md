@@ -77,6 +77,11 @@ phi(omega) = -(2 omega / pi) PV integral from 0 to infinity of ln|r(omega')| / (
 outside the table; no zeros of r in the upper half plane. A real coating can add a non-minimum-phase part (a pure delay, an all-pass
 phase) that no reflectance table can reveal, so treat the result as the part of the phase that the magnitude forces.
 
+## Calculators
+
+`ultrafast.calc.coatings` (pure Python) turns the field map into the first design numbers: B of a bounce against air, damage margin, carrier
+density and blue shift. See [Calculators](../reference/calculators.md#coatings-calccoatings).
+
 ## Limits
 
 * The derivative stencils step 1e-4 of omega: a group delay above about 4 ps at 1 µm, or a feature narrower than about 0.4 nm, is not resolved.
