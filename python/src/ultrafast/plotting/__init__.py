@@ -38,7 +38,7 @@ from .run_figures import (evolution, _element_ticks, losses, key_numbers, _wrap,
 from .spatial import (_image)  # noqa: F401
 from .instrument_panels import (_instrument_panel, _generic_panel, _axis_scale, _dscan_panels, instruments, probes, _AXIS_LABELS, _named_axis, _PLAIN_UNITS, _fmtu, _value_unit, measurements)  # noqa: F401
 from .diagrams import system, system_diagram  # noqa: F401
-from .spectrogram import spectrogram, spectrogram_3d, animate_evolution  # noqa: F401
+from .spectrogram import spectrogram, spectrogram_3d, animate_evolution, chirp_from_spectrogram, spectrogram_map, evolution_stills  # noqa: F401
 from . import animate, zernike  # noqa: F401  (submodules: plotting.animate, plotting.zernike)
 
 

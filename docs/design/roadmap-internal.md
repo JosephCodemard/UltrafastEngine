@@ -248,7 +248,7 @@ Models follow 0.1: **Opus** for device kernels and the physics-critical rows, **
 | MD3 | Sonnet | M | — | fit diagnostics: profile likelihood, bound / constraint flag, per-condition spectral metrics in `fit.json` (1) | profile interval of a known problem; flag on a bound | done 2026-12-02 |
 | MD4 | Sonnet | S | — | `pulse/energyScale` fit parameter with a prior (3) | recovers a known scale | open |
 | K3 ⚛ | Opus | L | K1, K2 | nonlinear transform operators `kerr` (physical intensity, gamma(omega)) and `freeCarriers` (K-photon, Drude) (1) | flat table equals thin-plate SPM; analytic Drude shift; B linear in energy; GPU or noted CPU fall-back | done 2026-12-01 |
-| MB1 | Sonnet | S-M | — | `spectrogram(kind=gate / wigner / frog)`, evolution animation (3) | chirped Gaussian tilt equals GDD (sign, value) | open |
+| MB1 | Sonnet | S-M | — | `spectrogram(kind=gate / wigner / frog)`, evolution animation (3) | chirped Gaussian tilt equals GDD (sign, value) | done 2026-12-02 |
 | MB2 ⚛ | Opus | M | — | `measuredField` element / initial condition (3) | own spectrum and phase injected reproduce the downstream result to 1e-9 | done 2026-12-01 |
 | MC3 | Sonnet | S-M | — | `ner_map`, `ner_vs_ellipticity` (3) | analytic NER transmission, low-B limit | open |
 | MB3 | Sonnet | M-L | — | multipass-cell toolkit and per-pass beam report (3) | ABCD eigenmode; known Herriott re-entrance; Kerr-lens stability limit | open |

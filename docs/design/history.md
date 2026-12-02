@@ -1579,3 +1579,9 @@ cell by region and z range; water FID: equal columns equal tails (1e-3), doubled
 Open: `test_structure` fails on `measured_field` (from MB2, not listed as build-only); gas changes inside an element need a split; no water dilution
 of n2 / Raman; a mixture's lines are not supported.
 
+
+## Stage 114 -- WP MB1: spectrogram kinds and evolution animation  (2026-12-02, `dev/wp-mb1`, macOS arm64)
+
+`plotting.spectrogram` only had a Gabor transform of a run result with a fixed matched window. It now takes a run or a `(t_s, envelope, carrier_wavelength_m)` field and `kind="gate" | "wigner" | "frog"` with `gate_s="auto"` (geometric mean of the transform-limit and pulse FWHM). All kinds work on a band-limited, resampled baseband copy of the envelope (at least 4 samples per bandwidth) so the Wigner and FROG FFTs are small; the output rows are an even frequency or wavelength grid that ascends. `chirp_from_spectrogram` gives GDD = cov(t, omega) / var(omega), removing the gate's 1/(4 sigma^2). Decisions: FROG is SHG only; the Wigner map is signed; the default gate changed to the auto gate; `centre=True` and `time_range_s` / `wavelength_range_m` give the animation frames common axes. `animate_evolution(layout="full")` adds the spectrogram and a duration / bandwidth / B panel; `evolution_stills(n)` is the paper version.
+
+Tests (`python/tests/test_spectrogram.py`, 12 pure-NumPy + 2 on a run): the field is summed explicitly (no FFT sign convention) and the tilt equals the GDD of +-600 and 1500 fs^2 to 0.1 % for gate and Wigner; on the three-plate run it equals `systemGddS2` to 6e-4. Open: no PG / SD / THG FROG; the frames of a probe use the rebuilt envelope (group delay lost, hence `centre=True`); no GIF of the Wigner kind in the docs.
