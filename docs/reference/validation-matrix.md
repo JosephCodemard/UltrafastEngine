@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1027 tests** in 112 classes. **719** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1042 tests** in 114 classes. **732** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -24,6 +24,7 @@ Every C# test of the engine: **1027 tests** in 112 classes. **719** of them chec
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#chi2tests) | `Chi2Tests` | 16 | 8 |
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
 | [Coatings plugin: design generators and tolerances (K6)](#coatingdesigntests) | `CoatingDesignTests` | 8 | 8 |
+| [Coatings: Level 1 nonlinear coating (K8a)](#coatingnonlineartests) | `CoatingNonlinearTests` | 6 | 6 |
 | [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
 | [Coatings plugin: linear analysis (K5)](#coatingstests) | `CoatingsTests` | 12 | 11 |
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#componenttests) | `ComponentTests` | 25 | 19 |
@@ -41,6 +42,7 @@ Every C# test of the engine: **1027 tests** in 112 classes. **719** of them chec
 | [Fidelity switch](#fidelitytests) | `FidelityTests` | 6 | 0 |
 | [Cw sources, nonlinear absorbing boundary, Gerchberg-Saxton, near-field maps](#fieldtoolstests) | `FieldToolsTests` | 6 | 5 |
 | [Thin-film materials catalogue (K4)](#filmcataloguetests) | `FilmCatalogueTests` | 5 | 4 |
+| [Fitting plugin: batching and warm-start cache](#fittingbatchtests) | `FittingBatchTests` | 7 | 5 |
 | [Fitting plugin: conditions, dependence, surfaces](#fittingconditionstests) | `FittingConditionsTests` | 15 | 9 |
 | [Fitting plugin: diagnostics](#fittingdiagnosticstests) | `FittingDiagnosticsTests` | 6 | 6 |
 | [Fitting plugin: pulse energy scale](#fittingenergyscaletests) | `FittingEnergyScaleTests` | 4 | 3 |
@@ -53,7 +55,7 @@ Every C# test of the engine: **1027 tests** in 112 classes. **719** of them chec
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 5 | 5 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 48 | 43 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 50 | 45 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [HITRAN FID diagnostics](#hitranfidtests) | `HitranFidTests` | 6 | 5 |
@@ -440,6 +442,19 @@ Coatings plugin: design generators and tolerances (K6).
 | `MonteCarlo_PeakFinder_AndDeterminism` | Analytic peak: a Gaussian bump of height h on a flat baseline has prominence h and FWHM 2 sqrt(2 ln 2) sigma; a Monte Carlo is deterministic in its seed and has zero spread without errors | 1e-3 (width), exact (rest) |
 | `MonteCarlo_SmallErrors_HaveTheDeltaMethodVariance` | Delta method: Var Q = sum_p (dQ/dp)^2 sigma_p^2 for small independent Gaussian errors; the Monte Carlo variance of R, group delay and GDD must agree with it | 4 % on the standard deviation (n = 16000: statistical error 0.6 %) |
 
+## CoatingNonlinearTests
+
+Coatings: Level 1 nonlinear coating (K8a).
+
+| test | reference | tolerance |
+|---|---|---|
+| `Carriers_FromAStack_FollowTheKPhotonRate` | K-photon generation (Couairon & Mysyrowicz, Phys. Rep. 441, 47 (2007), eq. 6, no depletion): rho = sigma_K rho_n int (eta I)^K dt for a flat-top (super-Gaussian, order 10) pulse; the stack route counts the carriers with int eta^K dz over the H layers (direct quadrature of the field here), so the mean density over the H layers and the absorbed energy K hbar omega0 A sigma_K rho_n int int (eta I)^K dz dt are exact | 3e-3 (the density is sampled before each time step; depletion about 1e-3) |
+| `KerrWeight_ConservesTheEnergy` | energy: a lossless total reflector conserves the pulse energy; the weighted Kerr term in the Hermitian form (G M + M G) / 2 does so for any n2 Leff(omega), including a 30 fs pulse whose spectrum reaches the edges of a chirped stack (B = 0.26 rad); weighting only the output of the drive changed the energy by 1.3e-2 per bounce here | 1e-9 |
+| `LevelOneWeight_EqualsTheSlicedTransferMatrix` | brute force: the change of arg r of a sliced transfer matrix (400 sublayers per layer, dn = n2 I eta(z) per sublayer) equals (omega / c) I n2Leff(omega) of the first-order Level 1 weight, at the carrier and 3 % off it, for a quarter-wave stack, a chirped stack and a layer on a near-perfect conductor; s at 0 and 30 degrees, p at 30 degrees | 2e-4 relative (measured 5e-5 for the 1.2 um layer, below 1e-6 for the stacks: midpoint slicing) |
+| `StackRoute_EqualsTheTableRoute_AndTheKerrTableStepper` | the stack route and the table route are the same operator: n2 Leff(lambda) of the stack as a gammaTable on the grid frequencies with the carrier numbers as table inputs gives the same field; and the spectral-weight segment equals the independent CPU RK4 stepper of the K3 kerr with the same gammaTable | 1e-6 (table spline against the exact weights); 2e-5 (kerr table stepper, as K3) |
+| `ThickLayerOnAConductor_IsBulkSpm` | WP K8a acceptance: one thick layer matched to the incident medium in front of a perfect conductor is bulk SPM: B = 6 k0 n2 I L (two passes of SPM, each with twice the cross-phase of the counter-propagating wave of the standing wave; Agrawal, Nonlinear Fiber Optics, XPM factor 2), and the output field equals a core bulk element of length L with n2 x 6, with and without self-steepening | 1e-6 (n2 Leff, B); 2e-4 of the peak field (the standing-wave overlap of omega and omega_c changes by 1e-4 over the 1 ps pulse's band) |
+| `ThickLayerOnAConductor_WeightOffTheCarrier_IsTheClosedForm` | closed form for a layer (index n, thickness L = m half-waves at omega_c) matched to the incident medium in front of a perfect conductor: \|E\|^2 = 4 sin^2(k z), n2 Leff(omega) = 16 n2 int_0^L sin^2(k z) sin^2(k_c z) dz = 4 n2 [L - S(2k) - S(2k_c) + (S(2(k - k_c)) + S(2(k + k_c))) / 2], S(q) = sin(qL) / q; 6 n2 L at omega_c | 1e-6 (the conductor index 1e-3 + 1e7 i) |
+
 ## CoatingOperatorTests
 
 Fitting plugin: coating operators and hold.
@@ -740,6 +755,20 @@ Thin-film materials catalogue (K4).
 | `MultiphotonOrder_FollowsFromTheGap` | K = ceil(Eg / hv) with hv = 1239.842 eV nm / 1030 nm = 1.2037 eV | exact |
 | `PublishedFilmValues_ArePinned_WithTheirStatus` | Jung et al., Optica 8, 811 (2021): n2 = 6.2(23)e-19 m^2/W of IBS tantala at 1550 nm; Mero et al., Opt. Eng. 44(5) (2005): Ta2O5 threshold 0.60 J/cm^2 (30 fs) to 1.8 J/cm^2 (1.3 ps) at 800 nm | exact |
 
+## FittingBatchTests
+
+Fitting plugin: batching and warm-start cache.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Batch_CmaEsPopulation_EqualsSequentialBitForBit` | batched population equals sequential | bit for bit on the CPU |
+| `Batch_LevenbergMarquardt_EqualsSequentialBitForBit` | batched evaluation equals sequential | bit for bit on the CPU |
+| `Batch_OnADevice_ConditionsShareLaunches_AndEqualSequential` | device batch equals sequential on the same device | 1e-9 relative |
+| `WarmStart_Cache_IsBoundedAndLeastRecentlyUsed` | -- | -- |
+| `WarmStart_ChangedData_IsNotServedFromTheCache` | warm start equals cold | bit for bit |
+| `WarmStart_Key_DependsOnContentAndDataFiles` | -- | -- |
+| `WarmStart_SecondFit_ReadsTheCacheAndEqualsTheColdFit` | warm start equals cold | bit for bit |
+
 ## FittingConditionsTests
 
 Fitting plugin: conditions, dependence, surfaces.
@@ -921,6 +950,8 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `Chi2Plasma_SpatialCrystals_MatchTheCpu_AndRunInDoubleUnderMixed` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear with PlasmaResponse.History per transverse point, area 1) on radial and cartesian crystals with MPI and Keldysh rates | 1e-09 |
 | `Chi2Plasma_SpatialCrystals_WithSelfSteepening_MatchTheCpu` | cross-check: the CPU solver on the spatial plasma crystals of Chi2IonizationTests with self-steepening on (the steepening factor is expanded over the transverse rows on the device); the steepening changes the field of at least one case by 2e-5 | 1e-09 |
 | `Chi2Spatial_ShgAndOpa_RadialAndCartesian_MatchTheCpu` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear on a radial and a cartesian basis: the 1-D operator per transverse point with area 1, diffraction and walk-off in the linear step) | 1e-09 |
+| `CoatingCell_46Passes_UnderThirtySecondsOnTheDevice` (slow) | WP K8a acceptance: a 46-pass 1-D multipass cell (air gaps of 1.3 m, beam radius 0.68 mm, 175 fs, 40 uJ at 1030 nm) with the Level 1 coating operator (chirped stack, Kerr and K-photon carriers, linear reflection) on every mirror runs in under 30 s on the device; the stack is solved once; the device equals the CPU | 30 s; 1e-9 against the CPU |
+| `CoatingOperator_RunsOnTheDevice_AndMatchesTheCpu` | WP K8a acceptance: the Level 1 coating operator (frequency-dependent n2 Leff(omega) of a chirped stack as a spectral weight of the rate, then K-photon carriers, then the stack's reflection) runs both segments on the device; the result equals the CPU run | 1e-9 |
 | `ComputeDevices_Option_IsParsed` | G8: compute.devices is parsed (whole numbers, 0 or more), kept in the run spec, and the CLI --device override wins | exact |
 | `ConcurrentRuns_ShareTheDevice_AndMatchTheCpu` | -- | -- |
 | `CubicKerrXpw_OneDimensionalAndSpatial_MatchTheCpu` | cross-check: the CPU solver (EnvelopeProblem / SpatialEnvelopeProblem with the cubic chi(3) term, WP X1); XPW efficiency above 1e-4 so that the term matters | 1e-09 |
