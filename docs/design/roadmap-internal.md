@@ -242,17 +242,17 @@ Models follow 0.1: **Opus** for device kernels and the physics-critical rows, **
 |---|---|---|---|---|---|---|
 | MA1 | Sonnet | S | — | measured pedestal import: warning, `floor` modes, upper limits, TOCC-to-intensity helper (3) | each floor mode on a synthetic trace with zeros | done 2026-12-01 |
 | MA2 | Sonnet | S-M | — | radial grid: per-element boundary-energy flag, adaptive widening, worst element in the summary (3) | self-focusing case trips the flag; adaptive run conserves energy to 1e-3 | done 2026-12-01 |
-| MA3 | Sonnet | S | — | `vswhere` found by `build_engine.py --aot` and `setup.py`; `docs/install.md` (3) | AOT build on Windows without `vswhere` on PATH | open |
+| MA3 | Sonnet | S | — | `vswhere` found by `build_engine.py --aot` and `setup.py`; `docs/install.md` (3) | AOT build on Windows without `vswhere` on PATH | done 2026-12-02 |
 | K1 | Sonnet | M | — | fitting plugin in the NativeAOT library (`UF_WITH_FITTING`); linear transforms on the GPU stepper; `sameAs` evaluated once per grid (1) | plugin transform on every pass equals the `table` coating to 1e-6, within 2x its time | done 2026-12-01 |
 | K2 | Sonnet | M | K1 | linear operators `resonance`, `gdSpline`, `coatingTable`; `hold` constraint (1) | causal to numerical precision; Lorentzian GDD integral; `hold` exact | done 2026-12-01 |
 | MD3 | Sonnet | M | — | fit diagnostics: profile likelihood, bound / constraint flag, per-condition spectral metrics in `fit.json` (1) | profile interval of a known problem; flag on a bound | done 2026-12-02 |
-| MD4 | Sonnet | S | — | `pulse/energyScale` fit parameter with a prior (3) | recovers a known scale | open |
+| MD4 | Sonnet | S | — | `pulse/energyScale` fit parameter with a prior (3) | recovers a known scale | done 2026-12-02 |
 | K3 ⚛ | Opus | L | K1, K2 | nonlinear transform operators `kerr` (physical intensity, gamma(omega)) and `freeCarriers` (K-photon, Drude) (1) | flat table equals thin-plate SPM; analytic Drude shift; B linear in energy; GPU or noted CPU fall-back | done 2026-12-01 |
-| MB1 | Sonnet | S-M | — | `spectrogram(kind=gate / wigner / frog)`, evolution animation (3) | chirped Gaussian tilt equals GDD (sign, value) | open |
+| MB1 | Sonnet | S-M | — | `spectrogram(kind=gate / wigner / frog)`, evolution animation (3) | chirped Gaussian tilt equals GDD (sign, value) | done 2026-12-02 |
 | MB2 ⚛ | Opus | M | — | `measuredField` element / initial condition (3) | own spectrum and phase injected reproduce the downstream result to 1e-9 | done 2026-12-01 |
-| MC3 | Sonnet | S-M | — | `ner_map`, `ner_vs_ellipticity` (3) | analytic NER transmission, low-B limit | open |
-| MB3 | Sonnet | M-L | — | multipass-cell toolkit and per-pass beam report (3) | ABCD eigenmode; known Herriott re-entrance; Kerr-lens stability limit | open |
-| MD2 | Sonnet | M | MD3 | shape metrics as cost terms and constraints (3) | known constrained problem; penalty and augmented Lagrangian agree | open |
+| MC3 | Sonnet | S-M | — | `ner_map`, `ner_vs_ellipticity` (3) | analytic NER transmission, low-B limit | done 2026-12-02 |
+| MB3 | Sonnet | M-L | — | multipass-cell toolkit and per-pass beam report (3) | ABCD eigenmode; known Herriott re-entrance; Kerr-lens stability limit | done 2026-12-02 |
+| MD2 | Sonnet | M | MD3 | shape metrics as cost terms and constraints (3) | known constrained problem; penalty and augmented Lagrangian agree | done 2026-12-02 |
 | K4 | Sonnet | M | — | thin-film materials catalogue, every number cited, status `verified` / `unverified` (2) | catalogue tests; citations in the docs | done 2026-12-01: `FilmCatalogueTests` (5); verified tables, `Ta2O5` n2 (Jung 2021); gaps, K, damage unverified; beta_K and Keldysh not found, open for K7 |
 | K5 ⚛ | Sonnet | M | K4 | plugin `coatings` (AOT, Python module) and linear analysis: `response`, `field_map`, `penetration`, `emulate_measurement`, `causal_complete` (2) | Bragg, quarter-wave GD, Wigner relation, GTI GDD, s-p phase, node positions, energy | done 2026-12-01 (`CoatingsTests` 12, Python 4; JSON commands via `RegisterJsonCommand`; history Stage XX) |
 | K6 ⚛ | Sonnet | M | K5 | design generators (`bragg`, `chirped`, `doubleChirped`, `gti`) and `monte_carlo` tolerances (2) | generated stacks re-evaluated in the core; small-sigma variance equals the delta method | done 2026-12-01 |
@@ -262,12 +262,12 @@ Models follow 0.1: **Opus** for device kernels and the physics-critical rows, **
 | K8b | Sonnet | M | K8a | per-mirror report: B_coating, peak layer intensity, carriers, damage margin, centroid shift (2) | values equal the calculators of K7 | open |
 | K9 ⚛ | Opus | L | K8a | Level 2 quasi-static nonlinear TMM and Level 3 1-D nonlinear FDTD (validation) (2) | Level 1 against Level 3 on a 20-layer stack and a GTI, B within about 10 % | open |
 | K10 ⚛ | Opus | L | K5, K6, K8a, MD3 | `fit_stack`: ensemble of stacks with gamma_c(lambda) spread (2) | synthetic recovery of gamma_c within the spread | open |
-| MB5 | Sonnet | M | — | `environment` setting (3) | N2 against air at the same pressure; FID level proportional to water column | open |
-| MB6 | Sonnet | M | MB5 | FID / line-response diagnostics (3) | single Lorentzian line: analytic FID amplitude and decay | open |
+| MB5 | Sonnet | M | — | `environment` setting (3) | N2 against air at the same pressure; FID level proportional to water column | done 2026-12-02 |
+| MB6 | Sonnet | M | MB5 | FID / line-response diagnostics (3) | single Lorentzian line: analytic FID amplitude and decay | done 2026-12-02: command `hitran.fid` (plugin hitran, `FidDiagnostics.cs`): window energies, band / molecule shares, fitted decay, line list, overlap, pressure scan; 6 `HitranFidTests` |
 | MC1 | Sonnet | M | — | TOCC: response curve as a fit parameter, noise floor, ghost flags, satellite finder (3) | synthetic pulse plus replica: analytic artefact position and level | open |
-| MC2 | Sonnet | M | MB6 | `pedestalDecomposition` analysis (3) | incoherent linear sources recovered exactly | open |
-| MD1a | Sonnet | M | K1 | GPU batching of fit conditions, content-keyed warm-start cache (3) | batch equals sequential | open |
-| MD1b | Sonnet | M | MD3 | Bayesian-optimisation estimator (`future-plugins.md` D2: Matern 5/2 GP, expected improvement) (3) | Branin minimum 0.397887 within 1e-2 in at most 60 evaluations | open |
+| MC2 | Sonnet | M | MB6 | `pedestalDecomposition` analysis (3) | incoherent linear sources recovered exactly | done 2026-12-02 |
+| MD1a | Sonnet | M | K1 | GPU batching of fit conditions, content-keyed warm-start cache (3) | batch equals sequential | done 2026-12-02 |
+| MD1b | Sonnet | M | MD3 | Bayesian-optimisation estimator (`future-plugins.md` D2: Matern 5/2 GP, expected improvement) (3) | Branin minimum 0.397887 within 1e-2 in at most 60 evaluations | done 2026-12-02 |
 | ME1 | Sonnet | M | — | `ultrafast_ao.optimise_shaper` (3) | known GDD / TOD recovered; analytic compressor setting found | open |
 | K11 | Sonnet | M | K10, K9 | `docs/plugins/coatings.md`, worked examples, data copied into `docs/papers/` (2) | `mkdocs build --strict`; examples run strict | open |
 | MF1 | Sonnet | M | all M*, K* | docs: hybrid air-glass MPC worked example, pedestal diagnosis guide, measured-data import, Windows install (3) | `mkdocs build --strict`; `/example-check` | open |

@@ -6,7 +6,7 @@ engine. Guide: `docs/reference/plugins.md`; extension points in `src/UltrafastEn
 
 * **fitting** (`fitting/src`): `transform` elements and operators (`TransformOperators.cs`, register more with
   `TransformOperators.Register`; `CoatingOperators.cs` linear coating operators; `NonlinearOperators.cs` `kerr` / `freeCarriers`,
-  physical intensity, a thin core segment on the compute back-end; `CoatingNonlinear.cs` the Level 1 `coating` operator on the core `CoatingNonlinearity`), the `fit` run mode (`Fitting.cs`, `Estimators.cs`: LM, CMA-ES, MCMC), backward
+  physical intensity, a thin core segment on the compute back-end; `CoatingNonlinear.cs` the Level 1 `coating` operator on the core `CoatingNonlinearity`), the `fit` run mode (`Fitting.cs`, `Estimators.cs`: LM, CMA-ES, MCMC; `BayesianOptimisation.cs`: Gaussian-process estimator; `WarmStartCache.cs`: content-keyed cache of condition residuals; batched evaluation in `Fitter.EvalMany` through `EnsembleGate.RunMembers`), backward
   propagation (`Backward.cs`). Recorded-data comparison is **core** (`UltrafastEngine.Measured`); the plugin uses
   `result.Comparisons`. Fit residual vectors must keep their length between evaluations (points outside an
   instrument's range carry residual 0; count points with `Comparison.Points`).
@@ -25,7 +25,7 @@ engine. Guide: `docs/reference/plugins.md`; extension points in `src/UltrafastEn
 * **hitran** (`hitran/src`): the `index` / `attenuation` model kind `"hitran"` (`GasLines.cs`: `HitranAirIndex` -- Voigt lines,
   one complex line shape gives n and alpha; `Faddeeva.cs`; `HitranLines.cs`: `.par` and CSV readers; `HitranPlugin.cs`; `HitranCache.cs`: `LineSet` (prepared lines, the parallel bin-major line sum) and the process-wide caches keyed by content, `ULTRAFAST_HITRAN_CACHE_MB`). Partition sums: `PartitionTable` (`<NAME>.partition.csv`, written by the downloader from `hapi.partitionSum`), else the power law. It implements
   `ISmoothIndex` (the propagation frame ignores the line group delay). No data in the repo: `ultrafast_hitran` (python) downloads
-  them with the HITRAN API. Compiled into the NativeAOT library (`UF_WITH_HITRAN`). Docs: `docs/plugins/hitran.md`; tests `HitranTests`.
+  them with the HITRAN API. Compiled into the NativeAOT library (`UF_WITH_HITRAN`). `FidDiagnostics.cs`: the JSON command `hitran.fid` (FID and line-response diagnostics, WP MB6; Python `ultrafast_hitran.fid`). Docs: `docs/plugins/hitran.md`; tests `HitranTests`, `HitranFidTests`.
 * **ao** (`ao/src`): `deformableMirror` and `slm` (`Devices.cs`: build a core `Optics.ModulatorElement` directly -- the core's modulator is the
   physics), `spectralShaper` and `aopdf` (`TemporalShapers.cs`: `ShaperTerm : PhaseTerm`, the programmed delay stays in the transfer function;
   frame removes only the carrier phase), `AoMath.cs` (erf for net48, map reader). Python module `ao/python/ultrafast_ao` (builders, device twins,

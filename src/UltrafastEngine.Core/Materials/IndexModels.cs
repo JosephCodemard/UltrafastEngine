@@ -251,6 +251,8 @@ namespace UltrafastEngine.Materials
         public double Co2Ppm { get; }
 
         private static double Svp(Constants k, double T) => Math.Exp(k.Svp[0] * T * T + k.Svp[1] * T + k.Svp[2] + k.Svp[3] / T);
+        /// <summary>Saturation vapour pressure of water (Pa) at <paramref name="temperatureK"/> (the CIPM-2007 / Ciddor formula of the catalogue).</summary>
+        public static double SaturationVapourPressurePa(double temperatureK) => Svp(K, temperatureK);
         private static double Enhancement(Constants k, double p, double t) => k.Enh[0] + k.Enh[1] * p + k.Enh[2] * t * t;
 
         /// <summary>Mole fraction of water vapour: enhancement factor x RH x saturation vapour pressure / pressure (CIPM-2007 / Ciddor).</summary>

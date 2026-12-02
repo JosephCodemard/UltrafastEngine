@@ -24,6 +24,9 @@ namespace UltrafastEngine.Plugins.Fitting
         public string[] Names { get; set; }
         /// <summary>Residuals at x (a simulation). Throws OperationCanceledException when cancelled.</summary>
         public Func<double[], double[]> Residuals { get; set; }
+        /// <summary>Residuals of several points evaluated together (their simulations share device launches); null: use <see cref="Residuals"/> point by point.
+        /// Each row equals what <see cref="Residuals"/> returns for that point.</summary>
+        public Func<IReadOnlyList<double[]>, double[][]> ResidualsBatch { get; set; }
         /// <summary>Evaluations allowed to run at the same time (population estimators).</summary>
         public int Parallel { get; set; } = 1;
         public CancellationToken Cancel { get; set; }
@@ -35,6 +38,12 @@ namespace UltrafastEngine.Plugins.Fitting
         public double[] Costs(IReadOnlyList<double[]> xs)
         {
             var c = new double[xs.Count];
+            if (ResidualsBatch != null && xs.Count > 1)
+            {
+                var rb = ResidualsBatch(xs);
+                for (int i = 0; i < c.Length; i++) { double s = 0; foreach (var v in rb[i]) s += v * v; c[i] = s; }
+                return c;
+            }
             if (Parallel <= 1) { for (int i = 0; i < xs.Count; i++) c[i] = Cost(xs[i]); return c; }
             System.Threading.Tasks.Parallel.For(0, xs.Count, new ParallelOptions { MaxDegreeOfParallelism = Parallel, CancellationToken = Cancel }, i => c[i] = Cost(xs[i]));
             return c;
@@ -72,6 +81,7 @@ namespace UltrafastEngine.Plugins.Fitting
             Register(new LevenbergMarquardt());
             Register(new CmaEs());
             Register(new EnsembleMcmc());
+            Register(new BayesianOptimiser());
         }
         public static void Register(IEstimator e) { lock (Map) Map[e.Name] = e; }
         public static IReadOnlyList<IEstimator> All { get { lock (Map) return Map.Values.OrderBy(e => e.Name).ToList(); } }
@@ -83,6 +93,7 @@ namespace UltrafastEngine.Plugins.Fitting
                 var alias = name.ToLowerInvariant().Replace("-", "").Replace("_", "");
                 if (alias == "lm" || alias == "levenbergmarquardt") return Map["levenbergMarquardt"];
                 if (alias == "cma" || alias == "cmaes") return Map["cmaes"];
+                if (alias == "bo" || alias == "bayesianoptimisation" || alias == "bayesianoptimization" || alias == "gp") return Map["bayesian"];
                 if (alias == "mcmc" || alias == "emcee" || alias == "ensemble") return Map["mcmc"];
                 throw new JsonException("fit: unknown estimator \"" + name + "\" (" + string.Join(", ", Map.Keys) + ")");
             }
@@ -229,7 +240,7 @@ namespace UltrafastEngine.Plugins.Fitting
             res.Notes.Add(string.Format(CultureInfo.InvariantCulture, "CMA-ES: population {0}, {1} generations, final step size {2:G3} (scaled)", lam, res.Iterations, sigma));
             if (o.GetBool("polish", true))
             {
-                var lm = new LevenbergMarquardt().Estimate(new FitProblem { N = n, X0 = res.X, Min = p.Min, Max = p.Max, Scale = p.Scale, Step = p.Step, Names = p.Names, Residuals = p.Residuals, Cancel = p.Cancel },
+                var lm = new LevenbergMarquardt().Estimate(new FitProblem { N = n, X0 = res.X, Min = p.Min, Max = p.Max, Scale = p.Scale, Step = p.Step, Names = p.Names, Residuals = p.Residuals, ResidualsBatch = p.ResidualsBatch, Parallel = p.Parallel, Cancel = p.Cancel },
                     new JsonObject().Set("maxIterations", o.GetInt("polishIterations", 10)));
                 res.X = lm.X; res.CostHistory.AddRange(lm.CostHistory.Skip(1));
                 res.Notes.Add("polished with Levenberg-Marquardt (" + lm.Iterations + " iterations)");
@@ -330,7 +341,8 @@ namespace UltrafastEngine.Plugins.Fitting
                 xp[a] += h; hs[a] = h; pts.Add(xp);
             }
             var rs = new double[n][];
-            if (p.Parallel <= 1) for (int a = 0; a < n; a++) rs[a] = p.Residuals(pts[a]);
+            if (p.ResidualsBatch != null && n > 1) rs = p.ResidualsBatch(pts);
+            else if (p.Parallel <= 1) for (int a = 0; a < n; a++) rs[a] = p.Residuals(pts[a]);
             else Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = p.Parallel, CancellationToken = p.Cancel }, a => rs[a] = p.Residuals(pts[a]));
             for (int a = 0; a < n; a++)
             {

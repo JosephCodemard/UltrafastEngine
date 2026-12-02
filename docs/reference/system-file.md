@@ -36,6 +36,7 @@ checking in editors ([Schemas](schema.md)).
 * `topology` is `"sequential"` (the default: the elements run in order) or `"branched"` (elements carry `next`, `inputs` and, where
   light enters a loop, `loop`: see [Branched systems](branches.md)). A Sequential system can use splitters too, with `output` choosing the
   port that continues. `topology` is declared (an enum, default `sequential`), so it is in the generated reference and the schema.
+* `environment.gas`, `pressurePa`, `temperatureK`, `relativeHumidity` / `dewPointK`, `co2Ppm` and `regions` set the gas of the gaps and gas-filled cells ([The environment](gases.md#the-environment)).
 * `environment.air` is the air of the laboratory (default 20 °C, 101 325 Pa). With `applyToGaps: true` every `gap` uses it as its
   "Air"; a gap can also carry its own `air`. `indexReference: "air"` marks data quoted relative to air, and the engine adds the air dispersion.
 * `substrates` holds mirror substrates by name ([Coatings](coatings.md#substrate-echoes)).

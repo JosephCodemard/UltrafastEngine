@@ -265,7 +265,7 @@ Any number of an operator can be written as a **fit object** in place of the num
 | `value` | the number: used by plain runs, and the start of a fit |
 | `fit` | `true` to fit it (default false: the object is then just a number with metadata) |
 | `min`, `max` | bounds (recommended: they also set the scale) |
-| `prior` | Gaussian prior: a σ (mean = `value`) or `{"mean": ..., "sigma": ...}` |
+| `prior` | Gaussian prior: a σ (mean = `value`) or `{"mean": ..., "sigma": ..., "side": "both" \| "upper" \| "lower", "location": "..."}` ([one-sided priors](#pulse-energy-scale)) |
 | `scale`, `step` | typical change (default (max − min)/4, else a per-quantity default such as 500 fs² for GDD), finite-difference step (1e-3 × scale) |
 | `name`, `unit` | labels for reports (default `ID.kind.key`, unit from the key suffix) |
 
@@ -290,7 +290,7 @@ same system file serves for fitting and for prediction.
 
 ```jsonc
 "fit": {
-  "estimator": "levenbergMarquardt",          // or "cmaes", "mcmc", or one a plugin registers
+  "estimator": "levenbergMarquardt",          // or "cmaes", "mcmc", "bayesian", or one a plugin registers
   "parameters": [                             // optional: numbers by path, in addition to the marked ones
     { "path": "instrument:spec/resolutionM", "initial": 1e-9, "min": 1e-10, "max": 5e-9 },
     { "path": "pulse/energyJ", "min": 1e-4, "max": 2e-3, "prior": { "mean": 1e-3, "sigma": 5e-5 } }
@@ -305,6 +305,7 @@ address any number in the files:
 | path | where |
 |---|---|
 | `pulse/energyJ`, `pulse/chirp/gddFs2`, `pulse/centerWavelengthM` | the run's `pulse` |
+| `pulse/energyScale` | a factor on the pulse energy, 1 = the energy in the run spec ([below](#pulse-energy-scale)) |
 | `element:ID/lengthM`, `element:amp/pump/powerW`, `element:ID/operators/0/gddFs2` | a property of an element (nested objects and lists with `/`, list indices from 0) |
 | `instrument:NAME/resolutionM`, `instrument:NAME/detector/calibration` | an instrument of the run (by name, else by kind): **instrument-response parameters** such as resolution or calibration are fitted like the physics |
 | `material:FusedSilica/n2` | a material property, applied as an [override](../reference/models.md) |
@@ -313,24 +314,61 @@ address any number in the files:
 Path entries take `name`, `initial` (default: the value in the files), `min`, `max`, `scale`, `step`, `unit`,
 `prior`.
 
+<span id="pulse-energy-scale"></span>
+
+### Pulse energy scale and priors
+
+The energy that reaches the first element is often known only as a power measured somewhere upstream, and the losses in between are
+not. `pulse/energyScale` is the standard parameter for it: a dimensionless factor that multiplies the pulse energy of the run
+(`energyJ`, and `averagePowerW` and `peakPowerW` when the pulse gives them; for a condition that sets `pulse/energyJ` the
+factor multiplies that value). It starts at 1 and the fitted run spec carries the scaled energy. A spectrometer fitted in absolute
+units (`"normalize": "none"` on the instrument and the measured curve) or an energy meter is what makes it determinable; a peak-normalised
+comparison does not depend on it, and the fit then warns that the parameter is not determined by the data.
+
+```jsonc
+{ "path": "pulse/energyScale", "min": 0.3, "max": 1.2,
+  "prior": { "mean": 0.92, "sigma": 0.03, "side": "upper", "location": "power meter before the first mirror" } }
+```
+
+The prior is Gaussian and enters the cost as one more residual (x − mean) / sigma, so for a model that is linear in the parameter
+the optimum is the maximum a posteriori (MAP) value s = (Σ aᵢyᵢ/σᵢ² + m/τ²) / (Σ aᵢ²/σᵢ² + 1/τ²) (aᵢ the reading at unit scale, yᵢ the
+data, σᵢ their uncertainties, m and τ the prior mean and sigma). A prior as informative as the data (τ = σ / √Σ aᵢ²) puts the optimum half way
+between the data value and m. `prior` takes two optional keys that any fit parameter can use:
+
+| key | meaning |
+|---|---|
+| `side` | `both` (default): the Gaussian above. `upper`: only a value above the mean is penalised, for a power measured upstream of the losses, which is an upper bound on what arrives. `lower`: only a value below it |
+| `location` | where the number was measured, a label that is repeated in the report |
+
+A one-sided prior is zero on its free side and has a kink at the mean, which Levenberg–Marquardt handles; use a sigma well above the
+step size. The report gives each prior with its `side`, `location` and `pull` ((value − mean)/sigma after the fit, zero on the free
+side), and a note says what the fitted scale means ("the pulse carries 0.93 x the energy of the run spec; its prior upper-side mean
+0.92 +- 0.03 (power meter ...) pulls it by 0.4 sigma"). A pull above 2 means the data and the prior disagree: check the measurement.
+
 ### Estimators
 
 | estimator | what it does | runs | use when |
 |---|---|---|---|
 | `levenbergMarquardt` (default) | local, gradient-based least squares on scaled variables with bounds; forward-difference Jacobians | ~ (n + 1) × iterations | you start reasonably close; most fits |
 | `cmaes` | covariance-matrix adaptation evolution strategy: global, derivative-free; finishes with Levenberg–Marquardt (`polish`) | population × generations (4 + 3 ln n per generation, `maxIterations` 60) | several minima, a poor start, noisy costs; give `min`/`max` for every parameter |
+| `bayesian` | Bayesian optimisation: a Gaussian-process model (Matern 5/2) of the cost and expected-improvement sampling; global, no gradients, no polish | `evaluations` (default 60) in total | each simulation takes minutes and 60 runs is all you can afford; give `min`/`max` for every parameter |
 | `mcmc` | affine-invariant ensemble sampler (emcee stretch move) of the posterior exp(−χ²/2), started from a Levenberg–Marquardt optimum | walkers × steps (default max(2n+2, 8) × 200) | you need credible intervals and non-Gaussian uncertainties |
 
 Options are in the fit block. All estimators take `maxIterations`, `tolerance` and `seed`. CMA-ES also takes
 `population`, `sigma0` (initial step in units of each parameter's scale), `polish` and `polishIterations`. MCMC also
 takes `walkers`, `steps`, `burnIn` (fraction, 0.5), `thin`, `start` (`optimum` | `initial`) and `spread`.
+Bayesian optimisation takes `evaluations` (all simulations, 60), `initialPoints` (the start plus a Latin hypercube, `max(5, 5 n)`),
+`logCost` (model the logarithm of the cost, true) and `seed`; it searches the unit cube between `min` and `max` (unbounded parameters: start +- 10 x scale), so it never
+leaves the bounds, and the same seed gives the same evaluations. It returns the best point it evaluated and warns when the budget ended the search: refine from there with
+`levenbergMarquardt`, which also gives the uncertainties. It runs one simulation at a time (`parallel` is ignored). Test: the Branin function (minimum 0.397887) is reached
+within 1e-2 in at most 60 evaluations.
 `parallel: k` runs k simulations at a time: Jacobian columns, CMA-ES populations, MCMC half-ensembles. Each
 simulation already uses all cores for its FFTs, so this helps most for small grids.
 
 **Your own estimator.** Implement `IEstimator` (`Name`, `Description`, `Estimate(FitProblem, options)`) and call
 `Estimators.Register(new MyEstimator())` from a plugin. The problem gives the residual function (one simulation
 per call), bounds, scales and steps. Return the best point, plus posterior samples if you have them. Ensemble
-Kalman, Bayesian-optimisation and learned estimators plug in this way.
+Kalman and learned estimators plug in this way.
 
 ### What the fit does
 
@@ -423,6 +461,55 @@ The covariance sigma assumes the cost is a parabola around the optimum. Three op
 ```json
 "fit": { "profile": true, "spectralBands": [ {"name": "920-1000", "fromNm": 920, "toNm": 1000}, {"name": ">1100", "fromNm": 1100} ] }
 ```
+
+### Shape metrics: terms and constraints
+
+A fit can be driven by the shape of the simulated spectrum or pulse as well as by recorded data. A spectrum-only cost, for example, can select an
+unphysical optimum (a pulse that has split, a soliton that has moved to the red) that matches the spectrum and nothing else. Two lists in the
+`fit` block add shape metrics to the problem; with them, `fit` needs no recorded data at all.
+
+* **`terms`** drive a metric to a target: the residual `sqrt(weight) (metric - target) / sigma` joins the cost, so `sigma` is the miss that counts as one unit of chi².
+* **`constraints`** hold a metric `atMost`, `atLeast` or `equals` a `value`. The violation is normalised by `scale` (default `abs(value)`, or 1 for a limit of 0):
+  `c = (metric - value) / scale` for `atMost` and `equals`, `c = (value - metric) / scale` for `atLeast`.
+
+| metric | reads | key |
+|---|---|---|
+| `centroidNm`, `rmsWidthNm` | centroid and rms width of the spectrum of a spectrometer (`instrument`, default the first) | |
+| `bandFraction` | share of the spectrum's energy between `fromNm` and `toNm` | `fromNm`, `toNm` |
+| `edgeLowNm`, `edgeHighNm`, `edgeWidthNm` | outermost wavelengths where the spectrum reaches `level` (default 0.1) of its peak, and their difference | `level` |
+| `fwhmS` | full width at half maximum of the main lobe of the output pulse's intensity | |
+| `mainLobeFraction` | energy of the main lobe over the total energy; the lobes are the contiguous regions with intensity above `level` (default 0.1) of the peak | `level` |
+| `satelliteCount` | number of lobes other than the main lobe, at the same `level` | `level` |
+| `peakPowerW`, `energyJ` | peak power and energy of the output pulse | |
+| `gddFs2`, `systemGddFs2` | group-delay dispersion (fs²) of the output's x spectral phase, or of the phase of output over input: at the carrier, at `atNm`, or averaged over `fromNm` .. `toNm` where the spectrum holds at least 1 % of its peak | `atNm` or `fromNm` / `toNm` |
+
+The metrics are read from the output pulse and the spectrometers of the run (`condition` names the training condition in a multi-condition fit; default the first).
+`gddFs2` is the output's, so it is the system's only for a pulse that enters with a flat spectral phase; `systemGddFs2` is the phase of output over input, the linear system's GDD whatever chirp the input carries (the system must not change the grid). The band mean is weighted by the spectral intensity.
+
+```json
+"fit": {
+  "parameters": [ { "path": "element:comp/operators/0/gddFs2", "min": -9000, "max": 9000 } ],
+  "terms": [ { "metric": "centroidNm", "target": 1030, "sigma": 2 } ],
+  "constraints": [
+    { "metric": "satelliteCount", "relation": "atMost", "value": 0 },
+    { "metric": "mainLobeFraction", "relation": "atLeast", "value": 0.9, "scale": 0.01 },
+    { "metric": "bandFraction", "fromNm": 1100, "relation": "atMost", "value": 0.02, "scale": 0.005 }
+  ],
+  "constraintMethod": "augmentedLagrangian"
+}
+```
+
+**How constraints are enforced.** Each constraint adds one residual, so every estimator handles them and the residual count never changes. The fit then runs
+in rounds, each a full fit started from the last one, until the largest violation is below `constraintTolerance` (default 1e-3, in units of the scale) or
+`constraintRounds` (10) is reached.
+
+* `penalty`: residual `sqrt(mu) max(0, c)` (equality: `sqrt(mu) c`). `mu` starts at `penaltyWeight` (100) and grows by `penaltyGrowth` (10) every round. The violation falls as `1/mu`.
+* `augmentedLagrangian` (default): residual `sqrt(mu) max(0, c + lambda / (2 mu))`, and `lambda <- max(0, lambda + 2 mu c)` after every round (equality: no `max`). `mu` grows only when the violation fell by less than a factor 4.
+  The constraint is met at a finite `mu`, which keeps the problem better conditioned than the penalty at large `mu`.
+
+`lambda` is the multiplier: at the optimum an active constraint costs `lambda` units of chi² per unit of its scale (the price of the limit); it is reported as `multiplier`.
+`fit.json → shape` lists each term (`value`, `residual`) and constraint (`value`, `violation` in the metric's unit, `active`, `multiplier`), the rounds used and whether all constraints are satisfied.
+If they are not (infeasible limits, or too few rounds) a warning says so. The covariance and sigma of the parameters leave the constraint rows out (they depend on the penalty weight), so an active constraint does not narrow them. `satelliteCount` and `edge*` change in jumps or kinks: prefer `cmaes` to `levenbergMarquardt` for them, or constrain a smooth metric such as `mainLobeFraction`.
 
 ### Applying the fitted transforms to new inputs
 
@@ -532,6 +619,29 @@ analytic gradients through the engine's elements. A network with 20 weights ther
 column set; the estimators are the existing ones (Levenberg–Marquardt, CMA-ES, MCMC). Whether linear elements could supply
 analytic derivatives is open; nothing here depends on it.
 
+## Faster fits: batching and the warm-start cache
+
+Every cost evaluation is a simulation per condition, and a Jacobian or a CMA-ES generation asks for many evaluations at once. Two keys make
+that cheaper without changing the answer.
+
+* `batch` (`"auto"`, `"on"`, `"off"`; default `"auto"`). The simulations of one evaluation (one per condition) and the evaluations a population
+  estimator, a Jacobian or a Bayesian initial design ask for together are batched: with a GPU back-end (`compute.backend` `cuda` or `opencl`) their 1-D
+  element propagations share device launches, the same ensemble machinery as [parameter studies](../reference/speed.md#device-ensembles-for-studies).
+  `ensemble` (default 64) is the largest number of simulations in one launch. Every member keeps its own adaptive steps, so a batched fit
+  equals the sequential one to rounding on a device (checked to 1e-9 on PoCL) and bit for bit on the CPU, where `"auto"` batches nothing.
+  `"on"` forces the batched code path on any back-end (threads, no shared launches); `parallel` still sets how many simulations run at once
+  when `"auto"` does not batch. The result's notes say how many propagations shared how many launches (`fit batching: ...`).
+* `warmStart` (default `true`) and `warmStartMB` (default 64). The residuals of every condition evaluation are kept in a process-wide cache.
+  The key is a SHA-256 hash of what the compiler receives: the system and run after the fit parameters and the condition's `set` entries were
+  written into them (including the frozen grid), the bytes of every data file those documents name, the condition weight, the resolved compute
+  back-end and the engine version. A later evaluation with the same key reads the residuals instead of simulating, so a re-fit with another estimator or
+  start, the constraint rounds of a [shape-metric fit](#shape-metrics-terms-and-constraints) and a Python loop over similar fits reuse each other's work. A hit returns the
+  numbers a cold run computes: a warm fit equals the cold fit bit for bit. Least recently used entries are dropped above the size bound.
+  Evaluations whose full result is needed (the final report, the Jacobian runs that feed the predictions, fits with shape terms) are always simulated.
+  A plugin model that changes its behaviour under the same name inside one process is not noticed: restart, or call `WarmStartCache.Shared.Clear()`.
+
+Not checked on CUDA: the device test (`FittingBatchTests.Batch_OnADevice_ConditionsShareLaunches_AndEqualSequential`) ran on PoCL (OpenCL on the CPU); it runs on CUDA when a CUDA device is present.
+
 ## Backward propagation
 
 ```jsonc
@@ -621,10 +731,10 @@ Accessors: `fit_report`, `fitted_system`, `reconstructed_pulse`. Measured data i
 
 ## What is checked
 
-The tests (`FittingConditionsTests`, `FittingDiagnosticsTests`, `FittingMemoryTests`, the transform tests; rows in [Testing](../testing.md)) pin these against analytic answers:
+The tests (`FittingConditionsTests`, `FittingDiagnosticsTests`, `FittingShapeTests`, `FittingMemoryTests`, `FittingBatchTests`, the transform tests; rows in [Testing](../testing.md)) pin these against analytic answers:
 a transform's phase equals the same dispersion element; every operator inverts; a fit across conditions recovers shared
 parameters (1e-3) and predicts a held-out condition within the noise, or flags that it cannot; every dependence kind
-matches its formula (1e-12); a 28-evaluation fit keeps fewer than 5 full results alive; the profile interval of a linear problem equals the analytic one (1e-3), a nonquadratic cost gives its exact crossings, a bound cuts the interval and raises the flag. Not checked: fits to real
+matches its formula (1e-12); a 28-evaluation fit keeps fewer than 5 full results alive; the profile interval of a linear problem equals the analytic one (1e-3), a nonquadratic cost gives its exact crossings, a bound cuts the interval and raises the flag; a chirp constrained to a pulse no shorter than 150 fs lands on the analytic GDD with the analytic multiplier, by the penalty method and by the augmented Lagrangian alike (5e-3). Not checked: fits to real
 lab recordings (only synthetic data with known answers).
 
 ## Limitations

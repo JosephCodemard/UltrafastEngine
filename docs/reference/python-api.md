@@ -13,7 +13,7 @@ Top level: `import ultrafast as uf`.
 
 UltrafastEngine -- nonlinear ultrafast pulse propagation through complete optical systems.
 
-Exported names: `ElementContext`, `MemoryWarning`, `ResponseContext`, `Result`, `Run`, `Scan`, `System`, `UltrafastError`, `UnverifiedInput`, `algorithms`, `benchmark`, `build`, `calc`, `capabilities`, `cells`, `coherence`, `command`, `components`, `crystal`, `devices`, `estimate_memory`, `instruments`, `laser`, `load`, `materials`, `measured`, `plot`, `plugins`, `results`, `retrieve`, `retrieve_multi`, `run`, `scan`, `set_default_backend`, `sources`, `study`, `system`, `types`, `version`
+Exported names: `ElementContext`, `MemoryWarning`, `ResponseContext`, `Result`, `Run`, `Scan`, `System`, `UltrafastError`, `UnverifiedInput`, `algorithms`, `benchmark`, `build`, `calc`, `capabilities`, `cells`, `coherence`, `command`, `components`, `crystal`, `devices`, `estimate_memory`, `instruments`, `laser`, `load`, `materials`, `measured`, `plot`, `plugins`, `results`, `retrieve`, `retrieve_multi`, `run`, `scan`, `set_default_backend`, `sources`, `studies`, `study`, `system`, `types`, `version`
 
 ### `plot(result, what: str = 'overview', ax = None)`
 
@@ -270,6 +270,10 @@ A passive resonator around ``elements`` (docs/reference/oscillators.md#resonator
 
 A partially coherent source (``run_spec(coherence=...)``; docs/reference/transverse.md#partial-coherence): a Gaussian-Schell beam of quality ``m2`` as an incoherent sum of Hermite-Gauss modes, one complete run each, on a cartesian grid.
 
+### `pedestal_decomposition(windows_s: Sequence[Any], sources: Optional[Sequence[str]] = None, *, at: Optional[str] = None, attribution: Optional[str] = None, target: Optional[Mapping[str, Any]] = None, weight_floor: Optional[float] = None, max_points: Optional[int] = None) -> dict`
+
+Where does the energy before and behind the pulse come from (``run_spec(analysis=...)``; docs/reference/run-spec.md#pedestal-decomposition)? The engine reruns the system with each of ``sources`` ("input", "ghosts", "hitran", "raman", "nonlinear") off and alone and reports the energy per window (``windows_s``: ``[t0, t1]`` in s from the pulse peak, or ``{"name", "fromS", "toS"}``), the interaction and a non-negative least-squares fit of the traces to ``target`` (``{"timesS", "relativeIntensities"}``, a measured pedestal; default the simulated one). Use as ``analysis={"pedestalDecomposition": pedestal_decomposition(...)}``.
+
 ### `grating(id: str, lines_per_mm: float, aoi_deg: float, order: int = -1, efficiency: Optional[float] = None, **extra) -> 'T.GratingElement'`
 
 One diffraction grating. With the beam tracked (an ``inputBeam``) it disperses the beam: sin(theta_out) = sin(theta_in) + m lambda / period with signed angles in the unfolded beam (a second grating that undoes it has ``aoi_deg`` = the first's diffraction angle and the opposite order), anamorphic magnification, angular dispersion, pulse-front tilt, and the group-delay dispersion of the spatio-temporal couplings (docs/reference/components.md#spatio-temporal-couplings).
@@ -326,9 +330,13 @@ Scatter as delayed light, not loss. Generic model: ``fraction`` of the power ret
 
 Lab air (Ciddor index from temperature, pressure, relative humidity 0..1 and CO2), for ``environment(air=...)`` or one ``gap(air=...)``. ``apply_to_gaps=True`` uses it as the "Air" of every gap (off by default: existing results do not change). ``kind="hitran"`` (hitran plugin) adds line-by-line absorption and dispersion: see ``ultrafast_hitran.air``.
 
-### `environment(air: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None) -> 'T.Environment'`
+### `environment(air: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None, *, gas: Any = None, pressure_pa: Optional[float] = None, temperature_k: Optional[float] = None, relative_humidity: Optional[float] = None, dew_point_k: Optional[float] = None, co2_ppm: Optional[float] = None, regions: Optional[Sequence[Any]] = None) -> 'T.Environment'`
 
 The system's ``environment``: the lab air and whether quoted data are relative to "air" or "vacuum".
+
+### `environment_region(*, elements: Optional[Sequence[str]] = None, z_range_m: Optional[Sequence[float]] = None, name: Optional[str] = None, gas: Any = None, pressure_pa: Optional[float] = None, temperature_k: Optional[float] = None, relative_humidity: Optional[float] = None, dew_point_k: Optional[float] = None, co2_ppm: Optional[float] = None) -> 'T.EnvironmentRegion'`
+
+A region of the environment: ``elements`` (ids, a trailing ``*`` matches a prefix) or ``z_range_m`` ``[z0, z1]`` select whole elements; the other keys replace the environment's state there (``environment_region(elements=["cell*"], gas="Ar", pressure_pa=2e5)``).
 
 ### `grid(*, n: Optional[int] = None, window_s: Optional[float] = None, window_ps: Optional[float] = None, auto: Optional[bool] = None, max_n: Optional[int] = None, snap_carrier: Optional[bool] = None, spectral_margin: Optional[float] = None, min_span_fraction: Optional[float] = None, min_points_per_fwhm: Optional[float] = None, satellite_level: Optional[float] = None, extend_for_satellites: Optional[bool] = None, strict: Optional[bool] = None, tail: Any = None) -> 'T.Grid'`
 
@@ -478,7 +486,7 @@ Where a curve instrument takes its readings (docs/reference/instruments.md#axis-
 
 Physics switches of a run (``run_spec(physics=...)``). ``beam_tracking``: "auto" | "on" | "off" (Gaussian q tracking from the ``input_beam``); ``spatio_temporal``: "auto" | "on" | "track" | "profile" | "off" -- angular / spatial dispersion and pulse-front tilt carried with the tracked beam, their dispersion applied to the pulse ("track": reported only; "profile": gratings and tilted surfaces tilt each frequency of a carried cartesian profile instead); ``transverse``: the default spatial model. Other keys (``nonlinear``, ``raman``, ...) go through ``extra``.
 
-### `run_spec(pulse: Mapping[str, Any], name: str = 'run', grid: Optional[Mapping[str, Any]] = None, physics: Optional[Mapping[str, Any]] = None, stepper: Optional[Mapping[str, Any]] = None, probes: Any = 'all', instruments: Optional[list] = None, overrides: Optional[list] = None, outputs: Optional[Mapping[str, Any]] = None, input_beam: Optional[Mapping[str, Any]] = None, compute: Optional[Mapping[str, Any]] = None, detectors: Optional[Mapping[str, Any]] = None, **extra) -> 'T.RunSpec'`
+### `run_spec(pulse: Mapping[str, Any], name: str = 'run', grid: Optional[Mapping[str, Any]] = None, physics: Optional[Mapping[str, Any]] = None, stepper: Optional[Mapping[str, Any]] = None, probes: Any = 'all', instruments: Optional[list] = None, overrides: Optional[list] = None, outputs: Optional[Mapping[str, Any]] = None, input_beam: Optional[Mapping[str, Any]] = None, compute: Optional[Mapping[str, Any]] = None, detectors: Optional[Mapping[str, Any]] = None, analysis: Optional[Mapping[str, Any]] = None, **extra) -> 'T.RunSpec'`
 
 A run spec. ``compute`` selects the compute back-end (:func:`compute`; GPU: ``compute(backend="auto")``). ``extra`` adds top-level keys provided by plugins, e.g. ``fit=`` (fitting plugin: ``from ultrafast_fitting import fit``).
 
@@ -644,6 +652,59 @@ Kerr-matched mode of a two-mirror multi-pass cell (Herriott or quasi-concentric)
 ### `cell_mode(wavelength_m: float, *, mirror_radius_m: Union[None, float, Sequence[float]] = None, separation_m: Optional[float] = None, reentrant: Optional[Dict[str, int]] = None, passes: int = 2, peak_power_w: float = 0.0, gas: Optional[Dict[str, Any]] = None, plates: Optional[List[Dict[str, Any]]] = None, lens_model: str = 'secondMoment', slices: int = 12) -> dict`
 
 Eigenmode of a cell of two concave mirrors, with the Kerr lens of the intracavity medium at ``peak_power_w`` (W).
+
+## `ultrafast.calc.multipass`
+
+Multipass cell toolkit: ABCD eigenmode, Herriott re-entrance, per-pass beam report, Kerr-lens stability (pure Python; also `ultrafast.calc.cell`).
+
+Multipass cell toolkit (pure Python, no engine): ABCD eigenmode, Herriott re-entrance, beam radius per pass, Kerr-lens stability.
+
+### class `CellMode(TypedDict)`
+
+Result of :func:`eigenmode`.
+
+
+### class `Reentrance(TypedDict)`
+
+Result of :func:`reentrance`.
+
+
+### class `KerrStability(TypedDict)`
+
+Result of :func:`kerr_lens_stability`.
+
+
+### `eigenmode(wavelength_m: float, *, mirror_radius_m: Union[float, Sequence[float]], separation_m: float, plate_position_m: Optional[float] = None, lens_focal_length_m: Optional[float] = None) -> CellMode`
+
+Eigenmode of a two-mirror cell from its round-trip ABCD matrix (Kogelnik-Li).
+
+### `reentrance(mirror_radius_m: float, separation_m: float, passes: int) -> Reentrance`
+
+Nearest Herriott re-entrance for equal mirrors: the order ``k`` with ``passes * theta = 2 pi k``, ``cos(theta) = 1 - L/R``.
+
+### `reentrant_separation(mirror_radius_m: float, passes: int, order: int) -> float`
+
+Spacing ``L = R (1 - cos(2 pi k / passes))`` (m) of an equal-mirror Herriott cell that closes after ``passes`` passes at order ``order``.
+
+### `spot_pattern(mirror_radius_m: float, separation_m: float, passes: int, *, x0_m: float = 0.001, slope0: float = 0.0) -> Dict[str, Any]`
+
+Ray (centroid) positions of a Herriott pattern: ``x`` after each pass from the injection ray ``(x0_m, slope0)`` on mirror 1.
+
+### `kerr_focal_length_m(radius_m: float, peak_power_w: float, *, plate_thickness_m: float, n2_m2_per_w: float, lens_model: str = 'paraxial') -> float`
+
+Focal length (m) of the Kerr lens of a thin plate: ``pi w^4 / (8 n2 P d)`` (``"paraxial"``) or four times that (``"secondMoment"``).
+
+### `kerr_lens_stability(wavelength_m: float, *, mirror_radius_m: Union[float, Sequence[float]], separation_m: float, plate_thickness_m: float, n2_m2_per_w: float, plate_position_m: Optional[float] = None, powers_w: Optional[Sequence[float]] = None, lens_model: str = 'paraxial') -> KerrStability`
+
+Stability limit of a cell with a Kerr plate (thin lens, passed twice per round trip) and the Kerr-modified eigenmode against power.
+
+### `pass_report(wavelength_m: float, *, mirror_radius_m: Union[float, Sequence[float]], separation_m: float, passes: int, plate_position_m: Optional[float] = None, launch_waist_radius_m: Optional[float] = None, launch_waist_distance_m: float = 0.0, plate_thickness_m: Optional[float] = None, n2_m2_per_w: Optional[float] = None, peak_power_w: float = 0.0, pulse_energy_j: Optional[float] = None, lens_model: str = 'paraxial', tolerance: float = 0.05) -> Dict[str, Any]`
+
+Beam radius at the mirror reached and at the plate for every pass, and how far it departs from the linear eigenmode.
+
+### `cell_map(wavelength_m: float, *, mirror_radius_range_m: Tuple[float, float], separation_range_m: Tuple[float, float], passes: int, plate_position_fraction: float = 0.5, points: Tuple[int, int] = (60, 60)) -> Dict[str, Any]`
+
+Heat-map data over a mirror-radius x separation grid (equal mirrors): stability, waist, radius on the mirrors and on the plate, re-entrance.
 
 ## `ultrafast.calc.beam`
 

@@ -251,6 +251,17 @@ def coherence(m2: float, modes: Optional[int] = None, *, dimensions: Optional[in
     return _clean({"model": "gaussianSchell", "m2": m2, "modes": modes, "dimensions": dimensions, "element": element})
 
 
+def pedestal_decomposition(windows_s: Sequence[Any], sources: Optional[Sequence[str]] = None, *, at: Optional[str] = None, attribution: Optional[str] = None,
+                           target: Optional[Mapping[str, Any]] = None, weight_floor: Optional[float] = None, max_points: Optional[int] = None) -> dict:
+    """Where does the energy before and behind the pulse come from (``run_spec(analysis=...)``; docs/reference/run-spec.md#pedestal-decomposition)?
+    The engine reruns the system with each of ``sources`` ("input", "ghosts", "hitran", "raman", "nonlinear") off and alone and reports the energy per
+    window (``windows_s``: ``[t0, t1]`` in s from the pulse peak, or ``{"name", "fromS", "toS"}``), the interaction and a non-negative least-squares fit
+    of the traces to ``target`` (``{"timesS", "relativeIntensities"}``, a measured pedestal; default the simulated one). Use as
+    ``analysis={"pedestalDecomposition": pedestal_decomposition(...)}``."""
+    return _clean({"windowsS": [list(w) if not isinstance(w, Mapping) else dict(w) for w in windows_s], "sources": list(sources) if sources is not None else None,
+                   "at": at, "attribution": attribution, "target": target, "weightFloor": weight_floor, "maxPoints": max_points})
+
+
 def grating(id: str, lines_per_mm: float, aoi_deg: float, order: int = -1, efficiency: Optional[float] = None, **extra) -> "T.GratingElement":
     """One diffraction grating. With the beam tracked (an ``inputBeam``) it disperses the beam: sin(theta_out) = sin(theta_in) + m lambda / period
     with signed angles in the unfolded beam (a second grating that undoes it has ``aoi_deg`` = the first's diffraction angle and the opposite
@@ -359,9 +370,27 @@ def air(*, temperature_c: Optional[float] = None, pressure_pa: Optional[float] =
                    "applyToGaps": apply_to_gaps, "kind": kind, **model})
 
 
-def environment(air: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None) -> "T.Environment":
-    """The system's ``environment``: the lab air and whether quoted data are relative to "air" or "vacuum"."""
-    return _clean({"air": air, "indexReference": index_reference})
+def environment(air: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None, *, gas: Any = None,
+                pressure_pa: Optional[float] = None, temperature_k: Optional[float] = None, relative_humidity: Optional[float] = None,
+                dew_point_k: Optional[float] = None, co2_ppm: Optional[float] = None, regions: Optional[Sequence[Any]] = None) -> "T.Environment":
+    """The system's ``environment``: the lab air and whether quoted data are relative to "air" or "vacuum".
+
+    ``gas`` ("air", a species such as "N2" or "Ar", or a mixture ``{"N2": 0.8, "O2": 0.2}`` of mole fractions) with ``pressure_pa``,
+    ``temperature_k``, ``relative_humidity`` (0..1) or ``dew_point_k``, and ``co2_ppm`` set the gas of every gap: index, n2 and rotational
+    Raman follow it, and the hitran plugin's ``air`` is given the same state. ``regions`` (see :func:`environment_region`) change it for
+    some elements (a sealed or gas-filled cell)."""
+    return _clean({"air": air, "indexReference": index_reference, "gas": gas, "pressurePa": pressure_pa, "temperatureK": temperature_k,
+                   "relativeHumidity": relative_humidity, "dewPointK": dew_point_k, "co2Ppm": co2_ppm, "regions": regions})
+
+
+def environment_region(*, elements: Optional[Sequence[str]] = None, z_range_m: Optional[Sequence[float]] = None, name: Optional[str] = None,
+                       gas: Any = None, pressure_pa: Optional[float] = None, temperature_k: Optional[float] = None,
+                       relative_humidity: Optional[float] = None, dew_point_k: Optional[float] = None, co2_ppm: Optional[float] = None) -> "T.EnvironmentRegion":
+    """A region of the environment: ``elements`` (ids, a trailing ``*`` matches a prefix) or ``z_range_m`` ``[z0, z1]`` select whole
+    elements; the other keys replace the environment's state there (``environment_region(elements=["cell*"], gas="Ar", pressure_pa=2e5)``)."""
+    return _clean({"name": name, "elements": list(elements) if elements is not None else None, "zRangeM": list(z_range_m) if z_range_m is not None else None,
+                   "gas": gas, "pressurePa": pressure_pa, "temperatureK": temperature_k, "relativeHumidity": relative_humidity,
+                   "dewPointK": dew_point_k, "co2Ppm": co2_ppm})
 
 
 def grid(*, n: Optional[int] = None, window_s: Optional[float] = None, window_ps: Optional[float] = None, auto: Optional[bool] = None,
@@ -784,12 +813,13 @@ def physics(*, beam_tracking: Any = None, spatio_temporal: Any = None, transvers
 def run_spec(pulse: Mapping[str, Any], name: str = "run", grid: Optional[Mapping[str, Any]] = None, physics: Optional[Mapping[str, Any]] = None,
              stepper: Optional[Mapping[str, Any]] = None, probes: Any = "all", instruments: Optional[list] = None,
              overrides: Optional[list] = None, outputs: Optional[Mapping[str, Any]] = None, input_beam: Optional[Mapping[str, Any]] = None,
-             compute: Optional[Mapping[str, Any]] = None, detectors: Optional[Mapping[str, Any]] = None, **extra: Any) -> "T.RunSpec":
+             compute: Optional[Mapping[str, Any]] = None, detectors: Optional[Mapping[str, Any]] = None,
+             analysis: Optional[Mapping[str, Any]] = None, **extra: Any) -> "T.RunSpec":
     """A run spec. ``compute`` selects the compute back-end (:func:`compute`; GPU: ``compute(backend="auto")``).
     ``extra`` adds top-level keys provided by plugins, e.g. ``fit=`` (fitting plugin: ``from ultrafast_fitting import fit``)."""
     return _clean({"format": "ultrafast-run", "version": 2, "name": name, "pulse": pulse, "grid": grid, "physics": physics,
                    "stepper": stepper, "probes": probes, "instruments": instruments, "overrides": overrides,
-                   "outputs": outputs, "inputBeam": input_beam, "compute": compute, "detectors": detectors, **extra})
+                   "outputs": outputs, "inputBeam": input_beam, "compute": compute, "detectors": detectors, "analysis": analysis, **extra})
 
 
 def compute(backend: Optional[str] = None, *, threads: Optional[int] = None, fft: Optional[str] = None, device: Optional[int] = None,

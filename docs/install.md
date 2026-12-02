@@ -172,3 +172,4 @@ More: [Testing](testing.md), [Releasing](releasing.md), `CONTRIBUTING.md`.
 | `uf.plugins.installed()` lists plugins you did not build | the checkout's `artifacts/plugins` is scanned; delete the folders you do not want |
 | net48 build errors on macOS / Linux | install Mono, or skip net48 (the default for `setup.py`) |
 | NativeAOT publish fails | install a C toolchain (Xcode command line tools, `build-essential`, MSVC) |
+| Windows: NativeAOT publish says it cannot find the Visual C++ tools / `vswhere` | install Visual Studio or the Build Tools with the *Desktop development with C++* workload. `vswhere.exe` does not need to be on the PATH: `build_engine.py --aot`, `setup.py` and `package.py` look for it in `%ProgramFiles(x86)%\Microsoft Visual Studio\Installer`. Otherwise use a Developer PowerShell |

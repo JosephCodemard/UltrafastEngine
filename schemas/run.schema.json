@@ -146,6 +146,17 @@
       ],
       "description": "Partially coherent beam: a run over coherent modes (docs/reference/transverse.md#partial-coherence)"
     },
+    "analysis": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/obj.analysis"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "Analyses that rerun the system (docs/reference/run-spec.md#pedestal-decomposition)"
+    },
     "fit": {
       "anyOf": [
         {
@@ -1177,6 +1188,87 @@
       },
       "additionalProperties": false
     },
+    "obj.analysis": {
+      "type": "object",
+      "description": "Analyses of a run (docs/reference/run-spec.md#pedestal-decomposition).",
+      "properties": {
+        "pedestalDecomposition": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.pedestalDecomposition"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Where the energy before and behind the pulse comes from: reruns with each source off"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.pedestalDecomposition": {
+      "type": "object",
+      "description": "Pedestal decomposition: energy per window per source (docs/reference/run-spec.md#pedestal-decomposition).",
+      "properties": {
+        "windowsS": {
+          "description": "Windows [[t0, t1], ...] in s from the pulse peak (negative before it), or objects {name, fromS, toS}"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Sources to separate: input (pulse.pedestal), ghosts, hitran (gas lines), raman, nonlinear; default all five"
+        },
+        "at": {
+          "type": "string",
+          "description": "Where the field is read (end, or a probed element id) Default: end."
+        },
+        "attribution": {
+          "type": "string",
+          "enum": ["both", "leaveOneOut"],
+          "description": "both: also a run with only each source on (needed for the trace fit); leaveOneOut: only the runs with one source off Default: both."
+        },
+        "target": {
+          "type": "object",
+          "description": "A measured pedestal to explain: {timesS, relativeIntensities} (time from the peak, intensity relative to the peak); default the simulated pedestal"
+        },
+        "weightFloor": {
+          "type": "number",
+          "description": "Trace fit: each sample is weighted by 1 / (|target| + weightFloor max|target|) Default: 1e-3."
+        },
+        "maxPoints": {
+          "type": "integer",
+          "description": "Samples of the traces written for the figure Default: 4000."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["windowsS"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "obj.fitting:fit": {
       "type": "object",
       "description": "Fit (fitting plugin). (docs/plugins/fitting.md#fitting) [plugin: fitting]",
@@ -1190,7 +1282,7 @@
         },
         "estimator": {
           "type": "string",
-          "enum": ["levenbergMarquardt", "cmaes", "mcmc"],
+          "enum": ["levenbergMarquardt", "cmaes", "mcmc", "bayesian"],
           "description": "Fitting algorithm (plugins may register more) Default: levenbergMarquardt."
         },
         "maxIterations": {
@@ -1214,6 +1306,23 @@
             "$ref": "#/definitions/obj.fitting:surface"
           },
           "description": "Smooth surfaces: several numbers (e.g. the knots of a spectral phase) as Chebyshev series of a condition variable, with smoothness penalties in both directions"
+        },
+        "batch": {
+          "type": "string",
+          "enum": ["auto", "on", "off"],
+          "description": "Evaluate the conditions of one evaluation, and the points a population estimator or the Jacobian evaluates together, as one batch: on a GPU back-end they share device launches (auto); on = batch on any back-end (threads), off = one simulation after the other Default: auto."
+        },
+        "ensemble": {
+          "type": "integer",
+          "description": "Largest number of simulations of one batch that share a device launch (batching only) Default: 64."
+        },
+        "warmStart": {
+          "type": "boolean",
+          "description": "Keep the residuals of every evaluation in a process-wide cache keyed by the content of the compiled system, the condition and the data files; an identical evaluation (a re-fit, constraint rounds, a changed estimator) reads them instead of simulating. Results equal a cold fit Default: true."
+        },
+        "warmStartMB": {
+          "type": "number",
+          "description": "Size bound of the warm-start cache in MB (least recently used entries are dropped) Default: 64."
         },
         "freezeGrid": {
           "type": "boolean",
@@ -1262,7 +1371,19 @@
         },
         "seed": {
           "type": "integer",
-          "description": "Random seed (CMA-ES, MCMC) Default: 1."
+          "description": "Random seed (CMA-ES, MCMC, Bayesian optimisation) Default: 1."
+        },
+        "evaluations": {
+          "type": "integer",
+          "description": "Bayesian optimisation: total simulations (initial design included) Default: 60."
+        },
+        "initialPoints": {
+          "type": "integer",
+          "description": "Bayesian optimisation: simulations of the initial design (the start plus a Latin hypercube) Default: max(5, 5 n)."
+        },
+        "logCost": {
+          "type": "boolean",
+          "description": "Bayesian optimisation: model the logarithm of the cost Default: true."
         },
         "profile": {
           "type": "boolean",
@@ -1282,6 +1403,41 @@
             "$ref": "#/definitions/obj.fitting:band"
           },
           "description": "Wavelength bands whose energy fraction is reported per condition and spectrometer next to the centroid and rms width"
+        },
+        "terms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/obj.fitting:shapeTerm"
+          },
+          "description": "Shape metrics of the simulated spectrum or output pulse driven towards a target: residual (metric - target) / sigma joins the cost"
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/obj.fitting:shapeConstraint"
+          },
+          "description": "Shape metrics held below, above or at a limit, by a penalty or an augmented Lagrangian (rounds of fits)"
+        },
+        "constraintMethod": {
+          "type": "string",
+          "enum": ["penalty", "augmentedLagrangian"],
+          "description": "How constraints are enforced: penalty weight raised every round, or multipliers updated every round (exact at a finite weight) Default: augmentedLagrangian."
+        },
+        "penaltyWeight": {
+          "type": "number",
+          "description": "Starting weight mu of the squared constraint violation (in units of chi^2 per squared constraint scale) Default: 100."
+        },
+        "penaltyGrowth": {
+          "type": "number",
+          "description": "Factor that mu grows by when a round did not satisfy the constraints (augmented Lagrangian: when the violation fell by less than 4x) Default: 10."
+        },
+        "constraintRounds": {
+          "type": "integer",
+          "description": "Most rounds (fits) of the constraint handling Default: 10."
+        },
+        "constraintTolerance": {
+          "type": "number",
+          "description": "Largest accepted violation, in units of the constraint scale Default: 1e-3."
         },
         "comment": {
           "description": "Free text."
@@ -1350,7 +1506,7 @@
           "description": "Multi-condition fit: one value per training condition instead of one shared value Default: false."
         },
         "prior": {
-          "description": "Gaussian prior: sigma (mean = initial) or {mean, sigma}"
+          "description": "Gaussian prior: sigma (mean = initial) or {mean, sigma, side: both|upper|lower, location: label}; pulse/energyScale is a factor on the pulse energy"
         },
         "comment": {
           "description": "Free text."
@@ -1598,6 +1754,137 @@
           "description": "Free text."
         }
       },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.fitting:shapeTerm": {
+      "type": "object",
+      "description": "A shape metric as a cost term of a fit (fitting plugin). (docs/plugins/fitting.md#shape-metrics-terms-and-constraints) [plugin: fitting]",
+      "properties": {
+        "metric": {
+          "type": "string",
+          "enum": ["centroidNm", "rmsWidthNm", "bandFraction", "edgeLowNm", "edgeHighNm", "edgeWidthNm", "fwhmS", "mainLobeFraction", "satelliteCount", "peakPowerW", "energyJ", "gddFs2", "systemGddFs2"],
+          "description": "The number read from the simulated run (spectrum: of a spectrometer; the rest: of the output pulse)"
+        },
+        "target": {
+          "type": "number",
+          "description": "Value the metric is driven to [metric unit]"
+        },
+        "sigma": {
+          "type": "number",
+          "description": "Miss that counts as one unit of chi^2 [metric unit]"
+        },
+        "weight": {
+          "type": "number",
+          "description": "Multiplies the squared residual Default: 1."
+        },
+        "name": {
+          "type": "string",
+          "description": "Label in the report Default: the metric."
+        },
+        "instrument": {
+          "type": "string",
+          "description": "Spectrometer name (spectrum metrics) Default: the first spectrometer."
+        },
+        "condition": {
+          "type": "string",
+          "description": "Training condition read (multi-condition fits) Default: the first training condition."
+        },
+        "fromNm": {
+          "type": "number",
+          "description": "bandFraction / gddFs2 band: lower edge [nm] Default: 0."
+        },
+        "toNm": {
+          "type": "number",
+          "description": "bandFraction / gddFs2 band: upper edge [nm]"
+        },
+        "level": {
+          "type": "number",
+          "description": "edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe Default: 0.1."
+        },
+        "atNm": {
+          "type": "number",
+          "description": "gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band) [nm] Default: the carrier."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["metric", "target", "sigma"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.fitting:shapeConstraint": {
+      "type": "object",
+      "description": "A constraint on a shape metric of a fit (fitting plugin). (docs/plugins/fitting.md#shape-metrics-terms-and-constraints) [plugin: fitting]",
+      "properties": {
+        "metric": {
+          "type": "string",
+          "enum": ["centroidNm", "rmsWidthNm", "bandFraction", "edgeLowNm", "edgeHighNm", "edgeWidthNm", "fwhmS", "mainLobeFraction", "satelliteCount", "peakPowerW", "energyJ", "gddFs2", "systemGddFs2"],
+          "description": "The number read from the simulated run"
+        },
+        "relation": {
+          "type": "string",
+          "enum": ["atMost", "atLeast", "equals"],
+          "description": "metric <= value, metric >= value or metric = value"
+        },
+        "value": {
+          "type": "number",
+          "description": "The limit [metric unit]"
+        },
+        "scale": {
+          "type": "number",
+          "description": "Unit of the violation (tolerances and weights refer to it) [metric unit] Default: abs(value), or 1 when value is 0."
+        },
+        "name": {
+          "type": "string",
+          "description": "Label in the report Default: the metric."
+        },
+        "instrument": {
+          "type": "string",
+          "description": "Spectrometer name (spectrum metrics) Default: the first spectrometer."
+        },
+        "condition": {
+          "type": "string",
+          "description": "Training condition read (multi-condition fits) Default: the first training condition."
+        },
+        "fromNm": {
+          "type": "number",
+          "description": "bandFraction / gddFs2 band: lower edge [nm] Default: 0."
+        },
+        "toNm": {
+          "type": "number",
+          "description": "bandFraction / gddFs2 band: upper edge [nm]"
+        },
+        "level": {
+          "type": "number",
+          "description": "edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe Default: 0.1."
+        },
+        "atNm": {
+          "type": "number",
+          "description": "gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band) [nm] Default: the carrier."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["metric", "relation", "value"],
       "patternProperties": {
         "^_": {}
       },

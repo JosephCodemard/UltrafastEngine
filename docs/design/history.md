@@ -1566,6 +1566,95 @@ The covariance sigma of a fit is a parabola assumption, and the owner's best fit
 Decisions: the sub-fits always use Levenberg-Marquardt, whatever estimator found the optimum; the indefinite Hessian of the owner's case cannot arise from the Gauss-Newton JtJ used here (it is positive semi-definite), so the flag is the bound / null-direction test plus the profile; `FitProblem` setters became public so tests and other estimators can build problems. Verified: profile of a two-parameter linear fit equals x +- sqrt(delta) sigma to 1e-3 for both parameters and levels; `exp(u)` cost gives ln(1 +- s); an engine fit with the maximum below the true FWHM reports `atBound`, the warning and a profile cut at the bound. Open: profile intervals for derived predictions (not only parameters), and a two-dimensional profile (contour) for correlated pairs.
 
 
+## Stage 113 -- WP MB5: `environment` setting (gas, pressure, humidity, regions)  (2026-12-02, `dev/wp-mb5`, macOS arm64)
+
+The `environment` block gets the state of the gas in the beam path: `gas` (air, a species or a mole-fraction mixture), `pressurePa`,
+`temperatureK`, `relativeHumidity` or `dewPointK`, `co2Ppm`, and `regions` (`elements` ids with a trailing `*`, or `zRangeM` selecting whole
+elements by their middle; a straddling element warns). New `Materials/EnvironmentGas.cs` (`GasState`, `EnvironmentSetting`) resolves the state
+per element (air block, environment, regions in order, the gap's `air`) and builds the material from `MaterialLibrary.Gas`, so index, electronic
+n2, rotational Raman and ionisation follow p and T (the older `environment.air` path swaps only the index and is left as it was). The hitran
+index is built from the same state, so the FID follows the water column N_w L, which the notes report per element. Decisions: Ph8. Python
+`build.environment(gas=...)` and `build.environment_region`. `EnvironmentTests` (8) and `test_environment.py`: default state = built-in air to
+1e-21 s; N2 equals the library's N2 (1e-12); N2 against air at the same pressure (refractivity +1.5 to 2.5 %, n2 8.0 / 8.5, linear in p); an argon
+cell by region and z range; water FID: equal columns equal tails (1e-3), doubled column four times the power (3 %), dew point equals the RH path.
+Open: `test_structure` fails on `measured_field` (from MB2, not listed as build-only); gas changes inside an element need a split; no water dilution
+of n2 / Raman; a mixture's lines are not supported.
+
+
+## Stage 114 -- WP MB1: spectrogram kinds and evolution animation  (2026-12-02, `dev/wp-mb1`, macOS arm64)
+
+`plotting.spectrogram` only had a Gabor transform of a run result with a fixed matched window. It now takes a run or a `(t_s, envelope, carrier_wavelength_m)` field and `kind="gate" | "wigner" | "frog"` with `gate_s="auto"` (geometric mean of the transform-limit and pulse FWHM). All kinds work on a band-limited, resampled baseband copy of the envelope (at least 4 samples per bandwidth) so the Wigner and FROG FFTs are small; the output rows are an even frequency or wavelength grid that ascends. `chirp_from_spectrogram` gives GDD = cov(t, omega) / var(omega), removing the gate's 1/(4 sigma^2). Decisions: FROG is SHG only; the Wigner map is signed; the default gate changed to the auto gate; `centre=True` and `time_range_s` / `wavelength_range_m` give the animation frames common axes. `animate_evolution(layout="full")` adds the spectrogram and a duration / bandwidth / B panel; `evolution_stills(n)` is the paper version.
+
+Tests (`python/tests/test_spectrogram.py`, 12 pure-NumPy + 2 on a run): the field is summed explicitly (no FFT sign convention) and the tilt equals the GDD of +-600 and 1500 fs^2 to 0.1 % for gate and Wigner; on the three-plate run it equals `systemGddS2` to 6e-4. Open: no PG / SD / THG FROG; the frames of a probe use the rebuilt envelope (group delay lost, hence `centre=True`); no GIF of the Wigner kind in the docs.
+
+## Stage 115 -- WP MB6: FID / line-response diagnostics of the HITRAN air  (2026-12-02, `dev/wp-mb6`, macOS arm64)
+
+New JSON command `hitran.fid` in the hitran plugin (`plugins/hitran/src/FidDiagnostics.cs`, registered with `RegisterJsonCommand`, so the CLI,
+`uf_command` and `ultrafast.command` reach it; Python `ultrafast_hitran.fid`). It needs no declaration in `BuiltIn*.cs`, so nothing was regenerated.
+It is a linear calculation on its own grid: the lines' `H(w) = exp(i w Dn L / c - alpha L / 2)` times the pulse spectrum, FID = field minus the
+undisturbed pulse (the Ciddor index and the frame are left out, time is from the input centroid). Reports energy in user windows, the breakdown
+by band (lines whose centre lies in the band) and by molecule with a **share** (projection of the component's FID on the total; adds to 1 when
+optically thin, interference makes energies non-additive), the fitted decay, the strongest lines (new `LineSet.LineAt`: centre, widths, strength,
+`initialFieldRelPeak = 1e4 c S L |A(w)| / peak`, Lorentz decay `1/Gamma`), the absorbed fraction of the pulse (spectral overlap) and a pressure
+scan. Decision: a command in the plugin, not a run-spec `analysis` key (the line data live in the plugin; no schema churn); the pedestal
+decomposition of the whole run stays MC2. `HitranFidTests` (6): thin Lorentzian line (1.5 cm-1, CSV lines because `.par` F5.4 cannot hold
+widths above 1 cm-1) gives window energies to 3 % and decay times to 2 % of the analytic values; amplitude independent of the width; two bands;
+pressure scan 1/p; against a full tail-ledger run (6 %). Open: the Doppler factor of the decay is documented, not tested; no per-line shares
+inside a band; the nonlinear and ghost parts of a pedestal are MC2.
+
+## Stage 116 -- WP MC3: NER study helpers  (2026-12-02, `dev/wp-mc3`, macOS arm64)
+
+`uf.study.ner_map` and `uf.study.ner_vs_ellipticity` run a quarter-wave plate / Kerr medium / quarter-wave plate / polariser filter over the plate angles and report efficiency, output duration and bandwidth and, per time window, the contrast improvement, with cells that transmit nothing masked. New `python/src/ultrafast/calc/ner.py` holds the closed-form model: in the circular basis the two components keep their powers and get phases B (2/3 p + 4/3 p'), so the transmission T(B) is exact (no expansion) and the rotation B sin 2chi / 3 of Maker, Terhune and Savage follows; averages over a Gaussian or sech2 pulse and a Gaussian beam (the beam weight s dA is uniform in s) and the low-B series t0 + t1 B m1 + t2 B^2 m2 with closed moments. `python/src/ultrafast/studies/ner.py` does the engine side with `run` per cell (window energies need the time trace, which a study output does not give).
+
+Decisions: `uf.study` is already a function, so the helpers live in the package `ultrafast.studies` and are attached to the function as `uf.study.ner_map`; the models are "1d" (time-averaged, the medium's `transverse` removed) and "radial" (the named medium element gets a radial grid, beam-averaged); contrast improvement = (E_window / E_main) before / after with the main pulse +-2 input FWHM; masking below an efficiency of 1e-4; `qwp2_deg="crossed"` picks the second-plate angle of smallest linear transmission. The sign of the Kerr phase against the plate handedness was fixed by the asymmetric settings (30, 50) against (50, 30), which the engine separates.
+
+Tests (`python/tests/test_ner.py`, 18): closed-form checks (crossed circular filter, ellipse rotation without the second plate, Taylor coefficients, moments, series limit); the engine in a constant-index medium against the closed form to 0.2 % at B = 0.15 (1-D and radial) and 0.5 % at B = 1.1; dark cells masked; the contrast improvement of a window in the wing of the pulse (5 %: a quarter-wave plate delays one axis by lambda / 4c = 0.86 fs, which changes the local transmission by a few percent in the far wing; the energy does not see it; a first attempt in fused silica failed at 3 % because 5 mm of glass at 1 ps is not dispersionless at B = 1).
+Open: the analytic curve assumes an instantaneous Kerr medium (no Raman model of the delayed response); no spatial window (only the beam average); plots are matplotlib sketches, not yet in the figure registry.
+
+
+## Stage 117 -- WP MA3: vswhere lookup for the Windows NativeAOT build  (2026-12-02, `dev/wp-ma3`, macOS arm64)
+
+`python/tools/build_engine.py` gained `find_vswhere` (PATH, then the standard Visual Studio Installer folder) and `env_with_vswhere` (environment copy with its folder on the PATH). `build_native` (`--aot`) and `setup.py build_cpp` pass that environment to `dotnet publish`; `build/package.py` uses the same `find_vswhere` for `lib.exe`. Decision: the PATH is extended only for the child process, nothing is written to the system. Test `test_vswhere_is_found_in_its_standard_folder_when_not_on_the_path` fakes paths and environment; it could not be run on real Windows. Docs: `docs/install.md` troubleshooting row.
+
+
+## Stage 118 -- WP MB3: multipass cell toolkit  (2026-12-02, `dev/wp-mb3`, macOS arm64)
+
+New pure-Python module `python/src/ultrafast/calc/multipass.py` (re-exported from `calc.cell`): `eigenmode` (round-trip ABCD, Kogelnik-Li), `reentrance`, `reentrant_separation`, `spot_pattern` (Herriott), `pass_report` (per-pass radius at mirrors and plate, Kerr focal length, fluence, departure from the linear eigenmode), `kerr_focal_length_m`, `kerr_lens_stability`, `cell_map`. Documented in `docs/reference/calculators.md`.
+
+Decisions: pure Python and NumPy (decision E7), no C# change, so no regen of schemas. A *pass* is one mirror-to-mirror transit; re-entrance is `passes * acos(1 - L/R) = 2 pi k`. The Kerr lens is thin; "paraxial" `f = pi w^4 / (8 n2 P d)`, "secondMoment" four times weaker as in `cellMode`. Derived closed form: for a centred plate the cell is stable only while `1/f < 4/L` (`f_limit = L/4`, independent of R); the power limit uses the empty-cell radius on the plate. The self-consistent mode exists above that power too (the plate radius grows towards the stability edge and weakens the lens; found by bisection, as a physics review showed a damped iteration gave false failures), so it is reported against power rather than as a hard cut-off.
+
+Tests (`python/tests/test_multipass.py`, 15): Kogelnik-Li equal and unequal mirrors (1e-9); confocal and 6 / 10 / 18 / 46-pass Herriott closure; Gouy periodicity of a mismatched launch; limit f = L/4 against an independent trace; off-centre limit by bisection; self-consistent mode.
+Open: the engine run report does not yet print per-pass radii (the Python `pass_report` does); `mode_matching(telescope, tolerances)` of the roadmap text and the owner's 1.56 GW / 1.5 %-off-46-passes figures are not reproduced (the owner's cell parameters are not in the repository); Kerr-lens limit has no thick-plate or astigmatic (tilted) variant.
+
+## Stage 119 -- WP MD4: `pulse/energyScale` fit parameter with a prior  (2026-12-02, `dev/wp-md4`, macOS arm64)
+
+`pulse/energyScale` is a virtual path of the fitting plugin (`FitValues.cs`): `Get` returns 1 and `Set` / `Freeze` multiply `energyJ`, `averagePowerW` and `peakPowerW` of the (freshly cloned) run pulse, so a condition that sets the energy first is scaled correctly and the fitted run spec carries the scaled energy. Priors gained `side` (`both` / `upper` / `lower`) and `location` (`FitParameter.PriorResidual`, one residual (x - mean)/sigma, zero on the free side) for "upper bound measured upstream"; `fit.json` parameters report the prior with `side`, `location` and `pull`, and a note explains the fitted scale. Decisions: the Gaussian prior stays a penalty residual (no separate bound handling); one-sided priors keep a kink at the mean; the prior mean is given directly (measured energy / nominal energy), no `measuredPowerW` convenience key. `FittingEnergyScaleTests` (4): known scale 0.8 recovered (1e-4); Gaussian prior with mean 1 and 0.5 equals the analytic MAP (1e-4); an upper-side prior below the data value pulls to the MAP, above it leaves the data value. Trap: a spectrometer must be `"normalize": "none"` (and the measured curve `"normalize": "none"`, `"matchResolution": false` when the data were made with the same resolution) or the reading does not depend on the energy.
+
+## Stage 120 -- WP MD2: shape metrics as fit cost terms and constraints  (2026-12-02, `dev/wp-md2`, macOS arm64)
+
+`plugins/fitting/src/ShapeMetrics.cs` adds `ShapeMetric` (one number read from a run: spectrum of a spectrometer or the output pulse), `ShapeTerm`, `ShapeConstraint` and `ShapeProblem` (handling method and state); `Fitter.Run` reads `fit.terms` / `fit.constraints`. The residual vector is data, shape terms, priors and smoothness, then one residual per constraint, so the count is fixed and every estimator (LM, CMA-ES, MCMC) works unchanged. Constraints run in rounds, each a full fit warm-started from the last: `penalty` raises `mu` by `penaltyGrowth` each round; `augmentedLagrangian` uses residual `sqrt(mu) max(0, c + lambda / 2mu)`, `lambda <- max(0, lambda + 2 mu c)`, and raises `mu` only when the violation fell by less than 4x. With cost = sum r^2 the multiplier is in chi^2 per unit of the constraint scale. Evaluations store their metrics (`Eval.M`) and `Assemble` rebuilds the residuals, so a stored evaluation from an earlier round is recomputed with the final multipliers before the covariance. Acceptance: chirped Gaussian, minimise (FWHM - 50 fs)^2 / (10 fs)^2 with FWHM >= 150 fs; optimum |GDD| = T^2 sqrt(1.25) / (4 ln2) = 4033 fs^2 and multiplier 20; both methods match it to 5e-3. Decisions: `gddFs2` is the output's phase, `systemGddFs2` the phase of output over input (the linear system's; added after the physics review asked for the spec's meaning); constraint rows are left out of the covariance (the review found the sigma depended on `mu`); a NaN metric skips the multiplier update; main lobe = contiguous region above `level` (default 0.1) of the peak, satellites = other such regions; a metric that cannot be read gives a residual of 1e3 rather than an error. Open: no gradient-aware handling of the jumps of `satelliteCount` (use CMA-ES); profile-likelihood sub-fits keep the constraint rows of the last round; `fit.surfaces` / MCMC with constraints is untested.
+
+## Stage 121 -- WP MD1b: Bayesian-optimisation estimator  (2026-12-02, `dev/wp-md1b`, macOS arm64)
+
+`plugins/fitting/src/BayesianOptimisation.cs` adds the estimator `bayesian` (`BayesianOptimiser`), `GaussianProcess` (Matern 5/2, one length scale per parameter chosen by a coordinate search on the marginal likelihood with a weak log-normal prior, variance profiled, nugget 1e-8) and `BayesianMath` (Cholesky, triangular solves, normal CDF, expected improvement, maximisation by random candidates plus a pattern search). Decisions: the search runs in the unit cube of the bounds (unbounded parameters: start +- 10 scale); the cost is modelled as log(cost + 1e-6 max) by default because chi^2 spans decades; the initial design is the start plus a Latin hypercube; failed simulations count as the worst finite cost; no polish and no `parallel` (one point per step), so the result is the best point seen and a warning says the budget ended it. One seeded `System.Random` makes it deterministic. New keys `evaluations`, `initialPoints`, `logCost` are declared in `FittingPlugin.cs` and regenerated. Tests `BayesianOptimisationTests` (4): Branin within 1e-2 in 60 evaluations for seeds 1-3, determinism, analytic EI and Cholesky, unbounded and failing problems.
+
+## Stage 122 -- WP MC2: pedestal decomposition  (2026-12-02, `dev/wp-mc2`, macOS arm64)
+
+New run-spec key `analysis.pedestalDecomposition` (`Engine/PedestalDecomposition.cs`, dispatched in `Simulation.Run` like `coherence`; declared in
+`BuiltInOptions.cs`; Python `build.pedestal_decomposition`, figure `up.pedestal_decomposition`). Decisions: the key is `windowsS` (matching `hitran.fid`
+and the unit-in-key rule), not the roadmap's `windows`; every rerun is built from deep-copied JSON (no mutate-and-restore), with the grid frozen from the full
+run (`n`, `windowS`, tail window) and the windows measured from that run's peak, on `TailLedger.Composite` when there is a tail. Sources are switched
+off in JSON: `pulse.pedestal` removed, `ghosts` keys set false, `kind: "hitran"` air replaced by Ciddor of the same state, `physics.raman` / `nonlinear`
+false. Per window: `removed` (leave-one-out), `alone` (only the source, minus the clean pulse) and `interaction` (the rest); the trace fit is a hand-written
+Lawson-Hanson NNLS on the window samples with relative weights, against the simulated pedestal or a measured `target`. Raman alone acts only through the
+nonlinear response, so its alone share is the marginal one. Tests: `PedestalDecompositionTests` (6: NNLS exact; pre-pulse and ghost energies per window with the
+cross term as interaction; synthetic 0.5 / 2 pedestal recovered; switches), Python builder, run and figure. Open: substrate echoes and coating ripple are not
+switchable sources; no end-to-end test with the hitran plugin or a Kerr element (the switches are unit-tested); the figure is a first version.
+
+## Stage 123 -- WP MD1a: faster fits, batching and a warm-start cache  (2026-12-02, `dev/wp-md1a`, macOS arm64)
+
+`Fitter.Run` now evaluates (vector, condition) pairs as work items (`EvalMany`): with batching on they run on threads that meet at one `EnsembleGate` (new public `EnsembleGate.RunMembers` and `DeviceAvailable` in `Numerics/Ensemble.cs`, which `Studies` now uses too), so a device back-end integrates them in shared launches; on the CPU `"auto"` keeps the old sequential / `parallel` path, so CPU results are unchanged. `FitProblem.ResidualsBatch` lets `Costs` (CMA-ES, MCMC, Bayesian design) and the LM Jacobian hand several points over at once. `WarmStartCache.cs` is a process-wide LRU (64 MB default) of per-condition residuals keyed by SHA-256 of the compiled documents plus data-file bytes, weight, back-end and version; it is used only on the estimation path without shape terms (final report and Jacobian runs keep full results), and a hit equals the cold run. Decisions: batching defaults to `auto` (device only) because CPU threads gain nothing over `parallel`; the cache defaults to on because hits are exact; file contents are found by resolving every JSON string against the base directories. `FittingBatchTests` (7) pass, the device one on PoCL only; nothing was run on CUDA.
+
 ## Stage XX -- WP K8a: Level 1 nonlinear coating operator  (2026-12-02, `dev/wp-k8a`, macOS arm64, Apple M3)
 
 The hybrid-MPC study needs the Kerr effect and the free carriers inside the mirror coatings at the physical intensity, at GPU speed, from a stack or from

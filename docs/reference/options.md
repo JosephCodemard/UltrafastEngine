@@ -53,6 +53,7 @@ A run: the pulse, the instruments and numerical settings. More: [run-spec.md](ru
 | `outputs` | object (`outputs`) |  |  | Which files to write |
 | `compute` | object (`compute`) |  |  | Compute back-end and threads |
 | `coherence` | object (`coherence`) |  |  | Partially coherent beam: a run over coherent modes (docs/reference/transverse.md#partial-coherence) |
+| `analysis` | object (`analysis`) |  |  | Analyses that rerun the system (docs/reference/run-spec.md#pedestal-decomposition) |
 
 ## Study
 
@@ -1502,6 +1503,14 @@ Laboratory air (Ciddor).
 | `kind` | string |  |  | An index model kind instead (e.g. "ciddor", or "hitran" with the hitran plugin) |
 | `applyToGaps` | boolean |  | false | Use this air (humidity, temperature, pressure, gas lines) as the "Air" of every gap; a gap's own "air" overrides it. Off by default: existing results do not change |
 
+### `analysis`
+
+Analyses of a run (docs/reference/run-spec.md#pedestal-decomposition).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `pedestalDecomposition` | object (`pedestalDecomposition`) |  |  | Where the energy before and behind the pulse comes from: reruns with each source off |
+
 ### `auxBeam`
 
 An auxiliary beam entering an active element (docs/reference/active-elements.md#auxiliary-beams).
@@ -1613,6 +1622,29 @@ Laboratory air.
 |---|---|---|---|---|
 | `indexReference` | `"air"` \| `"vacuum"` |  | vacuum (air for zemax exports) | Quoted data are relative to air (OpticStudio) or vacuum |
 | `air` | object (`air`) |  |  | Air: temperatureC, pressurePa, humidity, co2ppm, or an index model with kind |
+| `gas` | any |  | air | The gas in every gap (and wherever the material is "Air"): "air", a species ("N2", "Ar", ...) or a mixture {"N2": 0.8, "O2": 0.2} of mole fractions. Giving any of the state keys below applies the environment to every gap (docs/reference/gases.md#the-environment) |
+| `pressurePa` | number | Pa | 101325 | Total pressure of the gas |
+| `temperatureK` | number | K | 293.15 | Gas temperature |
+| `relativeHumidity` | number |  | 0 | Relative humidity of air, 0..1 |
+| `dewPointK` | number | K |  | Dew point of air (instead of relativeHumidity): RH = Svp(Td) / Svp(T) |
+| `co2Ppm` | number | ppm | 450 | CO2 of air |
+| `regions` | array of `environmentRegion` |  |  | Places where the gas differs (a sealed or gas-filled cell): each names elements or a z range and gives the keys to change |
+
+### `environmentRegion`
+
+One region of the environment: the elements it covers and the gas state there.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `name` | string |  |  | Name in the run notes |
+| `elements` | array |  |  | Element ids; a trailing * matches a prefix ("cell*") |
+| `zRangeM` | number or array | m |  | [z0, z1] along the beam path (sum of the lengthM of the elements before): the whole elements whose middle lies inside |
+| `gas` | any |  |  | Gas in the region: a species or a mixture of mole fractions |
+| `pressurePa` | number | Pa |  | Pressure |
+| `temperatureK` | number | K |  | Temperature |
+| `relativeHumidity` | number |  |  | Relative humidity of air, 0..1 |
+| `dewPointK` | number | K |  | Dew point of air |
+| `co2Ppm` | number | ppm |  | CO2 of air |
 
 ### `fiberCapillary`
 
@@ -1783,11 +1815,15 @@ Fit (fitting plugin). More: [plugins/fitting.md#fitting](../plugins/fitting.md#f
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `parameters` | array of `fitting:parameter` |  |  | Numbers to fit by path (in addition to the transform parameters marked for fitting) |
-| `estimator` | `"levenbergMarquardt"` \| `"cmaes"` \| `"mcmc"` |  | levenbergMarquardt | Fitting algorithm (plugins may register more) |
+| `estimator` | `"levenbergMarquardt"` \| `"cmaes"` \| `"mcmc"` \| `"bayesian"` |  | levenbergMarquardt | Fitting algorithm (plugins may register more) |
 | `maxIterations` | integer |  | 20 (LM), 60 (CMA-ES) | Iterations (LM) / generations (CMA-ES) |
 | `tolerance` | number |  | 1e-4 (LM), 1e-6 (CMA-ES) | Relative chi^2 change (LM) / cost spread (CMA-ES) that ends the fit |
 | `conditions` | array of `fitting:condition` |  |  | Operating conditions fitted together with one set of shared parameters (energies, angles, ...); empty: one condition, the run itself |
 | `surfaces` | array of `fitting:surface` |  |  | Smooth surfaces: several numbers (e.g. the knots of a spectral phase) as Chebyshev series of a condition variable, with smoothness penalties in both directions |
+| `batch` | `"auto"` \| `"on"` \| `"off"` |  | auto | Evaluate the conditions of one evaluation, and the points a population estimator or the Jacobian evaluates together, as one batch: on a GPU back-end they share device launches (auto); on = batch on any back-end (threads), off = one simulation after the other |
+| `ensemble` | integer |  | 64 | Largest number of simulations of one batch that share a device launch (batching only) |
+| `warmStart` | boolean |  | true | Keep the residuals of every evaluation in a process-wide cache keyed by the content of the compiled system, the condition and the data files; an identical evaluation (a re-fit, constraint rounds, a changed estimator) reads them instead of simulating. Results equal a cold fit |
+| `warmStartMB` | number |  | 64 | Size bound of the warm-start cache in MB (least recently used entries are dropped) |
 | `freezeGrid` | boolean |  | true | Fix the time/frequency grid (2x the planned bandwidth) for all evaluations |
 | `parallel` | integer |  | 1 | Simulations run at the same time (Jacobian columns, CMA-ES population, MCMC walkers) |
 | `population` | integer |  | 4 + 3 ln n | CMA-ES population |
@@ -1799,11 +1835,21 @@ Fit (fitting plugin). More: [plugins/fitting.md#fitting](../plugins/fitting.md#f
 | `thin` | integer |  | 1 | MCMC thinning |
 | `start` | `"optimum"` \| `"initial"` |  | optimum | MCMC start: a Levenberg-Marquardt optimum or the initial values |
 | `spread` | number |  | 0.1 | MCMC starting ball (in units of each scale) |
-| `seed` | integer |  | 1 | Random seed (CMA-ES, MCMC) |
+| `seed` | integer |  | 1 | Random seed (CMA-ES, MCMC, Bayesian optimisation) |
+| `evaluations` | integer |  | 60 | Bayesian optimisation: total simulations (initial design included) |
+| `initialPoints` | integer |  | max(5, 5 n) | Bayesian optimisation: simulations of the initial design (the start plus a Latin hypercube) |
+| `logCost` | boolean |  | true | Bayesian optimisation: model the logarithm of the cost |
 | `profile` | boolean |  | false | Profile-likelihood intervals (68 % and 95 %) for the parameters: one constrained fit per interval end, valid where the covariance sigma is not (bounds, non-linear models) |
 | `profileParameters` | array |  |  | Names of the parameters to profile (default: all) |
 | `profileMaxRuns` | integer |  | 12 | Constrained fits allowed per interval end |
 | `spectralBands` | array of `fitting:band` |  |  | Wavelength bands whose energy fraction is reported per condition and spectrometer next to the centroid and rms width |
+| `terms` | array of `fitting:shapeTerm` |  |  | Shape metrics of the simulated spectrum or output pulse driven towards a target: residual (metric - target) / sigma joins the cost |
+| `constraints` | array of `fitting:shapeConstraint` |  |  | Shape metrics held below, above or at a limit, by a penalty or an augmented Lagrangian (rounds of fits) |
+| `constraintMethod` | `"penalty"` \| `"augmentedLagrangian"` |  | augmentedLagrangian | How constraints are enforced: penalty weight raised every round, or multipliers updated every round (exact at a finite weight) |
+| `penaltyWeight` | number |  | 100 | Starting weight mu of the squared constraint violation (in units of chi^2 per squared constraint scale) |
+| `penaltyGrowth` | number |  | 10 | Factor that mu grows by when a round did not satisfy the constraints (augmented Lagrangian: when the violation fell by less than 4x) |
+| `constraintRounds` | integer |  | 10 | Most rounds (fits) of the constraint handling |
+| `constraintTolerance` | number |  | 1e-3 | Largest accepted violation, in units of the constraint scale |
 
 ### `fitting:gammaTable`
 
@@ -1941,7 +1987,43 @@ One fit parameter.
 | `unit` | string |  |  | Unit label for reports |
 | `dependence` | object (`fitting:dependence`) |  |  | The value follows the condition variable: its coefficients are fitted instead (fitting across conditions) |
 | `perCondition` | boolean |  | false | Multi-condition fit: one value per training condition instead of one shared value |
-| `prior` | any |  |  | Gaussian prior: sigma (mean = initial) or {mean, sigma} |
+| `prior` | any |  |  | Gaussian prior: sigma (mean = initial) or {mean, sigma, side: both\|upper\|lower, location: label}; pulse/energyScale is a factor on the pulse energy |
+
+### `fitting:shapeConstraint`
+
+A constraint on a shape metric of a fit (fitting plugin). More: [plugins/fitting.md#shape-metrics-terms-and-constraints](../plugins/fitting.md#shape-metrics-terms-and-constraints)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `metric` | `"centroidNm"` \| `"rmsWidthNm"` \| `"bandFraction"` \| `"edgeLowNm"` \| `"edgeHighNm"` \| `"edgeWidthNm"` \| `"fwhmS"` \| `"mainLobeFraction"` \| `"satelliteCount"` \| `"peakPowerW"` \| `"energyJ"` \| `"gddFs2"` \| `"systemGddFs2"` |  |  | The number read from the simulated run **Required.** |
+| `relation` | `"atMost"` \| `"atLeast"` \| `"equals"` |  |  | metric <= value, metric >= value or metric = value **Required.** |
+| `value` | number | metric unit |  | The limit **Required.** |
+| `scale` | number | metric unit | abs(value), or 1 when value is 0 | Unit of the violation (tolerances and weights refer to it) |
+| `name` | string |  | the metric | Label in the report |
+| `instrument` | string |  | the first spectrometer | Spectrometer name (spectrum metrics) |
+| `condition` | string |  | the first training condition | Training condition read (multi-condition fits) |
+| `fromNm` | number | nm | 0 | bandFraction / gddFs2 band: lower edge |
+| `toNm` | number | nm |  | bandFraction / gddFs2 band: upper edge |
+| `level` | number |  | 0.1 | edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe |
+| `atNm` | number | nm | the carrier | gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band) |
+
+### `fitting:shapeTerm`
+
+A shape metric as a cost term of a fit (fitting plugin). More: [plugins/fitting.md#shape-metrics-terms-and-constraints](../plugins/fitting.md#shape-metrics-terms-and-constraints)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `metric` | `"centroidNm"` \| `"rmsWidthNm"` \| `"bandFraction"` \| `"edgeLowNm"` \| `"edgeHighNm"` \| `"edgeWidthNm"` \| `"fwhmS"` \| `"mainLobeFraction"` \| `"satelliteCount"` \| `"peakPowerW"` \| `"energyJ"` \| `"gddFs2"` \| `"systemGddFs2"` |  |  | The number read from the simulated run (spectrum: of a spectrometer; the rest: of the output pulse) **Required.** |
+| `target` | number | metric unit |  | Value the metric is driven to **Required.** |
+| `sigma` | number | metric unit |  | Miss that counts as one unit of chi^2 **Required.** |
+| `weight` | number |  | 1 | Multiplies the squared residual |
+| `name` | string |  | the metric | Label in the report |
+| `instrument` | string |  | the first spectrometer | Spectrometer name (spectrum metrics) |
+| `condition` | string |  | the first training condition | Training condition read (multi-condition fits) |
+| `fromNm` | number | nm | 0 | bandFraction / gddFs2 band: lower edge |
+| `toNm` | number | nm |  | bandFraction / gddFs2 band: upper edge |
+| `level` | number |  | 0.1 | edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe |
+| `atNm` | number | nm | the carrier | gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band) |
 
 ### `fitting:surface`
 
@@ -2260,6 +2342,20 @@ A pedestal / contrast component of the input pulse (docs/reference/run-spec.md#p
 | `toccKappa` | number |  | 0.8165 | measured, trace tocc: kappa = integral(I^3) / (I_max integral(I^2)) of the main pulse; sqrt(2/3) for a Gaussian, 0.8 for sech^2 |
 | `floor` | object (`pedestalFloor`) |  |  | measured: what to do with points that are zero, negative or under the noise floor (floor: mode drop / clip / value, value, noiseFloor) |
 | `seed` | integer |  | 1 | Random seed |
+
+### `pedestalDecomposition`
+
+Pedestal decomposition: energy per window per source (docs/reference/run-spec.md#pedestal-decomposition).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `windowsS` | any |  |  | Windows [[t0, t1], ...] in s from the pulse peak (negative before it), or objects {name, fromS, toS} **Required.** |
+| `sources` | array |  |  | Sources to separate: input (pulse.pedestal), ghosts, hitran (gas lines), raman, nonlinear; default all five |
+| `at` | string |  | end | Where the field is read (end, or a probed element id) |
+| `attribution` | `"both"` \| `"leaveOneOut"` |  | both | both: also a run with only each source on (needed for the trace fit); leaveOneOut: only the runs with one source off |
+| `target` | object |  |  | A measured pedestal to explain: {timesS, relativeIntensities} (time from the peak, intensity relative to the peak); default the simulated pedestal |
+| `weightFloor` | number |  | 1e-3 | Trace fit: each sample is weighted by 1 / (\|target\| + weightFloor max\|target\|) |
+| `maxPoints` | integer |  | 4000 | Samples of the traces written for the figure |
 
 ### `pedestalFloor`
 

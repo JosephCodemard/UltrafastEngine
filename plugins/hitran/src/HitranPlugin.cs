@@ -23,6 +23,7 @@ namespace UltrafastEngine.Plugins.Hitran
                 r.Register<IRefractiveIndex>("index", "hitran", (s, _) => HitranAirIndex.FromSpec(s));
                 r.Register<IAttenuation>("attenuation", "hitran", (s, _) => HitranAirIndex.FromSpec(s));
             });
+            ctx.RegisterJsonCommand(FidDiagnostics.CommandName, (req, dir) => FidDiagnostics.Run(req, dir));
         }
 
         /// <summary>Registers the plugin in-process (hosts that cannot load plugin folders, e.g. the NativeAOT library).</summary>

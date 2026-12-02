@@ -17,9 +17,10 @@ It is imported automatically by :mod:`ultrafast` when the plugin is installed (`
 from __future__ import annotations
 
 from .build import MOLECULES, air, species
+from .fid import fid, fid_request
 from .download import data_dir, download, write_csv, write_partition
 
-__all__ = ["air", "species", "download", "write_csv", "write_partition", "data_dir", "MOLECULES", "register"]
+__all__ = ["air", "species", "fid", "fid_request", "download", "write_csv", "write_partition", "data_dir", "MOLECULES", "register"]
 
 
 def register(host) -> None:

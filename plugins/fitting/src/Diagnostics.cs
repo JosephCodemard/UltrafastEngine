@@ -57,7 +57,8 @@ namespace UltrafastEngine.Plugins.Fitting
             {
                 N = n - 1, X0 = idx.Select(i => warm[i]).ToArray(), Min = idx.Select(i => p.Min[i]).ToArray(), Max = idx.Select(i => p.Max[i]).ToArray(),
                 Scale = idx.Select(i => p.Scale[i]).ToArray(), Step = idx.Select(i => p.Step[i]).ToArray(), Names = idx.Select(i => p.Names[i]).ToArray(),
-                Parallel = p.Parallel, Cancel = p.Cancel, Residuals = y => p.Residuals(Expand(y))
+                Parallel = p.Parallel, Cancel = p.Cancel, Residuals = y => p.Residuals(Expand(y)),
+                ResidualsBatch = p.ResidualsBatch == null ? null : (Func<IReadOnlyList<double[]>, double[][]>)(ys => p.ResidualsBatch(ys.Select(Expand).ToList()))
             };
             var opt = new JsonObject().Set("maxIterations", maxIterations).Set("tolerance", 1e-9);
             var r = new LevenbergMarquardt().Estimate(sub, opt);

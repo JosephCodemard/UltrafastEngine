@@ -42,6 +42,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python" / "tools"))
+import build_engine as _be          # find_vswhere is shared with build_engine.py --aot and setup.py
 import install as _installer            # the selection rules are shared with install.py
 import release_components as rc
 
@@ -200,8 +202,8 @@ def make_import_library(dll: Path, lib: Path, rid: str):
     machine = "ARM64" if rid.endswith("arm64") else ("X86" if rid.endswith("x86") else "X64")
     exe = shutil.which("lib")      # on the PATH inside a Visual Studio developer prompt
     if not exe:
-        vswhere = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
-        if vswhere.is_file():
+        vswhere = _be.find_vswhere()      # PATH, else the standard Visual Studio Installer folder
+        if vswhere:
             host = "Hostarm64" if _platform.machine().lower() in ("arm64", "aarch64") else "Hostx64"
             out = subprocess.run([str(vswhere), "-latest", "-products", "*", "-find", "VC\\Tools\\MSVC\\**\\bin\\%s\\%s\\lib.exe" % (host, machine.lower())],
                                  capture_output=True, text=True).stdout.splitlines()

@@ -40,7 +40,20 @@ namespace UltrafastEngine.Schema
                 .Arr("wavelengthsM", "m", "Wavelengths").Arr("wavelengthsNm", "nm", "Wavelengths in nm (alternative)"));
             add(new ComponentSpec("environment", "", "Laboratory air.")
                 .Enum("indexReference", new[] { "air", "vacuum" }, "Quoted data are relative to air (OpticStudio) or vacuum", "vacuum (air for zemax exports)")
-                .Obj("air", "Air: temperatureC, pressurePa, humidity, co2ppm, or an index model with kind", "air"));
+                .Obj("air", "Air: temperatureC, pressurePa, humidity, co2ppm, or an index model with kind", "air")
+                .P("gas", ParamType.Any, "", "The gas in every gap (and wherever the material is \"Air\"): \"air\", a species (\"N2\", \"Ar\", ...) or a mixture {\"N2\": 0.8, \"O2\": 0.2} of mole fractions. Giving any of the state keys below applies the environment to every gap (docs/reference/gases.md#the-environment)", "air")
+                .Num("pressurePa", "Pa", "Total pressure of the gas", "101325").Num("temperatureK", "K", "Gas temperature", "293.15")
+                .Num("relativeHumidity", "", "Relative humidity of air, 0..1", "0").Num("dewPointK", "K", "Dew point of air (instead of relativeHumidity): RH = Svp(Td) / Svp(T)")
+                .Num("co2Ppm", "ppm", "CO2 of air", "450")
+                .ListOf("regions", "environmentRegion", "Places where the gas differs (a sealed or gas-filled cell): each names elements or a z range and gives the keys to change"));
+            add(new ComponentSpec("environmentRegion", "", "One region of the environment: the elements it covers and the gas state there.")
+                .Str("name", "Name in the run notes")
+                .Items("elements", "string", "Element ids; a trailing * matches a prefix (\"cell*\")")
+                .Arr("zRangeM", "m", "[z0, z1] along the beam path (sum of the lengthM of the elements before): the whole elements whose middle lies inside")
+                .P("gas", ParamType.Any, "", "Gas in the region: a species or a mixture of mole fractions")
+                .Num("pressurePa", "Pa", "Pressure").Num("temperatureK", "K", "Temperature")
+                .Num("relativeHumidity", "", "Relative humidity of air, 0..1").Num("dewPointK", "K", "Dew point of air")
+                .Num("co2Ppm", "ppm", "CO2 of air"));
             add(new ComponentSpec("air", "", "Laboratory air (Ciddor).").Open()
                 .Num("temperatureC", "degC", "Temperature", "20").Num("pressurePa", "Pa", "Pressure", "101325")
                 .Num("humidity", "", "Relative humidity 0..1", "0").Num("co2ppm", "ppm", "CO2", "450").Str("kind", "An index model kind instead (e.g. \"ciddor\", or \"hitran\" with the hitran plugin)")
@@ -69,7 +82,18 @@ namespace UltrafastEngine.Schema
                 .Model("inputBeam", "beam", "Default beam for nonlinear elements without one")
                 .Obj("outputs", "Which files to write", "outputs")
                 .Obj("compute", "Compute back-end and threads", "compute")
-                .Obj("coherence", "Partially coherent beam: a run over coherent modes (docs/reference/transverse.md#partial-coherence)", "coherence"));
+                .Obj("coherence", "Partially coherent beam: a run over coherent modes (docs/reference/transverse.md#partial-coherence)", "coherence")
+                .Obj("analysis", "Analyses that rerun the system (docs/reference/run-spec.md#pedestal-decomposition)", "analysis"));
+            add(new ComponentSpec("analysis", "", "Analyses of a run (docs/reference/run-spec.md#pedestal-decomposition).")
+                .Obj("pedestalDecomposition", "Where the energy before and behind the pulse comes from: reruns with each source off", "pedestalDecomposition"));
+            add(new ComponentSpec("pedestalDecomposition", "", "Pedestal decomposition: energy per window per source (docs/reference/run-spec.md#pedestal-decomposition).")
+                .P("windowsS", ParamType.Any, "", "Windows [[t0, t1], ...] in s from the pulse peak (negative before it), or objects {name, fromS, toS}", required: true)
+                .Items("sources", "string", "Sources to separate: input (pulse.pedestal), ghosts, hitran (gas lines), raman, nonlinear; default all five")
+                .Str("at", "Where the field is read (end, or a probed element id)", "end")
+                .Enum("attribution", new[] { "both", "leaveOneOut" }, "both: also a run with only each source on (needed for the trace fit); leaveOneOut: only the runs with one source off", "both")
+                .P("target", ParamType.Object, "", "A measured pedestal to explain: {timesS, relativeIntensities} (time from the peak, intensity relative to the peak); default the simulated pedestal")
+                .Num("weightFloor", "", "Trace fit: each sample is weighted by 1 / (|target| + weightFloor max|target|)", "1e-3")
+                .Int("maxPoints", "Samples of the traces written for the figure", "4000"));
             add(new ComponentSpec("study", "", "A parameter study: what to vary, what to record and how (docs/reference/studies.md).").DocAt("reference/studies.md")
                 .Str("format", "\"ultrafast-study\" (optional, not checked)")
                 .P("system", ParamType.Any, "", "The system file (path) or the system object", required: true)

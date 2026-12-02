@@ -3892,6 +3892,18 @@ class Air(TypedDict, total=False):
     """Free text."""
 
 
+class Analysis(TypedDict, total=False):
+    """Analyses of a run (docs/reference/run-spec.md#pedestal-decomposition)."""
+    pedestalDecomposition: Union["PedestalDecomposition", str]
+    """Where the energy before and behind the pulse comes from: reruns with each source off"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 AuxBeam = TypedDict('AuxBeam', {
     'role': str,  # pump, signal, idler, b Default: pump.
     'pulse': Union["Pulse", str],  # The aux pulse (same keys as the run's pulse)
@@ -4039,6 +4051,48 @@ class Environment(TypedDict, total=False):
     """Quoted data are relative to air (OpticStudio) or vacuum Default: vacuum (air for zemax exports)."""
     air: Union["Air", str]
     """Air: temperatureC, pressurePa, humidity, co2ppm, or an index model with kind"""
+    gas: Any
+    """The gas in every gap (and wherever the material is "Air"): "air", a species ("N2", "Ar", ...) or a mixture {"N2": 0.8, "O2": 0.2} of mole fractions. Giving any of the state keys below applies the environment to every gap (docs/reference/gases.md#the-environment) Default: air."""
+    pressurePa: float
+    """Total pressure of the gas [Pa] Default: 101325."""
+    temperatureK: float
+    """Gas temperature [K] Default: 293.15."""
+    relativeHumidity: float
+    """Relative humidity of air, 0..1 Default: 0."""
+    dewPointK: float
+    """Dew point of air (instead of relativeHumidity): RH = Svp(Td) / Svp(T) [K]"""
+    co2Ppm: float
+    """CO2 of air [ppm] Default: 450."""
+    regions: List["EnvironmentRegion"]
+    """Places where the gas differs (a sealed or gas-filled cell): each names elements or a z range and gives the keys to change"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class EnvironmentRegion(TypedDict, total=False):
+    """One region of the environment: the elements it covers and the gas state there."""
+    name: str
+    """Name in the run notes"""
+    elements: List[str]
+    """Element ids; a trailing * matches a prefix ("cell*")"""
+    zRangeM: Union[float, List[float]]
+    """[z0, z1] along the beam path (sum of the lengthM of the elements before): the whole elements whose middle lies inside [m]"""
+    gas: Any
+    """Gas in the region: a species or a mixture of mole fractions"""
+    pressurePa: float
+    """Pressure [Pa]"""
+    temperatureK: float
+    """Temperature [K]"""
+    relativeHumidity: float
+    """Relative humidity of air, 0..1"""
+    dewPointK: float
+    """Dew point of air [K]"""
+    co2Ppm: float
+    """CO2 of air [ppm]"""
     comment: Any
     """Free text."""
     description: Any
@@ -4316,7 +4370,7 @@ class Fitting_fit(TypedDict, total=False):
     """Fit (fitting plugin). (docs/plugins/fitting.md#fitting) [plugin: fitting]"""
     parameters: List["Fitting_parameter"]
     """Numbers to fit by path (in addition to the transform parameters marked for fitting)"""
-    estimator: Literal["levenbergMarquardt", "cmaes", "mcmc"]
+    estimator: Literal["levenbergMarquardt", "cmaes", "mcmc", "bayesian"]
     """Fitting algorithm (plugins may register more) Default: levenbergMarquardt."""
     maxIterations: int
     """Iterations (LM) / generations (CMA-ES) Default: 20 (LM), 60 (CMA-ES)."""
@@ -4326,6 +4380,14 @@ class Fitting_fit(TypedDict, total=False):
     """Operating conditions fitted together with one set of shared parameters (energies, angles, ...); empty: one condition, the run itself"""
     surfaces: List["Fitting_surface"]
     """Smooth surfaces: several numbers (e.g. the knots of a spectral phase) as Chebyshev series of a condition variable, with smoothness penalties in both directions"""
+    batch: Literal["auto", "on", "off"]
+    """Evaluate the conditions of one evaluation, and the points a population estimator or the Jacobian evaluates together, as one batch: on a GPU back-end they share device launches (auto); on = batch on any back-end (threads), off = one simulation after the other Default: auto."""
+    ensemble: int
+    """Largest number of simulations of one batch that share a device launch (batching only) Default: 64."""
+    warmStart: bool
+    """Keep the residuals of every evaluation in a process-wide cache keyed by the content of the compiled system, the condition and the data files; an identical evaluation (a re-fit, constraint rounds, a changed estimator) reads them instead of simulating. Results equal a cold fit Default: true."""
+    warmStartMB: float
+    """Size bound of the warm-start cache in MB (least recently used entries are dropped) Default: 64."""
     freezeGrid: bool
     """Fix the time/frequency grid (2x the planned bandwidth) for all evaluations Default: true."""
     parallel: int
@@ -4349,7 +4411,13 @@ class Fitting_fit(TypedDict, total=False):
     spread: float
     """MCMC starting ball (in units of each scale) Default: 0.1."""
     seed: int
-    """Random seed (CMA-ES, MCMC) Default: 1."""
+    """Random seed (CMA-ES, MCMC, Bayesian optimisation) Default: 1."""
+    evaluations: int
+    """Bayesian optimisation: total simulations (initial design included) Default: 60."""
+    initialPoints: int
+    """Bayesian optimisation: simulations of the initial design (the start plus a Latin hypercube) Default: max(5, 5 n)."""
+    logCost: bool
+    """Bayesian optimisation: model the logarithm of the cost Default: true."""
     profile: bool
     """Profile-likelihood intervals (68 % and 95 %) for the parameters: one constrained fit per interval end, valid where the covariance sigma is not (bounds, non-linear models) Default: false."""
     profileParameters: List[Any]
@@ -4358,6 +4426,20 @@ class Fitting_fit(TypedDict, total=False):
     """Constrained fits allowed per interval end Default: 12."""
     spectralBands: List["Fitting_band"]
     """Wavelength bands whose energy fraction is reported per condition and spectrometer next to the centroid and rms width"""
+    terms: List["Fitting_shapeTerm"]
+    """Shape metrics of the simulated spectrum or output pulse driven towards a target: residual (metric - target) / sigma joins the cost"""
+    constraints: List["Fitting_shapeConstraint"]
+    """Shape metrics held below, above or at a limit, by a penalty or an augmented Lagrangian (rounds of fits)"""
+    constraintMethod: Literal["penalty", "augmentedLagrangian"]
+    """How constraints are enforced: penalty weight raised every round, or multipliers updated every round (exact at a finite weight) Default: augmentedLagrangian."""
+    penaltyWeight: float
+    """Starting weight mu of the squared constraint violation (in units of chi^2 per squared constraint scale) Default: 100."""
+    penaltyGrowth: float
+    """Factor that mu grows by when a round did not satisfy the constraints (augmented Lagrangian: when the violation fell by less than 4x) Default: 10."""
+    constraintRounds: int
+    """Most rounds (fits) of the constraint handling Default: 10."""
+    constraintTolerance: float
+    """Largest accepted violation, in units of the constraint scale Default: 1e-3."""
     comment: Any
     """Free text."""
     description: Any
@@ -4617,7 +4699,71 @@ class Fitting_parameter(TypedDict, total=False):
     perCondition: bool
     """Multi-condition fit: one value per training condition instead of one shared value Default: false."""
     prior: Any
-    """Gaussian prior: sigma (mean = initial) or {mean, sigma}"""
+    """Gaussian prior: sigma (mean = initial) or {mean, sigma, side: both|upper|lower, location: label}; pulse/energyScale is a factor on the pulse energy"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class Fitting_shapeConstraint(TypedDict, total=False):
+    """A constraint on a shape metric of a fit (fitting plugin). (docs/plugins/fitting.md#shape-metrics-terms-and-constraints) [plugin: fitting]"""
+    metric: Literal["centroidNm", "rmsWidthNm", "bandFraction", "edgeLowNm", "edgeHighNm", "edgeWidthNm", "fwhmS", "mainLobeFraction", "satelliteCount", "peakPowerW", "energyJ", "gddFs2", "systemGddFs2"]
+    """The number read from the simulated run"""
+    relation: Literal["atMost", "atLeast", "equals"]
+    """metric <= value, metric >= value or metric = value"""
+    value: float
+    """The limit [metric unit]"""
+    scale: float
+    """Unit of the violation (tolerances and weights refer to it) [metric unit] Default: abs(value), or 1 when value is 0."""
+    name: str
+    """Label in the report Default: the metric."""
+    instrument: str
+    """Spectrometer name (spectrum metrics) Default: the first spectrometer."""
+    condition: str
+    """Training condition read (multi-condition fits) Default: the first training condition."""
+    fromNm: float
+    """bandFraction / gddFs2 band: lower edge [nm] Default: 0."""
+    toNm: float
+    """bandFraction / gddFs2 band: upper edge [nm]"""
+    level: float
+    """edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe Default: 0.1."""
+    atNm: float
+    """gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band) [nm] Default: the carrier."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class Fitting_shapeTerm(TypedDict, total=False):
+    """A shape metric as a cost term of a fit (fitting plugin). (docs/plugins/fitting.md#shape-metrics-terms-and-constraints) [plugin: fitting]"""
+    metric: Literal["centroidNm", "rmsWidthNm", "bandFraction", "edgeLowNm", "edgeHighNm", "edgeWidthNm", "fwhmS", "mainLobeFraction", "satelliteCount", "peakPowerW", "energyJ", "gddFs2", "systemGddFs2"]
+    """The number read from the simulated run (spectrum: of a spectrometer; the rest: of the output pulse)"""
+    target: float
+    """Value the metric is driven to [metric unit]"""
+    sigma: float
+    """Miss that counts as one unit of chi^2 [metric unit]"""
+    weight: float
+    """Multiplies the squared residual Default: 1."""
+    name: str
+    """Label in the report Default: the metric."""
+    instrument: str
+    """Spectrometer name (spectrum metrics) Default: the first spectrometer."""
+    condition: str
+    """Training condition read (multi-condition fits) Default: the first training condition."""
+    fromNm: float
+    """bandFraction / gddFs2 band: lower edge [nm] Default: 0."""
+    toNm: float
+    """bandFraction / gddFs2 band: upper edge [nm]"""
+    level: float
+    """edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe Default: 0.1."""
+    atNm: float
+    """gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band) [nm] Default: the carrier."""
     comment: Any
     """Free text."""
     description: Any
@@ -5045,6 +5191,30 @@ class Override(TypedDict, total=False):
     """Provenance label"""
     origin: str
     """Provenance detail"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class PedestalDecomposition(TypedDict, total=False):
+    """Pedestal decomposition: energy per window per source (docs/reference/run-spec.md#pedestal-decomposition)."""
+    windowsS: Any
+    """Windows [[t0, t1], ...] in s from the pulse peak (negative before it), or objects {name, fromS, toS}"""
+    sources: List[str]
+    """Sources to separate: input (pulse.pedestal), ghosts, hitran (gas lines), raman, nonlinear; default all five"""
+    at: str
+    """Where the field is read (end, or a probed element id) Default: end."""
+    attribution: Literal["both", "leaveOneOut"]
+    """both: also a run with only each source on (needed for the trace fit); leaveOneOut: only the runs with one source off Default: both."""
+    target: Dict[str, Any]
+    """A measured pedestal to explain: {timesS, relativeIntensities} (time from the peak, intensity relative to the peak); default the simulated pedestal"""
+    weightFloor: float
+    """Trace fit: each sample is weighted by 1 / (|target| + weightFloor max|target|) Default: 1e-3."""
+    maxPoints: int
+    """Samples of the traces written for the figure Default: 4000."""
     comment: Any
     """Free text."""
     description: Any
@@ -5520,6 +5690,7 @@ RunSpec = TypedDict('RunSpec', {
     'outputs': Union["Outputs", str],  # Which files to write
     'compute': Union["Compute", str],  # Compute back-end and threads
     'coherence': Union["Coherence", str],  # Partially coherent beam: a run over coherent modes (docs/reference/transverse.md#partial-coherence)
+    'analysis': Union["Analysis", str],  # Analyses that rerun the system (docs/reference/run-spec.md#pedestal-decomposition)
     'fit': Union["Fitting_fit", str],  # Fit transform parameters (and any listed number) to every instrument with measured data (fitting plu
     'backward': Union["Fitting_backward", str],  # Backward propagation: the pulse is the field measured downstream; find the field at every plane upst
     '$schema': str,  # Path or URL of this schema (editor support).
@@ -5622,4 +5793,4 @@ class ScanOptions(TypedDict, total=False):
     """Free text."""
 
 
-__all__ = ['Aberration', 'Air', 'AmplifierElement', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']
+__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']

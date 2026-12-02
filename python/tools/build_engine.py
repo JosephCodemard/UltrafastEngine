@@ -12,6 +12,7 @@ compiled in (the NativeAOT library cannot load plugin folders), the others are n
 """
 import argparse
 import json
+import os
 import platform
 import shutil
 import subprocess
@@ -33,6 +34,40 @@ def default_rid():
     if sys.platform == "darwin":
         return "osx-" + arch
     return "linux-" + arch
+
+
+def find_vswhere(env=None, which=shutil.which):
+    """Path of ``vswhere.exe`` (Windows only): on the PATH, else in its standard Visual Studio Installer folder, else None.
+
+    ``env`` and ``which`` can be replaced in tests."""
+    env = os.environ if env is None else env
+    found = which("vswhere")
+    if found:
+        return Path(found)
+    for var in ("ProgramFiles(x86)", "ProgramFiles"):
+        base = env.get(var)
+        if base:
+            cand = Path(base) / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
+            if cand.is_file():
+                return cand
+    if env.get("ProgramFiles(x86)") is None:
+        cand = Path(r"C:\Program Files (x86)") / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
+        if cand.is_file():
+            return cand
+    return None
+
+
+def env_with_vswhere(env=None, which=shutil.which):
+    """A copy of the environment in which ``vswhere.exe`` is on the PATH (the NativeAOT publish of Windows needs it to find the MSVC linker).
+
+    Unchanged copy when vswhere is already on the PATH or cannot be found (always so off Windows)."""
+    env = dict(os.environ if env is None else env)
+    if which("vswhere"):
+        return env
+    exe = find_vswhere(env, which)
+    if exe:
+        env["PATH"] = str(exe.parent) + os.pathsep + env.get("PATH", "")
+    return env
 
 
 def plugin_ids():
@@ -114,7 +149,7 @@ def build_native(rid, configuration="Release", plugins=None):
     for pid in ("gpu", "hitran", "ao", "fitting", "coatings"):                       # compiled into the NativeAOT library
         if pid not in ids:
             cmd.append("-p:UF_WITH_%s=false" % pid.upper())
-    print(" ".join(cmd)); subprocess.check_call(cmd)
+    print(" ".join(cmd)); subprocess.check_call(cmd, env=env_with_vswhere())
     out.mkdir(parents=True, exist_ok=True)
     for f in (REPO / "artifacts" / "native" / rid).iterdir():
         if f.suffix in (".dll", ".so", ".dylib") and f.stem.lstrip("lib") == "ultrafast":

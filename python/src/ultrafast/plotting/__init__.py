@@ -38,11 +38,12 @@ from .run_figures import (evolution, _element_ticks, losses, key_numbers, _wrap,
 from .spatial import (_image)  # noqa: F401
 from .instrument_panels import (_instrument_panel, _generic_panel, _axis_scale, _dscan_panels, instruments, probes, _AXIS_LABELS, _named_axis, _PLAIN_UNITS, _fmtu, _value_unit, measurements)  # noqa: F401
 from .diagrams import system, system_diagram  # noqa: F401
-from .spectrogram import spectrogram, spectrogram_3d, animate_evolution  # noqa: F401
+from .spectrogram import spectrogram, spectrogram_3d, animate_evolution, chirp_from_spectrogram, spectrogram_map, evolution_stills  # noqa: F401
+from .pedestal import pedestal_decomposition  # noqa: F401
 from . import animate, zernike  # noqa: F401  (submodules: plotting.animate, plotting.zernike)
 
 
-FIGURES = ["system", "overview", "instruments", "measurements", "probes", "elements", "gain", "oscillator", "byproducts"]
+FIGURES = ["system", "overview", "instruments", "measurements", "probes", "elements", "gain", "oscillator", "byproducts", "pedestal_decomposition"]
 
 
 _EXTRA_FIGURES: Dict[str, Callable] = {}
@@ -71,7 +72,7 @@ def report(res, out_dir: Union[str, Path, None] = None, formats: Iterable[str] =
     from .. import plugins as _plugins
     _plugins.load_python_plugins()
     makers = {"system": lambda: system(res), "overview": lambda: overview(res, db=db), "instruments": lambda: instruments(res), "measurements": lambda: measurements(res),
-              "probes": lambda: probes(res), "elements": lambda: elements(res), "gain": lambda: gain(res), "oscillator": lambda: oscillator(res), "byproducts": lambda: byproducts(res)}
+              "probes": lambda: probes(res), "elements": lambda: elements(res), "gain": lambda: gain(res), "oscillator": lambda: oscillator(res), "byproducts": lambda: byproducts(res), "pedestal_decomposition": lambda: pedestal_decomposition(res)}
     for name, mk in _EXTRA_FIGURES.items():
         makers[name] = (lambda m: (lambda: m(res)))(mk)
     wanted = [w for w in (only or FIGURES) if w in makers]
