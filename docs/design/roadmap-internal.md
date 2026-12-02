@@ -263,7 +263,7 @@ Models follow 0.1: **Opus** for device kernels and the physics-critical rows, **
 | K9 ⚛ | Opus | L | K8a | Level 2 quasi-static nonlinear TMM and Level 3 1-D nonlinear FDTD (validation) (2) | Level 1 against Level 3 on a 20-layer stack and a GTI, B within about 10 % | open |
 | K10 ⚛ | Opus | L | K5, K6, K8a, MD3 | `fit_stack`: ensemble of stacks with gamma_c(lambda) spread (2) | synthetic recovery of gamma_c within the spread | open |
 | MB5 | Sonnet | M | — | `environment` setting (3) | N2 against air at the same pressure; FID level proportional to water column | done 2026-12-02 |
-| MB6 | Sonnet | M | MB5 | FID / line-response diagnostics (3) | single Lorentzian line: analytic FID amplitude and decay | open |
+| MB6 | Sonnet | M | MB5 | FID / line-response diagnostics (3) | single Lorentzian line: analytic FID amplitude and decay | done 2026-12-02: command `hitran.fid` (plugin hitran, `FidDiagnostics.cs`): window energies, band / molecule shares, fitted decay, line list, overlap, pressure scan; 6 `HitranFidTests` |
 | MC1 | Sonnet | M | — | TOCC: response curve as a fit parameter, noise floor, ghost flags, satellite finder (3) | synthetic pulse plus replica: analytic artefact position and level | open |
 | MC2 | Sonnet | M | MB6 | `pedestalDecomposition` analysis (3) | incoherent linear sources recovered exactly | open |
 | MD1a | Sonnet | M | K1 | GPU batching of fit conditions, content-keyed warm-start cache (3) | batch equals sequential | open |

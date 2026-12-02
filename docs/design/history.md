@@ -1585,3 +1585,18 @@ of n2 / Raman; a mixture's lines are not supported.
 `plotting.spectrogram` only had a Gabor transform of a run result with a fixed matched window. It now takes a run or a `(t_s, envelope, carrier_wavelength_m)` field and `kind="gate" | "wigner" | "frog"` with `gate_s="auto"` (geometric mean of the transform-limit and pulse FWHM). All kinds work on a band-limited, resampled baseband copy of the envelope (at least 4 samples per bandwidth) so the Wigner and FROG FFTs are small; the output rows are an even frequency or wavelength grid that ascends. `chirp_from_spectrogram` gives GDD = cov(t, omega) / var(omega), removing the gate's 1/(4 sigma^2). Decisions: FROG is SHG only; the Wigner map is signed; the default gate changed to the auto gate; `centre=True` and `time_range_s` / `wavelength_range_m` give the animation frames common axes. `animate_evolution(layout="full")` adds the spectrogram and a duration / bandwidth / B panel; `evolution_stills(n)` is the paper version.
 
 Tests (`python/tests/test_spectrogram.py`, 12 pure-NumPy + 2 on a run): the field is summed explicitly (no FFT sign convention) and the tilt equals the GDD of +-600 and 1500 fs^2 to 0.1 % for gate and Wigner; on the three-plate run it equals `systemGddS2` to 6e-4. Open: no PG / SD / THG FROG; the frames of a probe use the rebuilt envelope (group delay lost, hence `centre=True`); no GIF of the Wigner kind in the docs.
+
+## Stage 115 -- WP MB6: FID / line-response diagnostics of the HITRAN air  (2026-12-02, `dev/wp-mb6`, macOS arm64)
+
+New JSON command `hitran.fid` in the hitran plugin (`plugins/hitran/src/FidDiagnostics.cs`, registered with `RegisterJsonCommand`, so the CLI,
+`uf_command` and `ultrafast.command` reach it; Python `ultrafast_hitran.fid`). It needs no declaration in `BuiltIn*.cs`, so nothing was regenerated.
+It is a linear calculation on its own grid: the lines' `H(w) = exp(i w Dn L / c - alpha L / 2)` times the pulse spectrum, FID = field minus the
+undisturbed pulse (the Ciddor index and the frame are left out, time is from the input centroid). Reports energy in user windows, the breakdown
+by band (lines whose centre lies in the band) and by molecule with a **share** (projection of the component's FID on the total; adds to 1 when
+optically thin, interference makes energies non-additive), the fitted decay, the strongest lines (new `LineSet.LineAt`: centre, widths, strength,
+`initialFieldRelPeak = 1e4 c S L |A(w)| / peak`, Lorentz decay `1/Gamma`), the absorbed fraction of the pulse (spectral overlap) and a pressure
+scan. Decision: a command in the plugin, not a run-spec `analysis` key (the line data live in the plugin; no schema churn); the pedestal
+decomposition of the whole run stays MC2. `HitranFidTests` (6): thin Lorentzian line (1.5 cm-1, CSV lines because `.par` F5.4 cannot hold
+widths above 1 cm-1) gives window energies to 3 % and decay times to 2 % of the analytic values; amplitude independent of the width; two bands;
+pressure scan 1/p; against a full tail-ledger run (6 %). Open: the Doppler factor of the decay is documented, not tested; no per-line shares
+inside a band; the nonlinear and ghost parts of a pedestal are MC2.
