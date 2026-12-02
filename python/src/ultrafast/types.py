@@ -3225,7 +3225,13 @@ class CrossCorrelatorInstrument(TypedDict, total=False):
     resolutionS: float
     """Extra temporal resolution (Gaussian FWHM) [s] Default: 0."""
     shgAcceptanceFwhmM: float
-    """SHG crystal acceptance (SH wavelength FWHM) [m]"""
+    """SHG crystal acceptance (SH wavelength FWHM, Gaussian); same as a numeric response [m]"""
+    response: Any
+    """Phase-matching / spectral response of the second-harmonic gate (an intensity curve over the SH wavelength): a number (Gaussian FWHM, m) or {shape: gaussian | sinc2 | table, fwhmM, detuningM, wavelengthsM, values}. A fit parameter: instrument:NAME/response (number) or instrument:NAME/response/fwhmM. The output toccKappa follows it"""
+    probeResponse: Any
+    """Spectral response of the detected fundamental (probe) channel, an intensity curve over the fundamental wavelength: the same forms as response. A feature spectrally apart from the main pulse is weighted by it. Fit path instrument:NAME/probeResponse"""
+    satellites: Any
+    """true or {thresholdFactor (10, x the floor), mainWindowS (5 x trace FWHM around the highest reading is left out; 0: the cluster holding it), mergeS, ghostToleranceDb (3), matchToleranceS, maxCount (20), sources: [{name, delayS} or {name, plateThicknessM, groupIndex, orders}]}: finds the satellites in the trace, flags the gate artefacts (level = square of the mirrored feature), matches known sources and estimates the noise floor"""
     polarization: Any
     """"total", "x", "y" or an analyser angle in degrees Default: "total"."""
     gateArm: Any
