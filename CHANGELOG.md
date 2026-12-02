@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Measured field element (2026-12-01, WP MB2)**
+- New element `measuredField`: replaces the beam at any point (first in the system: an initial condition) by a measured spectrum (the keys and cleaning of `pulse.spectrum`, or the arriving spectrum), a phase (`simulated`, `flat`, `chirp` with Taylor terms, or `file`: `phaseData` such as a retrieval's `retrieved_spectrum.csv`, or the spectrum's phase column), an energy (`energyJ` or the arriving energy) and the arriving beam's polarisation bin by bin (or a given one); `delayS`; the energy change is booked as `measuredField`. Python `b.measured_field(...)`. Injecting a run's own spectrum and phase reproduces its output to about 1e-14 (test limit 1e-9). Docs: `docs/reference/measured-data.md#measured-field-element`.
+
 **Coating operators and the `hold` constraint (2026-12-01, WP K2)**
 - Fitting plugin: three new linear `transform` operators, `resonance` (causal Lorentzian group-delay resonance of a coating, optional Lorentz reflectance dip, `count`), `gdSpline` (measured group delay integrated exactly to a phase) and `coatingTable` (measured R(lambda) and / or GDD(lambda); R alone gets its minimum phase), and a `hold` key on any linear operator or on the transform element that holds the GDD at a wavelength and / or over a band with a compensating GDD + TOD phase solved exactly. Impulse response zero before t = 0, group-delay integral equal to the analytic Lorentzian, `hold` exact. 11 tests (`CoatingOperatorTests`). Docs: `docs/plugins/fitting.md#operators`.
 

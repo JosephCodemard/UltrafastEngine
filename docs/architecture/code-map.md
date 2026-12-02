@@ -47,6 +47,7 @@ Paths are under `src/UltrafastEngine.Core/` unless stated. Line counts change; u
 | `Engine/PathLedger.cs` | `PathLedger` | carrier phase, delay and totals of one path; the carried Kerr-lensed beam |
 | `Engine/CarriedBeam.cs` | `CarriedBeam` | the beam leaving a `kerrLens` element, advanced through later elements by their ray matrices |
 | `Engine/Active.cs` | `IActiveElement`, `ActiveContext` | the interface of elements that do more than linear terms and a nonlinear segment |
+| `Engine/MeasuredField.cs` | `MeasuredFieldElement` | the `measuredField` element: the beam replaced by a measured spectrum, a phase and an energy |
 | `Engine/AuxBeams.cs` | `AuxBeamSpec`, `VirtualInput` | beams on ports with no beamline |
 | `Engine/TailLedger.cs` | `TailLedger` | delayed light outside the main window |
 | `Engine/Studies.cs` | `Studies`, `StudySpec` | scans and optimisation: frozen grid (union over the range ends), prefix cache, point cache (`cache`), instruments skipped when unused |

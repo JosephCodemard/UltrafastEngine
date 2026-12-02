@@ -136,7 +136,7 @@ namespace UltrafastEngine.Tests
             var h = op.Transfer(ax).Xx;
             for (int i = 0; i < probe.Length; i++)
             {
-                double d = probe[i], want = d <= ds[^1] ? phi(d) : phi(ds[^1]) + (a + b * ds[^1] + c * ds[^1] * ds[^1]) * (d - ds[^1]);   // constant delay beyond the knots
+                double d = probe[i], want = d <= ds[ds.Length - 1] ? phi(d) : phi(ds[ds.Length - 1]) + (a + b * ds[ds.Length - 1] + c * ds[ds.Length - 1] * ds[ds.Length - 1]) * (d - ds[ds.Length - 1]);   // constant delay beyond the knots
                 Assert.Close(0, (Complex.Exp(new Complex(0, want)) - h[i]).Magnitude, 0, 1e-9, "phase at d = " + d);
             }
             Assert.Close(a + b * 3e13 + c * 9e26, op.GroupDelayAt(W0 + 3e13), 1e-12, 0, "reported group delay");

@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **933 tests** in 100 classes. **641** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **943 tests** in 101 classes. **646** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -63,6 +63,7 @@ Every C# test of the engine: **933 tests** in 100 classes. **641** of them check
 | [Component sheet: linear elements and splitters at 515 nm / 1030 nm / 2 um, 1 ps / 10 fs, Sequential = Branched](#linearcomponenttests) | `LinearComponentTests` | 5 | 4 |
 | [Loss budget and overrides](#lossandoverridetests) | `LossAndOverrideTests` | 4 | 1 |
 | [Materials and crystals: d_eff of explicit cuts, delayed-response split, CS2, cubic chi(3)](#materialscrystalstests) | `MaterialsCrystalsTests` | 15 | 15 |
+| [measuredField element: measured spectrum, phase and energy injected at any point](#measuredfieldtests) | `MeasuredFieldTests` | 10 | 5 |
 | [Measured input spectra, comparisons and satellite room](#measuredspectrumtests) | `MeasuredSpectrumTests` | 13 | 0 |
 | [Sampling apertures, measured data and fits](#measurementtests) | `MeasurementTests` | 13 | 2 |
 | [Memory safety: estimate and limit](#memoryestimatetests) | `MemoryEstimateTests` | 8 | 8 |
@@ -1091,6 +1092,23 @@ Materials and crystals: d_eff of explicit cuts, delayed-response split, CS2, cub
 | `KdpElement_ExplicitCut_RecordsDeffThatVariesSmoothlyWithPhi` | KDP type-I, explicit cut: recorded d_eff is smooth in phi (d36 \|sin 2phi\| E_z) | 3 % |
 | `Kdp_TypeI_Deff_FollowsD36Sin2Phi_ForEveryPhi_AtFixedTheta` | KDP (-42m) type-I o o -> e: d_eff = d36 \|sin 2phi\| E_z (exact E-field vectors); textbook d36 sin(theta) sin(2 phi) within the walk-off angle (Dmitriev, Handbook of NLO crystals) | 1e-6 relative (exact); 4 % (textbook) |
 | `OrientationalResponse_HasUnitIntegral_AndTheAnalyticPeakTime` | response normalisation: unit integral, causal, peak at rise*decay*ln(decay/rise)/(decay-rise) | 1e-3 |
+
+## MeasuredFieldTests
+
+measuredField element: measured spectrum, phase and energy injected at any point.
+
+| test | reference | tolerance |
+|---|---|---|
+| `AsFirstElement_ItIsTheInitialCondition` | Self-consistency (roadmap MB2): measuredField first in the system is an initial condition | 1e-9 |
+| `ChirpPhase_EqualsPulseChirp_AndGivesTheAnalyticDuration` | Chirped Gaussian: tau_out = tau sqrt(1 + (4 ln2 GDD / tau^2)^2) (Diels & Rudolph, Ultrashort Laser Pulse Phenomena, 2nd ed., eq. 2.29) | 1e-9 against pulse.chirp, 0.5 % against the formula |
+| `EverythingSimulated_ReturnsTheArrivingFieldUnchanged_ForAnEllipticalBeam` | -- | -- |
+| `FlatPhase_OnTwoOrthogonallyPolarisedBands_FlattensBoth` | -- | -- |
+| `FlatPhase_WithDelay_CompressesAndShiftsThePulse` | -- | -- |
+| `InconsistentPhaseSettings_AreErrors` | -- | -- |
+| `MeasuredAmplitude_WithSimulatedPhase_KeepsThePhaseAndThePolarisation` | -- | -- |
+| `OwnSpectrumAndPhaseFromACsvFile_ReproduceTheOutput` | Self-consistency (roadmap MB2): a retrieval-style phase CSV and a separate spectrum reproduce the output | 1e-9 |
+| `OwnSpectrumAndPhase_InjectedBetweenKerrPlates_ReproduceTheOutput` | Self-consistency (roadmap MB2 acceptance): a run's own spectrum and phase injected mid-system reproduce its downstream output | 1e-9 |
+| `PhaseFile_OnACoarseWavelengthAxis_WithALargeGroupDelay_IsInterpolatedFaithfully` | Chirped Gaussian, analytic spectral phase GDD dw^2/2 + TOD dw^3/6 plus a 1.5 ps group delay, sampled on a coarse non-uniform wavelength axis | 1e-4 of the peak field |
 
 ## MeasuredSpectrumTests
 

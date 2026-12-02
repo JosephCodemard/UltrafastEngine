@@ -1492,3 +1492,22 @@ A measured pedestal trace with its floor recorded as 0 was silently handled by d
 
 A strong Kerr lens (P / P_cr about 100) changed the beam size during an element and the standard grid lost 1-11 % of the energy without a clear sign. `SpatialBulkElement.Execute` now wraps `ExecuteOnce`: it records `boundaryEnergyFraction` (energy in the outer 15 % of the radius, or the share the absorbing boundary took, linear and nonlinear paths) and `gridExtentM`, raises the validity flag `gridBoundary` above `transverse.boundaryEnergyThreshold` (default 1e-3, replacing the old 1e-4 warning), and with `transverse.adaptiveGrid` discards the run (losses, notes, arrays, warnings and flags are rolled back) and repeats it on a grid `factor` times wider with proportionally more points (`TransverseSpec.Widened`), up to `maxWidenings`. summary.json gets `gridBoundary` (worst element, flagged and widened elements). Decisions: the check is at the exit only (an energy excursion inside the element is not seen); a plain Hankel grid conserves energy even when too small (it reflects), so the energy-conservation criterion is tested with `absorbingBoundary`, where the lost share equals the flag value; widening resamples the carried profile (exactness is kept by `Rescale`). Test: `GridBoundaryTests` (3 tests). Open: the check could be run at intermediate z of long elements.
 
+## Stage XX -- WP MB2: `measuredField` element / initial condition  (2026-12-01, `dev/wp-mb2`, macOS arm64)
+
+The study needed to restart a simulation from a measurement part-way along the beamline. New element `measuredField`
+(`Engine/MeasuredField.cs`, `MeasuredFieldElement : IActiveElement`, compiled by `Compiler.CompileMeasuredField`) replaces the beam by
+A(ω) = √S(ω) e^{iφ(ω)} J(ω) scaled to an energy. S is a measured spectrum parsed and built by `PulseSpec` (the keys and cleaning of
+`pulse.spectrum`: background, threshold, deconvolution, extrapolation, in-band check) on the arriving grid, or the arriving spectrum.
+φ is `simulated`, `flat`, `chirp` (Taylor terms about `referenceWavelengthM`, else the spectrum's centroid, else the carrier; the sign of
+`pulse.chirp`) or `file` (`phaseData` such as a retrieval's `retrieved_spectrum.csv`, or the spectrum's phase column; spline in ω, linear
+continuation with a fitted end slope). J keeps the arriving Jones vector per bin, with the phase of its projection on the dominant
+polarisation removed (orthogonal bins use their own larger component). `energyJ` (default: the arriving energy) and `delayS`; the change is
+booked as `measuredField`; a chirp's GDD and `delayS` get window room. Decisions: default phase is chirp if a chirp is given, file if
+phase data exist, else simulated; inconsistent combinations are errors; the tail and the transverse profile are not replaced. Python
+`b.measured_field`. `MeasuredFieldTests` (10): the run's own spectrum and phase injected between two Kerr plates (B about 4 rad), from
+arrays, a retrieval-style CSV and as the first element, reproduce the output to about 1e-14 (limit 1e-9); identity on an elliptical beam;
+chirp equal to `pulse.chirp` and the analytic chirped-Gaussian width; a steep phase on coarse non-uniform rows; orthogonal bands. The
+physics review found the orthogonal-bin double phase, the re-unwrapping of continuous data, the single-row end slope, the chirp reference
+and a shared-state race; all fixed. Also fixed: a net48 build break (`^1` index) in `CoatingOperatorTests` from K2. Open: the grid planner
+does not see the injected spectrum's bandwidth or a file phase's group delay.
+

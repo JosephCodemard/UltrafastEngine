@@ -647,6 +647,21 @@ A thin mask on the carried transverse profile: axicon, Fresnel zone plate, vorte
 | `decenterXM` | number | m |  | Decentre in x |
 | `decenterYM` | number | m |  | Decentre in y |
 
+### `measuredField`
+
+Replaces the beam by a measured field: a measured spectrum, a phase (simulated, flat, chirp or from a file such as a retrieval result) and an energy. First in the system: an initial condition. More: [measured-data.md#measured-field-element](measured-data.md#measured-field-element)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `spectrum` | object (`pulseSpectrum`) |  | the arriving beam's spectrum | Measured spectrum (intensity per unit wavelength): wavelengthsM + intensity (+ phaseRad), or csv; cleaned as the input pulse's |
+| `phase` | `"simulated"` \| `"flat"` \| `"chirp"` \| `"file"` |  | chirp if a chirp is given, file if phase data exist, else simulated | Spectral phase: the arriving beam's, flat, the chirp's Taylor terms about the carrier, or a file (phaseData, else the spectrum's phase column) |
+| `chirp` | object (`chirp`) |  |  | phase chirp: gddS2 / todS3 / fodS4 (or gddFs2 / todFs3 / fodFs4) about referenceWavelengthM, the sign of pulse.chirp |
+| `phaseData` | object (`measuredPhase`) |  |  | phase file: a CSV (wavelength, intensity, phase, as a retrieval's retrieved_spectrum.csv; or wavelength, phase) or wavelengthsM + phaseRad |
+| `energyJ` | number | J | the arriving beam's energy | Energy of the field leaving the element |
+| `polarization` | any |  | "simulated" | "simulated" (the arriving beam's Jones vector in each frequency bin) or a polarisation as in pulse.polarization |
+| `referenceWavelengthM` | number | m | the carrier | Expansion wavelength of the chirp |
+| `delayS` | number | s | 0 | Time offset added to the phase (positive: later) |
+
 ### `mirror`
 
 A reflecting surface: coating, AOI, s/p phases, curvature. More: [system-file.md](system-file.md)
@@ -2126,6 +2141,18 @@ Recorded data for one instrument, compared with its simulated reading on the mea
 | `resolutionM` | number | m |  | Resolution (Gaussian FWHM) of the recording spectrometer / profiler, in the unit of the axis |
 | `resolutionS` | number | s |  | Temporal / delay resolution (Gaussian FWHM) of the recording instrument |
 | `matchResolution` | boolean |  | true | Curves: when the recording is coarser than the simulated instrument, blur the simulated reading by the missing width before comparing |
+
+### `measuredPhase`
+
+A measured or retrieved spectral phase.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `csv` | string |  |  | CSV file: wavelength, intensity, phase (a retrieval's retrieved_spectrum.csv) or wavelength, phase |
+| `wavelengthUnit` | string |  | nm | Unit of the CSV wavelength column |
+| `wavelengthsM` | number or array | m |  | Wavelengths |
+| `wavelengthsNm` | number or array | nm |  | Wavelengths in nm |
+| `phaseRad` | number or array | rad |  | Spectral phase |
 
 ### `override`
 
