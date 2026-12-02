@@ -1589,7 +1589,7 @@ plugin's field solver (`LayerField`, `PolSolution`, the stack JSON reader, now `
 * With a stack and `linear` the reflection r(omega) is inserted as a linear operator after the nonlinear one (`CoatingOperator.Expand`): grid planner, cache,
   backward propagation. The stack is solved once per compile and grid (`SolveCount`), so 46 `sameAs` mirrors cost one solve.
 * Tests: `CoatingNonlinearTests` (7), `GpuTests.CoatingOperator_RunsOnTheDevice_AndMatchesTheCpu` (3e-16 on PoCL), `GpuTests.CoatingCell_46Passes_UnderThirtySecondsOnTheDevice`
-  (slow): CPU 3.9 s, OpenCL 3.7 s. The device here is PoCL on the CPU; CUDA and the Apple GPU (FP32 only, so it refuses the weighted segment) were not run.
+  (slow): CPU 4.9 s, OpenCL 4.6 s (machine loaded by other agents). The device here is PoCL on the CPU; CUDA and the Apple GPU (FP32 only, so it refuses the weighted segment) were not run.
 * Open: K7's `b_coating_vs_air` / `layers_from_field_map` and `field_map`'s `integral_intensity_m` still use the one-factor weight (K8b must switch them to
   `CoatingNonlinearity` before "equal to K7" means anything); no `coatings.*` JSON command or Python helper yet returns n2 Leff(lambda) for a gammaTable fit (the
   C# `CoatingNonlinearity.Weights` does); Level 1 assumptions (first order, no dispersion while the phase builds, p light with a scalar Kerr index) await K9.

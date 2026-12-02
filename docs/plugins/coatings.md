@@ -199,8 +199,8 @@ the carrier); the linear part then comes from another operator (`coatingTable`, 
 `freeCarriers`. The note gives R, the time to solve the stack and where the segments ran. The stack is solved once per grid and compile: the 46 copies of a mirror
 share one solution.
 
-**Speed.** A 46-pass 1-D cell (air gaps of 1.3 m, 175 fs, 40 uJ, a 48-layer chirped stack with Kerr and carriers on every mirror, 8192 points) ran in 3.9 s on
-the CPU and 3.7 s on OpenCL (PoCL on the CPU of an Apple M3; `GpuTests.CoatingCell_46Passes_UnderThirtySecondsOnTheDevice`). The CUDA back-end shares the kernels and
+**Speed.** A 46-pass 1-D cell (air gaps of 1.3 m, 175 fs, 40 uJ, a 48-layer chirped stack with Kerr and carriers on every mirror, 8192 points) ran in 4.9 s on
+the CPU and 4.6 s on OpenCL (PoCL on the CPU of an Apple M3; `GpuTests.CoatingCell_46Passes_UnderThirtySecondsOnTheDevice`). The CUDA back-end shares the kernels and
 the stepper but was not run here.
 
 **Assumptions of Level 1.** First order in the index change (the field pattern does not change during the pulse); no dispersion inside the stack while the
