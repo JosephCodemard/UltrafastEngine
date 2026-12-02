@@ -2,6 +2,7 @@
 // nonlinear coating (work packages K5, moved to the core in K8a so that the coatings plugin and the fitting plugin's `coating` operator share it).
 //
 // Main classes
+//   FilmStack            incident, substrate, layers (+ names); FilmStack.FromJson(spec, materials, origin) reads the JSON form of the coatings plugin.
 //   ThinFilmFields       static: Solve(incident, substrate, layers, omega, xi, p) -> PolSolution (r, t, the field of every layer).
 //   PolSolution         r, t, the tangential fields at every interface, LayerFields, the interface fluxes.
 //   LayerField           E(y) = p e^{i beta y} + q e^{-i beta y} for B and C of one layer; Integral(wB, wC, power), ProductIntegral(other, ...), At(y).
@@ -18,10 +19,90 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Threading.Tasks;
 using UltrafastEngine.Materials;
+using UltrafastEngine.Models;
 using UltrafastEngine.Numerics;
+using UltrafastEngine.Serialization;
 
 namespace UltrafastEngine.Physics
 {
+    /// <summary>Attenuation giving a constant extinction coefficient k at every frequency (alpha = 2 omega k / c).</summary>
+    public sealed class ConstantExtinction : IAttenuation
+    {
+        public double K { get; }
+        public ConstantExtinction(double k) { K = k; }
+        public string Description => "constant k = " + K.ToString("G6", System.Globalization.CultureInfo.InvariantCulture);
+        public void Evaluate(double[] omega, double[] a) { for (int i = 0; i < omega.Length; i++) a[i] = 2 * omega[i] * K / PhysicalConstants.SpeedOfLightMPerS; }
+    }
+
+    /// <summary>An incident medium, a layer list and a substrate, read from the JSON form of the coatings plugin (also the <c>stack</c> of the fitting
+    /// plugin's <c>coating</c> operator).</summary>
+    public sealed class FilmStack
+    {
+        public Material Incident { get; set; }
+        public Material Substrate { get; set; }
+        public List<FilmLayer> Layers { get; set; } = new List<FilmLayer>();
+        public List<string> LayerNames { get; set; } = new List<string>();
+
+        /// <summary>A material of constant index n (and extinction k).</summary>
+        public static Material Constant(double n, double k = 0, string name = null) =>
+            new Material { Name = name ?? ("n=" + n.ToString("G4", System.Globalization.CultureInfo.InvariantCulture)), Index = new ConstantIndex(n), Attenuation = k > 0 ? new ConstantExtinction(k) : null };
+
+        /// <summary>
+        /// Reads {"incident": "Air", "substrate": "FusedSilica", "layers": [{"material": "Ta2O5_film", "thicknessM": 1e-7} | {"material": ..., "qwot": 1} |
+        /// {"n": 2.1, "k": 0, "thicknessM": ...}], "designWavelengthM": ...}, or {"kind": "quarterWave", "design": "(HL)^20 H", "H": ..., "L": ...}.
+        /// A material is a name (resolved by <paramref name="materials"/>), a number (constant index) or an object {"n": .., "k": ..}.
+        /// </summary>
+        public static FilmStack FromJson(JsonObject o, Func<string, Material> materials, string origin = "stack")
+        {
+            if (o == null) throw new JsonException(origin + ": the request needs a \"stack\" object.");
+            double designL = o.GetDouble("designWavelengthM", 1e-6);
+            var s = new FilmStack
+            {
+                Incident = ResolveMaterial(o.Has("incident") ? o["incident"] : (JsonValue)"Air", materials, origin + " incident"),
+                Substrate = ResolveMaterial(o.Has("substrate") ? o["substrate"] : (JsonValue)"FusedSilica", materials, origin + " substrate")
+            };
+            string kind = o.GetString("kind", "stack");
+            if (kind.Equals("quarterWave", StringComparison.OrdinalIgnoreCase))
+            {
+                var sym = new Dictionary<char, Material>
+                {
+                    ['H'] = ResolveMaterial(o.Has("H") ? o["H"] : (JsonValue)"Ta2O5_film", materials, origin + " H"),
+                    ['L'] = ResolveMaterial(o.Has("L") ? o["L"] : (JsonValue)"SiO2_film", materials, origin + " L")
+                };
+                if (o.Has("M")) sym['M'] = ResolveMaterial(o["M"], materials, origin + " M");
+                s.Layers = CoatingFactory.ExpandDesign(o.GetRequiredString("design", origin), sym, designL, origin);
+                s.LayerNames = s.Layers.ConvertAll(l => l.Material.Name);
+                return s;
+            }
+            if (!kind.Equals("stack", StringComparison.OrdinalIgnoreCase)) throw new JsonException(origin + ": kind must be \"stack\" or \"quarterWave\" (got \"" + kind + "\").");
+            var arr = o.GetArray("layers") ?? new JsonArray();
+            int i = 0;
+            foreach (var lv in arr)
+            {
+                var lo = lv.AsObject();
+                var m = lo.Has("material") ? ResolveMaterial(lo["material"], materials, origin + " layer " + i) : Constant(lo.GetRequiredDouble("n", origin + " layer " + i), lo.GetDouble("k", 0));
+                double d;
+                if (lo.Has("thicknessM")) d = lo.GetDouble("thicknessM", 0);
+                else if (lo.Has("qwot")) d = lo.GetDouble("qwot", 1) * designL / (4 * m.IndexAt(2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / designL));
+                else throw new JsonException(origin + " layer " + i + ": give thicknessM (m) or qwot (quarter-waves at designWavelengthM).");
+                if (!(d >= 0)) throw new JsonException(origin + " layer " + i + ": thicknessM must be >= 0.");
+                s.Layers.Add(new FilmLayer { Material = m, ThicknessM = d });
+                s.LayerNames.Add(lo.GetString("name", null) ?? m.Name);
+                i++;
+            }
+            return s;
+        }
+
+        /// <summary>A material from a JSON value: a name (through <paramref name="materials"/>), a constant index (number) or {"n": .., "k": ..}.</summary>
+        public static Material ResolveMaterial(JsonValue v, Func<string, Material> materials, string origin)
+        {
+            if (v.Kind == JsonKind.String) return materials(v.AsString());
+            if (v.Kind == JsonKind.Number) return Constant(v.AsDouble());
+            var o = v.AsObject();
+            return Constant(o.GetRequiredDouble("n", origin), o.GetDouble("k", 0), o.GetString("name", null));
+        }
+    }
+
     /// <summary>The field of one layer: for the tangential combinations B (electric) and C (magnetic / Y0) at height y above the layer bottom,
     /// X(y) = p e^{i beta y} + q e^{-i beta y}, beta = k0 N cos(theta). The integrals over y use closed forms.</summary>
     public sealed class LayerField

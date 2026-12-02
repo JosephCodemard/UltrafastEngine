@@ -30,6 +30,10 @@ namespace UltrafastEngine.Plugins.Fitting
         public double BIntegralRad { get; set; }
         /// <summary>Beam area at the element for operators that need the intensity (set by the compiler).</summary>
         public BeamArea Beam { get; set; }
+        /// <summary>Material lookup of the run (system materials, then the catalogue), for operators that read a stack (set by the compiler; null outside a run).</summary>
+        public Func<string, Materials.Material> Materials { get; set; }
+        /// <summary>Identity of the compile (the run spec or the system): operators cache per-grid work under it so identical copies share it.</summary>
+        public object CompileKey { get; set; }
         /// <summary>Record a reading: the larger value wins (peaks), or the values add (<paramref name="sum"/>: energies, times).</summary>
         public void AddValue(string key, double v, bool sum = false)
         {
@@ -123,6 +127,7 @@ namespace UltrafastEngine.Plugins.Fitting
             { "coatingTable", o => new CoatingTableOperator() },
             { "kerr", o => new KerrOperator() },
             { "freeCarriers", o => new FreeCarriersOperator() },
+            { "coating", o => new CoatingOperator() },
         };
 
         /// <summary>Add an operator kind (e.g. from another plugin: a learned operator, a measured transfer matrix).</summary>

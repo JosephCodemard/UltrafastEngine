@@ -27,16 +27,7 @@ using UltrafastEngine.Serialization;
 
 namespace UltrafastEngine.Plugins.Coatings
 {
-    /// <summary>Attenuation giving a constant extinction coefficient k at every frequency (alpha = 2 omega k / c).</summary>
-    public sealed class ConstantExtinction : IAttenuation
-    {
-        public double K { get; }
-        public ConstantExtinction(double k) { K = k; }
-        public string Description => "constant k = " + K.ToString("G6", System.Globalization.CultureInfo.InvariantCulture);
-        public void Evaluate(double[] omega, double[] a) { for (int i = 0; i < omega.Length; i++) a[i] = 2 * omega[i] * K / PhysicalConstants.SpeedOfLightMPerS; }
-    }
-
-    /// <summary>An incident medium, a layer list and a substrate.</summary>
+    /// <summary>An incident medium, a layer list and a substrate (the JSON form is read by the core <see cref="FilmStack"/>).</summary>
     public sealed class Stack
     {
         public Material Incident { get; set; }
@@ -45,8 +36,7 @@ namespace UltrafastEngine.Plugins.Coatings
         public List<string> LayerNames { get; set; } = new List<string>();
 
         /// <summary>A material of constant index n (and extinction k) for tests and quick estimates.</summary>
-        public static Material Constant(double n, double k = 0, string name = null) =>
-            new Material { Name = name ?? ("n=" + n.ToString("G4", System.Globalization.CultureInfo.InvariantCulture)), Index = new ConstantIndex(n), Attenuation = k > 0 ? new ConstantExtinction(k) : null };
+        public static Material Constant(double n, double k = 0, string name = null) => FilmStack.Constant(n, k, name);
 
         public static Stack Of(Material incident, Material substrate, params (Material m, double thicknessM)[] layers)
         {
@@ -58,58 +48,16 @@ namespace UltrafastEngine.Plugins.Coatings
         /// <summary>
         /// Reads {"incident": "Air", "substrate": "FusedSilica", "layers": [{"material": "Ta2O5_film", "thicknessM": 1e-7} | {"material": ..., "qwot": 1} |
         /// {"n": 2.1, "k": 0, "thicknessM": ...}], "designWavelengthM": ...}, or a core quarterWave coating {"kind": "quarterWave", "design": "(HL)^20 H", "H": ..., "L": ...}.
-        /// A material is a catalogue name or an object {"n": .., "k": ..}.
+        /// A material is a catalogue name or an object {"n": .., "k": ..} (<see cref="FilmStack.FromJson"/>).
         /// </summary>
         public static Stack FromJson(JsonObject o, string origin = "stack")
         {
-            if (o == null) throw new JsonException(origin + ": the request needs a \"stack\" object.");
-            double designL = o.GetDouble("designWavelengthM", 1e-6);
-            var s = new Stack
-            {
-                Incident = Resolve(o.Has("incident") ? o["incident"] : (JsonValue)"Air", origin + " incident"),
-                Substrate = Resolve(o.Has("substrate") ? o["substrate"] : (JsonValue)"FusedSilica", origin + " substrate")
-            };
-            string kind = o.GetString("kind", "stack");
-            if (kind.Equals("quarterWave", StringComparison.OrdinalIgnoreCase))
-            {
-                var sym = new Dictionary<char, Material>
-                {
-                    ['H'] = Resolve(o.Has("H") ? o["H"] : (JsonValue)"Ta2O5_film", origin + " H"),
-                    ['L'] = Resolve(o.Has("L") ? o["L"] : (JsonValue)"SiO2_film", origin + " L")
-                };
-                if (o.Has("M")) sym['M'] = Resolve(o["M"], origin + " M");
-                s.Layers = CoatingFactory.ExpandDesign(o.GetRequiredString("design", origin), sym, designL, origin);
-                s.LayerNames = s.Layers.Select(l => l.Material.Name).ToList();
-                return s;
-            }
-            var arr = o.GetArray("layers") ?? new JsonArray();
-            int i = 0;
-            foreach (var lv in arr)
-            {
-                var lo = lv.AsObject();
-                var m = lo.Has("material") ? Resolve(lo["material"], origin + " layer " + i) : Constant(lo.GetRequiredDouble("n", origin + " layer " + i), lo.GetDouble("k", 0));
-                double d;
-                if (lo.Has("thicknessM")) d = lo.GetDouble("thicknessM", 0);
-                else if (lo.Has("qwot")) d = lo.GetDouble("qwot", 1) * designL / (4 * m.IndexAt(2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / designL));
-                else throw new JsonException(origin + " layer " + i + ": give thicknessM (m) or qwot (quarter-waves at designWavelengthM).");
-                if (!(d >= 0)) throw new JsonException(origin + " layer " + i + ": thicknessM must be >= 0.");
-                s.Layers.Add(new FilmLayer { Material = m, ThicknessM = d });
-                s.LayerNames.Add(lo.GetString("name", null) ?? m.Name);
-                i++;
-            }
-            return s;
+            var f = FilmStack.FromJson(o, n => MaterialLibrary.BuiltIn(n), origin);
+            return new Stack { Incident = f.Incident, Substrate = f.Substrate, Layers = f.Layers, LayerNames = f.LayerNames };
         }
 
         /// <summary>A material from a JSON value: catalogue name, constant index (number) or {"n": .., "k": ..}.</summary>
-        public static Material ResolveMaterial(JsonValue v, string origin) => Resolve(v, origin);
-
-        private static Material Resolve(JsonValue v, string origin)
-        {
-            if (v.Kind == JsonKind.String) return MaterialLibrary.BuiltIn(v.AsString());
-            if (v.Kind == JsonKind.Number) return Constant(v.AsDouble());
-            var o = v.AsObject();
-            return Constant(o.GetRequiredDouble("n", origin), o.GetDouble("k", 0), o.GetString("name", null));
-        }
+        public static Material ResolveMaterial(JsonValue v, string origin) => FilmStack.ResolveMaterial(v, n => MaterialLibrary.BuiltIn(n), origin);
     }
 
     // LayerField and PolSolution moved to the core (src/UltrafastEngine.Core/Physics/ThinFilmFields.cs, WP K8a) so that the fitting plugin's
