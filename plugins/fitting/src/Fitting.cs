@@ -27,6 +27,9 @@ namespace UltrafastEngine.Plugins.Fitting
         public double Initial, Min = double.NegativeInfinity, Max = double.PositiveInfinity, Step = double.NaN, Scale = double.NaN;
         /// <summary>Gaussian prior (NaN sigma: none).</summary>
         public double PriorMean = double.NaN, PriorSigma = double.NaN;
+        /// <summary>Which side of the prior mean is penalised: "both" (Gaussian), "upper" (value above the mean only: the mean is an upper
+        /// bound, such as a power measured upstream of losses) or "lower". <see cref="PriorLocation"/> says where the number was measured (report only).</summary>
+        public string PriorSide = "both", PriorLocation = "";
         public double Value, Sigma = double.NaN;
         /// <summary>Believed layer: median and 68 % / 95 % intervals (from posterior samples, or value +- 1 / 1.96 sigma).</summary>
         public double Median = double.NaN, Lo68 = double.NaN, Hi68 = double.NaN, Lo95 = double.NaN, Hi95 = double.NaN;
@@ -41,6 +44,24 @@ namespace UltrafastEngine.Plugins.Fitting
         public string Condition;
         /// <summary>This parameter is a coefficient of a dependence on the condition (see <see cref="Dependence"/>); the files get the evaluated value.</summary>
         public Dependence Dep;
+
+        /// <summary>Read the optional <c>side</c> and <c>location</c> of a prior object.</summary>
+        public static void ReadPriorExtras(FitParameter p, JsonObject po, string label)
+        {
+            p.PriorSide = po.GetString("side", "both").ToLowerInvariant();
+            if (p.PriorSide != "both" && p.PriorSide != "upper" && p.PriorSide != "lower")
+                throw new JsonException("fit parameter " + label + ": prior side must be \"both\", \"upper\" or \"lower\", got \"" + p.PriorSide + "\"");
+            p.PriorLocation = po.GetString("location", "");
+        }
+
+        /// <summary>The prior residual (x - mean) / sigma, with the side rule: a one-sided prior is zero on the free side.</summary>
+        public double PriorResidual(double x)
+        {
+            double d = x - PriorMean;
+            if (PriorSide == "upper" && d < 0) d = 0;
+            else if (PriorSide == "lower" && d > 0) d = 0;
+            return d / PriorSigma;
+        }
 
         public FitParameter Clone() => (FitParameter)MemberwiseClone();
 
@@ -57,7 +78,7 @@ namespace UltrafastEngine.Plugins.Fitting
             if (o.TryGet("prior", out var pr) && !pr.IsNull)
             {
                 if (pr.Kind == JsonKind.Number) p.PriorSigma = pr.AsDouble();
-                else { p.PriorMean = pr.AsObject().GetDouble("mean", double.NaN); p.PriorSigma = pr.AsObject().GetDouble("sigma", double.NaN); }
+                else { p.PriorMean = pr.AsObject().GetDouble("mean", double.NaN); p.PriorSigma = pr.AsObject().GetDouble("sigma", double.NaN); ReadPriorExtras(p, pr.AsObject(), p.Name); }
                 if (!(p.PriorSigma > 0)) throw new JsonException("fit parameter " + p.Name + ": prior sigma must be > 0");
             }
             if (p.Min >= p.Max) throw new JsonException("fit parameter " + p.Name + ": min must be below max");
@@ -148,7 +169,7 @@ namespace UltrafastEngine.Plugins.Fitting
             o.Set("parameters", new JsonArray(Parameters.Select(p => (JsonValue)new JsonObject().Set("name", p.Name).Set("path", p.Path).Set("origin", p.Origin).Set("unit", p.Unit).Set("condition", p.Condition == null ? JsonValue.Null : (JsonValue)p.Condition)
                 .Set("initial", p.Initial).Set("value", p.Value).Set("sigma", F(p.Sigma)).Set("min", F(p.Min)).Set("max", F(p.Max)).Set("atBound", p.HitBound).Set("boundSide", p.BoundSide == null ? JsonValue.Null : (JsonValue)p.BoundSide).Set("nearBound", p.NearBound)
                 .Set("profile", p.Profile == null ? JsonValue.Null : p.Profile.ToJson(new[] { "68", "95" }))
-                .Set("prior", double.IsNaN(p.PriorSigma) ? JsonValue.Null : new JsonObject().Set("mean", p.PriorMean).Set("sigma", p.PriorSigma)))));
+                .Set("prior", double.IsNaN(p.PriorSigma) ? JsonValue.Null : new JsonObject().Set("mean", p.PriorMean).Set("sigma", p.PriorSigma).Set("side", p.PriorSide).Set("location", p.PriorLocation).Set("pull", F(p.PriorResidual(p.Value)))))));
             if (Correlation != null)
             {
                 int n = Parameters.Count; var rows = new JsonArray();
@@ -418,6 +439,10 @@ namespace UltrafastEngine.Plugins.Fitting
             for (int a = 0; a < n; a++)
             {
                 var p = rep.Parameters[a]; p.Value = x[a];
+                if (string.Equals(p.Path, FitValues.EnergyScalePath, StringComparison.OrdinalIgnoreCase))
+                    rep.Notes.Add("pulse energy scale " + p.Value.ToString("0.####", CultureInfo.InvariantCulture) + ": the pulse carries " + p.Value.ToString("0.####", CultureInfo.InvariantCulture) + " x the energy of the run file"
+                        + (double.IsNaN(p.PriorSigma) ? "" : "; its prior " + (p.PriorSide == "both" ? "" : p.PriorSide + "-side ") + "mean " + p.PriorMean.ToString("0.####", CultureInfo.InvariantCulture) + " +- " + p.PriorSigma.ToString("0.####", CultureInfo.InvariantCulture)
+                            + (p.PriorLocation.Length > 0 ? " (" + p.PriorLocation + ")" : "") + " pulls it by " + p.PriorResidual(p.Value).ToString("0.##", CultureInfo.InvariantCulture) + " sigma"));
                 p.Sigma = Math.Sqrt(Math.Max(0, C[a, a] * s2)) * p.Scale;
                 if (er.Samples != null && er.Samples.Count > 2 * n)
                 {
@@ -529,7 +554,7 @@ namespace UltrafastEngine.Plugins.Fitting
         private static IEnumerable<double> Penalties(double[] x, List<FitParameter> ps, List<FitCollector.Smoothness> regs, List<Dependence> deps)
         {
             for (int a = 0; a < ps.Count; a++)
-                if (!double.IsNaN(ps[a].PriorSigma)) yield return (x[a] - ps[a].PriorMean) / ps[a].PriorSigma;
+                if (!double.IsNaN(ps[a].PriorSigma)) yield return ps[a].PriorResidual(x[a]);
             foreach (var d in deps) foreach (var r in d.Penalty(x, ps)) yield return r;
             foreach (var r in regs)
             {

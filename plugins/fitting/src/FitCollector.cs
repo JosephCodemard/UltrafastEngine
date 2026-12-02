@@ -147,7 +147,7 @@ namespace UltrafastEngine.Plugins.Fitting
             if (prior != null && !prior.IsNull)
             {
                 if (prior.Kind == JsonKind.Number) { p.PriorMean = value; p.PriorSigma = prior.AsDouble(); }
-                else { var po = prior.AsObject(); p.PriorMean = po.GetDouble("mean", value); p.PriorSigma = po.GetDouble("sigma", double.NaN); }
+                else { var po = prior.AsObject(); p.PriorMean = po.GetDouble("mean", value); p.PriorSigma = po.GetDouble("sigma", double.NaN); FitParameter.ReadPriorExtras(p, po, label); }
                 if (!(p.PriorSigma > 0)) throw new JsonException("fit parameter " + label + ": prior sigma must be > 0");
             }
             if (double.IsNaN(p.Scale) && double.IsInfinity(p.Max - p.Min)) p.Scale = FitValues.TypicalScale(key, value);

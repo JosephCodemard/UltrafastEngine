@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Pulse energy scale fit parameter with a prior (2026-12-02, WP MD4)**
+- `pulse/energyScale` is a standard fit path: a factor on the pulse energy (`energyJ`, `averagePowerW`, `peakPowerW`), start 1. Priors take `side` (`both` / `upper` / `lower`, a one-sided prior for a power measured upstream of the losses) and `location`; the fit report gives each prior with `side`, `location` and `pull`, and a note says what the fitted scale means. Tests: known scale recovered, the Gaussian prior reaches the analytic MAP value (`FittingEnergyScaleTests`). Docs: [Fitting](docs/plugins/fitting.md#pulse-energy-scale).
+
 **Multipass cell toolkit (2026-12-02, WP MB3)**
 - New pure-Python `ultrafast.calc.multipass` (also `calc.cell.<name>`): `eigenmode` (round-trip ABCD, Kogelnik-Li), `reentrance` / `reentrant_separation` / `spot_pattern` (Herriott, `passes * theta = 2 pi k`), `pass_report` (beam radius, fluence and Kerr focal length per pass, departure from the eigenmode), `kerr_focal_length_m`, `kerr_lens_stability` (limit f = L/4 for a centred plate, self-consistent Kerr mode against power) and `cell_map` (heat-map arrays). Tests: `python/tests/test_multipass.py`.
 

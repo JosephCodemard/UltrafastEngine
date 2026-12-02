@@ -110,6 +110,23 @@ namespace UltrafastEngine.Plugins.Fitting
             return (cur, last, -1);
         }
 
+        /// <summary>The virtual path <c>pulse/energyScale</c>: a dimensionless factor on the pulse energy (1 = the energy in the run file).</summary>
+        public const string EnergyScalePath = "pulse/energyScale";
+        /// <summary>The pulse keys that set the energy; the scale multiplies every one that is present.</summary>
+        private static readonly string[] EnergyKeys = { "energyJ", "averagePowerW", "peakPowerW" };
+
+        private static bool IsEnergyScale(string path) => string.Equals(path.Trim(), EnergyScalePath, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Multiply the pulse energy of <paramref name="run"/> by <paramref name="scale"/> (energyJ, else averagePowerW, else peakPowerW).</summary>
+        private static void ScaleEnergy(JsonObject run, double scale)
+        {
+            var pulse = run.GetObject("pulse") ?? throw new JsonException("path " + EnergyScalePath + ": the run has no pulse");
+            bool any = false;
+            foreach (var key in EnergyKeys)
+                if (pulse.TryGet(key, out var v) && !v.IsNull) { pulse.Set(key, Value(v, double.NaN) * scale); any = true; }
+            if (!any) throw new JsonException("path " + EnergyScalePath + ": the pulse gives none of energyJ, averagePowerW or peakPowerW to scale");
+        }
+
         private static JsonValue Read((JsonValue C, string K, int I) t)
         {
             if (t.C == null) return null;
@@ -121,6 +138,7 @@ namespace UltrafastEngine.Plugins.Fitting
         public static double Get(JsonObject sys, JsonObject run, string path)
         {
             if (path.StartsWith("material:", StringComparison.OrdinalIgnoreCase)) return double.NaN;
+            if (IsEnergyScale(path)) return 1;
             var v = Read(Resolve(sys, run, path, false));
             if (v == null) return double.NaN;
             if (v.Kind == JsonKind.Number) return v.AsDouble();
@@ -131,6 +149,7 @@ namespace UltrafastEngine.Plugins.Fitting
         /// <summary>Set the number at a path (the "value" of a fit object there; created when missing).</summary>
         public static void Set(JsonObject sys, JsonObject run, string path, double value)
         {
+            if (IsEnergyScale(path)) { ScaleEnergy(run, value); return; }
             if (path.StartsWith("material:", StringComparison.OrdinalIgnoreCase))
             {
                 int sl = path.IndexOf('/'); if (sl < 0) throw new JsonException("path " + path + ": expected material:NAME/property");
@@ -149,7 +168,7 @@ namespace UltrafastEngine.Plugins.Fitting
         /// A number replaces the "value" of a fit object there, as <see cref="Set"/> does.</summary>
         public static void SetValue(JsonObject sys, JsonObject run, string path, JsonValue value)
         {
-            if (value.Kind == JsonKind.Number || path.StartsWith("material:", StringComparison.OrdinalIgnoreCase)) { Set(sys, run, path, value.AsDouble()); return; }
+            if (value.Kind == JsonKind.Number || IsEnergyScale(path) || path.StartsWith("material:", StringComparison.OrdinalIgnoreCase)) { Set(sys, run, path, value.AsDouble()); return; }
             var t = Resolve(sys, run, path, true);
             if (t.I >= 0) t.C.AsArray()[t.I] = value;
             else t.C.AsObject().Set(t.K, value);
@@ -158,6 +177,7 @@ namespace UltrafastEngine.Plugins.Fitting
         /// <summary>Replace the fit object at a path by a plain number (used to write the fitted system).</summary>
         public static void Freeze(JsonObject sys, JsonObject run, string path, double value)
         {
+            if (IsEnergyScale(path)) { ScaleEnergy(run, value); return; }
             if (path.StartsWith("material:", StringComparison.OrdinalIgnoreCase)) { Set(sys, run, path, value); return; }
             var t = Resolve(sys, run, path, true);
             if (t.I >= 0) t.C.AsArray()[t.I] = value;
@@ -176,6 +196,7 @@ namespace UltrafastEngine.Plugins.Fitting
         public static double TypicalScale(string key, double value)
         {
             var k = key;
+            if (k == "energyScale") return 0.2;
             if (k.EndsWith("Fs2")) return 500; if (k.EndsWith("Fs3")) return 5e3; if (k.EndsWith("Fs4")) return 5e4; if (k.EndsWith("Fs5")) return 5e5;
             if (k.EndsWith("S2")) return 5e-28; if (k.EndsWith("S3")) return 5e-42; if (k.EndsWith("S4")) return 5e-56;
             if (k.EndsWith("Fs")) return 20; if (k.EndsWith("Ps")) return 0.1;

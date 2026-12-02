@@ -1947,7 +1947,7 @@ One fit parameter.
 | `unit` | string |  |  | Unit label for reports |
 | `dependence` | object (`fitting:dependence`) |  |  | The value follows the condition variable: its coefficients are fitted instead (fitting across conditions) |
 | `perCondition` | boolean |  | false | Multi-condition fit: one value per training condition instead of one shared value |
-| `prior` | any |  |  | Gaussian prior: sigma (mean = initial) or {mean, sigma} |
+| `prior` | any |  |  | Gaussian prior: sigma (mean = initial) or {mean, sigma, side: both\|upper\|lower, location: label}; pulse/energyScale is a factor on the pulse energy |
 
 ### `fitting:surface`
 

@@ -4629,7 +4629,7 @@ class Fitting_parameter(TypedDict, total=False):
     perCondition: bool
     """Multi-condition fit: one value per training condition instead of one shared value Default: false."""
     prior: Any
-    """Gaussian prior: sigma (mean = initial) or {mean, sigma}"""
+    """Gaussian prior: sigma (mean = initial) or {mean, sigma, side: both|upper|lower, location: label}; pulse/energyScale is a factor on the pulse energy"""
     comment: Any
     """Free text."""
     description: Any
