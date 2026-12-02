@@ -72,6 +72,7 @@ namespace UltrafastEngine.Plugins.Fitting
             Register(new LevenbergMarquardt());
             Register(new CmaEs());
             Register(new EnsembleMcmc());
+            Register(new BayesianOptimiser());
         }
         public static void Register(IEstimator e) { lock (Map) Map[e.Name] = e; }
         public static IReadOnlyList<IEstimator> All { get { lock (Map) return Map.Values.OrderBy(e => e.Name).ToList(); } }
@@ -83,6 +84,7 @@ namespace UltrafastEngine.Plugins.Fitting
                 var alias = name.ToLowerInvariant().Replace("-", "").Replace("_", "");
                 if (alias == "lm" || alias == "levenbergmarquardt") return Map["levenbergMarquardt"];
                 if (alias == "cma" || alias == "cmaes") return Map["cmaes"];
+                if (alias == "bo" || alias == "bayesianoptimisation" || alias == "bayesianoptimization" || alias == "gp") return Map["bayesian"];
                 if (alias == "mcmc" || alias == "emcee" || alias == "ensemble") return Map["mcmc"];
                 throw new JsonException("fit: unknown estimator \"" + name + "\" (" + string.Join(", ", Map.Keys) + ")");
             }

@@ -285,7 +285,7 @@ same system file serves for fitting and for prediction.
 
 ```jsonc
 "fit": {
-  "estimator": "levenbergMarquardt",          // or "cmaes", "mcmc", or one a plugin registers
+  "estimator": "levenbergMarquardt",          // or "cmaes", "mcmc", "bayesian", or one a plugin registers
   "parameters": [                             // optional: numbers by path, in addition to the marked ones
     { "path": "instrument:spec/resolutionM", "initial": 1e-9, "min": 1e-10, "max": 5e-9 },
     { "path": "pulse/energyJ", "min": 1e-4, "max": 2e-3, "prior": { "mean": 1e-3, "sigma": 5e-5 } }
@@ -346,18 +346,24 @@ side), and a note says what the fitted scale means ("the pulse carries 0.93 x th
 |---|---|---|---|
 | `levenbergMarquardt` (default) | local, gradient-based least squares on scaled variables with bounds; forward-difference Jacobians | ~ (n + 1) × iterations | you start reasonably close; most fits |
 | `cmaes` | covariance-matrix adaptation evolution strategy: global, derivative-free; finishes with Levenberg–Marquardt (`polish`) | population × generations (4 + 3 ln n per generation, `maxIterations` 60) | several minima, a poor start, noisy costs; give `min`/`max` for every parameter |
+| `bayesian` | Bayesian optimisation: a Gaussian-process model (Matern 5/2) of the cost and expected-improvement sampling; global, no gradients, no polish | `evaluations` (default 60) in total | each simulation takes minutes and 60 runs is all you can afford; give `min`/`max` for every parameter |
 | `mcmc` | affine-invariant ensemble sampler (emcee stretch move) of the posterior exp(−χ²/2), started from a Levenberg–Marquardt optimum | walkers × steps (default max(2n+2, 8) × 200) | you need credible intervals and non-Gaussian uncertainties |
 
 Options are in the fit block. All estimators take `maxIterations`, `tolerance` and `seed`. CMA-ES also takes
 `population`, `sigma0` (initial step in units of each parameter's scale), `polish` and `polishIterations`. MCMC also
 takes `walkers`, `steps`, `burnIn` (fraction, 0.5), `thin`, `start` (`optimum` | `initial`) and `spread`.
+Bayesian optimisation takes `evaluations` (all simulations, 60), `initialPoints` (the start plus a Latin hypercube, `max(5, 5 n)`),
+`logCost` (model the logarithm of the cost, true) and `seed`; it searches the unit cube between `min` and `max` (unbounded parameters: start +- 10 x scale), so it never
+leaves the bounds, and the same seed gives the same evaluations. It returns the best point it evaluated and warns when the budget ended the search: refine from there with
+`levenbergMarquardt`, which also gives the uncertainties. It runs one simulation at a time (`parallel` is ignored). Test: the Branin function (minimum 0.397887) is reached
+within 1e-2 in at most 60 evaluations.
 `parallel: k` runs k simulations at a time: Jacobian columns, CMA-ES populations, MCMC half-ensembles. Each
 simulation already uses all cores for its FFTs, so this helps most for small grids.
 
 **Your own estimator.** Implement `IEstimator` (`Name`, `Description`, `Estimate(FitProblem, options)`) and call
 `Estimators.Register(new MyEstimator())` from a plugin. The problem gives the residual function (one simulation
 per call), bounds, scales and steps. Return the best point, plus posterior samples if you have them. Ensemble
-Kalman, Bayesian-optimisation and learned estimators plug in this way.
+Kalman and learned estimators plug in this way.
 
 ### What the fit does
 

@@ -144,8 +144,8 @@ def fit(parameters: Optional[Sequence[dict]] = None, estimator: Optional[str] = 
         terms: Optional[Sequence[Mapping[str, Any]]] = None, constraints: Optional[Sequence[Mapping[str, Any]]] = None,
         constraint_method: Optional[str] = None, **options: Any) -> dict:
     """The "fit" block: fit every transform number marked with fit_value (and ``parameters`` by path) to every instrument
-    with measured data. ``estimator`` "levenbergMarquardt" (default), "cmaes" or "mcmc"; ``options`` are the estimator's
-    (population, sigma0, walkers, steps, burnIn, seed, ...). ``profile=True`` adds profile-likelihood intervals to every
+    with measured data. ``estimator`` "levenbergMarquardt" (default), "cmaes", "mcmc" or "bayesian"; ``options`` are the estimator's
+    (population, sigma0, walkers, steps, burnIn, evaluations, seed, ...). ``profile=True`` adds profile-likelihood intervals to every
     parameter of ``fit.json``; ``spectral_bands`` is a list of ``{"name", "fromNm", "toNm"}`` for the per-condition energy fractions
     (docs/plugins/fitting.md#fit-diagnostics). ``terms`` and ``constraints`` are lists of ``shape_term`` / ``shape_constraint`` dicts (shape metrics of the
     spectrum or output pulse as cost terms and constraints; ``constraint_method`` "penalty" or "augmentedLagrangian",

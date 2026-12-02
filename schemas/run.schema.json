@@ -1190,7 +1190,7 @@
         },
         "estimator": {
           "type": "string",
-          "enum": ["levenbergMarquardt", "cmaes", "mcmc"],
+          "enum": ["levenbergMarquardt", "cmaes", "mcmc", "bayesian"],
           "description": "Fitting algorithm (plugins may register more) Default: levenbergMarquardt."
         },
         "maxIterations": {
@@ -1262,7 +1262,19 @@
         },
         "seed": {
           "type": "integer",
-          "description": "Random seed (CMA-ES, MCMC) Default: 1."
+          "description": "Random seed (CMA-ES, MCMC, Bayesian optimisation) Default: 1."
+        },
+        "evaluations": {
+          "type": "integer",
+          "description": "Bayesian optimisation: total simulations (initial design included) Default: 60."
+        },
+        "initialPoints": {
+          "type": "integer",
+          "description": "Bayesian optimisation: simulations of the initial design (the start plus a Latin hypercube) Default: max(5, 5 n)."
+        },
+        "logCost": {
+          "type": "boolean",
+          "description": "Bayesian optimisation: model the logarithm of the cost Default: true."
         },
         "profile": {
           "type": "boolean",

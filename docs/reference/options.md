@@ -1796,7 +1796,7 @@ Fit (fitting plugin). More: [plugins/fitting.md#fitting](../plugins/fitting.md#f
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `parameters` | array of `fitting:parameter` |  |  | Numbers to fit by path (in addition to the transform parameters marked for fitting) |
-| `estimator` | `"levenbergMarquardt"` \| `"cmaes"` \| `"mcmc"` |  | levenbergMarquardt | Fitting algorithm (plugins may register more) |
+| `estimator` | `"levenbergMarquardt"` \| `"cmaes"` \| `"mcmc"` \| `"bayesian"` |  | levenbergMarquardt | Fitting algorithm (plugins may register more) |
 | `maxIterations` | integer |  | 20 (LM), 60 (CMA-ES) | Iterations (LM) / generations (CMA-ES) |
 | `tolerance` | number |  | 1e-4 (LM), 1e-6 (CMA-ES) | Relative chi^2 change (LM) / cost spread (CMA-ES) that ends the fit |
 | `conditions` | array of `fitting:condition` |  |  | Operating conditions fitted together with one set of shared parameters (energies, angles, ...); empty: one condition, the run itself |
@@ -1812,7 +1812,10 @@ Fit (fitting plugin). More: [plugins/fitting.md#fitting](../plugins/fitting.md#f
 | `thin` | integer |  | 1 | MCMC thinning |
 | `start` | `"optimum"` \| `"initial"` |  | optimum | MCMC start: a Levenberg-Marquardt optimum or the initial values |
 | `spread` | number |  | 0.1 | MCMC starting ball (in units of each scale) |
-| `seed` | integer |  | 1 | Random seed (CMA-ES, MCMC) |
+| `seed` | integer |  | 1 | Random seed (CMA-ES, MCMC, Bayesian optimisation) |
+| `evaluations` | integer |  | 60 | Bayesian optimisation: total simulations (initial design included) |
+| `initialPoints` | integer |  | max(5, 5 n) | Bayesian optimisation: simulations of the initial design (the start plus a Latin hypercube) |
+| `logCost` | boolean |  | true | Bayesian optimisation: model the logarithm of the cost |
 | `profile` | boolean |  | false | Profile-likelihood intervals (68 % and 95 %) for the parameters: one constrained fit per interval end, valid where the covariance sigma is not (bounds, non-linear models) |
 | `profileParameters` | array |  |  | Names of the parameters to profile (default: all) |
 | `profileMaxRuns` | integer |  | 12 | Constrained fits allowed per interval end |
