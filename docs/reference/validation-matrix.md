@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **962 tests** in 103 classes. **663** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **971 tests** in 104 classes. **666** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -31,6 +31,7 @@ Every C# test of the engine: **962 tests** in 103 classes. **663** of them check
 | [Delayed light: the tail ledger, ghosts, echoes, coating ripple, scatter, detectors](#delayedlighttests) | `DelayedLightTests` | 34 | 12 |
 | [Cameras, wavefront sensor, Wigner and space-time probes](#diagnosticstests) | `DiagnosticsTests` | 5 | 4 |
 | [Diffraction by apertures](#diffractiontests) | `DiffractionTests` | 8 | 6 |
+| [Environment setting: gas, pressure, humidity, regions](#environmenttests) | `EnvironmentTests` | 9 | 3 |
 | [Fibres: frequency-dependent effective area and shock time](#fibermodeareatests) | `FiberModeAreaTests` | 7 | 7 |
 | [Fibre rate-equation gain with forward and backward ASE](#fiberrateequationtests) | `FiberRateEquationTests` | 10 | 6 |
 | [Fibres: capillary tapers and gradient fill](#fibertapertests) | `FiberTaperTests` | 5 | 5 |
@@ -588,6 +589,22 @@ Diffraction by apertures.
 | `SquareBeamThroughSquareAperture_CutMatchesTheSeparableFresnelIntegral` | separable Fresnel integral of a rectangular aperture | 2 % of the peak |
 | `SquareShapeOnARadialGrid_IsRejected_AndUnknownKindsAreErrors` | -- | -- |
 | `UniformBeamThroughRoundIris_OnAxisFluenceFollowsFresnelZones` | Born & Wolf 8.8: on-axis 4 I0 sin²(πN/2) | 0.3 %, 1.5 % |
+
+## EnvironmentTests
+
+Environment setting: gas, pressure, humidity, regions.
+
+| test | reference | tolerance |
+|---|---|---|
+| `DewPoint_GivesTheRelativeHumidityFromTheVapourPressures` | saturation vapour pressure of water: 1228 Pa at 10 C, 2339 Pa at 20 C (CIPM) | 0.5 % |
+| `EnvironmentN2_IsTheLibraryN2AtThatPressureAndTemperature` | -- | 1e-12 |
+| `Mixture_AddsRefractivityAndN2AtPartialPressure_AndKeepsTheRotationalComposition` | -- | -- |
+| `N2Gap_InTheEngine_HasTheB_AndTheDelayOfItsGas` | -- | B 1e-3 (electronic part: raman off), delay 2 % |
+| `N2_AgainstAirAtTheSamePressure_HasTheCatalogueRatios` | Borzsonyi 2008 (N2) against Ciddor 1996 (dry air): N2 refractivity 1.5-2.5 % above air; catalogue n2 8.0e-24 / 8.5e-24 | refractivity ratio 1.015-1.025; n2 ratio 1e-9; pressure scaling 5e-4 |
+| `RegionOfAnArgonCell_ChangesTheDelayOfItsElementsOnly` | -- | 2 % |
+| `StateKeysAtTheBuiltInAirDefaults_ReproduceTheBuiltInAir` | -- | -- |
+| `StateKeysTogetherWithApplyToGaps_AreAnErrorThatSaysHowToFixIt` | -- | -- |
+| `WaterFid_FollowsTheWaterColumn_AndNotTheHumidityOrTheLengthAlone` | linear response of a thin absorber: FID field proportional to the column density; power ratio 4 for a doubled column | 3 % of the power ratio; 1e-3 for equal columns |
 
 ## FiberModeAreaTests
 

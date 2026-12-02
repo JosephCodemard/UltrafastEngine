@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Environment setting: gas, pressure, humidity and regions (2026-12-02, WP MB5)**
+- `environment` takes `gas` (`"air"`, a species, or a mixture of mole fractions), `pressurePa`, `temperatureK`, `relativeHumidity` or `dewPointK`, `co2Ppm` and `regions` (`elements` or `zRangeM`, with their own state): every gap (and every use of "Air") becomes that gas, with its index, electronic n2, rotational Raman and ionisation data at the state. The hitran plugin's air takes the same state (the FID follows the water column density); a note per element reports gas, p, T, RH, water mole fraction and column. Gas-filled cells are regions. Python `build.environment(...)`, `build.environment_region(...)`. `EnvironmentTests` (8): N2 against air at the same pressure, FID proportional to the water column. `environment.air` is unchanged; using both with `applyToGaps` is an error.
+
 **Coatings plugin, linear analysis (2026-12-01, WP K5)**
 - New plugin `coatings` (compiled into the NativeAOT library as `UF_WITH_COATINGS`, Python module `ultrafast_coatings`): the JSON commands `coatings.response` (R, T, phase, group delay, GDD, TOD, s-p phase), `coatings.field_map` (|E|^2 per layer, stored energy, absorbed fraction), `coatings.penetration` (effective depth, Wigner delay), `coatings.emulate_measurement` (spectrophotometer slit, interferometer retrieval window) and `coatings.causal_complete` (minimum phase by Kramers-Kronig). New core hook `PluginContext.RegisterJsonCommand`, which adds a command to `Commands.Execute` (CLI, `uf_command`, `ultrafast.command`). [Docs](docs/plugins/coatings.md), `CoatingsTests`.
 **Nonlinear transform operators with physical intensity (2026-12-01, WP K3)**

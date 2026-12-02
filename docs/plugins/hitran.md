@@ -63,6 +63,11 @@ air (`"air": {"humidity": 0.2}` on the `gap`).
 | `dataDir`, `lineScale` | | folder of the line files; a factor on all line strengths |
 | `applyToGaps` | false | use this air as the "Air" of every gap (`environment.air` only) |
 
+**The lines follow the environment.** With the [environment keys](../reference/gases.md#the-environment) (`pressurePa`,
+`temperatureK`, `relativeHumidity` or `dewPointK`, `co2Ppm`, regions) the plugin's air takes its state from them: write
+`"environment": {"relativeHumidity": 0.45, "air": {"kind": "hitran"}}` (no `applyToGaps`). The free-induction decay of the water
+lines is proportional to the water column density N_w L (the run notes give it).
+
 **`environment.air` is opt-in.** Without `applyToGaps: true` the `environment.air` block does what it always did (it only
 supplies the air used for data quoted relative to air), so existing results do not change. When it is on, a note in the
 result says so, and `gap` elements may override it with their own `air`.
