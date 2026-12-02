@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **962 tests** in 103 classes. **663** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **968 tests** in 104 classes. **669** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -39,6 +39,7 @@ Every C# test of the engine: **962 tests** in 103 classes. **663** of them check
 | [Cw sources, nonlinear absorbing boundary, Gerchberg-Saxton, near-field maps](#fieldtoolstests) | `FieldToolsTests` | 6 | 5 |
 | [Thin-film materials catalogue (K4)](#filmcataloguetests) | `FilmCatalogueTests` | 5 | 4 |
 | [Fitting plugin: conditions, dependence, surfaces](#fittingconditionstests) | `FittingConditionsTests` | 15 | 9 |
+| [Fitting plugin: diagnostics](#fittingdiagnosticstests) | `FittingDiagnosticsTests` | 6 | 6 |
 | [Memory safety: fitting](#fittingmemorytests) | `FittingMemoryTests` | 2 | 2 |
 | [Foundations: JSON, expressions, NPZ, FFT, dispersion maths, materials, Fresnel, thin films, Treacy](#foundationtests) | `FoundationTests` | 10 | 7 |
 | [FROG geometries: PG, SD, XFROG, kind inference](#frogkindstests) | `FrogKindsTests` | 5 | 5 |
@@ -710,6 +711,19 @@ Fitting plugin: conditions, dependence, surfaces.
 | `Surface_KnownSmoothSurface_IsRecoveredAcrossSpectrumAndCondition` | synthetic: five spectral knots, each linear in a condition variable | 0.01 absolute on the knots relative to the central one |
 | `Surface_Penalties_VanishOnAPlane_AndGrowWithRoughness` | second differences of a straight line are zero | 1e-12 |
 | `Surface_SmoothnessPenalty_ReducesTheErrorOfASurfaceFittedToNoisyData` | -- | -- |
+
+## FittingDiagnosticsTests
+
+Fitting plugin: diagnostics.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Fit_OptimumOnABound_IsFlagged` | synthetic: the true FWHM (8 nm) lies above the allowed maximum (6 nm) | exact flag |
+| `Fit_Profile_AgreesWithTheCovarianceWhereTheProblemIsNearlyLinear` | a well-determined near-linear fit: the profile 68 % interval matches the covariance sigma | 15 % of sigma |
+| `Fit_SpectralMetrics_PerConditionAndBands` | a Gaussian spectrum: centroid = centre, complementary bands add to 1 | 2e-3 relative |
+| `Profile_BoundInsideTheInterval_StopsAtTheBound` | a bound inside the interval cuts it: the side stops at the bound and is flagged | exact |
+| `Profile_LinearProblem_EqualsTheAnalyticInterval` | linear least squares: the profile interval at delta chi^2 = 1 (3.84) is x +- sqrt(delta) sigma_x, sigma_x^2 = C_xx from (J^T J)^-1 | 1e-3 relative on the half-width |
+| `Profile_NonLinearCost_FindsTheExactCrossings` | profile of a non-quadratic cost: chi^2 = (exp(u) - 1)^2 / s^2 has the exact 1-sigma ends ln(1 +- s) | 1e-3 absolute in u |
 
 ## FittingMemoryTests
 

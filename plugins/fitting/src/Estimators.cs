@@ -15,18 +15,18 @@ namespace UltrafastEngine.Plugins.Fitting
     /// </summary>
     public sealed class FitProblem
     {
-        public int N { get; internal set; }
-        public double[] X0 { get; internal set; }
-        public double[] Min { get; internal set; }
-        public double[] Max { get; internal set; }
-        public double[] Scale { get; internal set; }
-        public double[] Step { get; internal set; }
-        public string[] Names { get; internal set; }
+        public int N { get; set; }
+        public double[] X0 { get; set; }
+        public double[] Min { get; set; }
+        public double[] Max { get; set; }
+        public double[] Scale { get; set; }
+        public double[] Step { get; set; }
+        public string[] Names { get; set; }
         /// <summary>Residuals at x (a simulation). Throws OperationCanceledException when cancelled.</summary>
-        public Func<double[], double[]> Residuals { get; internal set; }
+        public Func<double[], double[]> Residuals { get; set; }
         /// <summary>Evaluations allowed to run at the same time (population estimators).</summary>
-        public int Parallel { get; internal set; } = 1;
-        public CancellationToken Cancel { get; internal set; }
+        public int Parallel { get; set; } = 1;
+        public CancellationToken Cancel { get; set; }
 
         public double Cost(double[] x) { var r = Residuals(x); double s = 0; foreach (var v in r) s += v * v; return s; }
         public double[] Clip(double[] x) { var y = new double[N]; for (int i = 0; i < N; i++) y[i] = Math.Max(Min[i], Math.Min(Max[i], x[i])); return y; }

@@ -66,7 +66,13 @@ namespace UltrafastEngine.Plugins.Fitting
                 .Bool("polish", "CMA-ES: finish with Levenberg-Marquardt", "true")
                 .Int("walkers", "MCMC walkers", "max(2n + 2, 8)").Int("steps", "MCMC steps", "200").Num("burnIn", "", "MCMC burn-in fraction", "0.5")
                 .Int("thin", "MCMC thinning", "1").Enum("start", new[] { "optimum", "initial" }, "MCMC start: a Levenberg-Marquardt optimum or the initial values", "optimum")
-                .Num("spread", "", "MCMC starting ball (in units of each scale)", "0.1").Int("seed", "Random seed (CMA-ES, MCMC)", "1"));
+                .Num("spread", "", "MCMC starting ball (in units of each scale)", "0.1").Int("seed", "Random seed (CMA-ES, MCMC)", "1")
+                .Bool("profile", "Profile-likelihood intervals (68 % and 95 %) for the parameters: one constrained fit per interval end, valid where the covariance sigma is not (bounds, non-linear models)", "false")
+                .Free("profileParameters", ParamType.Array, "Names of the parameters to profile (default: all)")
+                .Int("profileMaxRuns", "Constrained fits allowed per interval end", "12")
+                .ListOf("spectralBands", "fitting:band", "Wavelength bands whose energy fraction is reported per condition and spectrometer next to the centroid and rms width"));
+            ctx.RegisterSpecKeys(new ComponentSpec("fitting:band", "", "A wavelength band for the spectral metrics of a fit (fitting plugin).").DocAt("plugins/fitting.md#fit-diagnostics")
+                .Str("name", "Label", "fromNm-toNm").Num("fromNm", "nm", "Lower edge", "0").Num("toNm", "nm", "Upper edge (omit: no upper edge, e.g. everything above 1100 nm)"));
             ctx.RegisterSpecKeys(new ComponentSpec("fitting:condition", "", "One operating condition of a multi-condition fit (fitting plugin).").DocAt("plugins/fitting.md#fitting-across-conditions")
                 .Str("name", "Label (unique); used in the report as condition/instrument", required: true)
                 .Bool("heldOut", "Not in the cost: predicted from the fit and compared with its data afterwards", "false")
