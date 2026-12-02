@@ -4342,7 +4342,7 @@ class Fitting_fit(TypedDict, total=False):
     """Fit (fitting plugin). (docs/plugins/fitting.md#fitting) [plugin: fitting]"""
     parameters: List["Fitting_parameter"]
     """Numbers to fit by path (in addition to the transform parameters marked for fitting)"""
-    estimator: Literal["levenbergMarquardt", "cmaes", "mcmc"]
+    estimator: Literal["levenbergMarquardt", "cmaes", "mcmc", "bayesian"]
     """Fitting algorithm (plugins may register more) Default: levenbergMarquardt."""
     maxIterations: int
     """Iterations (LM) / generations (CMA-ES) Default: 20 (LM), 60 (CMA-ES)."""
@@ -4375,7 +4375,13 @@ class Fitting_fit(TypedDict, total=False):
     spread: float
     """MCMC starting ball (in units of each scale) Default: 0.1."""
     seed: int
-    """Random seed (CMA-ES, MCMC) Default: 1."""
+    """Random seed (CMA-ES, MCMC, Bayesian optimisation) Default: 1."""
+    evaluations: int
+    """Bayesian optimisation: total simulations (initial design included) Default: 60."""
+    initialPoints: int
+    """Bayesian optimisation: simulations of the initial design (the start plus a Latin hypercube) Default: max(5, 5 n)."""
+    logCost: bool
+    """Bayesian optimisation: model the logarithm of the cost Default: true."""
     profile: bool
     """Profile-likelihood intervals (68 % and 95 %) for the parameters: one constrained fit per interval end, valid where the covariance sigma is not (bounds, non-linear models) Default: false."""
     profileParameters: List[Any]

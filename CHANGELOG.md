@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Bayesian-optimisation estimator (2026-12-02, WP MD1b)**
+- `fit.estimator: "bayesian"`: a Gaussian-process surrogate (Matern 5/2, one length scale per parameter by marginal likelihood, hand-written Cholesky) with expected-improvement sampling, for fits where every simulation is expensive. Bounded, deterministic for a given `seed`; options `evaluations` (60), `initialPoints`, `logCost`. Finds the Branin minimum 0.397887 within 1e-2 in 60 evaluations (`BayesianOptimisationTests`).
+
 **Shape metrics as fit cost terms and constraints (2026-12-02, WP MD2)**
 - `fit.terms` and `fit.constraints` use shape metrics of the simulated spectrum (`centroidNm`, `rmsWidthNm`, `bandFraction`, `edgeLowNm` / `edgeHighNm` / `edgeWidthNm`) and output pulse (`fwhmS`, `mainLobeFraction`, `satelliteCount`, `peakPowerW`, `energyJ`, `gddFs2` and `systemGddFs2` (output over input) at the carrier, at a wavelength or over a band) as cost terms and as `atMost` / `atLeast` / `equals` constraints, enforced by `penalty` or `augmentedLagrangian` rounds (`constraintMethod`, `penaltyWeight`, `penaltyGrowth`, `constraintRounds`, `constraintTolerance`). A fit needs no recorded data when it has terms. `fit.json -> shape` reports values, violations and multipliers. Python `fit(terms=, constraints=)`, `shape_term`, `shape_constraint`. Test: a chirp constrained to FWHM >= 150 fs reaches the analytic GDD and multiplier by both methods.
 
