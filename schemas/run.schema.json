@@ -146,6 +146,17 @@
       ],
       "description": "Partially coherent beam: a run over coherent modes (docs/reference/transverse.md#partial-coherence)"
     },
+    "analysis": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/obj.analysis"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "Analyses that rerun the system (docs/reference/run-spec.md#pedestal-decomposition)"
+    },
     "fit": {
       "anyOf": [
         {
@@ -1172,6 +1183,87 @@
         }
       },
       "required": ["m2"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.analysis": {
+      "type": "object",
+      "description": "Analyses of a run (docs/reference/run-spec.md#pedestal-decomposition).",
+      "properties": {
+        "pedestalDecomposition": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.pedestalDecomposition"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Where the energy before and behind the pulse comes from: reruns with each source off"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.pedestalDecomposition": {
+      "type": "object",
+      "description": "Pedestal decomposition: energy per window per source (docs/reference/run-spec.md#pedestal-decomposition).",
+      "properties": {
+        "windowsS": {
+          "description": "Windows [[t0, t1], ...] in s from the pulse peak (negative before it), or objects {name, fromS, toS}"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Sources to separate: input (pulse.pedestal), ghosts, hitran (gas lines), raman, nonlinear; default all five"
+        },
+        "at": {
+          "type": "string",
+          "description": "Where the field is read (end, or a probed element id) Default: end."
+        },
+        "attribution": {
+          "type": "string",
+          "enum": ["both", "leaveOneOut"],
+          "description": "both: also a run with only each source on (needed for the trace fit); leaveOneOut: only the runs with one source off Default: both."
+        },
+        "target": {
+          "type": "object",
+          "description": "A measured pedestal to explain: {timesS, relativeIntensities} (time from the peak, intensity relative to the peak); default the simulated pedestal"
+        },
+        "weightFloor": {
+          "type": "number",
+          "description": "Trace fit: each sample is weighted by 1 / (|target| + weightFloor max|target|) Default: 1e-3."
+        },
+        "maxPoints": {
+          "type": "integer",
+          "description": "Samples of the traces written for the figure Default: 4000."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["windowsS"],
       "patternProperties": {
         "^_": {}
       },

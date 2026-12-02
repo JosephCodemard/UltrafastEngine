@@ -55,6 +55,7 @@ Paths are under `src/UltrafastEngine.Core/` unless stated. Line counts change; u
 | `Specs/Fidelity.cs` | `FidelityPlan`, `Fidelity` | the run-level `fidelity` bundles (applied in `RunSpec.FromJson`) and the unreliability warnings after a run |
 | `Numerics/Fp32Emulation.cs` | `Fp32EmulatedBackend` | `cpu-fp32`: nonlinear operator in single precision, for the FP32 study |
 | `Engine/PartialCoherence.cs` | `PartialCoherence` | a run over coherent modes |
+| `Engine/PedestalDecomposition.cs` | `PedestalDecomposition` | the run repeated with each pedestal source off and alone (`analysis.pedestalDecomposition`), window energies and the NNLS trace fit |
 | `Results/` | `RunResult`, `PulseMetrics` | `summary.json`, `result.npz` |
 
 ## Physics

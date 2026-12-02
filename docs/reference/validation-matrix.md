@@ -2,13 +2,12 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1010 tests** in 110 classes. **703** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **997 tests** in 108 classes. **691** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
 | [AO plugin: deformable mirror, SLM, spectral shaper and AOPDF elements](#aodevicetests) | `AoDeviceTests` | 28 | 28 |
 | [Inter-pulse ASE (both directions, spectrally resolved) and the stress-birefringence pattern](#asestresstests) | `AseStressTests` | 9 | 9 |
-| [Fitting plugin: Bayesian optimisation](#bayesianoptimisationtests) | `BayesianOptimisationTests` | 4 | 4 |
 | [Beam sources and masks: Hermite-Gauss, Laguerre-Gauss, Bessel, Airy, measured near fields, axicon, zone plate, vortex, slits](#beamsourcetests) | `BeamSourceTests` | 17 | 16 |
 | [Gaussian beam tracking: thermal lenses and spatio-temporal couplings](#beamtrackingtests) | `BeamTrackingTests` | 17 | 16 |
 | [Photo-ionisation and plasma](#birthphasetests) | `BirthPhaseTests` | 7 | 7 |
@@ -43,9 +42,7 @@ Every C# test of the engine: **1010 tests** in 110 classes. **703** of them chec
 | [Thin-film materials catalogue (K4)](#filmcataloguetests) | `FilmCatalogueTests` | 5 | 4 |
 | [Fitting plugin: conditions, dependence, surfaces](#fittingconditionstests) | `FittingConditionsTests` | 15 | 9 |
 | [Fitting plugin: diagnostics](#fittingdiagnosticstests) | `FittingDiagnosticsTests` | 6 | 6 |
-| [Fitting plugin: pulse energy scale](#fittingenergyscaletests) | `FittingEnergyScaleTests` | 4 | 3 |
 | [Memory safety: fitting](#fittingmemorytests) | `FittingMemoryTests` | 2 | 2 |
-| [Fitting plugin: shape metrics](#fittingshapetests) | `FittingShapeTests` | 11 | 11 |
 | [Foundations: JSON, expressions, NPZ, FFT, dispersion maths, materials, Fresnel, thin films, Treacy](#foundationtests) | `FoundationTests` | 10 | 7 |
 | [FROG geometries: PG, SD, XFROG, kind inference](#frogkindstests) | `FrogKindsTests` | 5 | 5 |
 | [Gain catalogue consistency (Fuchtbauer-Ladenburg)](#gaincatalogueconsistencytests) | `GainCatalogueConsistencyTests` | 2 | 2 |
@@ -85,6 +82,7 @@ Every C# test of the engine: **1010 tests** in 110 classes. **703** of them chec
 | [Fitting plugin: nonlinear operators (kerr, freeCarriers)](#nonlinearoperatortests) | `NonlinearOperatorTests` | 6 | 5 |
 | [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 5 | 5 |
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 9 | 6 |
+| [Pedestal decomposition](#pedestaldecompositiontests) | `PedestalDecompositionTests` | 6 | 6 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
@@ -167,17 +165,6 @@ Inter-pulse ASE (both directions, spectrally resolved) and the stress-birefringe
 | `Ase_UniformInversion_IsNspHnuDnuGMinusOne_BothEnds_BothPolarisations` | single-mode ASE per polarisation P = n_sp h nu dnu (G - 1), n_sp = sigma_e N2 / (sigma_e N2 - sigma_a N1) (Desurvire, Erbium-doped fiber amplifiers, 1994; Siegman, Lasers, ch. 6) | 1e-12 (uniform inversion: the slice step is exact) |
 | `StressPattern_BeamAverage_EqualsTheLumpedDepolarisation_AndHasFourLobes` | Koechner, Solid-State Laser Engineering, ch. 7: the beam average of the four-lobed pattern, D = (1 - <cos delta>) / 4, delta = C r^2 / r0^2 | 1e-6 (quadrature on the grid; the Gaussian is well inside the grid) |
 | `StressPattern_InAGainElement_AgreesWithTheLumpedValue_AndTheProfileCarriesY` | the pattern on a cartesian grid carries the same beam-averaged loss as the lumped depolarisation reported by the element | 5 % at the exit radius (the gain is not uniform over the beam) |
-
-## BayesianOptimisationTests
-
-Fitting plugin: Bayesian optimisation.
-
-| test | reference | tolerance |
-|---|---|---|
-| `Bayesian_Branin_ReachesTheMinimumIn60Evaluations` | Branin-Hoo function: global minimum 0.397887 (Dixon and Szego 1978); at most 60 evaluations | 1e-2 absolute |
-| `Bayesian_IsDeterministicAndStaysInTheBounds` | same seed, same evaluations; points stay inside the bounds | -- |
-| `Bayesian_IsRegisteredAndToleratesUnboundedParametersAndFailures` | registered as "bayesian"; unbounded parameters search inside +-10 scale; a failed simulation does not stop the search | -- |
-| `GaussianProcess_InterpolatesAndExpectedImprovementIsAnalytic` | Gaussian process: interpolates smooth data; Cholesky reproduces the matrix; expected improvement at mean = best, sd = 1 is the normal density at 0 | 1e-9 ... 1e-3 |
 
 ## BeamSourceTests
 
@@ -773,17 +760,6 @@ Fitting plugin: diagnostics.
 | `Profile_LinearProblem_EqualsTheAnalyticInterval` | linear least squares: the profile interval at delta chi^2 = 1 (3.84) is x +- sqrt(delta) sigma_x, sigma_x^2 = C_xx from (J^T J)^-1 | 1e-3 relative on the half-width |
 | `Profile_NonLinearCost_FindsTheExactCrossings` | profile of a non-quadratic cost: chi^2 = (exp(u) - 1)^2 / s^2 has the exact 1-sigma ends ln(1 +- s) | 1e-3 absolute in u |
 
-## FittingEnergyScaleTests
-
-Fitting plugin: pulse energy scale.
-
-| test | reference | tolerance |
-|---|---|---|
-| `EnergyScale_GaussianPrior_PullsToTheAnalyticMap` | linear least squares with a Gaussian prior: s = (sum a y / sigma^2 + m / tau^2) / (sum a^2 / sigma^2 + 1 / tau^2) | 1e-4 relative |
-| `EnergyScale_NoPrior_RecoversTheKnownScale` | synthetic: data generated at a known energy scale by the same forward model, no prior | 1e-4 relative |
-| `EnergyScale_ScalesEnergyOrPowerOfThePulse` | -- | -- |
-| `EnergyScale_UpperBoundPrior_ActsOnlyAboveTheBound` | one-sided prior: an upper bound below the data value pulls like a Gaussian; one above it does nothing | 1e-4 relative |
-
 ## FittingMemoryTests
 
 Memory safety: fitting.
@@ -792,24 +768,6 @@ Memory safety: fitting.
 |---|---|---|
 | `Fit_ManyEvaluations_KeepABoundedNumberOfFullResults` | a fit keeps the latest and the best result only (the old residual cache kept up to 65) | at most 4 full results alive at any time, with 28 evaluations |
 | `Fit_ResultIsBitIdenticalToTheUnboundedCacheVersion` | values recorded from the fit before the memory changes (the cache and slimming must not change a number) | 1e-9 relative (the last bits differ between CPU architectures) |
-
-## FittingShapeTests
-
-Fitting plugin: shape metrics.
-
-| test | reference | tolerance |
-|---|---|---|
-| `Constraint_AtMostAndEquality_HoldTheLimit` | the same constraint from the other side: starting at negative GDD the optimum is -g* | 5e-3 relative |
-| `Constraint_AugmentedLagrangian_SolvesTheKnownProblem` | analytic optimum of the constrained chirp problem: \|g\| = T^2 sqrt(1.25) / (4 ln2); multiplier 20 | 5e-3 relative |
-| `Constraint_BadInput_IsExplained` | errors name the key and the fix | message |
-| `Constraint_Inactive_LeavesTheOptimum` | constraint that already holds: no multiplier, the unconstrained optimum is kept | 1e-2 fs^2 |
-| `Constraint_PenaltyAndAugmentedLagrangian_Agree` | penalty and augmented Lagrangian reach the same optimum of the same constrained problem | 5e-3 relative |
-| `GddMetric_ReadsTheLinearSystemGdd` | a transform with a constant GDD of 3000 fs^2 on a transform-limited pulse: the output GDD is 3000 fs^2 at the carrier, at a wavelength and as a band mean | 1e-3 relative |
-| `LobeMetrics_CountsSatellitesAboveTheLevel` | two Gaussians 2 ps apart, the second at 30 % and a third at 5 %: satellites above the 10 % level are counted | exact count |
-| `LobeMetrics_Gaussian_MatchesTheAnalyticFractions` | Gaussian intensity: main lobe above level L holds erf(sqrt(ln(1/L))) of the energy; FWHM T | 1e-3 relative |
-| `ShapeTerm_WithoutConstraint_FindsTheTransformLimit` | Gaussian pulse: FWHM(g) = T sqrt(1 + (4 ln2 g / T^2)^2); unconstrained optimum g = 0 | 1e-2 fs^2 relative 1e-3 |
-| `SpectrumMetrics_Gaussian_MatchesTheAnalyticEdgesAndBands` | Gaussian spectrum exp(-(x - c)^2 / 2 s^2): the 10 % edges are c +- s sqrt(2 ln 10); centroid c, rms width s, band fraction erf | 1e-3 relative |
-| `SpectrumMetrics_OfARun_MatchTheGaussianPulse` | transform-limited Gaussian pulse: spectral rms width in frequency sigma_nu = 0.4413 / (2 sqrt(2 ln2) T) -> sigma_lambda = lambda^2 sigma_nu / c; centroid at the carrier | 1e-2 relative (width), 1e-3 (centroid) |
 
 ## FoundationTests
 
@@ -1441,6 +1399,19 @@ Regressions from the open-bug sweep.
 | `SequentialSplitter_FedBeamOutsideTheGrid_IsReportedAndBooked_NotRenormalised` | -- | -- |
 | `SpectrumArrays_AreInGridUnits_AndTheLabelsSayHowToConvert` | Parseval for the engine's unnormalised DFT: E = sum \|A_k\|^2 dt / N = (1/2 pi) integral \|A dt\|^2 d omega; output_ax_* / output_spectrum are in grid units, not sqrt(W) and not per unit omega | 1e-9 |
 | `TiltedPlate_WithoutBeam_HasTheRefractedColoursGdd_AndMatchesTheTrackedBeam` | plane-wave phase of a tilted plate: k_z d with k_z = (w/c) sqrt(n^2 - sin^2 theta), plus the air path to the plane normal to the beam | 1e-4 |
+
+## PedestalDecompositionTests
+
+Pedestal decomposition.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Decomposition_FitsASyntheticMeasuredPedestalExactly` | a synthetic pedestal built as 0.5 x (input alone) + 2 x (ghosts alone) on the clean pulse is explained by NNLS scales 0.5 and 2 | 1e-6 relative |
+| `Decomposition_RecoversIndependentSatellitesAndReportsTheirProduct` | a pre-pulse of relative intensity 1e-3 carries 1e-3 of the pulse energy; the first ghost of a plate carries R^2 (R = ((n-1)/(n+1))^2) at 2 n_g d / c; two satellites in different windows add exactly, their product is the interaction in a third window | 0.1 % (pre-pulse), 3 % (ghost: normal-incidence Fresnel), 10 % (cross term) |
+| `LeaveOneOut_ReportsRemovedSharesOnly` | leave-one-out alone: the removed shares equal the analytic satellite energies, no interaction is reported and no fit is made | 0.1 % |
+| `Nnls_RecoversNonNegativeCoefficientsExactly` | least squares with b = A x_true, x_true >= 0, is solved exactly; a negative unconstrained solution is clamped to 0 (Lawson and Hanson 1974) | 1e-10 relative |
+| `NonlinearAndRamanSources_AreZeroInALinearSystem` | in a system with no nonlinear element the nonlinear and Raman switches change nothing: their shares are 0 (and raman, which needs nonlinear, takes its marginal path) | 1e-9 of the pre-pulse energy |
+| `SwitchOff_EditsOnlyWhatTheSourceIs` | a source that is not in the system is reported absent and costs no run; the hitran switch keeps the state of the air | exact |
 
 ## PhysicsReviewTests
 

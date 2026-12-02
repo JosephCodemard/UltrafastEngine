@@ -270,6 +270,10 @@ A passive resonator around ``elements`` (docs/reference/oscillators.md#resonator
 
 A partially coherent source (``run_spec(coherence=...)``; docs/reference/transverse.md#partial-coherence): a Gaussian-Schell beam of quality ``m2`` as an incoherent sum of Hermite-Gauss modes, one complete run each, on a cartesian grid.
 
+### `pedestal_decomposition(windows_s: Sequence[Any], sources: Optional[Sequence[str]] = None, *, at: Optional[str] = None, attribution: Optional[str] = None, target: Optional[Mapping[str, Any]] = None, weight_floor: Optional[float] = None, max_points: Optional[int] = None) -> dict`
+
+Where does the energy before and behind the pulse come from (``run_spec(analysis=...)``; docs/reference/run-spec.md#pedestal-decomposition)? The engine reruns the system with each of ``sources`` ("input", "ghosts", "hitran", "raman", "nonlinear") off and alone and reports the energy per window (``windows_s``: ``[t0, t1]`` in s from the pulse peak, or ``{"name", "fromS", "toS"}``), the interaction and a non-negative least-squares fit of the traces to ``target`` (``{"timesS", "relativeIntensities"}``, a measured pedestal; default the simulated one). Use as ``analysis={"pedestalDecomposition": pedestal_decomposition(...)}``.
+
 ### `grating(id: str, lines_per_mm: float, aoi_deg: float, order: int = -1, efficiency: Optional[float] = None, **extra) -> 'T.GratingElement'`
 
 One diffraction grating. With the beam tracked (an ``inputBeam``) it disperses the beam: sin(theta_out) = sin(theta_in) + m lambda / period with signed angles in the unfolded beam (a second grating that undoes it has ``aoi_deg`` = the first's diffraction angle and the opposite order), anamorphic magnification, angular dispersion, pulse-front tilt, and the group-delay dispersion of the spatio-temporal couplings (docs/reference/components.md#spatio-temporal-couplings).
@@ -482,7 +486,7 @@ Where a curve instrument takes its readings (docs/reference/instruments.md#axis-
 
 Physics switches of a run (``run_spec(physics=...)``). ``beam_tracking``: "auto" | "on" | "off" (Gaussian q tracking from the ``input_beam``); ``spatio_temporal``: "auto" | "on" | "track" | "profile" | "off" -- angular / spatial dispersion and pulse-front tilt carried with the tracked beam, their dispersion applied to the pulse ("track": reported only; "profile": gratings and tilted surfaces tilt each frequency of a carried cartesian profile instead); ``transverse``: the default spatial model. Other keys (``nonlinear``, ``raman``, ...) go through ``extra``.
 
-### `run_spec(pulse: Mapping[str, Any], name: str = 'run', grid: Optional[Mapping[str, Any]] = None, physics: Optional[Mapping[str, Any]] = None, stepper: Optional[Mapping[str, Any]] = None, probes: Any = 'all', instruments: Optional[list] = None, overrides: Optional[list] = None, outputs: Optional[Mapping[str, Any]] = None, input_beam: Optional[Mapping[str, Any]] = None, compute: Optional[Mapping[str, Any]] = None, detectors: Optional[Mapping[str, Any]] = None, **extra) -> 'T.RunSpec'`
+### `run_spec(pulse: Mapping[str, Any], name: str = 'run', grid: Optional[Mapping[str, Any]] = None, physics: Optional[Mapping[str, Any]] = None, stepper: Optional[Mapping[str, Any]] = None, probes: Any = 'all', instruments: Optional[list] = None, overrides: Optional[list] = None, outputs: Optional[Mapping[str, Any]] = None, input_beam: Optional[Mapping[str, Any]] = None, compute: Optional[Mapping[str, Any]] = None, detectors: Optional[Mapping[str, Any]] = None, analysis: Optional[Mapping[str, Any]] = None, **extra) -> 'T.RunSpec'`
 
 A run spec. ``compute`` selects the compute back-end (:func:`compute`; GPU: ``compute(backend="auto")``). ``extra`` adds top-level keys provided by plugins, e.g. ``fit=`` (fitting plugin: ``from ultrafast_fitting import fit``).
 

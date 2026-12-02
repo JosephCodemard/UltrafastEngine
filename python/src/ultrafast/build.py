@@ -251,6 +251,17 @@ def coherence(m2: float, modes: Optional[int] = None, *, dimensions: Optional[in
     return _clean({"model": "gaussianSchell", "m2": m2, "modes": modes, "dimensions": dimensions, "element": element})
 
 
+def pedestal_decomposition(windows_s: Sequence[Any], sources: Optional[Sequence[str]] = None, *, at: Optional[str] = None, attribution: Optional[str] = None,
+                           target: Optional[Mapping[str, Any]] = None, weight_floor: Optional[float] = None, max_points: Optional[int] = None) -> dict:
+    """Where does the energy before and behind the pulse come from (``run_spec(analysis=...)``; docs/reference/run-spec.md#pedestal-decomposition)?
+    The engine reruns the system with each of ``sources`` ("input", "ghosts", "hitran", "raman", "nonlinear") off and alone and reports the energy per
+    window (``windows_s``: ``[t0, t1]`` in s from the pulse peak, or ``{"name", "fromS", "toS"}``), the interaction and a non-negative least-squares fit
+    of the traces to ``target`` (``{"timesS", "relativeIntensities"}``, a measured pedestal; default the simulated one). Use as
+    ``analysis={"pedestalDecomposition": pedestal_decomposition(...)}``."""
+    return _clean({"windowsS": [list(w) if not isinstance(w, Mapping) else dict(w) for w in windows_s], "sources": list(sources) if sources is not None else None,
+                   "at": at, "attribution": attribution, "target": target, "weightFloor": weight_floor, "maxPoints": max_points})
+
+
 def grating(id: str, lines_per_mm: float, aoi_deg: float, order: int = -1, efficiency: Optional[float] = None, **extra) -> "T.GratingElement":
     """One diffraction grating. With the beam tracked (an ``inputBeam``) it disperses the beam: sin(theta_out) = sin(theta_in) + m lambda / period
     with signed angles in the unfolded beam (a second grating that undoes it has ``aoi_deg`` = the first's diffraction angle and the opposite
@@ -802,12 +813,13 @@ def physics(*, beam_tracking: Any = None, spatio_temporal: Any = None, transvers
 def run_spec(pulse: Mapping[str, Any], name: str = "run", grid: Optional[Mapping[str, Any]] = None, physics: Optional[Mapping[str, Any]] = None,
              stepper: Optional[Mapping[str, Any]] = None, probes: Any = "all", instruments: Optional[list] = None,
              overrides: Optional[list] = None, outputs: Optional[Mapping[str, Any]] = None, input_beam: Optional[Mapping[str, Any]] = None,
-             compute: Optional[Mapping[str, Any]] = None, detectors: Optional[Mapping[str, Any]] = None, **extra: Any) -> "T.RunSpec":
+             compute: Optional[Mapping[str, Any]] = None, detectors: Optional[Mapping[str, Any]] = None,
+             analysis: Optional[Mapping[str, Any]] = None, **extra: Any) -> "T.RunSpec":
     """A run spec. ``compute`` selects the compute back-end (:func:`compute`; GPU: ``compute(backend="auto")``).
     ``extra`` adds top-level keys provided by plugins, e.g. ``fit=`` (fitting plugin: ``from ultrafast_fitting import fit``)."""
     return _clean({"format": "ultrafast-run", "version": 2, "name": name, "pulse": pulse, "grid": grid, "physics": physics,
                    "stepper": stepper, "probes": probes, "instruments": instruments, "overrides": overrides,
-                   "outputs": outputs, "inputBeam": input_beam, "compute": compute, "detectors": detectors, **extra})
+                   "outputs": outputs, "inputBeam": input_beam, "compute": compute, "detectors": detectors, "analysis": analysis, **extra})
 
 
 def compute(backend: Optional[str] = None, *, threads: Optional[int] = None, fft: Optional[str] = None, device: Optional[int] = None,

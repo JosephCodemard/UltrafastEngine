@@ -1636,3 +1636,16 @@ Open: the engine run report does not yet print per-pass radii (the Python `pass_
 ## Stage 121 -- WP MD1b: Bayesian-optimisation estimator  (2026-12-02, `dev/wp-md1b`, macOS arm64)
 
 `plugins/fitting/src/BayesianOptimisation.cs` adds the estimator `bayesian` (`BayesianOptimiser`), `GaussianProcess` (Matern 5/2, one length scale per parameter chosen by a coordinate search on the marginal likelihood with a weak log-normal prior, variance profiled, nugget 1e-8) and `BayesianMath` (Cholesky, triangular solves, normal CDF, expected improvement, maximisation by random candidates plus a pattern search). Decisions: the search runs in the unit cube of the bounds (unbounded parameters: start +- 10 scale); the cost is modelled as log(cost + 1e-6 max) by default because chi^2 spans decades; the initial design is the start plus a Latin hypercube; failed simulations count as the worst finite cost; no polish and no `parallel` (one point per step), so the result is the best point seen and a warning says the budget ended it. One seeded `System.Random` makes it deterministic. New keys `evaluations`, `initialPoints`, `logCost` are declared in `FittingPlugin.cs` and regenerated. Tests `BayesianOptimisationTests` (4): Branin within 1e-2 in 60 evaluations for seeds 1-3, determinism, analytic EI and Cholesky, unbounded and failing problems.
+
+## Stage 122 -- WP MC2: pedestal decomposition  (2026-12-02, `dev/wp-mc2`, macOS arm64)
+
+New run-spec key `analysis.pedestalDecomposition` (`Engine/PedestalDecomposition.cs`, dispatched in `Simulation.Run` like `coherence`; declared in
+`BuiltInOptions.cs`; Python `build.pedestal_decomposition`, figure `up.pedestal_decomposition`). Decisions: the key is `windowsS` (matching `hitran.fid`
+and the unit-in-key rule), not the roadmap's `windows`; every rerun is built from deep-copied JSON (no mutate-and-restore), with the grid frozen from the full
+run (`n`, `windowS`, tail window) and the windows measured from that run's peak, on `TailLedger.Composite` when there is a tail. Sources are switched
+off in JSON: `pulse.pedestal` removed, `ghosts` keys set false, `kind: "hitran"` air replaced by Ciddor of the same state, `physics.raman` / `nonlinear`
+false. Per window: `removed` (leave-one-out), `alone` (only the source, minus the clean pulse) and `interaction` (the rest); the trace fit is a hand-written
+Lawson-Hanson NNLS on the window samples with relative weights, against the simulated pedestal or a measured `target`. Raman alone acts only through the
+nonlinear response, so its alone share is the marginal one. Tests: `PedestalDecompositionTests` (6: NNLS exact; pre-pulse and ghost energies per window with the
+cross term as interaction; synthetic 0.5 / 2 pedestal recovered; switches), Python builder, run and figure. Open: substrate echoes and coating ripple are not
+switchable sources; no end-to-end test with the hitran plugin or a Kerr element (the switches are unit-tested); the figure is a first version.

@@ -187,6 +187,69 @@ A partially coherent source: a run over coherent modes ([Transverse](transverse.
 `m2` (required, at least 1), `modes` (12 per axis), `dimensions` (1 or 2), `element` (the element whose `transverse.initialProfile` the modes replace;
 default the first with one). The full list is in the [option reference](options.md#coherence).
 
+## `analysis`: pedestal decomposition
+
+`analysis.pedestalDecomposition` answers "where does the energy before and behind the pulse come from?". The engine runs the system once with
+everything on (the normal result), once with every listed source off (the clean pulse), and for each source once with only that source off and
+once with only that source on. The grid of the first run is frozen for all the others (`N`, window and tail window), the windows are measured
+from the peak of the first run, and the delayed-light tail is included, so the energies of different runs compare exactly.
+
+```jsonc
+"analysis": { "pedestalDecomposition": {
+    "windowsS": [[-12e-12, -6e-12], [40e-12, 60e-12]],             // s from the pulse peak, negative before it; or {name, fromS, toS}
+    "sources": ["input", "ghosts", "hitran", "raman", "nonlinear"] // default: all five
+} }
+```
+
+| source | switched off by | notes |
+|---|---|---|
+| `input` | removing `pulse.pedestal` | `noise` and every seed stay as they are |
+| `ghosts` | every `ghosts` of the elements set to `false` | substrate echoes and coating ripple are not switched |
+| `hitran` | line-by-line air replaced by Ciddor air of the same temperature, pressure, humidity and CO2 | the smooth index stays, so the main pulse does not move; needs the hitran plugin and usually `grid.tail` |
+| `raman` | `physics.raman = false` | |
+| `nonlinear` | `physics.nonlinear = false` | also switches Raman off |
+
+A listed source that is not in the system or run spec is reported as absent and costs no run. Other keys: `at` (`"end"`, or a probed element id),
+`attribution` (`"both"`, or `"leaveOneOut"`: skip the runs with only one source on, and with them the trace fit), `target`, `weightFloor`, `maxPoints`.
+The option reference lists them ([`pedestalDecomposition`](options.md#pedestaldecomposition)).
+
+**Result.** The run result carries an output of kind `pedestalDecomposition` (summary.json, `instruments`). For each window it holds the energy
+`energyJ` (and as a fraction of the output energy), the clean pulse's `baselineJ`, and with E(set) the window energy with that set of sources on:
+
+* `removedJ[s]` = E(all) - E(all but s): what the run loses without source s.
+* `aloneJ[s]` = E(only s) - E(none): what s adds to the clean pulse by itself.
+* `interactionJ` = E(all) - E(none) - sum of `aloneJ`: what the sources do not add (see below). Only with `attribution: "both"`: the removed shares contain the cross terms, so leave-one-out alone does not define it.
+
+When the sources do not overlap in time inside a window, their intensities add and `interactionJ` is 0 there and `removedJ[s]` = `aloneJ[s]`
+(`PedestalDecompositionTests`: a pre-pulse of relative intensity 1e-3 gives 1e-3 of the pulse energy, the first ghost of a 5 mm fused-silica plate
+the energy fraction R^2 at the round-trip delay, to the accuracy of the analytic value). The product of two satellites, the ghost of a
+pre-pulse, is not either source's alone: it appears as `interactionJ` in the window where it arrives, and as `removedJ` of both sources.
+
+**Trace fit.** The output also stores the window samples of the power traces (`delayS`, `fullW`, `baselineW`, `alone_<source>W`; the figure
+`up.pedestal_decomposition(result)` draws them with the shares per window). The engine fits the target trace by non-negative least squares,
+
+    min over a_s >= 0 of  sum_i w_i ( T_i - sum_s a_s dP_s,i )^2 ,   dP_s = P(only s) - P(none),   w_i = 1 / ( |T_i| + weightFloor max|T| ).
+
+By default T is the simulated pedestal (`P(all) - P(none)`): every `a_s` is 1 when the sources add, and a different value, or a large
+`relativeResidualRms` (the rms residual of the weighted problem relative to the rms of the weighted target, not an energy ratio), shows that they interact. With `target: {timesS, relativeIntensities}` (a measured trace: time from the peak, intensity
+relative to the peak, interpolated linearly in the logarithm) T is the measured pedestal minus the clean pulse's own power, and `a_s` says how many
+times the simulated source must be scaled to explain the measurement (0.5: the real ghost is half as strong as modelled). A synthetic pedestal built
+as 0.5 times the input source plus 2 times the ghosts is recovered as 0.5 and 2 to 1e-6. The relative weights keep the weak far pedestal from being
+ignored next to the strong near one; `weightFloor` (default 1e-3) stops noise-level samples from dominating.
+
+**Limits.**
+
+* Sources that overlap in time interfere in amplitude; their cross term is the interaction and is not shared among them. The fit then has residual.
+* `nonlinear` changes the main pulse itself (self-phase modulation, spectral broadening); most of its effect is in the main pulse and in `interactionJ`,
+  and `removedJ` is the better number. `raman` acts only through the nonlinear response, so its `aloneJ` is the marginal one: (nonlinear and Raman on)
+  minus (nonlinear on, Raman off). With `nonlinear` removed Raman goes too, so the two removals overlap.
+* A random pedestal (`ase`, `exponential`, `measured`) is one realisation with fixed seeds: its power agrees between runs, but a speckle
+  realisation is only equal in mean to a measured trace.
+* A window that reaches the grid edge counts light that wrapped around; the run warns. Energy outside every window is not attributed.
+* The run costs 2 n + 2 propagations for n sources present (n + 2 with `attribution: "leaveOneOut"`), on the frozen grid; instruments of the run spec are
+  run only in the first.
+* `analysis` cannot be combined with `coherence` or `fit`.
+
 ## `fit` (fitting plugin)
 Calibrates parameters of the system or the run against every instrument with `"measured"` data, then predicts
 everything else with error bars:
