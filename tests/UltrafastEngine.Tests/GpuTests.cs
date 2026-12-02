@@ -601,9 +601,10 @@ namespace UltrafastEngine.Tests
 
         /// <summary>A spatial bulk element with photo-ionisation (WP MB4): radial or cartesian, 1024 samples over 1 ps, self-steepening on.</summary>
         internal static RunResult SpatialPlasmaPlate(JsonObject compute, string material, JsonObject materials, JsonObject ionization, JsonValue pol, double energyJ, double lam,
-            double lengthM, double w0M, JsonObject transverse, double durationS = 50e-15)
+            double lengthM, double w0M, JsonObject transverse, double durationS = 50e-15, JsonObject extra = null)
         {
             var el = O("id", "p", "type", "bulk", "material", material, "lengthM", lengthM, "beam", O("kind", "gaussian", "w0M", w0M), "transverse", transverse);
+            if (extra != null) foreach (var kv in extra) el.Set(kv.Key, kv.Value);
             if (ionization != null) el.Set("ionization", ionization);
             var s = O("format", "ultrafast-system", "version", 2, "name", "spatial plasma", "elements", A(el));
             if (materials != null) s.Set("materials", materials);
@@ -628,6 +629,9 @@ namespace UltrafastEngine.Tests
                            return SpatialPlasmaPlate(c, "FusedSilica", null, O("skipNegligible", false, "bandGapEv", 7.5, "recombinationTimeS", 150e-15), O("angleDeg", 10.0, "ellipticity", 0.3), 3e-6, 800e-9, 0.3e-3, 20e-6, t); }),
                 ("glass MPI (K = 5), Drude at the carrier, prepared plasma, cartesian 16 x 16", true,
                     c => SpatialPlasmaPlate(c, "FusedSilica", null, O("skipNegligible", false, "model", "mpi", "photons", 5, "sigmaK", 1e-75, "frequencyResolved", false, "electronDensityM3", 1e23), "x", 4e-6, 800e-9, 0.3e-3, 20e-6, Cart(16, 60e-6))),
+                ("fused silica Keldysh with a two-photon-absorption time response (user kernel, the plasma adds to its U), radial 16 points", true,
+                    c => SpatialPlasmaPlate(c, "FusedSilica", null, O("skipNegligible", false), "x", 6e-6, 800e-9, 0.3e-3, 20e-6, Radial(16, 80e-6), 50e-15,
+                        O("timeResponse", O("kind", "twoPhotonAbsorption", "beta", 1e-11)))),
                 ("argon PPT (table), Drude at every frequency, radial 16 points", false,
                     c => SpatialPlasmaPlate(c, "argon", argon, O("skipNegligible", false), "x", 0.5e-3, 800e-9, 5e-3, 60e-6, Radial(16, 240e-6))),
             };

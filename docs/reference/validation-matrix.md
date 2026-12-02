@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1042 tests** in 114 classes. **732** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1045 tests** in 114 classes. **735** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -55,7 +55,7 @@ Every C# test of the engine: **1042 tests** in 114 classes. **732** of them chec
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 5 | 5 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 50 | 45 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 52 | 47 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [HITRAN FID diagnostics](#hitranfidtests) | `HitranFidTests` | 6 | 5 |
@@ -66,7 +66,7 @@ Every C# test of the engine: **1042 tests** in 114 classes. **732** of them chec
 | [Instrument device models: resolution, acceptance, detectors, filters](#instrumentdevicetests) | `InstrumentDeviceTests` | 8 | 3 |
 | [Instrument fixes: band edges, IAC peak, cross-correlator resolution and arms](#instrumentfixestests) | `InstrumentFixesTests` | 5 | 5 |
 | [Instruments: autocorrelators, spectrometer, compressor, polarimeter, d-scan](#instrumenttests) | `InstrumentTests` | 4 | 3 |
-| [Photo-ionisation and plasma](#ionizationtests) | `IonizationTests` | 15 | 13 |
+| [Photo-ionisation and plasma](#ionizationtests) | `IonizationTests` | 16 | 14 |
 | [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 11 | 11 |
 | [Lasers: Haus master equation, absorbers, cavities, apertures, carrier-resolved χ(2)](#lasertests) | `LaserTests` | 12 | 7 |
 | [Lens sampling warning](#lenssamplingtests) | `LensSamplingTests` | 1 | 1 |
@@ -982,6 +982,8 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `SinglePrecision_IsRefusedForHighDynamicRange_AndEveryReducedRunWarnsWithTheExpectedError` | G1: the 70 dB limit of the FP32 study (docs/reference/speed.md) holds for single as for mixed; every reduced-precision run on a GPU back-end warns with the expected error, with or without a device | -- |
 | `SinglePrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria` | acceptance of G1 (docs/reference/speed.md): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run, on every device that runs single precision (on a Mac: the Apple GPU and PoCL) | 1e-6, 1e-4 |
 | `SmallOrUnsupportedProblems_StayOnTheCpu_WithANote` | -- | -- |
+| `SpatialPlasma_ChangesTheField_AndRunsInDoubleUnderMixed` | WP MB4: the plasma changes the spatial result (so the parity test checks the plasma kernels), and with compute.precision mixed the element runs in double with a note (the plasma kernels exist in double only) | 1e-9 |
+| `SpatialPlasma_IonisationInGlassAndGas_MatchesTheCpu` | WP MB4: cross-check against the CPU solver (SpatialEnvelopeProblem.Nonlinear with PlasmaResponse.Run at every transverse point, DispersiveResponses.AddRate); the device evaluates MPI and Keldysh in closed form, PPT from the ln W / ln I table | 1e-9 (MPI, Keldysh; 1e-15 typical); 1e-4 field, 3e-3 peak density for PPT (table at channel kinks, as the 1-D device path; one step more or less) |
 | `SpatialReducedPrecision_EnvelopeAndChi2_MeetTheFp32Criteria` | acceptance of G7 (the FP32 criteria of docs/reference/speed.md for spatial elements): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run; single on every device that runs it (on a Mac: the Apple GPU and PoCL), mixed on the FP64 devices | 1e-6, 1e-4 |
 | `SpatialRotationalGas_ReducedPrecision_RunsInDoubleWithANote` | the precision rule: a spatial element with an orientational (rotational Raman) response runs in double under compute.precision mixed (its kernels exist in double only) and says so | 1e-09 |
 | `SpatialVectorKerr_ReducedPrecision_MeetsTheFp32Criteria` | acceptance of G7 for the vector spatial Kerr operator (coherent coupling x-y and the anisotropic Raman, radial and cartesian): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run, single on every device that runs it, mixed on FP64 devices | 1e-6, 1e-4 |
@@ -1146,6 +1148,7 @@ Photo-ionisation and plasma.
 
 | test | reference | tolerance |
 |---|---|---|
+| `Keldysh_FusedSilica_AgainstThePublishedRatioToTheKdpRate` | Rolle, Bergé, Duchateau & Skupin, "Filamentation of ultrashort laser pulses in silica glass and KDP crystal: a comparative study", arXiv:1405.4171 (2014), section II.B and Fig. 1(b): the standard Keldysh rate of fused silica (Ug = 9 eV, rho_nt = 2.1e22 cm^-3, n0 = 1.454, 800 nm) is 'in average about 70 times larger' than sigma_5 I^5 with sigma_5 = 1.0e-59 s^-1 cm^10 W^-5 for 10 <= I <= 200 TW/cm^2 (fetched 2026-12-02); the reduced mass is not printed there: m* = 0.635 m_e of their ref. [13] (Couairon et al., Phys. Rev. B 71, 125435 (2005)) is assumed; both sides are rates per neutral (s^-1), as in their Eqs. (4) and (6g). Sensitivity (physics review): the ratio is 125 at m* = 0.5 and 15 at m* = 1.0; the average is taken as the mean of ln(ratio) over lg I (36 median, 51 linear in I, 84 arithmetic in lg I), while the ratio itself runs from 11 to 191 over the range | 30 % on the log-averaged ratio (the published 'about 70' is an average read over a log plot; 64.7 found) |
 | `Keldysh_MultiphotonOrderForFusedSilica` | Keldysh: K = ceil(U_g / ħω) | 8 % |
 | `NegligibleIonisation_IsSkipped_AndTheResultDoesNotChange` | bound: rates at 4 x the entry peak intensity over 4 x E / P_pk keep the Drude phase below 1e-6 rad and the absorbed fraction below 1e-9 | the skipped and full runs differ by less than 1e-6 (relative L2 of the field) |
 | `PlasmaDeviceTable_ReproducesTheIonisedDensity` | the exact rate models (PPT, Keldysh, MPI) against their ln W / ln I table (PlasmaDeviceSpec.RateFromTable, the device's arithmetic): the ionised density int W(I(t)) dt of Gaussian pulses | 1e-12 for MPI (a straight line in the table); 1e-5 for PPT and Keldysh (kinks where a multiphoton channel closes: local rate error up to 1.4e-2, ionised density 4e-6) |

@@ -53,7 +53,8 @@ namespace UltrafastEngine.Tests
 
         [Test(Reference = "Rolle, Bergé, Duchateau & Skupin, \"Filamentation of ultrashort laser pulses in silica glass and KDP crystal: a comparative study\", arXiv:1405.4171 (2014), section II.B and Fig. 1(b): the standard Keldysh rate of fused silica " +
             "(Ug = 9 eV, rho_nt = 2.1e22 cm^-3, n0 = 1.454, 800 nm) is 'in average about 70 times larger' than sigma_5 I^5 with sigma_5 = 1.0e-59 s^-1 cm^10 W^-5 for 10 <= I <= 200 TW/cm^2 " +
-            "(fetched 2026-12-02); the reduced mass is not printed there: m* = 0.635 m_e of their ref. [13] (Couairon et al., Phys. Rev. B 71, 125435 (2005)) is assumed", Tolerance = "30 % on the log-averaged ratio (the published 'about 70' is an average read over a log plot; 64.7 found)")]
+            "(fetched 2026-12-02); the reduced mass is not printed there: m* = 0.635 m_e of their ref. [13] (Couairon et al., Phys. Rev. B 71, 125435 (2005)) is assumed; both sides are rates per neutral (s^-1), as in their Eqs. (4) and (6g). Sensitivity (physics review): " +
+            "the ratio is 125 at m* = 0.5 and 15 at m* = 1.0; the average is taken as the mean of ln(ratio) over lg I (36 median, 51 linear in I, 84 arithmetic in lg I), while the ratio itself runs from 11 to 191 over the range", Tolerance = "30 % on the log-averaged ratio (the published 'about 70' is an average read over a log plot; 64.7 found)")]
         public void Keldysh_FusedSilica_AgainstThePublishedRatioToTheKdpRate()
         {
             // WP MB4: the device evaluates this formula in closed form (uf_ion_rate); here the host formula against the published comparison

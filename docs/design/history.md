@@ -1720,3 +1720,28 @@ K8a found that the one-factor Kerr weight of K7 and `field_map` is about 3x low 
 * Known: the layer peaks are sampled (33 points per period), so the peak intensity and damage margin are good to 0.3 %. No C# test of the command itself
   (the Python tests exercise it); the damage threshold stays an input.
 * Review (physics-reviewer subagent): no physics error. Fixed: `warnings` in `n2leff` when R < 1e-3 (weight ~ 1/|r|), carrier path / index / absorbed-energy closed-form tests (path L, n_eff = 2/7 n, eta_eff^3 = 20), `absorbedFraction` renamed `mpaEnergyFraction`, docs on the single damage threshold, the instantaneous Kerr centroid zero and the shared intensity of pass elements. Not done: no oblique / p / sech2 / n != 1 closed-form case for the report, no C# test that n2leff carriers equal the operator's.
+
+## Stage XX -- WP MB4: ionisation in spatial envelope elements on the device  (2026-12-02, `dev/wp-mb4`, macOS arm64, Apple M3)
+
+* A spatial (radial / cartesian) bulk element with `ionization` used to fall back to the CPU (`DeviceResponses.Build` refused the
+  frequency-resolved plasma response). `SpatialEnvelopeProblem.DeviceSpec` now separates one `PlasmaResponse` (more than one stays on the
+  CPU) and hands its `PlasmaDeviceSpec` to `SpatialStepper`: `uf_sp_plasma_rate` (intensity |E|² and the rate of every channel at every
+  transverse point and sample), `uf_sp_plasma_scan` (one work-item per point: the density history of `PlasmaResponse.History`, the carrier
+  and Drude parts as `Run`), `uf_sp_plasma_dprod` + `uf_plasma_dadd` (the Drude term at every frequency after the self-steepening factor,
+  before the transverse transform and the UPPE factor), and the Drude term in the peak index change of `uf_sp_kerr`.
+* Decision: MPI and Keldysh are evaluated in closed form (`uf_ion_rate`, shared with the χ(2) plasma; new `PlasmaDeviceSpec.RateParameters`),
+  not from the 1-D path's ln W table, so the acceptance 1e-9 holds for glass: measured 1e-15 in the field with the same steps on PoCL
+  (Keldysh radial with avalanche; Keldysh vector + UPPE + recombination; MPI cartesian with a prepared plasma at the carrier; Keldysh with a
+  two-photon-absorption time response). PPT / ADK keep the table (argon 4e-5 in the field, 1.2e-3 in the peak density from one step more).
+  The 1-D envelope path still uses the table for every model (1e-4 parity for Keldysh): switching it to `RateParameters` is a small follow-up.
+* Precision: the plasma kernels are double only; `mixed` / `single` run the element in double with a note, an FP32-only device (Apple GPU
+  under `opencl` or `metal`) refuses it with the reason and the CPU runs it. Not ported to single.
+* Parity fix found on the way: the spatial device operator did not keep the drive off ω ≤ 0 bins (the CPU does since WP fix-8a); a positive
+  mask is now folded into its self-steepening factor (the transverse transform acts per frequency, so it commutes).
+* Published value: `IonizationTests.Keldysh_FusedSilica_AgainstThePublishedRatioToTheKdpRate`: Keldysh (9 eV, 0.635, 2.1e22 cm⁻³) over
+  σ₅ I⁵ (KDP, 1e-59) log-averaged over 10-200 TW/cm² = 64.7 against "about 70" in Rolle et al., arXiv:1405.4171 (fetched); m* and the
+  averaging are not printed there (sensitivities in the test reference).
+* Review (physics-reviewer subagent): no arithmetic error. Done: the user-response + plasma (accumulate) case, sensitivities of the published
+  test. Open: no test of the positive mask (needs a broadening case that reaches zero frequency on the device); the birth-phase deficit on
+  the device is only covered by argon PPT at 1e-4; a failed peak-density read in `Dispose` reports 0 without a note (as the 1-D path);
+  1e-9 parity measured on PoCL only.
