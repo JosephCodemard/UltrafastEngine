@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1010 tests** in 110 classes. **703** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1017 tests** in 111 classes. **708** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -41,6 +41,7 @@ Every C# test of the engine: **1010 tests** in 110 classes. **703** of them chec
 | [Fidelity switch](#fidelitytests) | `FidelityTests` | 6 | 0 |
 | [Cw sources, nonlinear absorbing boundary, Gerchberg-Saxton, near-field maps](#fieldtoolstests) | `FieldToolsTests` | 6 | 5 |
 | [Thin-film materials catalogue (K4)](#filmcataloguetests) | `FilmCatalogueTests` | 5 | 4 |
+| [Fitting plugin: batching and warm-start cache](#fittingbatchtests) | `FittingBatchTests` | 7 | 5 |
 | [Fitting plugin: conditions, dependence, surfaces](#fittingconditionstests) | `FittingConditionsTests` | 15 | 9 |
 | [Fitting plugin: diagnostics](#fittingdiagnosticstests) | `FittingDiagnosticsTests` | 6 | 6 |
 | [Fitting plugin: pulse energy scale](#fittingenergyscaletests) | `FittingEnergyScaleTests` | 4 | 3 |
@@ -737,6 +738,20 @@ Thin-film materials catalogue (K4).
 | `IndexDatabase_Tables_ArePhysical_AndReproducedAtTheirNodes` | refractiveindex.info database pages (see each indexDatabase source): n >= 1, k >= 0, increasing wavelength; the model reproduces its table nodes | 1e-12 |
 | `MultiphotonOrder_FollowsFromTheGap` | K = ceil(Eg / hv) with hv = 1239.842 eV nm / 1030 nm = 1.2037 eV | exact |
 | `PublishedFilmValues_ArePinned_WithTheirStatus` | Jung et al., Optica 8, 811 (2021): n2 = 6.2(23)e-19 m^2/W of IBS tantala at 1550 nm; Mero et al., Opt. Eng. 44(5) (2005): Ta2O5 threshold 0.60 J/cm^2 (30 fs) to 1.8 J/cm^2 (1.3 ps) at 800 nm | exact |
+
+## FittingBatchTests
+
+Fitting plugin: batching and warm-start cache.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Batch_CmaEsPopulation_EqualsSequentialBitForBit` | batched population equals sequential | bit for bit on the CPU |
+| `Batch_LevenbergMarquardt_EqualsSequentialBitForBit` | batched evaluation equals sequential | bit for bit on the CPU |
+| `Batch_OnADevice_ConditionsShareLaunches_AndEqualSequential` | device batch equals sequential on the same device | 1e-9 relative |
+| `WarmStart_Cache_IsBoundedAndLeastRecentlyUsed` | -- | -- |
+| `WarmStart_ChangedData_IsNotServedFromTheCache` | warm start equals cold | bit for bit |
+| `WarmStart_Key_DependsOnContentAndDataFiles` | -- | -- |
+| `WarmStart_SecondFit_ReadsTheCacheAndEqualsTheColdFit` | warm start equals cold | bit for bit |
 
 ## FittingConditionsTests
 

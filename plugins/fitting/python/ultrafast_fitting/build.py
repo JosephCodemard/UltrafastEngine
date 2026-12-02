@@ -142,7 +142,7 @@ def fit(parameters: Optional[Sequence[dict]] = None, estimator: Optional[str] = 
         tolerance: Optional[float] = None, freeze_grid: Optional[bool] = None, parallel: Optional[int] = None,
         profile: Optional[bool] = None, spectral_bands: Optional[Sequence[Mapping[str, Any]]] = None,
         terms: Optional[Sequence[Mapping[str, Any]]] = None, constraints: Optional[Sequence[Mapping[str, Any]]] = None,
-        constraint_method: Optional[str] = None, **options: Any) -> dict:
+        constraint_method: Optional[str] = None, batch: Optional[str] = None, warm_start: Optional[bool] = None, **options: Any) -> dict:
     """The "fit" block: fit every transform number marked with fit_value (and ``parameters`` by path) to every instrument
     with measured data. ``estimator`` "levenbergMarquardt" (default), "cmaes", "mcmc" or "bayesian"; ``options`` are the estimator's
     (population, sigma0, walkers, steps, burnIn, evaluations, seed, ...). ``profile=True`` adds profile-likelihood intervals to every
@@ -153,7 +153,7 @@ def fit(parameters: Optional[Sequence[dict]] = None, estimator: Optional[str] = 
     return _clean({"parameters": list(parameters) if parameters else None, "estimator": estimator, "maxIterations": max_iterations,
                    "tolerance": tolerance, "freezeGrid": freeze_grid, "parallel": parallel, "profile": profile,
                    "spectralBands": list(spectral_bands) if spectral_bands else None, "terms": list(terms) if terms else None,
-                   "constraints": list(constraints) if constraints else None, "constraintMethod": constraint_method, **options})
+                   "constraints": list(constraints) if constraints else None, "constraintMethod": constraint_method, "batch": batch, "warmStart": warm_start, **options})
 
 
 def shape_term(metric: str, target: float, sigma: float, weight: Optional[float] = None, name: Optional[str] = None, instrument: Optional[str] = None,

@@ -266,7 +266,7 @@ Models follow 0.1: **Opus** for device kernels and the physics-critical rows, **
 | MB6 | Sonnet | M | MB5 | FID / line-response diagnostics (3) | single Lorentzian line: analytic FID amplitude and decay | done 2026-12-02: command `hitran.fid` (plugin hitran, `FidDiagnostics.cs`): window energies, band / molecule shares, fitted decay, line list, overlap, pressure scan; 6 `HitranFidTests` |
 | MC1 | Sonnet | M | — | TOCC: response curve as a fit parameter, noise floor, ghost flags, satellite finder (3) | synthetic pulse plus replica: analytic artefact position and level | open |
 | MC2 | Sonnet | M | MB6 | `pedestalDecomposition` analysis (3) | incoherent linear sources recovered exactly | open |
-| MD1a | Sonnet | M | K1 | GPU batching of fit conditions, content-keyed warm-start cache (3) | batch equals sequential | open |
+| MD1a | Sonnet | M | K1 | GPU batching of fit conditions, content-keyed warm-start cache (3) | batch equals sequential | done 2026-12-02 |
 | MD1b | Sonnet | M | MD3 | Bayesian-optimisation estimator (`future-plugins.md` D2: Matern 5/2 GP, expected improvement) (3) | Branin minimum 0.397887 within 1e-2 in at most 60 evaluations | done 2026-12-02 |
 | ME1 | Sonnet | M | — | `ultrafast_ao.optimise_shaper` (3) | known GDD / TOD recovered; analytic compressor setting found | open |
 | K11 | Sonnet | M | K10, K9 | `docs/plugins/coatings.md`, worked examples, data copied into `docs/papers/` (2) | `mkdocs build --strict`; examples run strict | open |

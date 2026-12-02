@@ -614,6 +614,29 @@ analytic gradients through the engine's elements. A network with 20 weights ther
 column set; the estimators are the existing ones (Levenberg–Marquardt, CMA-ES, MCMC). Whether linear elements could supply
 analytic derivatives is open; nothing here depends on it.
 
+## Faster fits: batching and the warm-start cache
+
+Every cost evaluation is a simulation per condition, and a Jacobian or a CMA-ES generation asks for many evaluations at once. Two keys make
+that cheaper without changing the answer.
+
+* `batch` (`"auto"`, `"on"`, `"off"`; default `"auto"`). The simulations of one evaluation (one per condition) and the evaluations a population
+  estimator, a Jacobian or a Bayesian initial design ask for together are batched: with a GPU back-end (`compute.backend` `cuda` or `opencl`) their 1-D
+  element propagations share device launches, the same ensemble machinery as [parameter studies](../reference/speed.md#device-ensembles-for-studies).
+  `ensemble` (default 64) is the largest number of simulations in one launch. Every member keeps its own adaptive steps, so a batched fit
+  equals the sequential one to rounding on a device (checked to 1e-9 on PoCL) and bit for bit on the CPU, where `"auto"` batches nothing.
+  `"on"` forces the batched code path on any back-end (threads, no shared launches); `parallel` still sets how many simulations run at once
+  when `"auto"` does not batch. The result's notes say how many propagations shared how many launches (`fit batching: ...`).
+* `warmStart` (default `true`) and `warmStartMB` (default 64). The residuals of every condition evaluation are kept in a process-wide cache.
+  The key is a SHA-256 hash of what the compiler receives: the system and run after the fit parameters and the condition's `set` entries were
+  written into them (including the frozen grid), the bytes of every data file those documents name, the condition weight, the resolved compute
+  back-end and the engine version. A later evaluation with the same key reads the residuals instead of simulating, so a re-fit with another estimator or
+  start, the constraint rounds of a [shape-metric fit](#shape-metrics-terms-and-constraints) and a Python loop over similar fits reuse each other's work. A hit returns the
+  numbers a cold run computes: a warm fit equals the cold fit bit for bit. Least recently used entries are dropped above the size bound.
+  Evaluations whose full result is needed (the final report, the Jacobian runs that feed the predictions, fits with shape terms) are always simulated.
+  A plugin model that changes its behaviour under the same name inside one process is not noticed: restart, or call `WarmStartCache.Shared.Clear()`.
+
+Not checked on CUDA: the device test (`FittingBatchTests.Batch_OnADevice_ConditionsShareLaunches_AndEqualSequential`) ran on PoCL (OpenCL on the CPU); it runs on CUDA when a CUDA device is present.
+
 ## Backward propagation
 
 ```jsonc
@@ -703,7 +726,7 @@ Accessors: `fit_report`, `fitted_system`, `reconstructed_pulse`. Measured data i
 
 ## What is checked
 
-The tests (`FittingConditionsTests`, `FittingDiagnosticsTests`, `FittingShapeTests`, `FittingMemoryTests`, the transform tests; rows in [Testing](../testing.md)) pin these against analytic answers:
+The tests (`FittingConditionsTests`, `FittingDiagnosticsTests`, `FittingShapeTests`, `FittingMemoryTests`, `FittingBatchTests`, the transform tests; rows in [Testing](../testing.md)) pin these against analytic answers:
 a transform's phase equals the same dispersion element; every operator inverts; a fit across conditions recovers shared
 parameters (1e-3) and predicts a held-out condition within the noise, or flags that it cannot; every dependence kind
 matches its formula (1e-12); a 28-evaluation fit keeps fewer than 5 full results alive; the profile interval of a linear problem equals the analytic one (1e-3), a nonquadratic cost gives its exact crossings, a bound cuts the interval and raises the flag; a chirp constrained to a pulse no shorter than 150 fs lands on the analytic GDD with the analytic multiplier, by the penalty method and by the augmented Lagrangian alike (5e-3). Not checked: fits to real

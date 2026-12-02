@@ -2,6 +2,10 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Faster fits: batching and a warm-start cache (2026-12-02, WP MD1a)**
+- `fit.batch` (`auto` / `on` / `off`) and `fit.ensemble`: the conditions of one fit evaluation and the points a Jacobian, a CMA-ES generation, MCMC walkers or a Bayesian initial design evaluate together run as one batch; on a GPU back-end their propagations share device launches (the study ensemble machinery, now `EnsembleGate.RunMembers`). Batched equals sequential bit for bit on the CPU and to 1e-9 on PoCL (not checked on CUDA).
+- `fit.warmStart` (default on) and `fit.warmStartMB`: a bounded, process-wide, content-keyed cache of condition residuals (key = hash of the system and run as compiled, the data file bytes, weight, back-end and engine version); a hit equals the cold result bit for bit. Python `fx.fit(batch=, warm_start=)`. Tests `FittingBatchTests` (7).
+
 **Bayesian-optimisation estimator (2026-12-02, WP MD1b)**
 - `fit.estimator: "bayesian"`: a Gaussian-process surrogate (Matern 5/2, one length scale per parameter by marginal likelihood, hand-written Cholesky) with expected-improvement sampling, for fits where every simulation is expensive. Bounded, deterministic for a given `seed`; options `evaluations` (60), `initialPoints`, `logCost`. Finds the Branin minimum 0.397887 within 1e-2 in 60 evaluations (`BayesianOptimisationTests`).
 
