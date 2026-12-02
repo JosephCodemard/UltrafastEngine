@@ -2,6 +2,8 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Closed-loop pulse-shaper optimisation (2026-12-02, WP ME1)**
+- `ultrafast_ao.optimise_shaper(system, shaper_ids, target, spec=..., algorithm="cmaes" | "ga" | "gradient" | "pcgpa", constraints=...)`: drives `spectralShaper` / `aopdf` masks (pixels or GDD / TOD polynomial) and element scalars (a grating separation) against one lab-style reading (SHG, peak power, spectrometer match, custom), with pixel count and pitch, phase wrapping, grey levels, amplitude range, damage limits and reading noise; typed result (`ShaperResult`: masks, convergence history, optimised system). New NumPy optimisers `ultrafast.algorithms.evolution` (`cmaes`, `genetic`, `gradient`), `ultrafast_ao.devices.shaper_pixel_wavelengths_m` and `quantise_phase`. Docs: `docs/plugins/ao.md`.
 **Faster fits: batching and a warm-start cache (2026-12-02, WP MD1a)**
 - `fit.batch` (`auto` / `on` / `off`) and `fit.ensemble`: the conditions of one fit evaluation and the points a Jacobian, a CMA-ES generation, MCMC walkers or a Bayesian initial design evaluate together run as one batch; on a GPU back-end their propagations share device launches (the study ensemble machinery, now `EnsembleGate.RunMembers`). Batched equals sequential bit for bit on the CPU and to 1e-9 on PoCL (not checked on CUDA).
 - `fit.warmStart` (default on) and `fit.warmStartMB`: a bounded, process-wide, content-keyed cache of condition residuals (key = hash of the system and run as compiled, the data file bytes, weight, back-end and engine version); a hit equals the cold result bit for bit. Python `fx.fit(batch=, warm_start=)`. Tests `FittingBatchTests` (7).
