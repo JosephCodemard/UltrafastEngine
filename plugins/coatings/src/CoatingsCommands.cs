@@ -7,6 +7,13 @@
 //   coatings.penetration         {stack, wavelengthM, aoiDeg, pol} -> per material: storedEnergyFs, effectiveDepthM, intensityWeightedPathM; wignerDelayFs, groupDelayFs
 //   coatings.emulate_measurement {stack, wavelengthsM, aoiDeg, pol, instrument: {resolutionM, windowFs, smoothingM}}
 //   coatings.causal_complete     {wavelengthsM, reflectance} -> phaseRad, groupDelayFs, gddFs2 (minimum phase by Kramers-Kronig)
+// WP K6 (Design.cs, Tolerances.cs): design generators and tolerances; each design returns {stack, info} with a stack that the commands above read.
+//   coatings.bragg               {H, L, pairs, lambda0M, aoiDeg, pol, endWithH = true, incident, substrate}
+//   coatings.chirped             {H, L, lambdaStartM, lambdaEndM, layers, law = "linear" | "quadratic", chirpQuadraticFraction = 0.5, matchingPairs = 0, arLayers = 0, arQwot[], aoiDeg, pol, ...}
+//   coatings.double_chirped      chirped + {couplingStart = 0.15, couplingEnd = 0.5, couplingProfile = "linear" | "sin2", couplingRampFraction = 1, pair = false, pairSearchRel = 0.03} -> also "partner" when pair
+//   coatings.gti                 {H, L, lambda0M, spacerM, topReflectance, backPairs = 16, spacer = "L" | "H", aoiDeg, pol}
+//   coatings.monte_carlo         {stack, wavelengthsM, aoiDeg, pol, thicknessErrorRel, thicknessErrorAbsM, indexErrorRel, indexErrorMode = "layer" | "material", n = 1000, seed = 1,
+//                                 percentiles = [5, 50, 95], fieldEnhancement = false, resonanceMinFs = 20, enhancementMin = 0.25} -> statistics, deltaMethod, resonances, maxDeviation
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,7 +25,8 @@ namespace UltrafastEngine.Plugins.Coatings
 {
     public static class CoatingsCommands
     {
-        public static readonly string[] Names = { "coatings.response", "coatings.field_map", "coatings.penetration", "coatings.emulate_measurement", "coatings.causal_complete" };
+        public static readonly string[] Names = { "coatings.response", "coatings.field_map", "coatings.penetration", "coatings.emulate_measurement", "coatings.causal_complete",
+            "coatings.bragg", "coatings.chirped", "coatings.double_chirped", "coatings.gti", "coatings.monte_carlo" };
         private const double C = PhysicalConstants.SpeedOfLightMPerS;
 
         public static JsonObject Run(string name, JsonObject req)
@@ -30,6 +38,11 @@ namespace UltrafastEngine.Plugins.Coatings
                 case "coatings.penetration": return Penetration(req);
                 case "coatings.emulate_measurement": return Emulate(req);
                 case "coatings.causal_complete": return CausalComplete(req);
+                case "coatings.bragg": return Design.Bragg(req);
+                case "coatings.chirped": return Design.Chirped(req, false);
+                case "coatings.double_chirped": return Design.Chirped(req, true);
+                case "coatings.gti": return Design.Gti(req);
+                case "coatings.monte_carlo": return Tolerances.MonteCarlo(req);
                 default: throw new JsonException("unknown coatings command " + name);
             }
         }

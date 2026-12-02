@@ -3,8 +3,8 @@
 The `coatings` plugin analyses a dielectric multilayer (a mirror, an anti-reflection coat, a chirped or Gires-Tournois
 mirror) before it is used in a propagation. It reads a stack, computes the complex reflection and transmission, the
 group delay and its derivatives, the field inside every layer, the stored energy, and what a spectrophotometer or a
-white-light interferometer would report. Later work packages add design generators, calculators and the nonlinear
-coating operator; this page covers the linear analysis.
+white-light interferometer would report. Design generators and manufacturing tolerances are described below; later work packages add calculators and the nonlinear
+coating operator.
 
 The plugin is compiled into the NativeAOT library (`UF_WITH_COATINGS`) and ships as a plugin folder for the hosted
 engine. Its functions are JSON commands (`coatings.*`) reached from the CLI, the C API (`uf_command`) and Python
@@ -77,6 +77,62 @@ phi(omega) = -(2 omega / pi) PV integral from 0 to infinity of ln|r(omega')| / (
 outside the table; no zeros of r in the upper half plane. A real coating can add a non-minimum-phase part (a pure delay, an all-pass
 phase) that no reflectance table can reveal, so treat the result as the part of the phase that the magnitude forces.
 
+## Design generators
+
+Each generator returns a **design**: `stack` (an ordinary stack that every function above accepts) and `info` (numbers evaluated by the core,
+so a generated stack is always judged by the code that analyses it). The commands are `coatings.bragg`, `coatings.chirped`,
+`coatings.double_chirped` and `coatings.gti`; Python has `bragg`, `chirped`, `double_chirped` and `gti`.
+
+```python
+d = co.double_chirped(0.9e-6, 1.1e-6, 250, coupling_start=0.3, coupling_ramp_fraction=0.15, pair=True,
+                      high={"n": 1.8}, low={"n": 1.45}, substrate={"n": 1.45})
+r = co.response(d["stack"], wl);  r2 = co.response(d["partner"], wl)
+```
+
+Geometry: a layer has the phase thickness delta = k0 d sqrt(n^2 - xi^2), xi = n0 sin(theta), so d = delta lambda_B / (2 pi sqrt(n^2 - xi^2)); n is the
+catalogue index at the layer's own Bragg wavelength. A Bragg period has delta_H + delta_L = pi; the H share f = delta_H / pi is 0.5 for a quarter-wave pair.
+`aoi_deg` designs for oblique incidence.
+
+| generator | what it builds |
+|---|---|
+| `bragg(pairs, lambda0_m)` | (HL)^N H, every layer a quarter wave. `info` has the peak R, the Macleod closed form and the stop band edges (normal incidence) |
+| `chirped(lambda_start_m, lambda_end_m, layers)` | pairs of quarter-wave layers whose Bragg wavelength runs from `lambda_start_m` (incident side) to `lambda_end_m`; `law` linear, or quadratic (g(u) = (1 - q) u + q u^2, `chirp_quadratic_fraction` q); `matching_pairs` switches the H share on smoothly in the first pairs; `ar_layers` (up to 4, thickness `ar_qwot` quarter-waves at the band centre, L outermost) |
+| `double_chirped(...)` | as `chirped`, and the H share f runs from `coupling_start` to `coupling_end` (profile `linear` or `sin2`, over the first `coupling_ramp_fraction` of the pairs). `pair=True` adds a complementary `partner` |
+| `gti(lambda0_m, spacer_m, top_reflectance)` | top partial reflector, spacer (`"L"` or `"H"` material), `back_pairs` Bragg mirror |
+
+**Complementary pair.** The partner is the same layer sequence with every thickness scaled by (1 + `thickness_scale_shift`) and `front_layer_extra_m` added to the
+outermost layer. Both numbers are searched (coarse grid, then refined) to minimise the rms of the summed GDD about its straight-line trend in the inner 80 % of the
+band. The search includes the identical pair, so the result is never worse than twice the single-mirror ripple; `info["pair"]` reports both. How much the ripple
+cancels depends on the design: for the low-contrast example above (H 1.8, L 1.45, 250 layers) the pair ripple is 5.1e3 fs^2 against 9.1e3 fs^2 for one mirror and
+1.8e4 fs^2 for two identical ones. A uniform scaling shifts the ripple pattern by a fixed fraction of the wavelength; the ripple period changes across the band, so
+the cancellation is partial.
+
+**Gires-Tournois.** The top reflector is a stack of quarter-wave layers (the layer next to the spacer is of the other kind than the spacer) whose outermost layer is
+thinned until the reflector alone, in front of an infinite spacer medium, has the intensity reflectance `top_reflectance` at `lambda0_m` and the design angle (bisection
+on the core evaluation; the fewest layers that can reach the target are used, at most 41). `info` lists the achieved value, the spacer round trip, the free
+spectral range and the Airy group-delay extremes T (1 -+ rho)/(1 +- rho), which neglect the dispersion of the two reflectors.
+
+Limits: these are parametrised starting designs, not optimised ones (no needle or gradient optimisation, no merit function); the chirped-mirror numbers depend strongly on
+contrast, layer count and matching, and a high-contrast mirror with few layers has large GDD oscillations. The group delay of an un-matched chirped mirror oscillates by
+hundreds of fs, so compare band averages. Absorbing materials are designed with their real index.
+
+## Tolerances: Monte Carlo and the delta method
+
+`coatings.monte_carlo` (Python `monte_carlo(stack, wavelengths_m, ...)`) draws n stacks. Layer j gets a thickness error with standard deviation
+sqrt((`thickness_error_rel` d_j)^2 + `thickness_error_abs_m`^2) and an index n (1 + eps), eps with standard deviation `index_error_rel`, independent per layer
+(`index_error_mode="layer"`) or one value per material name (`"material"`, a systematic run error). Substrate and incident medium are exact. The generator is
+SplitMix64 with Box-Muller, seeded by `seed`, so a result is the same on every runtime.
+
+Per wavelength it returns mean, std and percentiles (`percentiles`, default 5, 50, 95) of the reflectance, group delay and GDD, and with `field_enhancement=True`
+the largest |E|^2 in the stack (nine points per layer). `resonances` gives, per sample, the number of peaks of the group delay (prominence of at least
+`resonance_min_fs`) and the height and full width at half prominence of the tallest, as distributions next to the nominal value; the same for the field-enhancement
+peaks (`enhancement_min`). `max_deviation` is the distribution of the largest departure from the nominal group delay and GDD over the band. That answers
+"is a 700 fs^2 GDD resonance a plausible manufacturing defect?": compare it with the 95th percentile of `max_deviation["gdd_fs2"]`.
+
+`delta_method` is the first-order standard deviation, sqrt(sum_p (dQ/dp)^2 sigma_p^2) from central differences of the nominal stack. For small errors the
+Monte Carlo `std` equals it; the difference grows when the response is no longer linear in the errors (resonances, large sigma), which is itself the sign that
+the delta method must not be used.
+
 ## Limits
 
 * The derivative stencils step 1e-4 of omega: a group delay above about 4 ps at 1 µm, or a feature narrower than about 0.4 nm, is not resolved.
@@ -99,4 +155,8 @@ Each analytic item has its own test in `CoatingsTests`:
 | node and antinode positions | standing wave in front of a near-perfect mirror | 1e-3 wavelength |
 | energy | R + T + A = 1; A from the flux drop equals A from the field integral | 1e-13, 1e-9 |
 | spectrophotometer | incoherent Fabry-Perot average of a thick plate | 1e-4 |
+| Bragg generator | closed-form R at normal and oblique incidence (s), thickness lambda/(4 sqrt(n^2 - xi^2)) | 1e-12 |
+| chirp law | layer thicknesses of linear and quadratic chirps; mean group delay grows with wavelength | 1e-15 m |
+| Gires-Tournois generator | single-layer Airy formula for the top reflector; Airy group-delay extremes | 1e-12, 3 % |
+| Monte Carlo | delta-method standard deviation of R, GD, GDD (layer and material index errors), Gaussian peak prominence and FWHM, seed determinism | 4 %, 1e-3 |
 | causal completion | phase of H = (w0^2 - w^2 - i w ga)/(w0^2 - w^2 - i w gb) from |H| | 3e-4 rad |
