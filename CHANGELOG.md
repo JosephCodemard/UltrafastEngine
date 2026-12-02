@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Pedestal decomposition (2026-12-02, WP MC2)**
+- New run-spec key `analysis.pedestalDecomposition` (`windowsS`, `sources`: input, ghosts, hitran, raman, nonlinear; Python `build.pedestal_decomposition`, `run_spec(analysis=...)`): the run is repeated on a frozen grid with each source off and alone; the result carries an output of kind `pedestalDecomposition` with the energy per window per source (removed and alone), the interaction (what the sources do not add) and a non-negative least-squares fit of the power traces to the simulated or a measured pedestal (`target`). Sources that add incoherently are recovered exactly; coherent cross terms land in the interaction. Figure `up.pedestal_decomposition(result)` (stacked traces and shares). Tests: `PedestalDecompositionTests` (6), Python `test_pedestal_decomposition.py`.
+
 **Spectrogram kinds and the evolution animation (2026-12-02, WP MB1)**
 - `up.spectrogram(field, kind="gate" | "wigner" | "frog", gate_s="auto")`: Gaussian-gate spectrogram (auto gate sqrt(TL FWHM x pulse FWHM)), Wigner distribution and SHG-FROG trace of a run's pulse or of a `(t_s, envelope, carrier_wavelength_m)` field; the wavelength axis ascends. `up.chirp_from_spectrogram` returns the tilt as GDD (sign and value equal the analytic GDD to 0.1 %). `up.spectrogram_map`, `up.evolution_stills`, and `animate_evolution(layout="full")` with the spectrogram, a common colour scale and a duration / bandwidth / B trace. The default gate of `spectrogram` is now the auto gate (about 1.4 times shorter in sigma than the old matched window).
 **HITRAN FID and line-response diagnostics (2026-12-02, WP MB6)**

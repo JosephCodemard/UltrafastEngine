@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **985 tests** in 106 classes. **680** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **997 tests** in 108 classes. **691** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -53,6 +53,7 @@ Every C# test of the engine: **985 tests** in 106 classes. **680** of them check
 | [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 48 | 43 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
+| [HITRAN FID diagnostics](#hitranfidtests) | `HitranFidTests` | 6 | 5 |
 | [HITRAN plugin: speed and caching of the line sum](#hitranspeedtests) | `HitranSpeedTests` | 8 | 1 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
 | [Fibres: hollow-capillary gas waveguide (Marcatili-Schmeltzer)](#hollowcapillarytests) | `HollowCapillaryTests` | 8 | 8 |
@@ -81,6 +82,7 @@ Every C# test of the engine: **985 tests** in 106 classes. **680** of them check
 | [Fitting plugin: nonlinear operators (kerr, freeCarriers)](#nonlinearoperatortests) | `NonlinearOperatorTests` | 6 | 5 |
 | [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 5 | 5 |
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 9 | 6 |
+| [Pedestal decomposition](#pedestaldecompositiontests) | `PedestalDecompositionTests` | 6 | 6 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
@@ -946,6 +948,19 @@ Grid, carrier and solver accuracy.
 | `Shg_StronglyPhaseMismatchedThickCrystal_FollowsTheSincLaw_AtTheDefaultStepper` | plane-wave SHG at low conversion: eta(L) ~ sin^2(dk L / 2) (Armstrong et al., Phys. Rev. 127, 1918 (1962), eq. 2.14 limit) | 4 % (dispersion of the 5 ps pulse and finite bandwidth) |
 | `TimeResponseCallback_DeclaredMemory_IsHeldByTheWindow` | periodic time grid: a user time response that declares its memory (memoryS) gets a window that holds it (convergence against a window four times larger at the same time step) | centroid shift and rms broadening 1e-6 relative |
 
+## HitranFidTests
+
+HITRAN FID diagnostics.
+
+| test | reference | tolerance |
+|---|---|---|
+| `BadInput_IsRejectedWithAMessageThatSaysWhatToDo` | -- | -- |
+| `Bands_SplitTheEnergyAndTheSharesCloseToOne` | two thin Lorentzian lines in two bands: each band gives its own analytic energy; the shares add to 1 | 3 % of each band's energy; 2 % for the shares' sum |
+| `Command_AgreesWithAFullRunThroughTheTailLedger` | the command (linear response on its own grid) against a full run through the delayed-light ledger (grid.tail) | 6 % of the energy behind the pulse |
+| `FidAmplitude_DoesNotDependOnTheWidth_TheDecayDoes` | the initial FID amplitude (alpha0 Gamma / 2 = 1e4 c S) does not depend on the line width at equal S L; the decay rate follows the width | 3 % of the extrapolated initial amplitude, 2 % of the e-fold time |
+| `PressureScan_DecayFollowsTheBroadening` | gamma_self = gamma_air: the Lorentz width is proportional to the pressure, so the FID decay time scales as 1/p (with gamma_self != gamma_air the water partial pressure at fixed humidity breaks exact proportionality) | 3 % of the decay-time ratio |
+| `SingleLorentzianLine_GivesTheAnalyticFidAmplitudeAndDecay` | one thin Lorentzian line: \|fid(t)\| = (alpha0 L Gamma / 2) \|A(w0)\| exp(-Gamma t), Gamma = 2 pi c gamma_L; power e-fold 1/(2 Gamma), field e-fold 1/Gamma | 3 % of the window energy (cutoff ripple, thin-limit correction alpha0 L / 4); 2 % of the e-fold time |
+
 ## HitranSpeedTests
 
 HITRAN plugin: speed and caching of the line sum.
@@ -1384,6 +1399,19 @@ Regressions from the open-bug sweep.
 | `SequentialSplitter_FedBeamOutsideTheGrid_IsReportedAndBooked_NotRenormalised` | -- | -- |
 | `SpectrumArrays_AreInGridUnits_AndTheLabelsSayHowToConvert` | Parseval for the engine's unnormalised DFT: E = sum \|A_k\|^2 dt / N = (1/2 pi) integral \|A dt\|^2 d omega; output_ax_* / output_spectrum are in grid units, not sqrt(W) and not per unit omega | 1e-9 |
 | `TiltedPlate_WithoutBeam_HasTheRefractedColoursGdd_AndMatchesTheTrackedBeam` | plane-wave phase of a tilted plate: k_z d with k_z = (w/c) sqrt(n^2 - sin^2 theta), plus the air path to the plane normal to the beam | 1e-4 |
+
+## PedestalDecompositionTests
+
+Pedestal decomposition.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Decomposition_FitsASyntheticMeasuredPedestalExactly` | a synthetic pedestal built as 0.5 x (input alone) + 2 x (ghosts alone) on the clean pulse is explained by NNLS scales 0.5 and 2 | 1e-6 relative |
+| `Decomposition_RecoversIndependentSatellitesAndReportsTheirProduct` | a pre-pulse of relative intensity 1e-3 carries 1e-3 of the pulse energy; the first ghost of a plate carries R^2 (R = ((n-1)/(n+1))^2) at 2 n_g d / c; two satellites in different windows add exactly, their product is the interaction in a third window | 0.1 % (pre-pulse), 3 % (ghost: normal-incidence Fresnel), 10 % (cross term) |
+| `LeaveOneOut_ReportsRemovedSharesOnly` | leave-one-out alone: the removed shares equal the analytic satellite energies, no interaction is reported and no fit is made | 0.1 % |
+| `Nnls_RecoversNonNegativeCoefficientsExactly` | least squares with b = A x_true, x_true >= 0, is solved exactly; a negative unconstrained solution is clamped to 0 (Lawson and Hanson 1974) | 1e-10 relative |
+| `NonlinearAndRamanSources_AreZeroInALinearSystem` | in a system with no nonlinear element the nonlinear and Raman switches change nothing: their shares are 0 (and raman, which needs nonlinear, takes its marginal path) | 1e-9 of the pre-pulse energy |
+| `SwitchOff_EditsOnlyWhatTheSourceIs` | a source that is not in the system is reported absent and costs no run; the hitran switch keeps the state of the air | exact |
 
 ## PhysicsReviewTests
 

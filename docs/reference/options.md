@@ -53,6 +53,7 @@ A run: the pulse, the instruments and numerical settings. More: [run-spec.md](ru
 | `outputs` | object (`outputs`) |  |  | Which files to write |
 | `compute` | object (`compute`) |  |  | Compute back-end and threads |
 | `coherence` | object (`coherence`) |  |  | Partially coherent beam: a run over coherent modes (docs/reference/transverse.md#partial-coherence) |
+| `analysis` | object (`analysis`) |  |  | Analyses that rerun the system (docs/reference/run-spec.md#pedestal-decomposition) |
 
 ## Study
 
@@ -1502,6 +1503,14 @@ Laboratory air (Ciddor).
 | `kind` | string |  |  | An index model kind instead (e.g. "ciddor", or "hitran" with the hitran plugin) |
 | `applyToGaps` | boolean |  | false | Use this air (humidity, temperature, pressure, gas lines) as the "Air" of every gap; a gap's own "air" overrides it. Off by default: existing results do not change |
 
+### `analysis`
+
+Analyses of a run (docs/reference/run-spec.md#pedestal-decomposition).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `pedestalDecomposition` | object (`pedestalDecomposition`) |  |  | Where the energy before and behind the pulse comes from: reruns with each source off |
+
 ### `auxBeam`
 
 An auxiliary beam entering an active element (docs/reference/active-elements.md#auxiliary-beams).
@@ -2266,6 +2275,20 @@ A pedestal / contrast component of the input pulse (docs/reference/run-spec.md#p
 | `toccKappa` | number |  | 0.8165 | measured, trace tocc: kappa = integral(I^3) / (I_max integral(I^2)) of the main pulse; sqrt(2/3) for a Gaussian, 0.8 for sech^2 |
 | `floor` | object (`pedestalFloor`) |  |  | measured: what to do with points that are zero, negative or under the noise floor (floor: mode drop / clip / value, value, noiseFloor) |
 | `seed` | integer |  | 1 | Random seed |
+
+### `pedestalDecomposition`
+
+Pedestal decomposition: energy per window per source (docs/reference/run-spec.md#pedestal-decomposition).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `windowsS` | any |  |  | Windows [[t0, t1], ...] in s from the pulse peak (negative before it), or objects {name, fromS, toS} **Required.** |
+| `sources` | array |  |  | Sources to separate: input (pulse.pedestal), ghosts, hitran (gas lines), raman, nonlinear; default all five |
+| `at` | string |  | end | Where the field is read (end, or a probed element id) |
+| `attribution` | `"both"` \| `"leaveOneOut"` |  | both | both: also a run with only each source on (needed for the trace fit); leaveOneOut: only the runs with one source off |
+| `target` | object |  |  | A measured pedestal to explain: {timesS, relativeIntensities} (time from the peak, intensity relative to the peak); default the simulated pedestal |
+| `weightFloor` | number |  | 1e-3 | Trace fit: each sample is weighted by 1 / (\|target\| + weightFloor max\|target\|) |
+| `maxPoints` | integer |  | 4000 | Samples of the traces written for the figure |
 
 ### `pedestalFloor`
 

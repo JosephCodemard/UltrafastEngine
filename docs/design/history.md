@@ -1600,3 +1600,16 @@ decomposition of the whole run stays MC2. `HitranFidTests` (6): thin Lorentzian 
 widths above 1 cm-1) gives window energies to 3 % and decay times to 2 % of the analytic values; amplitude independent of the width; two bands;
 pressure scan 1/p; against a full tail-ledger run (6 %). Open: the Doppler factor of the decay is documented, not tested; no per-line shares
 inside a band; the nonlinear and ghost parts of a pedestal are MC2.
+
+## Stage XX -- WP MC2: pedestal decomposition  (2026-12-02, `dev/wp-mc2`, macOS arm64)
+
+New run-spec key `analysis.pedestalDecomposition` (`Engine/PedestalDecomposition.cs`, dispatched in `Simulation.Run` like `coherence`; declared in
+`BuiltInOptions.cs`; Python `build.pedestal_decomposition`, figure `up.pedestal_decomposition`). Decisions: the key is `windowsS` (matching `hitran.fid`
+and the unit-in-key rule), not the roadmap's `windows`; every rerun is built from deep-copied JSON (no mutate-and-restore), with the grid frozen from the full
+run (`n`, `windowS`, tail window) and the windows measured from that run's peak, on `TailLedger.Composite` when there is a tail. Sources are switched
+off in JSON: `pulse.pedestal` removed, `ghosts` keys set false, `kind: "hitran"` air replaced by Ciddor of the same state, `physics.raman` / `nonlinear`
+false. Per window: `removed` (leave-one-out), `alone` (only the source, minus the clean pulse) and `interaction` (the rest); the trace fit is a hand-written
+Lawson-Hanson NNLS on the window samples with relative weights, against the simulated pedestal or a measured `target`. Raman alone acts only through the
+nonlinear response, so its alone share is the marginal one. Tests: `PedestalDecompositionTests` (6: NNLS exact; pre-pulse and ghost energies per window with the
+cross term as interaction; synthetic 0.5 / 2 pedestal recovered; switches), Python builder, run and figure. Open: substrate echoes and coating ripple are not
+switchable sources; no end-to-end test with the hitran plugin or a Kerr element (the switches are unit-tested); the figure is a first version.
