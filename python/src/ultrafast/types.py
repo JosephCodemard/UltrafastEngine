@@ -1607,6 +1607,59 @@ class MaskElement(TypedDict, total=False):
     """Free text."""
 
 
+class MeasuredFieldElement(TypedDict, total=False):
+    """Replaces the beam by a measured field: a measured spectrum, a phase (simulated, flat, chirp or from a file such as a retrieval result) and an energy. First in the system: an initial condition. (docs/reference/measured-data.md#measured-field-element)"""
+    id: str
+    """Unique id"""
+    type: str
+    spectrum: Union["PulseSpectrum", str]
+    """Measured spectrum (intensity per unit wavelength): wavelengthsM + intensity (+ phaseRad), or csv; cleaned as the input pulse's Default: the arriving beam's spectrum."""
+    phase: Literal["simulated", "flat", "chirp", "file"]
+    """Spectral phase: the arriving beam's, flat, the chirp's Taylor terms about the carrier, or a file (phaseData, else the spectrum's phase column) Default: chirp if a chirp is given, file if phase data exist, else simulated."""
+    chirp: Union["Chirp", str]
+    """phase chirp: gddS2 / todS3 / fodS4 (or gddFs2 / todFs3 / fodFs4) about referenceWavelengthM, the sign of pulse.chirp"""
+    phaseData: Union["MeasuredPhase", str]
+    """phase file: a CSV (wavelength, intensity, phase, as a retrieval's retrieved_spectrum.csv; or wavelength, phase) or wavelengthsM + phaseRad"""
+    energyJ: float
+    """Energy of the field leaving the element [J] Default: the arriving beam's energy."""
+    polarization: Any
+    """"simulated" (the arriving beam's Jones vector in each frequency bin) or a polarisation as in pulse.polarization Default: "simulated"."""
+    referenceWavelengthM: float
+    """Expansion wavelength of the chirp [m] Default: the carrier."""
+    delayS: float
+    """Time offset added to the phase (positive: later) [s] Default: 0."""
+    sameAs: str
+    """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
+    label: str
+    """Display name"""
+    enabled: bool
+    """false skips the element Default: true."""
+    next: Any
+    """Branched systems: where the light goes. A target ("bs:1", {"id": "bs", "port": 1}, "end", "virtual"), or an object of targets by output port (docs/reference/branches.md)"""
+    inputs: Any
+    """Virtual input beams by input port: the keys of an aux beam, with phaseRad and coherentWith, or {"virtual": true} for an input left empty on purpose (docs/reference/branches.md)"""
+    loop: Any
+    """Branched systems: on the element where light enters a loop: kind ("ringDown", "steadyState"), maxRoundTrips, tolerance (docs/reference/branches.md)"""
+    surfaces: Union[float, List[float]]
+    """[first, last] source surfaces (OpticStudio rows), informational"""
+    wavelengthsM: Union[float, List[float]]
+    """Wavelengths of this element's per-wavelength arrays (default: the file's sampling) [m]"""
+    indexProfile: Union[float, str, Dict[str, Any], List[Any]]
+    """Position-dependent index change dn(x, y, z) (docs/reference/spatial-properties.md) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
+    """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    n2Scale: Union[float, str, Dict[str, Any], List[Any]]
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    params: Any
+    """Free parameters (expressions, user elements)"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 class MirrorElement(TypedDict, total=False):
     """A reflecting surface: coating, AOI, s/p phases, curvature. (docs/reference/system-file.md)"""
     id: str
@@ -2715,6 +2768,8 @@ class TransformElement(TypedDict, total=False):
     """The operators, applied in order"""
     regularization: float
     """Backward propagation: relative Tikhonov level for inverting this element Default: the run's backward.regularization."""
+    beam: Union[float, str, Dict[str, Any], List[Any]]
+    """Beam at the element for the kerr and freeCarriers operators (intensity = power / effective area) Default: a carried transverse profile, else the tracked beam, else inputBeam. A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
     hold: Dict[str, Any]
     """Hold the GDD of all the element's linear operators with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)}"""
     sameAs: str
@@ -4271,6 +4326,22 @@ class Fitting_fit(TypedDict, total=False):
     """Free text."""
 
 
+class Fitting_gammaTable(TypedDict, total=False):
+    """Frequency-dependent n2 Leff of a kerr operator. [plugin: fitting]"""
+    wavelengthsM: Union[float, List[float]]
+    """Knot wavelengths [m]"""
+    wavelengthsNm: Union[float, List[float]]
+    """Knot wavelengths in nm [nm]"""
+    n2LeffM3PerW: List[Any]
+    """n2 Leff (m^3/W) at the knots (numbers or fit objects)"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 class Fitting_knots(TypedDict, total=False):
     """Spline knots of a transform operator. [plugin: fitting]"""
     wavelengthsM: Union[float, List[float]]
@@ -4299,7 +4370,7 @@ class Fitting_knots(TypedDict, total=False):
 
 class Fitting_operator(TypedDict, total=False):
     """One transform operator (kind + parameters; numbers may be fit objects). (docs/plugins/fitting.md#operators) [plugin: fitting]"""
-    kind: Literal["spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase", "resonance", "gdSpline", "coatingTable"]
+    kind: Literal["spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase", "resonance", "gdSpline", "coatingTable", "kerr", "freeCarriers"]
     """Operator kind (plugins may add more)"""
     enabled: bool
     """false skips the operator Default: true."""
@@ -4338,7 +4409,7 @@ class Fitting_operator(TypedDict, total=False):
     fwhmNm: Union[float, "Fitting_value"]
     """spectralAmplitude: band FWHM in nm [nm] May be a fit object {value, fit, min, max, prior}."""
     order: Union[float, "Fitting_value"]
-    """superGaussian order Default: 2. May be a fit object {value, fit, min, max, prior}."""
+    """spectralAmplitude: superGaussian order (default 2); freeCarriers: photons per carrier K (whole number, required) May be a fit object {value, fit, min, max, prior}."""
     peak: Union[float, "Fitting_value"]
     """Peak power transmission Default: 1. May be a fit object {value, fit, min, max, prior}."""
     tiltDbPerNm: Union[float, "Fitting_value"]
@@ -4365,6 +4436,38 @@ class Fitting_operator(TypedDict, total=False):
     """Any linear operator: hold its GDD with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)}"""
     bRad: Union[float, "Fitting_value"]
     """nonlinearPhase: peak nonlinear phase (B-integral of a thin Kerr plate), phi(t) = bRad I(t)/max I [rad] May be a fit object {value, fit, min, max, prior}."""
+    n2LeffM3PerW: Union[float, "Fitting_value"]
+    """kerr: n2 x effective path (integral of n2 times the intensity enhancement over the layers); B = k0 n2Leff P / A [m^3/W] May be a fit object {value, fit, min, max, prior}."""
+    gammaTable: Union["Fitting_gammaTable", str]
+    """kerr: frequency-dependent n2 Leff, {wavelengthsNm, n2LeffM3PerW} (cubic spline in omega; runs on the CPU)"""
+    selfSteepening: bool
+    """kerr: gamma proportional to omega (the shock term) instead of the carrier Default: true."""
+    areaM2: Union[float, "Fitting_value"]
+    """kerr / freeCarriers: effective beam area at the element [m^2] Default: the element's beam, the carried profile, the tracked beam or inputBeam. May be a fit object {value, fit, min, max, prior}."""
+    beamRadiusM: Union[float, "Fitting_value"]
+    """kerr / freeCarriers: 1/e^2 beam radius at the element (area pi w^2 / 2) [m] May be a fit object {value, fit, min, max, prior}."""
+    sigmaK: Union[float, "Fitting_value"]
+    """freeCarriers: K-photon cross-section per neutral: d rho / dt = sigmaK (enhancement I)^K (neutralDensityM3 - rho) [(m^2/W)^K/s] May be a fit object {value, fit, min, max, prior}."""
+    enhancement: Union[float, "Fitting_value"]
+    """freeCarriers: intensity in the layer / incident intensity (drives the K-photon rate) Default: 1. May be a fit object {value, fit, min, max, prior}."""
+    leffM: Union[float, "Fitting_value"]
+    """freeCarriers: effective path through the absorbing layers (the Drude phase is k0 dn leffM) [m] May be a fit object {value, fit, min, max, prior}."""
+    neutralDensityM3: Union[float, "Fitting_value"]
+    """freeCarriers: density of electrons that can be excited [1/m^3] Default: 2.1e28 (catalogue defaults:solidIonization, unverified). May be a fit object {value, fit, min, max, prior}."""
+    recombinationS: Union[float, "Fitting_value"]
+    """freeCarriers: recombination (trapping) time [s] Default: none. May be a fit object {value, fit, min, max, prior}."""
+    effectiveMass: Union[float, "Fitting_value"]
+    """freeCarriers: carrier mass / electron mass in the Drude term Default: 1. May be a fit object {value, fit, min, max, prior}."""
+    collisionTimeS: Union[float, "Fitting_value"]
+    """freeCarriers: electron collision time (inverse bremsstrahlung, avalanche) [s] Default: none (no collisions). May be a fit object {value, fit, min, max, prior}."""
+    layerIndex: Union[float, "Fitting_value"]
+    """freeCarriers: linear index n0 of the layer in the Drude term Default: 1. May be a fit object {value, fit, min, max, prior}."""
+    avalanche: bool
+    """freeCarriers: impact ionisation (needs collisionTimeS) Default: false."""
+    absorption: bool
+    """freeCarriers: K-photon and inverse-bremsstrahlung absorption Default: true."""
+    frequencyResolved: bool
+    """freeCarriers: Drude index at every frequency (else at the carrier) Default: true."""
     transmission: Union[float, "Fitting_value"]
     """energy: power transmission Default: 1. May be a fit object {value, fit, min, max, prior}."""
     gainDb: Union[float, "Fitting_value"]
@@ -4820,6 +4923,26 @@ class Measured(TypedDict, total=False):
     """Temporal / delay resolution (Gaussian FWHM) of the recording instrument [s]"""
     matchResolution: bool
     """Curves: when the recording is coarser than the simulated instrument, blur the simulated reading by the missing width before comparing Default: true."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class MeasuredPhase(TypedDict, total=False):
+    """A measured or retrieved spectral phase."""
+    csv: str
+    """CSV file: wavelength, intensity, phase (a retrieval's retrieved_spectrum.csv) or wavelength, phase"""
+    wavelengthUnit: str
+    """Unit of the CSV wavelength column Default: nm."""
+    wavelengthsM: Union[float, List[float]]
+    """Wavelengths [m]"""
+    wavelengthsNm: Union[float, List[float]]
+    """Wavelengths in nm [nm]"""
+    phaseRad: Union[float, List[float]]
+    """Spectral phase [rad]"""
     comment: Any
     """Free text."""
     description: Any
@@ -5302,7 +5425,7 @@ class Transverse(TypedDict, total=False):
     """Free text."""
 
 
-Element = Union["AmplifierElement", "AopdfElement", "ApertureElement", "BeamSplitterElement", "BulkElement", "ChirpedMirrorElement", "CrystalElement", "CustomElement", "DeformableMirrorElement", "DelayElement", "DichroicElement", "DispersionElement", "FaradayRotatorElement", "FiberElement", "FilterElement", "GainElement", "GapElement", "GratingElement", "GratingPairElement", "InterfaceElement", "LeakMirrorElement", "LensElement", "MaskElement", "MirrorElement", "ModulatorElement", "NdFilterElement", "OscillatorElement", "PlateElement", "PolarizerElement", "PolarizingSplitterElement", "PrismElement", "ProbeElement", "ResonatorElement", "RotatorElement", "SaturableAbsorberElement", "SlmElement", "SpectralShaperElement", "ThinFilmPolarizerElement", "TransformElement", "UserElement", "WavefrontElement", "WaveplateElement", Dict[str, Any]]
+Element = Union["AmplifierElement", "AopdfElement", "ApertureElement", "BeamSplitterElement", "BulkElement", "ChirpedMirrorElement", "CrystalElement", "CustomElement", "DeformableMirrorElement", "DelayElement", "DichroicElement", "DispersionElement", "FaradayRotatorElement", "FiberElement", "FilterElement", "GainElement", "GapElement", "GratingElement", "GratingPairElement", "InterfaceElement", "LeakMirrorElement", "LensElement", "MaskElement", "MeasuredFieldElement", "MirrorElement", "ModulatorElement", "NdFilterElement", "OscillatorElement", "PlateElement", "PolarizerElement", "PolarizingSplitterElement", "PrismElement", "ProbeElement", "ResonatorElement", "RotatorElement", "SaturableAbsorberElement", "SlmElement", "SpectralShaperElement", "ThinFilmPolarizerElement", "TransformElement", "UserElement", "WavefrontElement", "WaveplateElement", Dict[str, Any]]
 """Any element dictionary (the typed forms first; a plain dict for plugin elements)."""
 
 
@@ -5445,4 +5568,4 @@ class ScanOptions(TypedDict, total=False):
     """Free text."""
 
 
-__all__ = ['Aberration', 'Air', 'AmplifierElement', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_condition', 'Fitting_dependence', 'Fitting_fit', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']
+__all__ = ['Aberration', 'Air', 'AmplifierElement', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_condition', 'Fitting_dependence', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']

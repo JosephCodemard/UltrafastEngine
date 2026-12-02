@@ -133,6 +133,11 @@ peaks (`enhancement_min`). `max_deviation` is the distribution of the largest de
 Monte Carlo `std` equals it; the difference grows when the response is no longer linear in the errors (resonances, large sigma), which is itself the sign that
 the delta method must not be used.
 
+## Calculators
+
+`ultrafast.calc.coatings` (pure Python) turns the field map into the first design numbers: B of a bounce against air, damage margin, carrier
+density and blue shift. See [Calculators](../reference/calculators.md#coatings-calccoatings).
+
 ## Limits
 
 * The derivative stencils step 1e-4 of omega: a group delay above about 4 ps at 1 µm, or a feature narrower than about 0.4 nm, is not resolved.

@@ -440,6 +440,35 @@ def probe(id: str) -> "T.ProbeElement":
     return {"id": id, "type": "probe"}
 
 
+def measured_field(id: str, spectrum: Optional[Mapping[str, Any]] = None, *, phase: Optional[str] = None,
+                   gdd_s2: Optional[float] = None, tod_s3: Optional[float] = None, fod_s4: Optional[float] = None,
+                   phase_csv: Optional[str] = None, phase_wavelengths_m: Optional[Sequence[float]] = None,
+                   phase_rad: Optional[Sequence[float]] = None, energy: Optional[float] = None, polarization: Any = None,
+                   reference_wavelength_m: Optional[float] = None, delay_s: Optional[float] = None, **extra) -> "T.MeasuredFieldElement":
+    """Replace the beam at this point by a measured field (docs/reference/measured-data.md#measured-field-element).
+
+    ``spectrum``: the ``"spectrum"`` object of :func:`measured_spectrum` or :func:`measured_spectrum_csv` (``["spectrum"]`` of
+    their result), or None to keep the arriving beam's spectrum. ``phase``: ``"simulated"`` (the arriving beam's), ``"flat"``,
+    ``"chirp"`` (``gdd_s2``, ``tod_s3``, ``fod_s4`` about the carrier, the sign of ``pulse.chirp``) or ``"file"``
+    (``phase_csv``, for example a retrieval's ``retrieved_spectrum.csv``, or ``phase_wavelengths_m`` + ``phase_rad``; else the
+    spectrum's own phase column). Left out: chirp if a chirp is given, file if phase data exist, else simulated. ``energy`` (J):
+    the energy leaving the element; None keeps the arriving energy. ``polarization``: None keeps the arriving beam's Jones
+    vector in each frequency bin. Placed first in the system it is an initial condition."""
+    chirp = _clean({"gddS2": gdd_s2, "todS3": tod_s3, "fodS4": fod_s4}) or None
+    phase_data: Optional[Dict[str, Any]]
+    if phase_csv is not None:
+        phase_data = {"csv": str(phase_csv)}
+    elif phase_rad is not None:
+        if phase_wavelengths_m is None:
+            raise ValueError("measured_field: phase_rad needs phase_wavelengths_m")
+        phase_data = {"wavelengthsM": list(phase_wavelengths_m), "phaseRad": list(phase_rad)}
+    else:
+        phase_data = None
+    return _clean({"id": id, "type": "measuredField", "spectrum": dict(spectrum) if spectrum is not None else None, "phase": phase,
+                   "chirp": chirp, "phaseData": phase_data, "energyJ": energy, "polarization": polarization,
+                   "referenceWavelengthM": reference_wavelength_m, "delayS": delay_s, **extra})
+
+
 def lens(id: str, focal_length_m: float, material: Optional[str] = None, thickness_m: float = 0.0, medium: str = "Air") -> "T.LensElement":
     """Thin lens acting on a carried transverse profile (chromatic if a lens material is given)."""
     return _clean({"id": id, "type": "lens", "focalLengthM": focal_length_m, "material": material,

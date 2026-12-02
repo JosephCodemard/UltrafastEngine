@@ -1508,3 +1508,53 @@ A strong Kerr lens (P / P_cr about 100) changed the beam size during an element 
 * Physics-reviewer fixes: GTI with an H spacer (reflectance falls with the tuned thickness; both branches now searched, test added), scrambled seeds (neighbouring seeds were shifted copies of one stream, test added).
 * Left open: merit-function optimisation (needle), a design that targets a given GDD, Monte Carlo with correlated errors across layers; peak width does not stop at a higher neighbouring peak, zero-peak samples enter height / width percentiles as 0, the phase-difference stencil of `Response` can alias for narrow resonances (no guard), the GTI Airy numbers neglect the reflectors' reflection phase.
 
+
+## Stage 108 -- WP K3: nonlinear transform operators kerr and freeCarriers  (2026-12-01, `dev/wp-k3`, macOS arm64)
+
+New `plugins/fitting/src/NonlinearOperators.cs`: `kerr` (n2 Leff as a number or `gammaTable`, `selfSteepening`) and `freeCarriers` (K-photon carriers, Drude index with an effective mass, K-photon and inverse-bremsstrahlung absorption, avalanche, recombination) with the physical intensity P / A. The area comes from the operator's `areaM2` / `beamRadiusM`, the element's new `beam` key, the carried profile's effective area, the tracked beam or inputBeam (else an error naming them). Readings: `kerrBRad` (added to the element's B), `peakCarrierDensityM3`, `criticalDensityFraction`, `freeCarrierAbsorbedJ` (loss budget `absorption`), `transformNonlinearS`; flag `freeCarrierDensity` from 1e26 m^-3.
+
+* Decision (the open point of K1): the nonlinear operators are field operators of the transform's active element. Each runs as a thin dispersionless core `EnvelopeProblem` (constant area, no Raman, length `leffM`, 1 um for kerr alone) through `Steppers.Propagate`, so it uses the run's compute back-end (GPU on PoCL checked equal to the CPU to 1e-9). The coating's linear operators stay outside the segment as ordinary linear terms. The few-um path has no dispersion, so `TransformTerm` never needs `TryPhaseAmplitude`. A scalar kerr next to a freeCarriers shares one segment. A `gammaTable` has no device kernel (it is not the core's area-ratio form), so it runs on a CPU RK4 (0.05 rad per step, a warning above 1e5 steps), timed in the note.
+* Decision: freeCarriers reuses the core `PlasmaResponse` with one `MpiRate` channel. sigma_K is per neutral (the core's `mpi` convention) and is multiplied by enhancement^K; each carrier costs K hbar omega0. The `neutralDensityM3` default comes from `defaults:solidIonization` (unverified). There is no collision time unless one is given. Core change: `PlasmaResponse.DrudeMassRatio` (default 1, results unchanged) scales rho_c in the Drude index, the inverse bremsstrahlung, the avalanche cross-section and the device form.
+* Tests (`NonlinearOperatorTests`, 6):
+  * a flat table (CPU, 2e-6) and a number (core, 1e-10) each equal the core thin plate at B = 2, with and without self-steepening;
+  * B = k0 n2Leff P / A doubles with the energy and equals the phase at the peak;
+  * the closed-form Drude blue shift and peak density of a K-photon density for a Gaussian (3.5e-4);
+  * absorbed energy = K hbar omega0 rho A Leff;
+  * the warning, the inputBeam area, the error without a beam, and the inversion.
+
+  Also fixed a net48 build break in `CoatingOperatorTests` (the `^1` index).
+* Physics review: no blocking errors. Fixed: the stated tolerance, and a warning when the RK4 step count hits its cap.
+* Left open, documented as limits:
+  * 1-D on-axis values: for a Gaussian beam, the beam-averaged absorbed energy is about 1/K of the reported one.
+  * One `leffM` serves both the phase and the absorption (no separate phase path for eta != 1).
+  * The enhancement drives only the K-photon rate.
+  * In a segment shared with a self-steepening kerr, the plasma terms are multiplied by omega/omega0.
+  * No intensity per radial sample in radial models.
+* Not tested: frequencyResolved against a closed form, avalanche growth, recombination, and a non-flat gammaTable in the weak limit.
+
+## Stage 109 -- WP MB2: `measuredField` element / initial condition  (2026-12-01, `dev/wp-mb2`, macOS arm64)
+
+The study needed to restart a simulation from a measurement part-way along the beamline. New element `measuredField`
+(`Engine/MeasuredField.cs`, `MeasuredFieldElement : IActiveElement`, compiled by `Compiler.CompileMeasuredField`) replaces the beam by
+A(ω) = √S(ω) e^{iφ(ω)} J(ω) scaled to an energy. S is a measured spectrum parsed and built by `PulseSpec` (the keys and cleaning of
+`pulse.spectrum`: background, threshold, deconvolution, extrapolation, in-band check) on the arriving grid, or the arriving spectrum.
+φ is `simulated`, `flat`, `chirp` (Taylor terms about `referenceWavelengthM`, else the spectrum's centroid, else the carrier; the sign of
+`pulse.chirp`) or `file` (`phaseData` such as a retrieval's `retrieved_spectrum.csv`, or the spectrum's phase column; spline in ω, linear
+continuation with a fitted end slope). J keeps the arriving Jones vector per bin, with the phase of its projection on the dominant
+polarisation removed (orthogonal bins use their own larger component). `energyJ` (default: the arriving energy) and `delayS`; the change is
+booked as `measuredField`; a chirp's GDD and `delayS` get window room. Decisions: default phase is chirp if a chirp is given, file if
+phase data exist, else simulated; inconsistent combinations are errors; the tail and the transverse profile are not replaced. Python
+`b.measured_field`. `MeasuredFieldTests` (10): the run's own spectrum and phase injected between two Kerr plates (B about 4 rad), from
+arrays, a retrieval-style CSV and as the first element, reproduce the output to about 1e-14 (limit 1e-9); identity on an elliptical beam;
+chirp equal to `pulse.chirp` and the analytic chirped-Gaussian width; a steep phase on coarse non-uniform rows; orthogonal bands. The
+physics review found the orthogonal-bin double phase, the re-unwrapping of continuous data, the single-row end slope, the chirp reference
+and a shared-state race; all fixed. Also fixed: a net48 build break (`^1` index) in `CoatingOperatorTests` from K2. Open: the grid planner
+does not see the injected spectrum's bandwidth or a file phase's group delay.
+
+
+## Stage 110 -- WP K7: coating calculators  (2026-12-01, `dev/wp-k7`, macOS arm64)
+
+* New `python/src/ultrafast/calc/coatings.py`, pure Python like `calc.nonlinear`: `b_coating_vs_air`, `damage_margin`, `carrier_density`, `drude_index_change`, `blue_shift_estimate`, `layers_from_field_map`. Registered in `calc/__init__.py`.
+* Decision: the calculators hold no material number. n2 per film, the damage threshold and its reference duration, `beta_K`, K and the effective mass are arguments; a missing one raises `ValueError` naming it (the K4 catalogue has a verified n2 only for Ta2O5 and no beta_K or mass). The damage-duration exponent 0.3 (Mero 2005) is a default argument. Per-layer inputs come from `ultrafast_coatings.field_map` (`integralIntensityM`, max of `intensityRel`); a `gamma_m3_per_w` value can replace the layers.
+* Tests (`test_calc_coatings.py`, 8): thick layer equals bulk SPM and `nonlinear.b_integral_estimate`; threshold scaling; flat-top and Gaussian K-photon closed forms; Drude; Kerr and ramp frequency shift; the chain carriers to shift; the matched-layer field map through the plugin. mypy gate green.
+* Open: no pulse-resolved layer intensity (the carrier calculator takes a trace and one enhancement), no recombination or avalanche, oblique incidence uses the incident intensity as the normalisation. K8b will call these functions.

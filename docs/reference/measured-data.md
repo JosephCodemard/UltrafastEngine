@@ -1,8 +1,9 @@
 # Measured data
 
-Simulations are compared with measurements in two places, both part of the engine (no plugin needed):
+Measurements enter a simulation in three places, all part of the engine (no plugin needed):
 
 * the **input pulse** can be a measured spectrum ([`pulse.spectrum`](#measured-input-spectra));
+* the beam at **any point** of the system can be replaced by a measured field ([`measuredField`](#measured-field-element));
 * any **instrument** can be given the recording it should reproduce ([`measured`](#comparing-instruments-with-recordings)),
   and the run reports how well the simulated reading matches it.
 
@@ -66,6 +67,60 @@ The input description in the run notes says what the spectrum is, for example "m
 spectrum loses the wings: use `extrapolate: "gaussian"` when the spectrum is cut off, and check the light near the
 edges. A measured spectrum replaces the input shape and propagates forward only; to learn what the *system* does and
 reuse it for other inputs, use transform elements ([fitting plugin](../plugins/fitting.md)).
+
+## Measured field element
+
+A `measuredField` element replaces the beam where it stands by a field built from a measured spectrum, a spectral phase and
+an energy. Use it to restart a simulation from a measurement taken part-way along a beamline (the spectrum after an
+amplifier, a retrieved pulse after a compressor), or, placed first, as an initial condition. The elements after it see only
+the new field.
+
+```jsonc
+{ "id": "afterAmp", "type": "measuredField",
+  "spectrum": { "csv": "data/amp_out.csv", "background": "auto" },   // as pulse.spectrum: cleaned, optionally deconvolved
+  "phase": "file", "phaseData": { "csv": "frog/retrieved_spectrum.csv" },
+  "energyJ": 180e-6 }
+```
+
+At every frequency bin the new field is A(ω) = √S(ω) · exp(iφ(ω)) · J(ω), scaled to the energy:
+
+| key | default | meaning |
+|---|---|---|
+| `spectrum` | the arriving beam's spectrum | a measured spectrum with the keys of [`pulse.spectrum`](#measured-input-spectra) (intensity per unit wavelength, converted to per unit frequency with S(ω) = S(λ) λ² / 2πc); the same cleaning, background, threshold, deconvolution and extrapolation |
+| `phase` | `chirp` if a `chirp` is given, `file` if phase data exist, else `simulated` | `simulated`: the arriving beam's phase (the amplitude is replaced, the phase kept); `flat`; `chirp`; `file` |
+| `chirp` | | `gddS2`, `todS3`, `fodS4` (or `gddFs2`, `todFs3`, `fodFs4`): φ = GDD Δω²/2 + TOD Δω³/6 + FOD Δω⁴/24 about `referenceWavelengthM` (default: the measured spectrum's intensity-weighted mean wavelength, as `pulse.chirp` on a measured spectrum; without a spectrum, the carrier), the sign of [`pulse.chirp`](run-spec.md#pulse) |
+| `phaseData` | | `csv` (wavelength, intensity, phase, as the `retrieve` command writes `retrieved_spectrum.csv`; or wavelength, phase), `wavelengthUnit` (nm), or `wavelengthsM` + `phaseRad`; without it `phase: "file"` uses the spectrum's phase column |
+| `energyJ` | the arriving beam's energy | energy of the field leaving the element (J) |
+| `polarization` | `"simulated"` | the arriving beam's Jones vector in each frequency bin, or a polarisation as in `pulse.polarization` |
+| `delayS` | 0 | time offset added to the phase (s, positive: later) |
+
+Rules:
+
+* **Phase from data.** The rows are sorted by frequency and non-finite rows dropped. Wrapped data (every value within ±π) are
+  unwrapped; data already continuous are kept as given, so a steep phase on coarse rows keeps its slope. The phase is interpolated
+  with a natural cubic spline in ω; outside the data it continues linearly with the group delay of a straight line fitted to the
+  outer tenth of the rows at that end.
+* **The simulated phase** is the phase of the arriving field projected on its dominant polarisation (the larger eigenvector of
+  the coherency matrix); a bin (nearly) orthogonal to it takes the phase of its own larger component. With
+  `polarization: "simulated"`, each bin keeps the arriving Jones vector with that phase removed, so a measured amplitude with the
+  simulated phase changes neither the phase nor the polarisation state of any bin. A given phase therefore refers to the dominant
+  polarisation, and each bin keeps its arriving x-y phase relation.
+* **Light where the arriving beam has none** (bins below 10⁻¹² of its peak amplitude) takes the dominant polarisation, and zero
+  phase with `phase: "simulated"`; the run notes give the share of the injected energy concerned.
+* **Energy.** The change is booked in the energy budget as the mechanism `measuredField` (negative when energy is added).
+* **Grid.** The field is built on the arriving beam's grid. The grid planner does not know the measured spectrum: a spectrum
+  broader than the grid is cut off with a note, and a spectrum with less than half of its energy inside the grid is an error.
+  Set `grid.n` and `grid.windowS` when the injected field is much broader or longer than the input pulse. A `chirp`'s GDD and
+  `delayS` are given room in the time window; the group delay of a file phase is not, so check that a retrieved pulse with a
+  large linear phase stays inside the window.
+* **Inconsistent settings are errors**: `phase: "chirp"` without a `chirp`, a `chirp` or `phaseData` with another phase mode, and
+  `phase: "file"` with no phase data. A spectrum with a phase column and another phase mode is used without its phase column (stated in the run notes).
+* **Transverse profile.** A carried transverse profile is kept as it arrives; only the spectrum, phase and energy are replaced.
+  A delayed-light tail ([`grid.tail`](delayed-light.md)) is not replaced.
+
+Injecting a run's own spectrum and phase at an element reproduces that run's output after two Kerr plates (B about 4 rad) to
+about 10⁻¹⁴ of the peak field (test limit 10⁻⁹), as arrays, from a retrieval-style CSV, and as the first element
+(`MeasuredFieldTests`).
 
 ## Comparing instruments with recordings
 
@@ -245,6 +300,7 @@ uf.plot(res, "measurements")                    # measured vs simulated, residua
 |---|---|
 | `b.measured_spectrum(wavelengths_m, intensity, energy, phase_rad, background=, threshold=, resolution_m=, deconvolve=, extrapolate=)` | input pulse from arrays |
 | `b.measured_spectrum_csv(csv, energy, wavelength_unit=, background=, ...)` | input pulse from a file |
+| `b.measured_field(id, spectrum, phase=, gdd_s2=, tod_s3=, fod_s4=, phase_csv=, phase_wavelengths_m=, phase_rad=, energy=, polarization=, reference_wavelength_m=, delay_s=)` | a [`measuredField`](#measured-field-element) element (typed `ultrafast.types.MeasuredFieldElement`); `spectrum` is the `["spectrum"]` of the two builders above |
 | `b.measured(file, values=, sigma=, normalize=, background=, columns=, range_x=, x_unit=, y_unit=, resolution_m=, resolution_s=, match_resolution=, scale=, sigma_db=, floor_db=, weight=)` | an instrument's `measured` entry (typed `ultrafast.types.Measured`) |
 | `res.comparisons`, `res.comparison(name)` | the comparisons (also on a results folder opened with `uf.load`) |
 | `uf.measured.curve(res, name)`, `uf.measured.trace(res, name)`, `uf.measured.total_chi2(res)` | the compared arrays as NumPy |
@@ -259,11 +315,13 @@ scripts written against earlier versions.
 
 * `MeasuredSpectrumTests`: the cleaning steps, the background modes and the comparison rules (overlap only, zero beyond a cropped reading, blurring to a coarser recording).
 * `MeasurementTests.Comparison_DataEqualToTheSimulation_GivesZeroResidual`, `Comparison_Normalisations_AndBackground`, `MeasuredData_CsvUnitsAndColumns`, `MeasuredData_NpzRoundTrip`, `Comparison_MissingFile_IsAWarningNotAFailure`.
+* `MeasuredFieldTests`: a run's own spectrum and phase injected between two Kerr plates (as arrays, from a retrieval-style CSV) or as the first element reproduce its output to 10⁻⁹; a measured amplitude with the simulated phase keeps every bin's phase and Jones vector; the chirp phase equals `pulse.chirp` and gives the chirped-Gaussian duration τ√(1 + (4 ln2 GDD/τ²)²) within 0.5 %.
 * `MeasurementTests.Fit_RecoversEnergyAndChirp_FromSpectrumAndAutocorrelation`: a fit from a spectrum and an autocorrelation recovers 260 nJ and +120 fs² within 1 % (fitting plugin).
 
 ## Limits
 
 * A recording is compared only where the simulated instrument has readings; widen the instrument's `axis` or the grid to compare more.
-* A measured spectrum replaces the input shape and propagates forward only; for the system's response use transform elements ([fitting plugin](../plugins/fitting.md)).
+* A measured spectrum (as the input or in a `measuredField`) propagates forward only; for the system's response use transform elements ([fitting plugin](../plugins/fitting.md)).
+* A `measuredField` replaces the main field only: a delayed-light tail and a carried transverse profile pass unchanged, and the grid is not re-planned for the injected spectrum.
 * For 2-D traces a resolution mismatch is reported, not matched.
 * An unreadable file is a warning (`Instrument X: measured data not compared: ...`), not an error; read the notes.

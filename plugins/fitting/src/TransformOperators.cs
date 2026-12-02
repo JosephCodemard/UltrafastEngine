@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
+using UltrafastEngine.Engine;
 using UltrafastEngine.Models;
 using UltrafastEngine.Numerics;
 using UltrafastEngine.Optics;
@@ -23,6 +24,18 @@ namespace UltrafastEngine.Plugins.Fitting
         public List<string> Notes { get; } = new List<string>();
         /// <summary>Scalar readings for the element record ("wavefrontRmsWaves", "strehl", ...).</summary>
         public Dictionary<string, double> Values { get; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Warnings for the run (filled during execution; nonlinear operators use them when there is no run result to flag).</summary>
+        public List<string> Warnings { get; } = new List<string>();
+        /// <summary>B-integral (rad) the element's Kerr operators added in this execution (written to the element record).</summary>
+        public double BIntegralRad { get; set; }
+        /// <summary>Beam area at the element for operators that need the intensity (set by the compiler).</summary>
+        public BeamArea Beam { get; set; }
+        /// <summary>Record a reading: the larger value wins (peaks), or the values add (<paramref name="sum"/>: energies, times).</summary>
+        public void AddValue(string key, double v, bool sum = false)
+        {
+            if (Values.TryGetValue(key, out var old)) Values[key] = sum ? old + v : Math.Max(old, v);
+            else Values[key] = v;
+        }
     }
 
     /// <summary>
@@ -60,6 +73,12 @@ namespace UltrafastEngine.Plugins.Fitting
             h.Apply(p.Ax, p.Ay, out var bx, out var by);
             return p.WithSpectrum(bx, by);
         }
+
+        /// <summary>Apply inside a run: field operators that need the run (its stepper, compute back-end, result for warnings) override this;
+        /// <paramref name="ctx"/> is null outside a run (backward propagation, direct calls).</summary>
+        public virtual PulseField Apply(PulseField p, ActiveContext ctx) => Apply(p);
+        /// <summary>Loss-budget mechanism for the energy the operator removes.</summary>
+        public virtual string LossMechanism => "transform";
 
         /// <summary>Undo the operator. Linear operators: the regularised inverse of the transfer (Tikhonov, relative
         /// level <paramref name="regularization"/>). Non-invertible parts return the pulse unchanged with a note.</summary>
@@ -102,6 +121,8 @@ namespace UltrafastEngine.Plugins.Fitting
             { "resonance", o => new ResonanceOperator() },
             { "gdSpline", o => new GdSplineOperator() },
             { "coatingTable", o => new CoatingTableOperator() },
+            { "kerr", o => new KerrOperator() },
+            { "freeCarriers", o => new FreeCarriersOperator() },
         };
 
         /// <summary>Add an operator kind (e.g. from another plugin: a learned operator, a measured transfer matrix).</summary>

@@ -104,7 +104,7 @@ easy to miss.
 |---|---|---|
 | propagation | `bulk` (alias `medium`), `gap`, `plate` (`window`), `ndFilter`, `prism`, `fiber` (`fibre`, `waveguide`) | [bulk / gap](#bulk-gap-propagation-in-a-material), [Optical components](components.md), [Fibres](fibers.md) |
 | surfaces | `interface` (`surface`), `mirror`, `grating`, `chirpedMirror`, `gratingPair`, `leakMirror`, `dichroic`, `beamSplitter`, `polarizingSplitter` | [surfaces](#interface-mirror-grating-a-surface), [Branched systems](branches.md) |
-| linear, analytic | `dispersion`, `filter` (`custom`), `waveplate`, `polarizer`, `thinFilmPolarizer`, `faradayRotator`, `rotator`, `aperture`, `mask`, `wavefront` (`aberration`), `delay`, `modulator`, `resonator`, `probe` | [analytic elements](#analytic-elements), [Optical components](components.md), [Modulators](modulator.md) |
+| linear, analytic | `dispersion`, `filter` (`custom`), `waveplate`, `polarizer`, `thinFilmPolarizer`, `faradayRotator`, `rotator`, `aperture`, `mask`, `wavefront` (`aberration`), `delay`, `modulator`, `resonator`, `probe`, `measuredField` | [analytic elements](#analytic-elements), [Optical components](components.md), [Modulators](modulator.md) |
 | active | `crystal`, `lens`, `gain`, `amplifier`, `oscillator`, `saturableAbsorber` (`sesam`), `user` | [active elements](#active-elements) |
 
 ### `dispersion` -- sampled or polynomial linear dispersion
@@ -163,6 +163,8 @@ The generated reference lists the same three values and the default `auto`.
 * `waveplate`: `plate` (`half`/`quarter`) or `retardanceWaves`, `axisDeg`, `designWavelengthM`. `polarizer`: `axisDeg`, `extinctionRatio`, `transmission`.
   `rotator`: `angleDeg` (rotation of the polarisation or image).
 * `probe`: does nothing; a named place to record snapshots or put instruments.
+* `measuredField`: replaces the beam by a measured spectrum, a phase (simulated, flat, chirp or from a file such as a retrieval result) and an
+  energy; first in the system it is an initial condition ([Measured data](measured-data.md#measured-field-element)).
 * `mask`, `modulator`, `wavefront`, `delay`, `resonator`, `prism`, `ndFilter`, `thinFilmPolarizer`, `faradayRotator`, the splitters and `leakMirror`
   and `dichroic`: see the [option reference](options.md#elements) and [Optical components](components.md).
 

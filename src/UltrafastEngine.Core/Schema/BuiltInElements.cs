@@ -285,6 +285,19 @@ namespace UltrafastEngine.Schema
             add(new ComponentSpec("element", "rotator", "Rotates the polarisation (and the image).").DocAt(D)
                 .Num("angleDeg", "deg", "Rotation angle", "0").Num("angleRad", "rad", "Rotation angle"));
             add(new ComponentSpec("element", "probe", "A named place in the beam (does nothing; snapshots and instruments).").Alias("marker").DocAt(D));
+            add(new ComponentSpec("element", "measuredField", "Replaces the beam by a measured field: a measured spectrum, a phase (simulated, flat, chirp or from a file such as a retrieval result) and an energy. First in the system: an initial condition.")
+                .DocAt("reference/measured-data.md#measured-field-element")
+                .Obj("spectrum", "Measured spectrum (intensity per unit wavelength): wavelengthsM + intensity (+ phaseRad), or csv; cleaned as the input pulse's", "pulseSpectrum", "the arriving beam's spectrum")
+                .Enum("phase", new[] { "simulated", "flat", "chirp", "file" }, "Spectral phase: the arriving beam's, flat, the chirp's Taylor terms about the carrier, or a file (phaseData, else the spectrum's phase column)", "chirp if a chirp is given, file if phase data exist, else simulated")
+                .Obj("chirp", "phase chirp: gddS2 / todS3 / fodS4 (or gddFs2 / todFs3 / fodFs4) about referenceWavelengthM, the sign of pulse.chirp", "chirp")
+                .Obj("phaseData", "phase file: a CSV (wavelength, intensity, phase, as a retrieval's retrieved_spectrum.csv; or wavelength, phase) or wavelengthsM + phaseRad", "measuredPhase")
+                .Num("energyJ", "J", "Energy of the field leaving the element", "the arriving beam's energy")
+                .P("polarization", ParamType.Any, "", "\"simulated\" (the arriving beam's Jones vector in each frequency bin) or a polarisation as in pulse.polarization", "\"simulated\"")
+                .Num("referenceWavelengthM", "m", "Expansion wavelength of the chirp", "the carrier")
+                .Num("delayS", "s", "Time offset added to the phase (positive: later)", "0"));
+            add(new ComponentSpec("measuredPhase", "", "A measured or retrieved spectral phase.")
+                .Str("csv", "CSV file: wavelength, intensity, phase (a retrieval's retrieved_spectrum.csv) or wavelength, phase").Str("wavelengthUnit", "Unit of the CSV wavelength column", "nm")
+                .Arr("wavelengthsM", "m", "Wavelengths").Arr("wavelengthsNm", "nm", "Wavelengths in nm").Arr("phaseRad", "rad", "Spectral phase"));
             add(new ComponentSpec("element", "lens", "Thin lens on a carried transverse profile (chromatic with a material).").DocAt(D)
                 .P("ghosts", ParamType.Any, "", "Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections)", "false")
                 .Num("focalLengthM", "m", "Focal length at the carrier", required: true)

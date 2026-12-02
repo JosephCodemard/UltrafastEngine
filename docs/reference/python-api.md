@@ -366,6 +366,10 @@ A linear polariser. ``material`` with ``thickness_m`` adds the glass path of a r
 
 ### `probe(id: str) -> 'T.ProbeElement'`
 
+### `measured_field(id: str, spectrum: Optional[Mapping[str, Any]] = None, *, phase: Optional[str] = None, gdd_s2: Optional[float] = None, tod_s3: Optional[float] = None, fod_s4: Optional[float] = None, phase_csv: Optional[str] = None, phase_wavelengths_m: Optional[Sequence[float]] = None, phase_rad: Optional[Sequence[float]] = None, energy: Optional[float] = None, polarization: Any = None, reference_wavelength_m: Optional[float] = None, delay_s: Optional[float] = None, **extra) -> 'T.MeasuredFieldElement'`
+
+Replace the beam at this point by a measured field (docs/reference/measured-data.md#measured-field-element).
+
 ### `lens(id: str, focal_length_m: float, material: Optional[str] = None, thickness_m: float = 0.0, medium: str = 'Air') -> 'T.LensElement'`
 
 Thin lens acting on a carried transverse profile (chromatic if a lens material is given).

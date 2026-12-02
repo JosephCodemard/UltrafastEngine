@@ -690,6 +690,9 @@ namespace UltrafastEngine.Engine
                 case "probe": case "marker":
                     ce.Probe = true;
                     break;
+                case "measuredfield":
+                    CompileMeasuredField(c, e, ce);
+                    break;
                 case "lens":
                 {
                     double f = Num(c, e, "focalLengthM", double.NaN);
@@ -977,6 +980,25 @@ namespace UltrafastEngine.Engine
         {
             if (Find(c, e, baseName + "Deg") != null || e.Json.Has(baseName + "Deg")) return Num(c, e, baseName + "Deg", 0) * Math.PI / 180;
             return Num(c, e, baseName + "Rad", fallbackRad);
+        }
+
+        /// <summary>measuredField: the beam replaced by a measured spectrum, a phase and an energy (MeasuredField.cs; docs/reference/measured-data.md#measured-field-element).</summary>
+        private static void CompileMeasuredField(Ctx c, SystemElement e, CompiledElement ce)
+        {
+            string origin = "element '" + e.Id + "'";
+            double lref = Num(c, e, "referenceWavelengthM", double.NaN);
+            var mf = MeasuredFieldElement.FromJson(e.Json.GetObject("spectrum"), Str(c, e, "phase", null), e.Json.GetObject("chirp"), e.Json.GetObject("phaseData"),
+                e.Json.Has("polarization") ? e.Json["polarization"] : null, Num(c, e, "energyJ", double.NaN),
+                double.IsNaN(lref) ? double.NaN : 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / lref, Num(c, e, "delayS", 0),
+                c.Sys.BaseDirectory ?? c.Run.BaseDirectory, origin);
+            var prep = mf.Spectrum?.Prepared();
+            if (prep != null) { ce.Notes.AddRange(prep.Notes.Select(n => origin + ": " + n)); c.Out.Warnings.AddRange(prep.Warnings.Select(w => origin + ": " + w)); }
+            if (mf.Spectrum != null && mf.PhaseMode != "file" && prep?.PhaseRad != null)
+                ce.Notes.Add("measuredField: the spectrum's phase column is not used (phase \"" + mf.PhaseMode + "\")");
+            ce.ProgrammedGddS2 = Math.Abs(mf.ChirpGddS2);
+            if (mf.DelayS != 0) ce.SatelliteDelayS = Math.Abs(mf.DelayS);   // room in the window for the shifted pulse
+            ce.Active = mf;
+            c.Out.Provenance.Record("element:" + e.Id, "measuredField", mf.Description, ModelSource.SystemData, "system file");
         }
 
         private static void CompileDispersion(Ctx c, SystemElement e, CompiledElement ce)
