@@ -16,6 +16,8 @@ Design generators (each returns a :class:`Design` with an ordinary ``stack`` tha
 numbers evaluated by the core): :func:`bragg`, :func:`chirped`, :func:`double_chirped` (``pair=True`` adds a complementary ``partner``), :func:`gti`.
 :func:`monte_carlo` draws manufacturing errors (thickness, index) and returns statistics of R, group delay and GDD, the group-delay resonances and
 the delta-method standard deviation.
+Nonlinear validation levels (work package K9): :func:`nonlinear_tmm` (Level 2, quasi-static nonlinear transfer matrix), :func:`fdtd` (Level 3, 1-D
+nonlinear FDTD) and :func:`nonlinear_compare` (Levels 1, 2 and 3 on one pulse).
 Units: metres, degrees, femtoseconds in the key names (``group_delay_fs``, ``gdd_fs2``, ``tod_fs3``).
 """
 from __future__ import annotations
@@ -25,7 +27,8 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, TypedDict, Unio
 import numpy as np
 
 __all__ = ["Layer", "StackSpec", "Design", "layer", "stack", "quarter_wave", "response", "field_map", "penetration",
-           "emulate_measurement", "causal_complete", "bragg", "chirped", "double_chirped", "gti", "monte_carlo", "register"]
+           "emulate_measurement", "causal_complete", "bragg", "chirped", "double_chirped", "gti", "monte_carlo", "register",
+           "Carriers", "nonlinear_tmm", "fdtd", "nonlinear_compare"]
 
 Material = Union[str, Mapping[str, float]]
 
@@ -247,3 +250,74 @@ def monte_carlo(stack: StackSpec, wavelengths_m: Sequence[float], *, thickness_e
 def register(host) -> None:
     """Called by :func:`ultrafast.plugins.load_python_plugins`. The plugin adds no figures; nothing to register."""
     return None
+
+
+class Carriers(TypedDict, total=False):
+    """Free carriers of one material for the nonlinear levels: K-photon generation ``sigmaK`` ((m^2/W)^K / s) per neutral (``neutralDensityM3``),
+    Drude index with ``effectiveMass`` (electron masses) and ``collisionTimeS`` (default: none)."""
+    material: str
+    order: int
+    sigmaK: float
+    neutralDensityM3: float
+    effectiveMass: float
+    collisionTimeS: float
+
+
+def _nonlinear(command: str, stack: StackSpec, wavelength_m: float, duration_fwhm_fs: float, peak_intensity_w_m2: float, *,
+               n2_m2_per_w: Optional[Mapping[str, float]], carriers: Optional[Carriers], shape: str, gdd_fs2: float, aoi_deg: float, pol: str,
+               window_fs: Optional[float], points: Optional[int], points_per_wavelength: int, extra: Dict[str, Any]) -> Dict[str, Any]:
+    req: Dict[str, Any] = {"command": command, "stack": stack, "wavelengthM": wavelength_m, "aoiDeg": aoi_deg, "pol": pol,
+                           "pulse": {"shape": shape, "durationFwhmFs": duration_fwhm_fs, "peakIntensityWM2": peak_intensity_w_m2, "gddFs2": gdd_fs2},
+                           "pointsPerWavelength": points_per_wavelength}
+    if n2_m2_per_w is not None:
+        req["n2M2PerW"] = {k: float(v) for k, v in n2_m2_per_w.items()}
+    if carriers is not None:
+        req["carriers"] = dict(carriers)
+    grid: Dict[str, Any] = {}
+    if window_fs is not None:
+        grid["windowFs"] = window_fs
+    if points is not None:
+        grid["points"] = points
+    if grid:
+        req["grid"] = grid
+    req.update(extra)
+    return _arrays(_snake_keys(_cmd(req)))
+
+
+def nonlinear_tmm(stack: StackSpec, wavelength_m: float, duration_fwhm_fs: float, peak_intensity_w_m2: float, *,
+                  n2_m2_per_w: Optional[Mapping[str, float]] = None, carriers: Optional[Carriers] = None, shape: str = "gaussian", gdd_fs2: float = 0.0,
+                  aoi_deg: float = 0.0, pol: str = "s", window_fs: Optional[float] = None, points: Optional[int] = None,
+                  slices_per_wavelength: int = 64, self_consistent: bool = True, nondispersive: bool = False) -> Dict[str, Any]:
+    """Level 2: the quasi-static nonlinear transfer matrix. At every time sample the layers are sliced with the index n + n2 I eta(z) + the Drude
+    index of the carriers, eta the local intensity (self-consistent by default), and r(omega; t) is recomputed at every frequency of the pulse.
+    Returns ``time_fs``, ``incident_intensity_w_m2``, ``linear_intensity_w_m2``, ``reflected_intensity_w_m2``, ``nonlinear_phase_rad``, ``b_rad``
+    (phase at the peak of the reflected pulse), ``centroid_shift_rad_per_s``, ``quasi_static_ratio`` (stack group delay / pulse FWHM; warned above
+    0.2), the carrier densities, and ``level1`` (the K8a numbers for the same pulse). ``n2_m2_per_w`` maps layer or material names to n2."""
+    return _nonlinear("coatings.nonlinear_tmm", stack, wavelength_m, duration_fwhm_fs, peak_intensity_w_m2, n2_m2_per_w=n2_m2_per_w, carriers=carriers,
+                      shape=shape, gdd_fs2=gdd_fs2, aoi_deg=aoi_deg, pol=pol, window_fs=window_fs, points=points, points_per_wavelength=96,
+                      extra={"slicesPerWavelength": slices_per_wavelength, "selfConsistent": self_consistent, "nondispersive": nondispersive})
+
+
+def fdtd(stack: StackSpec, wavelength_m: float, duration_fwhm_fs: float, peak_intensity_w_m2: float, *,
+         n2_m2_per_w: Optional[Mapping[str, float]] = None, carriers: Optional[Carriers] = None, shape: str = "gaussian", gdd_fs2: float = 0.0,
+         window_fs: Optional[float] = None, points: Optional[int] = None, points_per_wavelength: int = 96, kerr: bool = True,
+         include_carriers: bool = True, linear_check: bool = False) -> Dict[str, Any]:
+    """Level 3: the 1-D nonlinear FDTD of the stack at normal incidence (materials at their carrier index, lossless layers). The same read-outs as
+    :func:`nonlinear_tmm`, measured against the linear run of the same lattice, plus the energy balance (``incident_fluence_j_m2``,
+    ``reflected_fluence_j_m2``, ``transmitted_fluence_j_m2``, ``absorbed_fluence_j_m2``, ``energy_balance``) and, with ``linear_check``, the complex r of
+    the FDTD against the transfer matrix (``linear_check``: ``wavelengths_m``, ``r_fdtd_re`` / ``_im``, ``r_tmm_re`` / ``_im``, ``max_abs_error``)."""
+    return _nonlinear("coatings.fdtd", stack, wavelength_m, duration_fwhm_fs, peak_intensity_w_m2, n2_m2_per_w=n2_m2_per_w, carriers=carriers,
+                      shape=shape, gdd_fs2=gdd_fs2, aoi_deg=0.0, pol="s", window_fs=window_fs, points=points, points_per_wavelength=points_per_wavelength,
+                      extra={"kerr": kerr, "includeCarriers": include_carriers, "linearCheck": linear_check})
+
+
+def nonlinear_compare(stack: StackSpec, wavelength_m: float, duration_fwhm_fs: float, peak_intensity_w_m2: float, *,
+                      n2_m2_per_w: Optional[Mapping[str, float]] = None, carriers: Optional[Carriers] = None, shape: str = "gaussian", gdd_fs2: float = 0.0,
+                      window_fs: Optional[float] = None, points: Optional[int] = None, points_per_wavelength: int = 96,
+                      slices_per_wavelength: int = 64) -> Dict[str, Any]:
+    """Levels 1, 2 and 3 on one pulse (materials at their carrier index, normal incidence): ``b_rad`` (``level1_reported``, ``level1``,
+    ``level2``, ``level3``), ``level1_over_level3``, ``level2_over_level3``, ``quasi_static_ratio`` and the per-level read-outs ``level1`` ..
+    ``level3`` (with ``seconds``)."""
+    return _nonlinear("coatings.nonlinear_compare", stack, wavelength_m, duration_fwhm_fs, peak_intensity_w_m2, n2_m2_per_w=n2_m2_per_w,
+                      carriers=carriers, shape=shape, gdd_fs2=gdd_fs2, aoi_deg=0.0, pol="s", window_fs=window_fs, points=points,
+                      points_per_wavelength=points_per_wavelength, extra={"slicesPerWavelength": slices_per_wavelength})

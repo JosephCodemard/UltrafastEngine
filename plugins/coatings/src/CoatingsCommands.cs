@@ -14,6 +14,7 @@
 //   coatings.gti                 {H, L, lambda0M, spacerM, topReflectance, backPairs = 16, spacer = "L" | "H", aoiDeg, pol}
 //   coatings.monte_carlo         {stack, wavelengthsM, aoiDeg, pol, thicknessErrorRel, thicknessErrorAbsM, indexErrorRel, indexErrorMode = "layer" | "material", n = 1000, seed = 1,
 //                                 percentiles = [5, 50, 95], fieldEnhancement = false, resonanceMinFs = 20, enhancementMin = 0.25} -> statistics, deltaMethod, resonances, maxDeviation
+// WP K9 (NonlinearCommands.cs): coatings.nonlinear_tmm (Level 2), coatings.fdtd (Level 3), coatings.nonlinear_compare (Levels 1-3 on one request).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,7 +28,8 @@ namespace UltrafastEngine.Plugins.Coatings
     public static class CoatingsCommands
     {
         public static readonly string[] Names = { "coatings.response", "coatings.field_map", "coatings.penetration", "coatings.emulate_measurement", "coatings.causal_complete",
-            "coatings.bragg", "coatings.chirped", "coatings.double_chirped", "coatings.gti", "coatings.monte_carlo" };
+            "coatings.bragg", "coatings.chirped", "coatings.double_chirped", "coatings.gti", "coatings.monte_carlo",
+            "coatings.nonlinear_tmm", "coatings.fdtd", "coatings.nonlinear_compare" };
         private const double C = PhysicalConstants.SpeedOfLightMPerS;
 
         public static JsonObject Run(string name, JsonObject req)
@@ -44,6 +46,9 @@ namespace UltrafastEngine.Plugins.Coatings
                 case "coatings.double_chirped": return Design.Chirped(req, true);
                 case "coatings.gti": return Design.Gti(req);
                 case "coatings.monte_carlo": return Tolerances.MonteCarlo(req);
+                case "coatings.nonlinear_tmm":
+                case "coatings.fdtd":
+                case "coatings.nonlinear_compare": return NonlinearCommands.Run(name, req);
                 default: throw new JsonException("unknown coatings command " + name);
             }
         }

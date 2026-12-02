@@ -1701,3 +1701,30 @@ overlap), flags a feature whose level is the square of the mirrored one (3 dB), 
 of the quiet readings. Decisions: no automatic collection of sources from the run (the user lists them; the pedestal list of the pulse could be added later); the finder
 works on the simulated trace only (the functions take arrays, but no CLI or Python entry takes a recorded trace yet); a feature's level is its highest reading.
 
+
+## Stage XX -- WP K9: validation levels 2 and 3 of the nonlinear coating  (2026-12-02, `dev/wp-k9`, macOS arm64, Apple M3, 8 cores, machine shared with other agents)
+
+Level 1 (K8a) is first order and ignores the stack's response time; K9 adds two slower models to measure that, in the coatings plugin as JSON commands and
+Python functions: `coatings.nonlinear_tmm` (Level 2, `QuasiStaticTmm.cs`), `coatings.fdtd` (Level 3, `Fdtd1D.cs`), `coatings.nonlinear_compare`; the shared
+set-up and the Level 1 read-out from the core weights are in `NonlinearProblem.cs` (no coatings -> fitting reference; the tests run the K8a operator itself).
+
+* Level 2: sliced layers with n + n2 I eta(z, t) + (rho / n) D(omega) + the K-photon loss, eta self-consistent, r(omega; t) per time sample and frequency,
+  a_out(t) = sum_k r(omega_k; t) S_k e^{-i Omega_k t} / (N dt). Decision: validity flag `quasiStaticRatio` = |GD(omega_c)| / FWHM, warning above 0.2 (60 fs on
+  the 33 fs GTI, ratio 0.55, gave half the FDTD's B; 300 fs, ratio 0.11, 3.8 %).
+* Level 3: Yee FDTD, D = eps0 (n^2 E + chi3 E^3), Drude current, K-photon generation from the period-averaged local intensity, ionisation loss current.
+  Decisions (numerics): Courant number 1 in the incident medium and substrate (exact TF/SF source and Mur boundaries, envelope step a whole number of
+  periods, so demodulation is exact); layers get floor(0.95 n d / c dt) cells -- at exactly 1 the Kerr runs grew without bound after about 1e5 steps (GTI,
+  300 fs); B is measured against the linear run of the same lattice (against the transfer matrix the lattice's linear phase error, 3e-3 on the GTI at 64
+  cells per wavelength, appeared as a spurious B independent of n2: found by splitting B into its odd and even parts in n2). The first energy balance was
+  +4.6e-4 with carriers: the dual-cell length was counted twice; fixed, now 1e-6.
+* Results (`CoatingValidationTests`, 6, about 8 s): FDTD linear r against the transfer matrix 2e-4 (20 layers) / 6e-4 (GTI) at 192 cells per wavelength,
+  second-order convergence, bare surface 5e-14; L1/L3 1.008 (20 layers) and 0.972 (GTI) at B 3.5e-3 rad, 1.082 and 0.936 at 3.5e-2 rad (Levels 2 and 3 agree
+  that the field pattern moves with the index: second order, about 2 B relative); the K8a operator (spectral weight, self-steepening) 1.009 / 0.993; Level 2
+  / Level 3 within 4 % in range. Carriers (K = 3): densities 0.3 % from the closed form, blue shift within 1.2 % for all levels, carrier phase L1 2.5 %, L2 7 %.
+  Run times on the Apple M3: FDTD 0.4 s per lattice run for the 20-layer mirror, 1.2 s for the GTI (300 fs, 96 cells per wavelength); Level 2 0.1-0.3 s.
+* Physics review (subagent): no errors in equations, units or conventions. Fixed: tighter tolerances (first-order L1 4 %, operator 2 %); the Level 2 blue
+  shift and ionisation energy asserted; the timing dependence of the carrier phase read-out documented; the density check of Levels 1 and 2 declared as a
+  quadrature check; Level 1's loss booked on the incident field (R (1 - X)) documented; even `grid.points` required; docs claims corrected (FDTD cost counts
+  two runs; no untested "quarter-waves exact" claim). Not done: a centred period average in the FDTD rate (lag T/2 kept, documented).
+* Open: the FDTD is normal incidence, nondispersive and lossless (catalogue materials at their carrier index); Level 2 at oblique incidence is untested
+  against an independent reference; K11 can turn `nonlinear_compare` into a worked example.

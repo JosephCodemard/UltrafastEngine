@@ -2,7 +2,7 @@
   "id": "coatings",
   "name": "Coatings: linear analysis of dielectric multilayers",
   "version": "1.0.0",
-  "description": "Complex reflection and transmission, group delay, GDD and TOD, s-p phase difference, field maps, stored energy and penetration, measurement emulation and Kramers-Kronig completion of multilayer coatings, design generators (Bragg, chirped, double-chirped, Gires-Tournois) and Monte Carlo tolerances (JSON commands coatings.* and the ultrafast_coatings Python module).",
+  "description": "Complex reflection and transmission, group delay, GDD and TOD, s-p phase difference, field maps, stored energy and penetration, measurement emulation and Kramers-Kronig completion of multilayer coatings, design generators (Bragg, chirped, double-chirped, Gires-Tournois), Monte Carlo tolerances and the validation levels of the nonlinear coating (quasi-static nonlinear transfer matrix, 1-D nonlinear FDTD) (JSON commands coatings.* and the ultrafast_coatings Python module).",
   "engine": "1.0.0",
   "entry": "UltrafastEngine.Plugins.Coatings.CoatingsPlugin",
   "assemblies": {
