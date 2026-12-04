@@ -197,8 +197,8 @@ The last recorded runs, which the README badges follow:
 
 | check | result |
 |---|---|
-| C# tests (`--slow`, net10.0) | 1042 passed, 0 failed, 13 skipped (GPU and HAPI gates) |
-| Python tests (`python/tests`, with pyNLO) | 581 passed |
+| C# tests (`--slow`, net10.0) | 1056 passed, 0 failed, 2 skipped (no usable second GPU back-end on the test machine) |
+| Python tests (`python/tests`, with pyNLO) | 665 passed, 0 failed (12 skipped: optional cross-checks) |
 | component checks (`tests/components/`) | 1695 of 1695 |
 | paper replications (`docs/papers/`) | 12 paper folders, each with its `paper.json` and comparison |
 | platforms | macOS arm64 (Apple M3, OpenCL and Metal devices), Windows with an NVIDIA RTX 3060 Ti (CUDA and OpenCL), Linux CI (PoCL) |
