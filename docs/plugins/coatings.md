@@ -3,7 +3,8 @@
 The `coatings` plugin analyses a dielectric multilayer (a mirror, an anti-reflection coat, a chirped or Gires-Tournois
 mirror) before it is used in a propagation. It reads a stack, computes the complex reflection and transmission, the
 group delay and its derivatives, the field inside every layer, the stored energy, and what a spectrophotometer or a
-white-light interferometer would report. Design generators, manufacturing tolerances, calculators, the Level 1 nonlinear coating (the `coating`
+white-light interferometer would report. Design generators, manufacturing tolerances, reverse engineering of a measured mirror (an ensemble of stacks
+with the spread of its nonlinear coefficient), calculators, the Level 1 nonlinear coating (the `coating`
 operator of a `transform` element) and the two slower levels that validate it (a quasi-static nonlinear transfer matrix and a 1-D nonlinear FDTD) are
 described below.
 
@@ -135,6 +136,86 @@ peaks (`enhancement_min`). `max_deviation` is the distribution of the largest de
 `delta_method` is the first-order standard deviation, sqrt(sum_p (dQ/dp)^2 sigma_p^2) from central differences of the nominal stack. For small errors the
 Monte Carlo `std` equals it; the difference grows when the response is no longer linear in the errors (resonances, large sigma), which is itself the sign that
 the delta method must not be used.
+
+## Reverse engineering: an ensemble of stacks
+
+A vendor gives R(lambda) and a GDD curve, not the layers. `coatings.fit_stack` (Python `fit_stack(wavelengths_m, reflectance=, gdd_fs2=, ...)`)
+finds stacks that reproduce them and returns the nonlinear numbers of each: gamma_c(lambda) = n2 Leff(lambda) of the
+[Level 1 coating](#level-1-nonlinear-coating), the peak field enhancement and the damage-limiting layer.
+
+**The inverse problem is not unique.** Many layer sequences give the same R and GDD within the noise and the resolution of the instruments.
+The fit therefore returns an ensemble. Read gamma_c and its spread; do not read the thicknesses as the vendor's design. In the synthetic test below,
+the six accepted members have 35 to 38 layers, while the hidden mirror has 36 with random errors. Their gamma_c still agrees with the hidden one within the
+spread (3-5 % rms).
+
+**Objective.** For a candidate stack, the reflection on a fine frequency grid passes through the same instrument model as
+[`emulate_measurement`](#measurement-emulation): the spectrophotometer slit `resolution_m` and the interferometer window `window_fs`.
+The result is compared with the data:
+
+χ² = sum ((R_e - R_d) / sigma_R)^2 + sum ((GDD_e - GDD_d) / sigma_GDD)^2 [+ sum ((GD_e - GD_d - c) / sigma_GD)^2],
+
+* c is the mean group-delay difference: a white-light interferometer gives the group delay only up to a constant.
+* Ripple narrower than the instrument can resolve is never fitted.
+* A soft penalty `min_layer_weight` (d_min - d) / d_min acts on layers thinner than `min_layer_m` (default 10 nm).
+* In the free-thickness stage the manufacturability prior ((d - d_prior) / (`thickness_prior_rel` d_ref))^2 is added (default 5 %).
+* The sigmas default to 0.005 (R), 20 fs^2 (GDD) and 2 fs (group delay). Give your instrument's values.
+
+**Families.**
+
+* `family="chirped"`: the chirp law of [`double_chirped`](#design-generators), fitted from a random start inside `bounds`. Its parameters are
+  `lambdaStartM`, `lambdaEndM`, `chirpQuadraticFraction` and the H share of the period at both ends (`couplingStart`, `couplingEnd`). The layer count is drawn
+  from `layers=(min, max)`; `matching_pairs` and `ar_layers` are fixed. With `refine` (default), every thickness is then refined from that design
+  (free-thickness refinement).
+* `family="free"`: every thickness of `stack` (the starting design) is free. The first start is the design itself; the other starts are scattered by
+  `thickness_prior_rel`.
+
+**Ensemble.** Each of the `starts` (default 24) is an independent start; the run is deterministic in `seed`. With `rml` (default), the free-thickness problem
+of each member is randomised maximum likelihood (Oliver, He and Reynolds 1996; Bardsley et al., SIAM J. Sci. Comput. 36, A1895, 2014). Its prior mean
+and its data are perturbed by draws of their own sigmas, so the members sample the stacks that the data allow instead of all converging on one optimum. A
+member is accepted when its χ² (original data, no prior) satisfies
+
+χ² <= χ²_min + s^2 Delta,  s^2 = max(1, χ²_min / (N - p)),  Delta = p + 3 sqrt(2 p)   (`ensemble_delta_chi2` overrides Delta),
+
+where N is the number of data points and p the number of free parameters (layers, or 5 without refinement). For a linear Gaussian problem, posterior
+samples have χ² - χ²_min distributed as χ² with p degrees of freedom: Delta is its mean plus three standard deviations. s^2 scales the threshold
+when the family cannot reach the noise. A warning says so when the best reduced χ² exceeds 4, and another when fewer than three members pass.
+
+**Output.**
+
+* `members` (best first): `stack` (ready for every other function), `chi2`, `accepted`, the `model` curves, the fitted chirp law.
+  For accepted members also `n2_leff_m3_per_w` on the output axis (`output_wavelengths_m`, default the measured grid), `n2_leff_at_carrier_m3_per_w`,
+  `peak_field_enhancement`, per-layer `n2_leff_m3_per_w` and `peak_local_enhancement`, `damage_limiting_layer` and `penetration` at the carrier.
+* `gamma`: mean, std, min, max and the 5 / 50 / 95 % points of n2 Leff per wavelength; the same statistics at the carrier and for the peak field enhancement;
+  the damage-limiting layers with their member counts.
+* `gamma_table`: the ensemble median as {wavelengthsNm, n2LeffM3PerW}, the `gammaTable` of the `coating` operator.
+
+The carrier (`carrier_wavelength_m`, default the band centre) sets the standing-wave pattern of the Kerr index, as in the operator; n2 per layer comes from
+`n2_m2_per_w` (by layer name `H` / `L` or material name), else from the catalogue (`unset_n2` names the materials with n2 = 0).
+
+**Damage-limiting layer.** It is the layer with the largest peak local intensity eta = (n / n0) |E|^2 at the carrier, divided by `relative_threshold[material]`
+when given. The catalogue's damage thresholds are unverified (WP K4), so none is applied by default; for a margin in fluence use the
+[calculators](../reference/calculators.md#coatings-calccoatings).
+
+**Synthetic test** (`CoatingFitTests`):
+
+* The hidden mirror is a double-chirped mirror with 36 layers (Bragg wavelengths 780-1060 nm) and 4 % rms random thickness errors.
+* It is measured at 820-1000 nm with a 2 nm slit, a 400 fs interferometer window and noise (R 0.002, GDD 10 fs^2).
+* It is fitted with the chirped family, 34-38 layers and 24 starts; the fit takes about 3 s.
+* At 840-1000 nm the hidden gamma_c lies within two standard deviations of the ensemble mean at every wavelength, for seeds 1-8. The relative spread is
+  below 10 % (3-5 %).
+* No accepted member has the hidden layers.
+
+```python
+import numpy as np, ultrafast_coatings as co
+wl = np.linspace(0.82e-6, 1.0e-6, 91)
+fit = co.fit_stack(wl, reflectance=R, gdd_fs2=gdd, reflectance_sigma=0.002, gdd_sigma_fs2=10.0, resolution_m=2e-9, window_fs=400.0,
+                   family="chirped", layers=(34, 38), carrier_wavelength_m=0.92e-6, n2_m2_per_w={"H": 6.2e-19, "L": 2.5e-20})
+g = fit["gamma"]; print(g["mean_m3_per_w"], g["std_m3_per_w"])     # gamma_c(lambda) and its spread
+table = fit["gamma_table"]                                         # for the `coating` transform: {"wavelengths_nm", "n2_leff_m3_per_w"}
+```
+
+The fitter is a bounded Levenberg-Marquardt inside the plugin. A plugin does not reference another plugin, so the coatings folder loads without
+`fitting`, and the fitting plugin's CMA-ES and MCMC estimators are not used. Multistart plus randomised maximum likelihood gives the ensemble.
 
 ## Calculators
 
@@ -341,6 +422,15 @@ Each analytic item has its own test in `CoatingsTests`:
 | Gires-Tournois generator | single-layer Airy formula for the top reflector; Airy group-delay extremes | 1e-12, 3 % |
 | Monte Carlo | delta-method standard deviation of R, GD, GDD (layer and material index errors), Gaussian peak prominence and FWHM, seed determinism | 4 %, 1e-3 |
 | causal completion | phase of H = (w0^2 - w^2 - i w ga)/(w0^2 - w^2 - i w gb) from |H| | 3e-4 rad |
+
+Reverse engineering (work package K10) has its tests in `CoatingFitTests`:
+
+| item | reference | tolerance |
+|---|---|---|
+| fast reflection of the fit | core transfer matrix, s and p at 45 degrees, with an absorbing layer | 1e-12 |
+| own data | data emulated from a stack and fitted from it: χ² = 0 and the stack's own n2 Leff (`n2leff`); a 250 fs group-delay offset changes nothing | 1e-12; 1e-6 |
+| synthetic chirped mirror | hidden gamma_c within 2 std of the ensemble mean (840-1000 nm), within [min, max] at 80 % of the wavelengths, relative std below 10 %; layers not recovered | as stated |
+| acceptance rule, inputs | threshold and flags; seed determinism; input errors | exact |
 
 The Level 1 nonlinear coating has its tests in `CoatingNonlinearTests` and `GpuTests`; the field-map weight, `n2_leff` and the report are tested in `python/tests/test_calc_coatings.py`
 (layer in front of a conductor: `16 n2 ∫ sin⁴`, n2 Leff(lambda) closed form, report equals the calculators):

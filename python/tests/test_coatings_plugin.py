@@ -107,3 +107,23 @@ def test_fdtd_linear_check_and_energy_balance():
     assert abs(f["energy_balance"]) < 1e-8
     with pytest.raises(Exception):
         co.fdtd(co.stack([co.layer(n=2.1, thickness_m=2e-9)], incident={"n": 1.0}, substrate={"n": 1.45}), 1.03e-6, 100.0, 1e15, points_per_wavelength=48)
+
+
+def test_fit_stack_returns_an_ensemble_with_the_gamma_spread_and_member_stacks_that_the_analysis_accepts():
+    # data from a Bragg mirror, fitted with the free family started 3 % off: the wrapper's units, keys and stacks (the recovery test is CoatingFitTests in C#)
+    true = co.bragg(8, 1.0e-6)["stack"]
+    wl = np.linspace(0.95e-6, 1.05e-6, 41)
+    em = co.emulate_measurement(true, wl, resolution_m=1e-9, window_fs=300.0)
+    start = dict(true)
+    start["layers"] = [dict(l, thicknessM=l["thicknessM"] * 1.03) for l in true["layers"]]
+    fit = co.fit_stack(wl, reflectance=em["spectrophotometer"]["reflectance"], gdd_fs2=em["interferometer"]["gdd_fs2"], resolution_m=1e-9,
+                       window_fs=300.0, family="free", stack=start, starts=4, refine_iterations=6, carrier_wavelength_m=1.0e-6,
+                       n2_m2_per_w={"Ta2O5_film": 6.2e-19, "SiO2_film": 2.5e-20})
+    assert fit["ensemble"]["members"] >= 1
+    assert fit["gamma"]["mean_m3_per_w"].shape == (41,) and np.all(fit["gamma"]["mean_m3_per_w"][15:26] > 0)
+    assert fit["gamma_table"]["wavelengths_nm"][0] == pytest.approx(950.0)
+    best = fit["members"][0]
+    assert best["accepted"] and best["model"]["reflectance"].shape == (41,)
+    assert best["chi2"] < fit["members"][-1]["chi2"] + 1e-12
+    r = co.response(best["stack"], np.array([1.0e-6]), pol="s")
+    assert r["s"]["reflectance"][0] > 0.99

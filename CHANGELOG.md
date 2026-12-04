@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Reverse engineering of a coating (2026-12-04, WP K10)**
+- Coatings plugin: new command `coatings.fit_stack` (Python `ultrafast_coatings.fit_stack`): an ensemble of stacks (chirped family plus free-thickness refinement, or free thicknesses) fitted to measured R and GDD after the instrument model of `emulate_measurement`, by multistart and randomised maximum likelihood; each member with gamma_c(lambda) = n2 Leff, peak field enhancement, damage-limiting layer and penetration; the spread of gamma_c and a `gammaTable` for the `coating` transform. `Measurement.Emulate` is split into `MakeGrid` and `Process` (same results). Tests: `CoatingFitTests` (4), Python 1.
+
 **Ionisation in spatial elements on the GPU (2026-12-02, WP MB4)**
 - GPU plugin: `ionization` in spatial (radial / cartesian) envelope bulk elements runs on the device (it used to send the element to the CPU, hours for a converged radial plate): one density history per transverse point, MPI and Keldysh rates in closed form (equal to the CPU to 1e-15 on PoCL, the same steps), PPT / ADK from the ln W / ln I table of the 1-D path (4e-5 for argon), the Drude term at every frequency or at the carrier, the birth-phase drift deficit; double precision only (`mixed` / `single` run it in double with a note; an FP32-only device such as the Apple GPU under `opencl` or `metal` leaves it on the CPU with the reason). Tests `GpuTests.SpatialPlasma_*`; the Keldysh rate of fused silica against Rolle et al., arXiv:1405.4171 (`IonizationTests.Keldysh_FusedSilica_*`: ratio to sigma_5 I^5 64.7 against "about 70").
 - **Changed (parity fix)**: the spatial device operator keeps the drive off bins at omega <= 0 as the CPU does (WP fix-8a); before it did not (only grids that reach zero frequency are affected).

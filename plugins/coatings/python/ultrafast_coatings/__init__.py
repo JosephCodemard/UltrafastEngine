@@ -16,6 +16,8 @@ Design generators (each returns a :class:`Design` with an ordinary ``stack`` tha
 numbers evaluated by the core): :func:`bragg`, :func:`chirped`, :func:`double_chirped` (``pair=True`` adds a complementary ``partner``), :func:`gti`.
 :func:`monte_carlo` draws manufacturing errors (thickness, index) and returns statistics of R, group delay and GDD, the group-delay resonances and
 the delta-method standard deviation.
+Reverse engineering (work package K10): :func:`fit_stack` fits a measured R(lambda) and GDD with an ensemble of stacks and returns the spread of
+gamma_c(lambda) = n2 Leff, the peak field enhancement and the damage-limiting layer (the layers themselves are not unique).
 Nonlinear validation levels (work package K9): :func:`nonlinear_tmm` (Level 2, quasi-static nonlinear transfer matrix), :func:`fdtd` (Level 3, 1-D
 nonlinear FDTD) and :func:`nonlinear_compare` (Levels 1, 2 and 3 on one pulse).
 Units: metres, degrees, femtoseconds in the key names (``group_delay_fs``, ``gdd_fs2``, ``tod_fs3``).
@@ -28,7 +30,7 @@ import numpy as np
 
 __all__ = ["Layer", "StackSpec", "Design", "layer", "stack", "quarter_wave", "response", "field_map", "n2_leff", "mirror_report", "penetration",
            "emulate_measurement", "causal_complete", "bragg", "chirped", "double_chirped", "gti", "monte_carlo", "register",
-           "Carriers", "nonlinear_tmm", "fdtd", "nonlinear_compare"]
+           "Carriers", "nonlinear_tmm", "fdtd", "nonlinear_compare", "fit_stack"]
 
 Material = Union[str, Mapping[str, float]]
 
@@ -291,6 +293,67 @@ def monte_carlo(stack: StackSpec, wavelengths_m: Sequence[float], *, thickness_e
               "indexErrorMode": index_error_mode, "percentiles": [float(x) for x in percentiles], "fieldEnhancement": field_enhancement,
               "resonanceMinFs": resonance_min_fs, "enhancementMin": enhancement_min})
     return _arrays(_snake_keys(r))
+
+
+def fit_stack(wavelengths_m: Sequence[float], *, reflectance: Optional[Sequence[float]] = None, gdd_fs2: Optional[Sequence[float]] = None,
+              group_delay_fs: Optional[Sequence[float]] = None, reflectance_sigma: float = 0.005, gdd_sigma_fs2: float = 20.0,
+              group_delay_sigma_fs: float = 2.0, resolution_m: float = 0.0, window_fs: float = 0.0, smoothing_m: float = 0.0,
+              family: str = "chirped", layers: Union[int, Sequence[int], None] = None, stack: Optional[StackSpec] = None,
+              high: Material = "Ta2O5_film", low: Material = "SiO2_film", incident: Material = "Air", substrate: Material = "FusedSilica",
+              aoi_deg: float = 0.0, pol: str = "s", matching_pairs: int = 0, ar_layers: int = 0,
+              bounds: Optional[Mapping[str, Sequence[float]]] = None, starts: int = 24, seed: int = 1, max_iterations: int = 25,
+              refine: bool = True, refine_iterations: int = 12, thickness_prior_rel: float = 0.05, rml: bool = True,
+              min_layer_m: float = 10e-9, min_layer_weight: float = 10.0, ensemble_delta_chi2: Optional[float] = None,
+              carrier_wavelength_m: Optional[float] = None, output_wavelengths_m: Optional[Sequence[float]] = None,
+              n2_m2_per_w: Optional[Mapping[str, float]] = None, relative_threshold: Optional[Mapping[str, float]] = None) -> Dict[str, Any]:
+    """Reverse engineering: an ensemble of stacks that reproduce a measured reflectance and GDD (and / or group delay), with the spread of the
+    Level 1 coefficient gamma_c(lambda) = n2 Leff (m^3/W) of each member (work package K10).
+
+    The candidates are compared with the data after the instrument (``resolution_m``: spectrophotometer slit FWHM; ``window_fs``: white-light
+    interferometer window; as :func:`emulate_measurement`), so unresolved ripple is never fitted; the group delay is compared up to a constant.
+    ``family="chirped"``: the chirp law of :func:`double_chirped` (Bragg wavelengths at both ends, quadratic fraction, H share at both ends) for a
+    layer count drawn from ``layers`` (a count or ``(min, max)``), then every thickness refined (``refine``) with a manufacturability prior of
+    ``thickness_prior_rel``; ``family="free"``: every thickness of ``stack`` (the starting design). With ``rml`` each member fits data and prior
+    perturbed by their own sigmas (randomised maximum likelihood), so the ensemble samples the stacks the data allow.
+
+    Returns (snake_case keys, NumPy arrays): ``members`` (each with ``stack`` -- the engine's camelCase stack, ready for the other functions --,
+    ``chi2``, ``accepted``, ``model`` curves, ``n2_leff_m3_per_w``, ``peak_field_enhancement``, ``damage_limiting_layer``, ``penetration``),
+    ``ensemble`` (the acceptance rule and threshold), ``gamma`` (mean, std, min, max, percentiles of n2 Leff on the output axis, at the carrier,
+    the peak field enhancement and the damage-limiting layers) and ``gamma_table`` (the ensemble median, the ``gammaTable`` of the ``coating``
+    transform). The layers are not unique: read gamma_c and its spread, not the thicknesses."""
+    meas: Dict[str, Any] = {"wavelengthsM": [float(x) for x in wavelengths_m], "reflectanceSigma": reflectance_sigma, "gddSigmaFs2": gdd_sigma_fs2,
+                            "groupDelaySigmaFs": group_delay_sigma_fs}
+    for key, val in (("reflectance", reflectance), ("gddFs2", gdd_fs2), ("groupDelayFs", group_delay_fs)):
+        if val is not None:
+            meas[key] = [float(x) for x in val]
+    req: Dict[str, Any] = {"command": "coatings.fit_stack", "measured": meas,
+                           "instrument": {"resolutionM": resolution_m, "windowFs": window_fs, "smoothingM": smoothing_m},
+                           "family": family, "H": high, "L": low, "incident": incident, "substrate": substrate, "aoiDeg": aoi_deg, "pol": pol,
+                           "matchingPairs": matching_pairs, "arLayers": ar_layers, "starts": starts, "seed": seed, "maxIterations": max_iterations,
+                           "refine": refine, "refineIterations": refine_iterations, "thicknessPriorRel": thickness_prior_rel, "rml": rml,
+                           "minLayerM": min_layer_m, "minLayerWeight": min_layer_weight}
+    if layers is not None:
+        req["layers"] = int(layers) if isinstance(layers, (int, np.integer)) else [int(x) for x in layers]
+    if stack is not None:
+        req["stack"] = stack
+    if bounds is not None:
+        req["bounds"] = {k: [float(x) for x in v] for k, v in bounds.items()}
+    for key, val in (("ensembleDeltaChi2", ensemble_delta_chi2), ("carrierWavelengthM", carrier_wavelength_m)):
+        if val is not None:
+            req[key] = float(val)
+    if output_wavelengths_m is not None:
+        req["outputWavelengthsM"] = [float(x) for x in output_wavelengths_m]
+    if n2_m2_per_w is not None:
+        req["n2M2PerW"] = dict(n2_m2_per_w)
+    if relative_threshold is not None:
+        req["relativeThreshold"] = dict(relative_threshold)
+    r = _cmd(req)
+    stacks = [m.pop("stack") for m in r["members"]]
+    out = _arrays(_snake_keys(r))
+    out["members"] = [_arrays(m) for m in out["members"]]
+    for m, s in zip(out["members"], stacks):
+        m["stack"] = s
+    return out
 
 
 def register(host) -> None:
