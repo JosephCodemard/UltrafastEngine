@@ -36,7 +36,7 @@ pip install ultrafast-engine
 ```
 
 Python 3.10 or newer. The package runs the engine on the free [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0),
-so install that once. Check the install:
+so install that once. Where a release has a NativeAOT wheel for your platform (Windows x64 first), pip takes that wheel instead: it needs no .NET, but cannot load plugin folders. Check the install:
 
 ```bash
 python -c "import ultrafast as uf; print(uf.version()); print(uf.devices()['devices'])"
@@ -108,7 +108,7 @@ GPU back-ends use the drivers on your computer and need nothing extra from pip.
 * **Documentation:** <https://josephcodemard.github.io/UltrafastEngine/>: install, tutorials, every option, every example and the paper replications.
 * **Source, issues and discussions:** <https://github.com/JosephCodemard/UltrafastEngine>. Report a problem on the
   [issue tracker](https://github.com/JosephCodemard/UltrafastEngine/issues), with the system file if you can.
-* **Plugins:** fitting, gpu, hitran, ao and twin ship with the engine; zemax exports OpticStudio systems
+* **Plugins:** fitting, coatings, gpu, hitran, ao and twin ship with the engine; zemax exports OpticStudio systems
   ([plugins](https://josephcodemard.github.io/UltrafastEngine/plugins/)).
 * **Citation and licence:** Apache-2.0. Cite with the [CITATION.cff](https://github.com/JosephCodemard/UltrafastEngine/blob/main/CITATION.cff) file of the repository.
 

@@ -107,6 +107,7 @@ installed separately and loaded through public interfaces.
 | plugin | adds |
 |---|---|
 | **fitting** | `transform` elements, fits to recorded data, a fitted system for new inputs, backward propagation of a measured field |
+| **coatings** | complex reflection and transmission, group delay and dispersion of multilayer coatings; design generators and Monte Carlo tolerances |
 | **gpu** | CUDA and OpenCL back-ends, and Apple Metal on Apple silicon, for 1-D and spatial propagation |
 | **hitran** | gas absorption and dispersion from HITRAN line lists |
 | **ao** | deformable mirrors, spatial light modulators and pulse shapers for adaptive optics |
@@ -177,7 +178,7 @@ issue. Public bugs and feature requests: [GitHub issues](https://github.com/Jose
 
 ## About this project and AI assistance
 
-UltrafastEngine was written with substantial help from AI: the code, tests and documentation were developed with **Anthropic's Claude**,
+UltrafastEngine was written with substantial help from AI: the code, tests and documentation were developed with **Anthropic's Claude** (Opus 5.5 and Sonnet 5.5),
 working under the direction and review of the author. The test suite checks the physics against analytic results and an independent code
 (pyNLO). As with any simulation tool, validate the results that matter to you against your own measurements before relying on them.
 

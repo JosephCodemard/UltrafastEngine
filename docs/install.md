@@ -40,9 +40,9 @@ ultrafast-mcp --help                                   # the MCP server for agen
 ```
 
 The package name on PyPI is **`ultrafast-engine`**; the module you import is `ultrafast`. The wheel is platform-independent and holds the
-managed engine, which loads plugins (fitting, gpu, hitran, ao, twin) and needs the .NET 10 runtime. `clr_loader`, which starts it, is a
-default dependency (the extra `[hosted]` is kept for older instructions). A NativeAOT build, which needs no .NET at run time but
-cannot load plugin folders (gpu, hitran, ao and fitting are compiled in), is made from source with
+managed engine, which loads plugins (fitting, coatings, gpu, hitran, ao, twin) and needs the .NET 10 runtime. `clr_loader`, which starts it, is a
+default dependency (the extra `[hosted]` is kept for older instructions). Where a release has a NativeAOT platform wheel (Windows x64 first), pip takes it instead: it needs no .NET at run time,
+but cannot load plugin folders (gpu, hitran, ao and fitting are compiled in). Otherwise build that engine from source with
 `./setup.sh --python --python-engine native`.
 There is no source distribution: the package needs the compiled engine. Plugins that need a vendor library (CUDA, OpenCL) load it from your computer.
 The Zemax plugin is never in the wheel.

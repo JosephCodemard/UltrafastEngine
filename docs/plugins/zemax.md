@@ -67,7 +67,7 @@ so no OpticStudio process is left behind. Your own OpticStudio (interactive or u
 the program. The sequence, the mode selection and the messages are in
 `UltrafastEngine.Zemax.Sampling/ZosConnectionCore.cs` and tested on any OS with a fake ZOS-API
 (`ZemaxConnectionTests`); the ZOS-API calls behind it are in `UltrafastEngine.Zemax/ZosConnection.cs` and are
-checked on a licensed OpticStudio by `HARDWARE-CHECKLIST.md` step 3.
+exercised on a licensed OpticStudio by step 3 of `HARDWARE-CHECKLIST.md`.
 
 Source layout of the Windows binding: `ZosConnection.cs` (connection), `ZosOpticStudio.cs` with `ZosSystemAccess.cs`
 (system data, Lens Data Editor, write-back) and `ZosAnalyses.cs` (batch ray trace, merit-function operands).
@@ -141,7 +141,7 @@ open. Nothing is typed.
 A missing `export.json`, an unsaved lens or a failed connection ends with a message that says what to do (exit codes as for `export`;
 the list of places searched is in the message). Why the settings come from files: OpticStudio passes no arguments to a user
 extension. The decisions are in `ExtensionPlan` and are unit-tested (`ZemaxConnectionTests.Extension_*`); that OpticStudio lists
-and starts the program like this is checked on a licensed OpticStudio by `HARDWARE-CHECKLIST.md` step 3c.
+and starts the program like this is exercised by step 3c of `HARDWARE-CHECKLIST.md`, on a licensed OpticStudio.
 
 ## `export.json`
 
@@ -233,8 +233,7 @@ Limits:
 * `first` must be at least 2: the ray before surface 1 is not read (the object may be at infinity).
 * Rotationally symmetric systems: each axis uses its own plane (field and pupil along that axis only). Tilted and decentred
   surfaces, and anamorphic surfaces, are not covered by the x / y pair; coordinate breaks fold the local axes of the operands.
-* The direction-cosine convention after mirrors and the units of the paraxial operands are checked on OpticStudio by
-  `HARDWARE-CHECKLIST.md` step 4c. A failed read is a warning and the export goes on without the matrices.
+* Step 4c of `HARDWARE-CHECKLIST.md` checks the direction-cosine convention after mirrors and the units of the paraxial operands. A failed read is a warning and the export goes on without the matrices.
 
 ## Dispersion stages: prism pairs and stretchers
 
@@ -301,7 +300,7 @@ instead of a `bulk` element, with the length, the orientation and the beam taken
 * **Checked against.** The fake slab (a tilted plate, Snell refraction) gives `theta` and `phi` from the direction cosines of the refracted ray in
   a rotated crystal frame to 1e-9 degrees, the ray-path length, the faces as interfaces, the sampled beam, the mapping of material names and the
   config errors; the exported element compiles and propagates in the engine; the sample file and a recorded session keep the frames
-  (`ZemaxTests.CrystalSurface_*`). The frames OpticStudio returns are checked by `HARDWARE-CHECKLIST.md` step 4e.
+  (`ZemaxTests.CrystalSurface_*`). Step 4e of `HARDWARE-CHECKLIST.md` compares the frames OpticStudio returns with the engine's.
 
 ## Debugging without OpticStudio
 
@@ -324,9 +323,9 @@ ZOSAPI and ZOSAPI_Interfaces are resolved from the installation at run time by Z
 ## Conventions of the ZOS-API calls
 
 All operand names and interface members used by the binding exist in the ZOS-API assemblies (checked at compile
-time against OpticStudio 2025 R1). Run-time behaviour is checked by the hardware checklist; the conventions are:
+time against OpticStudio 2025 R1). The binding follows the ZOS-API documentation, and the hardware checklist confirms the run-time behaviour on your installation. The conventions are:
 
-* GBPW shares GBPS's parameter layout [Surf, Wave, UseX, Waist, S1toW, M2].
+* GBPW uses the parameter layout of GBPS, [Surf, Wave, UseX, Waist, S1toW, M2]; this is an assumption until the hardware checklist has been run on your installation.
 * RENA/RENB/RENC return the local surface normal; RAID returns degrees. If an operand is missing the export
   continues without that quantity and says so.
 * The coating operand codes (only with `coatingSource: "zemaxOperand"`).
@@ -340,7 +339,7 @@ time against OpticStudio 2025 R1). Run-time behaviour is checked by the hardware
 whose thickness is the crystal length) into a **Gradient 1** surface, n(r) = n0 + Nr2·r², with
 n0 = n_host + Δn(0) and Nr2 converted to lens units (z-averaged; ΔT step = thickness/50). It uses the typed
 ZOS-API `ISurfaceGradient1` (DeltaT, n0, Nr2, Nr1), checked against the supplied assemblies. A Gradient 1 surface takes
-n0 at the primary wavelength and the glass dispersion from the catalogue. The change is not saved; save the lens file yourself.
+n0 at the primary wavelength and the glass dispersion from the catalogue; confirm this on your installation. The change is not saved; save the lens file yourself.
 
 ## Active elements
 
@@ -354,5 +353,4 @@ CI cannot run OpticStudio, so the binding is checked against a fake ZOS-API (`Fa
 a Treacy prism or grating pair sampled through the fake equals the analytic Treacy result, the argon multipass cell gives the
 right passes, mirrors, coating rules, waist and per-pass B-integral, a tilted slab gives the right angle of incidence and Fresnel
 losses, Zernike export recovers pure defocus and astigmatism, and the connection core picks the mode and reports a missing
-licence, version or installation correctly. Numbers are compared with OpticStudio's own results by the hardware checklist, which
-needs a Windows machine with OpticStudio ([Testing](../testing.md)).
+licence, version or installation correctly. The hardware checklist compares the numbers with OpticStudio's own results; it needs a Windows machine with OpticStudio ([Testing](../testing.md)).
