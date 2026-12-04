@@ -1,11 +1,15 @@
+---
+description: "UltrafastEngine (ultrafast-engine) simulates nonlinear ultrafast pulse propagation through complete optical systems: crystals, fibres, amplifiers and multipass cells, with a CLI, a Python package and GPU support."
+---
+
 # UltrafastEngine
 
-!!! note "1.0.0 alpha"
-    The first public release is an alpha: complete and tested, not yet used outside the maintainer's lab. Install with `pip install --pre ultrafast-engine`; fixes follow in later alphas, then 1.0.0 ([roadmap](roadmap.md)).
+!!! note "Version 1.0.0"
+    UltrafastEngine 1.0.0 is released. [What it contains and what comes next](roadmap.md) · [capabilities and known limitations](capabilities.md).
 
-**Nonlinear ultrafast pulse propagation through complete optical systems** — stretchers and compressors,
-amplifiers, multipass cells, interferometers, crystals, plates, gas cells, mirrors and coatings, with some support for
-single-mode fibre. Built for table-top, open-air optics.
+**Nonlinear ultrafast pulse propagation through complete optical systems**: stretchers and compressors,
+amplifiers, multipass cells, interferometers, crystals, plates, gas cells, mirrors and coatings, with some support for single-mode fibre.
+Built for table-top, open-air optics.
 
 UltrafastEngine answers *what does my pulse look like after this system?* — spectrum, temporal profile, chirp,
 energy and losses, B-integral, contrast, fluence against damage thresholds, polarisation, beam size — and shows it the
@@ -28,6 +32,21 @@ polarimeter, camera, each with its own resolution and detector.
 </table>
 
 Every figure is drawn by `ultrafast.plotting` or by the example's own script; the [gallery](gallery.md) has all of them and the [plotting reference](reference/plotting.md) the styles.
+
+## Install
+
+```bash
+pip install ultrafast-engine
+```
+
+The Python package needs Python 3.10 or newer and the free .NET 10 runtime. The command line, a source build and the plugins are
+described in [Install and build](install.md).
+
+## First run
+
+Build a system in Python, run it and read the numbers: two 3 mm fused-silica plates with a chirped mirror between them take a
+180 fs, 8 µJ pulse at 1030 nm to a B-integral of 1.14 rad, and the broadened spectrum compresses to 114 fs. The code is in the
+[Python quick start](examples/GettingStarted/quickstart/README.md); the step-by-step version is the [first tutorial](tutorials/01-first-run.md).
 
 ## In short
 
@@ -69,6 +88,9 @@ Every figure is drawn by `ultrafast.plotting` or by the example's own script; th
 | ghosts, echoes, scatter, ring-down | [Delayed light](reference/delayed-light.md) |
 | model my instruments, compare with measurements | [Instruments](reference/instruments.md), [Measured data](reference/measured-data.md) |
 | fit the model to my lab, reuse it on new inputs, propagate backward | [Fitting plugin](plugins/fitting.md), [example 26](examples/DigitalTwin/transforms/README.md) |
+| correct a wavefront, shape a beam with a DM or SLM, combine tiled apertures | [Adaptive optics plugin](plugins/ao.md), [AdaptiveOptics examples](examples/AdaptiveOptics/README.md) |
+| optical computing (correlator, convolution, matrix-vector) | [Computing examples](examples/Computing/README.md) |
+| a worked example for each topic | [Examples](examples/README.md), [gallery](gallery.md) |
 | install or check plugins | [Installing plugins](plugins/installing.md) |
 | scan, optimise, retrieve a pulse | [Studies](reference/studies.md), [Pulse retrieval](reference/retrieval.md) |
 | plug in my own function or element | [Extending](reference/extending.md), [Python](reference/python.md), [C API](reference/c-api.md) |

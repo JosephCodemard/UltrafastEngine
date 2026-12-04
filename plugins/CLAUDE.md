@@ -5,7 +5,8 @@ imports `build/Plugin.targets` and it is laid out in `artifacts/plugins/<id>/`; 
 engine. Guide: `docs/reference/plugins.md`; extension points in `src/UltrafastEngine.Core/Plugins/Plugins.cs`.
 
 * **fitting** (`fitting/src`): `transform` elements and operators (`TransformOperators.cs`, register more with
-  `TransformOperators.Register`), the `fit` run mode (`Fitting.cs`, `Estimators.cs`: LM, CMA-ES, MCMC), backward
+  `TransformOperators.Register`; `CoatingOperators.cs` linear coating operators; `NonlinearOperators.cs` `kerr` / `freeCarriers`,
+  physical intensity, a thin core segment on the compute back-end; `CoatingNonlinear.cs` the Level 1 `coating` operator on the core `CoatingNonlinearity`), the `fit` run mode (`Fitting.cs`, `Estimators.cs`: LM, CMA-ES, MCMC; `BayesianOptimisation.cs`: Gaussian-process estimator; `WarmStartCache.cs`: content-keyed cache of condition residuals; batched evaluation in `Fitter.EvalMany` through `EnsembleGate.RunMembers`), backward
   propagation (`Backward.cs`). Recorded-data comparison is **core** (`UltrafastEngine.Measured`); the plugin uses
   `result.Comparisons`. Fit residual vectors must keep their length between evaluations (points outside an
   instrument's range carry residual 0; count points with `Comparison.Points`).
@@ -18,16 +19,17 @@ engine. Guide: `docs/reference/plugins.md`; extension points in `src/UltrafastEn
   `OpenClDevice.cs`, `CudaDevice.cs`: vendor C APIs through function pointers, loaded at run time), **one** kernel
   source for both runtimes (`Kernels.cs`), device steppers mirroring the CPU (`EnvelopeStepper.cs`: ERK4(3)-IP /
   RK4IP + 1-D operator; `SpatialStepper.cs`), self-test / benchmark (`GpuSelfTest.cs`). Compiled into the NativeAOT
-  library (`UF_WITH_GPU`; `ao` likewise with `UF_WITH_AO`, `AoPlugin.RegisterStatic`). A physics change to `EnvelopeProblem` / `SpatialEnvelopeProblem` must be mirrored in the
+  library (`UF_WITH_GPU`; `fitting` with `UF_WITH_FITTING`, `ao` likewise with `UF_WITH_AO`, `AoPlugin.RegisterStatic`). A physics change to `EnvelopeProblem` / `SpatialEnvelopeProblem` must be mirrored in the
   kernels (or make `DeviceSpec()` return null for it) and checked by `GpuTests` (PoCL runs them without a GPU:
   docs/plugins/gpu.md). Docs: `docs/plugins/gpu.md`.
 * **hitran** (`hitran/src`): the `index` / `attenuation` model kind `"hitran"` (`GasLines.cs`: `HitranAirIndex` -- Voigt lines,
-  one complex line shape gives n and alpha; `Faddeeva.cs`; `HitranLines.cs`: `.par` and CSV readers; `HitranPlugin.cs`). Partition sums: `PartitionTable` (`<NAME>.partition.csv`, written by the downloader from `hapi.partitionSum`), else the power law. It implements
+  one complex line shape gives n and alpha; `Faddeeva.cs`; `HitranLines.cs`: `.par` and CSV readers; `HitranPlugin.cs`; `HitranCache.cs`: `LineSet` (prepared lines, the parallel bin-major line sum) and the process-wide caches keyed by content, `ULTRAFAST_HITRAN_CACHE_MB`). Partition sums: `PartitionTable` (`<NAME>.partition.csv`, written by the downloader from `hapi.partitionSum`), else the power law. It implements
   `ISmoothIndex` (the propagation frame ignores the line group delay). No data in the repo: `ultrafast_hitran` (python) downloads
-  them with the HITRAN API. Compiled into the NativeAOT library (`UF_WITH_HITRAN`). Docs: `docs/plugins/hitran.md`; tests `HitranTests`.
+  them with the HITRAN API. Compiled into the NativeAOT library (`UF_WITH_HITRAN`). `FidDiagnostics.cs`: the JSON command `hitran.fid` (FID and line-response diagnostics, WP MB6; Python `ultrafast_hitran.fid`). Docs: `docs/plugins/hitran.md`; tests `HitranTests`, `HitranFidTests`.
 * **ao** (`ao/src`): `deformableMirror` and `slm` (`Devices.cs`: build a core `Optics.ModulatorElement` directly -- the core's modulator is the
   physics), `spectralShaper` and `aopdf` (`TemporalShapers.cs`: `ShaperTerm : PhaseTerm`, the programmed delay stays in the transfer function;
   frame removes only the carrier phase), `AoMath.cs` (erf for net48, map reader). Python module `ao/python/ultrafast_ao` (builders, device twins,
-  `DmBench`, tile builder); the algorithms are NumPy in `python/src/ultrafast/algorithms/{holography,control,sensorless}.py`. The tile array is the core
+  `DmBench`, tile builder); the algorithms are NumPy in `python/src/ultrafast/algorithms/{holography,control,sensorless,evolution}.py`; `shaping.py`: `optimise_shaper` (closed-loop mask search with CMA-ES / GA / gradient / PCGPA, hardware limits, lab-style readings; `ultrafast_ao.shaping`). The tile array is the core
   `initialProfile` kind `tiles`, not an element. Docs: `docs/plugins/ao.md`; tests `AoDeviceTests`, `python/tests/test_ao_*.py`.
+* **coatings** (`coatings/src`): linear analysis of multilayers as the JSON commands `coatings.*` (`CoatingsCommands.cs`, registered through `PluginContext.RegisterJsonCommand`, which feeds `Commands.Execute`, `uf_command` and `ultrafast.command`): `StackAnalysis.cs` (stored energy, GD / GDD / TOD at fixed angle or fixed kx; the TMM with exact layer fields and the stack reader are in the core, `Physics/ThinFilmFields.cs`), `Measurement.cs` (spectrophotometer / interferometer emulation, Kramers-Kronig), `FitStack.cs` (`coatings.fit_stack`, WP K10: ensemble of stacks fitted to measured R and GDD, the spread of gamma_c = n2 Leff; own bounded LM, no reference to the fitting plugin). Compiled into the NativeAOT library (`UF_WITH_COATINGS`). Python module `coatings/python/ultrafast_coatings`. Docs: `docs/plugins/coatings.md`; tests `CoatingsTests`, `CoatingFitTests`, `test_coatings_plugin.py`.
 * After changing a plugin's Python: rerun `python3 python/tools/build_engine.py`.

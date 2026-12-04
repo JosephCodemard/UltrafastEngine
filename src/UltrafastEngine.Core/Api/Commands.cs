@@ -34,9 +34,19 @@ namespace UltrafastEngine
                     if (request.Has("backend")) Numerics.ComputeBackends.DefaultName = request.GetString("backend", null);
                     if (request.Has("fft")) { var note = Numerics.FftProviders.Select(request.GetString("fft", "auto")); if (note != null) return new JsonObject().Set("backend", Numerics.ComputeBackends.DefaultName).Set("fft", Numerics.Fft.Provider.Name).Set("warning", note); }
                     return new JsonObject().Set("backend", Numerics.ComputeBackends.DefaultName).Set("fft", Numerics.Fft.Provider.Name);
-                default: throw new JsonException("unknown command \"" + cmd + "\" (study, retrieve, memory, cellMode, materials.list, materials.show, materials.import, devices, compute.default)");
+                default:
+                {
+                    Plugins.PluginManager.EnsureLoaded();
+                    if (PluginHandlers.TryGetValue(cmd, out var handler)) return handler(request, baseDirectory);
+                    throw new JsonException("unknown command \"" + cmd + "\" (study, retrieve, memory, cellMode, materials.list, materials.show, materials.import, devices, compute.default"
+                        + (PluginHandlers.Count > 0 ? ", " + string.Join(", ", PluginHandlers.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase)) : "") + ")");
+                }
             }
         }
+
+        /// <summary>JSON commands added by plugins (<c>PluginContext.RegisterJsonCommand</c>), e.g. the coatings plugin's "coatings.response".</summary>
+        internal static readonly Dictionary<string, Func<JsonObject, string, JsonObject>> PluginHandlers =
+            new Dictionary<string, Func<JsonObject, string, JsonObject>>(StringComparer.OrdinalIgnoreCase);
 
         // ------------------------------------------------------------------------------------------ devices
 
@@ -67,7 +77,7 @@ namespace UltrafastEngine
                 {
                     if (backend != null && !string.Equals(backend, d.Name, StringComparison.OrdinalIgnoreCase)) continue;
                     if (d.Unavailable != null) { tests.Add(new JsonObject().Set("backend", d.Name).Set("passed", false).Set("skipped", true).Set("error", d.Unavailable)); continue; }
-                    var devs = device >= 0 ? new[] { device } : d.Devices.Where(x => x.Usable).Select(x => x.Index).ToArray();
+                    var devs = device >= 0 ? new[] { device } : d.Devices.Where(x => x.Usable || !x.DoublePrecision).Select(x => x.Index).ToArray();   // FP32-only devices self-test in single precision
                     foreach (var i in devs) tests.Add(d.SelfTest(i, benchmark));
                 }
                 res.Set("selftest", new JsonArray(tests.ToArray()));
@@ -128,8 +138,11 @@ namespace UltrafastEngine
                 run = RunSpec.FromJson(ro, baseDirectory);
             }
             var so = r.GetObject("study") ?? r;
+            var studyWarnings = Schema.Validator.CheckStudy(so, ReferenceEquals(so, r));
+            if (studyWarnings.Count > 0 && Environment.GetEnvironmentVariable("ULTRAFAST_STRICT_OPTIONS") == "1") throw new JsonException(string.Join("\n", studyWarnings));
             var spec = StudySpec.FromJson(so);
             var res = Studies.Run(sys, run, spec);
+            res.Notes.InsertRange(0, studyWarnings);
             var outDir = r.GetString("output");
             if (outDir != null) res.Write(Abs(outDir, baseDirectory));
             return res.ToJson();
@@ -138,7 +151,7 @@ namespace UltrafastEngine
         // ------------------------------------------------------------------------------------------ retrieval
 
         /// <summary>{"command": "retrieve", "method": "pcgpa" | "epie" | "dscan", "trace": path | {arrays}, "kind": "shg-frog",
-        /// "fundamental": spectrum CSV (d-scan), "material", "instrument": name of the trace in a results file, "options": {...}, "output": dir,
+        /// "fundamental": spectrum CSV (d-scan), "reference": spectrum CSV of the known XFROG gate, "material", "instrument": name of the trace in a results file, "options": {...}, "output": dir,
         /// "energyJ": for the pulse}</summary>
         private static TraceData LoadTrace(JsonObject r, string kind, string baseDirectory)
         {
@@ -152,6 +165,8 @@ namespace UltrafastEngine
                 try { t = TraceData.Load(tmp, kind); } finally { File.Delete(tmp); }
             }
             if (kind != null) { t.Kind = kind; t.KindGiven = true; }
+            var refCsv = r.GetString("reference");   // a measured XFROG reference: CSV of wavelength, intensity, optional phase
+            if (refCsv != null) t.LoadReferenceCsv(Abs(refCsv, baseDirectory), r.GetString("wavelengthUnit", "nm"));
             return t;
         }
 

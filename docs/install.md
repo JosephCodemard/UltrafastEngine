@@ -1,3 +1,7 @@
+---
+description: "Install or build UltrafastEngine: the Python package from PyPI (pip install ultrafast-engine), a release install, a source build, the C API and the plugins (GPU, Zemax, HITRAN)."
+---
+
 # Install and build
 
 Pick the row that matches what you want. Every command below is run from a terminal; on Windows use `setup.bat` where the
@@ -6,7 +10,7 @@ table says `./setup.sh`.
 | I want ... | Do this | Needs |
 |---|---|---|
 | to **use** the CLI, Python package or plugins, without compiling | [Install a release](#install-a-release-no-compiling) (`install.py`) | Python 3.9+, internet |
-| the **Python package** from PyPI (1.0.0 alpha) | [Install from PyPI](#install-from-pypi-100-alpha) (`pip install --pre ultrafast-engine`) | Python 3.10+, the .NET 10 runtime |
+| the **Python package** from PyPI | [Install from PyPI](#install-from-pypi) (`pip install ultrafast-engine`) | Python 3.10+, the .NET 10 runtime |
 | to **build from source** and run the CLI | `./setup.sh --cli` | .NET 10 SDK, Python 3.10+ |
 | the **Python package** from source | `./setup.sh --python --venv .venv` | the same |
 | only **some plugins** | `./setup.sh --cli --python --plugins fitting hitran` | the same |
@@ -14,7 +18,7 @@ table says `./setup.sh`.
 | to **develop** the engine | [Developing](#developing-the-engine) | the same |
 | **release packages** for other computers | `./build.sh` ([Releasing](releasing.md)) | the same |
 
-Check what your machine has with `./setup.sh --doctor`.
+Check what your machine has with `./setup.sh --doctor`. Windows has its own page: [Installing on Windows](install-windows.md).
 
 !!! tip "For AI agents"
     1. `python3 build/setup.py --doctor` shows which tools are missing; install the .NET 10 SDK first if it is.
@@ -23,24 +27,25 @@ Check what your machine has with `./setup.sh --doctor`.
     4. If `import ultrafast` runs an old engine, a stale NativeAOT library shadows the new build: rerun with `--clean-native`.
     5. Never touch `ZOSAPI*.dll`. Do not publish anywhere.
 
-## Install from PyPI (1.0.0 alpha)
+## Install from PyPI
 
-The first public release is the **alpha** `1.0.0a1`: it is complete and tested, but it has not been used outside the maintainer's lab, so expect fixes in `1.0.0a2`, `a3`, ... before `1.0.0`. `pip` installs pre-releases only with `--pre`. From `1.0.0a2` on, the plain install brings everything needed to simulate and plot (`1.0.0a1` needs the extra `[hosted]`: `pip install --pre "ultrafast-engine[hosted]"`):
+The plain install brings everything needed to simulate and plot:
 
 ```bash
 python -m venv .venv && . .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install --pre ultrafast-engine                    # any OS: the managed engine (needs the .NET 10 runtime, https://dotnet.microsoft.com/download), NumPy, Matplotlib
-pip install --pre "ultrafast-engine[paper,animate]"   # extras: paper (SciencePlots), animate (Pillow), all (both), test (pytest); [hosted] and [plot] are in the default install
+pip install ultrafast-engine                          # any OS: the managed engine (needs the .NET 10 runtime, https://dotnet.microsoft.com/download), NumPy, Matplotlib
+pip install "ultrafast-engine[paper,animate]"         # extras: paper (SciencePlots), animate (Pillow), all (both), test (pytest); [hosted] and [plot] are in the default install
 python -c "import ultrafast as uf; print(uf.version()); print(uf.devices()['devices'])"
 ultrafast-mcp --help                                   # the MCP server for agents (docs/agents.md)
 ```
 
-The package name on PyPI is **`ultrafast-engine`**; the module you import is `ultrafast`. The wheel without a platform tag holds the managed engine, which loads
-plugins (fitting, gpu, hitran, ao, twin) and needs the .NET 10 runtime; `clr_loader`, which starts it, is a default dependency (the extra `[hosted]` is kept for older instructions). Where a platform wheel is published
-(Windows x64 first) pip takes it instead: it carries the NativeAOT engine, needs no .NET, and cannot load plugin folders (gpu, hitran and ao are compiled in).
+The package name on PyPI is **`ultrafast-engine`**; the module you import is `ultrafast`. The wheel is platform-independent and holds the
+managed engine, which loads plugins (fitting, coatings, gpu, hitran, ao, twin) and needs the .NET 10 runtime. `clr_loader`, which starts it, is a
+default dependency (the extra `[hosted]` is kept for older instructions). Where a release has a NativeAOT platform wheel (Windows x64 first), pip takes it instead: it needs no .NET at run time,
+but cannot load plugin folders (gpu, hitran, ao and fitting are compiled in). Otherwise build that engine from source with
+`./setup.sh --python --python-engine native`.
 There is no source distribution: the package needs the compiled engine. Plugins that need a vendor library (CUDA, OpenCL) load it from your computer.
-The Zemax plugin is never in the wheel. A release candidate is on TestPyPI first (`pip install --pre --index-url https://test.pypi.org/simple/
---extra-index-url https://pypi.org/simple/ "ultrafast-engine[hosted]"`).
+The Zemax plugin is never in the wheel.
 
 ## Install a release (no compiling)
 
@@ -87,7 +92,7 @@ git clone https://github.com/JosephCodemard/UltrafastEngine.git && cd UltrafastE
 |---|---|---|
 | `--cli` (default) | the `ultrafast` program and the chosen plugins | `artifacts/cli/<platform>/ultrafast` |
 | `--python` | the engine for Python, then `pip install -e python` | `python/src/ultrafast/bin/` |
-| `--python-engine native` | the NativeAOT engine instead (no .NET at run time; `gpu`, `hitran`, `ao` are compiled in) | `python/src/ultrafast/bin/native/` |
+| `--python-engine native` | the NativeAOT engine instead (no .NET at run time; `gpu`, `hitran`, `ao`, `fitting` are compiled in) | `python/src/ultrafast/bin/native/` |
 | `--cpp` | the C API library | `artifacts/native/<platform>/`, header `src/UltrafastEngine.Native/include/ultrafast.h` |
 | `--plugins A B` | only these plugins, plus the ones they require (`twin` needs `fitting`); `all` (default) or `none` | in the CLI / Python build |
 | `--plugin-only A` | rebuild one plugin and refresh it in the builds you already made | |
@@ -115,9 +120,18 @@ How the engine finds plugins, and how to write one: [Installing plugins](plugins
 Two details that surprise people:
 
 * In a source checkout the Python package also scans `artifacts/plugins/`, so `uf.plugins.installed()` lists every plugin you ever built;
-  the engine itself loads those in `bin/hosted/plugins/` (hosted) or the ones compiled in (NativeAOT: `gpu`, `hitran`, `ao`).
+  the engine itself loads those in `bin/hosted/plugins/` (hosted) or the ones compiled in (NativeAOT: `gpu`, `hitran`, `ao`, `fitting`).
 * The **zemax** plugin never contains the ZOS-API: its OpticStudio extension compiles against your own OpticStudio installation
   ([Zemax plugin](plugins/zemax.md)).
+
+### Graphics cards (the gpu plugin)
+
+The **gpu** plugin loads the vendor's driver library from your computer (CUDA on NVIDIA, OpenCL on AMD, Intel and Apple, Metal on Apple); it contains none.
+`ultrafast devices` lists what it found. A device with double precision (NVIDIA, most AMD GPUs, some Intel GPUs) runs every GPU-capable element.
+Integrated GPUs without double precision (many Intel and AMD iGPUs) and Apple silicon (M1 and later) are listed as
+`single precision only`: they are used only when the run asks for `"compute": {"backend": "opencl", "precision": "single"}`
+(on a Mac also `"backend": "metal"`, which reaches the same GPU through Metal and needs nothing installed), and the element note says so. A double-precision run never lands on them, also under `"backend": "auto"`, and `auto` names the reason when
+it keeps the element on the CPU. Details: [GPU plugin](plugins/gpu.md#macos).
 
 ### Python: hosted or native engine
 
@@ -126,7 +140,7 @@ The Python package loads the engine as a native library. Two builds exist:
 | | hosted (default) | native (`--python-engine native`) |
 |---|---|---|
 | needs at run time | the .NET 10 runtime and `clr_loader` | nothing |
-| plugins | all, as folders | `gpu`, `hitran`, `ao` compiled in |
+| plugins | all, as folders | `gpu`, `hitran`, `ao`, `fitting` compiled in |
 | build | any OS, fast | a C toolchain, slower |
 | use it for | development, all plugins | the pip wheel, sharing |
 
@@ -138,7 +152,7 @@ Python-side details: [Python](reference/python.md).
 
 A pip-installable wheel is a release artifact: `./build.sh --python` (hosted) or `--python-engine native` writes
 `dist/.../ultrafast_engine-<version>-py3-none-any.whl`, and `install.py --preset python` installs it. The metadata and extras
-(`hosted`, `plot`, `animate`, `test`) are ready; **nothing is uploaded to PyPI** until a maintainer publishes a release.
+(`hosted`, `plot`, `animate`, `test`) are ready. Maintainers publish the wheel to PyPI with the release workflow ([Releasing](releasing.md)).
 
 ## Developing the engine
 
@@ -163,3 +177,4 @@ More: [Testing](testing.md), [Releasing](releasing.md), `CONTRIBUTING.md`.
 | `uf.plugins.installed()` lists plugins you did not build | the checkout's `artifacts/plugins` is scanned; delete the folders you do not want |
 | net48 build errors on macOS / Linux | install Mono, or skip net48 (the default for `setup.py`) |
 | NativeAOT publish fails | install a C toolchain (Xcode command line tools, `build-essential`, MSVC) |
+| Windows: NativeAOT publish says it cannot find the Visual C++ tools / `vswhere` | install Visual Studio or the Build Tools with the *Desktop development with C++* workload. `vswhere.exe` does not need to be on the PATH: `build_engine.py --aot`, `setup.py` and `package.py` look for it in `%ProgramFiles(x86)%\Microsoft Visual Studio\Installer`. Otherwise use a Developer PowerShell |

@@ -31,7 +31,8 @@ dn_x = n2[(1−fR)(I_x + ⅔ I_y) + fR(h_a ∗ I + h_b ∗ I_x)] (+ user Δn). y
   spectrum (Raman off). Pulse-averaged (polarimeter) azimuth ≈ θ_peak/√2 for a Gaussian.
 * B-integral reported per element = k0 ∫ max_t Δn_eff dz with Δn_eff = Im(Σ A_c* N_c)/(k0 Σ|A_c|²) over samples
   with power > 1e-6 × peak (all χ(3) terms; circular = ⅔ linear).
-* Carrier-resolved field mode (`fieldMode`) is scalar; its B uses the cycle-averaged index.
+* Carrier-resolved field mode (`fieldMode`) is scalar, except in a cubic (σ ≠ 0) crystal: there it is vector (x, y; WP X2) with
+  P_i = n2(1−fR)(2/3)[(1−σ)(e·e)e_i + σ Σ_a u_a,i (u_a·e)³]/A_eff + cycle-averaged Hellwarth Raman. Its B uses the cycle-averaged index.
 * Steppers: ERK4(3)-IP adaptive (default, tol 1e-6), RK4IP fixed; the step count follows the peak nonlinear rate.
 
 **GPU mirror**: the gpu plugin re-implements the 1-D and spatial operators in `plugins/gpu/src/Kernels.cs` and the
@@ -51,7 +52,7 @@ return null for the new feature; `GpuTests` (PoCL without a GPU) check device = 
 
 Cleaning: drop non-finite rows → sort → merge wavelengths closer than 1e-3 × median spacing → background (`auto` =
 lower of the two 5 %-edge medians) → threshold → clip negatives. A flat floor b over a band Δλ_rec adds b·Δλ_rec of
-spectral energy and shortens the TL (0.66 % over 160 nm on a 6.5 nm spectrum: 240 fs → 26 fs). Per-λ → per-ω:
+spectral energy and shortens the TL (0.66 % over 160 nm on a 6.5 nm spectrum cuts the TL below 0.6 of its clean value; the numbers are in `docs/reference/measured-data.md` and the `ner-measured-input` example). Per-λ → per-ω:
 S(ω) = S(λ) λ²/(2πc). Optional Richardson-Lucy deconvolution of the recording resolution, Gaussian tails.
 
 ## Comparisons (Measured/Measurements.cs)
@@ -70,7 +71,7 @@ Drude plasma (envelope uses ω0 for Drude). Fibres: Taylor β or D(λ), γ(z), s
 
 `grid.tail`: U = embed(A_main) + tail on a long grid with the same dt and carrier; linear elements are applied to U exactly and split
 by a smooth window (energy conserved); the tail's own nonlinearity and main x tail interference are neglected. Echo / ghost delays
-come out of exp(i 2 n(w) w d cos(theta)/c) -- test against 2 n_g d / c (fused silica 1030 nm: n_g = 1.4635, 61.98 ps for 6.35 mm).
+come out of exp(i 2 n(w) w d cos(theta)/c) -- test against 2 n_g d / c (fused silica 1030 nm, Malitson: n_g = 1.4627, 61.96 ps for 6.35 mm).
 Gas lines: one complex Voigt shape gives n and alpha (Kramers-Kronig); the frame removes the *smooth* group delay only.
 
 ## Diffraction, tracking and spatio-temporal couplings
@@ -84,5 +85,5 @@ in the unfolded beam. Thermal lens on q: compile-time pump-alone heat model, bea
 
 ## Known limits
 
-1-D runs above P_cr only warn (use `transverse`). Literature n2 spread 10-30 %. Carrier-resolved mode is scalar.
+1-D runs above P_cr only warn (use `transverse`). Literature n2 spread 10-30 %. Carrier-resolved mode is scalar outside cubic crystals (vector there: Kerr and Raman only).
 Ghosts on `bulk` add energy (main pulse not reduced by (1−R)²; ~N²R² for N identical plates).

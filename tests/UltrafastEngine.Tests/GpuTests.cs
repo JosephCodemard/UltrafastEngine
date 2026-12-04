@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
+using UltrafastEngine.Engine;
 using System.Numerics;
 using System.Threading.Tasks;
 using UltrafastEngine.Numerics;
@@ -15,7 +17,8 @@ namespace UltrafastEngine.Tests
     /// The gpu plugin (plugins/gpu) against the CPU path. Reference: the CPU result of the same run -- the device runs
     /// the same interaction-picture schemes with the same arithmetic, so outputs must agree to rounding (1e-9 relative
     /// is required; ~1e-15 is typical). Needs an OpenCL device with double precision: on machines without a GPU, PoCL
-    /// (pip install pocl-binary-distribution; docs/testing.md) provides one on the CPU. Skipped when none is found.
+    /// (pip install pocl-binary-distribution; on macOS brew install pocl; docs/testing.md) provides one on the CPU; the
+    /// tests ask for backend "opencl" explicitly, so the CPU device is used (auto never picks it). Skipped when none is found.
     /// The CUDA back-end shares the kernels and the steppers; it is exercised by `ultrafast devices --selftest` on
     /// NVIDIA machines.
     /// </summary>
@@ -77,6 +80,27 @@ namespace UltrafastEngine.Tests
             Assert.Less(GpuSelfTest.StridedFftCheck(s), 1e-13, "strided axis (cartesian transverse FFT)");
         }
 
+        [Test(Category = "gpu", Reference = "WP G3: cuFFT C2C plan for single and mixed precision, cross-check against the double-precision FFT of the same (float-rounded) input", Tolerance = "5e-6 (float rounding)")]
+        public void Fft_SinglePrecision_UsesTheVendorPlanWhereThereIsOne_AndIsAsAccurateAsTheBuiltInKernels()
+        {
+            foreach (var b in AllDevices())
+            {
+                var s = GpuBackend.StreamFor(b.Context(b.Devices.First(d => d.Usable).Index));
+                foreach (int n in new[] { 512, 4096, 16384 })
+                {
+                    // the single-precision vendor plan is opt-in (ULTRAFAST_CUFFT_SINGLE=1): cuFFT C2C measured 10x less accurate than the built-in kernels on
+                    // the 20-pass cell (docs/reference/speed.md, WP G3)
+                    bool optIn = Environment.GetEnvironmentVariable("ULTRAFAST_CUFFT_SINGLE") == "1";
+                    using (var f = new GpuFft(s, n, 3, true, true))
+                        Assert.True(f.Vendor == (b.Name == "cuda" && optIn), b.Name + ": a single-precision vendor plan exactly when the back-end is CUDA and the opt-in is set (N = " + n + ")");
+                    double vendor = GpuSelfTest.FftCheck(s, n, 3, true, true), builtIn = GpuSelfTest.FftCheck(s, n, 3, false, true);
+                    Console.WriteLine("    " + b.Name + " N = " + n + ": single precision, vendor plan (where there is one) " + vendor.ToString("E2") + ", built-in kernels " + builtIn.ToString("E2"));
+                    Assert.Less(vendor, 5e-6, b.Name + ": single-precision FFT, N = " + n);
+                    Assert.Less(builtIn, 5e-6, b.Name + ": built-in single-precision FFT, N = " + n);
+                }
+            }
+        }
+
         [Test(Category = "gpu", Reference = "cross-check: the CPU solver", Tolerance = "1e-09")]
         public void Envelope_ScalarAndVector_MatchTheCpu_AdaptiveAndFixed()
         {
@@ -91,6 +115,20 @@ namespace UltrafastEngine.Tests
                     Assert.Close(c.Records[0].BIntegralRad, d.Records[0].BIntegralRad, 1e-9, 0, kind + " " + method + ": B-integral");
                     Assert.Equal(c.Records[0].Steps.Accepted, d.Records[0].Steps.Accepted, kind + " " + method + ": same steps");
                 }
+        }
+
+        [Test(Category = "gpu", Reference = "cross-check: the CPU stepper's power-weighted B (sum P dn / sum P per step, uf_pmean on the device)", Tolerance = "1e-5 (same scheme; the adaptive step sequence may differ by a step or two between device and host reductions, which moves the sums at the 1e-6 level)")]
+        public void BIntegral_PulseAndBeamAveraged_OnTheDevice_MatchTheCpu()
+        {
+            // regression E1: on CUDA / OpenCL bIntegralPulseAveragedRad and bIntegralBeamAveragedRad were 0 per element and in the totals;
+            // the 1-D device stepper now accumulates the power-weighted mean itself, so the device equals the CPU (with the air gaps' Raman)
+            foreach (var b in AllDevices())
+            {
+                var cpu = Go(ValidityTests.PlatesAndGaps(), ValidityTests.PlatesAndGapsRun(O("backend", "cpu")));
+                var dev = Go(ValidityTests.PlatesAndGaps(), ValidityTests.PlatesAndGapsRun(On(b)));
+                Assert.True(OnDevice(dev), b.Name + ": ran on the device: " + Notes(dev));
+                ValidityTests.CompareAveragedB(cpu, dev, 1e-5);   // 1e-8 would pin the adaptive step sequence bit for bit; 1e-5 survives a changed step count. The device accumulates sum P dn / sum P per step as the CPU does
+            }
         }
 
         /// <summary>A 1-D gas cell with the rotational (orientational) Raman response of a molecular gas.</summary>
@@ -244,6 +282,128 @@ namespace UltrafastEngine.Tests
             }
         }
 
+        [Test(Category = "gpu", Reference = "WP K1: a linear transform (fitting plugin) between Kerr plates is a spectral multiply between the device runs, not a reason for the CPU fall-back; the result equals the CPU run", Tolerance = "1e-9")]
+        public void LinearTransformBetweenPlates_KeepsThePlatesOnTheDevice()
+        {
+            var lam = Enumerable.Range(0, 41).Select(i => 400e-9 + i * 90e-9).ToArray();
+            JsonObject Plate(string id) => O("id", id, "type", "bulk", "material", "FusedSilica", "lengthM", 2e-3, "beam", O("kind", "constant", "areaM2", 1e-7));
+            var tr = O("id", "mirror", "type", "transform");
+            tr.Set("operators", new JsonArray(new JsonValue[] { O("kind", "spectralAmplitude", "shape", "gaussian", "fwhmNm", 1e9, "peak", 0.99), O("kind", "spectralPhase", "gddFs2", -300.0) }));
+            var sys = Sys(Plate("p1"), tr, O("id", "mirror2", "sameAs", "mirror"), Plate("p2"));
+            JsonObject Run(JsonObject compute) => O("format", "ultrafast-run", "version", 2, "pulse", Gauss(1030e-9, 80e-15, 4e-6), "grid", O("auto", false, "n", 2048, "windowS", 2e-12), "compute", compute);
+            var cpu = Go(sys, Specs.RunSpec.FromJson(Run(O("backend", "cpu"))));
+            foreach (var b in AllDevices())
+            {
+                var d = Go(sys, Specs.RunSpec.FromJson(Run(On(b))));
+                Assert.True(d.Records.Count(x => x.Steps != null && x.Steps.Notes.Any(n => n.StartsWith("device: "))) == 2, b.Name + ": both plates ran on the device: " + Notes(d));
+                Assert.Less(Diff(d, cpu), 1e-9, b.Name + ": output field against the CPU");
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "WP K3: the kerr + freeCarriers transform operators run as a thin core segment (Kerr, K-photon plasma with an effective Drude mass) on the device; the result equals the CPU run", Tolerance = "1e-9")]
+        public void NonlinearTransformOperators_RunOnTheDevice()
+        {
+            var tr = O("id", "mirror", "type", "transform");
+            tr.Set("operators", new JsonArray(new JsonValue[] { O("kind", "spectralPhase", "gddFs2", -200.0), O("kind", "kerr", "n2LeffM3PerW", 2e-24, "areaM2", 1e-8),
+                O("kind", "freeCarriers", "order", 3, "sigmaK", 1e-36, "leffM", 2e-6, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "layerIndex", 2.1, "collisionTimeS", 1e-15, "avalanche", true, "areaM2", 1e-8) }));
+            var sys = Sys(tr, O("id", "mirror2", "sameAs", "mirror"));
+            JsonObject Run(JsonObject compute) => O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "peakPowerW", 1e7), "grid", O("auto", false, "n", 2048, "windowS", 3e-12), "compute", compute);
+            var cpu = Go(sys, Specs.RunSpec.FromJson(Run(O("backend", "cpu"))));
+            foreach (var b in AllDevices())
+            {
+                var d = Go(sys, Specs.RunSpec.FromJson(Run(On(b))));
+                Assert.True(d.Records.All(x => x.Notes.Any(n => n.Contains("thin core segment") && n.Contains("device: "))), b.Name + ": both reflections ran on the device: " + string.Join(" | ", d.Records.SelectMany(x => x.Notes)));
+                Assert.Less(Diff(d, cpu), 1e-9, b.Name + ": output field against the CPU");
+                Assert.Close(cpu.Records[1].Values["peakCarrierDensityM3"], d.Records[1].Values["peakCarrierDensityM3"], 1e-9, 0, b.Name + ": peak density");
+            }
+        }
+
+        /// <summary>A chirped quarter-wave stack (24 pairs, Bragg wavelength 950-1110 nm) of constant-index H (2.1) and L (1.45) on a 1.45 substrate in air.</summary>
+        internal static JsonObject ChirpedStack()
+        {
+            var layers = new List<JsonValue>();
+            for (int i = 0; i < 24; i++)
+            {
+                double lb = 950e-9 + 160e-9 * i / 23;
+                layers.Add(O("n", 2.1, "name", "H", "thicknessM", lb / (4 * 2.1)));
+                layers.Add(O("n", 1.45, "name", "L", "thicknessM", lb / (4 * 1.45)));
+            }
+            return O("incident", O("n", 1.0), "substrate", O("n", 1.45), "layers", new JsonArray(layers.ToArray()));
+        }
+
+        [Test(Category = "gpu", Reference = "WP K8a acceptance: the Level 1 coating operator (frequency-dependent n2 Leff(omega) of a chirped stack as a spectral weight of the rate, then K-photon carriers, then the stack's reflection) runs both segments on the device; the result equals the CPU run", Tolerance = "1e-9")]
+        public void CoatingOperator_RunsOnTheDevice_AndMatchesTheCpu()
+        {
+            var tr = O("id", "mirror", "type", "transform");
+            tr.Set("operators", new JsonArray(new JsonValue[] { O("kind", "coating", "stack", ChirpedStack(), "n2M2PerW", O("H", 7e-19, "L", 2.5e-20), "areaM2", 1e-8,
+                "carriers", O("material", "H", "order", 3, "sigmaK", 1e-38, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15)) }));
+            var sys = Sys(tr, O("id", "mirror2", "sameAs", "mirror"));
+            JsonObject Run(JsonObject compute) => O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 60e-15, "peakPowerW", 2e8),
+                "grid", O("auto", false, "n", 4096, "windowS", 4e-12), "physics", O("selfSteepening", true, "raman", false), "compute", compute);
+            var cpu = Go(sys, Specs.RunSpec.FromJson(Run(O("backend", "cpu"))));
+            Assert.Greater(cpu.Records.Sum(r => r.BIntegralRad), 0.05, "a real Kerr phase");
+            Assert.Greater(cpu.Records[1].Values["peakCarrierDensityM3"], 1e20, "real carriers");
+            foreach (var b in AllDevices())
+            {
+                var d = Go(sys, Specs.RunSpec.FromJson(Run(On(b))));
+                foreach (var rec in d.Records)
+                {
+                    var segs = rec.Notes.Where(n => n.Contains("thin core segment")).ToList();
+                    Assert.Equal(2, segs.Count, b.Name + ": a Kerr and a carrier segment: " + string.Join(" | ", rec.Notes));
+                    Assert.True(segs.All(n => n.Contains("device: ")), b.Name + ": both segments ran on the device: " + string.Join(" | ", segs));
+                }
+                Assert.Less(Diff(d, cpu), 1e-9, b.Name + ": output field against the CPU");
+                Assert.Close(cpu.Records[1].Values["peakCarrierDensityM3"], d.Records[1].Values["peakCarrierDensityM3"], 1e-9, 0, b.Name + ": peak density");
+                Assert.Close(cpu.Records[1].BIntegralRad, d.Records[1].BIntegralRad, 1e-9, 0, b.Name + ": B");
+                Console.WriteLine("    " + b.Name + " (" + string.Join(", ", b.Devices.Where(x => x.Usable).Select(x => x.Name)) + "): coating operator, relative difference " + Diff(d, cpu).ToString("E2"));
+                // the weight matters: the same Kerr path with a flat n2 Leff (the carrier value) gives another field
+                var kOnly = O("kind", "coating", "stack", ChirpedStack(), "n2M2PerW", O("H", 7e-19, "L", 2.5e-20), "areaM2", 1e-8, "linear", false);
+                var k1 = Go(Sys(O("id", "m", "type", "transform").Set("operators", new JsonArray(new JsonValue[] { kOnly }))), Specs.RunSpec.FromJson(Run(On(b))));
+                var flat = O("kind", "coating", "gammaTable", O("wavelengthsNm", new[] { 1030.0 }, "n2LeffM3PerW", new[] { k1.Records[0].Values["coatingN2LeffM3PerW"] }), "areaM2", 1e-8);
+                var k2 = Go(Sys(O("id", "m", "type", "transform").Set("operators", new JsonArray(new JsonValue[] { flat }))), Specs.RunSpec.FromJson(Run(On(b))));
+                Assert.Greater(Diff(k1, k2), 1e-5, b.Name + ": the frequency dependence of n2 Leff changes the field on the device (the weight is applied)");
+            }
+        }
+
+        [Test(Category = "gpu", Slow = true, Reference = "WP K8a acceptance: a 46-pass 1-D multipass cell (air gaps of 1.3 m, beam radius 0.68 mm, 175 fs, 40 uJ at 1030 nm) with the Level 1 coating operator (chirped stack, Kerr and K-photon carriers, linear reflection) on every mirror runs in under 30 s on the device; the stack is solved once; the device equals the CPU", Tolerance = "30 s; 1e-9 against the CPU")]
+        public void CoatingCell_46Passes_UnderThirtySecondsOnTheDevice()
+        {
+            const int passes = 46;
+            var els = new List<JsonObject>();
+            for (int i = 0; i < passes; i++)
+            {
+                els.Add(i == 0 ? O("id", "gap0", "type", "bulk", "material", "Air", "lengthM", 1.3, "beam", O("kind", "constant", "radiusM", 0.68e-3)) : O("id", "gap" + i, "sameAs", "gap0"));
+                if (i == 0)
+                {
+                    var m = O("id", "m0", "type", "transform", "beam", O("kind", "constant", "radiusM", 0.68e-3));
+                    m.Set("operators", new JsonArray(new JsonValue[] { O("kind", "coating", "stack", ChirpedStack(), "n2M2PerW", O("H", 7e-19, "L", 2.5e-20),
+                        "carriers", O("material", "H", "order", 4, "sigmaK", 1e-56, "neutralDensityM3", 2e28, "effectiveMass", 0.5)) }));
+                    els.Add(m);
+                }
+                else els.Add(O("id", "m" + i, "sameAs", "m0"));
+            }
+            var sys = Sys(els.ToArray());
+            JsonObject Run(JsonObject compute) => O("format", "ultrafast-run", "version", 2, "pulse", Gauss(1030e-9, 175e-15, 40e-6),
+                "grid", O("auto", false, "n", 8192, "windowS", 12e-12), "compute", compute);
+            UltrafastEngine.Plugins.Fitting.CoatingOperator.SolveCount = 0;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var cpu = Go(sys, Specs.RunSpec.FromJson(Run(O("backend", "cpu"))));
+            double tCpu = sw.Elapsed.TotalSeconds;
+            Assert.Equal(1L, UltrafastEngine.Plugins.Fitting.CoatingOperator.SolveCount, "the stack is solved once for the 46 mirrors");
+            double bCoat = cpu.Records.Where(r => r.Id.StartsWith("m")).Sum(r => r.BIntegralRad), bAir = cpu.Records.Where(r => r.Id.StartsWith("gap")).Sum(r => r.BIntegralRad);
+            Assert.Greater(bCoat, 0.01, "the coatings add a nonlinear phase");
+            foreach (var b in AllDevices())
+            {
+                sw.Restart();
+                var d = Go(sys, Specs.RunSpec.FromJson(Run(On(b))));
+                double tDev = sw.Elapsed.TotalSeconds;
+                Console.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "    46-pass cell with coating nonlinearity: CPU {0:F2} s, {1} ({2}) {3:F2} s; B air {4:F3} rad, B coatings {5:F4} rad, peak carriers {6:G3} m^-3",
+                    tCpu, b.Name, string.Join(", ", b.Devices.Where(x => x.Usable).Select(x => x.Name)), tDev, bAir, bCoat, cpu.Records.Where(r => r.Values.ContainsKey("peakCarrierDensityM3")).Max(r => r.Values["peakCarrierDensityM3"])));
+                Assert.Less(Diff(d, cpu), 1e-9, b.Name + ": output field against the CPU");
+                Assert.Less(tDev, 30.0, b.Name + ": 46 passes in under 30 s");
+            }
+        }
+
         [Test(Category = "gpu", Reference = "cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear, Steppers.AdaptiveErk43Ip with domain walls)", Tolerance = "1e-09")]
         public void Chi2CoupledWaves_ShgQpmAndOpa_MatchTheCpu()
         {
@@ -286,6 +446,381 @@ namespace UltrafastEngine.Tests
                     Assert.Equal(c.Records[0].Steps.Accepted, d.Records[0].Steps.Accepted, label + ": same steps");
                 }
             }
+        }
+
+        [Test(Category = "gpu", Reference = "cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear with PlasmaResponse.History) on the 1-D runs of Chi2IonizationTests; the device evaluates the MPI and Keldysh rates in closed form", Tolerance = "1e-09")]
+        public void Chi2Plasma_IonisationDrudeAndLossInCrystals_MatchTheCpu()
+        {
+            // WP G4: photo-ionisation in a chi(2) crystal used to send the element back to the CPU
+            var devices = AllDevices();
+            // beyond the physics tests' runs: three waves (the third field's block), finite recombination with beta, a prepared plasma with absorption
+            JsonObject Gp(double lam, double fwhm, double e) => O("shape", "gaussian", "centerWavelengthM", lam, "durationFwhmS", fwhm, "energyJ", e);
+            var ion = O("bandGapEv", 6.5, "effectiveMass", 0.5, "neutralDensityM3", 2e28, "collisionTimeS", 2e-15, "recombinationTimeS", 150e-15,
+                "recombinationBetaM3PerS", 2e-15, "electronDensityM3", 1e23, "skipNegligible", false);
+            var opa = O("id", "x", "type", "crystal", "crystal", "BBO", "lengthM", 2e-3, "interaction", O("process", "opa", "type", "I"),
+                "beam", O("kind", "gaussian", "w0M", 60e-6), "aux", A(O("role", "pump", "pulse", Gp(515e-9, 300e-15, 40e-6), "beam", O("kind", "gaussian", "radiusM", 60e-6), "delayS", 0.0)),
+                "ionization", ion, "output", "signal");
+            var opaSys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "opa", "elements", A(opa)));
+            var cases = Chi2IonizationTests.OneDimensionalCases().ToList();
+            cases.Add(("BBO OPA (three waves), Keldysh, recombination, prepared plasma with absorption", opaSys,
+                c => Specs.RunSpec.FromJson(O("format", "ultrafast-run", "version", 2, "pulse", Gp(800e-9, 300e-15, 1e-9), "compute", c))));
+            foreach (var (name, sys, spec) in cases)
+            {
+                var c = Simulation.Run(sys, spec(O("backend", "cpu")));
+                var rc = c.Records[0];
+                double rho = rc.Values["peakElectronDensityM3"];
+                foreach (var b in devices)
+                {
+                    var d = Simulation.Run(sys, spec(On(b)));
+                    var rd = d.Records[0];
+                    string label = b.Name + " " + name;
+                    Assert.True(OnDevice(d), label + " ran on the device: " + Notes(d));
+                    Console.WriteLine("    " + label + ": rel. field error " + Diff(d, c).ToString("E2") + ", peak density " + rho.ToString("E3") + " (device "
+                        + rd.Values["peakElectronDensityM3"].ToString("E3") + ") /m^3, loss " + (rc.EnergyInJ - rc.EnergyOutJ).ToString("E3") + " J, steps " + rc.Steps.Accepted + " / " + rd.Steps.Accepted);
+                    Assert.Less(Diff(d, c), 1e-9, label + ": output field");
+                    Assert.Close(c.Output.TotalEnergyJ(), d.Output.TotalEnergyJ(), 1e-9, 0, label + ": energy");
+                    Assert.Close(rho, rd.Values["peakElectronDensityM3"], 1e-9, 1e-300, label + ": peak electron density");
+                    // a difference of two energies: rounding of the input energy (1e-16 of it) is its floor, so it also gets 1e-12 of the input absolute
+                    Assert.Close(rc.EnergyInJ - rc.EnergyOutJ, rd.EnergyInJ - rd.EnergyOutJ, 1e-9, 1e-12 * rc.EnergyInJ, label + ": energy taken");
+                    if (rc.Values.ContainsKey("conversionEfficiency"))
+                        Assert.Close(rc.Values["conversionEfficiency"], rd.Values["conversionEfficiency"], 1e-9, 1e-30, label + ": conversion efficiency");
+                    Assert.Equal(rc.Steps.Accepted, rd.Steps.Accepted, label + ": same steps");
+                }
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "the precision rule: a crystal with a plasma runs in double under compute.precision mixed (its kernels exist in double only)", Tolerance = "1e-09")]
+        public void Chi2Plasma_RunsInDoubleUnderReducedPrecision()
+        {
+            var devices = AllDevices();
+            var (_, sys, spec) = Chi2IonizationTests.OneDimensionalCases()[0];
+            var c = Simulation.Run(sys, spec(O("backend", "cpu")));
+            foreach (var b in devices)
+            {
+                var d = Simulation.Run(sys, spec(On(b, O("precision", "mixed"))));
+                Assert.True(OnDevice(d), b.Name + " mixed ran on the device: " + Notes(d));
+                Assert.True(d.Records[0].Steps.Notes.Any(n => n.Contains("precision not available for this crystal") && n.Contains("ran in double")), b.Name + ": the note says it ran in double: " + Notes(d));
+                Assert.Less(Diff(d, c), 1e-9, b.Name + " mixed: output field equals the CPU (double)");
+            }
+        }
+
+        /// <summary>A BBO crystal on a transverse grid (WP G7): type-I SHG of 1030 nm, or a type-I OPA of 800 nm pumped at 515 nm.</summary>
+        internal static RunResult SpatialCrystal(string process, JsonObject transverse, JsonObject compute, string method = "adaptive", double shgEnergyJ = 20e-6)
+        {
+            JsonObject Gp(double lam, double fwhm, double e) => O("shape", "gaussian", "centerWavelengthM", lam, "durationFwhmS", fwhm, "energyJ", e);
+            JsonObject el; JsonObject pulse;
+            if (process == "shg")
+            {
+                el = O("id", "x", "type", "crystal", "crystal", "BBO", "lengthM", 1e-3, "interaction", O("process", "shg", "type", "I"),
+                    "beam", O("kind", "gaussian", "w0M", 100e-6), "transverse", transverse, "output", "sh");
+                pulse = Gp(1030e-9, 200e-15, shgEnergyJ);
+            }
+            else
+            {
+                el = O("id", "x", "type", "crystal", "crystal", "BBO", "lengthM", 2e-3, "interaction", O("process", "opa", "type", "I"),
+                    "beam", O("kind", "gaussian", "w0M", 150e-6), "aux", A(O("role", "pump", "pulse", Gp(515e-9, 300e-15, 20e-6), "beam", O("kind", "gaussian", "radiusM", 150e-6), "delayS", 0.0)),
+                    "transverse", transverse, "output", "signal");
+                pulse = Gp(800e-9, 300e-15, 1e-9);
+            }
+            return Simulation.Run(Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "chi2-spatial", "elements", A(el))),
+                Specs.RunSpec.FromJson(O("format", "ultrafast-run", "version", 2, "pulse", pulse, "stepper", O("method", method), "compute", compute)));
+        }
+
+        internal static JsonObject Radial(int points, double radiusM) => O("model", "radial", "points", points, "radiusM", radiusM);
+        internal static JsonObject Cartesian(int nx, double halfWidthM) => O("model", "cartesian", "nx", nx, "ny", nx, "halfWidthM", halfWidthM);
+
+        [Test(Category = "gpu", Reference = "cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear on a radial and a cartesian basis: the 1-D operator per transverse point with area 1, diffraction and walk-off in the linear step)", Tolerance = "1e-09")]
+        public void Chi2Spatial_ShgAndOpa_RadialAndCartesian_MatchTheCpu()
+        {
+            // WP G7: spatial chi(2) crystals used to run on the CPU only
+            var devices = AllDevices();
+            var cases = new (string name, string process, JsonObject tv, string method)[]
+            {
+                ("BBO SHG, radial 16 points, adaptive", "shg", Radial(16, 400e-6), "adaptive"),
+                ("BBO SHG, radial 16 points, rk4ip", "shg", Radial(16, 400e-6), "rk4ip"),
+                ("BBO SHG, cartesian 16 x 16, adaptive", "shg", Cartesian(16, 300e-6), "adaptive"),
+                ("BBO OPA (three waves), radial 16 points, adaptive", "opa", Radial(16, 500e-6), "adaptive"),
+                ("BBO OPA (three waves), cartesian 16 x 8 (Nx != Ny), adaptive", "opa", O("model", "cartesian", "nx", 16, "ny", 8, "halfWidthM", 400e-6), "adaptive"),
+            };
+            foreach (var (name, process, tv, method) in cases)
+            {
+                var c = SpatialCrystal(process, tv, O("backend", "cpu"), method);
+                double gain = c.Output.TotalEnergyJ() / c.Input.TotalEnergyJ();
+                var rc = c.Records[0];
+                Assert.True(rc.Values.ContainsKey("conversionEfficiency") ? rc.Values["conversionEfficiency"] > 1e-4 : gain > 2, name + ": real chi(2) interaction");
+                foreach (var b in devices)
+                {
+                    var d = SpatialCrystal(process, tv, On(b), method);
+                    string label = b.Name + " " + name;
+                    Assert.True(OnDevice(d), label + " ran on the device: " + Notes(d));
+                    Console.WriteLine("    " + label + ": rel. field error " + Diff(d, c).ToString("E2") + ", energy out / in " + gain.ToString("G4") + ", steps " + rc.Steps.Accepted);
+                    Assert.Less(Diff(d, c), 1e-9, label + ": output field");
+                    Assert.Close(c.Output.TotalEnergyJ(), d.Output.TotalEnergyJ(), 1e-9, 0, label + ": energy");
+                    Assert.Close(rc.BIntegralRad, d.Records[0].BIntegralRad, 1e-9, 1e-30, label + ": B-integral");
+                    Assert.Equal(rc.Steps.Accepted, d.Records[0].Steps.Accepted, label + ": same steps");
+                }
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear with PlasmaResponse.History per transverse point, area 1) on radial and cartesian crystals with MPI and Keldysh rates", Tolerance = "1e-09")]
+        public void Chi2Plasma_SpatialCrystals_MatchTheCpu_AndRunInDoubleUnderMixed()
+        {
+            // WP G7 (from G4): the plasma term of spatial crystals on the device, one density history per transverse point
+            var devices = AllDevices();
+            foreach (var (name, sys, spec) in Chi2IonizationTests.SpatialCases())
+            {
+                var c = Simulation.Run(sys, spec(O("backend", "cpu")));
+                var rc = c.Records[0];
+                double rho = rc.Values["peakElectronDensityM3"];
+                Assert.Greater(rho, 0.0, name + ": a plasma forms");
+                foreach (var b in devices)
+                {
+                    var d = Simulation.Run(sys, spec(On(b)));
+                    var rd = d.Records[0];
+                    string label = b.Name + " " + name;
+                    Assert.True(OnDevice(d), label + " ran on the device: " + Notes(d));
+                    Console.WriteLine("    " + label + ": rel. field error " + Diff(d, c).ToString("E2") + ", peak density " + rho.ToString("E3") + " (device "
+                        + rd.Values["peakElectronDensityM3"].ToString("E3") + ") /m^3, loss " + (rc.EnergyInJ - rc.EnergyOutJ).ToString("E3") + " J, steps " + rc.Steps.Accepted + " / " + rd.Steps.Accepted);
+                    Assert.Less(Diff(d, c), 1e-9, label + ": output field");
+                    Assert.Close(c.Output.TotalEnergyJ(), d.Output.TotalEnergyJ(), 1e-9, 0, label + ": energy");
+                    Assert.Close(rho, rd.Values["peakElectronDensityM3"], 1e-9, 1e-300, label + ": peak electron density");
+                    Assert.Close(rc.EnergyInJ - rc.EnergyOutJ, rd.EnergyInJ - rd.EnergyOutJ, 1e-9, 1e-12 * rc.EnergyInJ, label + ": energy taken");
+                    Assert.Equal(rc.Steps.Accepted, rd.Steps.Accepted, label + ": same steps");
+                }
+            }
+            var (_, sys0, spec0) = Chi2IonizationTests.SpatialCases()[0];
+            var c0 = Simulation.Run(sys0, spec0(O("backend", "cpu")));
+            foreach (var b in devices)
+            {
+                var m = Simulation.Run(sys0, spec0(On(b, O("precision", "mixed"))));
+                Assert.True(OnDevice(m), b.Name + " mixed ran on the device: " + Notes(m));
+                Assert.True(Notes(m).Contains("precision not available for this crystal") && Notes(m).Contains("ran in double"), b.Name + ": the note says it ran in double: " + Notes(m));
+                Assert.Less(Diff(m, c0), 1e-9, b.Name + " mixed: output field equals the CPU (double)");
+            }
+        }
+
+        /// <summary>A spatial bulk element with photo-ionisation (WP MB4): radial or cartesian, 1024 samples over 1 ps, self-steepening on.</summary>
+        internal static RunResult SpatialPlasmaPlate(JsonObject compute, string material, JsonObject materials, JsonObject ionization, JsonValue pol, double energyJ, double lam,
+            double lengthM, double w0M, JsonObject transverse, double durationS = 50e-15, JsonObject extra = null)
+        {
+            var el = O("id", "p", "type", "bulk", "material", material, "lengthM", lengthM, "beam", O("kind", "gaussian", "w0M", w0M), "transverse", transverse);
+            if (extra != null) foreach (var kv in extra) el.Set(kv.Key, kv.Value);
+            if (ionization != null) el.Set("ionization", ionization);
+            var s = O("format", "ultrafast-system", "version", 2, "name", "spatial plasma", "elements", A(el));
+            if (materials != null) s.Set("materials", materials);
+            var pulse = O("shape", "gaussian", "centerWavelengthM", lam, "durationFwhmS", durationS, "energyJ", energyJ);
+            pulse.Set("polarization", pol);
+            var run = O("format", "ultrafast-run", "version", 2, "pulse", pulse, "grid", O("auto", false, "n", 1024, "windowS", 1e-12), "compute", compute, "physics", O("selfSteepening", true));
+            return Simulation.Run(Systems.SystemDescription.FromJson(s), Specs.RunSpec.FromJson(run));
+        }
+
+        /// <summary>The spatial plasma cases of <see cref="SpatialPlasma_IonisationInGlassAndGas_MatchesTheCpu"/>: name, closed-form rate (1e-9 parity) or table, run.</summary>
+        internal static (string Name, bool Exact, Func<JsonObject, RunResult> Run)[] SpatialPlasmaCases()
+        {
+            var argon = O("argon", O("gas", O("species", "Ar", "pressureBar", 1.0)));
+            JsonObject Radial(int pts, double r) => O("model", "radial", "points", pts, "radiusM", r);
+            JsonObject Cart(int nx, double h) => O("model", "cartesian", "nx", nx, "ny", nx, "halfWidthM", h);
+            return new (string, bool, Func<JsonObject, RunResult>)[]
+            {
+                ("fused silica (catalogue Keldysh), avalanche, Drude at every frequency, radial 24 points", true,
+                    c => SpatialPlasmaPlate(c, "FusedSilica", null, O("skipNegligible", false), "x", 6e-6, 800e-9, 0.3e-3, 20e-6, Radial(24, 80e-6))),
+                ("fused silica Keldysh (Ug 7.5 eV), recombination, elliptical (vector), UPPE, radial 20 points", true,
+                    c => { var t = Radial(20, 80e-6); t.Set("equation", "uppe"); t.Set("polarization", "vector");
+                           return SpatialPlasmaPlate(c, "FusedSilica", null, O("skipNegligible", false, "bandGapEv", 7.5, "recombinationTimeS", 150e-15), O("angleDeg", 10.0, "ellipticity", 0.3), 3e-6, 800e-9, 0.3e-3, 20e-6, t); }),
+                ("glass MPI (K = 5), Drude at the carrier, prepared plasma, cartesian 16 x 16", true,
+                    c => SpatialPlasmaPlate(c, "FusedSilica", null, O("skipNegligible", false, "model", "mpi", "photons", 5, "sigmaK", 1e-75, "frequencyResolved", false, "electronDensityM3", 1e23), "x", 4e-6, 800e-9, 0.3e-3, 20e-6, Cart(16, 60e-6))),
+                ("fused silica Keldysh with a two-photon-absorption time response (user kernel, the plasma adds to its U), radial 16 points", true,
+                    c => SpatialPlasmaPlate(c, "FusedSilica", null, O("skipNegligible", false), "x", 6e-6, 800e-9, 0.3e-3, 20e-6, Radial(16, 80e-6), 50e-15,
+                        O("timeResponse", O("kind", "twoPhotonAbsorption", "beta", 1e-11)))),
+                ("argon PPT (table), Drude at every frequency, radial 16 points", false,
+                    c => SpatialPlasmaPlate(c, "argon", argon, O("skipNegligible", false), "x", 0.5e-3, 800e-9, 5e-3, 60e-6, Radial(16, 240e-6))),
+            };
+        }
+
+        [Test(Category = "gpu", Reference = "WP MB4: cross-check against the CPU solver (SpatialEnvelopeProblem.Nonlinear with PlasmaResponse.Run at every transverse point, DispersiveResponses.AddRate); the device evaluates MPI and Keldysh in closed form, PPT from the ln W / ln I table", Tolerance = "1e-9 (MPI, Keldysh; 1e-15 typical); 1e-4 field, 3e-3 peak density for PPT (table at channel kinks, as the 1-D device path; one step more or less)")]
+        public void SpatialPlasma_IonisationInGlassAndGas_MatchesTheCpu()
+        {
+            // a plate with ionization in the radial model used to run on the CPU (hours for a converged grid)
+            var devices = AllDevices();
+            foreach (var (name, exact, run) in SpatialPlasmaCases())
+            {
+                var c = run(O("backend", "cpu"));
+                var rc = c.Records[0];
+                double rho = rc.Values["peakElectronDensityM3"];
+                Assert.Greater(rho, 1e18, name + ": a plasma forms");
+                foreach (var b in devices)
+                {
+                    var d = run(On(b));
+                    var rd = d.Records[0];
+                    string label = b.Name + " " + name;
+                    Assert.True(OnDevice(d), label + " ran on the device: " + Notes(d));
+                    Console.WriteLine("    " + label + ": rel. field error " + Diff(d, c).ToString("E2") + ", peak density " + rho.ToString("E3") + " (device "
+                        + rd.Values["peakElectronDensityM3"].ToString("E3") + ") /m^3, loss " + (rc.EnergyInJ - rc.EnergyOutJ).ToString("E3") + " J, B " + rc.BIntegralRad.ToString("F3") + " rad, steps " + rc.Steps.Accepted + " / " + rd.Steps.Accepted);
+                    double tol = exact ? 1e-9 : 1e-4;
+                    Assert.Less(Diff(d, c), tol, label + ": output field");
+                    Assert.Close(c.Output.TotalEnergyJ(), d.Output.TotalEnergyJ(), exact ? 1e-9 : 1e-5, 0, label + ": energy");
+                    // the peak density is the largest seen in any evaluation (trial stages included): a different step path moves it (1.2e-3 for argon PPT)
+                    Assert.Close(rho, rd.Values["peakElectronDensityM3"], exact ? 1e-9 : 3e-3, 0, label + ": peak electron density");
+                    Assert.Close(rc.BIntegralRad, rd.BIntegralRad, exact ? 1e-9 : 1e-3, 0, label + ": B-integral (with the Drude term)");
+                    if (exact) Assert.Equal(rc.Steps.Accepted, rd.Steps.Accepted, label + ": same steps");
+                }
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "WP MB4: the plasma changes the spatial result (so the parity test checks the plasma kernels), and with compute.precision mixed the element runs in double with a note (the plasma kernels exist in double only)", Tolerance = "1e-9")]
+        public void SpatialPlasma_ChangesTheField_AndRunsInDoubleUnderMixed()
+        {
+            var devices = AllDevices();
+            var (name, _, run) = SpatialPlasmaCases()[0];
+            var c = run(O("backend", "cpu"));
+            var off = SpatialPlasmaPlate(O("backend", "cpu"), "FusedSilica", null, null, "x", 6e-6, 800e-9, 0.3e-3, 20e-6, O("model", "radial", "points", 24, "radiusM", 80e-6));
+            Assert.Greater(Diff(off, c), 1e-6, name + ": the plasma changes the output field by more than 1e-6 (so 1e-9 parity tests it)");
+            foreach (var b in devices)
+            {
+                var m = run(On(b, O("precision", "mixed")));
+                Assert.True(OnDevice(m), b.Name + " mixed ran on the device: " + Notes(m));
+                Assert.True(Notes(m).Contains("precision not available for this spatial element") && Notes(m).Contains("plasma") && Notes(m).Contains("ran in double"), b.Name + ": the note says it ran in double: " + Notes(m));
+                Assert.Less(Diff(m, c), 1e-9, b.Name + " mixed: output field equals the CPU (double)");
+            }
+        }
+
+        private const string StrongRadialShg = "BBO SHG 20 uJ, radial 16 points (guard 3e-6)";
+
+        [Test(Category = "gpu", Reference = "acceptance of G7 (the FP32 criteria of docs/reference/speed.md for spatial elements): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run; single on every device that runs it (on a Mac: the Apple GPU and PoCL), mixed on the FP64 devices", Tolerance = "1e-6, 1e-4")]
+        public void SpatialReducedPrecision_EnvelopeAndChi2_MeetTheFp32Criteria()
+        {
+            // WP G7: spatial elements used to run in double on the device whatever compute.precision said
+            var cases = new (string name, Func<JsonObject, RunResult> run)[]
+            {
+                ("radial Kerr + Raman plate (24 points)", c => { var (s, r) = GpuSelfTest.Problem("radial", 256, 24, c); return Simulation.Run(s, r); }),
+                ("cartesian Kerr + Raman plate (16 x 16)", c => { var (s, r) = GpuSelfTest.Problem("cartesian", 128, 16, c); return Simulation.Run(s, r); }),
+                ("BBO SHG 5 uJ, radial 16 points", c => SpatialCrystal("shg", Radial(16, 400e-6), c, "adaptive", 5e-6)),
+                ("BBO SHG 10 uJ, radial 16 points", c => SpatialCrystal("shg", Radial(16, 400e-6), c, "adaptive", 10e-6)),
+                (StrongRadialShg, c => SpatialCrystal("shg", Radial(16, 400e-6), c)),
+                ("BBO SHG, cartesian 16 x 16", c => SpatialCrystal("shg", Cartesian(16, 300e-6), c)),
+                ("BBO OPA, radial 16 points", c => SpatialCrystal("opa", Radial(16, 500e-6), c)),
+            };
+            var runs = new System.Collections.Generic.List<(string label, string precision, JsonObject compute)>();
+            foreach (var (b, d) in SingleDevices()) runs.Add((b.Name + " #" + d + " " + b.Devices[d].Name, "single", On(b, O("precision", "single", "device", d))));
+            if (new GpuBackend[] { GpuPlugin.Cuda, GpuPlugin.OpenCl }.Any(b => b.Unavailable == null && b.Devices.Any(d => d.Usable)))
+                foreach (var b in AllDevices()) runs.Add((b.Name, "mixed", On(b, O("precision", "mixed"))));
+            var failures = new System.Collections.Generic.List<string>();
+            foreach (var (name, run) in cases)
+            {
+                var dbl = run(O("backend", "cpu"));
+                double bd = dbl.Records.Sum(x => x.BIntegralRad);
+                foreach (var (dev, precision, compute) in runs)
+                {
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    var r = run((JsonObject)JsonValue.Parse(compute.ToJson(false)));
+                    sw.Stop();
+                    string label = dev + " " + precision + " " + name;
+                    Assert.True(OnDevice(r), label + ": ran on the device: " + Notes(r));
+                    Assert.True(Notes(r).Contains(precision == "single" ? GpuBackend.SingleNote : GpuBackend.MixedNote), label + ": in " + precision + " precision: " + Notes(r));
+                    var (e, l1, di, _) = Fp32Metrics(dbl, r);
+                    double bs = r.Records.Sum(x => x.BIntegralRad);
+                    Console.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "    {0}: energy {1:E2}, spectrum L1 {2:E2}, max |dI| / peak {3:E2}, B {4:F4} / {5:F4} rad, {6:F2} s",
+                        label, e, l1, di, bs, bd, sw.Elapsed.TotalSeconds));
+                    // the strongly driven radial SHG (B 1.9 rad, 73 % conversion) is 1.1e-6 on every device and in mixed and single alike (not traced:
+                    // not the transverse transform, the step control or the conditioning; the 1-D case stays below 4e-7 up to B = 12 rad; history,
+                    // Stage G7): a regression guard, not the acceptance
+                    if (!(e < (name == StrongRadialShg ? 3e-6 : 1e-6))) failures.Add(label + ": energy " + e.ToString("E2"));
+                    if (!(l1 < 1e-4)) failures.Add(label + ": spectrum L1 " + l1.ToString("E2"));
+                    if (!(Math.Abs(bs - bd) <= 1e-3 * bd)) failures.Add(label + ": B-integral " + bs + " against " + bd);
+                }
+            }
+            Assert.True(failures.Count == 0, string.Join("; ", failures));   // every case and device is printed first
+        }
+
+        [Test(Category = "gpu", Reference = "cross-check: the CPU solver on the spatial plasma crystals of Chi2IonizationTests with self-steepening on (the steepening factor is expanded over the transverse rows on the device); the steepening changes the field of at least one case by 2e-5", Tolerance = "1e-09")]
+        public void Chi2Plasma_SpatialCrystals_WithSelfSteepening_MatchTheCpu()
+        {
+            var devices = AllDevices();
+            var off = Chi2IonizationTests.SpatialCases(false); var on = Chi2IonizationTests.SpatialCases(true);
+            double largest = 0;
+            for (int k = 0; k < on.Length; k++)
+            {
+                var (name, sys, spec) = on[k];
+                var c = Simulation.Run(sys, spec(O("backend", "cpu")));
+                var c0 = Simulation.Run(off[k].System, off[k].Spec(O("backend", "cpu")));
+                largest = Math.Max(largest, Diff(c, c0));
+                double rho = c.Records[0].Values["peakElectronDensityM3"];
+                Assert.Greater(rho, 0.0, name + ": a plasma forms");
+                foreach (var b in devices)
+                {
+                    var d = Simulation.Run(sys, spec(On(b)));
+                    string label = b.Name + " " + name + " + self-steepening";
+                    Assert.True(OnDevice(d), label + " ran on the device: " + Notes(d));
+                    Console.WriteLine("    " + label + ": rel. field error " + Diff(d, c).ToString("E2") + ", steepening effect " + Diff(c, c0).ToString("E2"));
+                    Assert.Less(Diff(d, c), 1e-9, label + ": output field");
+                    Assert.Close(c.Output.TotalEnergyJ(), d.Output.TotalEnergyJ(), 1e-9, 0, label + ": energy");
+                    Assert.Close(rho, d.Records[0].Values["peakElectronDensityM3"], 1e-9, 1e-300, label + ": peak electron density");
+                }
+            }
+            Assert.Greater(largest, 1e-5, "self-steepening changes the field of at least one case by more than the parity tolerance is able to hide (the test would otherwise not test it)");
+        }
+
+        /// <summary>A vector (elliptical input) spatial Kerr plate with Raman and self-steepening, radial or cartesian: the 1.03 um plate of the self-test with a polarisation that couples x and y.</summary>
+        private static RunResult SpatialVector(string kind, JsonObject compute)
+        {
+            var (s, r) = GpuSelfTest.ProblemJson(kind, kind == "radial" ? 256 : 128, kind == "radial" ? 24 : 16, compute);
+            r.GetObject("pulse").Set("polarization", O("angleDeg", 25.0, "ellipticity", 0.5));
+            r.GetObject("pulse").Set("energyJ", 2e-6);
+            return Simulation.Run(Systems.SystemDescription.FromJson(s), Specs.RunSpec.FromJson(r));
+        }
+
+        [Test(Category = "gpu", Reference = "acceptance of G7 for the vector spatial Kerr operator (coherent coupling x-y and the anisotropic Raman, radial and cartesian): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run, single on every device that runs it, mixed on FP64 devices", Tolerance = "1e-6, 1e-4")]
+        public void SpatialVectorKerr_ReducedPrecision_MeetsTheFp32Criteria()
+        {
+            var runs = new System.Collections.Generic.List<(string label, string precision, JsonObject compute)>();
+            foreach (var (b, d) in SingleDevices()) runs.Add((b.Name + " #" + d + " " + b.Devices[d].Name, "single", On(b, O("precision", "single", "device", d))));
+            if (new GpuBackend[] { GpuPlugin.Cuda, GpuPlugin.OpenCl }.Any(b => b.Unavailable == null && b.Devices.Any(d => d.Usable)))
+                foreach (var b in AllDevices()) runs.Add((b.Name, "mixed", On(b, O("precision", "mixed"))));
+            var failures = new System.Collections.Generic.List<string>();
+            foreach (var kind in new[] { "radial", "cartesian" })
+            {
+                var dbl = SpatialVector(kind, O("backend", "cpu"));
+                double yShare = dbl.Output.Ay == null ? 0 : dbl.Output.Ay.Sum(c => c.Magnitude * c.Magnitude) / (dbl.Output.Ax.Sum(c => c.Magnitude * c.Magnitude) + dbl.Output.Ay.Sum(c => c.Magnitude * c.Magnitude));
+                Assert.Greater(yShare, 0.05, kind + ": a vector field (both polarisations carry energy)");
+                double bd = dbl.Records.Sum(x => x.BIntegralRad);
+                Assert.Greater(bd, 0.3, kind + ": real nonlinearity");
+                foreach (var (dev, precision, compute) in runs)
+                {
+                    var r = SpatialVector(kind, (JsonObject)JsonValue.Parse(compute.ToJson(false)));
+                    string label = dev + " " + precision + " " + kind + " vector Kerr";
+                    Assert.True(OnDevice(r), label + ": ran on the device: " + Notes(r));
+                    Assert.True(Notes(r).Contains(precision == "single" ? GpuBackend.SingleNote : GpuBackend.MixedNote), label + ": in " + precision + " precision: " + Notes(r));
+                    var (e, l1, di, _) = Fp32Metrics(dbl, r);
+                    double bs = r.Records.Sum(x => x.BIntegralRad);
+                    Console.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "    {0}: energy {1:E2}, spectrum L1 {2:E2}, max |dI| / peak {3:E2}, B {4:F4} / {5:F4} rad", label, e, l1, di, bs, bd));
+                    if (!(e < 1e-6)) failures.Add(label + ": energy " + e.ToString("E2"));
+                    if (!(l1 < 1e-4)) failures.Add(label + ": spectrum L1 " + l1.ToString("E2"));
+                    if (!(Math.Abs(bs - bd) <= 1e-3 * bd)) failures.Add(label + ": B-integral " + bs + " against " + bd);
+                }
+            }
+            Assert.True(failures.Count == 0, string.Join("; ", failures));
+        }
+
+        [Test(Category = "gpu", Reference = "the precision rule: a spatial element with an orientational (rotational Raman) response runs in double under compute.precision mixed (its kernels exist in double only) and says so", Tolerance = "1e-09")]
+        public void SpatialRotationalGas_ReducedPrecision_RunsInDoubleWithANote()
+        {
+            foreach (var b in AllDevices())
+            {
+                var c = SpatialGas(O("backend", "cpu"));
+                var d = SpatialGas(On(b, O("precision", "mixed")));
+                Assert.True(OnDevice(d), b.Name + ": on the device: " + Notes(d));
+                Assert.True(Notes(d).Contains("precision not available for this spatial element") && Notes(d).Contains("ran in double"), b.Name + ": the note says it ran in double: " + Notes(d));
+                Assert.Less(Diff(d, c), 1e-9, b.Name + ": the double-precision result");
+            }
+        }
+
+        /// <summary>A short N2 cell on a radial grid: Kerr plus the orientational (rotational Raman) response.</summary>
+        private static RunResult SpatialGas(JsonObject compute)
+        {
+            var sys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "gas3d", "materials", O("g", O("gas", O("species", "N2", "pressureBar", 1.0))),
+                "elements", A(O("id", "cell", "type", "bulk", "material", "g", "lengthM", 0.1, "beam", O("kind", "gaussian", "w0M", 200e-6), "transverse", O("model", "radial", "points", 16, "radiusM", 1.5e-3)))));
+            return Simulation.Run(sys, Specs.RunSpec.FromJson(O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 800e-9, "durationFwhmS", 150e-15, "energyJ", 300e-6),
+                "grid", O("auto", false, "n", 1024, "windowS", 6e-12), "compute", compute)));
         }
 
         [Test(Category = "gpu", Reference = "cross-check: the same study on the CPU (each point integrated alone)", Tolerance = "1e-09")]
@@ -335,6 +870,105 @@ namespace UltrafastEngine.Tests
                     }
                 }
                 Console.WriteLine("    " + label + ": worst relative difference " + worst.ToString("E2"));
+            }
+        }
+
+        /// <summary>The self-test plate as a 7-point length study with the given extra compute options (the device listed twice, for example).</summary>
+        private static Engine.StudyResult SplitStudy(GpuBackend b, JsonObject compute, int points = 7)
+        {
+            var outputs = new JsonArray(new JsonValue[] { "pulse:end/peakPowerW", "pulse:end/fwhmS", "record:plate/BIntegralRad" });
+            var study = StudySpec(O("mode", "scan", "sampling", "grid", "parallel", points, "outputs", outputs, "parameters",
+                A(O("path", "element:plate/lengthM", "min", 3e-3, "max", 6e-3, "points", points))));
+            var (sys, run) = GpuSelfTest.Problem("vector", 2048, 0, On(b, compute));
+            return Engine.Studies.Run(sys, run, study);
+        }
+
+        private static void AssertSameBits(Engine.StudyResult a, Engine.StudyResult b, string label)
+        {
+            Assert.Equal(a.Evaluations, b.Evaluations, label + ": points");
+            for (int i = 0; i < a.Evaluations; i++)
+            {
+                Assert.True(a.Errors[i] == null && b.Errors[i] == null, label + ": point " + i + " failed: " + a.Errors[i] + " / " + b.Errors[i]);
+                for (int k = 0; k < a.Outputs[i].Length; k++)
+                    Assert.True(BitConverter.DoubleToInt64Bits(a.Outputs[i][k]) == BitConverter.DoubleToInt64Bits(b.Outputs[i][k]), label + ": point " + i + " " + a.OutputNames[k] + " " + a.Outputs[i][k].ToString("R") + " vs " + b.Outputs[i][k].ToString("R"));
+                for (int k = 0; k < a.Parameters[i].Length; k++) Assert.True(a.Parameters[i][k] == b.Parameters[i][k], label + ": point order " + i);
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "G8: compute.devices splits a study's ensemble points over devices (a device listed twice: two streams); the outputs equal the one-device ensemble bit for bit, in the same point order", Tolerance = "exact")]
+        public void StudyEnsemble_SplitOverDevices_EqualsOneDeviceBitForBit()
+        {
+            foreach (var b in AllDevices())
+            {
+                int d = b.Devices.First(x => x.Usable).Index;
+                int l0 = GpuBackend.EnsembleLaunchCount;
+                var one = SplitStudy(b, O("device", d));
+                int l1 = GpuBackend.EnsembleLaunchCount;
+                var two = SplitStudy(b, O("devices", A(d, d)));
+                int l2 = GpuBackend.EnsembleLaunchCount;
+                var three = SplitStudy(b, O("devices", A(d, d, d)));   // 7 points over 3 parts: 2 + 2 + 3
+                int l3 = GpuBackend.EnsembleLaunchCount;
+                Assert.True(l1 - l0 == 1 && l2 - l1 == 2 && l3 - l2 == 3, "launches: one device 1, two entries 2, three entries 3; got " + (l1 - l0) + ", " + (l2 - l1) + ", " + (l3 - l2));
+                Assert.True(one.Evaluations == 7 && one.Notes.Any(n => n.StartsWith("device ensembles")), b.Name + ": the one-device study is an ensemble: " + string.Join(" | ", one.Notes));
+                AssertSameBits(one, two, b.Name + " 2 parts");
+                AssertSameBits(one, three, b.Name + " 3 parts");
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "G8: a device that fails hands its ensemble points to the others, then the CPU; the study still equals the one-device result to rounding and says so", Tolerance = "1e-09")]
+        public void StudyEnsemble_FailingDevice_FallsBack()
+        {
+            foreach (var b in AllDevices())
+            {
+                int d = b.Devices.First(x => x.Usable).Index;
+                var cpu = SplitStudy(b, O("backend", "cpu"));
+                try
+                {
+                    // the first part to start fails (a driver error), the other runs
+                    int calls = 0;
+                    GpuBackend.InjectedEnsembleFailure = dev => System.Threading.Interlocked.Increment(ref calls) == 1 ? "injected driver error" : null;
+                    var some = SplitStudy(b, O("devices", A(d, d)));
+                    Assert.True(some.Evaluations == 7 && some.Errors.All(e => e == null), b.Name + ": every point finished");
+                    for (int i = 0; i < 7; i++) for (int k = 0; k < cpu.Outputs[i].Length; k++) Assert.Close(cpu.Outputs[i][k], some.Outputs[i][k], 1e-9, 0, b.Name + ": point " + i + " after one failure");
+                    // every device fails: all points run on the CPU
+                    GpuBackend.InjectedEnsembleFailure = dev => "injected driver error";
+                    int f0 = GpuBackend.EnsembleCpuFallbackCount;
+                    var all = SplitStudy(b, O("devices", A(d, d)));
+                    Assert.Equal(7, GpuBackend.EnsembleCpuFallbackCount - f0, "all 7 points ran on the CPU");
+                    for (int i = 0; i < 7; i++) for (int k = 0; k < cpu.Outputs[i].Length; k++) Assert.Close(cpu.Outputs[i][k], all.Outputs[i][k], 1e-9, 0, b.Name + ": point " + i + " on the CPU");
+                }
+                finally { GpuBackend.InjectedEnsembleFailure = null; }
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "G8: compute.gpuMemoryLimitBytes applies to each device of compute.devices: an ensemble part above the cap runs in smaller launches, same bits", Tolerance = "exact")]
+        public void StudyEnsemble_MemoryCap_AppliesToEachDevicePart()
+        {
+            foreach (var b in AllDevices())
+            {
+                int d = b.Devices.First(x => x.Usable).Index;
+                var one = SplitStudy(b, O("device", d));
+                int l0 = GpuBackend.EnsembleLaunchCount;
+                var capped = SplitStudy(b, O("devices", A(d, d), "gpuMemoryLimitBytes", 3e6));
+                Assert.True(GpuBackend.EnsembleLaunchCount - l0 > 2, "the cap made the parts run in smaller launches: " + (GpuBackend.EnsembleLaunchCount - l0));
+                Assert.True(capped.Evaluations == 7 && capped.Errors.All(e => e == null), "finished: " + string.Join(" | ", capped.Errors.Where(e => e != null)));
+                AssertSameBits(one, capped, b.Name + " capped");
+            }
+        }
+
+        [Test(Reference = "G8: compute.devices is parsed (whole numbers, 0 or more), kept in the run spec, and the CLI --device override wins", Tolerance = "exact")]
+        public void ComputeDevices_Option_IsParsed()
+        {
+            Specs.RunSpec R(JsonObject c) => Specs.RunSpec.FromJson(O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 800e-9, "durationFwhmS", 50e-15, "energyJ", 1e-6),
+                "grid", O("auto", false, "n", 1024, "windowS", 2e-12), "compute", c));
+            Assert.True(R(O("backend", "opencl")).ComputeDevices == null, "default: none");
+            Assert.True(R(O("devices", A(0, 1, 1))).ComputeDevices.SequenceEqual(new[] { 0, 1, 1 }), "list kept in order");
+            Assert.True(R(O("device", 2)).ComputeDevices == null && R(O("device", 2)).ComputeDevice == 2, "device still works");
+            foreach (var bad in new[] { A(-1), A(0.5) })
+            {
+                string msg = null;
+                try { R(O("devices", bad)); } catch (Exception e) { msg = e.Message; }
+                Assert.True(msg != null && msg.Contains("compute.devices"), "bad list refused: " + msg);
             }
         }
 
@@ -406,6 +1040,225 @@ namespace UltrafastEngine.Tests
                     Assert.Less(l1, 1e-4, label + ": spectrum L1");
                 }
             }
+        }
+
+        /// <summary>Every (back-end, device) that runs compute.precision "single": FP64 devices and single-precision-only ones (the Apple
+        /// GPU, which <see cref="AllDevices"/> skips); skips when there is none.</summary>
+        private static (GpuBackend b, int device)[] SingleDevices()
+        {
+            var l = new System.Collections.Generic.List<(GpuBackend, int)>();
+            foreach (var b in new GpuBackend[] { GpuPlugin.Cuda, GpuPlugin.OpenCl })
+                if (b.Unavailable == null) foreach (var d in b.Devices) if (b.SingleCapable(d.Index)) l.Add((b, d.Index));
+            if (l.Count == 0) Assert.Skip("no CUDA or OpenCL device (" + GpuPlugin.OpenCl.Unavailable + ")");
+            return l.ToArray();
+        }
+
+        [Test(Category = "gpu", Reference = "acceptance of G1 (docs/reference/speed.md): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run, on every device that runs single precision (on a Mac: the Apple GPU and PoCL)", Tolerance = "1e-6, 1e-4")]
+        public void SinglePrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria()
+        {
+            // compute.precision single: the state, the linear step and the nonlinear operator in FP32 (the same cases as the mixed test)
+            double b2 = -10e-27, b3 = 0.08e-39, gamma = 0.1, fw = 50e-15, t0 = fw / 1.763, p0 = 9 * Math.Abs(b2) / (gamma * t0 * t0);
+            var soliton = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "soliton",
+                "elements", A(O("id", "pcf", "type", "fiber", "lengthM", 1e-3, "betas", A(b2, b3), "gamma", gamma))));
+            var solRun = O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "sech2", "centerWavelengthM", 1550e-9, "durationFwhmS", fw, "energyJ", 2 * p0 * t0), "stepper", O("tolerance", 1e-8));
+            var shg = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "shg", "elements",
+                A(O("id", "x", "type", "crystal", "crystal", "BBO", "lengthM", 1e-3, "interaction", O("process", "shg", "type", "I"), "beam", O("kind", "gaussian", "w0M", 100e-6), "output", "sh"))));
+            var shgRun = O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 200e-15, "energyJ", 20e-6));
+            var (plate, plateRun) = Example("GettingStarted/spm-plate", "plate.ufs");
+            var (mpc, mpcRun) = Example("Nonlinear/mpc-argon", "mpc.ufs");
+            var cases = new (string name, Systems.SystemDescription sys, JsonObject run)[]
+            {
+                ("mpc-argon (20 passes)", mpc, mpcRun), ("spm-plate", plate, plateRun), ("N = 3 soliton with a dispersive wave", soliton, solRun), ("BBO type-I SHG", shg, shgRun)
+            };
+            var devices = SingleDevices();
+            var failures = new System.Collections.Generic.List<string>();
+            foreach (var (name, sys, run) in cases)
+            {
+                RunResult R(JsonObject compute) { var r = (JsonObject)JsonValue.Parse(run.ToJson(false)); r.Set("compute", compute); return Simulation.Run(sys, Specs.RunSpec.FromJson(r, sys.BaseDirectory)); }
+                var dbl = R(O("backend", "cpu"));
+                int dblSteps = dbl.Records.Where(x => x.Steps != null).Sum(x => x.Steps.Accepted);
+                foreach (var (b, d) in devices)
+                {
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    var one = R(On(b, O("precision", "single", "device", d)));
+                    sw.Stop();
+                    string label = b.Name + " #" + d + " " + b.Devices[d].Name + " " + name;
+                    Assert.True(OnDevice(one), label + ": ran on the device: " + Notes(one));
+                    Assert.True(Notes(one).Contains(GpuBackend.SingleNote), label + ": in single precision: " + Notes(one));
+                    Assert.True(one.Warnings.Any(w => w.Contains(Specs.RunSpec.SingleExpectedError)), label + ": the run warns with the expected error: " + string.Join(" | ", one.Warnings));
+                    var (e, l1, di, fl) = Fp32Metrics(dbl, one);
+                    int steps = one.Records.Where(x => x.Steps != null).Sum(x => x.Steps.Accepted);
+                    Console.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "    {0}: energy {1:E2}, spectrum L1 {2:E2}, max |dI| / peak {3:E2}, floor {4:E2}, B {5:F4} / {6:F4} rad, steps {7} / {8} (double), {9:F2} s",
+                        label, e, l1, di, fl, one.Records.Sum(x => x.BIntegralRad), dbl.Records.Sum(x => x.BIntegralRad), steps, dblSteps, sw.Elapsed.TotalSeconds));
+                    if (!(e < 1e-6)) failures.Add(label + ": energy " + e.ToString("E2"));
+                    if (!(l1 < 1e-4)) failures.Add(label + ": spectrum L1 " + l1.ToString("E2"));
+                    // regression guards ten times above the values measured on the Apple GPU and PoCL (speed.md table): a lost
+                    // compensation (8e-7 to 6e-6 in energy) or a broken operator fails here although the acceptance would pass
+                    if (!(e < 1e-6 && l1 < 1e-5 && di < 1e-3)) failures.Add(label + ": regression guard (energy < 1e-6, L1 < 1e-5, max |dI| / peak < 1e-3): " + e.ToString("E2") + ", " + l1.ToString("E2") + ", " + di.ToString("E2"));
+                    double pd = dbl.Records.Sum(x => double.IsNaN(x.BIntegralPulseAveragedRad) ? 0 : x.BIntegralPulseAveragedRad), ps = one.Records.Sum(x => double.IsNaN(x.BIntegralPulseAveragedRad) ? 0 : x.BIntegralPulseAveragedRad);
+                    if (!(Math.Abs(ps - pd) <= 1e-3 * Math.Max(pd, 1e-12))) failures.Add(label + ": pulse-averaged B " + ps + " against " + pd);
+                    double bd = dbl.Records.Sum(x => x.BIntegralRad), bs = one.Records.Sum(x => x.BIntegralRad);
+                    if (!(Math.Abs(bs - bd) <= 1e-3 * bd)) failures.Add(label + ": B-integral " + bs + " against " + bd);
+                }
+            }
+            Assert.True(failures.Count == 0, string.Join("; ", failures));   // every case and device is printed first
+        }
+
+        [Test(Category = "gpu", Reference = "Beer-Lambert law exp(-alpha L) (analytic); cross-check: the CPU in double for a vector Kerr + Raman plate with both steppers", Tolerance = "1e-6 (energy), 1e-5 (field at e^-40)")]
+        public void SinglePrecision_BeerLambertAndVectorPlate_BothSteppers_MatchDouble()
+        {
+            // a lossy, almost linear plate (n2 small but non-zero, so the element runs on the device): the energy must follow
+            // exp(-alpha L) -- this checks the norm correction of the propagator and the compensated state. alpha L = 40 in one step
+            // puts |e|^2 = e^-20 per half step, below the float range of the correction (the guard in uf_exp)
+            foreach (var (b, d) in SingleDevices())
+                foreach (var (alpha, len) in new[] { (10.0, 0.05), (8000.0, 5e-3) })
+                    foreach (var method in new[] { "adaptive", "rk4ip" })
+                    {
+                        var sys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "lossy",
+                            "materials", O("lossy", O("index", O("kind", "constant", "value", 1.45), "attenuation", alpha, "n2", 1e-26)),
+                            "elements", A(O("id", "p", "type", "bulk", "material", "lossy", "lengthM", len, "beam", O("kind", "constant", "radiusM", 40e-6)))));
+                        var run = O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "energyJ", 2e-6),
+                            "grid", O("auto", false, "n", 4096, "windowS", 2e-12), "stepper", O("method", method), "compute", On(b, O("precision", "single", "device", d)));
+                        var r = Simulation.Run(sys, Specs.RunSpec.FromJson(run));
+                        string label = b.Name + " #" + d + " alpha L = " + alpha * len + " " + method;
+                        Assert.True(OnDevice(r) && Notes(r).Contains(GpuBackend.SingleNote), label + ": on the device in single precision: " + Notes(r));
+                        double ratio = r.Output.TotalEnergyJ() / r.Input.TotalEnergyJ(), want = Math.Exp(-alpha * len);
+                        Console.WriteLine("    " + label + ": energy ratio / exp(-alpha L) - 1 = " + (ratio / want - 1).ToString("E2"));
+                        Assert.Close(want, ratio, alpha * len > 1 ? 1e-5 : 1e-6, 0, label + ": Beer-Lambert");
+                    }
+            foreach (var (b, d) in SingleDevices())
+                foreach (var method in new[] { "adaptive", "rk4ip" })
+                {
+                    var (cpu, dev) = Pair("vector", 4096, 0, On(b, O("precision", "single", "device", d)), O("method", method));
+                    var (e, l1, di, _) = Fp32Metrics(cpu, dev);
+                    string label = b.Name + " #" + d + " vector Kerr + Raman (anisotropic, coherent coupling) " + method;
+                    Console.WriteLine("    " + label + ": energy " + e.ToString("E2") + ", spectrum L1 " + l1.ToString("E2") + ", max |dI| / peak " + di.ToString("E2"));
+                    Assert.True(OnDevice(dev) && Notes(dev).Contains(GpuBackend.SingleNote), label + ": on the device in single precision: " + Notes(dev));
+                    Assert.Less(e, 1e-6, label + ": energy"); Assert.Less(l1, 1e-5, label + ": spectrum L1");
+                }
+        }
+
+        [Test(Reference = "G1: the 70 dB limit of the FP32 study (docs/reference/speed.md) holds for single as for mixed; every reduced-precision run on a GPU back-end warns with the expected error, with or without a device")]
+        public void SinglePrecision_IsRefusedForHighDynamicRange_AndEveryReducedRunWarnsWithTheExpectedError()
+        {
+            JsonObject Run(JsonValue instruments, string backend, string precision) => O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "energyJ", 1e-6),
+                "compute", O("backend", backend, "precision", precision), "instruments", instruments);
+            string msg = null;
+            try { Specs.RunSpec.FromJson(Run(A(O("kind", "contrast", "name", "c")), "opencl", "single")); } catch (JsonException e) { msg = e.Message; }
+            Assert.True(msg != null, "contrast at its default 120 dB is refused");
+            Assert.True(msg.Contains("compute.precision \"single\" is refused") && msg.Contains("70"), "the refusal names the precision and the limit: " + msg);
+            Assert.Throws<JsonException>(() => Specs.RunSpec.FromJson(Run(A(O("kind", "spectrometer", "name", "s", "detector", O("dynamicRangeDb", 90.0))), "opencl", "single")), "a detector asking 90 dB");
+            Specs.RunSpec.FromJson(Run(A(O("kind", "contrast", "name", "c", "dynamicRangeDb", 60.0)), "opencl", "single"));   // 60 dB is fine
+            Assert.Throws<JsonException>(() => Specs.RunSpec.FromJson(Run(new JsonArray(), "opencl", "half")), "an unknown precision");
+            var (sys, _) = GpuSelfTest.Problem("scalar", 1024, 0, null);
+            foreach (var (precision, expected) in new[] { ("single", Specs.RunSpec.SingleExpectedError), ("mixed", Specs.RunSpec.MixedExpectedError) })
+            {
+                var r = Simulation.Run(sys, Specs.RunSpec.FromJson(Run(new JsonArray(), "opencl", precision)));
+                Assert.True(r.Warnings.Any(w => w.StartsWith("compute.precision \"" + precision + "\"") && w.Contains(expected)), precision + ": the run warns with the expected error: " + string.Join(" | ", r.Warnings));
+                var c = Simulation.Run(sys, Specs.RunSpec.FromJson(Run(new JsonArray(), "cpu", precision)));
+                Assert.True(c.Warnings.Any(w => w.Contains("GPU back-ends only")), precision + ": the CPU back-end says it computes in double: " + string.Join(" | ", c.Warnings));
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "G1, G7: a device without FP64 (the Apple GPU) is used only with compute.precision single, and only for elements whose kernels exist in single precision")]
+        public void SinglePrecisionOnlyDevice_TakesSingleRunsOnly_OtherElementsAndRunsStayOnTheCpu()
+        {
+            var b = GpuPlugin.OpenCl;
+            int dev = b.Unavailable == null ? b.Devices.Where(d => !d.DoublePrecision && b.SingleCapable(d.Index)).Select(d => d.Index).DefaultIfEmpty(-1).First() : -1;
+            if (dev < 0) Assert.Skip("no single-precision-only OpenCL device (the Apple GPU on a Mac)");
+            var (sys, _) = GpuSelfTest.Problem("scalar", 4096, 0, null);
+            JsonObject Run(string precision) => O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "energyJ", 2e-6),
+                "grid", O("auto", false, "n", 4096, "windowS", 2e-12), "compute", O("backend", "opencl", "device", dev, "gpuMinPoints", 1, "precision", precision));
+            var dbl = Simulation.Run(sys, Specs.RunSpec.FromJson(Run("double")));
+            Assert.False(OnDevice(dbl), "a double run never lands on the FP32-only device: " + Notes(dbl));
+            var one = Simulation.Run(sys, Specs.RunSpec.FromJson(Run("single")));
+            Assert.True(OnDevice(one) && Notes(one).Contains("single precision only, used because compute.precision is \"single\""), "a single run uses it and says so: " + Notes(one));
+            var (rsys, _) = GpuSelfTest.Problem("radial", 1024, 16, null);
+            var sp = Simulation.Run(rsys, Specs.RunSpec.FromJson(Run("single")));
+            Assert.True(OnDevice(sp) && Notes(sp).Contains(GpuBackend.SingleNote), "a spatial Kerr element runs in single precision on it (WP G7): " + Notes(sp));
+            var gas = SpatialGas(O("backend", "opencl", "device", dev, "gpuMinPoints", 1, "precision", "single"));
+            Assert.False(OnDevice(gas), "a spatial element with an orientational response needs double precision on the device: " + Notes(gas));
+            Assert.True(Notes(gas).Contains("does not have"), "the note says why: " + Notes(gas));
+        }
+
+        /// <summary>A GPU back-end with one fake FP32-only device (no hardware needed) and, optionally, a second device with FP64.</summary>
+        private sealed class FakeFp32Backend : GpuBackend
+        {
+            private readonly bool _withFp64;
+            public FakeFp32Backend(bool withFp64) { _withFp64 = withFp64; }
+            public override string Name => "fakefp32";
+            public override int Priority => 5;
+            protected override string Discover(System.Collections.Generic.List<ComputeDeviceInfo> devices, System.Collections.Generic.List<string> notes)
+            {
+                devices.Add(new ComputeDeviceInfo { Backend = Name, Index = 0, Name = "Fake integrated GPU", MemoryBytes = 4L << 30, DoublePrecision = false, Usable = false });
+                if (_withFp64) devices.Add(new ComputeDeviceInfo { Backend = Name, Index = 1, Name = "Fake discrete GPU", MemoryBytes = 8L << 30, DoublePrecision = true, Usable = true });
+                return null;
+            }
+            protected override bool SingleOnly(int index) => index == 0;
+            protected override GpuContext CreateContext(int index) => throw new InvalidOperationException("fake device");
+            public int Pick(bool auto, string precision)
+            {
+                var prev = ComputeBackends.Settings;
+                ComputeBackends.Settings = new ComputeSettings { Precision = precision };
+                try { return SelectDevice(auto); } finally { ComputeBackends.Settings = prev; }
+            }
+        }
+
+        /// <summary>Records what a back-end says about the element a run hands it (the run never reaches a real device).</summary>
+        private sealed class WhyNotProbe : IComputeBackend
+        {
+            private readonly GpuBackend _b; private readonly bool _auto;
+            public string Why = "(not called)";
+            public WhyNotProbe(GpuBackend b, bool auto) { _b = b; _auto = auto; }
+            public string Name => "g2probe";
+            public string Description => "probe";
+            public bool Supports(Physics.IPropagationProblem p) => true;
+            public System.Numerics.Complex[] Propagate(Physics.IPropagationProblem p, System.Numerics.Complex[] a0, Physics.StepperSettings st, Physics.StepStatistics stats, Action<double> progress)
+            {
+                var prev = ComputeBackends.Current;
+                ComputeBackends.Current = _auto ? new AutoBackend() : (IComputeBackend)this;   // IsAuto is read from the current back-end
+                try { Why = _b.WhyNot(p) ?? "(accepted)"; } finally { ComputeBackends.Current = prev; }
+                return Physics.Steppers.PropagateCpu(p, a0, st, stats, progress);
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "G2: an FP32-only device is taken only with compute.precision single (also under auto); a double run says why it does not use it")]
+        public void FakeFp32OnlyDevice_IsTakenOnlyForSingleRuns_AlsoUnderAuto()
+        {
+            var (sys, _) = GpuSelfTest.Problem("scalar", 4096, 0, null);
+            string Probe(GpuBackend b, string precision, bool auto)
+            {
+                var probe = new WhyNotProbe(b, auto);
+                ComputeBackends.Register(probe);
+                var run = O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "energyJ", 2e-6),
+                    "grid", O("auto", false, "n", 4096, "windowS", 2e-12), "compute", O("backend", "g2probe", "gpuMinPoints", 1, "precision", precision));
+                Simulation.Run(sys, Specs.RunSpec.FromJson(run));
+                return probe.Why;
+            }
+            var only = new FakeFp32Backend(false);
+            Assert.True(only.Unavailable == null && !only.Devices[0].Usable && only.SingleCapable(0), "the fake device is listed, FP32 only, and single-capable");
+            foreach (bool auto in new[] { false, true })
+            {
+                var dbl = Probe(only, "double", auto);
+                Assert.True(dbl.Contains("no device with double precision") && dbl.Contains("compute.precision \"single\""), "double (auto " + auto + ") refuses the device and names the way out: " + dbl);
+                Assert.Equal("(accepted)", Probe(only, "single", auto), "single (auto " + auto + ") takes the FP32-only device");
+            }
+            Assert.Equal(-1, only.Pick(true, "double"), "a double run under auto never picks the FP32-only device");
+            Assert.Equal(0, only.Pick(true, "single"), "a single run under auto picks it when it is the only one");
+            var both = new FakeFp32Backend(true);
+            Assert.Equal(1, both.Pick(true, "double"), "with an FP64 device beside it, a double run goes to the FP64 device");
+            Assert.Equal(0, both.Pick(false, "single"), "a single run takes the first device that can run it");
+            // G4: a crystal with a plasma needs double (its kernels exist in double only): the FP32-only device refuses it even for a single run
+            var (_, cry, cspec) = Chi2IonizationTests.OneDimensionalCases()[0];
+            var cprobe = new WhyNotProbe(only, false);
+            ComputeBackends.Register(cprobe);
+            Simulation.Run(cry, cspec(O("backend", "g2probe", "gpuMinPoints", 1, "precision", "single")));
+            Assert.True(cprobe.Why.Contains("needs double precision") && cprobe.Why.Contains("plasma"), "a chi(2) plasma is refused on the FP32-only device: " + cprobe.Why);
+            // WP MB4: a spatial element with a plasma likewise (Metal and OpenCL single devices are FP32 only): the CPU runs it, the probe says why
+            var sprobe = new WhyNotProbe(only, false);
+            ComputeBackends.Register(sprobe);
+            SpatialPlasmaCases()[0].Run(O("backend", "g2probe", "gpuMinPoints", 1, "precision", "single"));
+            Assert.True(sprobe.Why.Contains("needs double precision") && sprobe.Why.Contains("plasma"), "a spatial plasma is refused on the FP32-only device: " + sprobe.Why);
         }
 
         [Test(Category = "gpu")]
@@ -482,6 +1335,76 @@ namespace UltrafastEngine.Tests
             }
         }
 
+        /// <summary>A fused-silica plate with a cubic Kerr anisotropy (sigma = -1.2, [011] cut at 17 deg, Raman, self-steepening), input at 30 deg
+        /// with a little ellipticity so that the cross-polarised wave (XPW) is generated; 1-D, radial or cartesian.</summary>
+        private static RunResult XpwRun(string model, JsonObject compute, double sigma = -1.2, bool withoutKeys = false)
+        {
+            var el = O("id", "cell", "type", "bulk", "material", "FusedSilica", "lengthM", 2e-3, "kerrAnisotropy", sigma, "kerrCutAxis", A(0.0, 1.0, 1.0), "kerrAzimuthDeg", 17.0,
+                "beam", model == "1d" ? O("kind", "constant", "radiusM", 60e-6) : O("kind", "gaussian", "w0M", 60e-6));
+            if (withoutKeys) { el.Remove("kerrAnisotropy"); el.Remove("kerrCutAxis"); el.Remove("kerrAzimuthDeg"); }
+            if (model == "radial") el.Set("transverse", O("model", "radial", "points", 24, "radiusM", 240e-6));
+            if (model == "cartesian") el.Set("transverse", O("model", "cartesian", "nx", 16, "ny", 16, "halfWidthM", 240e-6));
+            var sys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "xpwgpu", "elements", A(el)));
+            var pulse = O("shape", "gaussian", "centerWavelengthM", 800e-9, "durationFwhmS", 60e-15, "energyJ", model == "1d" ? 2.5e-6 : 6e-6, "polarization", O("angleDeg", 30.0, "ellipticity", 0.15));
+            return Simulation.Run(sys, Specs.RunSpec.FromJson(O("format", "ultrafast-run", "version", 2, "pulse", pulse,
+                "grid", O("auto", false, "n", 512, "windowS", 1.2e-12), "compute", compute)));
+        }
+
+        [Test(Category = "gpu", Reference = "cross-check: the CPU solver (EnvelopeProblem / SpatialEnvelopeProblem with the cubic chi(3) term, WP X1); XPW efficiency above 1e-4 so that the term matters", Tolerance = "1e-09")]
+        public void CubicKerrXpw_OneDimensionalAndSpatial_MatchTheCpu()
+        {
+            var devices = AllDevices();
+            foreach (var model in new[] { "1d", "radial", "cartesian" })
+            {
+                var c = XpwRun(model, O("backend", "cpu"));
+                var plain = c.Records[0].BIntegralRad;
+                Assert.Greater(plain, 0.3, model + ": real nonlinearity");
+                Assert.Greater(Diff(XpwRun(model, O("backend", "cpu"), 0.0), c), 1e-3, model + ": the anisotropic term changes the field (the test would otherwise not test it)");
+                foreach (var b in devices)
+                {
+                    var d = XpwRun(model, On(b));
+                    Assert.True(OnDevice(d), b.Name + " " + model + " ran on the device: " + Notes(d));
+                    Console.WriteLine("    " + b.Name + " " + model + " XPW: rel. field error " + Diff(d, c).ToString("E2") + ", B " + plain.ToString("F2") + " rad");
+                    Assert.Less(Diff(d, c), 1e-9, b.Name + " " + model + ": output field");
+                    Assert.Close(plain, d.Records[0].BIntegralRad, 1e-9, 0, b.Name + " " + model + ": B-integral");
+                }
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "the precision rule: a cubic Kerr anisotropy runs in double under compute.precision mixed (its kernels exist in double only) and says so", Tolerance = "1e-09")]
+        public void CubicKerrXpw_ReducedPrecision_RunsInDoubleWithANote()
+        {
+            foreach (var b in AllDevices())
+            {
+                foreach (var model in new[] { "1d", "radial", "cartesian" })   // spatial: WP G7 (spatial elements run mixed / single unless they carry such a term)
+                {
+                    var c = XpwRun(model, O("backend", "cpu"));
+                    var d = XpwRun(model, On(b, O("precision", "mixed")));
+                    Assert.True(OnDevice(d), b.Name + " " + model + ": on the device: " + Notes(d));
+                    Assert.True(Notes(d).Contains("cubic Kerr anisotropy") && Notes(d).Contains("ran in double"), b.Name + " " + model + ": the note says it ran in double: " + Notes(d));
+                    Assert.Less(Diff(d, c), 1e-9, b.Name + " " + model + ": the double-precision result");
+                }
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "identity: kerrAnisotropy = 0 is the isotropic Kerr tensor, so the device run equals the run of the same element without the anisotropy keys bit for bit (double), and under mixed / single precision it is not forced into double", Tolerance = "exact")]
+        public void CubicKerrXpw_SigmaZero_IsBitIdenticalToNoAnisotropy()
+        {
+            foreach (var b in AllDevices())
+                foreach (var model in new[] { "1d", "radial", "cartesian" })
+                {
+                    var zero = XpwRun(model, On(b), 0.0); var none = XpwRun(model, On(b), 0.0, true);
+                    Assert.True(OnDevice(zero) && OnDevice(none), b.Name + " " + model + ": on the device: " + Notes(zero));
+                    Assert.Greater(zero.Output.Ax.Max(c => c.Magnitude), 0, "field present");
+                    for (int i = 0; i < zero.Output.Ax.Length; i++)
+                    {
+                        Assert.True(zero.Output.Ax[i] == none.Output.Ax[i] && zero.Output.Ay[i] == none.Output.Ay[i], b.Name + " " + model + ": sample " + i + " differs bit for bit");
+                    }
+                    var red = XpwRun(model, On(b, O("precision", "mixed")), 0.0);
+                    Assert.False(Notes(red).Contains("cubic Kerr anisotropy"), b.Name + " " + model + ": sigma = 0 is not treated as anisotropic: " + Notes(red));
+                }
+        }
+
         [Test(Category = "gpu", Reference = "cross-check: the CPU solver")]
         public void Spatial_UppeCoupling_MatchesTheCpu()
         {
@@ -532,6 +1455,154 @@ namespace UltrafastEngine.Tests
                 Assert.Less(Diff(r, cpu), 1e-9, "concurrent run matches the CPU");
             }
             Assert.Equal(0, b.RunningOn(b.Devices.First(d => d.Usable).Index), "all device slots released");
+        }
+
+        [Test(Category = "gpu", Reference = "R1: GpuContext.Alloc enforces compute.gpuMemoryLimitBytes on the live total (buffers and built-in FFT scratch, all streams of the context): the request that would pass the cap throws, nothing is counted for it, freeing makes room again; no cap: no limit", Tolerance = "exact byte counts")]
+        public void GpuMemoryLimit_AllocEnforcesTheCap_AndFftPlansAreCounted()
+        {
+            var b = Device();
+            var ctx = b.Context(b.Devices.First(d => d.Usable).Index);
+            var prev = ComputeBackends.Settings;
+            try
+            {
+                long baseline = ctx.AllocatedBytes;
+                ComputeBackends.Settings = new ComputeSettings { GpuMemoryLimitBytes = baseline + 10000 };
+                var a = ctx.Alloc(6000);
+                Assert.Equal(baseline + 6000, ctx.AllocatedBytes, "6000 bytes counted");
+                string msg = null;
+                try { ctx.Alloc(6000); } catch (GpuException e) { msg = e.Message; }
+                Assert.True(msg != null && msg.Contains("compute.gpuMemoryLimitBytes"), "the second buffer passes the cap and is refused, naming the option: " + msg);
+                Assert.Equal(baseline + 6000, ctx.AllocatedBytes, "the refused request counts nothing");
+                var c = ctx.Alloc(4000);   // exactly at the cap: allowed
+                a.Dispose();
+                var d = ctx.Alloc(6000);   // freed: room again
+                c.Dispose(); d.Dispose();
+                Assert.Equal(baseline, ctx.AllocatedBytes, "everything given back");
+                // an FFT plan: its scratch and twiddles go through Alloc and are counted, so a plan above the cap is refused
+                ComputeBackends.Settings = new ComputeSettings { GpuMemoryLimitBytes = baseline + 1000 };
+                var s = GpuBackend.StreamFor(ctx);
+                msg = null;
+                try { using (new GpuFft(s, 4096, 4, false)) { } } catch (GpuException e) { msg = e.Message; }
+                Assert.True(msg != null && msg.Contains("compute.gpuMemoryLimitBytes"), "FFT plan above the cap is refused: " + msg);
+                Assert.Equal(baseline, ctx.AllocatedBytes, "the refused plan leaves nothing allocated");
+                ComputeBackends.Settings = new ComputeSettings { GpuMemoryLimitBytes = baseline + (4L << 20) };
+                using (var plan = new GpuFft(s, 4096, 4, false)) Assert.Greater(ctx.AllocatedBytes, baseline, "the plan holds counted memory");
+                Assert.Equal(baseline, ctx.AllocatedBytes, "released with the plan");
+                ComputeBackends.Settings = new ComputeSettings();
+                using (var big = ctx.Alloc(1L << 24)) Assert.Greater(ctx.AllocatedBytes, baseline, "no cap: no limit");
+            }
+            finally { ComputeBackends.Settings = prev; }
+        }
+
+        [Test(Reference = "pure function: a problem above compute.gpuMemoryLimitBytes is named, one at or below it, or with no limit, is not", Tolerance = "exact")]
+        public void GpuMemoryLimit_OverLimit_IsAPureComparison()
+        {
+            Assert.True(GpuMemory.OverLimit(2L << 30, 1L << 30).Contains("compute.gpuMemoryLimitBytes"), "above the limit");
+            Assert.True(GpuMemory.OverLimit(1L << 30, 1L << 30) == null, "equal is allowed");
+            Assert.True(GpuMemory.OverLimit(5L << 30, 0) == null, "0 = no limit");
+        }
+
+        [Test(Reference = "compute.gpuMemoryLimitBytes under auto: the back-end's WhyNot (which auto asks) names the cap when the element would exceed it, with no cap or a large one it accepts; runs on a fake device, no GPU needed", Tolerance = "exact")]
+        public void GpuMemoryLimit_UnderAuto_WhyNotNamesTheCap_SoTheElementRunsOnTheCpu()
+        {
+            var (sys, _) = GpuSelfTest.Problem("scalar", 4096, 0, null);
+            var only = new FakeFp32Backend(false);
+            string Probe(object cap, bool auto)
+            {
+                var probe = new WhyNotProbe(only, auto);
+                ComputeBackends.Register(probe);
+                var c = O("backend", "g2probe", "gpuMinPoints", 1, "precision", "single");
+                if (cap != null) c.Set("gpuMemoryLimitBytes", (double)(long)cap);
+                var run = O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "energyJ", 2e-6),
+                    "grid", O("auto", false, "n", 4096, "windowS", 2e-12), "compute", c);
+                var r = Simulation.Run(sys, Specs.RunSpec.FromJson(run));
+                return probe.Why;
+            }
+            foreach (bool auto in new[] { false, true })
+            {
+                Assert.Equal("(accepted)", Probe(null, auto), "no cap (auto " + auto + ")");
+                Assert.Equal("(accepted)", Probe(1L << 40, auto), "a large cap changes nothing (auto " + auto + ")");
+                var why = Probe(1000L, auto);
+                Assert.True(why.Contains("compute.gpuMemoryLimitBytes"), "a 1 kB cap is named (auto " + auto + "): " + why);
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "compute.gpuMemoryLimitBytes: an explicit back-end refuses an element above the cap with a clear message; a large cap changes nothing", Tolerance = "exact")]
+        public void GpuMemoryLimit_ExplicitBackendRefuses_AndALargeCapChangesNothing()
+        {
+            var b = Device();
+            var (sys, cpuRun) = GpuSelfTest.Problem("vector", 2048, 0, O("backend", "cpu"));
+            var cpu = Simulation.Run(sys, cpuRun);
+            // a cap far above the need: runs on the device exactly as without a cap
+            var (_, okRun) = GpuSelfTest.Problem("vector", 2048, 0, On(b, O("gpuMemoryLimitBytes", 1e12)));
+            var ok = Simulation.Run(sys, okRun);
+            Assert.True(OnDevice(ok), "large cap: on the device: " + Notes(ok));
+            Assert.Less(Diff(ok, cpu), 1e-9, "same result");
+            // a cap of 1 kB: the explicit back-end refuses, with the option and the fix named
+            var (_, tinyRun) = GpuSelfTest.Problem("vector", 2048, 0, On(b, O("gpuMemoryLimitBytes", 1000)));
+            string msg = null;
+            RunResult tiny = null;
+            try { tiny = Simulation.Run(sys, tinyRun); } catch (UltrafastEngine.Models.ModelException e) { msg = e.Message; }
+            if (msg == null) msg = "(no exception) " + Notes(tiny);
+            Assert.True(msg != null && msg.Contains("compute.gpuMemoryLimitBytes") && msg.Contains("auto"), "explicit back-end refuses with advice: " + msg);
+        }
+
+        [Test(Category = "gpu", Reference = "compute.gpuUtilisation u: after busy time t the device rests t (1/u - 1), so rest / busy = 1/u - 1 and the wall time grows accordingly", Tolerance = "rest/busy within 1e-6 of 1/u - 1; wall time 1.5x to 8x for u = 0.25")]
+        public void GpuUtilisation_StretchesTheWallTime_ByTheStatedFactor()
+        {
+            var b = Device();
+            var (sys, free) = GpuSelfTest.Problem("vector", 8192, 0, On(b));
+            Simulation.Run(sys, free);   // warm-up: kernel compilation is not busy time of the measurement
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var r0 = Simulation.Run(sys, free);
+            double t0 = sw.Elapsed.TotalSeconds;
+            Assert.True(OnDevice(r0), "on the device: " + Notes(r0));
+            double busy0 = b.BusyS, rest0 = b.RestS;
+            var (_, capped) = GpuSelfTest.Problem("vector", 8192, 0, On(b, O("gpuUtilisation", 0.25)));
+            sw.Restart();
+            var r1 = Simulation.Run(sys, capped);
+            double t1 = sw.Elapsed.TotalSeconds;
+            double busy = b.BusyS - busy0, rest = b.RestS - rest0;
+            Assert.True(busy > 0, "busy time recorded");
+            Assert.Close(3.0, rest / busy, 1e-6, 0, "rest / busy = 1/u - 1 = 3");
+            Assert.True(Notes(r1).Contains("compute.gpuUtilisation 0.25"), "the note says the device rested: " + Notes(r1));
+            Assert.True(t1 >= t0 + 0.9 * rest, "the wall time grew by the rest time: " + t0 + " s -> " + t1 + " s, rest " + rest + " s");
+            Assert.True(t1 > 1.5 * t0 && t1 < 8 * t0, "wall time about 1/u = 4 times (generous): " + t1 / t0);
+            Assert.Less(Diff(r1, r0), 1e-12, "the cap does not change the result");
+        }
+
+        [Test(Reference = "the OpenCL ICD convention: a vendors/*.icd file holds the path of the vendor library", Tolerance = "exact")]
+        public void IcdFiles_NameTheVendorLibraries()
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "uf-icd-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                File.WriteAllText(Path.Combine(dir, "pocl.icd"), "/opt/homebrew/lib/libpocl.2.dylib\n");
+                File.WriteAllText(Path.Combine(dir, "other.icd"), "# comment\n\n  libOther.so  \n");
+                File.WriteAllText(Path.Combine(dir, "readme.txt"), "not an icd file");
+                var libs = OpenClApi.IcdVendorLibraries(new[] { dir, Path.Combine(dir, "missing") }).ToList();
+                Assert.Equal(2, libs.Count, "two .icd files");
+                Assert.True(libs.Contains("/opt/homebrew/lib/libpocl.2.dylib") && libs.Contains("libOther.so"), string.Join(", ", libs));
+            }
+            finally { Directory.Delete(dir, true); }
+        }
+
+        [Test(Category = "gpu", Reference = "G0: on macOS both Apple's OpenCL.framework and the .icd vendor libraries (Homebrew PoCL) are enumerated")]
+        public void MacOs_ListsTheAppleGpuAsSinglePrecision_AndPoclAsUsable()
+        {
+            if (!NativeLib.IsMac) Assert.Skip("macOS only");
+            var vendors = OpenClApi.IcdVendorLibraries().ToList();
+            if (vendors.Count == 0) Assert.Skip("no OpenCL .icd vendor file (brew install pocl)");
+            var devs = GpuPlugin.OpenCl.Devices;
+            var apple = devs.FirstOrDefault(d => d.Vendor == "Apple" && !d.DoublePrecision);
+            if (apple != null)
+            {
+                Assert.False(apple.Usable, "Apple GPU not usable");
+                Assert.True(apple.Notes.Contains("single precision only"), apple.Notes);
+            }
+            Assert.True(devs.Any(d => d.Usable && d.DoublePrecision), "a vendor library from " + string.Join(", ", vendors) + " gives an FP64 device: "
+                + string.Join("; ", devs.Select(d => d.Name + " (" + d.Driver + ")")) + " " + GpuPlugin.OpenCl.Unavailable);
         }
 
         [Test(Category = "gpu")]

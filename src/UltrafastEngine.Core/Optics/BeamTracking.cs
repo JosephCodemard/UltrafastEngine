@@ -110,6 +110,13 @@ namespace UltrafastEngine.Optics
             _mediumOf = _mediumOf, GouyRad = GouyRad, PathM = PathM, MatrixX = MatrixX, MatrixY = MatrixY, Ex = Ex, Ey = Ey, Fx = Fx, Fy = Fy, _xr = (double[])_xr.Clone(), _ar = (double[])_ar.Clone(), _yr = (double[])_yr.Clone(), _br = (double[])_br.Clone(), _phase = (double[])_phase.Clone()
         };
 
+        /// <summary>A copy with other beam parameters (reduced q̂ per axis) and another accumulated Gouy phase; the couplings, ray bundle,
+        /// matrices and medium are this beam's. Used for the run-time beam after a Kerr-lensed element (Engine/CarriedBeam.cs).</summary>
+        public BeamState WithMode(Complex qx, Complex qy, double gouyRad)
+        {
+            var b = Clone(); b.Qx = qx; b.Qy = qy; b.GouyRad = gouyRad; return b;
+        }
+
         /// <summary>Beam from an inputBeam / beam spec of kind "gaussian": w0M (or w0xM/w0yM), zWaistM (waist position
         /// measured from the system input, positive = waist downstream), n, m2, wavelengthM (default: the carrier).</summary>
         public static BeamState FromGaussianSpec(JsonObject j, double defaultLambda0)
@@ -119,7 +126,7 @@ namespace UltrafastEngine.Optics
             double n = j.GetDouble("n", 1.0);
             double m2 = j.GetDouble("m2", 1.0), m2x = j.GetDouble("m2x", m2), m2y = j.GetDouble("m2y", m2);
             double w0 = j.GetDouble("w0M", double.NaN);
-            double w0x = j.GetDouble("w0xM", w0), w0y = j.GetDouble("w0yM", w0);
+            double w0x = j.GetDouble("w0xM", j.GetDouble("w0XM", w0)), w0y = j.GetDouble("w0yM", j.GetDouble("w0YM", w0));   // w0XM / w0YM: the spelling of zWaistXM
             double zw = j.GetDouble("zWaistM", 0), zwx = j.GetDouble("zWaistXM", zw), zwy = j.GetDouble("zWaistYM", zw);
             double zrx, zry;
             if (j.Has("zRayleighM") || j.Has("zRayleighXM"))
@@ -211,8 +218,12 @@ namespace UltrafastEngine.Optics
         {
             if (!(n0 > 0)) n0 = 1;
             EnterMedium(n0, null);
-            var mx = DuctMatrix(lengthM, n0, g2xPerM2); var my = DuctMatrix(lengthM, n0, g2yPerM2);
-            Apply(mx[0], mx[1], mx[2], mx[3], my[0], my[1], my[2], my[3]);
+            // WP fix-8a: in steps of at most gL = pi/4, so that the Gouy phase (1/2 arg(A + B / q) per step, defined modulo pi) is summed without
+            // a wrap; a duct longer than its half period (several foci) slipped by pi per wrap when applied as one matrix
+            double gl = Math.Sqrt(Math.Max(0, Math.Max(g2xPerM2, g2yPerM2))) * lengthM;
+            int steps = gl > Math.PI / 4 ? (int)Math.Ceiling(gl / (Math.PI / 4)) : 1;
+            var mx = DuctMatrix(lengthM / steps, n0, g2xPerM2); var my = DuctMatrix(lengthM / steps, n0, g2yPerM2);
+            for (int k = 0; k < steps; k++) Apply(mx[0], mx[1], mx[2], mx[3], my[0], my[1], my[2], my[3]);
             MediumIndex = n0; PathM += lengthM;
         }
 

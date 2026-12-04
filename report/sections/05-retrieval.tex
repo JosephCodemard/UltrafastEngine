@@ -1,0 +1,35 @@
+\section{Pulse retrieval}\label{sec:retrieval}
+
+The engine turns a FROG or d-scan trace back into a pulse and can use the retrieved pulse as the input of a run, so a
+measured pulse can be propagated through a system or a simulated measurement can be checked against what the instrument
+lets you recover. All retrieval methods use exactly the forward models of the engine's \code{frog}, \code{xfrog} and
+\code{dscan} instruments.
+
+\begin{table}[H]
+\centering\tabsize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{3.0cm}X@{}}
+\toprule
+method & traces & algorithm \\
+\midrule
+\code{pcgpa} & SHG-, PG-, SD-FROG, XFROG & principal-component generalised projections \citep{kane1998}: project on the measured magnitudes, rebuild the outer product, one power iteration per step \\
+\code{epie} & the same & ptychographic iterative engine adapted to FROG \citep{sidorenko2016}: delays in random order, object and gate updated; stochastic \\
+\code{dscan} & SHG d-scan & the measured fundamental spectrum is kept and the spectral phase is fitted by Levenberg--Marquardt with a per-column calibration eliminated \\
+\code{multiFrog} & several FROG traces & all traces together, for several unknown pulses (double FROG) \\
+\code{gerchbergSaxton} & two intensities & wavefront from near- and far-field intensities \\
+\bottomrule
+\end{tabularx}
+\caption{Retrieval methods.}
+\end{table}
+
+The gates are $E(t)E(t-\tau)$ for SHG-FROG, $E(t)|E(t-\tau)|^2$ for polarisation gate (PG), $E(t)^2E^*(t-\tau)$ for
+self-diffraction (SD) and $E(t)R(t-\tau)$ with a known reference $R$ for XFROG. SHG-FROG is symmetric in the delay, so the
+direction of time (the sign of the chirp) is ambiguous; PG, SD, XFROG and d-scan are not, and multi-trace retrieval
+resolves it. The kind of a trace is never guessed silently. The FROG error $G$ is the rms difference of the normalised
+traces on the retrieval grid and lies below about $5\times10^{-3}$ on clean data.
+
+\paragraph{Checks.} The centroid of PG and SD traces tilts with the chirp rate $b$ at $2b/3$ and $4b/3$ (Kane and Trebino
+\citep{kane1993}), checked to 2\,\%. PCGPA recovers a chirped pulse from SD and PG traces within 3\,\% in duration and 6\,\%
+in GDD (ePIE 5\,\% and 8\,\%, median of three seeds), with the sign right. A double-FROG test with six starts gives the right
+time direction for both pulses, 6\,\% in GDD and 5\,\% in duration, in the spirit of Kida et al.\ \citep{kida2014}.
+D-scan retrieval recovers phase to 5\,\% and the retrieved field is reused as a run input. Gerchberg--Saxton on a known phase
+gives the far field within 1\,\% and the phase rms within 0.1\,rad.

@@ -18,7 +18,7 @@ def test_aliases_and_plugin_selection():
     assert a.rids == ["win-x64", "win-x86", "osx-arm64", "linux-x64"]
     assert a.plugins == ["fitting"] and a.cli and a.python and not a.cpp
     assert pkg.parse(["--plugins", "none"]).plugins == []
-    assert pkg.parse([]).plugins == ["fitting", "zemax", "gpu", "ao", "twin", "hitran"] and pkg.parse([]).cli
+    assert pkg.parse([]).plugins == ["fitting", "zemax", "gpu", "ao", "twin", "hitran", "coatings"] and pkg.parse([]).cli
     assert pkg.parse(["--plugins", "cuda"]).plugins == ["gpu"]
     b = pkg.parse(["--all"])
     assert b.cli and b.python and b.cpp and b.csharp
@@ -106,3 +106,21 @@ def test_native_library_lists_the_four_ao_elements():
     lib.uf_free(out)
     for name in ("deformableMirror", "slm", "spectralShaper", "aopdf"):
         assert name in text, name + " is missing from the native library's capabilities"
+
+
+def test_vswhere_is_found_in_its_standard_folder_when_not_on_the_path(tmp_path):
+    """The Windows lookup of vswhere.exe, with a faked environment (no Windows needed)."""
+    import sys
+    sys.path.insert(0, str(REPO / "python" / "tools"))
+    import build_engine as be
+    inst = tmp_path / "pf86" / "Microsoft Visual Studio" / "Installer"
+    inst.mkdir(parents=True)
+    exe = inst / "vswhere.exe"
+    exe.write_text("")
+    env = {"ProgramFiles(x86)": str(tmp_path / "pf86"), "PATH": "C:\\bin"}
+    assert be.find_vswhere(env, which=lambda n: None) == exe
+    assert be.find_vswhere(env, which=lambda n: "D:\\x\\vswhere.exe") == Path("D:\\x\\vswhere.exe")     # the PATH wins
+    assert be.find_vswhere({"ProgramFiles(x86)": str(tmp_path / "none")}, which=lambda n: None) is None
+    e = be.env_with_vswhere(env, which=lambda n: None)
+    assert e["PATH"].startswith(str(inst)) and e["PATH"].endswith("C:\\bin")
+    assert be.env_with_vswhere(env, which=lambda n: "x")["PATH"] == "C:\\bin"                        # already on the PATH: unchanged

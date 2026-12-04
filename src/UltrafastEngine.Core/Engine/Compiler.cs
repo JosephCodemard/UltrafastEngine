@@ -26,27 +26,22 @@ namespace UltrafastEngine.Engine
         /// <summary>Kerr lens of the 1-D beam: null (off), "peak" or "pulseWeighted" (<see cref="KerrLens"/>); <see cref="KerrLensModel"/> is "secondMoment" or "paraxial".</summary>
         public string KerrLens { get; set; }
         public string KerrLensModel { get; set; } = "secondMoment";
-        /// <summary>The same segment with another beam (the executor replaces the beam by the self-focused one).</summary>
-        public NonlinearSegment WithBeam(IBeamModel beam)
+        /// <summary>True when <see cref="Beam"/> is the tracked Gaussian beam (the element has no beam of its own); <see cref="TrackedIndex"/> is the
+        /// index it was made for. The executor then replaces it by the Kerr-lensed beam carried from an earlier kerrLens element (Engine/CarriedBeam.cs).</summary>
+        public bool BeamFromTracking { get; set; }
+        public double TrackedIndex { get; set; } = 1.0;
+        private NonlinearSegment Copy(NonlinearMedium medium, IBeamModel beam, IEnumerable<LinearTerm> background)
         {
-            var s = new NonlinearSegment { Medium = Medium, Beam = beam, LengthM = LengthM, Material = Material, CarrierResolved = CarrierResolved, KerrLens = KerrLens, KerrLensModel = KerrLensModel };
-            s.Background.AddRange(Background);
-            return s;
-        }
-        /// <summary>The same segment with another nonlinear medium (the executor drops a negligible plasma term).</summary>
-        public NonlinearSegment WithMedium(NonlinearMedium medium)
-        {
-            var s = new NonlinearSegment { Medium = medium, Beam = Beam, LengthM = LengthM, Material = Material, CarrierResolved = CarrierResolved, KerrLens = KerrLens, KerrLensModel = KerrLensModel };
-            s.Background.AddRange(Background);
-            return s;
-        }
-        /// <summary>The same segment with another background (the executor takes narrow lines out of the solver).</summary>
-        public NonlinearSegment WithBackground(IEnumerable<LinearTerm> background)
-        {
-            var s = new NonlinearSegment { Medium = Medium, Beam = Beam, LengthM = LengthM, Material = Material, CarrierResolved = CarrierResolved, KerrLens = KerrLens, KerrLensModel = KerrLensModel };
+            var s = new NonlinearSegment { Medium = medium, Beam = beam, LengthM = LengthM, Material = Material, CarrierResolved = CarrierResolved, KerrLens = KerrLens, KerrLensModel = KerrLensModel, BeamFromTracking = BeamFromTracking, TrackedIndex = TrackedIndex };
             s.Background.AddRange(background);
             return s;
         }
+        /// <summary>The same segment with another beam (the executor replaces the beam by the self-focused one).</summary>
+        public NonlinearSegment WithBeam(IBeamModel beam) => Copy(Medium, beam, Background);
+        /// <summary>The same segment with another nonlinear medium (the executor drops a negligible plasma term).</summary>
+        public NonlinearSegment WithMedium(NonlinearMedium medium) => Copy(medium, Beam, Background);
+        /// <summary>The same segment with another background (the executor takes narrow lines out of the solver).</summary>
+        public NonlinearSegment WithBackground(IEnumerable<LinearTerm> background) => Copy(Medium, Beam, background);
     }
 
     /// <summary>Surface data used for fluence / damage diagnostics.</summary>
@@ -160,6 +155,10 @@ namespace UltrafastEngine.Engine
             public Material EnvAir;
             public bool AirReferenced;
             public bool EnvAirInGaps;
+            /// <summary>The environment's gas state keys and regions (null: only environment.air applies, as before) and the z extent of every element.</summary>
+            public EnvironmentSetting EnvSet;
+            public Dictionary<string, (double Z0, double Z1)> ElementZ;
+            public readonly HashSet<string> EnvNoted = new HashSet<string>();
             public double Omega0;
             public readonly Dictionary<string, double> PortOmega = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             public readonly Dictionary<string, double> PortTiltX = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
@@ -237,7 +236,37 @@ namespace UltrafastEngine.Engine
             VirtualInput onB = null;
             if (!c.Out.Graph.IsBranched && ce.VirtualInputs.TryGetValue(b, out onB) && onB.CoherentWith == null)
                 throw new JsonException("in a Sequential system the virtual beam on port " + b + " must give coherentWith: \"input\" (only one pulse continues, so an incoherent sum cannot be held)");
-            ce.Active = new BeamSplitterElement(e.Type, reflect, phaseR, phaseT, e.Json.GetInt("side", 1) == 2 ? -1 : 1, a, b, cPort, dPort, port, c.Out.Graph.IsBranched ? null : onB);
+            var bs = new BeamSplitterElement(e.Type, reflect, phaseR, phaseT, e.Json.GetInt("side", 1) == 2 ? -1 : 1, a, b, cPort, dPort, port, c.Out.Graph.IsBranched ? null : onB);
+            if (type == "beamsplitter" || type == "polarizingsplitter") AddSplitterGlass(c, src, ce, bs);
+            ce.Active = bs;
+        }
+
+        /// <summary>The glass of a plate or cube splitter: <c>material</c> over <c>transmittedThicknessM</c> on the transmitted paths
+        /// (a -> c, b -> d) and <c>reflectedThicknessM</c> on the reflected ones (a -> d, b -> c). Each path gets the terms a plate's
+        /// bulk would (dispersion, and the material's absorption), applied after the split; no glass key: nothing is added.</summary>
+        private static void AddSplitterGlass(Ctx c, SystemElement e, CompiledElement ce, BeamSplitterElement bs)
+        {
+            double lt = Num(c, e, "transmittedThicknessM", 0), lr = Num(c, e, "reflectedThicknessM", 0);
+            if (double.IsNaN(lt) || lt < 0) throw new JsonException("transmittedThicknessM must be a non-negative glass path length (m)");
+            if (double.IsNaN(lr) || lr < 0) throw new JsonException("reflectedThicknessM must be a non-negative glass path length (m)");
+            string name = Str(c, e, "material", null);
+            if (string.IsNullOrEmpty(name))
+            {
+                if (lt > 0 || lr > 0) throw new JsonException("transmittedThicknessM / reflectedThicknessM need a \"material\" (the splitter's glass)");
+                return;
+            }
+            if (lt == 0 && lr == 0) { ce.Notes.Add(e.Type + ": a material without transmittedThicknessM or reflectedThicknessM adds no dispersion; give the glass path length of each port"); return; }
+            var m = GetMaterial(c, name);
+            void Fill(List<LinearTerm> terms, double l)
+            {
+                if (l <= 0) return;
+                terms.Add(new BulkTerm(m, l));
+                if (m.Attenuation != null) terms.Add(new AttenuationTerm(m.Attenuation, l, m.Name));
+            }
+            Fill(bs.TransmittedGlass, lt); Fill(bs.ReflectedGlass, lr);
+            c.Out.Provenance.Record("element:" + e.Id, "glass", string.Format(CultureInfo.InvariantCulture, "material {0} ({1}): {2:G6} m transmitted, {3:G6} m reflected", m.Name, m.Index.Description, lt, lr),
+                e.Json.Has("material") ? ModelSource.SystemData : ModelSource.SystemOverride, "system file");
+            if (m.Used.TryGetValue("index", out var indexQ)) c.Out.Provenance.UseCatalogue("element:" + e.Id, "index", indexQ, m.Name, c.Out.Notes);
         }
 
         /// <summary>Read an element's "inputs": virtual beams by port.</summary>
@@ -283,6 +312,19 @@ namespace UltrafastEngine.Engine
             };
             // opt-in: the environment's air (humidity, temperature, pressure, gas lines) is the "Air" of every gap
             c.EnvAirInGaps = airSpec != null && airSpec.GetBool("applyToGaps", false);
+            c.EnvSet = EnvironmentSetting.FromJson(env);
+            if (c.EnvSet != null)
+            {
+                if (c.EnvSet.HasBaseState && c.EnvAirInGaps) throw new JsonException("environment gives both gas / pressurePa / temperatureK / relativeHumidity / dewPointK / co2Ppm and environment.air with \"applyToGaps\": the two would describe the same air twice. Remove \"applyToGaps\" (the state keys already apply to every gap) or move the state into environment.air.");
+                c.ElementZ = new Dictionary<string, (double, double)>(StringComparer.OrdinalIgnoreCase);
+                double zAcc = 0;
+                foreach (var el in sys.Elements) { double len = el.Json.GetDouble("lengthM", 0); if (double.IsNaN(len) || len < 0) len = 0; c.ElementZ[el.Id] = (zAcc, zAcc + len); zAcc += len; }
+                if (c.EnvSet.HasBaseState && airSpec == null)
+                {
+                    var baseState = c.EnvSet.StateFor("", 0, 0, null, null, new List<string>(), out _);
+                    if (baseState != null && baseState.IsAir) c.EnvAir.Index = AirIndexFor(c, baseState);
+                }
+            }
             if (c.EnvAirInGaps) c.Out.Notes.Add("environment.air is applied to every air gap: " + c.EnvAir.Index.Description + (c.EnvAir.Index is IAttenuation ? " (with absorption)" : "") + "; a gap's own \"air\" overrides it.");
 
             double lambda0 = run.Pulse.ResolveCenterWavelengthM();
@@ -332,7 +374,23 @@ namespace UltrafastEngine.Engine
                     else if (i > 0) { c.Track = c.Out.BeamAtInput?.Clone(); c.Omega0 = c.Out.RequestedOmega0; c.TiltX = 0; }
                 }
                 CompiledElement ce;
-                try { ce = CompileElement(c, e); }
+                try
+                {
+                    // a tapered fibre is compiled as a chain of uniform segments (Engine/CompilerFiberTaper.cs); the last carries the element's id
+                    var parts = TaperSegments(c, e);
+                    if (parts == null) ce = CompileElement(c, e);
+                    else
+                    {
+                        ce = null;
+                        foreach (var se in parts)
+                        {
+                            if (ce != null) c.Out.Elements.Add(ce);
+                            ce = CompileElement(c, se);
+                            if (!ReferenceEquals(se, parts[parts.Count - 1])) { ce.Id = se.Id; }
+                            else ce.Id = e.Id;
+                        }
+                    }
+                }
                 catch (JsonException ex) { throw new ModelException("Element '" + e.Id + "' (" + e.Type + "): " + ex.Message, ex); }
                 catch (ArgumentException ex) { throw new ModelException("Element '" + e.Id + "' (" + e.Type + "): " + ex.Message, ex); }
                 c.Out.Elements.Add(ce);
@@ -379,9 +437,12 @@ namespace UltrafastEngine.Engine
             foreach (var ce in c.Out.Elements.Where(x => x.Nonlinear != null))
             {
                 ce.Nonlinear.CarrierResolved = fm == "carrier" || (fm == "auto" && ce.Nonlinear.Medium.NeedsCarrierResolution);
-                if (ce.Nonlinear.CarrierResolved && ce.Nonlinear.Medium.HasCubicAnisotropy)
-                    throw new ModelException("element '" + ce.Id + "': the cubic Kerr anisotropy is implemented for the envelope model only (carrier-resolved propagation is scalar)");
-                if (ce.Nonlinear.CarrierResolved && Math.Abs(c.Out.Input.Ay.Sum(z => z.Magnitude)) > 0)
+                // WP X2: a cubic-anisotropic Kerr medium runs the vector (x, y) carrier-resolved form, which takes Kerr and Raman only
+                if (ce.Nonlinear.CarrierResolved && ce.Nonlinear.Medium.HasCubicAnisotropy && (ce.Nonlinear.Medium.ExtraResponses.Count > 0 || ce.Nonlinear.Medium.Rotational != null))
+                    throw new ModelException("element '" + ce.Id + "': carrier-resolved propagation in a cubic-anisotropic Kerr medium (XPW) is vector and takes the Kerr and Raman responses only; "
+                        + "this element also has " + string.Join(", ", ce.Nonlinear.Medium.ExtraResponses.Select(r => r.Description).Concat(ce.Nonlinear.Medium.Rotational != null ? new[] { "rotational Raman" } : new string[0]))
+                        + ". Use physics.fieldMode \"envelope\" or remove kerrAnisotropy.");
+                if (ce.Nonlinear.CarrierResolved && !ce.Nonlinear.Medium.HasCubicAnisotropy && Math.Abs(c.Out.Input.Ay.Sum(z => z.Magnitude)) > 0)
                     c.Out.Warnings.Add("Element '" + ce.Id + "': carrier-resolved propagation is scalar (x); the y component is propagated linearly only.");
             }
 
@@ -464,6 +525,38 @@ namespace UltrafastEngine.Engine
             return c.Reg.Create<IRefractiveIndex>("index", ModelSpec.FromJson(js, ModelSource.SystemData, origin));
         }
 
+        /// <summary>The index model of humid air at a state: the environment's air block (an index model such as the hitran plugin's, or Ciddor) given this state.</summary>
+        private static IRefractiveIndex AirIndexFor(Ctx c, GasState st)
+        {
+            var spec = new JsonObject();
+            var envAir = (c.Sys.Environment ?? new JsonObject()).GetObject("air");
+            if (envAir != null) foreach (var kv in envAir) if (kv.Key != "applyToGaps") spec.Set(kv.Key, kv.Value);
+            spec.Set("temperatureC", st.TemperatureK - 273.15).Set("pressurePa", st.PressurePa).Set("humidity", st.ResolvedHumidity).Set("co2ppm", st.Co2Ppm);
+            return AirIndexFrom(c, spec, "environment");
+        }
+
+        /// <summary>The gas of an element that the environment (state keys, regions) or the gap's own air block puts in it; null when none applies
+        /// (the element keeps its old material). Reports the state once per distinct state in the run notes.</summary>
+        private static Material EnvironmentGasFor(Ctx c, SystemElement e, bool isGap, out GasState state)
+        {
+            state = null;
+            if (c.EnvSet == null) return null;
+            var z = c.ElementZ.TryGetValue(e.Id, out var zz) ? zz : (0.0, 0.0);
+            var gapAir = isGap && e.Json.Has("air") && e.Json["air"].Kind == JsonKind.Object ? e.Json.GetObject("air") : null;
+            var envAir = (c.Sys.Environment ?? new JsonObject()).GetObject("air");
+            state = c.EnvSet.StateFor(e.Id, z.Item1, z.Item2, envAir, gapAir, c.Out.Warnings, out var regions);
+            if (state == null) return null;
+            var m = EnvironmentSetting.Build(state, st => AirIndexFor(c, st));
+            if (state.IsAir) { m.Name = "Air"; UseEnvironmentAir(m, m.Index); }
+            else m.Provenance["index"] = (m.Index.Description, ModelSource.SystemData, "system environment");
+            double L = e.Json.GetDouble("lengthM", 0);
+            string note = "environment of " + e.Id + (regions != null ? " (region " + regions + ")" : "") + ": " + state.Describe()
+                + (state.IsAir ? "; water column " + (state.WaterDensityM3 * L).ToString("G4", CultureInfo.InvariantCulture) + " 1/m^2" : "")
+                + (state.IsAir ? "" : (c.Sys.Environment?.GetObject("air")?.Has("kind") == true ? "; the lines of environment.air (kind " + c.Sys.Environment.GetObject("air").GetString("kind") + ") belong to air and are not used in this gas" : ""));
+            if (c.EnvNoted.Add(e.Id)) c.Out.Notes.Add(note);
+            return m;
+        }
+
         private static void UseEnvironmentAir(Material m, IRefractiveIndex index)
         {
             m.Index = index;
@@ -497,7 +590,15 @@ namespace UltrafastEngine.Engine
                 m.Name = name;
                 if (c.EnvAirInGaps && string.Equals(MaterialLibrary.Canonical(name), "Air", StringComparison.OrdinalIgnoreCase)) UseEnvironmentAir(m, c.EnvAir.Index);
             }
-            // material-targeted overrides, lowest source first so higher sources win
+            ApplyMaterialOverrides(c, m, name);
+            c.Out.Materials[name] = m;
+            return m;
+        }
+
+        /// <summary>Material-targeted overrides (rules that name <paramref name="ruleName"/>), lowest source first so higher sources win.</summary>
+        private static void ApplyMaterialOverrides(Ctx c, Material m, string ruleName)
+        {
+            string name = ruleName;
             foreach (var r in c.Ov.Rules.Where(r => r.Matches("material", name, null)).OrderBy(r => r.Source))
             {
                 var o = new JsonObject();
@@ -507,8 +608,6 @@ namespace UltrafastEngine.Engine
                 MaterialLibrary.Apply(m, o, c.Reg, r.Source, r.Origin);
                 c.Used.Add(r);
             }
-            c.Out.Materials[name] = m;
-            return m;
         }
 
         // ================================================================================== overrides helpers
@@ -574,6 +673,7 @@ namespace UltrafastEngine.Engine
             ResolveProfileFile(c.Run.Physics.Transverse, c.Run.BaseDirectory ?? c.Sys.BaseDirectory);
             ce.BeamIn = c.Track?.Clone();
             if (!ce.Enabled) { ce.Notes.Add("disabled"); ce.BeamOut = ce.BeamIn; return ce; }
+            WarnUnreadSpatialProperties(c, e);
             string type = e.Type.ToLowerInvariant();
             switch (type)
             {
@@ -638,6 +738,9 @@ namespace UltrafastEngine.Engine
                     break;
                 case "probe": case "marker":
                     ce.Probe = true;
+                    break;
+                case "measuredfield":
+                    CompileMeasuredField(c, e, ce);
                     break;
                 case "lens":
                 {
@@ -928,6 +1031,25 @@ namespace UltrafastEngine.Engine
             return Num(c, e, baseName + "Rad", fallbackRad);
         }
 
+        /// <summary>measuredField: the beam replaced by a measured spectrum, a phase and an energy (MeasuredField.cs; docs/reference/measured-data.md#measured-field-element).</summary>
+        private static void CompileMeasuredField(Ctx c, SystemElement e, CompiledElement ce)
+        {
+            string origin = "element '" + e.Id + "'";
+            double lref = Num(c, e, "referenceWavelengthM", double.NaN);
+            var mf = MeasuredFieldElement.FromJson(e.Json.GetObject("spectrum"), Str(c, e, "phase", null), e.Json.GetObject("chirp"), e.Json.GetObject("phaseData"),
+                e.Json.Has("polarization") ? e.Json["polarization"] : null, Num(c, e, "energyJ", double.NaN),
+                double.IsNaN(lref) ? double.NaN : 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / lref, Num(c, e, "delayS", 0),
+                c.Sys.BaseDirectory ?? c.Run.BaseDirectory, origin);
+            var prep = mf.Spectrum?.Prepared();
+            if (prep != null) { ce.Notes.AddRange(prep.Notes.Select(n => origin + ": " + n)); c.Out.Warnings.AddRange(prep.Warnings.Select(w => origin + ": " + w)); }
+            if (mf.Spectrum != null && mf.PhaseMode != "file" && prep?.PhaseRad != null)
+                ce.Notes.Add("measuredField: the spectrum's phase column is not used (phase \"" + mf.PhaseMode + "\")");
+            ce.ProgrammedGddS2 = Math.Abs(mf.ChirpGddS2);
+            if (mf.DelayS != 0) ce.SatelliteDelayS = Math.Abs(mf.DelayS);   // room in the window for the shifted pulse
+            ce.Active = mf;
+            c.Out.Provenance.Record("element:" + e.Id, "measuredField", mf.Description, ModelSource.SystemData, "system file");
+        }
+
         private static void CompileDispersion(Ctx c, SystemElement e, CompiledElement ce)
         {
             ce.LengthM = Num(c, e, "lengthM", 0);
@@ -998,7 +1120,7 @@ namespace UltrafastEngine.Engine
             if (m.IsGas)
             {
                 if (spec != null && spec.Has("ionizationEv")) return;
-                var species = string.Equals(m.GasSpecies, "Air", StringComparison.OrdinalIgnoreCase) ? GasData.AirComposition.Select(x => x.Species) : new[] { m.GasSpecies };
+                var species = m.GasMixture != null ? m.GasMixture.Select(x => x.Species) : string.Equals(m.GasSpecies, "Air", StringComparison.OrdinalIgnoreCase) ? GasData.AirComposition.Select(x => x.Species) : new[] { m.GasSpecies };
                 foreach (var sp in species) { var q = GasData.Get(sp)?.Entry?.TryQ("ionization"); if (q != null) prov.UseCatalogue(target, "ionization", q, sp, c.Out.Notes); }
             }
             else if (m.Ionization == null)
@@ -1028,7 +1150,13 @@ namespace UltrafastEngine.Engine
             string matName = matOv != null ? matOv.RawValue.AsString() : e.Json.GetString("material", isGap ? "Air" : null);
             if (string.IsNullOrEmpty(matName)) throw new JsonException("bulk element needs a \"material\".");
             var m = GetMaterial(c, matName);
-            if (isGap && e.Json.Has("air") && e.Json["air"].Kind == JsonKind.Object && string.Equals(MaterialLibrary.Canonical(matName), "Air", StringComparison.OrdinalIgnoreCase))
+            Material envGas = null;
+            if (string.Equals(MaterialLibrary.Canonical(matName), "Air", StringComparison.OrdinalIgnoreCase) && (isGap || c.EnvSet != null))
+            {
+                envGas = EnvironmentGasFor(c, e, isGap, out var gst);
+                if (envGas != null) { m = envGas; ce.Notes.Add("gas of this element (environment): " + gst.Describe()); }
+            }
+            if (envGas == null && isGap && e.Json.Has("air") && e.Json["air"].Kind == JsonKind.Object && string.Equals(MaterialLibrary.Canonical(matName), "Air", StringComparison.OrdinalIgnoreCase))
             {
                 m = GapAir(c, e);
                 ce.Notes.Add("air of this gap: " + m.Index.Description);
@@ -1048,7 +1176,7 @@ namespace UltrafastEngine.Engine
                 background.Add(t);
                 c.Out.Provenance.Record("element:" + e.Id, "dispersion", t.Description, ModelSource.SystemData, "system file (traced)");
                 if (c.AirReferenced && c.Run.Physics.AbsoluteIndex && m.IsGas && string.Equals(MaterialLibrary.Canonical(matName), "Air", StringComparison.OrdinalIgnoreCase))
-                    background.Add(new AirExcessTerm(c.EnvAir, ce.LengthM));
+                    background.Add(new AirExcessTerm(envGas ?? c.EnvAir, ce.LengthM));
             }
             else
             {
@@ -1157,8 +1285,10 @@ namespace UltrafastEngine.Engine
                 tv = Transverse.TransverseSpec.FromJson(null);
                 lock (c.Run.Fidelity.CollapsedElements) c.Run.Fidelity.CollapsedElements.Add(e.Id);
             }
-            if (tv.IsSpatial && wantNl && med.HasCubicAnisotropy)
-                throw new ModelException("element '" + e.Id + "': the cubic Kerr anisotropy (kerrAnisotropy " + med.KerrAnisotropy.ToString("G4", CultureInfo.InvariantCulture) + ") is implemented for the 1-D envelope model only; use no \"transverse\" model or set kerrAnisotropy 0");
+            if (tv.IsSpatial && wantNl && med.HasCubicAnisotropy && tv.Polarization == "scalar")
+                throw new ModelException("element '" + e.Id + "': the cubic Kerr anisotropy (kerrAnisotropy " + med.KerrAnisotropy.ToString("G4", CultureInfo.InvariantCulture) + ") generates the orthogonal polarisation (XPW), which transverse.polarization \"scalar\" would drop; use \"auto\" or \"vector\", or set kerrAnisotropy 0");
+            if (tv.IsSpatial && wantNl && med.HasCubicAnisotropy && tv.Polarization == "auto")
+                ce.Notes.Add("cubic Kerr anisotropy: the transverse grid holds both polarisations (vector), as the cross-polarised wave needs them");
             if (tv.IsSpatial)
             {
                 var sb = new Transverse.SpatialBulkElement { Spec = tv, Medium = wantNl ? med : null, Material = m, LengthM = ce.LengthM, Properties = props };
@@ -1178,13 +1308,13 @@ namespace UltrafastEngine.Engine
                 if (wantNl) ReportNonlinearCatalogue(c, e, m, med, n2r != null || n2InElement, kar != null || e.Json.Has("kerrAnisotropy"), rr != null);
                 return;
             }
-            IBeamModel beam = null;
+            IBeamModel beam = null; bool beamTracked = false;
             if (wantNl)
             {
                 var bspec = Model(c, e, "beam", out var bsrc);
                 if (bspec == null && c.Track != null)
                 {
-                    beam = TrackedBeam(c, m.IndexAt(c.Omega0));
+                    beam = TrackedBeam(c, m.IndexAt(c.Omega0)); beamTracked = true;
                     c.Out.Provenance.Record("element:" + e.Id, "beam", beam.Description + " (tracked)", ModelSource.EngineDefault, "Gaussian beam tracking");
                     ce.Notes.Add("beam: the tracked Gaussian beam (" + beam.Description + ")");
                 }
@@ -1209,7 +1339,7 @@ namespace UltrafastEngine.Engine
             if (props != null) ApplySpatialPropertiesIn1D(c, e, ce, props, beam, med, background, ref wantNl);
             if (wantNl)
             {
-                var seg = new NonlinearSegment { Medium = med, Beam = beam, LengthM = ce.LengthM, Material = m };
+                var seg = new NonlinearSegment { Medium = med, Beam = beam, LengthM = ce.LengthM, Material = m, BeamFromTracking = beamTracked, TrackedIndex = m.IndexAt(c.Omega0) };
                 string lensMode = Str(c, e, "kerrLens", "off");
                 if (lensMode != "off")
                 {
@@ -1253,6 +1383,18 @@ namespace UltrafastEngine.Engine
         }
 
         /// <summary>indexProfile / absorptionProfile / n2Scale of an element (docs/reference/spatial-properties.md).</summary>
+        private static readonly HashSet<string> ReadsSpatialProperties = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { "bulk", "medium", "gap", "plate", "window", "ndFilter", "thinFilmPolarizer", "faradayRotator", "gain", "amplifier" };
+
+        /// <summary>indexProfile / absorptionProfile / n2Scale are declared on every element but read by a few: say so where another element has one.</summary>
+        private static void WarnUnreadSpatialProperties(Ctx c, SystemElement e)
+        {
+            if (ReadsSpatialProperties.Contains(e.Type)) return;
+            foreach (var key in new[] { "indexProfile", "absorptionProfile", "n2Scale" })
+                if (e.Json.Has(key))
+                    c.Out.Warnings.Add("element '" + e.Id + "' (" + e.Type + "): \"" + key + "\" is not used by this element type and is ignored; only bulk / gap, plate, ndFilter, thinFilmPolarizer, faradayRotator, gain and amplifier read it (docs/reference/spatial-properties.md).");
+        }
+
         private static SpatialProperties ReadSpatialProperties(Ctx c, SystemElement e)
         {
             ISpatialField F(string key)
@@ -1719,6 +1861,7 @@ namespace UltrafastEngine.Engine
         {
             var run = c.Run;
             var ps = run.Pulse;
+            c.Out.Warnings.AddRange(ps.PedestalWarnings);
             if (ps.IsCw)
             {
                 // one spectral bin: no pulse to fit, nothing to plan; the window only sets the energy (power x window)
@@ -1783,10 +1926,13 @@ namespace UltrafastEngine.Engine
             double margin = double.IsNaN(run.Grid.SpectralMargin) ? (anyNl ? Math.Max(3.0, 1.0 + bEst) : 1.3) : run.Grid.SpectralMargin;
             if (anyNl) c.Out.Notes.Add(string.Format(CultureInfo.InvariantCulture, "Estimated total B-integral (peak power after the dispersion before each element, no losses): {0:G3} rad; spectral margin {1:G3}.", bEst, margin));
             // a delayed response (Raman, orientational) keeps the index changed for its memory after the pulse; the window must hold it or it wraps around
-            double memoryS = 0;
+            // (the material Raman kernel, a declared memoryS of a user time response; 1-D and spatial elements; GridPlanner.MediumMemoryS)
+            double memoryS = 0; string memoryOwner = null;
             foreach (var x in enabled)
-                if (x.Nonlinear != null && x.Nonlinear.Medium.Raman != null && x.Nonlinear.Medium.EffectiveRamanFraction > 0)
-                    memoryS = Math.Max(memoryS, GridPlanner.ResponseMemoryS(x.Nonlinear.Medium.Raman));
+            {
+                double m = GridPlanner.MediumMemoryS(x.Nonlinear?.Medium ?? (x.Active as Transverse.SpatialBulkElement)?.Medium);
+                if (m > memoryS) { memoryS = m; memoryOwner = x.Id; }
+            }
             if (memoryS > 5 * tl) c.Out.Notes.Add(string.Format(CultureInfo.InvariantCulture, "A delayed response in the system keeps the index changed for {0:G3} s after the pulse: the window is sized to hold it.", memoryS));
             var plan = GridPlanner.Plan(p0, tau, margin, anyNl ? run.Grid.MinSpanFraction : 0.0, window0, run.Grid.ExplicitResolution ? run.Grid.N : n0, run.Grid.MaxN, run.Grid.Auto || run.Grid.ExtendForSatellites, run.Grid.ExplicitResolution, Results.PulseMetrics.Fwhm(g0.Time, Results.PulseMetrics.TransformLimitedPower(p0)) / run.Grid.MinPointsPerFwhm,
                 (run.Grid.TailEnabled ? 0.0 : SatelliteRoom(c.Out.Elements.Where(x => x.Enabled), run.Grid.SatelliteLevel, c.Out.Notes)) + run.Pulse.SatelliteHalfWindowS() + memoryS,
@@ -1795,6 +1941,8 @@ namespace UltrafastEngine.Engine
             c.Out.GridPlan = plan;
             c.Out.Notes.AddRange(plan.Notes);
             c.Out.Warnings.AddRange(plan.Warnings);
+            var memWarn = GridPlanner.MemoryWarning(memoryS, memoryOwner, plan, run.Grid.MaxN);
+            if (memWarn != null) c.Out.Warnings.Add(memWarn);
             if (!run.Grid.TailEnabled)
             {
                 var wraps = WrapReport(c, plan.WindowS, 5 * tl, p0.TotalEnergyJ(), run.Grid.SatelliteLevel);

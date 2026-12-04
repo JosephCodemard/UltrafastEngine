@@ -28,7 +28,7 @@ crystal, the sum-frequency signal at position x measures the PT at delay tau(x):
 | plate replicas in the sampling arm (Fig. 4c) | yes: `crossCorrelator` with `gateArm` (plate with `ghosts`, compiled at the second-harmonic wavelength) |
 | dynamic-range floor, `resolutionS` | yes: `crossCorrelator` (`dynamicRangeDb`, `resolutionS`) |
 | PPLN windows (QPM, 800 nm + 3.3 um assumed) | only through eq. (1) with the phase-matching calculator: the instrument's sampling pulse is the second harmonic or the pulse itself, so a 3.3 um sampling pulse cannot be set |
-| **not simulated by `singleShotCorrelator`** | beam propagation in the crystal (conversion efficiency, depletion, the envelope of the signal across the overlap, walk-off); air scattering of the bright signal (1e-8 to 1e-6, paper p. 6); the stripe filter; reflections between the crystal faces (spikes at +-2 n L / c); the fibre array, delay-staggered fibres and the PMT. The engine's spatial `sfg` crystal on a Cartesian grid does reproduce the mapping at 20 degrees (slow test `SpatialSfgOfTwoCrossedBeams_PutsAReplicaAtTheInstrumentsPosition`), but a 40 degree, centimetre-wide, 50 ps case was not attempted |
+| **not simulated by `singleShotCorrelator`** | the envelope of the signal across the overlap (beam propagation in the crystal, with efficiency, depletion and walk-off along the depth, is `model: "propagated"` since WP S1, not run here); air scattering of the bright signal (1e-8 to 1e-6, paper p. 6); the stripe filter; reflections between the crystal faces (spikes at +-2 n L / c); the fibre array, delay-staggered fibres and the PMT. The engine's spatial `sfg` crystal on a Cartesian grid does reproduce the mapping at 20 degrees (slow test `SpatialSfgOfTwoCrossedBeams_PutsAReplicaAtTheInstrumentsPosition`), but a 40 degree, centimetre-wide, 50 ps case was not attempted |
 
 Eqs. (1) and (2) are therefore tested with the instrument, not only analytically; the physics of the instrument's artefacts (the paper's second
 half) is not.
@@ -110,7 +110,7 @@ at 400 nm is 122 fs^2/mm): a real effect of a plate in the sampling arm, not an 
 
 ## What is left
 
-* Not simulated by `singleShotCorrelator`: beam propagation in the crystal (efficiency, depletion, the envelope across the overlap, walk-off), air scatter
+* Not simulated by `singleShotCorrelator`: the envelope across the overlap (crystal propagation exists as `model: "propagated"`, not run here), air scatter
   of the signal, the stripe filter, crystal-face reflections of the signal (the 15 ps spikes), the fibre array and PMT. These are the paper's artefact
   discussion (Sec. 5) and its dynamic-range claims; none is compared here.
 * The PT wavelength of the PPLN case, the beam width W, the crystal length of Fig. 6a and the plate geometry of Fig. 4c (UNVERIFIED / not stated).

@@ -64,6 +64,8 @@ namespace UltrafastEngine.Pulses
         public string PolarizationText { get; set; } = "x";
         /// <summary>Pedestal / contrast components added to the pulse (docs/reference/run-spec.md#pedestal).</summary>
         public List<JsonObject> Pedestal { get; } = new List<JsonObject>();
+        /// <summary>Warnings from reading measured pedestals (dropped / clipped / upper-limit points); the compiler copies them to the run's warnings.</summary>
+        public List<string> PedestalWarnings { get; } = new List<string>();
         /// <summary>Quantum noise added to the input: {"kind": "onePhotonPerMode" | "none", "seed": n, "polarization": "same" | "both"}.</summary>
         public JsonObject Noise { get; set; }
 
@@ -102,7 +104,7 @@ namespace UltrafastEngine.Pulses
                     string k = x.GetString("kind", "").ToLowerInvariant();
                     if (k != "replica" && k != "prepulse" && k != "postpulse" && k != "ase" && k != "phasenoise" && k != "exponential" && k != "measured")
                         throw new JsonException(origin + ".pedestal: unknown kind \"" + x.GetString("kind", "") + "\" (replica, prePulse, postPulse, ase, phaseNoise, exponential, measured).");
-                    if (k == "measured") PrepareMeasuredPedestal(x, origin, baseDirectory);
+                    if (k == "measured") PrepareMeasuredPedestal(x, origin, baseDirectory, p.PedestalWarnings);
                 }
             }
             var sp = o.GetObject("spectrum");
@@ -435,7 +437,7 @@ namespace UltrafastEngine.Pulses
 
         /// <summary>A measured pedestal: read its CSV (time or delay column, and relativeIntensity / intensity / contrast_dB) into
         /// the component's arrays, so that the solver only sees numbers. Sorted by time; the main pulse's own rows can be excluded.</summary>
-        private static void PrepareMeasuredPedestal(JsonObject x, string origin, string baseDirectory)
+        private static void PrepareMeasuredPedestal(JsonObject x, string origin, string baseDirectory, List<string> warnings)
         {
             if (x.Has("csv"))
             {
@@ -455,6 +457,33 @@ namespace UltrafastEngine.Pulses
                 throw new JsonException(origin + ".pedestal measured needs a csv, or timesS and relativeIntensities of equal length (at least 2 points).");
             string outside = x.GetString("outside", "zero").ToLowerInvariant();
             if (outside != "zero" && outside != "hold") throw new JsonException(origin + ".pedestal measured: outside must be \"zero\" or \"hold\".");
+            // a third-order cross-correlator trace is converted to intensity contrast first
+            string kind = x.GetString("trace", "intensity").ToLowerInvariant();
+            if (kind != "intensity" && kind != "tocc") throw new JsonException(origin + ".pedestal measured: trace must be \"intensity\" or \"tocc\".");
+            if (kind == "tocc")
+            {
+                double kappa = x.GetDouble("toccKappa", PedestalTrace.ToccKappaGaussian);
+                string noPeak = PedestalTrace.ToccMissingPeak(times, lev);
+                if (noPeak != null)
+                {
+                    string msg = origin + ".pedestal measured: " + noPeak;
+                    if (Environment.GetEnvironmentVariable("ULTRAFAST_STRICT_OPTIONS") == "1") throw new JsonException(msg);
+                    warnings.Add(msg);
+                }
+                lev = PedestalTrace.ToccToContrast(lev, kappa);
+                x.Set("trace", "intensity");   // converted: a second parse of this object must not convert again
+            }
+            var fl = x.GetObject("floor");
+            string mode = fl?.GetString("mode", "drop") ?? "drop";
+            try
+            {
+                var r = PedestalTrace.Condition(times, lev, mode, fl?.GetDouble("value", double.NaN) ?? double.NaN, fl?.GetDouble("noiseFloor", 0) ?? 0, x.GetDouble("excludeWithinS", 0));
+                if (r.TimesS.Length < 2) throw new JsonException(origin + ".pedestal measured: fewer than two usable trace points after the floor handling.");
+                x.Set("timesS", JsonValue.FromArray(r.TimesS)); x.Set("relativeIntensities", JsonValue.FromArray(r.Levels));
+                x.Set("upperLimit", JsonValue.FromArray(r.UpperLimit.Select(b => b ? 1.0 : 0.0).ToArray()));
+                warnings.AddRange(r.Warnings.Select(w => origin + ": " + w));
+            }
+            catch (ArgumentException e) { throw new JsonException(origin + ".pedestal measured: " + e.Message); }
         }
 
         private static double[] Solve3(double[,] A, double[] b)

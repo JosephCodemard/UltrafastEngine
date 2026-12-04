@@ -206,7 +206,7 @@ namespace UltrafastEngine.Tests
             return PhaseMatchCalculator.Solve(req).GetObject("best") ?? throw new AssertionException("no phase matching for " + crystal);
         }
 
-        [Test(Category = "physics", Reference = "SNLO: BBO type-I SHG 29.2° (800 nm), 23.4° (1030 nm)", Tolerance = "1 %, 5 %, 10 %")]
+        [Test(Category = "physics", Reference = "published phase-matching angles (SNLO-type values): BBO type-I SHG 29.2° (800 nm), 23.4° (1030 nm); KDP type-I 41.2° (1064 nm); LBO XY phi 11.6° / 13.8° / 31.7°; KTP type-II phi 24.0°, deff 3.6 pm/V; BBO magic angle 2.55°; MgO:PPLN periods 19.4 um (1550 nm) and 6.95 um (1064 nm)", Tolerance = "0.15-0.8° in the angles, 0.1 pm/V in deff, 1 % in the QPM periods")]
         public void PhaseMatchCalculator_ReproducesLiteratureAngles()
         {
             // BBO type-I SHG 800 nm: 29.2 deg; 1030 nm: 23.4 deg (SNLO)

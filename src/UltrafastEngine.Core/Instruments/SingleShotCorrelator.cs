@@ -12,9 +12,16 @@
 // Model: the correlation is that of the temporal intensities at the instrument's location (a flat-top overlap of width W, uniform
 // across the beam), convolved with a rectangle of width dtau (each position collects light from all depths of the crystal, whose
 // delay spans dtau) and averaged over the pixel. The two beams are NOT propagated through the crystal on a spatial grid: the
-// conversion efficiency, depletion, walk-off, the beam profile across the overlap, air scattering of the signal, the stripe filter and
-// the reflections between the crystal faces are not simulated. Area conservation: the integral of the raw signal over delay equals
+// conversion efficiency, depletion, walk-off and the beam profile across the overlap are not simulated. Area conservation: the integral of the raw signal over delay equals
 // (integral I_PT dt) (integral I_S dt) when the delay window contains the whole correlation ("windowCoverage" = 1).
+//
+// "model": "propagated" replaces this trace by the crossed beams propagated through the crystal with the chi(2) stepper
+// (SingleShotPropagation.cs): conversion efficiency, depletion and the walk along the depth come out of the propagation; the outputs add
+// signal_energy_j (per pixel) and signalEnergyJ, conversionEfficiency, steps (signal_raw is then left out).
+//
+// Detection effects of both models (WP S2, SingleShotDetection.cs): "faceReflections" (ghost pre- and post-pulses of delay 2 n_g L /
+// (c cos a) and intensity R^2), "stripeWidthM" (a neutral-density stripe on the camera), "airScatterFraction" (an even floor of that
+// fraction of the signal energy) and "fibreCount" (a fibre array in place of the camera: fibre_* outputs).
 //
 // Main classes and signatures:
 //   SingleShotGeometry.Solve(nT, nS, ngT, ngS, omegaT, omegaS, crossingInsideRad)   (a, b, slope, resolution per length)
@@ -99,6 +106,7 @@ namespace UltrafastEngine.Instruments
                 nT = Index(cr.Nx, omegaT); nS = Index(cr.Nx, omegaS); ngT = GroupIndex(cr.Nx, omegaT); ngS = GroupIndex(cr.Nx, omegaS);
                 how = cr.Name + " (ordinary / x index)";
             }
+            double ngT0 = ngT, ngS0 = ngS;   // the dispersion of the propagated model (delayIndex only changes the analytic resolution)
             if (phaseDelay) { ngT = nT; ngS = nS; }
 
             // ---- crossing angle
@@ -126,13 +134,30 @@ namespace UltrafastEngine.Instruments
             // ---- temporal intensities of the pulse under test and of the sampling pulse
             var ax = p.TemporalAx(); var ay = p.TemporalAy();
             var gx = ctx.GatePulse != null ? ctx.GatePulse.TemporalAx() : ax; var gy = ctx.GatePulse != null ? ctx.GatePulse.TemporalAy() : ay;
+            // face reflections (WP S2): ghosts of the pulse under test and of the sampling pulse (see SingleShotDetection)
+            bool ghosts = s.GetBool("faceReflections", false);
+            double ghostAmpT = 0, ghostAmpS = 0, ghostDelayT = 0, ghostDelayS = 0;
+            if (ghosts)
+            {
+                ghostAmpT = s.GetDouble("faceReflectancePt", SingleShotDetection.FresnelReflectance(nT));
+                ghostAmpS = s.GetDouble("faceReflectanceSampling", SingleShotDetection.FresnelReflectance(nS));
+                if (ghostAmpT < 0 || ghostAmpT >= 1 || ghostAmpS < 0 || ghostAmpS >= 1) throw new InvalidOperationException("singleShotCorrelator: faceReflectancePt / faceReflectanceSampling must be in [0, 1).");
+                ghostDelayT = s.GetDouble("ghostDelayPtS", 2 * ngT0 * L / (PhysicalConstants.SpeedOfLightMPerS * Math.Cos(geo.AngleTRad)));
+                ghostDelayS = s.GetDouble("ghostDelaySamplingS", 2 * ngS0 * L / (PhysicalConstants.SpeedOfLightMPerS * Math.Cos(geo.AngleSRad)));
+                if (!(ghostDelayT > 0)) throw new InvalidOperationException("singleShotCorrelator: faceReflections needs crystalLengthM > 0 or ghostDelayPtS.");
+                if (ghostDelayT > 0.5 * n * dt) o.Notes.Add("the face-reflection ghost lies beyond half the time window: it is cut or wrapped; widen the grid window");
+                if (ghostAmpT > 0) { ax = SingleShotDetection.Ghost(ax, dt, ghostDelayT, ghostAmpT); ay = SingleShotDetection.Ghost(ay, dt, ghostDelayT, ghostAmpT); }
+            }
             double[] I = new double[n];
             for (int i = 0; i < n; i++) I[i] = ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary + ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary;
             double ex = gx.Sum(z => z.Magnitude * z.Magnitude), ey = gy.Sum(z => z.Magnitude * z.Magnitude);
             var e = ex >= ey ? gx : gy;
             if (Math.Min(ex, ey) > 1e-3 * Math.Max(ex, ey)) o.Notes.Add("pulse is not linearly polarised: the sampling pulse is made from the dominant component, the signal from the total intensity");
+            var sampMain = new Complex[n];
+            for (int i = 0; i < n; i++) sampMain[i] = sampKind == "secondHarmonic" ? e[i] * e[i] : e[i];
+            var sampField = ghosts && ghostAmpS > 0 ? SingleShotDetection.Ghost(sampMain, dt, ghostDelayS, ghostAmpS) : sampMain;
             var G = new double[n];
-            for (int i = 0; i < n; i++) { var z = sampKind == "secondHarmonic" ? e[i] * e[i] : e[i]; G[i] = z.Real * z.Real + z.Imaginary * z.Imaginary; }
+            for (int i = 0; i < n; i++) G[i] = sampField[i].Real * sampField[i].Real + sampField[i].Imaginary * sampField[i].Imaginary;
 
             // ---- S(tau) = sum_t I(t) G(t - tau) dt by zero-padded FFT; c[k] with k >= 0 the lag k dt, negative lags wrap to the end
             int m = 2 * n;
@@ -155,17 +180,126 @@ namespace UltrafastEngine.Instruments
                 xs[k] = -W / 2 + (k + 0.5) * pixel; taus[k] = tau0 + xs[k] * geo.SlopeSPerM;
                 raw[k] = BoxAt(lag, S1, cum1, taus[k], pixDelay, dt);
             }
-            double smax = raw.Max();
-            if (!(smax > 0)) throw new InvalidOperationException("singleShotCorrelator: no signal inside the delay window (the pulse does not overlap the sampling pulse at any position).");
             double areaMeasured = raw.Sum() * pixDelay, areaExpected = areaI * areaG;
+            // ---- the propagated model: the crossed beams through the crystal with the chi(2) stepper (SingleShotPropagation)
+            string model = s.GetString("model", "analytic");
+            if (model != "analytic" && model != "propagated") throw new InvalidOperationException("singleShotCorrelator: model is \"analytic\" or \"propagated\".");
+            double[] energyPerPixel = null;
+            if (model == "propagated")
+            {
+                double H = s.GetDouble("beamHeightM", W);
+                double deff = s.GetDouble("deffPmPerV", 2.0) * 1e-12;
+                double eSamp = s.GetDouble("samplingEnergyJ", p.TotalEnergyJ());
+                double eMain = 0, eWith = 0;   // the ghost is extra light: the sampling energy is that of the main pulse
+                for (int i = 0; i < n; i++) { eMain += sampMain[i].Real * sampMain[i].Real + sampMain[i].Imaginary * sampMain[i].Imaginary; eWith += sampField[i].Real * sampField[i].Real + sampField[i].Imaginary * sampField[i].Imaginary; }
+                double ghostEnergyScale = eMain > 0 ? eWith / eMain : 1;
+                if (!(H > 0) || !(eSamp > 0)) throw new InvalidOperationException("singleShotCorrelator: beamHeightM and samplingEnergyJ must be positive.");
+                // the pulse under test: the component the crystal accepts (the dominant one, as the sampling pulse)
+                var pt = ex >= ey ? ax : ay;
+                var samp = sampField;
+                Func<double, double> idxT, idxS, idx3;
+                if (s.Has("indexPt") || s.Has("indexSampling"))
+                {
+                    // given indices: n(w) linear in w with the given group index at the carrier (n_g = n + w dn/dw); the signal dispersion-free
+                    double a1 = nT, b1 = (ngT0 - nT) / omegaT, a2 = nS, b2 = (ngS0 - nS) / omegaS;
+                    idxT = w => a1 + b1 * (w - omegaT); idxS = w => a2 + b2 * (w - omegaS);
+                    double k3 = (nT * omegaT * Math.Cos(geo.AngleTRad) + nS * omegaS * Math.Cos(geo.AngleSRad)) / (omegaT + omegaS);
+                    idx3 = w => k3;
+                }
+                else
+                {
+                    var crm = CrystalLibrary.Get(s.GetString("crystal", "BBO"));
+                    idxT = w => Index(crm.Nx, w); idxS = idxT; idx3 = idxT;
+                }
+                if (phaseDelay) o.Notes.Add("delayIndex \"phase\" applies to the analytic model only: the propagated model uses the dispersion of the index");
+                int sp = s.Has("samplesPerPixel") ? s.GetInt("samplesPerPixel", 1) : (int)Math.Max(1, Math.Min(16, Math.Ceiling(2 * pixDelay / Math.Max(PulseMetrics.Fwhm(g.Time, I), dt))));
+                if (sp < 1) throw new InvalidOperationException("singleShotCorrelator: samplesPerPixel must be at least 1.");
+                var dl = new double[points * sp];
+                for (int k = 0; k < points; k++) for (int j = 0; j < sp; j++) dl[k * sp + j] = tau0 + (-W / 2 + (k + (j + 0.5) / sp) * pixel) * geo.SlopeSPerM;
+                var pr = SingleShotPropagation.Run(new SingleShotPropagation.Setup
+                {
+                    Grid = g, PtTime = pt, SamplingTime = samp, OmegaT = omegaT, OmegaS = omegaS, SamplingEnergyJ = eSamp * ghostEnergyScale,
+                    IndexT = idxT, IndexS = idxS, IndexSignal = idx3, AngleTRad = geo.AngleTRad, AngleSRad = geo.AngleSRad,
+                    LengthM = L, DeffMPerV = deff, AreaM2 = W * H, Steps = s.GetInt("steps", 0)
+                }, dl);
+                energyPerPixel = new double[points];
+                for (int k = 0; k < points; k++)
+                {
+                    double f = 0; for (int j = 0; j < sp; j++) f += pr.FluenceJPerM2[k * sp + j];
+                    raw[k] = f / sp; energyPerPixel[k] = raw[k] * pixel * H;
+                }
+                double eSig = energyPerPixel.Sum(), ePt = 0;
+                foreach (var z in pt) ePt += (z.Real * z.Real + z.Imaginary * z.Imaginary) * dt;
+                Tools.Put(o, "signalEnergyJ", eSig); Tools.Put(o, "samplingEnergyJ", eSamp); Tools.Put(o, "conversionEfficiency", eSig / (ePt + eSamp));
+                Tools.Put(o, "steps", pr.Steps); Tools.Put(o, "samplesPerPixel", sp); Tools.Put(o, "timeStepRefinement", pr.Refinement);
+                Tools.Put(o, "indexSignal", pr.Index3); Tools.Put(o, "relativeWalkS", pr.RelativeWalkS);
+                if (!double.IsNaN(pr.PhotonBalanceResidual)) Tools.Put(o, "photonBalanceResidual", pr.PhotonBalanceResidual);
+                foreach (var nt in pr.Notes) o.Notes.Add(nt);
+                o.Notes.Add(string.Format(CultureInfo.InvariantCulture, "propagated model: {0} columns x {1} fixed RK4IP steps through {2:G3} mm; sum-frequency signal, phase matched at the carriers, d_eff {3:G3} pm/V, flat-top beams over {4:G3} x {5:G3} mm; no chi(3) or self-steepening",
+                    points * sp, pr.Steps, L * 1e3, deff * 1e12, W * 1e3, H * 1e3));
+            }
+            else if (s.Has("beamHeightM") || s.Has("deffPmPerV") || s.Has("samplingEnergyJ") || s.Has("steps") || s.Has("samplesPerPixel"))
+                o.Notes.Add("beamHeightM, deffPmPerV, samplingEnergyJ, steps and samplesPerPixel apply to model \"propagated\" only");
+            // ---- stripe filter, air scatter (WP S2): what the detector sees. "det" is the signal behind the filter, "seen" adds the scatter floor
+            var det = (double[])raw.Clone(); double[] stripeT = null;
+            if (s.Has("stripeWidthM"))
+            {
+                double sw = s.GetDouble("stripeWidthM", 0), st = s.GetDouble("stripeTransmission", 0.01);
+                if (!(sw > 0) || !(st > 0) || st > 1) throw new InvalidOperationException("singleShotCorrelator: stripeWidthM must be positive and stripeTransmission in (0, 1].");
+                stripeT = SingleShotDetection.StripeTransmission(points, pixel, s.GetDouble("stripeCentreM", 0), sw, st);
+                for (int k = 0; k < points; k++) det[k] *= stripeT[k];
+            }
+            double scatterF = s.GetDouble("airScatterFraction", 0);
+            if (scatterF < 0 || scatterF >= 1) throw new InvalidOperationException("singleShotCorrelator: airScatterFraction must be in [0, 1).");
+            double scatterLevel = scatterF * det.Sum() / points;
+            var seen = new double[points];
+            bool correct = stripeT != null && s.GetBool("stripeCorrection", false);
+            for (int k = 0; k < points; k++) seen[k] = det[k] + scatterLevel;
+            if (correct) for (int k = 0; k < points; k++) { det[k] /= stripeT[k]; seen[k] /= stripeT[k]; }   // the stripe divided out (the scatter floor is amplified there)
+            double smax = det.Max();
+            if (!(smax > 0)) throw new InvalidOperationException("singleShotCorrelator: no signal inside the delay window (the pulse does not overlap the sampling pulse at any position).");
             double floor = s.Has("noiseFloor") ? s.GetDouble("noiseFloor", 1e-6) : Math.Pow(10, -s.GetDouble("dynamicRangeDb", 60) / 10);
             bool noise = s.GetBool("noise", true); var rnd = new Random(s.GetInt("seed", 1));
             var meas = new double[points]; var ideal = new double[points];
             for (int k = 0; k < points; k++)
             {
-                ideal[k] = raw[k] / smax;
+                ideal[k] = det[k] / smax;
                 double u1 = 1 - rnd.NextDouble(), u2 = rnd.NextDouble();
-                meas[k] = ideal[k] + (noise ? floor * Math.Abs(Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2)) : floor);
+                meas[k] = seen[k] / smax + (noise ? floor * Math.Abs(Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2)) : floor);
+            }
+            if (ghosts)
+            {
+                Tools.Put(o, "faceReflectancePt", ghostAmpT); Tools.Put(o, "faceReflectanceSampling", ghostAmpS);
+                Tools.Put(o, "ghostDelayPtS", ghostDelayT); Tools.Put(o, "ghostDelaySamplingS", ghostDelayS);
+                Tools.Put(o, "ghostIntensityPt", ghostAmpT * ghostAmpT); Tools.Put(o, "ghostIntensitySampling", ghostAmpS * ghostAmpS);
+            }
+            if (scatterF > 0) Tools.Put(o, "scatterFloorRelative", scatterLevel / smax);
+            if (stripeT != null) Tools.Put(o, "stripeTransmissionMin", stripeT.Min());
+            // ---- fibre array in place of the camera
+            int nFib = s.GetInt("fibreCount", 0);
+            if (nFib > 0)
+            {
+                double pitch = s.GetDouble("fibrePitchM", double.NaN), core = s.GetDouble("fibreCoreM", double.NaN);
+                if (!(pitch > 0) || !(core > 0)) throw new InvalidOperationException("singleShotCorrelator: fibreCount needs fibrePitchM and fibreCoreM.");
+                if (core > pitch) o.Notes.Add("the fibre cores overlap (core diameter above the pitch): neighbouring fibres share light");
+                double fc = s.GetDouble("fibreCentreM", 0);
+                var fIdeal = SingleShotDetection.FibreAverages(det, pixel, fc, nFib, pitch, core, out var fx);
+                var fSeen = SingleShotDetection.FibreAverages(seen, pixel, fc, nFib, pitch, core, out _);
+                double fmax = fIdeal.Max();
+                if (!(fmax > 0)) throw new InvalidOperationException("singleShotCorrelator: no fibre lies on the signal (check fibreCentreM, fibrePitchM, beamWidthM).");
+                var fm = new double[nFib]; var fd = new double[nFib]; var fOut = new double[nFib];
+                for (int j = 0; j < nFib; j++)
+                {
+                    double u1 = 1 - rnd.NextDouble(), u2 = rnd.NextDouble();
+                    fOut[j] = fIdeal[j] / fmax; fm[j] = fSeen[j] / fmax + (noise ? floor * Math.Abs(Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2)) : floor);
+                    fd[j] = tau0 + fx[j] * geo.SlopeSPerM;
+                }
+                double fmm = fm.Max();
+                o.Add("fibre_x_m", fx, "m", "centre of each fibre across the overlap");
+                o.Add("fibre_delay_s", fd, "s", "delay at each fibre centre");
+                o.Add("fibre_signal", fm.Select(v => v / fmm).ToArray(), "", "normalised signal of each fibre (with the floor)");
+                o.Add("fibre_signal_ideal", fOut, "", "fibre signal without noise or floor, normalised to the strongest fibre");
+                Tools.Put(o, "fibreCoreDelayS", core * geo.SlopeSPerM); Tools.Put(o, "fibrePitchDelayS", pitch * geo.SlopeSPerM);
             }
             double mm = meas.Max();
             o.Add("x_m", xs, "m", "position across the overlap (positive: later delay)");
@@ -173,7 +307,8 @@ namespace UltrafastEngine.Instruments
             o.Add("signal", meas.Select(v => v / mm).ToArray(), "", "normalised signal (with the camera floor)");
             o.Add("signal_db", meas.Select(v => 10 * Math.Log10(Math.Max(v / mm, 1e-300))).ToArray(), "dB", "normalised signal");
             o.Add("signal_ideal", ideal, "", "signal without noise or floor");
-            o.Add("signal_raw", raw, "W^2 s", "S(tau) = integral I_PT(t) I_S(t - tau) dt before normalisation (W^2 s for powers in W)");
+            if (energyPerPixel == null) o.Add("signal_raw", raw, "W^2 s", "S(tau) = integral I_PT(t) I_S(t - tau) dt before normalisation (W^2 s for powers in W)");
+            else o.Add("signal_energy_j", energyPerPixel, "J", "sum-frequency energy collected by each pixel (propagated model)");
             Tools.Put(o, "indexPt", nT); Tools.Put(o, "indexSampling", nS); Tools.Put(o, "groupIndexPt", ngT); Tools.Put(o, "groupIndexSampling", ngS);
             Tools.Put(o, "angleToSignalPtDeg", geo.AngleTRad * 180 / Math.PI); Tools.Put(o, "angleToSignalSamplingDeg", geo.AngleSRad * 180 / Math.PI);
             Tools.Put(o, "crossingAngleInsideDeg", crossIn * 180 / Math.PI);
@@ -199,7 +334,7 @@ namespace UltrafastEngine.Instruments
             o.Notes.Add("single-shot geometry: indices from " + how + (phaseDelay ? "; resolution from phase indices (the form of the paper's eq. (2))" : "; resolution with the crystal's group index")
                 + "; window " + (window * 1e12).ToString("G4", CultureInfo.InvariantCulture) + " ps for W = " + (W * 1e3).ToString("G3", CultureInfo.InvariantCulture)
                 + " mm, geometric resolution " + (resGeo * 1e12).ToString("G3", CultureInfo.InvariantCulture) + " ps, pixel " + (pixDelay * 1e12).ToString("G3", CultureInfo.InvariantCulture)
-                + " ps; the beams are not propagated through the crystal (flat-top overlap, no efficiency, depletion, scattering or face reflections)");
+                + (model == "analytic" ? " ps; the beams are not propagated through the crystal (flat-top overlap, no efficiency or depletion)" : " ps (analytic values; the propagated trace makes its own smearing)"));
             if (areaMeasured < 0.98 * areaExpected) o.Notes.Add("the delay window cuts the correlation: " + ((1 - areaMeasured / areaExpected) * 100).ToString("G3", CultureInfo.InvariantCulture) + " % of its area lies outside it");
             if (resGeo > 0 && resGeo < dt) o.Notes.Add("the geometric resolution is below the simulation time step");
         }

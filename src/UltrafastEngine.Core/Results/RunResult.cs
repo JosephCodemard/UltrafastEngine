@@ -55,6 +55,12 @@ namespace UltrafastEngine.Results
         /// probes, instrument locations and "end".</summary>
         public Engine.TailLedger TailLedger { get; set; }
         public Dictionary<string, PulseField> TailAt { get; } = new Dictionary<string, PulseField>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>The run-time Gaussian beam at the exit of each element that a kerrLens element before it (or itself) changed, by element id
+        /// (Engine/CarriedBeam.cs); elements not listed have the compile-time tracked beam (<c>CompiledElement.BeamOut</c>).</summary>
+        public Dictionary<string, Optics.BeamState> CarriedBeams { get; } = new Dictionary<string, Optics.BeamState>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The tracked beam at the exit of an element: the carried Kerr-lensed one if there is one, else <paramref name="compiled"/>.</summary>
+        public Optics.BeamState TrackedBeamAt(string id, Optics.BeamState compiled) => id != null && CarriedBeams.TryGetValue(id, out var b) ? b : compiled;
         public List<InstrumentOutput> Instruments { get; } = new List<InstrumentOutput>();
         /// <summary>Instruments compared with recorded data ("measured" in the instrument spec): residuals, chi^2,
         /// rms error, scalar readings. docs/reference/measured-data.md.</summary>
@@ -111,7 +117,16 @@ namespace UltrafastEngine.Results
             .Set("timeBandwidthProduct", R(s.TimeBandwidthProduct)).Set("pulseGddS2", R(s.PulseGddS2)).Set("pulseTodS3", R(s.PulseTodS3))
             .Set("centroidTimeS", R(s.CentroidTimeS)).Set("edgeEnergyFraction", R(s.EdgeEnergyFraction))
             .Set("peakCount", s.PeakCount).Set("fwhmEnergyFraction", R(s.FwhmEnergyFraction))
+            .Set("mainLobeFwhmS", R(s.MainLobeFwhmS)).Set("mainLobeEnergyFraction", R(s.MainLobeEnergyFraction)).Set("satellitePeakCount", s.SatellitePeakCount)
             .Set("stokes", JsonValue.FromArray(new[] { R(s.S1), R(s.S2), R(s.S3) })).Set("degreeOfPolarization", R(s.PolarizationDegree));
+
+        /// <summary>"T = 93.20 %" for a loss, "gain x4.2e+03" when the output holds more than ten times the input energy (an amplifier; a percentage of a seed would read 19,847,939,989 %), "T unknown" when it is not a number.</summary>
+        public static string TransmissionText(double ratio)
+        {
+            if (double.IsNaN(ratio) || double.IsInfinity(ratio)) return "T unknown";
+            if (ratio > 10.0) return "gain x" + ratio.ToString("G4", System.Globalization.CultureInfo.InvariantCulture);
+            return "T = " + ratio.ToString("P2", System.Globalization.CultureInfo.InvariantCulture);
+        }
 
         public JsonObject SummaryJson()
         {
@@ -209,6 +224,15 @@ namespace UltrafastEngine.Results
             o.Set("notes", JsonValue.FromArray(Notes));
             o.Set("warnings", JsonValue.FromArray(Warnings));
             o.Set("validity", new JsonArray(Validity.Select(v => (JsonValue)v.ToJson())));
+            var gridSpatial = Records.Where(r => r.Values.ContainsKey("boundaryEnergyFraction")).ToList();
+            if (gridSpatial.Count > 0)
+            {
+                // transverse grids: the element with the most energy at the grid edge, and the elements that were repeated on a wider grid
+                var worst = gridSpatial.OrderByDescending(r => r.Values["boundaryEnergyFraction"]).First();
+                o.Set("gridBoundary", new JsonObject().Set("worstElement", worst.Id).Set("worstEnergyFraction", worst.Values["boundaryEnergyFraction"])
+                    .Set("flaggedElements", JsonValue.FromArray(Validity.Where(v => v.Code == "gridBoundary").Select(v => v.ElementId)))
+                    .Set("widenedElements", JsonValue.FromArray(gridSpatial.Where(r => r.Values.TryGetValue("gridWidenings", out double w) && w > 0).Select(r => r.Id))));
+            }
             if (FidelityReport != null) o.Set("fidelityReport", FidelityReport);
             o.Set("unverifiedInputs", Compiled?.Provenance?.UnverifiedInputsJson() ?? new JsonArray());
             return o;
@@ -239,14 +263,14 @@ namespace UltrafastEngine.Results
                 list.Add(A(prefix + "_omega_rad_s", Executor.Crop(g.OmegaAbsolute, sl, sh, max), "rad/s", "absolute angular frequency"));
                 var wl = g.WavelengthAxisM();
                 list.Add(A(prefix + "_wavelength_m", Executor.Crop(wl, sl, sh, max), "m", "wavelength of each spectral sample"));
-                list.Add(A(prefix + "_spectrum", Executor.CropMax(sp, sl, sh, max), "arb.", "spectral power density per unit omega |Ax(w)|^2+|Ay(w)|^2"));
+                list.Add(A(prefix + "_spectrum", Executor.CropMax(sp, sl, sh, max), "grid units", "|Ax|^2+|Ay|^2 of the spectral envelope in grid units (unnormalised DFT, not per unit omega): the energy is sum * dtS / N, the energy per unit angular frequency |A|^2 dtS^2 / (2 pi)"));
                 list.Add(A(prefix + "_phase_x_rad", Executor.Crop(p.SpectralPhaseUnwrappedX(), sl, sh, max), "rad", "unwrapped spectral phase, x"));
                 if (max <= 0)
                 {
-                    list.Add(A(prefix + "_ax_re", p.Ax.Select(c => c.Real).ToArray(), "sqrt(W)", "spectral envelope Ax, real part (grid order)"));
-                    list.Add(A(prefix + "_ax_im", p.Ax.Select(c => c.Imaginary).ToArray(), "sqrt(W)", "spectral envelope Ax, imaginary part"));
-                    list.Add(A(prefix + "_ay_re", p.Ay.Select(c => c.Real).ToArray(), "sqrt(W)", "spectral envelope Ay, real part"));
-                    list.Add(A(prefix + "_ay_im", p.Ay.Select(c => c.Imaginary).ToArray(), "sqrt(W)", "spectral envelope Ay, imaginary part"));
+                    list.Add(A(prefix + "_ax_re", p.Ax.Select(c => c.Real).ToArray(), "sqrt(W) per bin", "spectral envelope Ax, real part, in grid order and grid units: the unnormalised DFT of the sqrt(W) envelope (a sum over time samples, no dt); times dtS it is the amplitude in sqrt(W) s"));
+                    list.Add(A(prefix + "_ax_im", p.Ax.Select(c => c.Imaginary).ToArray(), "sqrt(W) per bin", "spectral envelope Ax, imaginary part (grid units, as ax_re)"));
+                    list.Add(A(prefix + "_ay_re", p.Ay.Select(c => c.Real).ToArray(), "sqrt(W) per bin", "spectral envelope Ay, real part (grid units, as ax_re)"));
+                    list.Add(A(prefix + "_ay_im", p.Ay.Select(c => c.Imaginary).ToArray(), "sqrt(W) per bin", "spectral envelope Ay, imaginary part (grid units, as ax_re)"));
                 }
             }
             PulseArrays("input", Input);
@@ -262,7 +286,7 @@ namespace UltrafastEngine.Results
                 list.Add(A(pf + "_time_s", s.TimeS, "s", "probe " + s.Id));
                 list.Add(A(pf + "_power_w", s.PowerW, "W", "probe " + s.Id));
                 list.Add(A(pf + "_wavelength_m", s.WavelengthM, "m", "probe " + s.Id));
-                list.Add(A(pf + "_spectrum", s.SpectrumPerOmega, "arb.", "probe " + s.Id));
+                list.Add(A(pf + "_spectrum", s.SpectrumPerOmega, "grid units", "probe " + s.Id + ": |Ax|^2+|Ay|^2 in grid units (see output_spectrum)"));
                 list.Add(A(pf + "_phase_x_rad", s.PhaseRad, "rad", "probe " + s.Id));
             }
             foreach (var i in Instruments) foreach (var a in i.Arrays) list.Add(a);

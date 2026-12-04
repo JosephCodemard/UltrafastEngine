@@ -1,8 +1,8 @@
 # Future plugins and larger core updates (not scheduled)
 
 Internal page ([folder index](README.md)). Designs that are worked out but not scheduled. Each section says whether it is a **separate plugin**
-or a **core update**. Sizes are focused agent-days (S ≈ 1, M ≈ 2-3, L ≈ 4-6, XL ≥ 7). Decisions referred to are in [decisions.md](decisions.md);
-scheduled work is in [roadmap-internal.md](roadmap-internal.md).
+or a **core update**. Sizes are focused agent-days (S ≈ 1, M ≈ 2-3, L ≈ 4-6, XL ≥ 7). Decisions referred to are in [decisions.md](decisions.md).
+The work scheduled for 1.0.0 is in [history.md](history.md).
 
 | design | class | first tier worth building |
 |---|---|---|
@@ -20,7 +20,9 @@ scheduled work is in [roadmap-internal.md](roadmap-internal.md).
 **C1 frequency-dependent A_eff (M).** Table or expression for `effectiveAreaM2` / `modeFieldDiameterM`; Lægsgaard
 pseudo-field (Opt. Express 15, 16110 (2007)): nonlinear factor (1 + Ω/ω0)·[A_eff(ω0)/A_eff(ω)]^{1/4}. Tests: constant
 table equals today's run (1e-12); photon number conserved without Raman (1e-6); a linear A_eff slope shifts τ_shock as
-in Agrawal §2.3 and the Gaussian shock distance (Anderson & Lisak, PRA 27, 1393 (1983)), 5 %.
+in Agrawal §2.3 and the Gaussian shock distance (Anderson & Lisak, PRA 27, 1393 (1983)), 5 %. **Done in 1.0.0 (WP P10, 2026-11-29)** as `fiber.effectiveArea` and
+`fiber.shockTimeS`; the Lægsgaard form steepens with 1/ω0 − a/3 (a = d ln A_eff/dω), not Agrawal's 1/ω0 − a (that form does not
+conserve photons): the test checks the derived value ([fibres](../reference/fibers.md#frequency-dependent-effective-area)).
 
 **Multimode, tiers (owner chooses):**
 
@@ -47,7 +49,7 @@ IEEE PTL 2, 714 (1990)) to 1e-4; exact photon balance; small-signal limit equals
 | D1 low-rank operator | `lowRank`: A_out = Σ u_k ⟨v_k, A_in⟩, Tikhonov inverse | recover known singular values (1e-8) | M |
 | D1 learned operator | small MLP (dense + tanh) → spectral phase / amplitude; weights from NPZ; hand-written Adam and backprop | gradient vs finite differences (1e-6); fits a known map | L |
 | D2 ensemble Kalman | ES-MDA (Emerick & Reynolds 2013) | linear-Gaussian posterior equals Kalman within 3/√N | M |
-| D2 Bayesian optimisation | GP (Matérn 5/2, Cholesky) + expected improvement | Branin minimum 0.397887 within 1e-2 in ≤ 60 evaluations | M |
+| D2 Bayesian optimisation (**done in 1.0.0, WP MD1b, 2026-12-02**: estimator `bayesian`, [fitting](../plugins/fitting.md#estimators)) | GP (Matérn 5/2, Cholesky) + expected improvement | Branin minimum 0.397887 within 1e-2 in ≤ 60 evaluations | M |
 | D3 spatio-temporal operators | `pulseFrontTilt`, `spatialChirp`, `angularDispersion` on cartesian profiles and the tracked beam | set value read back by the `spaceTime` instrument | M |
 | D4 backward beyond linearisation | exact inverse Frantz-Nodvik through saturated gain; χ(2) by shooting (LM) from the linearised start | forward(backward(y)) = y (1e-6); depleted SHG tanh² inverted analytically | L |
 | D5 autodiff | problem-specific adjoints inside the design plugins first (TMM and QPM have cheap analytic gradients), then a reverse-mode layer over the linear terms; adjoint NLSE later | adjoint vs finite differences (1e-7) | L |
@@ -76,6 +78,8 @@ Most value for least risk: tiers 1 and 2. Tier 2 is where "our own crystals with
 hardware (custom PPLN / PPKTP masks can be ordered).
 
 ### E2. Coating / dielectric design (`plugins/coatingdesign`) -- feasibility: high, most useful to the MPC work
+
+**Built for 1.0.0 (2026-12-01 to 12-04) as `plugins/coatings` (history stages 102 to 133); the owner's requirements of that work are summarised in [decisions.md](decisions.md). The tiers below are the design reference; needle optimisation (tier 2) was not part of the built scope.**
 
 The core already has an Abelès TMM with complex indices, s/p and angle, so this is mostly design and optimisation.
 
@@ -128,3 +132,26 @@ contrast and a regen with switching. Open for the owner: which switch first (pic
 ## Rules for work on these items
 
 One working branch per item (`dev/...`), merged to `main` after `/verify` and a green CI. Shared files (changelog, status, roadmap pair, validation matrix) are updated by whoever merges. Hot files kept sequential: `Nonlinear.cs` (speed work, then waveguides, then GPU coverage), `CrystalElement.cs` (crystal design tier 2), `BuiltInElements.cs` (regenerate after each merge), `Gain/` (rate equations only after the waveguide work).
+
+
+## Moved from the roadmap (2026-12-01)
+
+Rows that were open in the old internal roadmap when its sections were removed, each with the reason it is not scheduled for 1.0.0.
+
+| item | why not now |
+|---|---|
+| Crystal band gaps from a published optical-gap measurement (BBO, LBO, KDP, KTP, LiNbO3 are estimated from the UV edge, `unverified`) | needs the owner's sources; catalogue status stays `unverified` and says so |
+| GPU plasma term in carrier-resolved propagation; exact (series) PPT / Keldysh rates on the device instead of the table (spatial elements: WP MB4) | the table is within 4e-6 in the ionised density; no user need |
+| `cellMode` as an element option or run mode, astigmatic injection, pulse (not only peak-power) Kerr lens | the calculators of WP MB3 cover the design use; an engine mode waits for a request |
+| XPW / cubic Kerr in the carrier-resolved model on the GPU (the 1-D, spatial and envelope GPU paths are done: X1-X3) | CPU path exists; no speed need |
+| Carrier-resolved propagation and spatial gain on the device | large, no user need yet |
+| Ensembles with user-response kernels and fixed steps | the stream-per-point path covers them |
+| AMD / Intel OpenCL and data-centre NVIDIA cards (full-rate FP64) | needs the hardware |
+| Live scores of all seven agent evals with a third agent family (Codex, Cursor) | owner-run (decision E20); adapters exist (AG3) |
+| CS2 n2 (3.0e-18 m²/W), 90 / 10 electronic-orientational split, 1.6 / 0.2 ps; BaF2 n2 (2.0e-20 m²/W) and σ = -1.2; rotational Raman `T2At1Bar` of N2, O2, CO2, H2; other n2 values; then re-run `liu-2013`, `shimizu-1967`, `kaur-2024` | needs the owner's papers |
+| LBO (Kato 1994), Jundt / Gayer LiNbO3 e-ray forms | needs the owner's papers |
+| Nd:YAG Stark lines (the emission fit is one 1064 nm line, about 8 % of 1/τ) | needs the owner's papers |
+| Stress: slice-by-slice retardation, radial / tangential lenses on the field, vector gain for a y input (Koechner, read from the source) | a package of its own |
+| W3: a comparison of `fiber.rateEquations` with a published, measured Yb-fibre amplifier (the tests use the closed form of the integrated rate equations) | no openly readable paper with full parameters found |
+| Z7: `plugins/zemax/HARDWARE-CHECKLIST.md` on a real OpticStudio (steps 3b, 3c, 4b-4e) | needs the owner on a machine with OpticStudio; the plugin stays marked experimental until then |
+| Q4: net48 under Mono on the development Mac | superseded: net48 runs on the real .NET Framework 4.8 on Windows and under Mono in CI |

@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """Beams crossing in a crystal: a background-free autocorrelator, and third-harmonic generation with a crossed second harmonic."""
 import os
-import sys
 
 import numpy as np
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "..", "python", "src"))
-import ultrafast as uf  # noqa: E402
-from ultrafast import build as b  # noqa: E402
+import ultrafast as uf
+from ultrafast import build as b
 
 C = 299792458.0
 TAU, W, ANGLE_DEG = 60e-15, 200e-6, 3.0

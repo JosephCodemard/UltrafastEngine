@@ -104,9 +104,10 @@ namespace UltrafastEngine.Gain
                     Executor.Combine(Materials.Select(t => (LinearTerm)new BulkTerm(t.M, t.L)), axis, out ph, out _, out _, out _);
                 }
                 double a = Math.Sqrt(1 - Loss);
+                var off = g.OmegaOffsetFromReport();   // the GDD / TOD about the pulse carrier: no group delay left at the frame (WP P9)
                 for (int i = 0; i < n; i++)
                 {
-                    double W = g.OmegaOffset[i];
+                    double W = off[i];
                     _h[i] = Complex.FromPolarCoordinates(a, ph[i] + 0.5 * GddS2 * W * W + TodS3 * W * W * W / 6);
                 }
                 _kerr = Materials.Sum(t => t.M.N2 * t.L) * g.OmegaCenter / PhysicalConstants.SpeedOfLightMPerS;
@@ -401,6 +402,7 @@ namespace UltrafastEngine.Gain
 
         public PulseField Execute(ActiveContext ctx, PulseField p)
         {
+            RateEquationDevices.Begin();
             var g = p.Grid; int n = g.N; var notes = ctx.Record.Notes; var r = ctx.Record;
             bool spatial = TransverseAware;
             double w0 = g.OmegaCenter, wmode = GainRun.ModeRadius(S, p, notes, ctx.Element.BeamIn);
@@ -409,7 +411,7 @@ namespace UltrafastEngine.Gain
             var axis = OmegaAxis.FromGrid(g);
             var bulk = new BulkTerm(S.Host, S.LengthM);
             Executor.Combine(new LinearTerm[] { bulk }, axis, out var phHost, out _, out _, out _);
-            ctx.Own = bulk.DispersionAt(w0);
+            ctx.Own = Executor.Reported(bulk, g);   // booked at the frame the host term removed (the pulse carrier, WP P9)
             // transverse grid
             ITransverseBasis basis = null; TransverseProfile prof = null;
             if (spatial)
@@ -560,6 +562,7 @@ namespace UltrafastEngine.Gain
             double rest0 = st.AseSeedJ;
             double rest = e0 - e1 + st.EnergyGainedJ + rest0;
             if (spatial && S.Properties?.Absorption != null) ctx.Energy("absorption", rest); else ctx.Energy("numerical", rest);
+            { var dn = RateEquationDevices.Note(); if (dn != null) notes.Add(dn); }   // where the rate equations ran (WP G5)
             return q;
         }
 
@@ -597,12 +600,13 @@ namespace UltrafastEngine.Gain
 
         public PulseField Execute(ActiveContext ctx, PulseField p)
         {
+            RateEquationDevices.Begin();
             var g = p.Grid; int n = g.N; var notes = ctx.Record.Notes; var r = ctx.Record;
             double w0 = g.OmegaCenter, wmode = GainRun.ModeRadius(S, p, notes, ctx.Element.BeamIn), e0 = p.TotalEnergyJ();
             var axis = OmegaAxis.FromGrid(g);
             var bulk = new BulkTerm(S.Host, S.LengthM);
             // the host's carrier phase and delay, per pass; a regenerative amplifier's count is not known yet, so its phase is not stated
-            { var host = bulk.DispersionAt(p.Grid.OmegaCenter); ctx.Own = new DispersionPoint { FramePhaseRad = host.FramePhaseRad * Passes, FrameDelayS = host.FrameDelayS * Passes }; ctx.PhaseLost = Geometry == "regenerative"; }
+            { var host = Executor.Reported(bulk, p.Grid); ctx.Own = new DispersionPoint { FramePhaseRad = host.FramePhaseRad * Passes, FrameDelayS = host.FrameDelayS * Passes }; ctx.PhaseLost = Geometry == "regenerative"; }
             Executor.Combine(new LinearTerm[] { bulk }, axis, out var phHost, out _, out _, out _);
             var gc = new GainCrystal(S.Medium, S.LengthM, S.Slices, S.Pump, wmode, null, S.Doping);
             if (S.Ase) gc.Ase = new Random(S.AseSeed);
@@ -707,6 +711,7 @@ namespace UltrafastEngine.Gain
             if (aseJ != 0) { ctx.Energy("ASE (spontaneous emission)", -aseJ); r.Values["aseSeedEnergyJ"] = aseJ; }
             ctx.Energy(regen ? "cavity loss" : "between-pass loss", betweenLoss);
             ctx.Energy("numerical", e0 - e1 + gained + aseJ - betweenLoss);
+            { var dn = RateEquationDevices.Note(); if (dn != null) notes.Add(dn); }   // where the rate equations ran (WP G5)
             return q;
         }
 
@@ -798,7 +803,7 @@ namespace UltrafastEngine.Gain
                 if (ssv.Kind == JsonKind.Bool) s.SteadyState = ssv.AsBool();
                 else { var so = ssv.AsObject(); s.SteadyState = so.GetBool("enabled", true); s.MaxPulses = so.GetInt("maxPulses", s.MaxPulses); s.Tolerance = so.GetDouble("tolerance", s.Tolerance); }
             }
-            s.SingleShotPumpS = c.Num(e, "pumpDurationS", double.NaN);
+            s.SingleShotPumpS = c.Num(e, "pumpDurationS", j.GetObject("pump")?.GetDouble("pumpDurationS", double.NaN) ?? double.NaN);   // element key, or inside "pump"
             s.Ase = j.GetBool("ase", false); s.AseSeed = j.GetInt("aseSeed", 7);
             s.AseModel = AseSpec.FromJson(j["aseModel"]);
             if (j.Has("dopingProfile")) s.Doping = c.Registry.Create<ISpatialField>("field", ModelSpec.FromJson(j["dopingProfile"], ModelSource.SystemData, origin + ".dopingProfile"));

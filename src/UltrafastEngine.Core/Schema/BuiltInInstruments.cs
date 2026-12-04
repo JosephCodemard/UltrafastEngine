@@ -100,7 +100,10 @@ namespace UltrafastEngine.Schema
                 .Bool("noise", "Fluctuating detector background (else a flat floor)", "true").Int("seed", "Noise seed", "1")
                 .Num("saturationLevel", "", "Detector saturation: the reading (signal x attenuation + floor) is clipped at this level, relative to the unattenuated peak (0 or omitted: none)", "0")
                 .P("segments", ParamType.Any, "", "Attenuation-range stitching: a list of {fromS, toS, attenuation (or gain), noiseFloor} -- the signal in that delay range is measured through the attenuation (power factor) and divided by it afterwards, so the floor rises as 1/attenuation and saturation moves up accordingly")
-                .Num("resolutionS", "s", "Extra temporal resolution (Gaussian FWHM)", "0").Num("shgAcceptanceFwhmM", "m", "SHG crystal acceptance (SH wavelength FWHM)")
+                .Num("resolutionS", "s", "Extra temporal resolution (Gaussian FWHM)", "0").Num("shgAcceptanceFwhmM", "m", "SHG crystal acceptance (SH wavelength FWHM, Gaussian); same as a numeric response")
+                .P("response", ParamType.Any, "", "Phase-matching / spectral response of the second-harmonic gate (an intensity curve over the SH wavelength): a number (Gaussian FWHM, m) or {shape: gaussian | sinc2 | table, fwhmM, detuningM, wavelengthsM, values}. A fit parameter: instrument:NAME/response (number) or instrument:NAME/response/fwhmM. The output toccKappa follows it")
+                .P("probeResponse", ParamType.Any, "", "Spectral response of the detected fundamental (probe) channel, an intensity curve over the fundamental wavelength: the same forms as response. A feature spectrally apart from the main pulse is weighted by it. Fit path instrument:NAME/probeResponse")
+                .P("satellites", ParamType.Any, "", "true or {thresholdFactor (10, x the floor), mainWindowS (5 x trace FWHM around the highest reading is left out; 0: the cluster holding it), mergeS, ghostToleranceDb (3), matchToleranceS, maxCount (20), sources: [{name, delayS} or {name, plateThicknessM, groupIndex, orders}]}: finds the satellites in the trace, flags the gate artefacts (level = square of the mirrored feature), matches known sources and estimates the noise floor")
                 .P("polarization", ParamType.Any, "", "\"total\", \"x\", \"y\" or an analyser angle in degrees", "\"total\"")
                 .P("gateArm", ParamType.Any, "", "Elements in the gate arm only: {elements: [...], materials: {...}}. The second-harmonic gate (at lambda0/2) passes them before the sum-frequency step; the probe channel does not. Window: the instrument's (grid.windowS or grid.tail) must hold the replicas")
                 .Arr("probeDelaysS", "s", "Delays at which to report the contrast in dB").Num("windowS", "s", "Pre/post window around the peak", "5 x FWHM"));
@@ -161,7 +164,24 @@ namespace UltrafastEngine.Schema
                 .Int("points", "Camera pixels across the overlap", "256").Num("delayOffsetS", "s", "Delay at the centre of the overlap", "0")
                 .Num("dynamicRangeDb", "dB", "Camera floor below the peak", "60").Num("noiseFloor", "", "Floor relative to the peak (alternative to dynamicRangeDb)")
                 .Bool("noise", "Fluctuating floor (else flat)", "true").Int("seed", "Noise seed", "1")
-                .Num("windowAroundPeakS", "s", "Pre / post-pulse contrast is read outside this distance from the peak", "5 x FWHM"));
+                .Num("windowAroundPeakS", "s", "Pre / post-pulse contrast is read outside this distance from the peak", "5 x FWHM")
+                .Enum("model", new[] { "analytic", "propagated" }, "analytic: the correlation of the intensities with the depth rectangle; propagated: the crossed beams through the crystal with the chi(2) stepper, one 1-D sum-frequency run per column", "analytic")
+                .Num("beamHeightM", "m", "propagated: height H of the flat-top overlap (the area W x H sets the intensities)", "beamWidthM")
+                .Num("deffPmPerV", "pm/V", "propagated: effective nonlinear coefficient of the sum-frequency process", "2")
+                .Num("samplingEnergyJ", "J", "propagated: energy of the sampling pulse over the overlap", "the pulse energy")
+                .Int("steps", "propagated: fixed RK4IP steps through the crystal (0: from the walk and the coupling)", "0")
+                .Int("samplesPerPixel", "propagated: columns averaged per pixel", "ceil(2 pixel delay / pulse FWHM), at most 16")
+                .Bool("faceReflections", "Ghosts from two reflections between the crystal faces: the pulse under test follows itself by 2 n_g L / (c cos a) with intensity R^2 (a post-pulse), the sampling pulse likewise (a pre-pulse in the trace)", "false")
+                .Num("faceReflectancePt", "", "Intensity reflectance R of one face at the pulse under test (ghost intensity R^2)", "Fresnel, normal incidence, ((n-1)/(n+1))^2")
+                .Num("faceReflectanceSampling", "", "The same at the sampling pulse", "Fresnel, normal incidence")
+                .Num("ghostDelayPtS", "s", "Ghost delay of the pulse under test (e.g. a window in the beam), instead of 2 n_g L / (c cos a)").Num("ghostDelaySamplingS", "s", "Ghost delay of the sampling pulse, instead of 2 n_g L / (c cos a)")
+                .Num("airScatterFraction", "", "Fraction of the signal energy scattered in the air before the detector: an even floor over all pixels of that fraction of the mean signal", "0")
+                .Num("stripeWidthM", "m", "Width of a neutral-density stripe on the detector (switches the stripe filter on)").Num("stripeCentreM", "m", "Centre of the stripe from the middle of the overlap", "0")
+                .Num("stripeTransmission", "", "Intensity transmission of the stripe", "0.01")
+                .Bool("stripeCorrection", "Divide the stripe's transmission out of the reported trace (the scatter floor is amplified with it)", "false")
+                .Int("fibreCount", "Fibres of a linear array that replaces the camera (adds fibre_* outputs); 0: camera only", "0")
+                .Num("fibrePitchM", "m", "Fibre pitch (with fibreCount)").Num("fibreCoreM", "m", "Fibre core diameter: each fibre integrates the signal over it (with fibreCount)")
+                .Num("fibreCentreM", "m", "Centre of the array from the middle of the overlap", "0"));
         }
 
         private static void Models(Action<ComponentSpec> add)
@@ -170,13 +190,56 @@ namespace UltrafastEngine.Schema
             add(new ComponentSpec("modelCommon", "core", "Keys every model object accepts.")
                 .Str("kind", "Model kind", required: true).Str("name", "Callback / library name").Str("source", "Provenance label").Str("reference", "Literature reference"));
             add(new ComponentSpec("model:beam", "gaussian", "Gaussian beam w(z) = w0 sqrt(1 + ((z - zWaist)/zR)^2).").DocAt(D + "beam")
-                .Num("w0M", "m", "Waist 1/e^2 radius").Num("w0xM", "m", "Waist in x").Num("w0yM", "m", "Waist in y")
+                .Num("w0M", "m", "Waist 1/e^2 radius").Num("w0xM", "m", "Waist in x (w0XM is read too, like zWaistXM)").Num("w0yM", "m", "Waist in y (w0YM is read too)")
                 .Num("zWaistM", "m", "Waist position from the element start", "0").Num("zWaistXM", "m", "Waist position x").Num("zWaistYM", "m", "Waist position y")
                 .Num("m2", "", "Beam quality", "1").Num("m2x", "", "M^2 in x").Num("m2y", "", "M^2 in y")
                 .Num("wavelengthM", "m", "Wavelength (filled in from the carrier)").Num("n", "", "Index of the medium (filled in from the material)")
                 .Num("zRayleighM", "m", "Rayleigh range (instead of wavelength)").Num("zRayleighXM", "m", "Rayleigh range x").Num("zRayleighYM", "m", "Rayleigh range y"));
             add(new ComponentSpec("model:beam", "constant", "Constant beam size.").Num("radiusM", "m", "1/e^2 radius").Num("radiusXM", "m", "x radius").Num("radiusYM", "m", "y radius").Num("areaM2", "m^2", "Effective area"));
             add(new ComponentSpec("model:beam", "sampled", "Beam radii sampled along z (e.g. from OpticStudio).").Arr("zM", "m", "Positions").Arr("radiusM", "m", "Radii").Arr("radiusXM", "m", "x radii").Arr("radiusYM", "m", "y radii"));
+            // coating kinds (CoatingFactory, Physics/Interfaces.cs): not registry models, declared so the schema and options.md document their keys
+            const string C = "reference/coatings.md#coating-kinds";
+            add(new ComponentSpec("model:coating", "none", "Bare surface (Fresnel only); also \"bare\".").DocAt(C));
+            add(new ComponentSpec("model:coating", "stack", "A thin-film stack from explicit layers (transfer matrix).").DocAt(C)
+                .P("layers", ParamType.Array, "", "List of {material, thicknessM | qwot}; qwot = optical thickness in quarter waves at the design wavelength", required: true)
+                .Num("designWavelengthM", "m", "Design wavelength for qwot (default: the carrier)").Str("name", "Label").P("lidt", ParamType.Any, "", "Damage threshold {fluenceJPerCm2, pulseDurationS}"));
+            add(new ComponentSpec("model:coating", "quarterWave", "A stack from a design string such as \"(HL)^14 H\".").DocAt(C)
+                .Str("design", "Design string: H, L, M layers, groups and powers", required: true).Num("designWavelengthM", "m", "Design wavelength (default: the carrier)")
+                .Str("H", "High-index material", "Ta2O5").Str("L", "Low-index material", "SiO2_film").Str("M", "Medium-index material").Str("name", "Label").P("lidt", ParamType.Any, "", "Damage threshold"));
+            add(new ComponentSpec("model:coating", "ideal", "A specified coating: reflectance R (default 1), equal for s and p unless Rs / Rp are given.").DocAt(C)
+                .Num("R", "", "Reflectance", "1").Num("Rs", "", "s reflectance").Num("Rp", "", "p reflectance").Num("T", "", "Transmittance (default 1 - R)").Num("Ts", "", "s transmittance").Num("Tp", "", "p transmittance")
+                .Num("phaseRad", "rad", "Reflection phase", "0").P("lidt", ParamType.Any, "", "Damage threshold"));
+            add(new ComponentSpec("model:coating", "ar", "An anti-reflection coating: as ideal with R = 0.0025.").DocAt(C)
+                .Num("R", "", "Reflectance", "0.0025").Num("Rs", "", "s reflectance").Num("Rp", "", "p reflectance").Num("T", "", "Transmittance (default 1 - R)").P("lidt", ParamType.Any, "", "Damage threshold"));
+            add(new ComponentSpec("model:coating", "gdd", "A dispersive mirror: reflectance and a polynomial phase about a reference wavelength.").DocAt(C)
+                .Num("R", "", "Reflectance", "0.999").Num("gddS2", "s^2", "GDD", "0").Num("todS3", "s^3", "TOD", "0").Num("fodS4", "s^4", "FOD", "0")
+                .Num("referenceWavelengthM", "m", "Wavelength of the expansion (default: the carrier)").P("lidt", ParamType.Any, "", "Damage threshold"));
+            add(new ComponentSpec("model:coating", "gddRipple", "A dispersive mirror with a sinusoidal GDD (and reflectance) ripple; also \"chirped\".").DocAt(C)
+                .Num("R", "", "Reflectance", "0.998").Num("gddS2", "s^2", "GDD").Num("gddFs2", "fs^2", "GDD (alternative)").Num("todS3", "s^3", "TOD").Num("todFs3", "fs^3", "TOD (alternative)")
+                .Num("rippleGddS2", "s^2", "GDD ripple amplitude").Num("rippleGddFs2", "fs^2", "GDD ripple amplitude (alternative)").Num("reflectanceRipple", "", "Reflectance ripple amplitude")
+                .Num("ripplePeriodNm", "nm", "Ripple period in wavelength").Num("ripplePeriodThz", "THz", "Ripple period in frequency").Num("ripplePeriodRadPerS", "rad/s", "Ripple period in angular frequency")
+                .Num("ripplePhaseRad", "rad", "Ripple phase").Num("referenceWavelengthM", "m", "Reference wavelength (default: the carrier)").P("lidt", ParamType.Any, "", "Damage threshold"));
+            add(new ComponentSpec("model:coating", "table", "Tabulated reflectance / transmittance / phase against wavelength (keys as in docs/reference/coatings.md).").DocAt(C)
+                .Arr("wavelengthsM", "m", "Wavelengths").Arr("wavelengthsNm", "nm", "Wavelengths (alternative)").Arr("wavelengthsUm", "um", "Wavelengths (alternative)").Str("name", "Label").P("lidt", ParamType.Any, "", "Damage threshold"));
+            add(new ComponentSpec("model:coating", "efficiency", "A power efficiency for s and p (gratings, special surfaces), used in reflect and diffract modes.").DocAt(C)
+                .Num("efficiency", "", "Efficiency of both polarisations", "1").Num("s", "", "s efficiency").Num("p", "", "p efficiency").P("lidt", ParamType.Any, "", "Damage threshold"));
+            // spatial field kinds (Models/SpatialFields.cs): indexProfile, absorptionProfile, n2Scale, dopingProfile
+            const string F = "reference/spatial-properties.md#field-kinds";
+            add(new ComponentSpec("model:field", "constant", "A constant value.").DocAt(F).Num("value", "", "Value", required: true));
+            add(new ComponentSpec("model:field", "expression", "An expression in x, y, z, r, theta and params.").DocAt(F)
+                .Str("expr", "Expression, e.g. \"-2e-4*(r/1e-3)^2\"", required: true).Free("params", ParamType.Object, "Named constants used in expr"));
+            add(new ComponentSpec("model:field", "gaussian", "amplitude exp(-(r / radiusM)^2) + background (super-Gaussian of the given order).").DocAt(F)
+                .Num("amplitude", "", "Peak value", "1").Num("radiusM", "m", "1/e radius", required: true).Int("order", "Super-Gaussian order", "1")
+                .Num("centerXM", "m", "Centre x", "0").Num("centerYM", "m", "Centre y", "0").Num("background", "", "Value far from the centre", "0"));
+            add(new ComponentSpec("model:field", "superGaussian", "As gaussian with order 4.").DocAt(F)
+                .Num("amplitude", "", "Peak value", "1").Num("radiusM", "m", "Radius", required: true).Int("order", "Order", "4")
+                .Num("centerXM", "m", "Centre x", "0").Num("centerYM", "m", "Centre y", "0").Num("background", "", "Value far from the centre", "0"));
+            add(new ComponentSpec("model:field", "table", "Values on axes (x, y, z, r in any combination), interpolated.").DocAt(F)
+                .Str("axes", "Axes of the table, e.g. \"r\" or \"xy\"", "r").P("values", ParamType.Array, "", "Values (C order over the axes)", required: true)
+                .Arr("r", "m", "Axis values of r, strictly ascending (required when \"r\" is in axes)").Arr("x", "m", "Axis values of x, strictly ascending (required when \"x\" is in axes)")
+                .Arr("y", "m", "Axis values of y, strictly ascending (required when \"y\" is in axes)").Arr("z", "m", "Axis values of z, strictly ascending (required when \"z\" is in axes)")
+                .P("outside", ParamType.Any, "", "A number used outside the table, or \"clamp\" (default): the edge values continue"));
+            add(new ComponentSpec("model:field", "callback", "A host-language function f(x, y, z) registered by name.").DocAt(F).Str("name", "Registered callback name", required: true));
             add(new ComponentSpec("model:index", "sellmeier", "Sellmeier: n^2 = A + sum B lambda^2 / (lambda^2 - C) (lambda in um, C in um^2).").DocAt(D + "kinds-per-category")
                 .Arr("B", "", "B coefficients").Arr("C", "um^2", "C coefficients").Num("A", "", "Constant term", "1"));
             add(new ComponentSpec("model:index", "constant", "Constant index.").Num("value", "", "Index"));
@@ -208,6 +271,16 @@ namespace UltrafastEngine.Schema
                 .Str("expr", "Expression in t (s) and the entries of params", null, true).Num("fR", "", "Raman (delayed) fraction of n2").Num("anisotropicFraction", "", AF, "0"));
             add(new ComponentSpec("model:delayedResponse", "callback", "Delayed response h(t) from a registered callback, normalised to unit integral on the grid and forced causal.").DocAt(R).Open()
                 .Str("name", "Registered callback name", null, true).Num("fR", "", "Raman (delayed) fraction of n2").Num("anisotropicFraction", "", AF, "0"));
+            const string TR = "reference/models.md#the-time-domain-response-nt-i";
+            const string MEM = "How long (s) the index change lasts after the light that drives it; the auto grid makes the window hold it (needed when the response convolves the intensity on the periodic window)";
+            add(new ComponentSpec("model:timeResponse", "expression", "Delta n(t) = expr + i exprIm from expressions in t, I, F (running fluence), ... and the entries of params, added to the Kerr response or replacing it.").DocAt(TR).Open()
+                .Str("expr", "Real part of Delta n (expression)", "0").Str("exprRe", "Alternative name of expr").Str("exprIm", "Imaginary part of Delta n (positive = absorption)")
+                .Bool("carrierResolved", "The response varies on the optical-cycle scale: propagate the element with the real field", "false")
+                .Num("memoryS", "s", MEM));
+            add(new ComponentSpec("model:timeResponse", "callback", "Delta n(t) from a registered callback (C#, Python, C API).").DocAt(TR).Open()
+                .Str("name", "Registered callback name", null, true)
+                .Bool("carrierResolved", "The response varies on the optical-cycle scale", "as registered")
+                .Num("memoryS", "s", MEM));
         }
     }
 }

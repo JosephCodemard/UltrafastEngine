@@ -19,24 +19,34 @@ was used -- given or default -- so a results file says exactly which instrument 
 each a `name`; a repeated or missing name is made unique (`spectrometer_plate`, `spectrometer_plate_2`, ...), with a
 warning when a name you gave is used twice.
 
-| kind | parameters | reports |
+There are 24 kinds. Every key, with its unit and default, is in the [option reference](options.md#instruments); the table gives what each kind reports and the keys that decide its answer.
+
+| kind | what it reports (key results) | keys that matter |
 |---|---|---|
-| `energyMeter` (`powerMeter`) | `rangeM` [min, max], `polarizerDeg`, `repRateHz` | energyJ, averagePowerW, transmissionFromInput; with `rangeM` the edge bins count with the fraction of the bin inside the band (error falls as the square of the bin width) |
-| `spectrometer` | `resolutionM` (Gaussian FWHM), `rangeM`, `points`, `polarizerDeg`, `normalize` (`peak` / `area` / `none` = J/m), `db`, `wavelengthOffsetM` | spectrum vs wavelength; peak, centroid, FWHM, RMS and -10 dB widths |
-| `scope` (`photodiode`) | `riseTimeS` or `bandwidthHz`, `points` | detected power vs time (impulse-response limited), FWHM, peak |
-| `autocorrelator` | `type`: `intensity` (default) or `interferometric`; `rangeS`, `points`, `resolutionS` (delay resolution), `shgAcceptanceFwhmM` (crystal bandwidth) | trace; AC FWHM and deconvolved FWHM (Gaussian sqrt2, sech^2 1.543); IAC peak-to-background (8:1; the delay axis is symmetric with an odd number of points, so it contains d = 0, step lambda0/(16 c); if `points` forces a coarser step a note says the fringes are under-sampled; the background is the separated-pulse level 2 sum I^2) |
-| `frog` | `type`: `shg` (default), `pg` (polarisation gate) or `sd` (self-diffraction); `points` (default 256), `spectralResolutionM`, `shgAcceptanceFwhmM` | trace [delay, frequency], axes, marginals; `frogType` ([FROG geometries](#frog-geometries)) |
-| `xfrog` (`sfgFrog`) | `reference` (the known gate pulse, a run-spec pulse object), `points`, `spectralResolutionM` | cross-correlation FROG trace at the sum frequency; the reference field is stored with it ([FROG geometries](#frog-geometries)) |
-| `dscan` | `material` + `insertionM` [min, max], or `gddRangeS2` [min, max]; `steps`, `spectralResolutionM`, `shgAcceptanceFwhmM` | SHG trace vs insertion/GDD, integrated SHG, FWHM vs scan, optimum |
-| `contrast` | `resolutionS`, `windowS`, `dynamicRangeDb` | intensity in dB; pre/post-pulse contrast; pedestal energy fraction |
-| `polarimeter` | `points`, `extinctionRatio` | Stokes s1, s2, s3 (integrated and vs wavelength), degree of polarisation, azimuth, ellipticity |
-| `pulseSummary` | | every scalar pulse metric (see results.md) |
-| `compressor` | `optimizeTod` (true), `maxN` | ideal compressor: the GDD/TOD that maximises peak power, compressed FWHM, Strehl |
-| `conversion` | `at`: an active element (crystal) | energy and photon number of the main output and every by-product, aux energy in, efficiencies (vs input, vs all energy in), by-product centroids |
-| `phaseMatchingCurve` | `at`: a crystal; `scan`: `angle` (`rangeDeg`), `wavelength` (`rangeM`), `temperature` (`rangeK`), `period` (`rangeM`); `points` | low-conversion sinc²(ΔkL/2) and Δk vs the scan variable, peak, FWHM ([Crystals](crystals.md)) |
-| `delayScan` | `at`: a crystal with aux beams; `fromS`, `toS`, `points` | re-runs the crystal on the pulse that entered it for each aux delay: output energy vs delay, optimum |
-| `beamProfile` | `at`: after an element with a transverse model | fluence vs radius (radial) or x / y cuts and map (cartesian); second-moment radius about the centroid, M² (`m2`, and `m2Y` on 2-D grids), true peak fluence ([Spatial models](transverse.md)) |
-| `crossCorrelator` (`thirdOrderCorrelator`) | `rangeS`, `stepS` / `points`, `fineStepS` + `fineRangeS`, `dynamicRangeDb` (110), `noise`, `resolutionS`, `shgAcceptanceFwhmM`, `polarization`, `probeDelaysS`, `gateArm` | third-order correlation vs delay (linear and dB, with and without noise), pre/post-pulse contrast and their delays, contrast at chosen delays ([below](#crosscorrelator)) |
+| `energyMeter` (`powerMeter`) | `energyJ`, `averagePowerW`, `transmissionFromInput`; with `rangeM` the edge bins count with the fraction of the bin inside the band (error falls as the square of the bin width) | `rangeM`, `polarizerDeg`, `repRateHz` |
+| `spectrometer` | spectrum vs wavelength; peak, centroid, FWHM, RMS and -10 dB widths | `resolutionM` (Gaussian FWHM), `rangeM`, `points`, `normalize` (`peak`, `area`, `none` = J/m), `wavelengthOffsetM` |
+| `scope` (`photodiode`) | detected power vs time (impulse-response limited), FWHM, peak | `riseTimeS` or `bandwidthHz` |
+| `autocorrelator` | trace; `acFwhmS`, `pulseFwhmGaussianS` (AC FWHM / √2) and `pulseFwhmSech2S` (AC FWHM / 1.5427); interferometric: `peakToBackground` (8:1; see below) | `type` (`intensity`, `interferometric`), `resolutionS`, `shgAcceptanceFwhmM`; `rangeS` and `points` apply to the interferometric type only |
+| `frog` | trace [delay, frequency], axes, marginals, `frogType` ([FROG geometries](#frog-geometries)) | `type` (`shg`, `pg`, `sd`), `points`, `spectralResolutionM` |
+| `xfrog` (`sfgFrog`) | cross-correlation FROG trace at the sum frequency; the reference field is stored with it | `reference` (required), `points` |
+| `dscan` | SHG trace vs insertion or GDD, integrated SHG, FWHM vs scan, optimum | `material` + `insertionM`, or `gddRangeS2`; `steps` |
+| `contrast` | intensity in dB; pre/post-pulse contrast; pedestal energy fraction | `resolutionS`, `windowS`, `dynamicRangeDb` |
+| `crossCorrelator` (`thirdOrderCorrelator`) | third-order correlation vs delay, pre/post-pulse contrast and delays ([below](#crosscorrelator)) | `rangeS`, `stepS`, `dynamicRangeDb`, `gateArm` |
+| `singleShotCorrelator` | delay trace from one camera frame ([below](#singleshotcorrelator)) | `crossingAngleDeg`, `beamWidthM`, `crystalLengthM` |
+| `polarimeter` | Stokes `s1`, `s2`, `s3` (integrated and vs wavelength), `degreeOfPolarization`, `azimuthDeg`, `ellipticityAngleDeg` | `extinctionRatio` |
+| `pulseSummary` | every scalar pulse metric of [Results](results.md#pulse-metrics-input-output-and-per-element-pulse), including the [main-lobe](results.md#main-lobe-of-a-multi-peaked-pulse) fields | none |
+| `compressor` | the GDD/TOD that maximises peak power, compressed FWHM, `compressedMainLobeFwhmS`, `compressedMainLobeEnergyFraction`, Strehl | `optimizeTod` |
+| `conversion` | energy and photon number of the main output and every by-product, aux energy in, efficiencies, by-product centroids | `at`: an active element |
+| `phaseMatchingCurve` | low-conversion sinc²(ΔkL/2) and Δk vs the scan variable, peak, FWHM ([Crystals](crystals.md)) | `at`: a crystal; `scan` (`angle`, `wavelength`, `temperature`, `period`) |
+| `delayScan` | re-runs the crystal on the pulse that entered it for each aux delay: output energy vs delay, optimum | `at`: a crystal with aux beams; `fromS`, `toS` |
+| `beamProfile` | fluence vs radius (radial) or x / y cuts and map (cartesian); second-moment radius, `m2` (`m2Y` on 2-D grids), true peak fluence ([Spatial models](transverse.md)) | `at`: after an element with a transverse model |
+| `camera` (`nearFieldCamera`, `farFieldCamera`) | fluence image, radii, centroid, `strehlRatio` ([Camera](#camera)) | `imaging`, `sensor` |
+| `wavefrontSensor` | wavefront map, slope maps, Zernike coefficients ([Wavefront sensor](#wavefront-sensor)) | `pixels`, `zernikeTerms` |
+| `wigner`, `fieldProbe`, `spaceTime` | virtual instruments ([below](#virtual-instruments)) | see there |
+
+Repeated names: the default name is the kind at `end` and `kind_<id>` elsewhere. A repeated name is made unique with a suffix (`spectrometer_plate_2`); the run warns when a name you gave is used twice and notes it otherwise.
+
+The IAC `peakToBackground` ratio is 8:1 for a transform-limited pulse. The delay axis is symmetric with an odd number of points, so it contains d = 0, with step λ0/(16 c). If `points` forces a coarser step, a note says the fringes are under-sampled. The background is the separated-pulse level, 2 Σ I².
 
 <!-- anchors for links from the generated option reference -->
 <span id="autocorrelator"></span><span id="beamprofile"></span><span id="compressor"></span><span id="contrast"></span><span id="conversion"></span><span id="delayscan"></span><span id="dscan"></span><span id="energymeter"></span><span id="frog"></span><span id="phasematchingcurve"></span><span id="polarimeter"></span><span id="pulsesummary"></span><span id="scope"></span><span id="spectrometer"></span><span id="wavefrontsensor"></span>
@@ -47,15 +57,14 @@ warning when a name you gave is used twice.
 |---|---|
 | `at`, `name` | where the instrument sits, and its name in the results |
 | `sampling` | what part of the beam it sees: near / far field, pinhole, fibre, slit ([below](#sampling-where-the-instrument-looks)) |
-| `filter` | a spectral filter model in front of it -- optics, a band-pass, the detector's spectral response; applied to the field before it is measured (any [filter model](models.md#kinds-per-category): `constant`, `table`, `gaussian`, `expression`, `callback`) |
+| `filter` | a spectral filter model in front of it -- optics, a band-pass, the detector's spectral response; applied to the field before it is measured (any [filter model](models.md#kinds-per-category): `constant`, `table`, `gaussian`, `superGaussian`, `expression`, `callback`) |
 | `detector` | the read-out of the recorded trace ([below](#detector-model)) |
 | `axis` | where a curve instrument takes its readings: explicit points or a scan grid, pixel / bin width, resolution ([below](#axis-where-readings-are-taken)) |
 | `measured` | your recording, compared on its own axis, range and resolution ([Measured data](measured-data.md)); used by fits |
 
 Every instrument output carries a `settings` block with each parameter in effect (given or default), so a results
-file states exactly which device -- resolution, range, sampling, detector -- produced each reading. Virtual
-instruments (`pulseSummary`, `compressor`, `wigner`, `fieldProbe`, `spaceTime`, `beamProfile`, `conversion`) are
-ideal by design: they report the field itself.
+file states exactly which device -- resolution, range, sampling, detector -- produced each reading. Ideal
+instruments (`pulseSummary`, `compressor`, `wigner`, `fieldProbe`, `spaceTime`, `beamProfile`, `conversion`, `phaseMatchingCurve`, `delayScan`) report the field itself and ignore `detector`.
 
 ### Detector model
 
@@ -78,7 +87,7 @@ ideal by design: they report the field itself.
 
 It acts on the recorded arrays and readings of the spectrometer, scope, autocorrelator, FROG, d-scan and energy
 meter, and the width and peak readings (FWHM, centroid, peak) are then re-evaluated on the detected trace. Cameras
-(`sensor`) and the cross-correlator have detector models of their own. Leave the detector out when you fit a model to
+(`sensor`), the cross-correlator (`dynamicRangeDb`, `noiseFloor`, `noise`, `seed`, `saturationLevel`, `segments`) and the single-shot correlator (`dynamicRangeDb`, `noiseFloor`, `noise`, `seed`) have detector models of their own; `saturationLevel` and `segments` are not `detector` keys. Leave the detector out when you fit a model to
 measured data: the recording has the noise, the model should not.
 
 ### Detector presets
@@ -192,6 +201,28 @@ S(τ) = ∫ I(t) G(t - τ) dt.
   power factor) and divided by it afterwards, so its floor rises as 1/attenuation and a strong peak no longer saturates.
   Example: `"saturationLevel": 0.5, "segments": [{"fromS": -2e-12, "toS": 2e-12, "attenuation": 1e-3}]`. Notes count the
   saturated points.
+* **Gate response** (`response`). The phase-matching window of the doubling crystal is an intensity curve R over the second-harmonic
+  wavelength, applied to the gate field as H = sqrt(R) (`sinc2` keeps the sign of the sinc, as the second-harmonic amplitude has it). `probeResponse` (same forms, over the fundamental wavelength) weights the detected channel, so a feature spectrally apart from the main pulse (an FID line) is read through it; the gate stays unfiltered. With attenuation `segments` the floor is not estimated. Give a number (the FWHM in m of a Gaussian, the same as `shgAcceptanceFwhmM`)
+  or `{"shape": "gaussian" | "sinc2" | "table", "fwhmM": ..., "detuningM": ..., "wavelengthsM": [...], "values": [...]}`: `sinc2` is the
+  phase-matching curve of a thin crystal (sinc^2 with its half power at the stated FWHM, first zero at 1.129 FWHM from the centre),
+  `table` takes relative intensities against the second-harmonic wavelength, `detuningM` moves the centre of the curve. The response
+  changes the gate width and so the factor between the trace and the contrast: the report `toccKappa` = S_max / (I_max sum G) is the kappa of
+  [the measured-pedestal conversion](run-spec.md#pedestal) for this instrument (sqrt(2/3) = 0.8165 for a Gaussian pulse without response; with a
+  Gaussian response it is sqrt(a / (a + c)), a and c the Gaussian time constants of I and G, tested to 0.5 %). It is a fit parameter:
+  `instrument:NAME/response` (a number) or `instrument:NAME/response/fwhmM`, so a measured FID or pedestal level can fix the response of
+  the real crystal instead of assuming a curve.
+* **Satellite finder** (`satellites`: `true` or an object). Finds the clusters of the trace above `thresholdFactor` (10) times the noise
+  floor, leaving out the main peak and its wings (`mainWindowS`, default 5 trace FWHM; a pedestal that runs on past it and joins a satellite is one cluster, so the satellite is read as the highest point of that cluster), and reports for each `delayS`, `level` (relative to the peak), `contrastIfBroad` (kappa x level: the intensity contrast of a feature broader than the gate; a replica of the pulse's own shape reads its intensity ratio as `level`),
+  the **expected gate artefact** (`expectedGhostDelayS` = -delay, `expectedGhostLevel` = level^2, `expectedGhostVisible`: above the threshold),
+  `isGhost` / `ghostOfDelayS` when another feature at the mirrored delay has a level whose square equals this one's to within
+  `ghostToleranceDb` (3 dB), and `source`, the entry of `sources` within `matchToleranceS` (default 5 % of the delay, at least 100 fs, either sign).
+  A source is `{"name": "echo", "delayS": 5e-12}` or a plate, `{"name": "window", "plateThicknessM": 5e-3, "groupIndex": 1.46, "orders": 3}`
+  (ghosts at 2 k n_g L / c). The reason for the artefact: the gate G = |E^2|^2 of a pulse with a post-pulse of relative intensity e carries
+  e^2 times the main gate at the delay T, so the trace has the real feature S(+T) = e and the artefact S(-T) = e^2 (a real pre-pulse at -T makes its
+  artefact at +T the same way); Read the contrast from the feature whose mirror image is its square root, not from the weaker one; two real features that happen to obey the square rule are flagged alike, and the rule fails for a satellite shorter than the pulse (it overlaps it). `noiseFloorMeasured` and `dynamicRangeMeasuredDb` are estimated from the readings where no signal is expected
+  (median / 0.6745, the median of a half-normal reading), next to the nominal `noiseFloor`. Arrays: `satellite_delay_s`, `satellite_level`,
+  `satellite_is_ghost`; the notes list the satellites in words. The level is the highest reading of the cluster: use a `fineStepS` that
+  resolves the pulse. The same functions (`ToccAnalysis` in the C# core) work on a recorded trace.
 * Reports: `fwhmS`, `noiseFloor`, `dynamicRangeDb`, `prePulseContrastDb` / `prePulseDelayS` and
   `postPulseContrastDb` / `postPulseDelayS` (strongest feature outside `windowS`), `contrastAt_m50ps_db` ... for each
   of `probeDelaysS`; arrays `delay_s`, `signal`, `signal_db`, `signal_ideal`.
@@ -237,19 +268,74 @@ in one shot.
 | `crystalLengthM` | L; geometric resolution dtau = L \|(n_g,T - n_T sin^2 a) / cos a - (n_g,S - n_S sin^2 b) / cos b\| / c |
 | `crystal` (default BBO) or `indexPt`, `indexSampling`, `groupIndexPt`, `groupIndexSampling` | ordinary (x) index of the library crystal, or given indices |
 | `delayIndex` | `group` (default) or `phase`: with `phase` the resolution is exactly Ma et al.'s eq. (2), L \|n_T cos a - n_S cos b\| / c |
-| `points`, `delayOffsetS`, `dynamicRangeDb`, `noise`, `seed` | camera pixels across W, delay at the centre, floor |
+| `points` (256), `delayOffsetS` | camera pixels across W, delay at the centre |
+| `dynamicRangeDb` (60) or `noiseFloor`, `noise` (true), `seed` (1) | camera floor below the peak |
+| `windowAroundPeakS` | pre / post-pulse contrast is read outside this distance from the peak (default 5 × FWHM) |
+| `model` | `analytic` (default): the correlation of the intensities, described below; `propagated`: the crossed beams through the crystal ([below](#propagated-crystal)) |
+| `beamHeightM`, `deffPmPerV` (2), `samplingEnergyJ`, `steps` (0: automatic), `samplesPerPixel` | `propagated` only: height H of the flat-top overlap (default W), d_eff of the sum-frequency process, energy of the sampling pulse (default the pulse energy), fixed RK4IP steps, columns averaged per pixel (default ceil(2 pixel delay / pulse FWHM), at most 16) |
 
 The angles a, b of the two inputs to the signal follow from k_T + k_S = k_signal with the phase indices (k_T sin a = k_S sin b). The slope
 (n_T sin a + n_S sin b) / c is eq. (1): beams that enter from air at fixed angles keep their tangential wave number, so the phase index enters.
 Outputs: `x_m`, `delay_s`, `signal`, `signal_db`, `signal_ideal`, `signal_raw`; values `windowS`, `resolutionGeometricS`, `resolutionPixelS`,
 `resolutionS`, `delayPerPositionSPerM`, angles, `windowCoverage`, `fwhmS`, pre / post-pulse contrast.
 
-**What is simulated.** The correlation of the temporal intensities at the instrument, a rectangle of width dtau (each position collects all depths of the
+**What is simulated (`model: "analytic"`).** The correlation of the temporal intensities at the instrument, a rectangle of width dtau (each position collects all depths of the
 crystal) and the pixel average, with a flat-top overlap. Area is conserved: the raw signal integrated over delay equals (integral I_PT dt)(integral I_S dt),
 `windowCoverage` reports how much of it falls inside the window. **What is not.** The beams are not propagated through the crystal here: no conversion
-efficiency or depletion, no beam profile across the overlap, no walk-off, no air scatter of the signal, no stripe filter, no reflections between the crystal
-faces. The engine's own spatial model (a Branched `sfg` crystal with two crossed arms on a Cartesian grid) does reproduce the mapping: the test
+efficiency or depletion, no beam profile across the overlap, no walk-off. Air scatter, the stripe filter, face reflections and the fibre array
+([below](#single-shot-detection)) apply to both models. The engine's own spatial model (a Branched `sfg` crystal with two crossed arms on a Cartesian grid) does reproduce the mapping: the test
 `SpatialSfgOfTwoCrossedBeams_PutsAReplicaAtTheInstrumentsPosition` puts replicas at x = T c / (2 sin(10 deg)) at 20 degrees (slow, about 2.5 minutes).
+
+### Propagated crystal
+<span id="propagated-crystal"></span>
+
+With `"model": "propagated"` the crossed beams go through the crystal with the χ(2) stepper. Each camera column x (a line along the signal
+direction z) is an independent 1-D three-wave sum-frequency problem of the pulse under test (PT, w_T), the sampling pulse (w_S) and the signal
+(w_3 = w_T + w_S), stepped with fixed-step RK4IP over the crystal length L:
+
+* each input keeps its tangential wave number through the entrance face: k_x,j(w) = (w / w_j) k_j(w_j) sin(angle_j), and
+  k_z,j(w) = sqrt(k_j(w)^2 - k_x,j(w)^2), so its delay per depth is (n_g - n sin^2 a) / (c cos a), the depth term of the geometric resolution;
+  the signal travels along z;
+* the sampling pulse is delayed by tau(x) = tau0 + x * slope at mid-depth; the walk of the two inputs along the depth then makes the resolution
+  (it is reported as `relativeWalkS`, equal to `resolutionGeometricS`);
+* coupling G = d_eff sqrt(2 / (eps0 c^3 n_T n_S n_3)), phase matched at the carriers (the crystal is taken as angle-tuned, so dk0 = 0 and
+  n_3 = |k_T + k_S| c / w_3); flat-top beams over W x H, so the fields are in sqrt(W/m^2) and carry the flux through the plane normal to z
+  (I cos(angle)); along z the coupling is therefore G / sqrt(cos a cos b);
+* indices: the crystal's ordinary (x) index for all three waves, or the given `indexPt` / `indexSampling` (linear in w with the given group
+  index; the signal then has no dispersion);
+* the sampling pulse is E(t)^2 (second harmonic) or E(t), scaled to `samplingEnergyJ`; the pulse under test is the component the crystal accepts.
+
+In a thin crystal without depletion the signal fluence is F_3(tau) = (w_3 G L)^2 integral F_T(t) F_S(t - tau) dt / (cos a cos b), with F_j the
+power per overlap area: the analytic correlation; the
+test `SingleShotPropagationTests.ThinCrystal_PropagatedTraceEqualsTheCrossCorrelator` finds the trace equal to the `crossCorrelator` trace to 1e-6
+of the peak. In a thick crystal the trace of a short pulse is a rectangle of width `resolutionGeometricS` (5 %); in a strong field the pulse
+depletes and photons balance for both inputs (Manley-Rowe, 1e-5). The grid is the instrument's, padded to twice the window (a linear correlation) and refined
+to dt / 2 or dt / 4 when the sum-frequency spectrum does not fit (`timeStepRefinement`). Extra outputs: `signal_energy_j` (per pixel, instead of
+`signal_raw`), `signalEnergyJ`, `samplingEnergyJ`, `conversionEfficiency` (signal / (PT + sampling energy)), `steps`, `samplesPerPixel`,
+`indexSignal`, `relativeWalkS`, `photonBalanceResidual` (when the signal is above 1e-6 of the PT photons). `windowS`, the resolutions and
+`windowCoverage` stay the analytic values.
+
+**Not included:** no χ(3), no (1 + Omega / w) frequency factor of the coupling (so that the thin limit is the intensity correlation exactly), the
+ordinary index for the signal (the extraordinary signal of type-I phase matching changes its group velocity), no transverse wave number of
+the signal off its carrier, no beam envelope across the
+overlap, no doubler for the sampling pulse.
+The propagated model runs on the CPU; its cost is points x samplesPerPixel 1-D runs (a 3 mm BBO crystal with a 60 fs pulse: about 400 steps
+each).
+
+### Face reflections, stripe filter, air scatter, fibre array
+<span id="single-shot-detection"></span>
+
+Four effects of the real device, switched on by their keys, for both models (`SingleShotDetection.cs`).
+
+| key | meaning |
+|---|---|
+| `faceReflections` (false), `faceReflectancePt`, `faceReflectanceSampling`, `ghostDelayPtS`, `ghostDelaySamplingS` | A pulse that reflects twice between the faces follows the main pulse by Td = 2 n_g L / (c cos a) (n_g the group index, a the angle to the face normal, L the crystal length; `ghostDelayPtS` and `ghostDelaySamplingS` replace it, for example for a window in the beam) with the **amplitude** R and so the **intensity R²**, R the intensity reflectance of one face (default: uncoated, (n − 1)² / (n + 1)² at the pulse's index, 0.04 at n = 1.5). Both pulses have a ghost. In the trace S(τ) the ghost of the pulse under test is a post-pulse R_T² S(τ − Td) at τ = +Td, the ghost of the sampling pulse a **pre-pulse** R_S² S(τ + Td) at τ = −Td (the sampling pulse is the one delayed), and both ghosts together add R_T² R_S² S(τ). The ghost is a field with the envelope delayed (cubic interpolation, carrier phase ignored): it does not interfere with the main pulse once Td is a few pulse widths. The propagated model keeps the sampling energy of the main pulse. Outputs: `ghostDelayPtS`, `ghostDelaySamplingS`, `ghostIntensityPt`, `ghostIntensitySampling`, `faceReflectancePt`, `faceReflectanceSampling`. The delay is the path delay along the tilted ray: the ghost is also displaced sideways by 2 L tan a, so on a plane perpendicular to the beam it is up to 12 % shorter at a = 20 degrees (n = 1.5); the sideways walk is not modelled. The reflectance is the normal-incidence Fresnel value (no angle or polarisation). Not modelled: further reflections (R⁴ and higher), the walk of the ghost beam across the overlap, the reflection of the signal itself. |
+| `stripeWidthM`, `stripeCentreM` (0), `stripeTransmission` (0.01), `stripeCorrection` (false) | A neutral-density stripe in front of the detector, centred at `stripeCentreM` from the middle of the overlap. Each pixel is multiplied by 1 − (1 − T) × (the fraction of the pixel the stripe covers), so a stripe over the main peak lifts the contrast of weak pre-pulses by 1 / T on the camera's fixed dynamic range. `signal_ideal` and `signal` are the filtered trace; with `stripeCorrection` the transmission is divided out again (the scatter floor and the camera floor are amplified inside the stripe with it). `signal_raw` and `signal_energy_j` are the signal before the stripe. Output: `stripeTransmissionMin`. |
+| `airScatterFraction` (0) | A fraction f of the signal energy (behind the stripe) is scattered in the air on its way to the detector and lights every pixel evenly: floor = f × (sum of the pixel values) / `points`, an additive level in `signal` (not in `signal_ideal`). Output: `scatterFloorRelative`, the floor relative to the peak. For a Gaussian pulse with the fundamental as sampling pulse it is f 2 σ √π / T (σ the rms intensity width, T the delay window): the mean of the correlation over the window, divided by its peak. A real scatter floor is not flat (it follows the signal's own shape and the room's geometry): this is the diffuse part only. |
+| `fibreCount`, `fibrePitchM`, `fibreCoreM`, `fibreCentreM` (0) | A linear array of fibres replaces the camera: fibre j is centred at `fibreCentreM` + (j − (count − 1) / 2) × pitch and takes the signal over its core diameter, the mean of the pixel values weighted by their overlap with the core. The delay resolution of a fibre is core × slope (`fibreCoreDelayS`), its sampling step pitch × slope (`fibrePitchDelayS`). Outputs: `fibre_x_m`, `fibre_delay_s`, `fibre_signal` (with the floor, normalised to the strongest fibre), `fibre_signal_ideal`. The camera outputs stay. Not modelled: cross-talk and coupling efficiency of the fibres (cores that overlap give a note). |
+
+Tests: `SingleShotDetectionTests` (the ghost trace against main + R_T² S(τ − Td) + R_S² S(τ + Td), the Fresnel default, the scatter floor against
+f 2 σ √π / T, the stripe's pixel fractions, the fibre average over the cores).
 
 ## Sampling: where the instrument looks
 <span id="sampling"></span>
@@ -271,7 +357,7 @@ different answers. Add `"sampling"` to any non-imaging instrument:
 | `plane` | `near` | `near`: the beam as it is at that point. `far`: the focal plane of an ideal lens of `focalLengthM` (the Fourier transform of each frequency's field). |
 | `focalLengthM` | 0.2 | far field only |
 | `propagateM` | 0 | near field: free-space propagation before the aperture (negative: back towards a waist) |
-| `aperture.kind` | `pinhole` if an aperture is given, else `integrated` | `integrated` (whole beam), `pinhole`, `iris` (both circular), `fibre` (circular core, plus an NA check), `slit` (a vertical strip of `widthM` across the whole beam), `point` (the local spectrum at one point; shape only, no transmission) |
+| `aperture.kind` | `pinhole` when an `aperture` object is given without a `kind`, else `integrated` (the option reference lists `pinhole`, the default inside the object) | `integrated` (whole beam), `pinhole`, `iris` (both circular), `fibre` (circular core, plus an NA check), `slit` (a vertical strip of `widthM` across the whole beam), `point` (the local spectrum at one point; shape only, no transmission) |
 | `aperture.radiusM` | 50 µm (fibre 25 µm) | pinhole / iris / fibre core radius |
 | `aperture.widthM` | 2 × radius | slit width |
 | `aperture.centerXM`, `centerYM` | 0 | aperture position (off-axis sampling) |
@@ -290,12 +376,12 @@ and an autocorrelator or FROG shows the local pulse, including the spectral phas
   blue side slightly better.
 * The far field uses the exact Fourier (cartesian) or Hankel (radial) integral of each frequency's field, scaled
   by λf, as the far-field camera does. It is normalised so that ∫|u|² dA equals the near-field power.
-* The instrument reports `sampling` (a description) and `samplingTransmission` (the fraction of the pulse energy
-  that passes the aperture).
+* The instrument reports `sampling` (a description) and, for `pinhole`, `iris`, `fibre` and `slit`, `samplingTransmission` (the fraction of the pulse energy
+  that passes the aperture). `integrated` and `point` give no transmission.
 * Imaging instruments (`camera`, `wavefrontSensor`, `beamProfile`, `spaceTime`) ignore `sampling`, because they
-  already image a plane of their own (`imaging`).
+  already image a plane of their own (`imaging`); the instrument's notes say so.
 
-Example 11 shows the effect clearly: after a self-focusing plate, a 15 µm pinhole on axis sees a 13 % wider
+Example 11 shows the effect (`MeasurementTests.Sampling_GaussianApertures_TransmitTheAnalyticFraction` checks the transmitted fraction against the analytic Gaussian value, 2 %): after a self-focusing plate, a 15 µm pinhole on axis sees a 13 % wider
 spectrum and an 11 % shorter autocorrelation than the whole beam.
 
 ## Recorded data (`measured`)
@@ -347,7 +433,7 @@ automatically to `camera` with `imaging.plane` `near` / `far` ([Schemas & migrat
 **Reports.** Fluence image `fluence_j_m2` [x][y] (J/m²) with axes `x_m`, `y_m`, and `counts` with a bit depth;
 centroid, 1/e² radii (D4σ/2) in x and y, ellipticity, peak fluence, energy in the frame, saturated-pixel fraction,
 `imagingPlane`; near field: M²; far field: divergence half-angles (radius / f), energy inside the 1/e² ellipse
-and the Strehl ratio (peak vs the same near-field amplitude with a flat wavefront).
+and `strehlRatio` (peak vs the same near-field amplitude with a flat wavefront).
 
 **Where the field comes from.** After an element with a transverse model (`"transverse": {"model": "radial" |
 "cartesian"}`) the camera images the real simulated beam. On a 1-D element it images an ideal Gaussian from the
@@ -359,17 +445,16 @@ instrument's `"beam"`, the element's beam model or the run's input beam, and say
 |---|---|---|
 | `wavefrontSensor` | `pixels` (lenslets, 64), `wavelengthM` (default: spectral centroid), `threshold` (1 % of peak fluence), `apertureRadiusM` (default the 1/e² radius), `halfWidthM`, `zernikeTerms` (15, max 36), `propagateM`, `bandM` | wavefront map in waves (piston and tilt removed), **slope maps** `slope_x_rad`, `slope_y_rad` (λ ∂W/∂x and ∂y of the full wavefront, tilt kept, NaN outside the threshold, `[x][y]` on `x_m`, `y_m`: the zonal input of a control matrix), Zernike coefficients (Noll, rms-normalised, waves), rms / PV, rms without defocus, radius of curvature from defocus (R > 0 diverging; the equivalent in air: R in a medium / n), astigmatism, coma, spherical |
 
-Validated against Gaussian optics (`DiagnosticsTests`): near-field radius and refocused waist < 1 %, far-field
+Validated against Gaussian optics (`DiagnosticsTests.Cameras_GaussianBeam_NearFarFieldAndWavefrontMatchGaussianOptics`, `Camera_On1DElement_ImagesTheBeamModelAndSaysSo`, `Zernike_FitRecoversKnownCoefficients`, `Wigner_MarginalIsThePowerAndFieldProbeRecoversTheChirp`): near-field radius and refocused waist < 1 %, far-field
 radius λf/(πw0) < 0.5 %, wavefront curvature R(z) < 1 % (radial) / 2 % (cartesian), Zernike fit exact;
-`PluginTests.Camera_UnifiedImaging_*`: a 2f relay reproduces the far field (< 3 %), the old kinds match `camera`.
+`PluginTests.Camera_UnifiedImaging_MatchesTheOldCameras`: a 2f relay reproduces the far field (< 3 %), the old kinds match `camera`.
 
 ## Virtual instruments
 
 Virtual instruments read things no real device can measure directly -- the complete complex field, its absolute
-phase, both time and frequency at once, the field at every point of the beam vs time. They are flagged
+phase, both time and frequency at once, the field at every point of the beam vs time. The three below are flagged
 `"virtual": true` in their values and drawn with a square (□) marker and *(virtual)* titles in the plots, so their
-output is never mistaken for a lab measurement. (Ideal-device instruments such as `pulseSummary`, `conversion`,
-`phaseMatchingCurve` and `delayScan` are also shown as virtual.)
+output is never mistaken for a lab measurement. `pulseSummary`, `compressor`, `conversion`, `beamProfile`, `phaseMatchingCurve` and `delayScan` are ideal too, but carry no flag.
 
 | kind | parameters | reports |
 |---|---|---|
@@ -389,3 +474,14 @@ Conventions: Stokes s3 = +1 for the `"rcp"` input polarisation; FROG/d-scan use 
 
 Add your own by implementing `IInstrument` and calling `InstrumentFactory.Register("myKind", spec => new MyInstrument())`
 ([Extending](extending.md)).
+
+## Validation
+
+The tests named in each section above are the evidence. In short: Gaussian optics for cameras and the wavefront sensor (0.5 % to 2 %), the analytic FROG tilts for PG and SD (2 %, `FrogKindsTests`), the analytic transmitted fraction for sampling apertures (`MeasurementTests`), and the Wigner time marginal equal to |A(t)|² (`DiagnosticsTests`).
+
+## Limits
+
+* Instruments read the pulse; they never change it, and they see the field the engine carries (the 1-D model has no transverse structure unless the instrument's `beam` supplies a Gaussian).
+* The single-shot correlator does not propagate the beams through the crystal (see its section).
+* The engine contains no manufacturer's instrument numbers; detector presets are yours.
+* Leave the `detector` out of an instrument you fit to a recording: the recording has the noise.

@@ -11,6 +11,8 @@
 //     Complex Overlap(PathLedger a, PathLedger b)                  mode overlap of two tracked Gaussian beams
 //   class BeamSplitterElement : IMultiPortElement                  the splitter family: c = t a - r b, d = r a + t b
 //     (Complex X, Complex Y) Coefficient(inPort, outPort, omega, omegaRef)
+//     List<LinearTerm> TransmittedGlass, ReflectedGlass            glass on each path (beamSplitter / polarizingSplitter material)
+//     DispersionPoint GlassDispersion(inPort, outPort, grid)        the frame and dispersion that glass takes out, for the path ledger
 //   class BeamTiltElement : IActiveElement                         misalignment of an arm
 //   class DelayTerm : PhaseTerm                                    a pure delay, phase omega tau
 //
@@ -107,7 +109,7 @@ namespace UltrafastEngine.Engine
             }
             // a different carrier: both go on the grid that spans more (a fundamental and its harmonic in an f-2f interferometer)
             var target = a.Pulse.Grid.N * a.Pulse.Grid.DOmega >= b.Pulse.Grid.N * b.Pulse.Grid.DOmega ? a.Pulse.Grid : b.Pulse.Grid;
-            target = Spanning(target, a.Pulse.Grid, b.Pulse.Grid);
+            target = Spanning(target, a.Pulse, b.Pulse);
             double tauRef = 0.5 * (a.Path.FrameDelayS + b.Path.FrameDelayS), phiRef = a.Path.PhaseRad;
             var pa = Rebased(a, target, tauRef, phiRef, target.OmegaCenter, ctx);
             var pb = Rebased(b, target, tauRef, phiRef, target.OmegaCenter, ctx);
@@ -135,16 +137,45 @@ namespace UltrafastEngine.Engine
             return new BeamPacket { Pulse = a.Pulse.Grid == target ? a.Pulse.WithSpectrum(ax, ay) : new PulseField(target, ax, ay, a.Pulse.RepRateHz), Path = path };
         }
 
-        /// <summary><paramref name="target"/> if its band holds both grids' bands; else a grid with the same window, the time step
-        /// halved until the band spans both, centred between them (exactly related to both when they share the window, as the
-        /// grids of one run do). Two beams of distant carriers (a 515 nm beam fed beside a 1030 nm one) otherwise lost the one
-        /// outside the other's band.</summary>
-        internal static FrequencyGrid Spanning(FrequencyGrid target, FrequencyGrid g, FrequencyGrid h)
+        /// <summary>Energy fraction of <paramref name="p"/> at frequencies outside the band of <paramref name="g"/> (0 on its own grid).</summary>
+        internal static double OutsideBand(PulseField p, FrequencyGrid g)
         {
+            if (ReferenceEquals(p.Grid, g)) return 0;
+            double lo = g.OmegaCenter - 0.5 * g.N * g.DOmega - 0.5 * g.DOmega, hi = g.OmegaCenter + 0.5 * g.N * g.DOmega - 0.5 * g.DOmega, tot = 0, outside = 0;
+            for (int i = 0; i < p.Grid.N; i++)
+            {
+                double e = p.Ax[i].Magnitude * p.Ax[i].Magnitude + p.Ay[i].Magnitude * p.Ay[i].Magnitude, w = p.Grid.OmegaAbsolute[i];
+                tot += e;
+                if (w < lo || w >= hi) outside += e;
+            }
+            return tot > 0 ? outside / tot : 0;
+        }
+
+        /// <summary>Energy fraction (of one beam) outside <paramref name="target"/>'s band that still counts as inside it: below any
+        /// precision the engine reports (the energy ledger closes to 1e-12).</summary>
+        internal const double SpanningLightTolerance = 1e-12;
+
+        /// <summary><paramref name="target"/> if its band holds the light of both beams (their grids' bands may be wider or shifted: a
+        /// 5 nm detuning shifts the band by a few bins and used to double N for everything after the merge); else a grid with the
+        /// same window, the time step halved until the band spans both grids' bands, centred between them (exactly related to both
+        /// when they share the window, as the grids of one run do). Two beams of distant carriers (a 515 nm beam fed beside a 1030 nm
+        /// one) otherwise lost the one outside the other's band.</summary>
+        internal static FrequencyGrid Spanning(FrequencyGrid target, PulseField a, PulseField b)
+        {
+            FrequencyGrid g = a.Grid, h = b.Grid;
             double Lo(FrequencyGrid x) => x.OmegaCenter - 0.5 * x.N * x.DOmega;
             double Hi(FrequencyGrid x) => x.OmegaCenter + 0.5 * x.N * x.DOmega;
             double lo = Math.Min(Lo(g), Lo(h)), hi = Math.Max(Hi(g), Hi(h));
             if (Lo(target) <= lo + 0.5 * target.DOmega && Hi(target) >= hi - 0.5 * target.DOmega) return target;
+            // the light-aware keep is exact only when the grids share window and time step and their carriers sit on the same bin lattice
+            // (as the grids of one run do); otherwise the resampler interpolates or shifts in time and the 1e-12 bound does not hold
+            bool lattice = true;
+            foreach (var x in new[] { g, h })
+            {
+                double m = (x.OmegaCenter - target.OmegaCenter) / target.DOmega;
+                lattice &= Math.Abs(x.N * x.DTime - target.N * target.DTime) < 1e-9 * target.N * target.DTime && Math.Abs(x.DTime - target.DTime) < 1e-9 * target.DTime && Math.Abs(m - Math.Round(m)) < 1e-6;
+            }
+            if (lattice && OutsideBand(a, target) <= SpanningLightTolerance && OutsideBand(b, target) <= SpanningLightTolerance) return target;
             int k = 0;
             while (target.N * Math.Pow(2, k) * target.DOmega < hi - lo && k < 8) k++;
             return GridResampler.Derive(target, 0, -k, 0.5 * (lo + hi));
@@ -229,6 +260,56 @@ namespace UltrafastEngine.Engine
             _a = a; _b = b; _c = c; _d = d; ContinuingPort = continuingPort; _virtual = virtualOnB;
         }
 
+        /// <summary>Glass on the transmitted (a -> c, b -> d) and reflected (a -> d, b -> c) paths, applied after the 2x2 split as the
+        /// terms of a plate would be (co-moving frame). Empty: no glass, and the element runs exactly as without it.</summary>
+        public List<LinearTerm> TransmittedGlass { get; } = new List<LinearTerm>();
+        public List<LinearTerm> ReflectedGlass { get; } = new List<LinearTerm>();
+        public bool HasGlass => TransmittedGlass.Count > 0 || ReflectedGlass.Count > 0;
+        /// <summary>The input a Sequential system's pulse arrives on (a, or "in" for a leakMirror).</summary>
+        public string MainInput => _a;
+
+        /// <summary>The glass terms on the path from <paramref name="inPort"/> to <paramref name="outPort"/>.</summary>
+        public List<LinearTerm> GlassOn(string inPort, string outPort)
+        {
+            bool onB = string.Equals(inPort, _b, StringComparison.OrdinalIgnoreCase), toC = string.Equals(outPort, _c, StringComparison.OrdinalIgnoreCase);
+            return onB == toC ? ReflectedGlass : TransmittedGlass;
+        }
+
+        /// <summary>Dispersion, carrier phase and group delay the glass of one path takes out of the field on grid <paramref name="g"/>
+        /// (the sum of the terms as <see cref="Executor"/> reports them; zero without glass). A Branched system adds it to the path
+        /// ledger of each output, as it would after a plate.</summary>
+        public DispersionPoint GlassDispersion(string inPort, string outPort, FrequencyGrid g)
+        {
+            var own = new DispersionPoint();
+            foreach (var t in GlassOn(inPort, outPort)) { var d = Executor.Reported(t, g); if (!double.IsNaN(d.GroupDelayS)) own += d; }
+            return own;
+        }
+
+        private PulseField ThroughGlass(PulseField p, string inPort, string outPort, ElementRecord rec, ref DispersionPoint own)
+        {
+            var terms = GlassOn(inPort, outPort);
+            if (terms.Count == 0) return p;
+            var axis = OmegaAxis.FromGrid(p.Grid);
+            foreach (var t in terms) p = Executor.ApplyTerm(p, t, axis, rec, ref own);
+            return p;
+        }
+
+        /// <summary>A fed beam's glass ran in its own grid's frame (<paramref name="own"/>); put it in the main beam's (<paramref name="main"/>,
+        /// about <paramref name="omega0"/>) so the two add coherently: times exp(i (phi_v + tau_v (w - w_v)) - i (phi_m + tau_m (w - w0))).</summary>
+        private static PulseField Reframe(PulseField v, DispersionPoint own, DispersionPoint main, double omega0)
+        {
+            if (own.FramePhaseRad == main.FramePhaseRad && own.FrameDelayS == main.FrameDelayS && v.Grid.OmegaCenter == omega0) return v;
+            int n = v.Grid.N; double wv = v.Grid.OmegaCenter;
+            var ax = new Complex[n]; var ay = new Complex[n];
+            for (int i = 0; i < n; i++)
+            {
+                double w = v.Grid.OmegaAbsolute[i];
+                var f = Complex.FromPolarCoordinates(1, (own.FramePhaseRad - main.FramePhaseRad) + own.FrameDelayS * (w - wv) - main.FrameDelayS * (w - omega0));
+                ax[i] = v.Ax[i] * f; ay[i] = v.Ay[i] * f;
+            }
+            return v.WithSpectrum(ax, ay);
+        }
+
         public string Kind { get; }
         public string Description => Kind;
         public double OutputOmega0 => double.NaN;
@@ -279,6 +360,8 @@ namespace UltrafastEngine.Engine
         {
             string port = ctx.InputPort ?? _a;
             var c = Through(p, port, _c); var d = Through(p, port, _d);
+            DispersionPoint glassC = new DispersionPoint(), glassD = new DispersionPoint();
+            if (HasGlass) { c = ThroughGlass(c, port, _c, ctx.Record, ref glassC); d = ThroughGlass(d, port, _d, ctx.Record, ref glassD); }
             if (_virtual != null && !ctx.InGraph)
             {
                 // the fed beam is built on a grid around its own carrier (as in a Branched system), passed through the splitter at its
@@ -289,6 +372,12 @@ namespace UltrafastEngine.Engine
                 v = v.WithSpectrum(v.Ax.Select(z => z * f).ToArray(), v.Ay.Select(z => z * f).ToArray());
                 ctx.Record.EnergyInJ += v.TotalEnergyJ();
                 var vc = Through(v, _b, _c); var vd = Through(v, _b, _d);
+                if (HasGlass)
+                {
+                    DispersionPoint vgc = new DispersionPoint(), vgd = new DispersionPoint();
+                    vc = Reframe(ThroughGlass(vc, _b, _c, ctx.Record, ref vgc), vgc, glassC, p.Grid.OmegaCenter);
+                    vd = Reframe(ThroughGlass(vd, _b, _d, ctx.Record, ref vgd), vgd, glassD, p.Grid.OmegaCenter);
+                }
                 if (!ReferenceEquals(vg, p.Grid))
                 {
                     double before = vc.TotalEnergyJ() + vd.TotalEnergyJ();
@@ -307,6 +396,8 @@ namespace UltrafastEngine.Engine
             string otherPort = keepC ? _d : _c;
             ctx.Byproduct(otherPort, other);
             ctx.Own += PortDispersion(port, ContinuingPort, p.Grid.OmegaCenter);
+            // the glass frame of the continuing port; a Branched system adds each output's own to its path ledger (GraphExecutor)
+            if (HasGlass && !ctx.InGraph) ctx.Own += keepC ? glassC : glassD;
             if (!ctx.InGraph) Executor.AddLoss(ctx.Record, "port " + otherPort + " (not tracked)", other.TotalEnergyJ());
             return keepC ? c : d;
         }

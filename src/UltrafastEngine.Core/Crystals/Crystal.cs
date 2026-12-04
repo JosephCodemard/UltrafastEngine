@@ -300,7 +300,14 @@ namespace UltrafastEngine.Crystals
         {
             CrystalModel c = o.Has("base") ? Get(o.GetString("base"), temperatureC) : new CrystalModel { Name = o.GetString("name", "user crystal"), OpticalClass = "uniaxial" };
             if (o.Has("name")) c.Name = o.GetString("name");
+            bool biaxialKeys = o.Has("ny") || (o.Has("nx") && o.Has("nz") && !o.Has("no") && !o.Has("ne"));
+            bool uniaxialKeys = (o.Has("no") || o.Has("ne")) && !o.Has("ny");
             if (o.Has("class")) c.OpticalClass = o.GetString("class").ToLowerInvariant();
+            else if (!o.Has("base") && biaxialKeys) c.OpticalClass = "biaxial";   // ny (or nx and nz without no / ne) can only mean three indices
+            if (o.Has("class") && c.OpticalClass == "uniaxial" && o.Has("ny"))
+                c.Notes.Add(c.Name + ": \"class\": \"uniaxial\" but \"ny\" is given; a uniaxial crystal has only no and ne, so ny is not used (use \"class\": \"biaxial\", or drop the class to infer it).");
+            if (o.Has("class") && c.OpticalClass == "biaxial" && uniaxialKeys)
+                c.Notes.Add(c.Name + ": \"class\": \"biaxial\" but only \"no\" / \"ne\" are given; the biaxial model needs nx, ny and nz (ny falls back to nx).");
             IRefractiveIndex Ix(string key) => reg.Create<IRefractiveIndex>("index", ModelSpec.FromJson(o[key], ModelSource.SystemData, origin + "." + key));
             if (o.Has("no")) { c.Nx = Ix("no"); c.Ny = c.Nx; c.Used.Remove("indexX"); c.Used.Remove("indexY"); }
             if (o.Has("ne")) { c.Nz = Ix("ne"); c.Used.Remove("indexZ"); }

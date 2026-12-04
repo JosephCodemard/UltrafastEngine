@@ -1,0 +1,83 @@
+\section{Elements and instruments}\label{sec:elements}
+
+Every element type is declared once in the engine's schema, together with its keys, units and defaults; the option
+reference, the JSON schemas and the Python types are generated from that declaration. Table~\ref{tab:elements} lists the
+element types of \ver.
+
+\begin{table}[H]
+\centering\tabsize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.6cm}X@{}}
+\toprule
+element & what it models \\
+\midrule
+\code{dispersion} & linear dispersion from sampled group delay, spectral phase or Taylor coefficients \\
+\code{bulk}, \code{gap} & propagation in a material or in air, linear or with Kerr, Raman, plasma and, with a transverse model, diffraction and self-focusing \\
+\code{plate} & plane-parallel plate: two surfaces, bulk dispersion, absorption, nonlinearity, ghost replicas \\
+\code{interface}, \code{mirror}, \code{grating} & Fresnel or coated surface, curved or off-axis mirror, diffraction grating; angle of incidence, s/p phases, clipping, scatter, damage threshold \\
+\code{gratingPair}, \code{prism} & Treacy grating pair (negative separation is a stretcher); prism with angular dispersion of the tracked beam \\
+\code{chirpedMirror} & GDD, TOD, FOD per bounce, optional GDD ripple \\
+\code{lens}, \code{aperture}, \code{mask}, \code{wavefront} & thin chromatic lens; hard or soft aperture; axicon, zone plate, vortex, slit, file masks; Zernike or random wavefront error \\
+\code{filter}, \code{custom}, \code{ndFilter} & any spectral filter model; neutral-density filter with substrate and ghosts \\
+\code{waveplate}, \code{polarizer}, \code{rotator}, \code{thinFilmPolarizer}, \code{faradayRotator} & Jones-calculus polarisation optics: multi-order and zero-order waveplates, thin-film polarisers, non-reciprocal rotation \\
+\code{beamSplitter}, \code{polarizingSplitter}, \code{dichroic}, \code{leakMirror}, \code{delay} & splitting, recombination and delay in branched systems \\
+\code{crystal} & $\chi^{(2)}$: SHG, SFG, DFG, OPA, OPCPA, collinear and non-collinear, birefringent and quasi-phase matching, $\chi^{(3)}$ in the crystal \\
+\code{fiber} & single-mode fibre: Taylor $\beta$ or dispersion curve, $\gamma$, loss, gain, Raman, noise, soliton diagnostics; hollow capillary \\
+\code{gain}, \code{amplifier} & pumped gain media: rate equations, spectral saturation, thermal lens, stress birefringence, ASE; multipass and regenerative amplifiers \\
+\code{oscillator}, \code{saturableAbsorber}, \code{resonator} & mode-locked oscillators (parametric, Haus, cavity); SESAM, fast and Kerr-lens absorbers; passive resonators with round-trip matrix, stability, eigenmode, Fox--Li mode \\
+\code{modulator} & pixelated modulator: SLM, deformable-mirror surface or tile mask on a cell grid \\
+\code{user} & your own function of the main beam's spectrum, written in Python, C\# or C \\
+\code{probe} & a named place for snapshots and instruments \\
+\bottomrule
+\end{tabularx}
+\caption{Element types of UltrafastEngine \ver. The ao, fitting and coatings plugins add further elements and operators (Section~\ref{sec:plugins}).}
+\label{tab:elements}
+\end{table}
+
+\paragraph{Customisation.} Every physical ingredient is a \emph{model}: data, an expression or a function in C\#, Python
+or C. A model can be replaced per material, per element or globally from the run specification, without editing the
+system file. User elements and user time responses receive the field. The FFT provider and the compute back-end are
+replaceable. Built-in material values carry a status in the catalogue; nonlinear coefficients, Raman times, gain cross
+sections and ionisation parameters are literature values with typical spreads of 10--30\,\% that the user can override.
+
+\subsection{Instruments}
+
+Instruments read the pulse at a location and report what a real device would show, including its resolution; they never
+modify the pulse. Every instrument is a device model: its parameters (resolution, range, sampling, acceptance, detector)
+are declared with units and defaults, and every output carries a record of the value that was used. \ver{} has 24
+instrument kinds (Table~\ref{tab:instruments}); several of the same kind may sit anywhere.
+
+\begin{table}[H]
+\centering\tabsize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.9cm}X@{}}
+\toprule
+instrument & reports \\
+\midrule
+\code{energyMeter} & energy, average power, transmission from the input \\
+\code{spectrometer} & spectrum against wavelength; peak, centroid, FWHM, rms and $-10$\,dB widths \\
+\code{scope} & detected power against time, limited by rise time or bandwidth \\
+\code{autocorrelator} & intensity or interferometric trace; autocorrelation FWHM and the deconvolved pulse duration for Gaussian and sech$^2$ shapes; the 8:1 peak-to-background ratio \\
+\code{frog}, \code{xfrog} & SHG, polarisation-gate and self-diffraction FROG traces; sum-frequency cross-correlation FROG \\
+\code{dscan} & SHG trace against glass insertion or GDD, optimum \\
+\code{contrast}, \code{crossCorrelator} & intensity in dB, pre- and post-pulse contrast; third-order cross-correlator with noise floor, resolution and SHG acceptance \\
+\code{singleShotCorrelator} & delay trace from one camera frame, with window and resolution of the crossing geometry \\
+\code{polarimeter} & Stokes parameters, degree of polarisation, azimuth, ellipticity \\
+\code{pulseSummary}, \code{compressor} & every scalar pulse metric; the GDD and TOD that maximise peak power, Strehl \\
+\code{conversion}, \code{phaseMatchingCurve}, \code{delayScan} & energy and photon bookkeeping of a crystal; $\mathrm{sinc}^2(\Delta kL/2)$ curves; output energy against aux-beam delay \\
+\code{beamProfile}, \code{camera}, \code{wavefrontSensor} & fluence against radius or in 2-D, second-moment radius, $M^2$; imaging and sensor model, Strehl ratio; wavefront and Zernike coefficients \\
+\code{wigner}, \code{fieldProbe}, \code{spaceTime} & virtual instruments \\
+\bottomrule
+\end{tabularx}
+\caption{Instrument kinds. Every instrument can be compared with a recording (CSV, NPZ or JSON).}
+\label{tab:instruments}
+\end{table}
+
+A detector model (presets, noise, dynamic range) belongs to every instrument. Mixed-precision GPU runs are refused when
+an instrument asks for more than 70\,dB of dynamic range (Section~\ref{sec:gpu}). Parameter studies (grid, random,
+Latin hypercube and Sobol scans), Nelder--Mead optimisation and local and Sobol sensitivities run with a frozen grid and a
+cached unchanged prefix of the system.
+
+\subsection{Calculators}
+
+Pure-Python calculators return first design numbers without a run: phase matching (\code{ultrafast crystal}),
+time--bandwidth product, transform limit and chirp (\code{ultrafast pulse}), Gaussian-beam and mode matching, nonlinear
+estimates such as the B-integral against air and the critical power, and the NER-filter closed form.

@@ -1,3 +1,7 @@
+---
+description: "Concepts and conventions of UltrafastEngine: SI units with the unit in the key name, the pulse, sign conventions, grids, and how a system is compiled and executed."
+---
+
 # Concepts and conventions
 
 ## Units
@@ -20,7 +24,8 @@ e(t) = sqrt(2) Re{a(t) exp(-i omega0 t)} so that the cycle average of e^2 is the
 ## Co-moving frame and lab time
 
 Each element's carrier phase and carrier group delay are removed before it is applied, i.e. the pulse is
-propagated in a frame moving with the carrier group velocity -- otherwise a metres-long system (tens of ns of
+propagated in a frame moving with the group velocity at the pulse carrier (the requested `centerWavelengthM`, also when the
+lattice centre is snapped half a step away) -- otherwise a metres-long system (tens of ns of
 delay) would never fit an FFT window. The removed delay is not lost: the engine accumulates it as the **arrival
 time** (`arrivalTimeS` per element and in `totals`). Time-domain models receive both the co-moving time `t` and
 the lab time `t_lab = t + t_arrival(z)`, so effects fixed in the lab (a pump pulse, a modulated medium, a plasma
@@ -43,7 +48,7 @@ an execution plan:
 2. turn each element into *linear terms* (dispersion, Fresnel/coating, clip, scatter, absorption, filter,
    polarisation optics...) and, where the medium is nonlinear and a beam size is known, a *nonlinear segment*;
 3. size the time/frequency grid from the pulse and the largest group-delay spread anywhere in the system
-   (and the expected nonlinear broadening), put the grid centre on a bin of the frequency lattice (within half a bin of the carrier) and build the input pulse at the requested carrier itself (an offset of the lattice), so the spectral centre, the Kerr phase n2 ω/c and the angles of gratings and prisms all refer to the wavelength you gave. A **cw source** is a single line, which cannot be an offset of the lattice: its grid is shifted instead, so that a bin sits exactly on the requested carrier (`snapCarrier: true` written in the spec restores the snapped lattice, which carrier-resolved models need). A pulse at the requested carrier travels with the group delay at that carrier, which differs from the lattice centre's (the frame's) by GDD x offset: a sub-sample drift of the pulse in the window.
+   (and the expected nonlinear broadening), put the grid centre on a bin of the frequency lattice (within half a bin of the carrier) and build the input pulse at the requested carrier itself (an offset of the lattice), so the spectral centre, the Kerr phase n2 ω/c and the angles of gratings and prisms all refer to the wavelength you gave. A **cw source** is a single line, which cannot be an offset of the lattice: its grid is shifted instead, so that a bin sits exactly on the requested carrier (`snapCarrier: true` written in the spec restores the snapped lattice, which carrier-resolved models need). The co-moving frame moves with the group delay at the requested carrier, where the pulse is, not at the lattice centre: a dispersive pulse stays centred in the window whether or not the carrier is snapped. Each element's carrier phase is still taken at the lattice centre; the path ledger restores both exactly. With `grid.tail` the default of `snapCarrier` is `false` (the carrier stays where you put it, because a small main window has a coarse frequency step) unless you write it.
 
 It then **executes**: linear terms are applied exactly (one complex multiplication per frequency, any length),
 each with its own energy accounting; nonlinear segments are integrated in the interaction picture with the
@@ -64,10 +69,29 @@ Branched systems. The sum of the loss budget equals the input minus output energ
 
 `grid.auto` (default) sizes the window to hold the pulse after every element (a stretcher followed by a
 compressor needs the stretched length even though the total spread is ~0) and the time step to resolve the
-spectrum with a margin (1.3 for linear systems, `max(3, 1 + B_estimate)` with nonlinear elements, and at
-least +-10 % of the carrier so user responses have room), with at least 12 samples across the transform-limited
+spectrum with a margin (1.3 for linear systems, `max(3, 1 + B_estimate)` with nonlinear elements). A nonlinear run also gets a half-span of at
+least 10 % of the carrier (`grid.minSpanFraction`) so that user responses have room; a linear system has no such minimum, with at least 12 samples across the transform-limited
 FWHM. Explicit `n`/`windowS` act as a resolution floor. `edgeEnergyFraction` in the results warns about
 wrap-around; `outsideDataFraction` warns when part of the spectrum relies on extrapolated sampled data.
+
+**Delayed responses.** The window also holds the *memory* of a delayed response: the time after the pulse over which
+its kernel is not negligible, defined as the time after which less than 1e-4 of the integral of |h(t)| remains (9.2 τ for
+exp(−t/τ)). The auto grid adds the longest memory of the system to the half-window it needs. Two responses count:
+
+* the material Raman kernel (`raman`, any `delayedResponse` kind, including `expression` and `callback`). It is sampled
+  on the window's time axis up to +T/2, renormalised to unit integral and applied as a circular convolution. A window
+  shorter than twice the memory cuts it, and the part left acts 1/(kept fraction) too strongly. The memory is found
+  by scanning h(t) from 1 fs to 10 µs with a step of 2.25e-4 of the end of each decade (22.5 fs from 10 to 100 ps).
+  This finds a revival of rms width above about step / 8, for example a 20 fs rms echo at 10.1 ps;
+* a user `timeResponse` that declares `memoryS`. The engine cannot look inside a callback. A response that convolves
+  the intensity with a kernel on the periodic window must state how long the kernel lasts. Responses computed sample by
+  sample from I(t) and the running fluence F(t) (every `expression`) never wrap and need no `memoryS`.
+
+The rotational Raman response of a molecular gas (N2, O2, CO2, H2, air) does not count. It is applied as a zero-padded,
+linear convolution, so light anywhere in the window sees the whole history of the index change, and nothing wraps. A
+revival (8.4 ps in N2) only acts on light that is there, and the window already holds that light (the pulse, its
+satellites). Short-pulse runs in air keep their grids. When `grid.maxN` or a manual grid gives a window shorter than
+twice the memory, the run warns with the element, the window and the number of samples it needs.
 
 ## Grid tails and delayed light
 
@@ -145,3 +169,9 @@ The `physics` object of the run spec switches model ingredients without editing 
 | `spatioTemporal` | couplings: `auto`, `on`, `track`, `off`, `profile` (auto) |
 | `transverse` | default spatial model for every bulk, gap and crystal without one |
 | `ionization` | photo-ionisation and plasma in every nonlinear bulk element (false) |
+| `strictValidity` | turn the run's validity findings into an error after the run (false) |
+| `strictMaterials`, `strictMaterialsAllow` | refuse a run that uses approximate or unverified catalogue values; the list of quantities that are accepted anyway (false) |
+
+The table lists the main switches; the full list with defaults is in the [option reference](reference/options.md).
+
+**Where next.** Worked examples for every topic are listed in [Examples](examples/README.md) (65 folders in 13 groups); what each plugin checks is in its page under "What is checked" ([plugins](plugins/index.md)) and in [Testing](testing.md).

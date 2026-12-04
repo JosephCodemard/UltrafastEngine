@@ -38,6 +38,7 @@ INSTRUCTIONS = (
     "again in fidelity 'full', and say in the answer which numbers came from which level. "
     "Workflow: describe or validate the system, explore in fidelity 'quick', confirm the reported points in 'full', "
     "read the warnings and 'validity' of every result (explain_warning), then plot. SI units everywhere, the unit is in the key name (lengthM, energyJ). "
+    "Digital twin: twin_init (or a hand-written twin.json), twin_fit, twin_validate, then twin_predict, twin_design (the next measurement) and twin_track (drift). "
     "Read the schema resources before writing a file. This server runs no user code: no callbacks ('@name'), no python or expression kinds.")
 
 
@@ -166,9 +167,9 @@ class McpServer:
                 res = _explain.explain(args.get("warning"), args.get("code"))
             else:
                 wargs = _tools.prepare(name, args, self.ws)
-                if tool.op in ("fit", "twin_fit"):
-                    timeout = min(float(wargs.pop("timeBudgetS", self.budget_s)), self.budget_s)
-                elif tool.op in ("run", "scan", "compare", "study", "backward", "twin_validate", "twin_predict"):
+                if "timeBudgetS" in wargs:            # fit, twin_design, twin_track: a budget of their own, at most the server's
+                    timeout = min(float(wargs.pop("timeBudgetS")), self.budget_s)
+                elif tool.op in _LONG_OPS:
                     timeout = self.budget_s
                 else:
                     timeout = min(tool.timeout_s, self.budget_s)
@@ -207,6 +208,9 @@ class McpServer:
         return 0
 
 
+_LONG_OPS = frozenset({"run", "scan", "compare", "fit", "study", "backward", "twin_fit", "twin_validate", "twin_predict", "twin_design", "twin_track", "twin_init"})
+
+
 class _Invalid(Exception):
     pass
 
@@ -218,7 +222,7 @@ class _NoMethod(Exception):
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="ultrafast-mcp", description="Local MCP server (stdio) for UltrafastEngine; sandboxed to one workspace folder (docs/agents.md).")
     ap.add_argument("--workspace", default=".", help="the only folder the server reads from and writes to (default: the current folder)")
-    ap.add_argument("--budget-s", type=float, default=300.0, help="time budget of one run or scan, seconds (default 300); the worker is killed after it")
+    ap.add_argument("--budget-s", type=float, default=300.0, help="time budget of one tool call that runs the engine (run, scan, compare_to_measured, study, backward, fit, twin_*), seconds (default 300); the worker is killed after it")
     ap.add_argument("--memory-limit-gb", type=float, default=8.0, help="refuse a run or scan whose estimated memory is above this (default 8)")
     a = ap.parse_args(argv)
     if a.budget_s <= 0 or a.memory_limit_gb <= 0:

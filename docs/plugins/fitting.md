@@ -88,6 +88,21 @@ The fit parameters exist once, on `mirror`; `mirror2` always has the fitted valu
 the transform: each copy receives its own pulse, spectrum, energy and beam, and has its own record and loss booking. Backward
 propagation undoes each copy on its own pass. Details: [identical elements](../reference/system-file.md#identical-elements).
 
+### Speed in multipass cells
+
+A cell built element by element (a Herriott or multipass cell with a transform for each mirror, 46 passes) costs one transfer evaluation
+per frequency grid, not one per pass: identical copies (`sameAs`, or the same operators written twice) share the transfer function and
+the operator objects (a spline through hundreds of knots is built once). A different number in any operator is a different key, so a fit
+that changes parameters between runs never reads an old transfer; the shared transfers are kept per run and bounded in size.
+
+The fitting plugin is compiled into the NativeAOT library (`libultrafast`, `ultrafast.dll`; the switch is `UF_WITH_FITTING`, on unless
+the plugin is left out of `build/setup.py --plugins` or `build.sh`), so the native Python engine and C programs run `transform`
+elements; before, only the hosted engine did. Purely linear operators are one linear term of the element: the spectral multiply
+happens between the nonlinear segments, so the plates and gas gaps around a transform stay on the GPU with no fall-back. Test
+(`TransformSpeedTests`, 46 passes): a spectral-phase-and-amplitude transform on every pass equals the same mirror given as a `table`
+coating to 1e-6 and runs in 0.14 s against 0.23 s for the table (Apple M3, CPU); the transfer is evaluated once. Field operators
+(pedestal, wavefront, nonlinear phase) act on the whole field and are not shared or cached.
+
 ### Operators
 
 | kind | what it is | parameters (all may be [fit objects](#marking-parameters-for-fitting)) |
@@ -101,17 +116,123 @@ propagation undoes each copy on its own pass. Details: [identical elements](../r
 | `phaseNoise` | correlated spectral phase and amplitude noise: the coherent pedestal of stretchers and shapers | `rmsRad`, `amplitudeRms`, `correlationNm` / `correlationRadPerS`, `seed` |
 | `pedestal` | an incoherent background that no linear filter makes: an ASE plateau or exponential wings | `type`: `ase` (`relativeIntensity` / `relativeIntensityDb` or `energyFraction`, `durationS`) or `exponential` (`level` / `levelDb`, `riseS`, `fallS`); `bandwidthFwhmNm`; `seed` |
 | `nonlinearPhase` | a Kerr-like nonlinear phase of the temporal intensity, φ(t) = `bRad` · I(t) / max I (the B-integral of a thin plate; exactly invertible; it changes the spectrum, not the temporal intensity) | `bRad` |
+| `resonance` | a causal group-delay resonance of a coating: the Lorentzian all-pass (ω − ω_r − iγ) / (ω − ω_r + iγ), optionally with a Lorentz-oscillator dip of the reflectance | `centerWavelengthNm`; exactly one width: `fwhmNm` (FWHM of the delay), `peakGroupDelayFs` (2/γ) or `gddAmplitudeFs2` (largest GDD); `reflectanceDip` (power dip at the centre, 0…1); `count` (identical resonances) |
+| `gdSpline` | a measured group delay as a spline, integrated to the phase | `knots`: `{wavelengthsNm` (or `wavelengthsM`), `groupDelayFs}` |
+| `coatingTable` | a measured coating: reflectance and / or GDD against wavelength | `knots`: `{wavelengthsNm, reflectance` (power, 0…1) and / or `gddFs2}`; `floor` |
+| `kerr` | the Kerr phase of a thin nonlinear path (the high-index layers of a coating, a thin plate) at the physical intensity P / A: B = k₀ n2 L_eff P_peak / A | `n2LeffM3PerW` or `gammaTable`: `{wavelengthsNm, n2LeffM3PerW}`; `selfSteepening` (default true); `areaM2` or `beamRadiusM` (default: the [beam at the element](#nonlinear-operators)) |
+| `freeCarriers` | free carriers made by K-photon absorption: the Drude index (blue shift), K-photon and inverse-bremsstrahlung absorption | `order` (K), `sigmaK`, `leffM`; `enhancement` (1), `neutralDensityM3`, `effectiveMass` (1), `layerIndex` (1), `recombinationS`, `collisionTimeS`, `avalanche` (false), `absorption` (true), `frequencyResolved` (true); `areaM2` or `beamRadiusM` |
+| `coating` | the Level 1 nonlinear coating: Kerr effect with n2 Leff(ω) computed from a stack (or a table) and free carriers in the layers of one material, then the stack's reflection | `stack` (coatings-plugin stack) or `gammaTable`; `n2M2PerW`; `aoiDeg`; `polarization`; `linear` (true); `carriers` {`material`, `order`, `sigmaK`, ...}; `enhancementTable`; `selfSteepening`; `areaM2` or `beamRadiusM`. See [the coatings plugin](coatings.md#level-1-nonlinear-coating) |
 | `wavefront` | wavefront error: Zernike terms (Noll index → waves rms) and pointing | `zernike`: `{"4": 0.1, "11": 0.02}`; `radiusM` (default: the beam's 1/e² radius); `wavelengthM` (default: the carrier); `tiltXRad`, `tiltYRad` |
 
 The parameter reference with types and defaults is generated in the [option reference](../reference/options.md)
 (`fitting:operator`).
 
-**Linear and field operators.** All operators except `pedestal`, `nonlinearPhase` and `wavefront` are linear: a 2×2 Jones transfer
+**Linear and field operators.** All operators except `pedestal`, `nonlinearPhase`, `kerr`, `freeCarriers`, `coating` and `wavefront` are linear: a 2×2 Jones transfer
 H(ω). Consecutive linear operators compile into one ordinary linear term of the engine. The grid planner therefore
 sees their dispersion and replica delays, they appear in the loss budget (mechanism `transform`), and backward
 propagation inverts them exactly. `pedestal` adds light and `wavefront` acts on the transverse profile, so they run on
 the whole field. Linear operators placed *between* field operators run inside that step, where the grid planner
 cannot see their dispersion; put large GDD before or after the field operators.
+
+**Coating operators and `hold`.** Group-delay features of dielectric mirrors enter as three linear operators; all are applied
+per frequency, share the transfer cache of [identical elements](#the-same-transform-on-several-passes) and run on the GPU
+stepper with the other linear terms.
+
+* `resonance` has one complex pole pair, so amplitude and phase are Kramers–Kronig consistent by construction (the response is
+  causal: its poles lie in the lower half plane of the engine's e^(−iωt) convention). With x = ω − ω_r and half width γ, the
+  all-pass has group delay 2γ / (x² + γ²): a Lorentzian of peak 2/γ whose integral is 2π (the phase winds once). The GDD
+  extremes are ±9 / (4√3 γ²) at x = ∓γ/√3, which is what `gddAmplitudeFs2` fixes. One width key is enough: for one pole pair
+  the FWHM, the peak delay and the GDD amplitude are the same number, and giving two is an error. `reflectanceDip` d adds the
+  minimum-phase Lorentz dip |f|² = (x² + γ²(1 − d)²) / (x² + γ²) with power reflectance 1 − `reflectanceDip` at the centre. It
+  is limited to just below 1 (a full zero on the real axis is not physical). It carries the group *advance* an absorption always brings (anomalous dispersion); the reported peak delay is the all-pass's.
+  `count` multiplies identical resonances (the number of bounces).
+* `gdSpline` takes knots of group delay against wavelength, builds a cubic spline in ω (not-a-knot ends, so quadratic delay is
+  exact) and integrates it exactly to the phase. Beyond the knots the delay is constant. Only differences of delay matter,
+  because the frame follows the pulse; the constant phase is zero at the first knot, so the carrier-envelope phase of a table is arbitrary.
+* `coatingTable` takes the knots of a measured reflectance R(λ) and / or GDD(λ). With both, the amplitude is √R and the phase is
+  the GDD integrated twice (the delay is zero at the first knot; beyond the knots the GDD is constant). With the GDD alone the
+  amplitude is 1. With R alone the phase is the minimum phase of R (the folded cepstrum, as `spectralAmplitude` with `causal`);
+  the grid planner is then told no group delay, so put the stretching in a GDD table or a `spectralPhase`.
+
+`hold` is a key of any linear operator, or of the `transform` element (then it holds the GDD of all the element's linear
+operators together). It adds a compensating phase c₂Δ²/2 + c₃Δ³/6 (Δ = ω − carrier), solved exactly at every evaluation, so a
+fit of the other parameters never changes the held quantity:
+
+```json
+{ "kind": "resonance", "centerWavelengthNm": 1030, "fwhmNm": 8,
+  "hold": { "gddAtNm": 1045, "gddFs2": 0, "meanGddBandNm": [1000, 1100], "meanGddFs2": 0 } }
+```
+
+`gddAtNm` holds the GDD at one wavelength at `gddFs2` (default 0); `meanGddBandNm` holds the GDD averaged over the angular band,
+(τ(ω_hi) − τ(ω_lo)) / (ω_hi − ω_lo), at `meanGddFs2` (default 0). One condition uses the GDD term alone; two conditions use
+GDD and TOD (a 2 × 2 solve). The element note lists the terms used ("compensating GDD … fs², TOD … fs³ about the carrier").
+`hold` reads the operators' group delay (`GroupDelayAt`), so it sees `spectralPhase`, `resonance`, `gdSpline`, `coatingTable`
+with a GDD column and `delay`, but not the implicit phase of `spectralAmplitude` with `causal` or of a reflectance-only table.
+
+### Nonlinear operators
+
+`kerr` and `freeCarriers` model an intensity-dependent effect inside a coating (or any thin nonlinear path) with the
+**physical intensity**: power over the beam area at the element, so the nonlinear phase grows with the pulse energy (unlike
+`nonlinearPhase`, whose `bRad` is a number to fit per energy). Every number may be a fit object, so a fit across laser powers
+([conditions](#fitting-across-conditions)) fits one set of coating parameters to all of them.
+
+```json
+{ "id": "mirror", "type": "transform", "beam": { "kind": "constant", "radiusM": 0.68e-3 },
+  "operators": [
+    { "kind": "coatingTable", "knots": { "wavelengthsNm": [980, 1030, 1080], "reflectance": [0.999, 0.999, 0.999], "gddFs2": [-250, -250, -250] } },
+    { "kind": "kerr", "n2LeffM3PerW": { "value": 2e-24, "fit": true, "min": 0, "max": 1e-21 } },
+    { "kind": "freeCarriers", "order": 4, "sigmaK": { "value": 1e-51, "fit": true, "min": 0, "max": 1e-47 },
+      "enhancement": 1.5, "leffM": 2e-6, "layerIndex": 2.1, "effectiveMass": 0.5 } ] }
+```
+
+**Beam area.** In order of precedence: the operator's `areaM2` (or `beamRadiusM`, area πw²/2), the element's `beam` (any
+[beam model](../reference/models.md#beam), at the element), the effective area (Σ|u|²)² / Σ|u|⁴ of a carried transverse
+profile, the tracked Gaussian beam, `inputBeam`. Without any of them the run stops with an error that names these keys. The
+element note gives the area and its source. Radial and cartesian models use one effective area for the whole beam; the
+intensity per radial sample is not modelled (the 1-D intensity is the peak intensity of a Gaussian beam of that area).
+
+**`kerr`.** The generalised NLSE term over one thin path, without dispersion inside it,
+
+dA/dz = i (s(ω) / (c A)) (G M + M G) A / 2,  G = n2 L_eff(ω) in frequency, M = |A(t)|² in time,  z from 0 to 1,
+
+the Hermitian form of i F⁻¹[ γ(ω) F[ |A|² A ] ] with γ(ω) = s(ω) n2 L_eff(ω) / (c A): the same phase to first order in the variation of
+n2 L_eff over the pulse band, and the energy is conserved for any table (WP K8a). s = ω when `selfSteepening` is true (the shock term, as
+the core's bulk elements) and the carrier otherwise. For a coating, `n2LeffM3PerW` is ∫ n2(z) η(z) w(z) dz: the nonlinear index times the
+local intensity enhancement η and the weight w of the reflected wave (about |E|² each), see
+[Level 1 nonlinear coating](coatings.md#level-1-nonlinear-coating), whose `coating` operator computes it from a stack; a Ta₂O₅ estimate is
+n2 ≈ 7e-19 m²/W over a few µm. The element reports `kerrBRad` and adds B = k₀ n2 L_eff P_peak / A
+to its B-integral. With a number, the path runs as a dispersionless core segment (n2 = n2LeffM3PerW / 1 µm over 1 µm) with the
+run's stepper and compute back-end. `gammaTable` gives n2 L_eff at wavelengths (a cubic spline in ω, constant beyond the knots);
+it runs on the CPU (classical RK4 in z, at most 0.05 rad per step; both polarisations see the total intensity, exact for linear
+light), and the note gives the steps and the time. The `coating` operator with a `gammaTable` runs the same term as a core segment on
+the run's compute back-end (the GPU included).
+
+**`freeCarriers`.** The core [plasma model](../reference/ionization.md#plasma) with one multiphoton channel, over the effective
+path `leffM` of the absorbing layers:
+
+dρ/dt = σ_K (η I)^K (ρ_n − ρ) + avalanche − ρ / τ_rec,  Δn = −ρ e² / (2 n₀ ε₀ m* ω₀²) · 1 / (1 + 1/(ω₀ τ_c)²),
+
+with I = P / A the incident intensity, η = `enhancement`, K = `order`, σ_K = `sigmaK` per neutral in (m²/W)^K / s (the core's `mpi`
+convention), ρ_n = `neutralDensityM3` (default 2.1e28 m⁻³, the generic dielectric entry `defaults:solidIonization`), n₀ = `layerIndex`, m* = `effectiveMass` m_e, τ_c = `collisionTimeS` (default: none, no inverse bremsstrahlung). The
+index change acts as the phase k₀ Δn L_eff (frequency by frequency with `frequencyResolved`, as in the core), so the carriers made
+during the pulse lower the index and shift it to the blue. Every carrier takes K photons (K ħω₀) from the pulse; with τ_c the
+inverse bremsstrahlung absorbs as well, and `avalanche` adds impact ionisation with the core's cross-section. The enhancement acts
+on the K-photon rate only: the avalanche and the inverse bremsstrahlung use the incident intensity. `leffM` is one path for the
+phase, the inverse bremsstrahlung and the volume in which the carriers take their K photons; to first order the reflected phase
+weights Δn by the local enhancement while the K-photon energy does not, so with η ≠ 1 the two cannot both be exact (a separate
+phase path is not modelled). As every 1-D element, the operator works at the on-axis intensity of a beam of area A: the shift is
+the on-axis value, and for a Gaussian beam the beam-averaged absorbed energy is about 1/K of the reported one (the density falls
+as exp(−2K r²/w²)). In a segment shared with a `kerr` whose `selfSteepening` is true, the ω/ω₀ factor also multiplies the
+plasma terms (as in the core's bulk elements). The element reports `peakCarrierDensityM3`, `criticalDensityFraction` (of ρ_c = ε₀ m* ω₀² / e²),
+`freeCarrierAbsorbedJ` (energy absorbed per reflection, in the loss budget as `absorption`) and warns (flag `freeCarrierDensity`)
+from 1e26 m⁻³, where dielectric coatings damage with femtosecond pulses. A `kerr` with a number next to a `freeCarriers` shares
+its segment (n2 = n2LeffM3PerW / leffM), so both act at once.
+
+**Speed.** Both run as a short core segment: on the GPU when the run's compute back-end takes it (`compute.backend`, `gpuMinPoints`),
+else on the CPU. The coating's linear transfer (`coatingTable`, `resonance`) stays outside the segment, as an ordinary linear term
+before or after it: the few-µm path is treated as having no dispersion, so the linear operators never enter the solver's
+background. The element reports `transformNonlinearS` (seconds in the nonlinear operators) and the note names where the segment ran.
+Backward propagation undoes `kerr` (the same path with −n2 L_eff) and passes `freeCarriers` through with a note.
 
 **Causality (Kramers–Kronig).** A physical filter cannot change the amplitude without changing the phase. With
 `"causal": true`, `spectralAmplitude` adds the minimum phase belonging to its amplitude, from the folded cepstrum
@@ -143,7 +264,7 @@ Any number of an operator can be written as a **fit object** in place of the num
 | `value` | the number: used by plain runs, and the start of a fit |
 | `fit` | `true` to fit it (default false: the object is then just a number with metadata) |
 | `min`, `max` | bounds (recommended: they also set the scale) |
-| `prior` | Gaussian prior: a σ (mean = `value`) or `{"mean": ..., "sigma": ...}` |
+| `prior` | Gaussian prior: a σ (mean = `value`) or `{"mean": ..., "sigma": ..., "side": "both" \| "upper" \| "lower", "location": "..."}` ([one-sided priors](#pulse-energy-scale)) |
 | `scale`, `step` | typical change (default (max − min)/4, else a per-quantity default such as 500 fs² for GDD), finite-difference step (1e-3 × scale) |
 | `name`, `unit` | labels for reports (default `ID.kind.key`, unit from the key suffix) |
 
@@ -168,7 +289,7 @@ same system file serves for fitting and for prediction.
 
 ```jsonc
 "fit": {
-  "estimator": "levenbergMarquardt",          // or "cmaes", "mcmc", or one a plugin registers
+  "estimator": "levenbergMarquardt",          // or "cmaes", "mcmc", "bayesian", or one a plugin registers
   "parameters": [                             // optional: numbers by path, in addition to the marked ones
     { "path": "instrument:spec/resolutionM", "initial": 1e-9, "min": 1e-10, "max": 5e-9 },
     { "path": "pulse/energyJ", "min": 1e-4, "max": 2e-3, "prior": { "mean": 1e-3, "sigma": 5e-5 } }
@@ -183,6 +304,7 @@ address any number in the files:
 | path | where |
 |---|---|
 | `pulse/energyJ`, `pulse/chirp/gddFs2`, `pulse/centerWavelengthM` | the run's `pulse` |
+| `pulse/energyScale` | a factor on the pulse energy, 1 = the energy in the run spec ([below](#pulse-energy-scale)) |
 | `element:ID/lengthM`, `element:amp/pump/powerW`, `element:ID/operators/0/gddFs2` | a property of an element (nested objects and lists with `/`, list indices from 0) |
 | `instrument:NAME/resolutionM`, `instrument:NAME/detector/calibration` | an instrument of the run (by name, else by kind): **instrument-response parameters** such as resolution or calibration are fitted like the physics |
 | `material:FusedSilica/n2` | a material property, applied as an [override](../reference/models.md) |
@@ -191,24 +313,61 @@ address any number in the files:
 Path entries take `name`, `initial` (default: the value in the files), `min`, `max`, `scale`, `step`, `unit`,
 `prior`.
 
+<span id="pulse-energy-scale"></span>
+
+### Pulse energy scale and priors
+
+The energy that reaches the first element is often known only as a power measured somewhere upstream, and the losses in between are
+not. `pulse/energyScale` is the standard parameter for it: a dimensionless factor that multiplies the pulse energy of the run
+(`energyJ`, and `averagePowerW` and `peakPowerW` when the pulse gives them; for a condition that sets `pulse/energyJ` the
+factor multiplies that value). It starts at 1 and the fitted run spec carries the scaled energy. A spectrometer fitted in absolute
+units (`"normalize": "none"` on the instrument and the measured curve) or an energy meter is what makes it determinable; a peak-normalised
+comparison does not depend on it, and the fit then warns that the parameter is not determined by the data.
+
+```jsonc
+{ "path": "pulse/energyScale", "min": 0.3, "max": 1.2,
+  "prior": { "mean": 0.92, "sigma": 0.03, "side": "upper", "location": "power meter before the first mirror" } }
+```
+
+The prior is Gaussian and enters the cost as one more residual (x − mean) / sigma, so for a model that is linear in the parameter
+the optimum is the maximum a posteriori (MAP) value s = (Σ aᵢyᵢ/σᵢ² + m/τ²) / (Σ aᵢ²/σᵢ² + 1/τ²) (aᵢ the reading at unit scale, yᵢ the
+data, σᵢ their uncertainties, m and τ the prior mean and sigma). A prior as informative as the data (τ = σ / √Σ aᵢ²) puts the optimum half way
+between the data value and m. `prior` takes two optional keys that any fit parameter can use:
+
+| key | meaning |
+|---|---|
+| `side` | `both` (default): the Gaussian above. `upper`: only a value above the mean is penalised, for a power measured upstream of the losses, which is an upper bound on what arrives. `lower`: only a value below it |
+| `location` | where the number was measured, a label that is repeated in the report |
+
+A one-sided prior is zero on its free side and has a kink at the mean, which Levenberg–Marquardt handles; use a sigma well above the
+step size. The report gives each prior with its `side`, `location` and `pull` ((value − mean)/sigma after the fit, zero on the free
+side), and a note says what the fitted scale means ("the pulse carries 0.93 x the energy of the run spec; its prior upper-side mean
+0.92 +- 0.03 (power meter ...) pulls it by 0.4 sigma"). A pull above 2 means the data and the prior disagree: check the measurement.
+
 ### Estimators
 
 | estimator | what it does | runs | use when |
 |---|---|---|---|
 | `levenbergMarquardt` (default) | local, gradient-based least squares on scaled variables with bounds; forward-difference Jacobians | ~ (n + 1) × iterations | you start reasonably close; most fits |
 | `cmaes` | covariance-matrix adaptation evolution strategy: global, derivative-free; finishes with Levenberg–Marquardt (`polish`) | population × generations (4 + 3 ln n per generation, `maxIterations` 60) | several minima, a poor start, noisy costs; give `min`/`max` for every parameter |
+| `bayesian` | Bayesian optimisation: a Gaussian-process model (Matern 5/2) of the cost and expected-improvement sampling; global, no gradients, no polish | `evaluations` (default 60) in total | each simulation takes minutes and 60 runs is all you can afford; give `min`/`max` for every parameter |
 | `mcmc` | affine-invariant ensemble sampler (emcee stretch move) of the posterior exp(−χ²/2), started from a Levenberg–Marquardt optimum | walkers × steps (default max(2n+2, 8) × 200) | you need credible intervals and non-Gaussian uncertainties |
 
 Options are in the fit block. All estimators take `maxIterations`, `tolerance` and `seed`. CMA-ES also takes
 `population`, `sigma0` (initial step in units of each parameter's scale), `polish` and `polishIterations`. MCMC also
 takes `walkers`, `steps`, `burnIn` (fraction, 0.5), `thin`, `start` (`optimum` | `initial`) and `spread`.
+Bayesian optimisation takes `evaluations` (all simulations, 60), `initialPoints` (the start plus a Latin hypercube, `max(5, 5 n)`),
+`logCost` (model the logarithm of the cost, true) and `seed`; it searches the unit cube between `min` and `max` (unbounded parameters: start +- 10 x scale), so it never
+leaves the bounds, and the same seed gives the same evaluations. It returns the best point it evaluated and warns when the budget ended the search: refine from there with
+`levenbergMarquardt`, which also gives the uncertainties. It runs one simulation at a time (`parallel` is ignored). Test: the Branin function (minimum 0.397887) is reached
+within 1e-2 in at most 60 evaluations.
 `parallel: k` runs k simulations at a time: Jacobian columns, CMA-ES populations, MCMC half-ensembles. Each
 simulation already uses all cores for its FFTs, so this helps most for small grids.
 
 **Your own estimator.** Implement `IEstimator` (`Name`, `Description`, `Estimate(FitProblem, options)`) and call
 `Estimators.Register(new MyEstimator())` from a plugin. The problem gives the residual function (one simulation
 per call), bounds, scales and steps. Return the best point, plus posterior samples if you have them. Ensemble
-Kalman, Bayesian-optimisation and learned estimators plug in this way.
+Kalman and learned estimators plug in this way.
 
 ### What the fit does
 
@@ -226,7 +385,7 @@ Kalman, Bayesian-optimisation and learned estimators plug in this way.
   * correlations above 0.95;
   * parameters that affect no instrument, or that only their prior determines;
   * unidentifiable combinations (null directions of JᵀJ);
-  * parameters at a bound;
+  * parameters at a bound or within 1 % of one;
   * no convergence;
   * a low MCMC acceptance rate.
 
@@ -267,7 +426,7 @@ To predict an instrument you do not have, add it to the run without `"measured"`
 
 | file / key | contents |
 |---|---|
-| `fit.json` (and `summary.json → fit`) | `estimator`, `converged`, `iterations`, `evaluations`, `points`, `chi2Initial`, `chi2Final`, `dataChi2Final`, `reducedChi2`, `parameters` (name, path, origin, unit, initial, value, sigma, bounds, atBound, prior), `correlation`, `costHistory`, `instruments` (χ² and rms error before / after), `predictions`, `layers`, `influence`, `provenance`, `warnings`, `notes` |
+| `fit.json` (and `summary.json → fit`) | `estimator`, `converged`, `iterations`, `evaluations`, `points`, `chi2Initial`, `chi2Final`, `dataChi2Final`, `reducedChi2`, `parameters` (name, path, origin, unit, initial, value, sigma, bounds, atBound, prior), `correlation`, `diagnostics`, `spectral` (or per condition), `costHistory`, `instruments` (χ² and rms error before / after), `predictions`, `layers`, `influence`, `provenance`, `warnings`, `notes` |
 | `fitted-system.ufs` | your system file with the fitted values in place of the fit objects and the operators' `fit` lists removed: a plain system for new inputs. `source.fitted` records the fitted values with σ and points to `fit.json`. |
 | `fitted-run.json` | the run spec with fitted run-side values (pulse, instrument responses, material overrides) and the grid used |
 | `provenance` (in fit.json) | engine and plugin versions, estimator and options, start time and duration, each data file with its **SHA-256**, and the origin of every parameter (marked in a transform, or listed by path) |
@@ -275,6 +434,81 @@ To predict an instrument you do not have, add it to the run without `"measured"`
 
 The CLI prints the parameters with σ and each instrument before → after. `ultrafast-plot` draws `measurements.png`
 and `fit.png`.
+
+### Fit diagnostics
+
+The covariance sigma assumes the cost is a parabola around the optimum. Three opt-in or automatic diagnostics say when that is wrong.
+
+* **Bound flag (automatic).** `parameters[].atBound` is true when the optimum sits on `min` or `max`; `boundSide` says which, and
+  `nearBound` marks an optimum within 1 % of the range of a bound. `diagnostics` summarises: `optimumOnBound`,
+  `parametersAtBound`, `parametersNearBound`, `unidentifiableDirections` and `covarianceIntervalsValid` (false on a bound
+  or with a null direction: use the profile intervals). A warning names the parameter and the bound.
+* **Profile likelihood (`"profile": true`).** For each parameter (or the names in `profileParameters`) the fit finds the values
+  where the cost, minimised over all other parameters, exceeds its minimum by 1 (68 %) and 3.84 (95 %); both are multiplied
+  by the reduced chi² when that is above 1, as the sigma is. The result is `parameters[].profile`:
+  `interval68`, `interval95` and `limitedByBound68` / `limitedByBound95` (`[lower, upper]`; true when the interval end is the
+  bound because the cost never reached the threshold inside the allowed range). The believed layer repeats them as
+  `profileInterval68` / `profileInterval95`. For a linear model the profile equals the covariance interval exactly; it differs for
+  nonlinear models, skewed minima and bounds. Cost: about 3 constrained Levenberg-Marquardt fits per interval end, each of a few
+  iterations (`profileMaxRuns` caps the search per end); the sub-fits always use Levenberg-Marquardt, whatever `estimator` is.
+  A profile that finds a lower cost than the optimum adds a warning (the estimator stopped short).
+* **Spectral metrics (automatic for spectrometers).** `fit.json → spectral` (single condition) or `conditions[].spectral` gives,
+  for each spectrometer, `simulated` and (with measured data) `measured`: `centroidNm`, `rmsWidthNm` and, for each entry of
+  `spectralBands` (`{"name": "above1100", "fromNm": 1100}`, `toNm` optional), `energyFraction`: the share of the spectrum's
+  energy in the band. Negative or missing points count as zero, so noise in the wings of a measured spectrum inflates its rms width.
+
+```json
+"fit": { "profile": true, "spectralBands": [ {"name": "920-1000", "fromNm": 920, "toNm": 1000}, {"name": ">1100", "fromNm": 1100} ] }
+```
+
+### Shape metrics: terms and constraints
+
+A fit can be driven by the shape of the simulated spectrum or pulse as well as by recorded data. A spectrum-only cost, for example, can select an
+unphysical optimum (a pulse that has split, a soliton that has moved to the red) that matches the spectrum and nothing else. Two lists in the
+`fit` block add shape metrics to the problem; with them, `fit` needs no recorded data at all.
+
+* **`terms`** drive a metric to a target: the residual `sqrt(weight) (metric - target) / sigma` joins the cost, so `sigma` is the miss that counts as one unit of chi².
+* **`constraints`** hold a metric `atMost`, `atLeast` or `equals` a `value`. The violation is normalised by `scale` (default `abs(value)`, or 1 for a limit of 0):
+  `c = (metric - value) / scale` for `atMost` and `equals`, `c = (value - metric) / scale` for `atLeast`.
+
+| metric | reads | key |
+|---|---|---|
+| `centroidNm`, `rmsWidthNm` | centroid and rms width of the spectrum of a spectrometer (`instrument`, default the first) | |
+| `bandFraction` | share of the spectrum's energy between `fromNm` and `toNm` | `fromNm`, `toNm` |
+| `edgeLowNm`, `edgeHighNm`, `edgeWidthNm` | outermost wavelengths where the spectrum reaches `level` (default 0.1) of its peak, and their difference | `level` |
+| `fwhmS` | full width at half maximum of the main lobe of the output pulse's intensity | |
+| `mainLobeFraction` | energy of the main lobe over the total energy; the lobes are the contiguous regions with intensity above `level` (default 0.1) of the peak | `level` |
+| `satelliteCount` | number of lobes other than the main lobe, at the same `level` | `level` |
+| `peakPowerW`, `energyJ` | peak power and energy of the output pulse | |
+| `gddFs2`, `systemGddFs2` | group-delay dispersion (fs²) of the output's x spectral phase, or of the phase of output over input: at the carrier, at `atNm`, or averaged over `fromNm` .. `toNm` where the spectrum holds at least 1 % of its peak | `atNm` or `fromNm` / `toNm` |
+
+The metrics are read from the output pulse and the spectrometers of the run (`condition` names the training condition in a multi-condition fit; default the first).
+`gddFs2` is the output's, so it is the system's only for a pulse that enters with a flat spectral phase; `systemGddFs2` is the phase of output over input, the linear system's GDD whatever chirp the input carries (the system must not change the grid). The band mean is weighted by the spectral intensity.
+
+```json
+"fit": {
+  "parameters": [ { "path": "element:comp/operators/0/gddFs2", "min": -9000, "max": 9000 } ],
+  "terms": [ { "metric": "centroidNm", "target": 1030, "sigma": 2 } ],
+  "constraints": [
+    { "metric": "satelliteCount", "relation": "atMost", "value": 0 },
+    { "metric": "mainLobeFraction", "relation": "atLeast", "value": 0.9, "scale": 0.01 },
+    { "metric": "bandFraction", "fromNm": 1100, "relation": "atMost", "value": 0.02, "scale": 0.005 }
+  ],
+  "constraintMethod": "augmentedLagrangian"
+}
+```
+
+**How constraints are enforced.** Each constraint adds one residual, so every estimator handles them and the residual count never changes. The fit then runs
+in rounds, each a full fit started from the last one, until the largest violation is below `constraintTolerance` (default 1e-3, in units of the scale) or
+`constraintRounds` (10) is reached.
+
+* `penalty`: residual `sqrt(mu) max(0, c)` (equality: `sqrt(mu) c`). `mu` starts at `penaltyWeight` (100) and grows by `penaltyGrowth` (10) every round. The violation falls as `1/mu`.
+* `augmentedLagrangian` (default): residual `sqrt(mu) max(0, c + lambda / (2 mu))`, and `lambda <- max(0, lambda + 2 mu c)` after every round (equality: no `max`). `mu` grows only when the violation fell by less than a factor 4.
+  The constraint is met at a finite `mu`, which keeps the problem better conditioned than the penalty at large `mu`.
+
+`lambda` is the multiplier: at the optimum an active constraint costs `lambda` units of chi² per unit of its scale (the price of the limit); it is reported as `multiplier`.
+`fit.json → shape` lists each term (`value`, `residual`) and constraint (`value`, `violation` in the metric's unit, `active`, `multiplier`), the rounds used and whether all constraints are satisfied.
+If they are not (infeasible limits, or too few rounds) a warning says so. The covariance and sigma of the parameters leave the constraint rows out (they depend on the penalty weight), so an active constraint does not narrow them. `satelliteCount` and `edge*` change in jumps or kinks: prefer `cmaes` to `levenbergMarquardt` for them, or constrain a smooth metric such as `mainLobeFraction`.
 
 ### Applying the fitted transforms to new inputs
 
@@ -384,6 +618,29 @@ analytic gradients through the engine's elements. A network with 20 weights ther
 column set; the estimators are the existing ones (Levenberg–Marquardt, CMA-ES, MCMC). Whether linear elements could supply
 analytic derivatives is open; nothing here depends on it.
 
+## Faster fits: batching and the warm-start cache
+
+Every cost evaluation is a simulation per condition, and a Jacobian or a CMA-ES generation asks for many evaluations at once. Two keys make
+that cheaper without changing the answer.
+
+* `batch` (`"auto"`, `"on"`, `"off"`; default `"auto"`). The simulations of one evaluation (one per condition) and the evaluations a population
+  estimator, a Jacobian or a Bayesian initial design ask for together are batched: with a GPU back-end (`compute.backend` `cuda` or `opencl`) their 1-D
+  element propagations share device launches, the same ensemble machinery as [parameter studies](../reference/speed.md#device-ensembles-for-studies).
+  `ensemble` (default 64) is the largest number of simulations in one launch. Every member keeps its own adaptive steps, so a batched fit
+  equals the sequential one to rounding on a device (checked to 1e-9 on PoCL) and bit for bit on the CPU, where `"auto"` batches nothing.
+  `"on"` forces the batched code path on any back-end (threads, no shared launches); `parallel` still sets how many simulations run at once
+  when `"auto"` does not batch. The result's notes say how many propagations shared how many launches (`fit batching: ...`).
+* `warmStart` (default `true`) and `warmStartMB` (default 64). The residuals of every condition evaluation are kept in a process-wide cache.
+  The key is a SHA-256 hash of what the compiler receives: the system and run after the fit parameters and the condition's `set` entries were
+  written into them (including the frozen grid), the bytes of every data file those documents name, the condition weight, the resolved compute
+  back-end and the engine version. A later evaluation with the same key reads the residuals instead of simulating, so a re-fit with another estimator or
+  start, the constraint rounds of a [shape-metric fit](#shape-metrics-terms-and-constraints) and a Python loop over similar fits reuse each other's work. A hit returns the
+  numbers a cold run computes: a warm fit equals the cold fit bit for bit. Least recently used entries are dropped above the size bound.
+  Evaluations whose full result is needed (the final report, the Jacobian runs that feed the predictions, fits with shape terms) are always simulated.
+  A plugin model that changes its behaviour under the same name inside one process is not noticed: restart, or call `WarmStartCache.Shared.Clear()`.
+
+The device test (`FittingBatchTests.Batch_OnADevice_ConditionsShareLaunches_AndEqualSequential`) ran on PoCL (OpenCL on the CPU); it also runs on CUDA when a CUDA device is present.
+
 ## Backward propagation
 
 ```jsonc
@@ -471,6 +728,14 @@ Accessors: `fit_report`, `fitted_system`, `reconstructed_pulse`. Measured data i
 * **Look at the residuals** in `measurements.png`. Structure rather than noise means the model misses something,
   which is often a missing transform operator.
 
+## What is checked
+
+The tests (`FittingConditionsTests`, `FittingDiagnosticsTests`, `FittingShapeTests`, `FittingMemoryTests`, `FittingBatchTests`, the transform tests; rows in [Testing](../testing.md)) pin these against analytic answers:
+a transform's phase equals the same dispersion element; every operator inverts; a fit across conditions recovers shared
+parameters (1e-3) and predicts a held-out condition within the noise, or flags that it cannot; every dependence kind
+matches its formula (1e-12); a 28-evaluation fit keeps fewer than 5 full results alive; the profile interval of a linear problem equals the analytic one (1e-3), a nonquadratic cost gives its exact crossings, a bound cuts the interval and raises the flag; a chirp constrained to a pulse no shorter than 150 fs lands on the analytic GDD with the analytic multiplier, by the penalty method and by the augmented Lagrangian alike (5e-3). Not checked: fits to real
+lab recordings (only synthetic data with known answers).
+
 ## Limitations
 
 * Fits are static: one set of recordings, fitted once. Live re-fitting as data arrive is planned (see the
@@ -480,4 +745,7 @@ Accessors: `fit_report`, `fitted_system`, `reconstructed_pulse`. Measured data i
   frequency conversion cannot be undone exactly. Incoherent pedestals cannot be removed, and light the system
   absorbed completely is not recoverable.
 * Wavefront operators change the pulse only when the beam carries a transverse profile (spatial models).
+* `kerr` and `freeCarriers` use one effective beam area (no intensity per radial sample) and no dispersion inside the
+  nonlinear path; in `freeCarriers` the enhancement drives only the K-photon rate, one `leffM` serves the phase and
+  the absorption, and the absorbed energy is the on-axis (flat-top) value.
 * General low-rank and learned field operators are not built in: add them as your own operator kinds (above).

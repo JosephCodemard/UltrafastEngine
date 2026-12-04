@@ -46,6 +46,8 @@ namespace UltrafastEngine.Schema
         /// <summary>Set when the parameter is deprecated: the replacement (shown in docs and warnings).</summary>
         public string DeprecatedBy;
         public string[] Aliases = new string[0];
+        /// <summary>For Array parameters without <see cref="ObjectRef"/>: the JSON type of the items ("string", "number"), or null.</summary>
+        public string ItemType;
 
         public ParamSpec Clone() => (ParamSpec)MemberwiseClone();
     }
@@ -68,7 +70,7 @@ namespace UltrafastEngine.Schema
         public string Description = "";
         /// <summary>"core" or the plugin id that provides the component.</summary>
         public string Origin = "core";
-        /// <summary>Documentation page (relative to docs/), e.g. "reference/elements.md#bulk".</summary>
+        /// <summary>Documentation page (relative to docs/), e.g. "reference/system-file.md".</summary>
         public string Doc;
         public List<ParamSpec> Params = new List<ParamSpec>();
         /// <summary>Common parameter groups this component also accepts ("elementCommon", "instrumentCommon", "beamSize" ...).</summary>
@@ -112,6 +114,12 @@ namespace UltrafastEngine.Schema
         public ComponentSpec ListOf(string name, string objectRef, string description, bool required = false)
         {
             Params.Add(new ParamSpec { Name = name, Type = ParamType.Array, ObjectRef = objectRef, Description = description, Required = required });
+            return this;
+        }
+        /// <summary>A list of strings (<paramref name="itemType"/> "string") or numbers ("number").</summary>
+        public ComponentSpec Items(string name, string itemType, string description, bool required = false)
+        {
+            Params.Add(new ParamSpec { Name = name, Type = ParamType.Array, ItemType = itemType, Description = description, Required = required });
             return this;
         }
         public ComponentSpec Model(string name, string category, string description, string def = null, bool required = false)

@@ -44,8 +44,7 @@ def bulk_taylor(fam: Family):
             for lam in lams:
                 r = run([b.bulk("m", g, L)], lam)
                 t, w0 = r.summary["totals"], r.summary["grid"]["reportOmega0"]
-                gd = A.phase_derivatives(A.GLASSES[g], L, r.summary["grid"]["omega0"])[0]   # arrival time: the pulse sits at the grid centre
-                _, gdd, tod = A.phase_derivatives(A.GLASSES[g], L, w0)                        # GDD, TOD: at the requested carrier
+                gd, gdd, tod = A.phase_derivatives(A.GLASSES[g], L, w0)   # all at the requested carrier: the co-moving frame follows it (WP P9)
                 eng.append(t["systemGddS2"] / FS2 / 10)
                 ana.append(gdd / FS2 / 10)
                 if lam in CARRIERS_M:
@@ -59,8 +58,7 @@ def bulk_taylor(fam: Family):
         for lam in CARRIERS_M:
             r = run([b.gap("air", 1.0)], lam)
             t, w0 = r.summary["totals"], r.summary["grid"]["reportOmega0"]
-            gd = A.phase_derivatives(A.ciddor_air, 1.0, r.summary["grid"]["omega0"])[0]
-            _, gdd, tod = A.phase_derivatives(A.ciddor_air, 1.0, w0)
+            gd, gdd, tod = A.phase_derivatives(A.ciddor_air, 1.0, w0)
             fam.check(f"air gap 1 m GD {label_wl(lam)}", t["arrivalTimeS"], gd, rel=1e-9, unit="s")
             fam.check(f"air gap 1 m GDD {label_wl(lam)}", t["systemGddS2"], gdd, rel=1e-4, unit="s²")
 

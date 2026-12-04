@@ -77,6 +77,39 @@ for ax, style in zip(axes, styles):
 fig.savefig(HERE / "hero.png", dpi=80)
 plt.close(fig)
 
+# plot-styles.png: the same data panel (output power of the Mach-Zehnder, the energy so far and a reference line) in each style, labelled;
+# this is the figure of the gallery's "Plot styles" section. The tick, line-style and colour differences show most on a data panel.
+import numpy as np
+res = runs["mach-zehnder"]
+t_fs, p_out = res["output_time_s"] * 1e15, res["output_power_w"]
+sel = np.abs(t_fs) < 900
+cum = np.cumsum(p_out) / p_out.sum()
+panels = []
+for style in styles:
+    with up.use_style(style), up._Style():
+        fig = up._figure(4.2, 2.6)
+        ax = fig.subplots()
+        ax.plot(t_fs[sel], p_out[sel] / p_out.max(), label="output power")
+        ax.plot(t_fs[sel], cum[sel], label="energy so far")
+        ax.axhline(0.5, color=up._theme["ref"], lw=0.8, ls=":", label="half the energy")
+        ax.set_xlabel("time (fs)")
+        ax.set_ylabel("relative power or energy")
+        ax.set_title("Two pulses after the Mach-Zehnder")
+        ax.legend(loc="upper right")
+        path = out / f"panel-{style}.png"
+        fig.savefig(path, dpi=130)
+        plt.close(fig)
+    panels.append((style, path))
+fig, axes = plt.subplots(2, 2, figsize=(10, 6.4), constrained_layout=True)
+for ax, (style, path) in zip(axes.ravel(), panels):
+    ax.imshow(mpimg.imread(path))
+    ax.set_axis_off()
+    ax.set_title('use_style("%s")' % style, loc="left", fontsize=10, fontweight="bold")
+fig.savefig(out / "plot-styles.png", dpi=90)
+plt.close(fig)
+for _, path in panels:
+    path.unlink()
+
 # the schematic is deterministic: the same system gives the same layout
 from ultrafast.plotting.graph_layout import layout_graph
 a, c = layout_graph(runs["mach-zehnder"].summary), layout_graph(runs["mach-zehnder"].summary)

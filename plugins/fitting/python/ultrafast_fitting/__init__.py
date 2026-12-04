@@ -7,7 +7,7 @@ This package adds:
 
 * builders: :func:`transform` with its operators (:func:`spectral_phase`, :func:`spectral_amplitude`, :func:`energy`,
   :func:`delay`, :func:`jones`, :func:`replica`, :func:`phase_noise`, :func:`pedestal`, :func:`wavefront`),
-  :func:`fit_value`, :func:`fit`, :func:`fit_parameter`, :func:`backward` (and :func:`measured`, the core builder,
+  :func:`fit_value`, :func:`fit`, :func:`fit_parameter`, :func:`shape_term`, :func:`shape_constraint`, :func:`backward` (and :func:`measured`, the core builder,
   re-exported);
 * the ``fit`` figure of ``ultrafast-plot`` / :func:`ultrafast.plotting.report`;
 * :func:`fit_report`, :func:`fitted_system` and :func:`reconstructed_pulse`: typed access to a result's plugin
@@ -19,11 +19,11 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from .build import (backward, delay, energy, fit, fit_parameter, fit_value, jones, measured, pedestal, phase_noise, replica,
+from .build import (backward, delay, energy, fit, fit_parameter, fit_value, jones, measured, pedestal, phase_noise, replica, shape_constraint, shape_term,
                     spectral_amplitude, spectral_phase, transform, wavefront)
 
 __all__ = ["transform", "spectral_phase", "spectral_amplitude", "energy", "delay", "jones", "replica", "phase_noise", "pedestal",
-           "wavefront", "fit_value", "fit", "fit_parameter", "backward", "measured", "comparisons", "fit_report",
+           "wavefront", "fit_value", "fit", "fit_parameter", "shape_term", "shape_constraint", "backward", "measured", "comparisons", "fit_report",
            "fitted_system", "reconstructed_pulse", "register"]
 
 

@@ -241,6 +241,20 @@ namespace UltrafastEngine.Tests
             Assert.Close(1 - 0.5 * sigma * Math.Pow(Math.Sin(2 * 20 * Math.PI / 180), 2), Bof(20.0) / b0, 0.003, 0, "20 deg");
         }
 
+        // WP fix-8a (open item of WP X1): P / P_cr used the bare n2, so at 45 deg it read 1.6 x low for sigma = -1.2. The critical power
+        // follows the n2 the beam sees: P_cr(45) / P_cr(0) = 1 / [1 - (sigma/2) sin^2 90], the same factor as the B-integral above.
+        [Test(Category = "physics", Reference = "cubic chi(3): critical power ~ 1 / n2_eff, n2_eff = n2 [1 - (sigma/2) sin^2(2 beta)] (Marburger, Prog. Quantum Electron. 4, 35 (1975) with the m3m index change)", Tolerance = "1e-6")]
+        public void CubicKerr_CriticalPowerRatio_UsesTheN2AlongThePolarisation()
+        {
+            const double sigma = -1.2;
+            double e = EnergyForB(0.05);
+            double Ratio(double beta) => Cubic(sigma, beta, e).Records[0].CriticalPowerRatio;
+            double r0 = Ratio(0.0);
+            Assert.Close(Cubic(0, 0, e).Records[0].CriticalPowerRatio, r0, 1e-9, 0, "along [100] the bare n2");
+            Assert.Close(1 - 0.5 * sigma, Ratio(45.0) / r0, 1e-6, 0, "[110] vs [100]");
+            Assert.Close(1 - 0.5 * sigma * Math.Pow(Math.Sin(2 * 20 * Math.PI / 180), 2), Ratio(20.0) / r0, 1e-6, 0, "20 deg");
+        }
+
         [Test(Category = "physics", Reference = "covariance: crystal azimuth and input angle rotate together", Tolerance = "1e-9")]
         public void CubicKerr_RotatingCrystalAndInputTogether_ChangesNothing()
         {
@@ -275,14 +289,14 @@ namespace UltrafastEngine.Tests
             Assert.Close(-1.2, m.KerrAnisotropy, 0, 0, "sigma (UNVERIFIED literature value)");
         }
 
-        [Test(Category = "physics", Reference = "cubic anisotropy needs the envelope model: a spatial model throws instead of ignoring it", Tolerance = "exact")]
-        public void CubicKerr_WithATransverseModel_IsRejected()
+        [Test(Category = "physics", Reference = "cubic anisotropy needs both polarisations: a scalar spatial model throws instead of dropping the XPW", Tolerance = "exact")]
+        public void CubicKerr_WithAScalarTransverseModel_IsRejected()
         {
             var mat = FlatMaterial(2e-20); mat.Set("kerrAnisotropy", -1.2);
             var j = O("format", "ultrafast-system", "version", 2, "name", "t");
             j.Set("materials", O("X", mat));
             j.Set("elements", A(O("id", "cell", "type", "bulk", "material", "X", "lengthM", 1e-3, "beam", O("kind", "constant", "radiusM", 100e-6),
-                "transverse", O("model", "radial", "points", 64, "radiusM", 400e-6))));
+                "transverse", O("model", "radial", "points", 64, "radiusM", 400e-6, "polarization", "scalar"))));
             var pulse = O("shape", "gaussian", "centerWavelengthM", 800e-9, "durationFwhmS", 100e-15, "energyJ", 1e-6, "polarization", O("angleDeg", 20.0, "ellipticity", 0.0));
             Assert.Throws<Exception>(() => Go(SystemDescription.FromJson(j), Spec(pulse)));
         }

@@ -42,6 +42,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python" / "tools"))
+import build_engine as _be          # find_vswhere is shared with build_engine.py --aot and setup.py
 import install as _installer            # the selection rules are shared with install.py
 import release_components as rc
 
@@ -59,6 +61,7 @@ PLUGINS = {
     "ao": (REPO / "plugins" / "ao" / "src" / "UltrafastEngine.Plugins.Ao.csproj", ("adaptive-optics", "slm", "dm")),
     "twin": (REPO / "plugins" / "twin" / "src" / "UltrafastEngine.Plugins.Twin.csproj", ("digital-twin", "mcp")),
     "hitran": (REPO / "plugins" / "hitran" / "src" / "UltrafastEngine.Plugins.Hitran.csproj", ("hapi", "gas", "water")),
+    "coatings": (REPO / "plugins" / "coatings" / "src" / "UltrafastEngine.Plugins.Coatings.csproj", ("coating", "thin-film", "multilayer")),
 }
 
 RIDS = ["win-x64", "win-x86", "win-arm64", "linux-x64", "linux-arm64", "linux-musl-x64", "osx-x64", "osx-arm64"]
@@ -199,8 +202,8 @@ def make_import_library(dll: Path, lib: Path, rid: str):
     machine = "ARM64" if rid.endswith("arm64") else ("X86" if rid.endswith("x86") else "X64")
     exe = shutil.which("lib")      # on the PATH inside a Visual Studio developer prompt
     if not exe:
-        vswhere = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
-        if vswhere.is_file():
+        vswhere = _be.find_vswhere()      # PATH, else the standard Visual Studio Installer folder
+        if vswhere:
             host = "Hostarm64" if _platform.machine().lower() in ("arm64", "aarch64") else "Hostx64"
             out = subprocess.run([str(vswhere), "-latest", "-products", "*", "-find", "VC\\Tools\\MSVC\\**\\bin\\%s\\%s\\lib.exe" % (host, machine.lower())],
                                  capture_output=True, text=True).stdout.splitlines()
@@ -313,8 +316,16 @@ class Builder:
         """Likewise the ao plugin (deformable mirror, SLM, spectral shaper, AOPDF)."""
         return [] if "ao" in self.a.plugins else ["-p:UF_WITH_AO=false"]
 
+    def _coatings_flag(self):
+        """Likewise the coatings plugin (multilayer analysis)."""
+        return [] if "coatings" in self.a.plugins else ["-p:UF_WITH_COATINGS=false"]
+
+    def _fitting_flag(self):
+        """Likewise the fitting plugin (transform elements, fits, backward propagation)."""
+        return [] if "fitting" in self.a.plugins else ["-p:UF_WITH_FITTING=false"]
+
     def _compiled_in_flags(self):
-        return self._gpu_flag() + self._hitran_flag() + self._ao_flag()
+        return self._gpu_flag() + self._hitran_flag() + self._ao_flag() + self._fitting_flag() + self._coatings_flag()
 
     def cpp(self, rid, root: Path):
         lib = self.aot(rid)
@@ -358,9 +369,9 @@ class Builder:
                 dst.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(self._hosted_wheel, dst / self._hosted_wheel.name)
         else:
-            left = [p for p in self.a.plugins if p not in ("gpu", "hitran", "ao")]
+            left = [p for p in self.a.plugins if p not in ("gpu", "hitran", "ao", "fitting", "coatings")]
             if left:
-                Log.warn("the native (NativeAOT) Python engine cannot load plugins at run time: %s are left out of the wheel (gpu, hitran and ao are compiled in); use --python-engine hosted to ship them" % ", ".join(left))
+                Log.warn("the native (NativeAOT) Python engine cannot load plugins at run time: %s are left out of the wheel (gpu, hitran, ao, fitting and coatings are compiled in); use --python-engine hosted to ship them" % ", ".join(left))
             w = self._wheel("native", rid)
             if w and not Log.dry:
                 dst.mkdir(parents=True, exist_ok=True)

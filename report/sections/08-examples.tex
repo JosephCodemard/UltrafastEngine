@@ -1,0 +1,121 @@
+\section{Example gallery}\label{sec:examples}
+
+Every figure in this section is the overview figure (\code{hero.png}) of one of the repository's examples, redrawn by the example's own script from a fresh run; none is taken from a paper. Each example runs from the command line or from Python, and the numbers in its caption are the ones its README quotes and the continuous-integration job checks.
+
+\subsection{Getting started and fibres}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/quickstart.jpg}
+\caption{Python quick start (\code{GettingStarted/quickstart}). Two 3\,mm fused-silica plates take a 180\,fs, 8\,\textmu J pulse at 1030\,nm to a B-integral of 1.14\,rad; the broadened spectrum compresses to 114\,fs.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/spm-compression.jpg}
+\caption{Nonlinear compression in a normal-dispersion fibre (\code{Fibres/spm-compression}). 0.8\,m of fibre and a compressor whose GDD is found from the peak power alone shorten a 300\,fs, 4\,nJ pulse to 88\,fs (transform limit 78\,fs).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/raman-soliton.jpg}
+\caption{Raman self-frequency shift of fundamental solitons (\code{Fibres/raman-soliton-shift}). The shift rate follows Gordon's $T_0^{-4}$ scaling for $T_0=40$, 50 and 65\,fs.}
+\end{figure}
+
+\subsection{Nonlinear optics in bulk media, air and crystals}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/carrier-resolved.jpg}
+\caption{Carrier-resolved propagation (\code{Nonlinear/carrier-resolved}). A 60\,THz lab-time index modulation in 0.2\,mm of fused silica puts sidebands about 46\,dB below the peak near 691 and 951\,nm, at $f_0\pm f_m$.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/filament.jpg}
+\caption{Air at a focus (\code{Nonlinear/filament}). A 0.4\,mJ, 40\,fs pulse at 800\,nm gains $B=6.65$\,rad in 1\,m of air, loses 8.1\,\% of its energy to photo-ionisation and shifts its centroid to 815\,nm; a simulated SHG-FROG retrieves 50.0\,fs (50.9\,fs simulated).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/small-scale.jpg}
+\caption{Small-scale self-focusing in a plate (\code{Nonlinear/small-scale-self-focusing}). A 300\,fs, 130\,\textmu J pulse at 96.5 times the critical power; 1\,\% seeded noise grows $3.13\times$ in 10\,mm of fused silica ($B=4.27$\,rad).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/ppln-dfg.jpg}
+\caption{Mid-infrared difference-frequency generation (\code{Nonlinear/ppln-dfg}). 1064\,nm pump and 1550\,nm signal generate 212\,nJ at 3.39\,\textmu m in 5\,mm of MgO:PPLN with 68\,\% pump depletion; checked against pyNLO to about 0.1\,\%.}
+\end{figure}
+
+\subsection{Laser systems and diagnostics}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/noncollinear-opa.jpg}
+\caption{Non-collinear OPA with the angle from the pump arm (\code{LaserSystems/noncollinear-opa}). A 4$^\circ$ pump arm (2.42$^\circ$ inside the crystal, BBO's magic angle) amplifies an 800\,nm, 10\,nJ seed to 14.1\,\textmu J with a Manley--Rowe residual of $-2\times10^{-8}$.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/yb-system.jpg}
+\caption{A complete Yb CPA laser system (\code{LaserSystems/yb-laser-system}). A SESAM Yb:YAG oscillator (1.08\,W, 871\,fs), a grating stretcher, an 8-pass amplifier at 10\,kHz and a compressor deliver 198\,\textmu J in 1.08\,ps, at the transform limit of the amplified spectrum (Strehl 0.99997).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/four-grating.jpg}
+\caption{A four-grating compressor, grating by grating (\code{LaserSystems/four-grating-compressor}). Spatial chirp opens to 28.3\,mm per 100\,nm and closes to zero; the total GDD of $-1.547\unit{ps^2}$ equals Treacy's formula for two pairs.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/instrument-tour.jpg}
+\caption{A tour of every instrument (\code{Diagnostics/instrument-tour}). Readings along one beam line agree with hand calculations: an 8:1 interferometric autocorrelation, a Kerr-lens radius of curvature of 20.8\,m and a 70-fold OPA gain.}
+\end{figure}
+
+\subsection{Beams, cavities and wavefronts}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/tilt-fringes.jpg}
+\caption{Tilt fringes in a branched Michelson interferometer (\code{Diffraction/tilt-fringes}). One arm is tilted by 2\,mrad, carried profiles add point by point at the return, and straight fringes appear with a period of 515.0\,\textmu m against $\lambda/\mathrm{angle}=515.0\,$\textmu m.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/thermal-lens.jpg}
+\caption{Thermal lens of a pumped rod (\code{Wavefronts/spatial-gain-thermal-lens}). A 2\,ps, 100\,\textmu J pulse at 10\,kHz crosses a 4\,mm Yb:YAG rod end-pumped by 60\,W; the heat load writes a lens of $f=0.54$\,m and the beam 0.4\,m behind the rod shrinks from 471 to 319\,\textmu m.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/cavity-coherence.jpg}
+\caption{Cavities and coherence (\code{Branched/cavity-and-coherence}). A Fox--Li iteration finds the eigenmode of an apertured lens guide (radius 0.3877\,mm against 0.3876\,mm analytic), and a Gaussian--Schell beam of $M^2=2.5$ is 1.9 times larger than a coherent one after a Rayleigh range.}
+\end{figure}
+
+\subsection{Coatings and adaptive optics}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/chirped-mirror.jpg}
+\caption{A chirped mirror from design to nonlinear numbers (\code{Components/chirped-mirror-nonlinear}). A 60-layer double-chirped mirror gives 0.011\,rad of B per bounce for a 300\,fs, 40\,\textmu J pulse, and the three levels of the nonlinear coating agree to 2\,\%.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/coatings-reverse.jpg}
+\caption{Reverse engineering a mirror (\code{Components/coatings-reverse-engineering}): 17 stacks fit the same curves, and the hidden $\gamma_c$ lies within 0.8 standard deviations of their mean.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/dm-correction.jpg}
+\caption{Deformable-mirror correction of an aberrated focus (\code{AdaptiveOptics/dm-correction}): Strehl 0.32 to about 0.9.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/temporal-shaping.jpg}
+\caption{Temporal pulse shaping (\code{AdaptiveOptics/temporal-shaping}): double pulses, pixel-gap side pulses and a closed loop that finds an unknown chirp from the peak power.}
+\end{figure}

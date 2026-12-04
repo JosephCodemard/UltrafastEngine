@@ -223,6 +223,7 @@ namespace UltrafastEngine.Engine
                 }
                 res.Notes.Add(string.Format(CultureInfo.InvariantCulture, "grid frozen at N = {0}, window {1:G4} ps", nominal.Compiled.Grid.N, nominal.Compiled.Grid.N * nominal.Compiled.Grid.DTime * 1e12));
             }
+            int parallel = LimitParallel(spec.Parallel, run.Threads, run.MemoryLimitBytes, nominal.Compiled.Memory?.TotalBytes ?? 0, res.Notes);
             int first = spec.PrefixCache && spec.FreezeGrid && !branched ? FirstAffected(system, spec.Parameters) : 0;
             var kept = new System.Collections.Concurrent.ConcurrentDictionary<double[], double[][]>();
             if (first > 0) res.Notes.Add("prefix cache: every point restarts at element #" + first + " (" + system.Elements[first].Id + ")");
@@ -243,6 +244,7 @@ namespace UltrafastEngine.Engine
                 var (s, r) = Build(sysJson, runJson, spec.Parameters, values, system.BaseDirectory, run.BaseDirectory);
                 // memory: a point's outputs read scalars and 1-D pulses, never a transverse profile that no instrument reads; an explicit outputs.keepProfiles is kept
                 if (r.Outputs != null && !(runJson.GetObject("outputs")?.Has("keepProfiles") ?? false)) r.Outputs.KeepProfiles = "used";
+                if (r.Outputs != null) r.Outputs.ZSnapshots = 0;   // a point's outputs read scalars and 1-D pulses, never the z snapshots
                 RunResult rr;
                 string err = null;
                 double[] outv;
@@ -276,7 +278,7 @@ namespace UltrafastEngine.Engine
                 if (ensemble > 1 && points.Count > 1) RunEnsemble(points.Count, Math.Min(points.Count, ensemble), i => { var e = Eval(points[i]); outs[i] = e.Out; errs[i] = e.Err; }, ensemble, ensembleGates);
                 else
                 {
-                    var po = new ParallelOptions { MaxDegreeOfParallelism = spec.Parallel, CancellationToken = cancel };
+                    var po = new ParallelOptions { MaxDegreeOfParallelism = parallel, CancellationToken = cancel };
                     System.Threading.Tasks.Parallel.For(0, points.Count, po, i => { var e = Eval(points[i]); outs[i] = e.Out; errs[i] = e.Err; });
                 }
                 // rows in the order of the points (not of completion), so parallel studies are reproducible
@@ -342,44 +344,13 @@ namespace UltrafastEngine.Engine
         internal static int EnsembleSize(StudySpec spec, RunSpec run)
         {
             if (spec.Ensemble == 0) return 0;
-            var b = ComputeBackends.Get(ComputeBackends.Resolve(run.ComputeBackend));
-            bool device = (b is IEnsembleBackend e && e.Unavailable == null)
-                || (b is AutoBackend && ComputeBackends.Available.OfType<IEnsembleBackend>().Any(x => x.Unavailable == null));
+            bool device = EnsembleGate.DeviceAvailable(run.ComputeBackend);
             if (!device) return 0;
             return spec.Ensemble > 0 ? spec.Ensemble : 64;
         }
 
         /// <summary>Run <paramref name="count"/> points on <paramref name="threads"/> threads that all meet at one ensemble gate.</summary>
-        private static void RunEnsemble(int count, int threads, Action<int> eval, int maxMembers, List<EnsembleGate> gates)
-        {
-            var gate = new EnsembleGate { MaxMembers = maxMembers };
-            lock (gates) gates.Add(gate);
-            int next = -1;
-            Exception first = null;
-            var ts = new Thread[threads];
-            for (int t = 0; t < threads; t++)
-            {
-                gate.Enter();   // registered before any thread starts, so no batch runs short
-                ts[t] = new Thread(() =>
-                {
-                    EnsembleGate.Current = gate;
-                    try
-                    {
-                        while (true)
-                        {
-                            int i = Interlocked.Increment(ref next);
-                            if (i >= count) break;
-                            eval(i);
-                        }
-                    }
-                    catch (Exception ex) { Interlocked.CompareExchange(ref first, ex, null); }
-                    finally { EnsembleGate.Current = null; gate.Leave(); }
-                }) { IsBackground = true, Name = "study-ensemble-" + t };
-            }
-            foreach (var t in ts) t.Start();
-            foreach (var t in ts) t.Join();
-            if (first != null) throw first is OperationCanceledException ? first : new InvalidOperationException(first.Message, first);
-        }
+        private static void RunEnsemble(int count, int threads, Action<int> eval, int maxMembers, List<EnsembleGate> gates) => EnsembleGate.RunMembers(count, threads, eval, maxMembers, gates);
 
         // ------------------------------------------------------------------------------------------ grid union and point cache
 
@@ -466,6 +437,34 @@ namespace UltrafastEngine.Engine
         /// and |g12(lambda)| = |&lt;E_i*(lambda) E_j(lambda)&gt;_{i != j}| / &lt;|E(lambda)|^2&gt; is evaluated at
         /// <c>at</c>; its spectrally weighted mean is the single-number coherence.
         /// </summary>
+        /// <summary>
+        /// The number of points a study runs at once after the resource limits: <paramref name="parallel"/> is capped at
+        /// <paramref name="threads"/> (compute.threads, when above 0) and at the largest count whose estimated memory
+        /// (<paramref name="perRunBytes"/> each) fits <paramref name="memoryLimitBytes"/> (compute.memoryLimitBytes, when above 0).
+        /// A reduction is recorded in <paramref name="notes"/>; the result is at least 1. The estimate is per run, so one run
+        /// above the limit is refused by the compiler, not here.
+        /// </summary>
+        public static int LimitParallel(int parallel, int threads, long memoryLimitBytes, long perRunBytes, List<string> notes)
+        {
+            int p = Math.Max(1, parallel);
+            if (threads > 0 && p > threads)
+            {
+                notes.Add("study parallel " + p + " reduced to " + threads + " (compute.threads = " + threads + "); raise compute.threads or lower parallel to silence this.");
+                p = threads;
+            }
+            if (memoryLimitBytes > 0 && perRunBytes > 0 && p > 1 && (double)perRunBytes * p > memoryLimitBytes)
+            {
+                int fit = (int)Math.Max(1, memoryLimitBytes / perRunBytes);
+                if (fit < p)
+                {
+                    notes.Add("study parallel " + p + " reduced to " + fit + ": " + p + " runs of an estimated " + MemoryEstimate.Human(perRunBytes) + " exceed compute.memoryLimitBytes = "
+                        + MemoryEstimate.Human(memoryLimitBytes) + ". Raise the limit or lower parallel to silence this.");
+                    p = fit;
+                }
+            }
+            return p;
+        }
+
         private static StudyResult Coherence(SystemDescription system, RunSpec run, StudySpec spec, ModelRegistry registry, Action<int, int> progress, CancellationToken cancel, System.Diagnostics.Stopwatch sw)
         {
             var res = new StudyResult();
@@ -487,7 +486,8 @@ namespace UltrafastEngine.Engine
             var fields = new Pulses.PulseField[spec.Trials];
             var outs = new double[spec.Trials][]; var errs = new string[spec.Trials];
             int done = 0; var lk = new object();
-            var po = new ParallelOptions { MaxDegreeOfParallelism = spec.Parallel, CancellationToken = cancel };
+            int parallelTrials = LimitParallel(spec.Parallel, run.Threads, run.MemoryLimitBytes, first.Compiled.Memory?.TotalBytes ?? 0, res.Notes);
+            var po = new ParallelOptions { MaxDegreeOfParallelism = parallelTrials, CancellationToken = cancel };
             System.Threading.Tasks.Parallel.For(0, spec.Trials, po, t =>
             {
                 var rj = (JsonObject)JsonValue.Parse(runJson.ToJson(false));

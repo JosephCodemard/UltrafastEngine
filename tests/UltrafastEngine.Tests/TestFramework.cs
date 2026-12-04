@@ -59,6 +59,24 @@ namespace UltrafastEngine.Tests
 
     public static class Program
     {
+        /// <summary>Parses "i/n" (1 &lt;= i &lt;= n) for <c>--shard i/n</c>.</summary>
+        public static bool TryParseShard(string text, out int index, out int count)
+        {
+            index = 0; count = 0;
+            var p = (text ?? "").Split('/');
+            return p.Length == 2 && int.TryParse(p[0], out index) && int.TryParse(p[1], out count) && count >= 1 && index >= 1 && index <= count;
+        }
+
+        /// <summary>The zero-based shard (0 .. count-1) a test belongs to: FNV-1a of "Class.Method", so the assignment is
+        /// the same on every platform and run (string.GetHashCode is not) and does not move when other tests are added.
+        /// The shards partition the test set exactly.</summary>
+        public static int ShardOf(string testName, int count)
+        {
+            uint h = 2166136261;
+            foreach (char c in testName) { h ^= c; h *= 16777619; }
+            return (int)(h % (uint)count);
+        }
+
         public static int Main(string[] args)
         {
             // tests never read the owner's own material catalogue (~/.ultrafast/materials); the catalogue tests point at temporary folders
@@ -70,6 +88,7 @@ namespace UltrafastEngine.Tests
             UltrafastEngine.Plugins.PluginManager.Register(new UltrafastEngine.Plugins.Hitran.HitranPlugin());
             UltrafastEngine.Plugins.PluginManager.Register(new UltrafastEngine.Plugins.Ao.AoPlugin());
             UltrafastEngine.Plugins.PluginManager.Register(new UltrafastEngine.Plugins.Twin.TwinPlugin());
+            UltrafastEngine.Plugins.PluginManager.Register(new UltrafastEngine.Plugins.Coatings.CoatingsPlugin());
             int mi = Array.IndexOf(args, "--matrix");
             if (mi >= 0)
             {
@@ -78,7 +97,8 @@ namespace UltrafastEngine.Tests
                 Console.WriteLine("wrote " + path);
                 return 0;
             }
-            var filters = args.Where(a => !a.StartsWith("--")).ToArray();
+            int shardArg = Array.IndexOf(args, "--shard");
+            var filters = args.Where((a, i) => !a.StartsWith("--") && !(shardArg >= 0 && i == shardArg + 1)).ToArray();
             bool includeSlow = args.Contains("--slow") || filters.Length > 0;
             bool verbose = args.Contains("--verbose");
             var tests = typeof(Program).Assembly.GetTypes()
@@ -88,6 +108,15 @@ namespace UltrafastEngine.Tests
                 .Where(x => filters.Length == 0 || filters.Any(f => (x.m.DeclaringType.Name + "." + x.m.Name).IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0))
                 .OrderBy(x => x.m.DeclaringType.Name).ThenBy(x => x.m.Name)
                 .ToList();
+            int si = Array.IndexOf(args, "--shard");
+            if (si >= 0)
+            {
+                if (si + 1 >= args.Length || !TryParseShard(args[si + 1], out int shardIndex, out int shardCount))
+                { Console.WriteLine("--shard needs i/n with 1 <= i <= n, e.g. --shard 2/5"); return 2; }
+                tests = tests.Where(x => ShardOf(x.m.DeclaringType.Name + "." + x.m.Name, shardCount) == shardIndex - 1).ToList();
+                Console.WriteLine("shard " + shardIndex + "/" + shardCount);
+            }
+            if (args.Contains("--list")) { foreach (var (m, a) in tests) Console.WriteLine("TEST " + m.DeclaringType.Name + "." + m.Name); return 0; }
             int pass = 0, fail = 0, skip = 0;
             var failures = new List<string>();
             Console.WriteLine("UltrafastEngine tests (" + (Environment.Version) + ", " + tests.Count + " selected)");

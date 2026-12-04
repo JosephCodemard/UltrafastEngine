@@ -1,6 +1,6 @@
 {
   "title": "Sensorless adaptive optics",
-  "summary": "With only the focal peak as a metric, modal search (36 camera exposures) and SPGD (240) improve a six-mode aberration from Strehl 0.39 to 0.94.",
+  "summary": "With only the focal peak as a metric, modal search (36 camera exposures) and SPGD (240) improve a six-mode aberration from Strehl 0.39 to about 0.9.",
   "group": "AdaptiveOptics",
   "script": "sensorless.py",
   "plugins": [
@@ -10,5 +10,6 @@
     "hero.png",
     "animation.gif"
   ],
-  "wave": 1
+  "wave": 2,
+  "python": true
 }

@@ -3,11 +3,11 @@
 // A run keeps the pulse after every element (res.At: Ax and Ay, N complex samples each) and, with outputs.keepProfiles = "all", the
 // transverse profile of every spatial element (M points x spectralSamples frequencies, doubled for vector fields). The estimate adds the
 // solver's working arrays (1-D: a few dozen N-sample arrays; spatial: M x frequency-block arrays) and the delayed-light tail grid.
-// It is a planning figure (within a factor of about 2 of the managed peak in the tests), not an exact count; see docs/reference/memory.md.
+// It is a planning figure (between a tenth of and all of what a finished run retains, in the tests), not an exact count; see docs/reference/memory.md.
 //
 //   class MemoryEstimate
 //     static MemoryEstimate Of(CompiledRun cr)            the estimate (bytes by part) of a compiled run
-//     long TotalBytes; PulseBytes, ProfileBytes, WorkspaceBytes, TailBytes, InstrumentBytes
+//     long TotalBytes; PulseBytes, ProfileBytes, WorkspaceBytes, TailBytes, InstrumentBytes, SnapshotBytes (outputs.zSnapshots)
 //     string Summary(); JsonObject ToJson()
 //     string Check(long limitBytes, out bool isError)      the message when the estimate is above the limit / above 80 % of the free memory (null if fine)
 //     static long AvailableBytes()                         free physical memory (container-aware on .NET), -1 when unknown
@@ -33,6 +33,8 @@ namespace UltrafastEngine.Engine
         public const int Workspace1DArrays = 24;
         /// <summary>Spatial solver working arrays of M x (frequency block) complex samples.</summary>
         public const int WorkspaceSpatialArrays = 8;
+        /// <summary>Time-domain arrays a nonlinear spatial element holds: the field in flight, the ERK4(3) stage derivatives and the error / trial states, each M x N complex samples (x 2 for vector fields).</summary>
+        public const int NonlinearSpatialArrays = 10;
         /// <summary>The warning fires above this fraction of the free physical memory.</summary>
         public const double WarnFraction = 0.8;
 
@@ -41,8 +43,10 @@ namespace UltrafastEngine.Engine
 
         public int GridN, KeptPulses, SpatialElements, KeptProfiles, ProfilePoints, ProfileFrequencies, ProfilePolarisations = 1;
         public string KeepProfiles = "all";
-        public long PulseBytes, ProfileBytes, WorkspaceBytes, TailBytes, InstrumentBytes;
-        public long TotalBytes => PulseBytes + ProfileBytes + WorkspaceBytes + TailBytes + InstrumentBytes;
+        public long PulseBytes, ProfileBytes, WorkspaceBytes, TailBytes, InstrumentBytes, SnapshotBytes;
+        /// <summary>Elements that take outputs.zSnapshots, and the snapshots each takes.</summary>
+        public int SnapshotElements, Snapshots;
+        public long TotalBytes => PulseBytes + ProfileBytes + WorkspaceBytes + TailBytes + InstrumentBytes + SnapshotBytes;
 
         public static MemoryEstimate Of(CompiledRun cr)
         {
@@ -53,18 +57,23 @@ namespace UltrafastEngine.Engine
             m.KeptPulses = on.Count + 1;
             m.PulseBytes = m.KeptPulses * 2L * n * ComplexBytes;
             // transverse profiles
-            long workspaceSpatial = 0, profileBytesOne = 0;
+            long workspaceSpatial = 0, profileBytesOne = 0, nonlinearSpatial = 0;
+            bool yInInput = cr.Input?.Ay != null && cr.Input.Ay.Length > 0 && cr.Input.Ay.Sum(c => c.Real * c.Real + c.Imaginary * c.Imaginary) > 1e-12 * Math.Max(1e-300, cr.Input.Ax.Sum(c => c.Real * c.Real + c.Imaginary * c.Imaginary));
             foreach (var e in on)
             {
                 var tv = SpecOf(cr, e);
                 if (tv == null || !tv.IsSpatial) continue;
                 m.SpatialElements++;
                 long pts = tv.Model == "radial" ? tv.Points : (long)tv.Nx * tv.Ny;
-                int pol = tv.Polarization == "vector" ? 2 : 1;
+                bool cubicXpw = e.Active is SpatialBulkElement sbx && sbx.Medium != null && sbx.Medium.IsActive && sbx.Medium.HasCubicAnisotropy;   // XPW forces vector fields
+                int pol = tv.Polarization == "vector" || (tv.Polarization == "auto" && yInInput) || (cubicXpw && tv.Polarization != "scalar") ? 2 : 1;   // auto: vector when the pulse has a y component
                 long one = pts * tv.SpectralSamples * ComplexBytes * pol;
                 if (one > profileBytesOne) { profileBytesOne = one; m.ProfilePoints = (int)pts; m.ProfileFrequencies = tv.SpectralSamples; m.ProfilePolarisations = pol; }
                 long block = tv.FrequencyBlock > 0 ? Math.Min(tv.FrequencyBlock, tv.SpectralSamples) : tv.SpectralSamples;
                 workspaceSpatial = Math.Max(workspaceSpatial, WorkspaceSpatialArrays * pts * block * ComplexBytes * pol);
+                // a nonlinear spatial element integrates the field on the whole time grid: M x N per array, not M x block
+                if (e.Active is SpatialBulkElement sb && sb.Medium != null)
+                    nonlinearSpatial = Math.Max(nonlinearSpatial, NonlinearSpatialArrays * pts * n * ComplexBytes * pol);
             }
             if (m.SpatialElements > 0)
             {
@@ -72,7 +81,7 @@ namespace UltrafastEngine.Engine
                 m.KeptProfiles = (m.KeepProfiles == "used" ? used : m.SpatialElements) + 1;   // + the profile of the pulse in flight
                 m.ProfileBytes = m.KeptProfiles * profileBytesOne;                              // bounded by the largest element's profile
             }
-            m.WorkspaceBytes = Math.Max(Workspace1DArrays * n * ComplexBytes, workspaceSpatial);
+            m.WorkspaceBytes = Math.Max(Math.Max(Workspace1DArrays * n * ComplexBytes, workspaceSpatial), nonlinearSpatial);
             // delayed-light tail: the ledger and a snapshot (two polarisations) at every probe, instrument location and the end
             if (cr.Run.Grid.TailEnabled && cr.Graph?.IsBranched != true)
             {
@@ -86,12 +95,21 @@ namespace UltrafastEngine.Engine
             }
             // instrument read-outs: arrays of the grid's length (spectra, traces); two-dimensional ones (spectrograms) come on top
             m.InstrumentBytes = cr.Run.Instruments.Count * 16L * n * sizeof(double);
+            // z snapshots (outputs.zSnapshots): N x grid points x 40 B for every propagating nonlinear element that takes them
+            var zo = cr.Run.Outputs;
+            if (zo != null && zo.ZSnapshots > 0)
+            {
+                m.Snapshots = zo.ZSnapshots;
+                m.SnapshotElements = on.Count(e => e.Active == null && e.Nonlinear != null && e.Nonlinear.LengthM > 0 && ZSnapshotSink.Selects(zo, e.Id));
+                m.SnapshotBytes = m.SnapshotElements * ZSnapshotSink.BytesPerElement(cr.Grid.N, zo.ZSnapshots);
+            }
             return m;
         }
 
         private static TransverseSpec SpecOf(CompiledRun cr, CompiledElement e)
         {
             if (cr.Run.Fidelity != null && cr.Run.Fidelity.CollapsedElements.Contains(e.Id)) return null;
+            if (e.Active is SpatialBulkElement sb) return sb.Spec;   // already resolved: element, then override, then physics.transverse
             var json = e.Source?.Json;
             JsonValue v = json != null && json.Has("transverse") ? json["transverse"] : cr.Run.Physics.Transverse;
             if (v == null || v.IsNull) return null;
@@ -113,11 +131,12 @@ namespace UltrafastEngine.Engine
             parts.Add(Human(WorkspaceBytes) + " solver workspace");
             if (TailBytes > 0) parts.Add(Human(TailBytes) + " delayed-light tail");
             if (InstrumentBytes > 0) parts.Add(Human(InstrumentBytes) + " instrument read-outs");
+            if (SnapshotBytes > 0) parts.Add(Human(SnapshotBytes) + " z snapshots (" + SnapshotElements + " elements x " + Snapshots + " positions, outputs.zSnapshots)");
             return "Estimated memory of one run: " + Human(TotalBytes) + " (" + string.Join("; ", parts) + "). docs/reference/memory.md.";
         }
 
         public JsonObject ToJson() => new JsonObject().Set("totalBytes", (double)TotalBytes).Set("pulseBytes", (double)PulseBytes).Set("profileBytes", (double)ProfileBytes)
-            .Set("workspaceBytes", (double)WorkspaceBytes).Set("tailBytes", (double)TailBytes).Set("instrumentBytes", (double)InstrumentBytes)
+            .Set("workspaceBytes", (double)WorkspaceBytes).Set("tailBytes", (double)TailBytes).Set("instrumentBytes", (double)InstrumentBytes).Set("snapshotBytes", (double)SnapshotBytes)
             .Set("gridN", GridN).Set("keptPulses", KeptPulses).Set("spatialElements", SpatialElements).Set("keptProfiles", KeptProfiles)
             .Set("keepProfiles", KeepProfiles).Set("availableBytes", (double)AvailableBytes());
 
@@ -142,6 +161,7 @@ namespace UltrafastEngine.Engine
             var a = new List<string>();
             if (SpatialElements > 0 && KeepProfiles == "all") a.Add("set outputs.keepProfiles to \"used\" (keeps the transverse profile only where an instrument reads it)");
             if (SpatialElements > 0) a.Add("set transverse.frequencyBlock (streams the frequencies) or lower transverse.spectralSamples / points");
+            if (SnapshotBytes > 0) a.Add("lower outputs.zSnapshots or list fewer elements in outputs.zSnapshotElements");
             a.Add("lower grid.maxN or the bandwidth (grid.auto), or use fidelity \"quick\"");
             return "To reduce it: " + string.Join("; ", a) + ".";
         }

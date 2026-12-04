@@ -129,7 +129,8 @@ def use_style(name: Optional[str] = None, *, column: Optional[str] = None) -> _S
     Works as a plain call (stays in force) and as a context manager (restored on exit). Without a name the style comes from the
     environment variable ``ULTRAFAST_PLOT_STYLE`` (default ``"ultrafast"``). ``column`` (paper styles) is ``"single"`` (3.4 in) or
     ``"double"`` (7.0 in, default): figures are scaled to that width, text stays at its point size, and files are written at 600 dpi.
-    ``"science"`` uses SciencePlots when installed and otherwise warns and uses ``"paper"``."""
+    ``"science"`` uses SciencePlots when installed and otherwise warns and uses ``"paper"``. Every style has a cycle of eight series colours: a ninth
+    series in one axes reuses the first colour, so plot at most eight series (or give the extra ones a distinct line style or label them directly)."""
     resolved = name if name is not None else os.environ.get("ULTRAFAST_PLOT_STYLE", "ultrafast") or "ultrafast"
     new = _resolve(resolved, column)
     previous = dict(_theme)

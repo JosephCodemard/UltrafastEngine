@@ -12,7 +12,9 @@ For every docs/examples/<Group>/<name>/README.md and docs/tutorials/NN-*.md:
    when the line names a path under docs/examples/ or python/), with ULTRAFAST_STRICT_OPTIONS=1. ``ultrafast`` is the CLI built in
    src/UltrafastEngine.Cli/bin/Release/net10.0 (build it first), ``python`` is this interpreter. ``ultrafast-plot`` lines, lines
    marked "optional" or "once", and ``cd docs/examples/...`` lines are skipped, as are PYNLO_SRC lines until
-   python/tools/get_pynlo.py has fetched pyNLO; the examples listed in MANUAL are not run.
+   python/tools/get_pynlo.py has fetched pyNLO; the examples listed in MANUAL are not run. The README's snippets (```python blocks
+   after a line ``<!-- snippet -->``, the Python tab; build/readme_snippets.py) run after them, as programs in the example's folder
+   at the page's own fidelity, so the output quoted in the Python tab is checked too.
 2. **Quoted output.** Every line with numbers in the README's plain ``` blocks (the "expected output"; use ```text for
    other plain text) must reappear in the commands' output: the same text with each number equal to the quoted one within
    the precision it is quoted to (half a unit in the last digit, at least --rtol relative; a value quoted as "x +- s" may
@@ -43,9 +45,28 @@ EXAMPLES = os.path.join(ROOT, "docs", "examples")
 CLI = os.path.join(ROOT, "src", "UltrafastEngine.Cli", "bin", "Release", "net10.0", "ultrafast.dll")
 # examples that need software or files a plain checkout does not have
 MANUAL = {"Interop/zemax-workflow": "needs an OpticStudio export", "Interop/cpp": "C++ / CMake build"}
-NUM = re.compile(r"(?<![\w.])[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?(?![\w])")
+NUM = re.compile(r"(?<![\w.,])[-+]?(?:\d{1,3}(?:,\d{3})+(?:\.\d*)?|\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?(?![\w])")  # 19,847,939.03 is one number
+
+
+def num(tok):
+    """The value of a quoted number; thousands separators (as C# "N" / "P" formats print them) are dropped."""
+    return float(tok.replace(",", ""))
 TIMING = re.compile(r"done in|elapsed|took |\bms\b|seconds|laptop|minutes?\b|~\d", re.I)
 SKIP_LINE = re.compile(r"^\s*(ultrafast-plot\b|cd\s+docs/examples)|#.*\b(optional|once)\b", re.I)
+
+
+def snippet_commands(readme, name, scratch):
+    """One ``python <file>`` line per snippet of the page (the snippet saved under scratch/snippets/)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import readme_snippets
+    out = []
+    for i, s in enumerate(readme_snippets.find_snippets(readme), 1):
+        f = os.path.join(scratch, "snippets", name.replace("/", "__") + "-%d.py" % i)
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        with open(f, "w", encoding="utf-8") as fh:
+            fh.write(s.code)
+        out.append('python "%s"' % f)
+    return out
 
 
 def old_number_table():
@@ -114,7 +135,7 @@ def check_table_value(key, tok, unit, files, rtol):
         vals += [v / scale for k, v in leaves(json.load(open(f))) if k.endswith("/" + last)]
     if not vals:
         return None
-    want = float(tok)
+    want = num(tok)
     best = min(vals, key=lambda v: abs(v - want))
     return abs(best - want) <= quoted_tolerance(tok, rtol), best
 
@@ -125,10 +146,10 @@ def template(line):
 
 def quoted_tolerance(tok, rtol):
     """Half a unit in the last quoted digit (1.23 -> 0.005, 1.2e-3 -> 0.05e-3), at least rtol relative."""
-    mant, _, exp = tok.lower().partition("e")
+    mant, _, exp = tok.replace(",", "").lower().partition("e")
     dec = len(mant.split(".")[1]) if "." in mant else 0
     unit = 10.0 ** (-dec) * (10.0 ** int(exp) if exp else 1.0)
-    return max(0.5 * unit * 1.0001, rtol * abs(float(tok)))
+    return max(0.5 * unit * 1.0001, rtol * abs(num(tok)))
 
 
 def pattern(line):
@@ -141,7 +162,7 @@ def pattern(line):
         pieces, pos = [], 0
         for m in NUM.finditer(part):
             pieces.append(re.escape(part[pos:m.start()]).replace("\\ ", "\\s+"))
-            pieces.append(r"([-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?)")
+            pieces.append(r"([-+]?(?:\d{1,3}(?:,\d{3})+(?:\.\d*)?|\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?)")
             pos = m.end()
         pieces.append(re.escape(part[pos:]).replace("\\ ", "\\s+"))
         rx.append("".join(pieces))
@@ -158,7 +179,7 @@ def sigma_after(line, k):
     """The uncertainty quoted after the k-th number as "x +- s" (or None)."""
     nums = list(NUM.finditer(line))
     if k + 1 < len(nums) and re.fullmatch(r"\s*\+-\s*", line[nums[k].end():nums[k + 1].start()]):
-        return abs(float(nums[k + 1].group()))
+        return abs(num(nums[k + 1].group()))
     return None
 
 
@@ -176,7 +197,7 @@ def match(line, output_lines, rtol):
         got = m.groups()
         ok, worst = True, 0.0
         for i, (w, g) in enumerate(zip(want, got)):
-            a, b = float(w), float(g)
+            a, b = num(w), num(g)
             dev = abs(a - b)
             worst = max(worst, dev / max(abs(a), 1e-300))
             sig = sigma_after(line, i)
@@ -307,9 +328,10 @@ def main():
             continue
         readme = open(page, encoding="utf-8").read()
         cmds = commands(readme)
+        snips = snippet_commands(readme, name, scratch)
         entry = {"example": name, "commands": [], "quoted": [], "diffs": []}
         output, ok, t0 = [], True, time.time()
-        for line in cmds:
+        for line in cmds + snips:
             rc, out, dt = run_line(line, d, CLI, env, args.timeout)
             entry["commands"].append({"line": line, "rc": rc, "seconds": round(dt, 1)})
             output += out.splitlines()
@@ -356,7 +378,7 @@ def main():
                 run_line(line, d, CLI, env, args.timeout)
         status = "ok" if ok and not bad else "FAIL" if not ok else "DIFF"
         failures += status != "ok"
-        print("%-4s %-30s %d commands, %d quoted values, %d not reproduced%s (%.0f s)" % (status, name, len(cmds),
+        print("%-4s %-30s %d commands, %d quoted values, %d not reproduced%s (%.0f s)" % (status, name, len(cmds) + len(snips),
               len(entry["quoted"]), len(bad), ", %d table keys not in summary.json" % len(unchecked) if unchecked else "", time.time() - t0))
         for q, got in bad:
             print("       README: %s\n       output: %s" % (q, got or "(no line with this text)"))

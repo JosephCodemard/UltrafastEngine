@@ -162,6 +162,32 @@ namespace UltrafastEngine.Transverse
             return true;
         }
 
+        /// <summary>The map's phase at (x, y), interpolated as a periodic quantity: the neighbouring samples are first moved by a multiple of 2 pi to within pi of the
+        /// first, so a wrapped carrier (a blazed grating written in [-pi, pi]) is not interpolated across its 2 pi jump (that gave spurious phases and a 6 to 16 % energy loss
+        /// of a pure-phase mask); an unwrapped (smooth) map is unchanged. 0 outside the map or without a phase.</summary>
+        public double SamplePhase(double x, double y)
+        {
+            var d = Phase;
+            if (d == null) return 0;
+            if (Radial)
+            {
+                if (!Locate(R, Math.Sqrt(x * x + y * y), out int i, out double t)) return 0;
+                return d[i] + t * Near(d[Math.Min(i + 1, R.Length - 1)], d[i]);
+            }
+            int ix = 0, iy = 0; double u = 0, v = 0;
+            if ((X.Length > 1 && !Locate(X, x, out ix, out u)) || (Y.Length > 1 && !Locate(Y, y, out iy, out v))) return 0;
+            int ny = Y.Length, ix1 = Math.Min(ix + 1, X.Length - 1), iy1 = Math.Min(iy + 1, ny - 1);
+            double p00 = d[ix * ny + iy];
+            return p00 + Near(d[ix1 * ny + iy], p00) * u * (1 - v) + Near(d[ix * ny + iy1], p00) * (1 - u) * v + Near(d[ix1 * ny + iy1], p00) * u * v;
+        }
+
+        /// <summary>The difference <paramref name="p"/> - <paramref name="reference"/> moved by a multiple of 2 pi into [-pi, pi].</summary>
+        private static double Near(double p, double reference)
+        {
+            double d = p - reference;
+            return d - 2 * Math.PI * Math.Round(d / (2 * Math.PI));
+        }
+
         /// <summary>Bilinear sample (linear on a radial map) of a map array at (x, y); 0 outside the map. An axis of one sample is constant.</summary>
         public double Sample(double[] d, double x, double y)
         {

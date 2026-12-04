@@ -255,8 +255,7 @@ def thick_lens(fam: Family):
                 r = run([b.lens("L", 0.3, g, d)], lam, tau=1e-12)
                 t = r.summary["totals"]
                 w0 = r.summary["grid"]["reportOmega0"]
-                gd0 = A.phase_derivatives(A.GLASSES[g], d, omega0(r))[0]
-                _, gdd, tod = A.phase_derivatives(A.GLASSES[g], d, w0)
+                gd0, gdd, tod = A.phase_derivatives(A.GLASSES[g], d, w0)   # arrival time too: the frame follows the requested carrier (WP P9)
                 eng.append(t["systemGddS2"] / FS2 / 5)
                 ana.append(gdd / FS2 / 5)
                 if lam in CARRIERS_M:
@@ -942,14 +941,14 @@ def spectral_filters(fam: Family):
         tau0, beta = 3e-12, 400e-30
         gd = tau0 + beta * (wt - wc)
         r = run([b.filter_element("f", {"kind": "table", "wavelengthsM": list(wlt), "transmission": [1.0] * len(wlt), "groupDelayS": list(gd)})], lam, tau=100e-15)
-        w0 = omega0(r)
+        w0, wr = omega0(r), r.summary["grid"]["reportOmega0"]
         ww = np.asarray(r["output_omega_rad_s"])
         S = np.asarray(r["output_spectrum"])
         ph = np.unwrap(np.asarray(r["output_phase_x_rad"]) - np.asarray(r["input_phase_x_rad"]))
         c = poly_phase(ww, ph, S, w0, 3)
         fam.check(f"table groupDelayS: GDD (field fit) {label_wl(lam)}", c[2], beta, rel=2e-3, unit="s^2", formula="d(tau)/dw")
-        fam.check(f"table groupDelayS: arrival time {label_wl(lam)}", r.summary["totals"]["arrivalTimeS"], tau0 + beta * (w0 - wc), rel=1e-4, unit="s",
-                  formula="tau0 + beta (w0 - wc) at the grid centre (the field itself is in the co-moving frame)")
+        fam.check(f"table groupDelayS: arrival time {label_wl(lam)}", r.summary["totals"]["arrivalTimeS"], tau0 + beta * (wr - wc), rel=1e-4, unit="s",
+                  formula="tau0 + beta (wr - wc) at the requested carrier wr (the co-moving frame follows it, WP P9)")
 
 
 # ================================================================================================================== mask

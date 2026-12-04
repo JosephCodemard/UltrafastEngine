@@ -1,0 +1,14 @@
+{
+  "title": "The ao elements side by side",
+  "summary": "Each element of the `ao` plugin does one simple thing here (a poked actuator, a blazed grating, a programmed double pulse, a programmed chirp) and the result is compared with the number a textbook gives.",
+  "group": "AdaptiveOptics",
+  "script": "ao_components.py",
+  "plugins": [
+    "ao"
+  ],
+  "figures": [
+    "hero.png"
+  ],
+  "wave": 2,
+  "python": true
+}

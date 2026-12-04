@@ -1,6 +1,6 @@
 // CatalogueModels.cs -- turns catalogue quantities into engine objects.
 //
-// What it does: builds IRefractiveIndex objects (constant, sellmeier, vendorSellmeier, cauchy) and delayed (Raman) responses from the
+// What it does: builds IRefractiveIndex objects (constant, sellmeier, vendorSellmeier, cauchy, tabulatedNk) and delayed (Raman) responses from the
 // numbers of a CatalogueEntry, and holds the defaults of the named Raman models ("silica" / "blowWood", "linAgrawal", "hollenbeck",
 // "orientational") that the model registry uses when a run spec gives only the kind.
 // The arithmetic is exactly what the old C# tables did (squared resonance wavelengths, A - S / C for the vendor form), so the move of the
@@ -42,8 +42,10 @@ namespace UltrafastEngine.Materials
                 }
                 case "cauchy":
                     return new CauchyIndex(q.Array("coefficients"));
+                case "tabulatedNk":
+                    return new TabulatedNkIndex(q.Array("wavelengthsUm"), q.Array("n"), q.Array("k"), q.Text("name", "tabulated n, k"));
                 default:
-                    throw new ModelException("catalogue " + q.Path + ": unknown index model \"" + model + "\" (constant, sellmeier, vendorSellmeier, cauchy).");
+                    throw new ModelException("catalogue " + q.Path + ": unknown index model \"" + model + "\" (constant, sellmeier, vendorSellmeier, cauchy, tabulatedNk).");
             }
         }
 

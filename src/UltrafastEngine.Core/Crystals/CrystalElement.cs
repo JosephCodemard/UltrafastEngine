@@ -61,6 +61,11 @@ namespace UltrafastEngine.Crystals
         public HashSet<string> Record;
         public double DeffOverride = double.NaN;
         public IBeamModel Beam;
+        /// <summary>Index the Gaussian <see cref="Beam"/>'s Rayleigh range was computed with when the user gave no "n" (the x principal index,
+        /// known at parse time); <see cref="Run"/> rescales zR to the main field's mode index (WP fix-8a). NaN: the user's n or zR.</summary>
+        public double BeamIndexAssumed = double.NaN;
+        /// <summary>Carrier (rad/s) the default wavelengthM of that beam was taken at (the compile-time carrier); NaN: the user's wavelength or zR.</summary>
+        public double BeamOmegaAssumed = double.NaN;
         public TransverseSpec Transverse = new TransverseSpec();
         public bool SeedNoise;
         public int NoiseSeed = 12345;
@@ -184,6 +189,15 @@ namespace UltrafastEngine.Crystals
 
         public PulseField Execute(ActiveContext ctx, PulseField p) => Run(ctx, p, double.NaN, out _);
 
+        /// <summary>The main beam with its Rayleigh range in the index of the main field's mode <paramref name="nMode"/> (zR = pi w0^2 n / lambda),
+        /// when the user gave neither n nor zR; otherwise <see cref="Beam"/> as stated.</summary>
+        internal IBeamModel BeamInMainMode(double nMode, double omegaMain)
+        {
+            if (!(Beam is GaussianBeam gb) || double.IsNaN(BeamIndexAssumed) || !(nMode > 0)) return Beam;
+            double f = nMode / BeamIndexAssumed * (BeamOmegaAssumed > 0 && omegaMain > 0 ? omegaMain / BeamOmegaAssumed : 1);   // zR ~ n / lambda
+            return new GaussianBeam { W0X = gb.W0X, W0Y = gb.W0Y, ZwX = gb.ZwX, ZwY = gb.ZwY, ZrX = gb.ZrX * f, ZrY = gb.ZrY * f };
+        }
+
         /// <summary>Run the crystal; <paramref name="delayOverride"/> replaces the aux beams' delay (delay scans).</summary>
         public PulseField Run(ActiveContext ctx, PulseField p, double delayOverride, out Dictionary<string, PulseField> fieldsOut)
         {
@@ -222,7 +236,7 @@ namespace UltrafastEngine.Crystals
             bPow = Math.Min(bPow, 0); // never coarser than the incoming grid
             int maxN = ctx.Run.Run.Grid.MaxN;
             while (W0 * Math.Pow(2, aPow) / (g0.DTime * Math.Pow(2, bPow)) > Math.Min(maxN, spatial ? (1 << 16) : maxN)) bPow++;
-            var gMain = GridResampler.Derive(g0, aPow, bPow, wMain);
+            var gMain = GridResampler.Derive(g0, aPow, bPow, wMain).WithFrameOf(g0);   // the main colour keeps the run's frame (WP P9)
             int n = gMain.N; double dwInt = gMain.DOmega;
             FrequencyGrid GridAt(double w) => FrequencyGrid.Create(n, gMain.DTime, Math.Round(w / dwInt) * dwInt);
             // carriers snapped so that w3 = w1 + w2 exactly
@@ -248,7 +262,8 @@ namespace UltrafastEngine.Crystals
             double[] wc = { s1, s2, s3 };
             int[] waveOf = K == 2 ? new[] { 0, 2 } : new[] { 0, 1, 2 };
             // beam radii (1-D overlaps; spatial grid sizing)
-            double wMainBeam = Beam != null ? 0.5 * (Beam.RadiusX(LengthM / 2) + Beam.RadiusY(LengthM / 2)) : double.NaN;
+            var beam = BeamInMainMode(geo.N[mainWave], wMain);
+            double wMainBeam = beam != null ? 0.5 * (beam.RadiusX(LengthM / 2) + beam.RadiusY(LengthM / 2)) : double.NaN;
             if (p.Profile != null && double.IsNaN(wMainBeam)) { var (a, b) = p.Profile.SecondMomentRadius(); wMainBeam = Math.Sqrt(a * b); }
             if (double.IsNaN(wMainBeam) && !spatial && OverlapModel == "planewave" && !double.IsNaN(OverlapRadiusM)) wMainBeam = OverlapRadiusM;
             if (double.IsNaN(wMainBeam) && !spatial && OverlapModel == "area") wMainBeam = Math.Sqrt(2 * OverlapAreaM2 / Math.PI);
@@ -441,7 +456,7 @@ namespace UltrafastEngine.Crystals
                 foreach (var a in Aux) wmax = Math.Max(wmax, Math.Max(a.RadiusXM, a.RadiusYM) * (a.Beam.GetString("kind", "gaussian").ToLowerInvariant() == "gaussian" ? 1 : 1.2));
                 basis = Transverse.CreateBasis(wmax);
                 Func<double, double> idxMain = w => Crystal.Mode(w, geo.Directions[waveOf[mainIdx]], fields[mainIdx].Role).N;
-                mainProfile = TransverseStart.Initial(Transverse, basis, pM, Beam, idxMain, Id, notes);
+                mainProfile = TransverseStart.Initial(Transverse, basis, pM, beam, idxMain, Id, notes);
                 basis = mainProfile.Basis;
                 // walk-off / lateral drift (cartesian only)
                 for (int k = 0; k < K; k++)
@@ -676,7 +691,7 @@ namespace UltrafastEngine.Crystals
                     else ctx.PhaseLost = true;
                 }
             }
-            var downstream = ctx.DownstreamGrid?.Invoke(outP) ?? outP.Grid;
+            var downstream = (ctx.DownstreamGrid?.Invoke(outP) ?? outP.Grid).WithFrameOf(g0);   // a new carrier keeps its own centre (reach test)
             var final = GridResampler.Resample(outP, downstream, out double lostOut);
             if (lostOut > 1e-4) notes.Add(string.Format(CultureInfo.InvariantCulture, "{0:P3} of the output field's energy fell outside the downstream grid", lostOut));
             final.Profile = outP.Profile;
@@ -834,8 +849,19 @@ namespace UltrafastEngine.Crystals
             var bspec = j.Has("beam") ? ModelSpec.FromJson(j["beam"], ModelSource.SystemData, "element " + e.Id + ".beam") : tracked == null && (c.Run.InputBeam ?? c.System.InputBeam) != null ? ModelSpec.FromJson(c.Run.InputBeam ?? c.System.InputBeam, ModelSource.SystemData, "inputBeam") : null;
             if (bspec != null)
             {
-                if (bspec.Kind == "gaussian" && !bspec.Json.Has("wavelengthM") && !bspec.Json.Has("zRayleighM")) bspec.Json.Set("wavelengthM", 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0);
-                if (bspec.Kind == "gaussian" && !bspec.Json.Has("n")) bspec.Json.Set("n", CrystalModel.Idx(crystal.Nx, c.Omega0));
+                if (bspec.Kind == "gaussian")
+                {
+                    // the defaults go on a copy: the system's JSON is left as written, so a second run of the same description (another
+                    // carrier, another back-end) is parsed the same way (WP fix-8a)
+                    var copy = new JsonObject(); foreach (var kv in bspec.Json) copy.Set(kv.Key, kv.Value);
+                    bspec = new ModelSpec(bspec.Kind, copy, bspec.Source, bspec.Origin);
+                }
+                if (bspec.Kind == "gaussian" && !bspec.Json.Has("wavelengthM") && !bspec.Json.Has("zRayleighM")) { bspec.Json.Set("wavelengthM", 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0); el.BeamOmegaAssumed = c.Omega0; }
+                if (bspec.Kind == "gaussian" && !bspec.Json.Has("n") && !bspec.Json.Has("zRayleighM") && !bspec.Json.Has("zRayleighXM"))
+                {
+                    el.BeamIndexAssumed = CrystalModel.Idx(crystal.Nx, c.Omega0);
+                    bspec.Json.Set("n", el.BeamIndexAssumed);
+                }
                 el.Beam = c.Registry.Create<IBeamModel>("beam", bspec);
             }
             // QPM
@@ -941,8 +967,10 @@ namespace UltrafastEngine.Crystals
                     if (co.Has("phiDeg")) el.PhiRad = co.GetDouble("phiDeg", 0) * Math.PI / 180;
                 }
             }
-            if (!autoCut && cut.AsObject().Has("detuneDeg")) el.ThetaRad += cut.AsObject().GetDouble("detuneDeg", 0) * Math.PI / 180;
-            if (autoCut && j.Has("detuneDeg")) el.ThetaRad += j.GetDouble("detuneDeg", 0) * Math.PI / 180;
+            // the detune moves the tuning angle: theta, or phi in the XY plane of a biaxial crystal (as phaseMatchingCurve does)
+            double detuneRad = (!autoCut && cut.AsObject().Has("detuneDeg") ? cut.AsObject().GetDouble("detuneDeg", 0) : 0) * Math.PI / 180
+                + (autoCut && j.Has("detuneDeg") ? j.GetDouble("detuneDeg", 0) : 0) * Math.PI / 180;
+            if (el.Plane == "XY") el.PhiRad += detuneRad; else el.ThetaRad += detuneRad;
             // output carrier (compile-time tracking)
             string outName = (el.Output ?? (el.Process == "shg" ? "sh" : el.Process == "sfg" ? "sum" : el.Dfg ? "idler" : mr)).ToLowerInvariant();
             double wOut = wMain;

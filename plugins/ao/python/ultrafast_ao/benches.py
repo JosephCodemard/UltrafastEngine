@@ -26,7 +26,8 @@ class DmBench:
     def __init__(self, *, wavelength_m: float = 1030e-9, beam_radius_m: float = 1.0e-3, grid_n: int = 128, half_width_m: float = 2.0e-3,
                  actuators: int = 10, pitch_m: float = 0.4e-3, coupling: float = 0.15, aberration: Optional[Dict[int, float]] = None,
                  pupil_radius_m: Optional[float] = None, lenslets: int = 16, focal_length_m: float = 0.5, stroke_m: Optional[float] = None,
-                 incidence_angle_rad: float = 0.0):
+                 incidence_angle_rad: float = 0.0, samples_per_actuator: Optional[int] = None):
+        self.samples_per_actuator = samples_per_actuator
         self.wavelength_m, self.beam_radius_m, self.n, self.half = wavelength_m, beam_radius_m, grid_n, half_width_m
         self.actuators, self.pitch_m, self.coupling = actuators, pitch_m, coupling
         self.pupil_radius_m = pupil_radius_m or 0.95 * half_width_m
@@ -54,7 +55,7 @@ class DmBench:
 
     def system(self, commands_m: Sequence[float], *, sensor: bool = True, camera: bool = True) -> dict:
         dm = DeformableMirror("dm", pitch_m=self.pitch_m, actuators_x=self.actuators, actuators_y=self.actuators, commands_m=np.asarray(commands_m, float).tolist(),
-                              influence_coupling=self.coupling, stroke_m=self.stroke_m, incidence_angle_rad=self.aoi or None)
+                              influence_coupling=self.coupling, stroke_m=self.stroke_m, incidence_angle_rad=self.aoi or None, samples_per_actuator=self.samples_per_actuator)
         screen = {"id": "screen", "type": "modulator", "cellsX": self.n, "cellsY": self.n, "pitchXM": 2 * self.half / self.n, "phaseRad": self.screen_phase.tolist(),
                   "designWavelengthM": self.wavelength_m, "outsideTransmission": 1.0}
         els = [b.gap("src", 0.0, medium="Vacuum", transverse=self._grid(b.initial_profile("gaussian", radius_m=self.beam_radius_m))), screen, dm]

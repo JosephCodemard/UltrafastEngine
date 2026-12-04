@@ -103,7 +103,7 @@ namespace UltrafastEngine.Plugins.Ao
 
             double margin = s.Num(e, "marginPitches", 0.5) * pitch;
             double x0 = act.Min(a => a[0]) - margin, x1 = act.Max(a => a[0]) + margin, y0 = act.Min(a => a[1]) - margin, y1 = act.Max(a => a[1]) + margin;
-            int spa = Math.Max(1, (int)s.Num(e, "samplesPerActuator", 4));
+            int spa = Math.Max(1, (int)s.Num(e, "samplesPerActuator", 5));
             int nx = Math.Max(1, (int)Math.Ceiling((x1 - x0) / pitch * spa - 1e-9)), ny = Math.Max(1, (int)Math.Ceiling((y1 - y0) / pitch * spa - 1e-9));
             double cx = (x1 - x0) / nx, cy = (y1 - y0) / ny;
             double aoi = s.Num(e, "incidenceAngleRad", 0), factor = 2 * Math.Cos(aoi);

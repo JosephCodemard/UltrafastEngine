@@ -13,7 +13,7 @@ How the files work, how to override a value and how runs report the values they 
 
 A run that uses an `approximate` or `unverified` value says so in its notes and lists it under `unverifiedInputs` in `summary.json`.
 
-**190 quantities in 54 entries: 43 verified, 70 approximate, 75 unverified.**
+**224 quantities in 58 entries: 53 verified, 72 approximate, 97 unverified.**
 
 ## Solids and liquids
 
@@ -240,18 +240,22 @@ liquid CS2 at 20 C; index fit valid 0.5-1.6 um; n2 = 3.0e-18 m^2/W total (ps pul
 
 ### Ta2O5
 
-Ion-beam-sputtered thin film (Cauchy fit). Aliases: `TA2O5`.
+Thin-film dielectric (generic Cauchy default; sourced n, k table in indexDatabase). Aliases: `TA2O5`, `TA2O5_FILM`.
 
 thin-film Cauchy approximation.
 
 | quantity | values | status | uncertainty | source |
 |---|---|---|---|---|
 | `index` | model = cauchy; coefficients = [2.05, 0.02, 0.0012] | approximate | film indices depend on the process (a few 1e-2) | generic ion-beam-sputtered Cauchy fit n = A + B / l^2 + C / l^4 (l in um); the original code did not record a source; use your coating vendor's data for real designs |
-| `n2` | valueM2PerW = 0 | unverified | 0 means not set, not a measured zero | not set: no value was entered for thin films (give one if the B-integral of a coating matters) |
+| `n2` | valueM2PerW = 6.2E-19 (wavelengthM 1.55E-06) | verified | about 37 % | H. Jung, S.-P. Yu, D. R. Carlson, T. E. Drake, T. C. Briles, S. B. Papp, Optica 8, 811 (2021), doi 10.1364/OPTICA.411968, arXiv:2007.12958 (read in the arXiv PDF: abstract and the sentence on the parametric-oscillation threshold); n2 = 6.2(23)e-19 m^2/W of an ion-beam-sputtered tantala film at 1550 nm, from the threshold of parametric oscillation in ring resonators Check: value and uncertainty (2.3 of 6.2) read in the cited PDF; the film is IBS but waveguide-grade, so a coating's value at 1030 nm may differ (dispersion of n2 not catalogued). |
+| `indexDatabase` | model = tabulatedNk; referenceMedium = vacuum; wavelengthsUm = [0.4, 0.414, 0.428, ... (101 values)]; n = [2.246896, 2.233025, 2.220867, ... (101 values)]; k = [0.000327, 0.000269, 0.00022, ... (101 values)]; validRangeUm = [0.4, 1.8] (temperatureK 293.15) | verified |  | L. Gao, F. Lemarchand, M. Lequime, Opt. Express 20, 15734 (2012), doi 10.1364/OE.20.015734; 400 nm monolayer on BK7, ion-assisted electron-beam deposition (page range 0.35-1.8 um); table fetched from the refractiveindex.info database (CC0) page main/Ta2O5/nk/Gao.yml, https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/main/database/data/main/Ta2O5/nk/Gao.yml (sha256 269efa1797dc91c4..., fetched 2026-12-01) Check: agrees with the page to 0.0e+00 (wavelength, n and k): rows with 0.40 <= wavelength <= 2.00 um, every 7-th row (101 of the 701 rows in that range, first and last kept); written from the fetched page by script, not typed. Not used by default: the default `index` stays the generic Cauchy fit (a coating from another process differs by a few 1e-2); use this table with a user catalogue file or a materials entry (see the film section of materials.md). Default Cauchy fit minus this table: -0.028 at 1.03 um, largest \|difference\| 0.028 over 0.4-1.8 um. |
+| `bandgapEv` | valueEv = 3.9 | unverified | about 0.2 eV; depends on the film's structure (amorphous or crystalline) and on how the gap is defined (Tauc, absorption edge) | indicative range 3.8-4.0 eV, indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read) |
+| `multiphotonOrder` | order = 4 (wavelengthM 1.03E-06) | unverified | K changes by one when the gap moves by 1.20 eV; the true onset also depends on the Keldysh regime and on band tails | derived, not measured: smallest K with K photons of 1.03 um (1.2037 eV) above `bandgapEv`, K = ceil(Eg / hv); the cross-section betaK is not catalogued (no source found, see docs) |
+| `damage` | fluenceJPerCm2 = [0.6, 1.8]; durationS = [3E-14, 1.3E-12] (wavelengthM 8E-07) | unverified | two points of one film; thresholds depend on the film process, the test (1-on-1, S-on-1) and the spot size; duration scaling is roughly tau^0.3 below about 20 ps (Optics Express 2022 abstract via a search summary) | M. Mero, J. Liu, W. Rudolph, D. Ristau, K. Starke, Opt. Eng. 44(5) (2005) and Phys. Rev. B 71, 115109 (2005): single-pulse damage threshold of a sputtered Ta2O5 film at 800 nm rises from 0.60 J/cm^2 (30 fs) to 1.8 J/cm^2 (1.3 ps); read in a search summary of the paper, the paper itself was not read |
 
 ### TiO2
 
-Ion-beam-sputtered thin film (Cauchy fit). Aliases: `TIO2`.
+Thin-film dielectric (generic Cauchy default; sourced n, k table in indexDatabase). Aliases: `TIO2`, `TIO2_FILM`.
 
 thin-film Cauchy approximation.
 
@@ -259,10 +263,14 @@ thin-film Cauchy approximation.
 |---|---|---|---|---|
 | `index` | model = cauchy; coefficients = [2.2, 0.055, 0.003] | approximate | film indices depend on the process (a few 1e-2) | generic ion-beam-sputtered Cauchy fit n = A + B / l^2 + C / l^4 (l in um); the original code did not record a source; use your coating vendor's data for real designs |
 | `n2` | valueM2PerW = 0 | unverified | 0 means not set, not a measured zero | not set: no value was entered for thin films (give one if the B-integral of a coating matters) |
+| `indexDatabase` | model = tabulatedNk; referenceMedium = vacuum; wavelengthsUm = [0.400254593, 0.407226774, 0.414320406, ... (94 values)]; n = [2.680116861, 2.655677795, 2.633614673, ... (94 values)]; k = [0.000633834, 0.00035076, 0.000196071, ... (94 values)]; validRangeUm = [0.400254593, 1.994510485] (temperatureK 293.15) | verified |  | T. Siefke et al., Adv. Opt. Mater. 4, 1780 (2016), doi 10.1002/adom.201600250; 350 nm film by atomic layer deposition, universal dispersion model (page range 0.12-125 um); table fetched from the refractiveindex.info database (CC0) page main/TiO2/nk/Siefke.yml, https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/main/database/data/main/TiO2/nk/Siefke.yml (sha256 9b03947949e54cd9..., fetched 2026-12-01) Check: agrees with the page to 0.0e+00 (wavelength, n and k): rows with 0.40 <= wavelength <= 2.00 um, every 3-th row (94 of the 280 rows in that range, first and last kept); written from the fetched page by script, not typed. Not used by default: the default `index` stays the generic Cauchy fit (a coating from another process differs by a few 1e-2); use this table with a user catalogue file or a materials entry (see the film section of materials.md). Default Cauchy fit minus this table: -0.056 at 1.03 um, largest \|difference\| 0.059 over 0.4-2.0 um. |
+| `bandgapEv` | valueEv = 3.3 | unverified | about 0.2 eV; depends on the film's structure (amorphous or crystalline) and on how the gap is defined (Tauc, absorption edge) | indicative range 3.2-3.4 eV, indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read) |
+| `multiphotonOrder` | order = 3 (wavelengthM 1.03E-06) | unverified | K changes by one when the gap moves by 1.20 eV; the true onset also depends on the Keldysh regime and on band tails | derived, not measured: smallest K with K photons of 1.03 um (1.2037 eV) above `bandgapEv`, K = ceil(Eg / hv); the cross-section betaK is not catalogued (no source found, see docs) |
+| `n2Indicative` | valueM2PerW = 1E-18 | unverified | order of magnitude; not used by the engine (`n2` stays 0, not set) | Amotchkina et al. (arXiv:1711.08192) remark that the n2 of TiO2 'of 1e-14 cm^2/W' is reported in the literature, citing R. Adair, Phys. Rev. B 39, 3337 (1989) (a paper on crystals; that paper was not read); the work-package note gives 1-2e-18 m^2/W |
 
 ### HfO2
 
-Ion-beam-sputtered thin film (Cauchy fit). Aliases: `HFO2`.
+Thin-film dielectric (generic Cauchy default; sourced n, k table in indexDatabase). Aliases: `HFO2`, `HFO2_FILM`.
 
 thin-film Cauchy approximation.
 
@@ -270,21 +278,28 @@ thin-film Cauchy approximation.
 |---|---|---|---|---|
 | `index` | model = cauchy; coefficients = [1.95, 0.016, 0] | approximate | film indices depend on the process (a few 1e-2) | generic ion-beam-sputtered Cauchy fit n = A + B / l^2 + C / l^4 (l in um); the original code did not record a source; use your coating vendor's data for real designs |
 | `n2` | valueM2PerW = 0 | unverified | 0 means not set, not a measured zero | not set: no value was entered for thin films (give one if the B-integral of a coating matters) |
+| `indexDatabase` | model = tabulatedNk; referenceMedium = vacuum; wavelengthsUm = [0.400258, 0.40723, 0.414324, ... (94 values)]; n = [2.149012524647, 2.145276922674, 2.141703782446, ... (94 values)]; k = [0.0004236663711228, 0.0003696249025984, 0.0003177342907724, ... (94 values)]; validRangeUm = [0.400258, 1.99453] (temperatureK 293.15) | verified |  | D. Franta, D. Necas, I. Ohlidal, Appl. Opt. 54, 9108 (2015), doi 10.1364/AO.54.009108; 112.7 nm film on c-Si by electron-beam evaporation, universal dispersion model (page range 0.115-125 um); table fetched from the refractiveindex.info database (CC0) page main/HfO2/nk/Franta.yml, https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/main/database/data/main/HfO2/nk/Franta.yml (sha256 c25668633b10018e..., fetched 2026-12-01) Check: agrees with the page to 0.0e+00 (wavelength, n and k): rows with 0.40 <= wavelength <= 2.00 um, every 6-th row (94 of the 559 rows in that range, first and last kept); written from the fetched page by script, not typed. Not used by default: the default `index` stays the generic Cauchy fit (a coating from another process differs by a few 1e-2); use this table with a user catalogue file or a materials entry (see the film section of materials.md). Default Cauchy fit minus this table: -0.098 at 1.03 um, largest \|difference\| 0.099 over 0.4-2.0 um. |
+| `bandgapEv` | valueEv = 5.65 | unverified | about 0.15 eV; depends on the film's structure (amorphous or crystalline) and on how the gap is defined (Tauc, absorption edge) | indicative range 5.5-5.8 eV, indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read) |
+| `multiphotonOrder` | order = 5 (wavelengthM 1.03E-06) | unverified | K changes by one when the gap moves by 1.20 eV; the true onset also depends on the Keldysh regime and on band tails | derived, not measured: smallest K with K photons of 1.03 um (1.2037 eV) above `bandgapEv`, K = ceil(Eg / hv); the cross-section betaK is not catalogued (no source found, see docs) |
+| `n2Indicative` | valueM2PerW = 1E-19 | unverified | upper estimate, order of magnitude; not used by the engine (`n2` stays 0, not set) | indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched ('about 1e-19 or below'); Tognazzi et al., Opt. Mater. X 19, 100242 (2023) measured a HfO2 film at 1035 nm by Z-scan, the value was not read |
 
 ### Nb2O5
 
-Ion-beam-sputtered thin film (Cauchy fit). Aliases: `NB2O5`.
+Thin-film dielectric (generic Cauchy default; sourced n, k table in indexDatabase). Aliases: `NB2O5`, `NB2O5_FILM`.
 
 thin-film Cauchy approximation.
 
 | quantity | values | status | uncertainty | source |
 |---|---|---|---|---|
 | `index` | model = cauchy; coefficients = [2.18, 0.04, 0] | approximate | film indices depend on the process (a few 1e-2) | generic ion-beam-sputtered Cauchy fit n = A + B / l^2 + C / l^4 (l in um); the original code did not record a source; use your coating vendor's data for real designs |
-| `n2` | valueM2PerW = 0 | unverified | 0 means not set, not a measured zero | not set: no value was entered for thin films (give one if the B-integral of a coating matters) |
+| `n2` | valueM2PerW = 1E-18 | approximate | an upper estimate of the order of magnitude, not a measurement; wavelength and pulse duration not stated in the text read | T. Amotchkina, M. Trubetskov, E. Fedulova, K. Fritsch, O. Pronin, F. Krausz, V. Pervak, arXiv:1711.08192 (2017), 'Characterization of nonlinear effects in edge filters' (read in the arXiv PDF); they use n2 = 1e-14 cm^2/W = 1e-18 m^2/W for the Nb2O5 layers of an edge filter and call it a first approximation that is 'evidently overestimated' |
+| `indexDatabase` | model = tabulatedNk; referenceMedium = vacuum; wavelengthsUm = [0.4, 0.415, 0.43, ... (108 values)]; n = [2.544428, 2.510414, 2.482346, ... (108 values)]; k = [0.001046, 0.000469, 0.000223, ... (108 values)]; validRangeUm = [0.4, 2] (temperatureK 293.15) | verified |  | F. Lemarchand, private communication (2013), measurement method of Gao, Lemarchand and Lequime, Opt. Express 20, 15734 (2012); 500 nm monolayer on BK7, magnetron sputtering (page range 0.25-2.5 um); table fetched from the refractiveindex.info database (CC0) page main/Nb2O5/nk/Lemarchand.yml, https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/main/database/data/main/Nb2O5/nk/Lemarchand.yml (sha256 bfbfc050a324cb0c..., fetched 2026-12-01) Check: agrees with the page to 0.0e+00 (wavelength, n and k): rows with 0.40 <= wavelength <= 2.00 um, every 3-th row (108 of the 321 rows in that range, first and last kept); written from the fetched page by script, not typed. Not used by default: the default `index` stays the generic Cauchy fit (a coating from another process differs by a few 1e-2); use this table with a user catalogue file or a materials entry (see the film section of materials.md). Default Cauchy fit minus this table: -0.038 at 1.03 um, largest \|difference\| 0.114 over 0.4-2.0 um. |
+| `bandgapEv` | valueEv = 3.5 | unverified | about 0.2 eV; depends on the film's structure (amorphous or crystalline) and on how the gap is defined (Tauc, absorption edge) | indicative range 3.4-3.6 eV, indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read) |
+| `multiphotonOrder` | order = 3 (wavelengthM 1.03E-06) | unverified | K changes by one when the gap moves by 1.20 eV; the true onset also depends on the Keldysh regime and on band tails | derived, not measured: smallest K with K photons of 1.03 um (1.2037 eV) above `bandgapEv`, K = ceil(Eg / hv); the cross-section betaK is not catalogued (no source found, see docs) |
 
 ### Al2O3_film
 
-Ion-beam-sputtered thin film (Cauchy fit). Aliases: `AL2O3_FILM`.
+Thin-film dielectric (generic Cauchy default; sourced n, k table in indexDatabase). Aliases: `AL2O3_FILM`.
 
 thin-film Cauchy approximation.
 
@@ -292,10 +307,13 @@ thin-film Cauchy approximation.
 |---|---|---|---|---|
 | `index` | model = cauchy; coefficients = [1.62, 0.008, 0] | approximate | film indices depend on the process (a few 1e-2) | generic ion-beam-sputtered Cauchy fit n = A + B / l^2 + C / l^4 (l in um); the original code did not record a source; use your coating vendor's data for real designs |
 | `n2` | valueM2PerW = 0 | unverified | 0 means not set, not a measured zero | not set: no value was entered for thin films (give one if the B-integral of a coating matters) |
+| `indexDatabase` | model = tabulatedNk; referenceMedium = vacuum; wavelengthsUm = [0.400258, 0.409581, 0.419121, ... (71 values)]; n = [1.67316994286, 1.6714798158, 1.66987856361, ... (71 values)]; k = [0, 0, 0, ... (71 values)]; validRangeUm = [0.400258, 1.98308] (temperatureK 293.15) | verified |  | D. Franta, D. Necas, I. Ohlidal, A. Giglia, Proc. SPIE 9628, 96281U (2015); 121.5 nm film on c-Si by electron-beam evaporation (page range 0.114-125 um); table fetched from the refractiveindex.info database (CC0) page main/Al2O3/nk/Franta.yml, https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/main/database/data/main/Al2O3/nk/Franta.yml (sha256 e2b3bfc8b42b7c4e..., fetched 2026-12-01) Check: agrees with the page to 0.0e+00 (wavelength, n and k): rows with 0.40 <= wavelength <= 2.00 um, every 2-th row (71 of the 140 rows in that range, first and last kept); written from the fetched page by script, not typed. Not used by default: the default `index` stays the generic Cauchy fit (a coating from another process differs by a few 1e-2); use this table with a user catalogue file or a materials entry (see the film section of materials.md). Default Cauchy fit minus this table: -0.014 at 1.03 um, largest \|difference\| 0.014 over 0.4-2.0 um. |
+| `bandgapEv` | valueEv = 6.5 | unverified | about 1 eV | typical amorphous alumina film, no source fetched (the work-package note lists no value for Al2O3); the Franta et al. table in `indexDatabase` shows the absorption edge in the ultraviolet |
+| `multiphotonOrder` | order = 6 (wavelengthM 1.03E-06) | unverified | K changes by one when the gap moves by 1.20 eV | derived, not measured: K = ceil(Eg / hv) with the unverified `bandgapEv` |
 
 ### SiO2_film
 
-Ion-beam-sputtered thin film (Cauchy fit). Aliases: `SIO2_FILM`.
+Thin-film dielectric (generic Cauchy default; sourced n, k table in indexDatabase). Aliases: `SIO2_FILM`.
 
 thin-film Cauchy approximation.
 
@@ -303,6 +321,43 @@ thin-film Cauchy approximation.
 |---|---|---|---|---|
 | `index` | model = cauchy; coefficients = [1.45, 0.0036, 0] | approximate | film indices depend on the process (a few 1e-2) | generic ion-beam-sputtered Cauchy fit n = A + B / l^2 + C / l^4 (l in um); the original code did not record a source; use your coating vendor's data for real designs |
 | `n2` | valueM2PerW = 0 | unverified | 0 means not set, not a measured zero | not set: no value was entered for thin films (give one if the B-integral of a coating matters) |
+| `indexDatabase` | model = tabulatedNk; referenceMedium = vacuum; wavelengthsUm = [0.4, 0.415, 0.43, ... (108 values)]; n = [1.48408, 1.482641, 1.481356, ... (108 values)]; k = [0, 0, 0, ... (108 values)]; validRangeUm = [0.4, 2] (temperatureK 293.15) | verified |  | F. Lemarchand, private communication (2013), measurement method of Gao, Lemarchand and Lequime, Opt. Express 20, 15734 (2012); 580 nm monolayer on BK7, magnetron sputtering (page range 0.25-2.5 um); table fetched from the refractiveindex.info database (CC0) page main/SiO2/nk/Lemarchand.yml, https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/main/database/data/main/SiO2/nk/Lemarchand.yml (sha256 ec3bf83d45f74c17..., fetched 2026-12-01) Check: agrees with the page to 0.0e+00 (wavelength, n and k): rows with 0.40 <= wavelength <= 2.00 um, every 3-th row (108 of the 321 rows in that range, first and last kept); written from the fetched page by script, not typed. Not used by default: the default `index` stays the generic Cauchy fit (a coating from another process differs by a few 1e-2); use this table with a user catalogue file or a materials entry (see the film section of materials.md). Default Cauchy fit minus this table: -0.014 at 1.03 um, largest \|difference\| 0.014 over 0.4-2.0 um. |
+| `bandgapEv` | valueEv = 8.5 | unverified | about 0.5 eV; depends on the film's structure (amorphous or crystalline) and on how the gap is defined (Tauc, absorption edge) | indicative range 8-9 eV, indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read) |
+| `multiphotonOrder` | order = 8 (wavelengthM 1.03E-06) | unverified | K changes by one when the gap moves by 1.20 eV; the true onset also depends on the Keldysh regime and on band tails | derived, not measured: smallest K with K photons of 1.03 um (1.2037 eV) above `bandgapEv`, K = ceil(Eg / hv); the cross-section betaK is not catalogued (no source found, see docs) |
+| `n2Indicative` | valueM2PerW = 2.5E-20 | unverified | order of magnitude; not used by the engine (`n2` stays 0, not set) | indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched; the bulk fused-silica value of the catalogue is 2.6e-20 m^2/W |
+
+### Ag
+
+Silver (opaque metal, complex index n + ik; for mirrors: put it in the mirror's "after"). Aliases: `SILVER`.
+
+metal: n and k are tabulated, k drives the reflectance of a mirror whose "after" is this material; not a transmitting material.
+
+| quantity | values | status | uncertainty | source |
+|---|---|---|---|---|
+| `index` | model = tabulatedNk; referenceMedium = vacuum; wavelengthsUm = [0.24797, 0.25289, 0.25791, ... (200 values)]; n = [0.84863, 0.82493, 0.79699, ... (200 values)]; k = [1.192, 1.2193, 1.2844, ... (200 values)]; validRangeUm = [0.24797, 12.398] (temperatureK 293.15) | verified |  | A. D. Rakic, A. B. Djurisic, J. M. Elazar, M. L. Majewski, Appl. Opt. 37, 5271 (1998), doi 10.1364/AO.37.005271, Brendel-Bormann (BB) model fit of experimental data; table fetched from the refractiveindex.info database (CC0) page main/Ag/nk/Rakic-BB.yml, https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/main/database/data/main/Ag/nk/Rakic-BB.yml (sha256 56e5900dbe690177..., fetched 2026-11-28) Check: agrees with main/Ag/nk/Rakic-BB.yml to 0.0e+00 (all 200 rows of wavelength, n and k; the table was written from the fetched page by script, not typed, and re-read to check). Outside the range the end values are held; real metal films differ from the bulk fit by the deposition process (a few %). |
+| `n2` | valueM2PerW = 0 | unverified | 0 means not set, not a measured zero | not set: a metal mirror is opaque, the Kerr effect of the skin layer is not modelled |
+
+### Au
+
+Gold (opaque metal, complex index n + ik; for mirrors: put it in the mirror's "after"). Aliases: `GOLD`.
+
+metal: n and k are tabulated, k drives the reflectance of a mirror whose "after" is this material; not a transmitting material.
+
+| quantity | values | status | uncertainty | source |
+|---|---|---|---|---|
+| `index` | model = tabulatedNk; referenceMedium = vacuum; wavelengthsUm = [0.24797, 0.25201, 0.25612, ... (200 values)]; n = [1.4943, 1.5158, 1.5382, ... (200 values)]; k = [1.9575, 1.9594, 1.9605, ... (200 values)]; validRangeUm = [0.24797, 6.1992] (temperatureK 293.15) | verified |  | A. D. Rakic, A. B. Djurisic, J. M. Elazar, M. L. Majewski, Appl. Opt. 37, 5271 (1998), doi 10.1364/AO.37.005271, Brendel-Bormann (BB) model fit of experimental data; table fetched from the refractiveindex.info database (CC0) page main/Au/nk/Rakic-BB.yml, https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/main/database/data/main/Au/nk/Rakic-BB.yml (sha256 acff0e908039bde7..., fetched 2026-11-28) Check: agrees with main/Au/nk/Rakic-BB.yml to 0.0e+00 (all 200 rows of wavelength, n and k; the table was written from the fetched page by script, not typed, and re-read to check). Outside the range the end values are held; real metal films differ from the bulk fit by the deposition process (a few %). |
+| `n2` | valueM2PerW = 0 | unverified | 0 means not set, not a measured zero | not set: a metal mirror is opaque, the Kerr effect of the skin layer is not modelled |
+
+### Al
+
+Aluminium (opaque metal, complex index n + ik; for mirrors: put it in the mirror's "after"). Aliases: `ALUMINIUM`, `ALUMINUM`.
+
+metal: n and k are tabulated, k drives the reflectance of a mirror whose "after" is this material; not a transmitting material.
+
+| quantity | values | status | uncertainty | source |
+|---|---|---|---|---|
+| `index` | model = tabulatedNk; referenceMedium = vacuum; wavelengthsUm = [0.061992, 0.06463, 0.067381, ... (200 values)]; n = [0.66415, 0.62647, 0.58276, ... (200 values)]; k = [0.0092039, 0.011074, 0.013512, ... (200 values)]; validRangeUm = [0.061992, 247.97] (temperatureK 293.15) | verified |  | A. D. Rakic, A. B. Djurisic, J. M. Elazar, M. L. Majewski, Appl. Opt. 37, 5271 (1998), doi 10.1364/AO.37.005271, Brendel-Bormann (BB) model fit of experimental data; table fetched from the refractiveindex.info database (CC0) page main/Al/nk/Rakic-BB.yml, https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/main/database/data/main/Al/nk/Rakic-BB.yml (sha256 2e3d1e790c5c3726..., fetched 2026-11-28) Check: agrees with main/Al/nk/Rakic-BB.yml to 0.0e+00 (all 200 rows of wavelength, n and k; the table was written from the fetched page by script, not typed, and re-read to check). Outside the range the end values are held; real metal films differ from the bulk fit by the deposition process (a few %). |
+| `n2` | valueM2PerW = 0 | unverified | 0 means not set, not a measured zero | not set: a metal mirror is opaque, the Kerr effect of the skin layer is not modelled |
 
 ## Gases
 
@@ -508,6 +563,21 @@ The emission fit is one line (1064.2 nm, 0.6 nm). Its Fuchtbauer-Ladenburg integ
 | `emission` | shape = gaussians; bands = [{"wavelengthM":1.0642E-06,"sigmaCm2":2.8E-19,"fwhmM":6E-10}]; description = Gaussian fit: 2.8e-19 cm^2 at 1064.2 nm, 0.6 nm FWHM | approximate | about 20 % | Koechner, Solid-State Laser Engineering (1 at.% Nd, tau = 230 us); four-level; approximate analytic fit |
 | `absorption` | shape = gaussians; bands = [{"wavelengthM":8.085E-07,"sigmaCm2":7E-20,"fwhmM":2.5E-09}]; description = Gaussian fit: 7e-20 cm^2 at 808.5 nm, 2.5 nm FWHM | approximate | about 20 % | Koechner, Solid-State Laser Engineering; approximate analytic fit |
 
+### Yb:silica
+
+Ytterbium-doped silica fibre core (quasi-three-level spectra, used in the two-level rate equations), for the fibre element's rateEquations. Aliases: `ybsilica`, `yb:fiber`, `yb:fibre`.
+
+Generic Yb-doped silica: the cross sections are a smooth fit of typical magnitudes, not the spectra of a particular fibre (aluminosilicate and germanosilicate cores differ by tens of per cent). Give the fibre maker's cross-section tables (medium.emission / medium.absorption, kind table) for a quantitative model. The McCumber relation (zero line 975 nm) supplies the emission at the pump peak and the absorption in the lasing band.
+
+| quantity | values | status | uncertainty | source |
+|---|---|---|---|---|
+| `doping` | host = FusedSilica; dopingDensityM3 = 6E+25 | unverified | fibre-specific (1e25 ... 1e26 m^-3): set dopingDensityM3 from the maker's small-signal absorption | a typical Yb density of single-mode fibre cores, chosen here; not taken from a cited fibre |
+| `lifetime` | lifetimeS = 0.00084 | approximate | about 15 % | Lindberg et al., Sci. Rep. 6, 34742 (2016): upper-level lifetime 840 us of the Nufern Yb fibre of their amplifier (read from the article text) |
+| `zeroLine` | zeroLineWavelengthM = 9.75E-07 | unverified | about 1 nm | the absorption / emission peak of Yb in silica near 975-976 nm, used as the McCumber zero line; common knowledge, not taken from a cited table |
+| `thermal` | thermalConductivityWPerMK = 1.38; dnDTPerK = 1.1E-05 | unverified | about 10 % | typical values of fused silica (only used by the bulk gain element's thermal lens; the fibre rate equations do not use them); not re-read |
+| `emission` | shape = gaussians; bands = [{"wavelengthM":1.025E-06,"sigmaCm2":5.5E-21,"fwhmM":3.5E-08}, {"wavelengthM":1.065E-06,"sigmaCm2":2E-21,"fwhmM":6E-08}]; description = Gaussian-band fit of the lasing band: 0.55e-20 cm^2 at 1025 nm (35 nm FWHM) and a long-wavelength shoulder 0.2e-20 cm^2 at 1065 nm (temperatureK 293.15) | unverified | 20-30 % (fibre composition); replace with the maker's table | typical magnitudes of Yb-doped silica fibre emission (about 0.6e-24 m^2 near 1030 nm) as in the spectra published by Pask et al., IEEE J. Sel. Top. Quantum Electron. 1, 2 (1995) and Paschotta et al., IEEE J. Quantum Electron. 33, 1049 (1997); the values were not read from those papers (the fit is not theirs) |
+| `absorption` | shape = gaussians; bands = [{"wavelengthM":9.75E-07,"sigmaCm2":2.6E-20,"fwhmM":7E-09}, {"wavelengthM":9.15E-07,"sigmaCm2":7E-21,"fwhmM":5E-08}]; description = Gaussian-band fit of the pump band: 2.6e-20 cm^2 at 975 nm (7 nm FWHM) and 0.7e-20 cm^2 at 915 nm (50 nm) (temperatureK 293.15) | unverified | 20-30 % (fibre composition); replace with the maker's table | typical magnitudes of Yb-doped silica fibre absorption (about 2.6e-24 m^2 at the 975 nm peak, a broad band near 915 nm) as in the spectra of Pask et al. (1995) and Paschotta et al. (1997); not read from those papers |
+
 ## chi(2) crystals
 
 ### BBO
@@ -694,6 +764,12 @@ The to-do list for anyone with the papers: every quantity whose status is not `v
 | KDP | `n2` | unverified | Adair et al. (via refractiveindex.info), as cited by the original code; not re-read |
 | KDP | `validity` | approximate | Zernike, JOSA 54, 1215 (1964) |
 | KDP | `ionization` | unverified | band gap = hc / a UV transmission edge (transmission edge 176 nm) recalled from the usual textbook and vendor quotes, NOT checked against a source (to be replaced by a published optical-gap measurement); the other inputs are the generic dielectric defaults (defaults:solidIonization) |
+| Yb:silica | `doping` | unverified | a typical Yb density of single-mode fibre cores, chosen here; not taken from a cited fibre |
+| Yb:silica | `lifetime` | approximate | Lindberg et al., Sci. Rep. 6, 34742 (2016): upper-level lifetime 840 us of the Nufern Yb fibre of their amplifier (read from the article text) |
+| Yb:silica | `zeroLine` | unverified | the absorption / emission peak of Yb in silica near 975-976 nm, used as the McCumber zero line; common knowledge, not taken from a cited table |
+| Yb:silica | `thermal` | unverified | typical values of fused silica (only used by the bulk gain element's thermal lens; the fibre rate equations do not use them); not re-read |
+| Yb:silica | `emission` | unverified | typical magnitudes of Yb-doped silica fibre emission (about 0.6e-24 m^2 near 1030 nm) as in the spectra published by Pask et al., IEEE J. Sel. Top. Quantum Electron. 1, 2 (1995) and Paschotta et al., IEEE J. Quantum Electron. 33, 1049 (1997); the values were not read from those papers (the fit is not theirs) |
+| Yb:silica | `absorption` | unverified | typical magnitudes of Yb-doped silica fibre absorption (about 2.6e-24 m^2 at the 975 nm peak, a broad band near 915 nm) as in the spectra of Pask et al. (1995) and Paschotta et al. (1997); not read from those papers |
 | LiNbO3 | `indexZ` | unverified | Jundt, Opt. Lett. 22, 1553 (1997), congruent LiNbO3 e-ray (temperature dependent, T in degC) |
 | LiNbO3 | `d` | unverified | Shoji et al., JOSA B 14, 2268 (1997), as cited by the original code; not re-read |
 | LiNbO3 | `n2` | unverified | DeSalvo et al., IEEE JQE 32, 1324 (1996), as cited by the original code; not re-read |
@@ -766,17 +842,35 @@ The to-do list for anyone with the papers: every quantity whose status is not `v
 | CS2 | `n2` | unverified | total n2 for ps pulses (electronic + orientational); typical value, the literature spread is a factor 2-3; not re-checked |
 | CS2 | `ramanFraction` | unverified | orientational (delayed) share of the total n2; the electronic part 3e-19 m^2/W is the fs value quoted by Liu et al., Opt. Lett. 38, 1838 (2013) citing Ganeev 2004; not re-checked |
 | Ta2O5 | `index` | approximate | generic ion-beam-sputtered Cauchy fit n = A + B / l^2 + C / l^4 (l in um); the original code did not record a source; use your coating vendor's data for real designs |
-| Ta2O5 | `n2` | unverified | not set: no value was entered for thin films (give one if the B-integral of a coating matters) |
+| Ta2O5 | `bandgapEv` | unverified | indicative range 3.8-4.0 eV, indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read) |
+| Ta2O5 | `multiphotonOrder` | unverified | derived, not measured: smallest K with K photons of 1.03 um (1.2037 eV) above `bandgapEv`, K = ceil(Eg / hv); the cross-section betaK is not catalogued (no source found, see docs) |
+| Ta2O5 | `damage` | unverified | M. Mero, J. Liu, W. Rudolph, D. Ristau, K. Starke, Opt. Eng. 44(5) (2005) and Phys. Rev. B 71, 115109 (2005): single-pulse damage threshold of a sputtered Ta2O5 film at 800 nm rises from 0.60 J/cm^2 (30 fs) to 1.8 J/cm^2 (1.3 ps); read in a search summary of the paper, the paper itself was not read |
 | TiO2 | `index` | approximate | generic ion-beam-sputtered Cauchy fit n = A + B / l^2 + C / l^4 (l in um); the original code did not record a source; use your coating vendor's data for real designs |
 | TiO2 | `n2` | unverified | not set: no value was entered for thin films (give one if the B-integral of a coating matters) |
+| TiO2 | `bandgapEv` | unverified | indicative range 3.2-3.4 eV, indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read) |
+| TiO2 | `multiphotonOrder` | unverified | derived, not measured: smallest K with K photons of 1.03 um (1.2037 eV) above `bandgapEv`, K = ceil(Eg / hv); the cross-section betaK is not catalogued (no source found, see docs) |
+| TiO2 | `n2Indicative` | unverified | Amotchkina et al. (arXiv:1711.08192) remark that the n2 of TiO2 'of 1e-14 cm^2/W' is reported in the literature, citing R. Adair, Phys. Rev. B 39, 3337 (1989) (a paper on crystals; that paper was not read); the work-package note gives 1-2e-18 m^2/W |
 | HfO2 | `index` | approximate | generic ion-beam-sputtered Cauchy fit n = A + B / l^2 + C / l^4 (l in um); the original code did not record a source; use your coating vendor's data for real designs |
 | HfO2 | `n2` | unverified | not set: no value was entered for thin films (give one if the B-integral of a coating matters) |
+| HfO2 | `bandgapEv` | unverified | indicative range 5.5-5.8 eV, indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read) |
+| HfO2 | `multiphotonOrder` | unverified | derived, not measured: smallest K with K photons of 1.03 um (1.2037 eV) above `bandgapEv`, K = ceil(Eg / hv); the cross-section betaK is not catalogued (no source found, see docs) |
+| HfO2 | `n2Indicative` | unverified | indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched ('about 1e-19 or below'); Tognazzi et al., Opt. Mater. X 19, 100242 (2023) measured a HfO2 film at 1035 nm by Z-scan, the value was not read |
 | Nb2O5 | `index` | approximate | generic ion-beam-sputtered Cauchy fit n = A + B / l^2 + C / l^4 (l in um); the original code did not record a source; use your coating vendor's data for real designs |
-| Nb2O5 | `n2` | unverified | not set: no value was entered for thin films (give one if the B-integral of a coating matters) |
+| Nb2O5 | `n2` | approximate | T. Amotchkina, M. Trubetskov, E. Fedulova, K. Fritsch, O. Pronin, F. Krausz, V. Pervak, arXiv:1711.08192 (2017), 'Characterization of nonlinear effects in edge filters' (read in the arXiv PDF); they use n2 = 1e-14 cm^2/W = 1e-18 m^2/W for the Nb2O5 layers of an edge filter and call it a first approximation that is 'evidently overestimated' |
+| Nb2O5 | `bandgapEv` | unverified | indicative range 3.4-3.6 eV, indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read) |
+| Nb2O5 | `multiphotonOrder` | unverified | derived, not measured: smallest K with K photons of 1.03 um (1.2037 eV) above `bandgapEv`, K = ceil(Eg / hv); the cross-section betaK is not catalogued (no source found, see docs) |
 | Al2O3_film | `index` | approximate | generic ion-beam-sputtered Cauchy fit n = A + B / l^2 + C / l^4 (l in um); the original code did not record a source; use your coating vendor's data for real designs |
 | Al2O3_film | `n2` | unverified | not set: no value was entered for thin films (give one if the B-integral of a coating matters) |
+| Al2O3_film | `bandgapEv` | unverified | typical amorphous alumina film, no source fetched (the work-package note lists no value for Al2O3); the Franta et al. table in `indexDatabase` shows the absorption edge in the ultraviolet |
+| Al2O3_film | `multiphotonOrder` | unverified | derived, not measured: K = ceil(Eg / hv) with the unverified `bandgapEv` |
 | SiO2_film | `index` | approximate | generic ion-beam-sputtered Cauchy fit n = A + B / l^2 + C / l^4 (l in um); the original code did not record a source; use your coating vendor's data for real designs |
 | SiO2_film | `n2` | unverified | not set: no value was entered for thin films (give one if the B-integral of a coating matters) |
+| SiO2_film | `bandgapEv` | unverified | indicative range 8-9 eV, indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read) |
+| SiO2_film | `multiphotonOrder` | unverified | derived, not measured: smallest K with K photons of 1.03 um (1.2037 eV) above `bandgapEv`, K = ceil(Eg / hv); the cross-section betaK is not catalogued (no source found, see docs) |
+| SiO2_film | `n2Indicative` | unverified | indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched; the bulk fused-silica value of the catalogue is 2.6e-20 m^2/W |
+| Ag | `n2` | unverified | not set: a metal mirror is opaque, the Kerr effect of the skin layer is not modelled |
+| Au | `n2` | unverified | not set: a metal mirror is opaque, the Kerr effect of the skin layer is not modelled |
+| Al | `n2` | unverified | not set: a metal mirror is opaque, the Kerr effect of the skin layer is not modelled |
 | blowWood | `response` | approximate | K. J. Blow and D. Wood, IEEE J. Quantum Electron. 25, 2665 (1989); the constants 12.2 fs and 32 fs are the ones in common use for fused silica |
 | blowWood | `ramanFraction` | approximate | Blow-Wood / Agrawal, Nonlinear Fiber Optics: fR = 0.18 for fused silica; Lin and Agrawal (2006) give 0.245 with the boson peak |
 | blowWood | `anisotropicFraction` | approximate | anisotropic share of the Raman response (Lin and Agrawal fb + fc = 0.25), from the measured depolarisation of the Raman spectrum |

@@ -10,8 +10,8 @@ from typing import Any, Dict, List, Optional
 
 # (id, regex over the warning text, meaning, action, docs)
 ENTRIES: List[Dict[str, Any]] = [
-    {"id": "zeroFrequency", "re": r"zero frequency|reach(ed|es) zero", "meaning": "Nonlinear broadening reached zero frequency of the envelope grid, where the envelope model stops being valid (the pulse is close to one optical cycle in bandwidth).",
-     "action": "Treat the result as unreliable. Use a longer pulse, lower energy or shorter element; a carrier-resolved model is the physics that applies for near single-cycle pulses.", "docs": "reference/results.md#validity-validity"},
+    {"id": "zeroFrequency", "re": r"zero frequency|reach(ed|es) zero", "meaning": "Nonlinear broadening reached zero frequency of the envelope grid (the pulse is close to one optical cycle in bandwidth). The element propagated the positive-frequency equation: the energy is kept, but the third harmonic and the coupling to the conjugate field are left out, so the pulse shape depends on how the light near zero frequency is modelled (for 10 fs at 2 um, B = 3, the projection alone moves the power profile by 6 % of the peak).",
+     "action": "Treat the shape as model-dependent near zero frequency. Compare with physics.fieldMode \"carrier\" and the medium's dispersion (a dispersionless medium forms a carrier shock near B = 1/4), or use a longer pulse or less nonlinearity.", "docs": "reference/results.md#validity-validity"},
     {"id": "criticalPower", "re": r"critical power|P_cr|self-focus", "meaning": "The peak power is above 0.3 of the critical power for self-focusing in a 1-D (plane-wave) element, so beam collapse can matter and the 1-D result may be wrong.",
      "action": "Use a spatial (transverse) model for that element, or reduce the peak power or lengthen the pulse. The warning is about the model, not a crash.", "docs": "reference/transverse.md"},
     {"id": "kerrLensCollapse", "re": r"kerr.?lens.*collapse|collapse", "meaning": "A Kerr-lens element is near or past collapse: the intensity grows without bound in the model.",
@@ -20,6 +20,8 @@ ENTRIES: List[Dict[str, Any]] = [
      "action": "The real optic would be damaged. Enlarge the beam, lower the energy, or lengthen the pulse before the element.", "docs": "reference/results.md#per-element-records"},
     {"id": "windowEdge", "re": r"window|edgeEnergyFraction|wrap", "meaning": "Energy reached the edge of the time window, so wrap-around corrupts the result (edgeEnergyFraction above about 1e-6).",
      "action": "Let the grid planner size the window (remove a manual grid override), or enlarge grid.windowS to cover stretched pulses and satellites.", "docs": "concepts.md"},
+    {"id": "gridBoundary", "re": r"edge of the transverse grid|boundaryEnergyFraction|gridBoundary", "meaning": "More than transverse.boundaryEnergyThreshold (default 1e-3) of the energy of a spatial element is at the edge of its transverse grid, so the field there is reflected or wrapped.",
+     "action": "Enlarge transverse.radiusM / halfWidthM / extentFactor, or set transverse.adaptiveGrid to true to repeat the element on a wider grid.", "docs": "reference/transverse.md#grid-boundary-check"},
     {"id": "quickStronglyNonlinear", "re": r"strongly nonlinear", "meaning": "Fidelity 'quick' with a total B-integral above 3 rad: every term quick drops (Raman, self-steepening, full polarisation) can matter.",
      "action": "Re-run in 'full'. Do not use quick numbers for this region.", "docs": "reference/fidelity.md"},
     {"id": "quickSteepening", "re": r"self-steepening dropped", "meaning": "Quick dropped self-steepening while B / (omega0 T0) is above 0.01.", "action": "Re-run in 'standard' or 'full' for this point.", "docs": "reference/fidelity.md"},

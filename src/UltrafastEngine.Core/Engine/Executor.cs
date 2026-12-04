@@ -90,8 +90,13 @@ namespace UltrafastEngine.Engine
             try
             {
                 ComputeBackends.Current = b;
-                ComputeBackends.Settings = new ComputeSettings { Device = ComputeBackends.ResolveDevice(cr.Run.ComputeDevice), GpuMinPoints = cr.Run.GpuMinPoints, DeviceSlots = cr.Run.DeviceSlots, Options = cr.Run.ComputeOptions, Precision = cr.Run.ComputePrecision ?? "double" };
-                if (ComputeBackends.Settings.Mixed && b is CpuBackend) cr.Warnings.Add("compute.precision \"mixed\" applies to the GPU back-ends only; the CPU back-end computes in double precision.");
+                ComputeBackends.Settings = new ComputeSettings { Device = ComputeBackends.ResolveDevice(cr.Run.ComputeDevice), Devices = ComputeBackends.OverrideDevice >= 0 ? null : cr.Run.ComputeDevices, GpuMinPoints = cr.Run.GpuMinPoints, DeviceSlots = cr.Run.DeviceSlots, GpuMemoryLimitBytes = cr.Run.GpuMemoryLimitBytes, GpuUtilisation = cr.Run.GpuUtilisation, Options = cr.Run.ComputeOptions, Precision = cr.Run.ComputePrecision ?? "double" };
+                if (ComputeBackends.Settings.Reduced)
+                {
+                    string prec = ComputeBackends.Settings.Precision;
+                    if (b is AutoBackend || b is IDeviceBackend) cr.Warnings.Add(Specs.RunSpec.ReducedPrecisionWarning(prec));   // every reduced-precision run says what to expect
+                    else cr.Warnings.Add("compute.precision \"" + prec + "\" applies to the GPU back-ends only; the " + b.Name + " back-end computes in double precision.");
+                }
                 if (cr.Run.Threads > 0) ParallelismSettings.MaxDegreeOfParallelism = cr.Run.Threads;
                 var r = Execute(cr, progress, cancel, true);
                 if (!(b is CpuBackend)) r.Notes.Add("compute back-end: " + b.Description);
@@ -151,7 +156,10 @@ namespace UltrafastEngine.Engine
             var path = new PathLedger();
             int count = cr.Elements.Count;
             int first = 0;
-            if (resumeBase != null && resumeIndex > 0 && cr.Graph?.IsBranched != true && resumeBase.Output.Grid.N == cr.Grid.N && Math.Abs(resumeBase.Output.Grid.DTime - cr.Grid.DTime) < 1e-12 * cr.Grid.DTime)
+            // the carried Kerr-lensed beam (CarriedBeam.cs) is not kept in the records: a run with a kerrLens element in the prefix runs in full
+            bool lensInPrefix = resumeBase != null && cr.Elements.Take(Math.Min(resumeIndex, count)).Any(x => x.Enabled && x.Nonlinear?.KerrLens != null && x.BeamOut != null);
+            if (lensInPrefix) res.Notes.Add("prefix cache: not used, a kerrLens element before the changed one carries its run-time beam on");
+            if (resumeBase != null && resumeIndex > 0 && !lensInPrefix && cr.Graph?.IsBranched != true && resumeBase.Output.Grid.N == cr.Grid.N && Math.Abs(resumeBase.Output.Grid.DTime - cr.Grid.DTime) < 1e-12 * cr.Grid.DTime)
             {
                 first = Math.Min(resumeIndex, count);
                 foreach (var rr in resumeBase.Records.Where(x => x.Index < first)) { res.Records.Add(rr); res.At[rr.Id] = resumeBase.At[rr.Id]; path.ArrivalS = rr.ArrivalS; path.CumulativeLengthM = rr.CumulativeLengthM; path.CumulativeBIntegralRad = rr.CumulativeBIntegralRad; path.System = rr.System; pulse = resumeBase.At[rr.Id]; }
@@ -187,9 +195,17 @@ namespace UltrafastEngine.Engine
             {
                 var so = PulseMetrics.Summarize(res.Output);
                 if (so.PeakCount > 1)
-                    res.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "The output pulse has {0} separate peaks above half maximum: its FWHM ({1:G4} fs) spans them all and holds {2:P1} of the energy; use rmsWidthS, temporalStrehl or the temporal trace instead.", so.PeakCount, so.FwhmS * 1e15, so.FwhmEnergyFraction));
+                    res.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "The output pulse has {0} separate peaks above half maximum: its FWHM ({1}) spans them all and holds {2:P1} of the energy; the main lobe around the highest peak is {3}{4:G4} fs wide and holds {5:P1} (mainLobeFwhmS, mainLobeEnergyFraction){6}; see also rmsWidthS, temporalStrehl or the temporal trace.", so.PeakCount, double.IsNaN(so.FwhmS) ? "undefined: the pulse reaches the edge of the time window" : (so.FwhmS * 1e15).ToString("G4", CultureInfo.InvariantCulture) + " fs", so.FwhmEnergyFraction, so.MainLobeAtWindowEdge ? "at least " : "", so.MainLobeFwhmS * 1e15, so.MainLobeEnergyFraction, so.MainLobeAtWindowEdge ? "; the main lobe reaches the edge of the time window, so its width is only a lower bound: enlarge the window" : ""));
             }
 
+            if (measure && cr.Run.Outputs != null && cr.Run.Outputs.ZSnapshots > 0)
+            {
+                var got = new HashSet<string>(res.Records.Where(r => r.Arrays.Any(a => a.Name.EndsWith("_zsnap_z_m", StringComparison.Ordinal))).Select(r => r.Id), StringComparer.OrdinalIgnoreCase);
+                foreach (var id in cr.Run.Outputs.ZSnapshotElements.Where(i => !got.Contains(i)))
+                    res.Warnings.Add("outputs.zSnapshotElements names '" + id + "', which took no z snapshots: only bulk, fibre and other propagating nonlinear elements of non-zero length do (not spatial, active or linear elements). Name such an element or remove the id.");
+                if (got.Count == 0 && cr.Run.Outputs.ZSnapshotElements.Count == 0)
+                    res.Warnings.Add("outputs.zSnapshots is " + cr.Run.Outputs.ZSnapshots + " but no element took snapshots: only propagating nonlinear elements (bulk, fibre ...) do. Remove the option or add such an element.");
+            }
             if (measure) MeasureInstruments(cr, res, cancel);
             Specs.Fidelity.Assess(res);
             res.FinishValidity();
@@ -209,6 +225,8 @@ namespace UltrafastEngine.Engine
             public string InputPort; public Dictionary<string, PulseField> LastOutputs; public Dictionary<string, double> LastByproductTilts;
             /// <summary>outputs.keepProfiles = "used": the element ids whose profile is read later (null = keep all); LastId the previous element.</summary>
             public HashSet<string> KeepProfiles; public List<string> Pending = new List<string>();
+            /// <summary>outputs.zSnapshots: the sink of the nonlinear element being run (set by PropagateEnvelope / PropagateField, finished after the element).</summary>
+            public ZSnapshotSink ZSnap;
         }
 
         /// <summary>Element ids whose output profile is read after the run: where an instrument is, the element before each (instruments that look
@@ -244,6 +262,8 @@ namespace UltrafastEngine.Engine
             rec.Notes.AddRange(el.Notes);
             var own = new DispersionPoint();
             double omegaIn = pulse.Grid.OmegaCenter;
+            // the Kerr-lensed beam carried from an earlier kerrLens element (null: the compile-time tracked beam holds); CarriedBeam.cs
+            var carriedIn = path.CarriedBeam; Optics.BeamState carriedOut = null; bool lensedHere = false, endCarried = false;
 
             // outside-data check (sampled terms)
             foreach (var t in el.AllLinear.OfType<SampledGroupDelayTerm>())
@@ -274,6 +294,18 @@ namespace UltrafastEngine.Engine
                 if (!(el.Active is IReportsCarrierPhase) || actx.PhaseLost) path.PhaseKnown = false;
                 path.PhaseRad *= actx.PathPhaseFactor;
                 if (tail != null && el.Active is Transverse.SpatialBulkElement sbTail) tail.PropagateTail(splitNarrow ? smoothBackground : sbTail.Background, (m, dE) => AddLoss(rec, m, dE));
+                else if (tail != null && el.Active is Gain.FiberAmplifierElement faTail)
+                {
+                    // a fibre with rate-equation gain: the tail crosses the fibre's dispersion and loss (not its gain)
+                    tail.PropagateTail(splitNarrow ? smoothBackground : (IEnumerable<LinearTerm>)el.Nonlinear?.Background ?? faTail.LinearBackground ?? new List<LinearTerm>(), (m, dE) => AddLoss(rec, m, dE));
+                    rec.Notes.Add("delayed-light tail: it crosses the fibre's dispersion and loss, not its rate-equation gain");
+                }
+                else if (tail != null && el.Active is BeamSplitterElement bsTail && bsTail.HasGlass && !actx.InGraph)
+                {
+                    // a Sequential splitter's glass moves the main field's frame: the tail must cross the same glass (Branched: GraphExecutor.ScaleTail)
+                    tail.PropagateTail(bsTail.GlassOn(st.InputPort ?? bsTail.MainInput, bsTail.ContinuingPort), (m, dE) => AddLoss(rec, m, dE));
+                    rec.Notes.Add("delayed-light tail: it crosses the splitter's glass of the continuing port; the splitting ratio acts on the main field only");
+                }
                 else if (tail != null) rec.Notes.Add("delayed-light tail: this active element acts on the main field only; the tail passes through its Pre/Post linear terms");
                 own += actx.Own;
                 rec.Terms.Add(el.Active.Description);
@@ -294,12 +326,17 @@ namespace UltrafastEngine.Engine
             else if (el.Nonlinear != null)
             {
                 var seg = splitNarrow ? el.Nonlinear.WithBackground(smoothBackground) : el.Nonlinear;
+                if (carriedIn != null && seg.BeamFromTracking)
+                {
+                    seg = seg.WithBeam(carriedIn.ToModel(seg.TrackedIndex));
+                    rec.Notes.Add("beam: the Kerr-lensed beam carried from '" + path.CarriedBeamFrom + "' (" + carriedIn.Describe() + " at the entrance), not the compile-time tracked beam");
+                }
                 var grid = pulse.Grid;
                 double eBefore = pulse.TotalEnergyJ();
                 if (!seg.Medium.ReplaceKerr && seg.Medium.N2 > 0)
                 {
-                    double lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / grid.OmegaCenter, n0 = seg.Material.IndexAt(grid.OmegaCenter);
-                    double pcr = PhysicalConstants.CriticalPowerFactor * lam * lam / (8 * Math.PI * n0 * seg.Medium.N2);
+                    double lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / grid.ReportOmega, n0 = seg.Material.IndexAt(grid.ReportOmega);
+                    double pcr = PhysicalConstants.CriticalPowerFactor * lam * lam / (8 * Math.PI * n0 * seg.Medium.SelfFocusingN2(pulse));   // cubic crystals: n2 of the polarisation (WP fix-8a)
                     rec.CriticalPowerRatio = PulseMetrics.TemporalPower(pulse).Max() / pcr;
                     if (rec.CriticalPowerRatio > 0.3 && seg.KerrLens == null)
                         res.Flag("criticalPower", el.Id, rec.CriticalPowerRatio, 0.3, string.Format(CultureInfo.InvariantCulture, "Element '{0}': peak power is {1:G3} x the critical power for self-focusing; spatial effects (Kerr lensing, filamentation) are not modelled in 1-D -- use \"transverse\": {{\"model\": \"radial\"}} on this element.", el.Id, rec.CriticalPowerRatio));
@@ -310,22 +347,39 @@ namespace UltrafastEngine.Engine
                     // self-focusing of the 1-D beam: thin Kerr lenses of the power at the entry (Physics/KerrLens.cs)
                     var pw = PulseMetrics.TemporalPower(pulse);
                     lensPowerBefore = KerrLens.EffectivePowerW(pw, seg.KerrLens);
-                    var lensed = KerrLens.Integrate(gb0, seg.Medium.N2, seg.Material.IndexAt(grid.OmegaCenter), lensPowerBefore, seg.LengthM, KerrLens.LensFactor(seg.KerrLensModel), out double collapseAt);
+                    var lensed = KerrLens.Integrate(gb0, seg.Medium.SelfFocusingN2(pulse), seg.Material.IndexAt(grid.OmegaCenter), lensPowerBefore, seg.LengthM, KerrLens.LensFactor(seg.KerrLensModel), out double collapseAt, out KerrLensExit lensExit);
                     rec.Values["kerrLensPowerW"] = lensPowerBefore;
                     rec.Values["kerrLensExitRadiusXM"] = lensed.RadiusX(seg.LengthM); rec.Values["kerrLensExitRadiusYM"] = lensed.RadiusY(seg.LengthM);
-                    rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "kerrLens ({0}, {1}): P = {2:G4} W; beam radius {3:G4} -> {4:G4} um (x) at the exit; the beam leaving the element is not carried to later elements", seg.KerrLens, seg.KerrLensModel, lensPowerBefore, seg.Beam.RadiusX(seg.LengthM) * 1e6, lensed.RadiusX(seg.LengthM) * 1e6));
+                    // the lensed beam goes on to the later elements when it is the tracked beam (beam tracking on, no beam of the element's own)
+                    string carry;
+                    if (!seg.BeamFromTracking || el.BeamIn == null || el.BeamOut == null) carry = "the beam leaving the element is not carried to later elements (it is the element's own beam, not the tracked one)";
+                    else if (!double.IsNaN(collapseAt)) { carry = "the collapsed beam is not carried to later elements (they use the compile-time tracked beam)"; endCarried = true; }
+                    else if (!(lensPowerBefore > 0)) carry = "no power, no lens: the later elements keep the beam that entered";
+                    else
+                    {
+                        carriedOut = CarriedBeam.AfterKerrLens(el, carriedIn, lensExit, seg.TrackedIndex); lensedHere = true;
+                        carry = "the beam leaving the element (" + carriedOut.Describe() + ") is carried to the later elements";
+                    }
+                    rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "kerrLens ({0}, {1}): P = {2:G4} W; beam radius {3:G4} -> {4:G4} um (x) at the exit; {5}", seg.KerrLens, seg.KerrLensModel, lensPowerBefore, seg.Beam.RadiusX(seg.LengthM) * 1e6, lensed.RadiusX(seg.LengthM) * 1e6, carry));
                     if (!double.IsNaN(collapseAt))
                         res.Flag("kerrLensCollapse", el.Id, collapseAt, seg.LengthM, string.Format(CultureInfo.InvariantCulture, "Element '{0}': the Kerr lens collapses the beam at z = {1:G4} m (P above the critical power of the model); the 1-D result after that point is not meaningful -- use \"transverse\" on this element.", el.Id, collapseAt));
                     seg = seg.WithBeam(lensed);
                 }
                 seg = DropNegligiblePlasma(seg, pulse, rec);
                 var stats = new StepStatistics();
-                double deadFraction = 0;
+                double lowFraction = double.NaN, inputNonPositive = 0;
                 var pulseBefore = pulse;
-                double tauEl = seg.Background.Sum(b => b.GroupDelayAt(grid.OmegaCenter));
+                double tauEl = seg.Background.Sum(b => b.GroupDelayAt(grid.FrameOmega));
+                var zs = ZSnapshotSink.For(cr, el, seg.LengthM, res); st.ZSnap = zs;
+                double bookedBefore = rec.LossJ.Values.Sum();
                 pulse = seg.CarrierResolved
-                    ? PropagateField(cr, pulse, seg, arrival, tauEl, el.Id, stats, rec, prog)
-                    : PropagateEnvelope(cr, pulse, seg, AxisOf(grid), arrival, tauEl, el.Id, stats, prog, out deadFraction);
+                    ? PropagateField(cr, pulse, seg, arrival, tauEl, el.Id, stats, rec, prog, zs)
+                    : PropagateEnvelope(cr, pulse, seg, AxisOf(grid), arrival, tauEl, el.Id, stats, prog, out lowFraction, out inputNonPositive, zs);
+                if (inputNonPositive > 0) AddLoss(rec, "spectrum at non-positive frequency", inputNonPositive);   // input light at omega <= 0 that the medium blocks (no index there)
+                if (seg.CarrierResolved) WarnCoarseBirthPhase(res, el.Id, seg, rec);
+                // the field path books what leaves the band (harmonics, low frequencies, input at omega <= 0) itself: that is not numerical
+                // error (WP P11: it was booked twice, once by name and once again as 'numerical')
+                eBefore -= rec.LossJ.Values.Sum() - bookedBefore;
                 if (lensPowerBefore > 0)
                 {
                     double pAfter = KerrLens.EffectivePowerW(PulseMetrics.TemporalPower(pulse), seg.KerrLens);
@@ -338,21 +392,19 @@ namespace UltrafastEngine.Engine
                 {
                     double inv = 0; int ns = 100;
                     for (int k = 0; k < ns; k++) inv += seg.LengthM / ns / seg.Beam.EffectiveArea(seg.LengthM * (k + 0.5) / ns);
-                    tail.CrossPhase(pulseBefore, pulse, grid.OmegaCenter / PhysicalConstants.SpeedOfLightMPerS * seg.Medium.N2 * inv);
+                    tail.CrossPhase(pulseBefore, pulse, grid.ReportOmega / PhysicalConstants.SpeedOfLightMPerS * seg.Medium.N2 * inv);
                 }
                 double eAfter = pulse.TotalEnergyJ();
                 // energy change inside a nonlinear segment: absorption if the medium absorbs (linear attenuation or
                 // an imaginary index response); otherwise Raman (energy given to the medium) plus solver error
                 bool absorbs = seg.Background.Any(b => b.Mechanism == "absorption") || seg.Medium.ExtraResponses.Count > 0;
-                // energy the nonlinear step moved into frequency bins where the medium has no index (omega <= 0): the envelope model
-                // cannot follow it (the analytic signal has no negative frequencies), so it is dropped there -- book it and say so
-                double eDead = absorbs || seg.Medium.EffectiveRamanFraction > 0 ? 0 : Math.Min(Math.Max(0, eBefore - eAfter), deadFraction * eBefore);   // with Raman or absorption the deficit cannot be told apart
-                if (eDead > 1e-7 * eBefore)
+                // WP P11: the envelope solver projects the nonlinear drive onto omega > 0 (EnvelopeProblem), so nothing is dropped at
+                // omega <= 0 any more (before, that light was lost and booked as 'spectrum at non-positive frequency'); the model is at its edge
+                if (lowFraction > 1e-7)
                 {
-                    AddLoss(rec, "spectrum at non-positive frequency", eDead);
-                    string msg = string.Format(CultureInfo.InvariantCulture, "Element '{0}': nonlinear broadening reached zero frequency of the envelope grid; {1:G3} of the pulse energy was dropped there (an envelope model has no negative frequencies). The pulse is too short for its carrier (a few cycles) or too strongly broadened: the result is not reliable; use a carrier-resolved model (a time response with carrierResolved) or less nonlinearity.", el.Id, eDead / eBefore);
-                    res.Flag("zeroFrequency", el.Id, eDead / eBefore, 1e-7, msg);
-                    eBefore -= eDead;
+                    string msg = string.Format(CultureInfo.InvariantCulture, "Element '{0}': nonlinear broadening reached zero frequency; {1:G3} of the output energy lies below half the carrier frequency. The element propagated the positive-frequency (analytic-signal) equation, which keeps that energy, but it leaves out the third harmonic and the coupling to the conjugate field, and the result depends on how the light near zero frequency is modelled (for 10 fs at 2 um and B = 3 the projection alone moves |A|^2 by 6 % of the peak against the envelope formula); compare with physics.fieldMode \"carrier\" (with the medium's dispersion) before relying on the shape.", el.Id, lowFraction);
+                    res.Flag("zeroFrequency", el.Id, lowFraction, 1e-7, msg);
+                    rec.Notes.Add("the spectrum reached zero frequency: nonlinear drive projected onto omega > 0 (positive-frequency equation), no energy dropped");
                 }
                 AddLoss(rec, absorbs ? "absorption" : (seg.Medium.EffectiveRamanFraction > 0 ? "raman+numerical" : "numerical"), eBefore - eAfter);
                 rec.Steps = stats; rec.BIntegralRad = stats.BIntegralRad;
@@ -376,6 +428,7 @@ namespace UltrafastEngine.Engine
             }
             if (splitNarrow) pulse = ApplyLinear(tail, pulse, narrowHalf, AxisOf(pulse.Grid), rec, ref own, AxisOf, cr.Run.Grid.TailExactSteps);
             pulse = ApplyLinear(tail, pulse, el.Post, AxisOf(pulse.Grid), rec, ref own, AxisOf, cr.Run.Grid.TailExactSteps);
+            st.ZSnap?.Finish(rec, pulse); st.ZSnap = null;
             if (tail != null && !ReferenceEquals(pulse.Grid, tail.Main))
             {
                 res.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "Element '{0}' changed the grid or carrier: the delayed-light tail ({1:G3} J) is dropped from here on.", el.Id, tail.TailEnergyJ));
@@ -407,12 +460,20 @@ namespace UltrafastEngine.Engine
             rec.EnergyOutJ = pulse.TotalEnergyJ();
             rec.Out = PulseMetrics.Summarize(pulse);
             rec.CarrierWavelengthM = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / pulse.Grid.ReportOmega;
+            if (el.BeamOut != null && carriedIn != null && !lensedHere && !endCarried)
+            {
+                carriedOut = CarriedBeam.Through(el, carriedIn, out string why);
+                if (carriedOut == null) rec.Notes.Add("beam tracking: " + why + " (from '" + path.CarriedBeamFrom + "')");
+                else if (el.Active != null) rec.Notes.Add("beam tracking: the Kerr-lensed beam carried from '" + path.CarriedBeamFrom + "' passes this element by its ray matrix; the element itself works with its compile-time beam");
+            }
+            var beamOut = carriedOut ?? el.BeamOut;
+            if (carriedOut != null) res.CarriedBeams[el.Id] = carriedOut;
             if (el.BeamOut != null)
             {
-                // Gaussian beam tracking: 1/e^2 radii and wavefront curvature at the exit
-                rec.Values["trackedBeamRadiusXM"] = el.BeamOut.RadiusX; rec.Values["trackedBeamRadiusYM"] = el.BeamOut.RadiusY;
-                rec.Values["trackedCurvatureXM"] = el.BeamOut.CurvatureX; rec.Values["trackedCurvatureYM"] = el.BeamOut.CurvatureY;
-                if (double.IsNaN(rec.BeamRadiusXM)) { rec.BeamRadiusXM = el.BeamOut.RadiusX; rec.BeamRadiusYM = el.BeamOut.RadiusY; }
+                // Gaussian beam tracking: 1/e^2 radii and wavefront curvature at the exit (the carried Kerr-lensed beam when there is one)
+                rec.Values["trackedBeamRadiusXM"] = beamOut.RadiusX; rec.Values["trackedBeamRadiusYM"] = beamOut.RadiusY;
+                rec.Values["trackedCurvatureXM"] = beamOut.CurvatureX; rec.Values["trackedCurvatureYM"] = beamOut.CurvatureY;
+                if (double.IsNaN(rec.BeamRadiusXM)) { rec.BeamRadiusXM = beamOut.RadiusX; rec.BeamRadiusYM = beamOut.RadiusY; }
                 Optics.Couplings.Report(el.BeamOut, pulse, rec.Values);
             }
             if (el.Surface != null && !double.IsNaN(el.Surface.BeamRadiusXM))
@@ -456,9 +517,10 @@ namespace UltrafastEngine.Engine
             progress?.Invoke(el.Id, ei, count, 1.0);
             if (el.BeamOut != null)
             {
-                path.Beam = el.BeamOut;
+                path.Beam = beamOut;
                 // diffraction of a carried profile holds the Gouy phase already; a tracked beam has it only here
-                if (pulse.Profile == null && el.BeamIn != null) path.PhaseRad += el.BeamOut.GouyRad - el.BeamIn.GouyRad;
+                if (pulse.Profile == null && el.BeamIn != null) path.PhaseRad += carriedOut != null ? carriedOut.GouyRad - (carriedIn ?? el.BeamIn).GouyRad : el.BeamOut.GouyRad - el.BeamIn.GouyRad;
+                if (carriedOut != null || carriedIn != null) { path.CarriedBeam = carriedOut; if (lensedHere) path.CarriedBeamFrom = el.Id; }
             }
             path.ArrivalS = arrival; path.CumulativeLengthM = cumLen; path.CumulativeBIntegralRad = cumB; path.System = system;
             return pulse;
@@ -566,7 +628,9 @@ namespace UltrafastEngine.Engine
             double window = g.N * g.DTime;
             double fwhmTl = PulseMetrics.Fwhm(g.Time, PulseMetrics.TransformLimitedPower(p));
             var plan = GridPlanner.Plan(p, tau, margin, anyNl ? run.Grid.MinSpanFraction : 0.0, window, g.N, run.Grid.MaxN, true, false,
-                double.IsNaN(fwhmTl) ? double.PositiveInfinity : fwhmTl / run.Grid.MinPointsPerFwhm, Compiler.SatelliteRoom(rest, run.Grid.SatelliteLevel), rest.Sum(x => Math.Abs(x.ProgrammedGddS2)));
+                double.IsNaN(fwhmTl) ? double.PositiveInfinity : fwhmTl / run.Grid.MinPointsPerFwhm,
+                Compiler.SatelliteRoom(rest, run.Grid.SatelliteLevel) + rest.Select(x => GridPlanner.MediumMemoryS(x.Nonlinear?.Medium ?? (x.Active as Transverse.SpatialBulkElement)?.Medium)).DefaultIfEmpty(0).Max(),
+                rest.Sum(x => Math.Abs(x.ProgrammedGddS2)));
             double reqW = Math.Max(plan.RequiredWindowS, 1e-15), reqDt = plan.RequiredDtS;
             int a = (int)Math.Ceiling(Math.Log(reqW / window, 2) - 1e-9);
             int b = (int)Math.Floor(Math.Log(reqDt / g.DTime, 2) + 1e-9);
@@ -579,7 +643,7 @@ namespace UltrafastEngine.Engine
                 break;
             }
             if (a == 0 && b == 0) return g;
-            var ng = GridResampler.Derive(g, a, b, g.OmegaCenter);
+            var ng = GridResampler.Derive(g, a, b, g.OmegaCenter).WithFrameOf(g);
             notes?.Add(string.Format(CultureInfo.InvariantCulture, "grid re-planned for the rest of the system: N = {0}, window {1:G4} ps, dt {2:G4} fs (carrier {3:F2} nm)",
                 ng.N, ng.N * ng.DTime * 1e12, ng.DTime * 1e15, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / ng.OmegaCenter * 1e9));
             return ng;
@@ -643,15 +707,16 @@ namespace UltrafastEngine.Engine
             }
         }
 
-        /// <summary>Dispersion of a term as reported: the carrier phase and delay removed from the frame are those at the grid centre (where
-        /// the pulse sits); the group delay dispersion (GDD, TOD) is that at the requested carrier wavelength.</summary>
+        /// <summary>Dispersion of a term as reported: the carrier phase removed from the field is the one at the grid centre (the phase
+        /// anchor of <see cref="OmegaAxis"/>); the group delay removed (the frame), the arrival time and the dispersion (GDD, TOD) are those
+        /// at the pulse carrier, <see cref="FrequencyGrid.FrameOmega"/> (WP P9).</summary>
         internal static DispersionPoint Reported(LinearTerm t, FrequencyGrid g)
         {
             var d = t.DispersionAt(g.OmegaCenter);
-            double w = g.ReportOmega;
+            double w = g.FrameOmega;
             if (w == g.OmegaCenter) return d;
             var r = t.DispersionAt(w);
-            d.GddS2 = r.GddS2; d.TodS3 = r.TodS3;
+            d.GroupDelayS = r.GroupDelayS; d.FrameDelayS = r.FrameDelayS; d.GddS2 = r.GddS2; d.TodS3 = r.TodS3;
             return d;
         }
 
@@ -745,6 +810,19 @@ namespace UltrafastEngine.Engine
             return s1 > 0 && mx > 0 ? s2 / (s1 * mx) : 0;
         }
 
+        /// <summary>WP fix-8a (P13): in carrier-resolved mode the photo-ionisation births of one crest last about 0.25 rad of the cycle (argon,
+        /// 10^14 W/cm^2); with S field samples per cycle they sit up to half a sample off the crest and keep extra drift energy, about 110 / S^2
+        /// of it (measured: 25 % at S = 21, fieldHarmonic 6; 7 % at fieldHarmonic 12; BirthPhaseTests). Warns when electrons were made and the
+        /// excess is above 10 % (S &lt; 33), for rates with a quasi-static limit (ADK, PPT: births at the crests; a cycle-averaged rate such as MPI
+        /// has no burst to miss).</summary>
+        internal static void WarnCoarseBirthPhase(RunResult res, string id, NonlinearSegment seg, ElementRecord rec)
+        {
+            if (!rec.Values.TryGetValue("fieldSamplesPerCycle", out double s) || !(s < 33)) return;
+            var pl = seg.Medium.ExtraResponses.OfType<PlasmaResponse>().FirstOrDefault(r => r.Channels.Any(ch => BirthPhase.Applies(ch.Rate)) && r.PeakElectronDensityM3 > r.InitialDensityM3 * (1 + 1e-6) && r.PeakElectronDensityM3 > 0);
+            if (pl == null) return;
+            res.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "Element '{0}': carrier-resolved photo-ionisation with {1:G3} field samples per optical cycle: electrons are born at the crests within about 0.25 rad, so on this grid their birth phase is off by up to half a sample and the drift energy given to the plasma is too high (about {2:P0} too high for argon at 1e14 W/cm^2). Raise physics.fieldHarmonic to 12 or more where the plasma's energy loss matters.", id, s, Math.Min(2.0, 110 / (s * s))));
+        }
+
         internal static bool ReachedZeroFrequency(FrequencyGrid g, double[] ampX, Complex[] ax, Complex[] ay)
         {
             var w = g.OmegaAbsolute; int n = g.N;
@@ -764,9 +842,10 @@ namespace UltrafastEngine.Engine
             return tot > 0 && edge > 1e-10 * tot;
         }
 
-        private static PulseField PropagateEnvelope(CompiledRun cr, PulseField p, NonlinearSegment seg, OmegaAxis axis, double arrival, double tauEl, string id, StepStatistics stats, Action<double> prog, out double deadFraction)
+        private static PulseField PropagateEnvelope(CompiledRun cr, PulseField p, NonlinearSegment seg, OmegaAxis axis, double arrival, double tauEl, string id, StepStatistics stats, Action<double> prog, out double lowFraction, out double inputNonPositive, ZSnapshotSink zs = null)
         {
             var g = p.Grid; int n = g.N;
+            lowFraction = double.NaN; inputNonPositive = 0;
             Combine(seg.Background, axis, out var phX, out var ampX, out var phY, out var ampY);
             bool scalar = phY == null && p.Ay.All(c => c == Complex.Zero) && !seg.Medium.HasCubicAnisotropy;   // the orthogonal wave (XPW) needs the y component
             var prob = new EnvelopeProblem(g, seg.Medium, seg.Beam, seg.LengthM, phX, ampX, phY, ampY, scalar, arrival, tauEl, id);
@@ -774,55 +853,82 @@ namespace UltrafastEngine.Engine
             Array.Copy(p.Ax, 0, state, 0, n);
             if (!scalar) Array.Copy(p.Ay, 0, state, n, n);
             stats.Representation = scalar ? "envelope (x only)" : "envelope (x, y)";
+            zs?.Attach(stats, s => { var sx = new Complex[n]; Array.Copy(s, 0, sx, 0, n); Complex[] sy = null; if (!scalar) { sy = new Complex[n]; Array.Copy(s, n, sy, 0, n); } return (sx, sy); });
+            if (prob.NonPositiveBins != null)
+            {
+                double e2 = 0; foreach (int i in prob.NonPositiveBins) if (ampX[i] < 1e-12) e2 += p.Ax[i].Real * p.Ax[i].Real + p.Ax[i].Imaginary * p.Ax[i].Imaginary + p.Ay[i].Real * p.Ay[i].Real + p.Ay[i].Imaginary * p.Ay[i].Imaginary;
+                double tot = 0; for (int i = 0; i < n; i++) tot += p.Ax[i].Real * p.Ax[i].Real + p.Ax[i].Imaginary * p.Ax[i].Imaginary + p.Ay[i].Real * p.Ay[i].Real + p.Ay[i].Imaginary * p.Ay[i].Imaginary;
+                if (tot > 0 && e2 > 1e-12 * tot) inputNonPositive = e2 / tot * p.TotalEnergyJ();
+            }
             var outS = Steppers.Propagate(prob, state, cr.Run.Stepper, stats, prog);
             var ax = new Complex[n]; var ay = new Complex[n];
             Array.Copy(outS, 0, ax, 0, n);
             if (!scalar) Array.Copy(outS, n, ay, 0, n);
-            // fraction of the energy that the linear background alone would have kept but the run did not: it went into bins with amplitude 0 (omega <= 0)
-            deadFraction = 0;
+            // WP P11: the spectrum reached the lowest positive bins (the drive is projected onto omega > 0, nothing is dropped)
             if (ReachedZeroFrequency(g, ampX, ax, ay))
             {
-                double expected = 0, got = 0;
+                // WP P11: the share of the output below half the carrier frequency (the drive never reaches omega <= 0 now)
+                double low = 0, all = 0;
                 for (int i = 0; i < n; i++)
                 {
-                    expected += (p.Ax[i].Real * p.Ax[i].Real + p.Ax[i].Imaginary * p.Ax[i].Imaginary) * ampX[i] * ampX[i];
-                    got += ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary;
-                    if (!scalar)
-                    {
-                        double a2 = (ampY ?? ampX)[i]; a2 *= a2;
-                        expected += (p.Ay[i].Real * p.Ay[i].Real + p.Ay[i].Imaginary * p.Ay[i].Imaginary) * a2;
-                        got += ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary;
-                    }
+                    double e2 = ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary + (scalar ? 0 : ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary);
+                    all += e2; if (g.OmegaAbsolute[i] < 0.5 * g.OmegaCenter) low += e2;
                 }
-                double tot = 0; for (int i = 0; i < n; i++) tot += p.Ax[i].Real * p.Ax[i].Real + p.Ax[i].Imaginary * p.Ax[i].Imaginary + p.Ay[i].Real * p.Ay[i].Real + p.Ay[i].Imaginary * p.Ay[i].Imaginary;
-                if (tot > 0 && expected > got) deadFraction = (expected - got) / tot;
+                lowFraction = all > 0 ? low / all : 0;
             }
             return p.WithSpectrum(ax, ay);
         }
 
-        private static PulseField PropagateField(CompiledRun cr, PulseField p, NonlinearSegment seg, double arrival, double tauEl, string id, StepStatistics stats, ElementRecord rec, Action<double> prog)
+        private static PulseField PropagateField(CompiledRun cr, PulseField p, NonlinearSegment seg, double arrival, double tauEl, string id, StepStatistics stats, ElementRecord rec, Action<double> prog, ZSnapshotSink zs = null)
         {
             var g = p.Grid; int n = g.N;
             double harmonic = cr.Run.Physics.FieldHarmonic;
             // chi(2): the drive is dealiased above 2/3 of the field band -> make room for the second harmonic
             if (seg.Medium.ExtraResponses.Any(r => r is Chi2Response)) harmonic = Math.Max(harmonic, 4.5);
             var map = new FieldGridMapping(g, harmonic);
-            if (map.DroppedBins > 0) rec.Notes.Add(map.DroppedBins + " envelope bins at non-positive absolute frequency were dropped for carrier-resolved propagation");
+            // WP P11: input light at omega <= 0 has no place in the real field; book what ToField leaves out instead of losing it silently
+            double eIn = p.TotalEnergyJ(), dropped = map.DroppedFraction(p.Ax) * EnergyNormalization.ComputeEnergyJFromFreqDomain(p.Ax, new Complex[n], g)
+                + map.DroppedFraction(p.Ay) * EnergyNormalization.ComputeEnergyJFromFreqDomain(p.Ay, new Complex[n], g);   // y (linear only, or vector in a cubic crystal) is blocked at omega <= 0 too
+            if (map.DroppedBins > 0)
+                rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0} envelope bins at non-positive absolute frequency have no place in the real field; they held {1:G3} of the input energy", map.DroppedBins, eIn > 0 ? dropped / eIn : 0));
+            if (dropped > 1e-12 * eIn) AddLoss(rec, "spectrum at non-positive frequency", dropped);
+            double w0 = g.OmegaCenter, wTop = w0 + g.N / 2 * g.DOmega;
+            // WP fix-3 / P11: the third harmonic spans 3 x the input band, so test its lower edge, not only 3 w0
+            double wLoIn = LowestLitOmega(p);
+            if (3 * wLoIn < wTop)
+                rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "the third harmonic ({0:G4} um and up{1}) reaches into the envelope band and is kept in the output: the temporal envelope then beats with it, so read the fundamental's phase through a spectral band{2}", 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / (3 * wLoIn) * 1e6,
+                    3 * w0 < wTop ? "; its carrier is in band too" : "; its carrier is above the band",
+                    seg.Medium.EnableSelfSteepening ? "" : "; with selfSteepening off the drive of every frequency uses omega0, so the third harmonic is a third of its physical value (turn selfSteepening on for harmonics)"));
             var pos = map.PositiveAxis();
-            Combine(seg.Background, pos, out var phX, out var ampX, out _, out _);
-            var prob = new FieldProblem(map, seg.Medium, seg.Beam, seg.LengthM, phX, ampX, arrival, tauEl, id) { N0 = seg.Material.IndexAt(g.OmegaCenter) };
+            Combine(seg.Background, pos, out var phX, out var ampX, out var phYp, out var ampYp);
+            // WP X2: a cubic-anisotropic (m3m) Kerr medium runs both components (the XPW starts from zero y); everything else stays scalar (x)
+            bool vector = seg.Medium.HasCubicAnisotropy;
+            var prob = new FieldProblem(map, seg.Medium, seg.Beam, seg.LengthM, phX, ampX, arrival, tauEl, id, phYp, ampYp, vector) { N0 = seg.Material.IndexAt(g.OmegaCenter) };
+            int nf = map.Field.N;
             var e0 = map.ToField(p.Ax);
-            stats.Representation = "carrier-resolved field (" + map.Field.N + " points, x" + map.Oversample + ")";
-            var e1 = Steppers.Propagate(prob, e0, cr.Run.Stepper, stats, prog);
+            if (vector) e0 = e0.Concat(map.ToField(p.Ay)).ToArray();
+            stats.Representation = "carrier-resolved field (" + nf + " points, x" + map.Oversample + (vector ? ", x and y" : "") + ")";
+            rec.Values["fieldSamplesPerCycle"] = 2 * Math.PI / (g.ReportOmega * map.Field.DTime);   // WP fix-8a: read by the birth-phase warning
+            if (vector) rec.Notes.Add("vector (x, y) carrier-resolved propagation (cubic Kerr anisotropy: the orthogonal wave, XPW, needs the y component)");
+            if (vector) zs?.Attach(stats, s => (map.ToEnvelope(s.Take(nf).ToArray()), map.ToEnvelope(s.Skip(nf).ToArray())));
+            else zs?.Attach(stats, s => (map.ToEnvelope(s), null));
+            var eAll = Steppers.Propagate(prob, e0, cr.Run.Stepper, stats, prog);
+            var e1 = vector ? eAll.Take(nf).ToArray() : eAll;
+            var e1y = vector ? eAll.Skip(nf).ToArray() : null;
             // energy that left the envelope band (harmonics)
             // the state carries the positive frequencies (the negative half is not propagated): energy = DC + 2 x positive half
-            double fieldE = 0; int half = e1.Length / 2;
-            for (int j = half; j < e1.Length; j++) fieldE += (j == half ? 1 : 2) * (e1[j].Real * e1[j].Real + e1[j].Imaginary * e1[j].Imaginary);
+            double fieldE = 0; int half = nf / 2;
+            for (int j = half; j < nf; j++)
+            {
+                fieldE += (j == half ? 1 : 2) * (e1[j].Real * e1[j].Real + e1[j].Imaginary * e1[j].Imaginary);
+                if (e1y != null) fieldE += (j == half ? 1 : 2) * (e1y[j].Real * e1y[j].Real + e1y[j].Imaginary * e1y[j].Imaginary);
+            }
             fieldE = fieldE / map.Field.N * map.Field.DTime;
             var ax = map.ToEnvelope(e1);
-            // y component: linear only
+            // y component: propagated with x (vector), else linear only
             Complex[] ay = p.Ay;
-            if (p.Ay.Any(c => c != Complex.Zero))
+            if (vector) ay = map.ToEnvelope(e1y);
+            else if (p.Ay.Any(c => c != Complex.Zero))
             {
                 var axisE = OmegaAxis.FromGrid(g);
                 Combine(seg.Background, axisE, out var px, out var amx, out var py, out var amy);
@@ -830,10 +936,27 @@ namespace UltrafastEngine.Engine
                 for (int i = 0; i < n; i++) ay[i] = p.Ay[i] * Complex.FromPolarCoordinates((amy ?? amx)[i], (py ?? px)[i]);
             }
             var q = p.WithSpectrum(ax, ay);
-            double inBand = EnergyNormalization.ComputeEnergyJFromFreqDomain(ax, new Complex[n], g);
-            double outOfBand = fieldE - inBand;
-            if (outOfBand > 1e-12 * fieldE) { AddLoss(rec, "harmonics (out of band)", outOfBand); rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0:G3} J generated outside the envelope band (harmonics) and not tracked further", outOfBand)); }
+            double inBand = EnergyNormalization.ComputeEnergyJFromFreqDomain(ax, vector ? ay : new Complex[n], g);
+            // WP P11: light below the band's lower edge (one-cycle broadening, difference frequencies) is not a harmonic: book it apart
+            double below = 0; int jLo = Math.Max(half, map.FieldIndex(0));
+            for (int j = half; j < Math.Min(jLo, e1.Length); j++)
+            {
+                below += (j == half ? 1 : 2) * (e1[j].Real * e1[j].Real + e1[j].Imaginary * e1[j].Imaginary);
+                if (e1y != null) below += (j == half ? 1 : 2) * (e1y[j].Real * e1y[j].Real + e1y[j].Imaginary * e1y[j].Imaginary);
+            }
+            below = below / map.Field.N * map.Field.DTime;
+            double outOfBand = fieldE - inBand - below;
+            if (below > 1e-12 * fieldE) { AddLoss(rec, "low frequencies (out of band)", below); rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0:G3} J generated below the envelope band (under {1:G4} um) and not tracked further", below, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / map.Field.OmegaAbsolute[jLo] * 1e6)); }
+            if (outOfBand > 1e-12 * fieldE) { AddLoss(rec, "harmonics (out of band)", outOfBand); rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0:G3} J generated above the envelope band (harmonics) and not tracked further", outOfBand)); }
             return q;
+        }
+
+        /// <summary>The lowest absolute frequency (&gt; 0) at which the pulse's spectrum is above 1e-6 of its peak.</summary>
+        internal static double LowestLitOmega(PulseField p)
+        {
+            var s = p.SpectralIntensity(); double mx = s.Max(), lo = p.Grid.OmegaCenter;
+            for (int i = 0; i < s.Length; i++) { double w = p.Grid.OmegaAbsolute[i]; if (w > 0 && s[i] > 1e-6 * mx && w < lo) lo = w; }
+            return lo;
         }
 
         public static double OutsideFraction(PulseField p, double lo, double hi)

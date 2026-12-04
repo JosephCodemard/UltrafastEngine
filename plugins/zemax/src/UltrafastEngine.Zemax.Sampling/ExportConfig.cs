@@ -56,6 +56,53 @@ namespace UltrafastEngine.Zemax
     }
 
     /// <summary>
+    /// The export's "zernike" block: read OpticStudio's Zernike Standard Coefficients at the carrier and emit a "wavefront"
+    /// element (docs/plugins/zemax.md#zernike-aberrations).
+    /// <code>
+    /// "zernike": { "field": 1, "maxTerm": 37, "sampling": 64, "position": "end", "radiusM": null, "opdSign": -1,
+    ///              "removePiston": true, "removeTilt": false }
+    /// </code>
+    /// </summary>
+    public sealed class ZernikeExport
+    {
+        /// <summary>Field number (1-based) whose wavefront is read.</summary>
+        public int Field { get; set; } = 1;
+        /// <summary>Highest Zernike Standard term read (Noll index).</summary>
+        public int MaxTerm { get; set; } = 37;
+        /// <summary>Pupil sampling of the fit: 32, 64, 128, 256, 512, 1024, 2048 points across.</summary>
+        public int Sampling { get; set; } = 64;
+        /// <summary>"end" (after every other element, default) or "start" (before them).</summary>
+        public string Position { get; set; } = "end";
+        /// <summary>Normalisation radius in the engine (m); default: OpticStudio's entrance pupil radius (ENPD / 2).</summary>
+        public double? RadiusM { get; set; }
+        /// <summary>Engine wavefront W (extra optical path, m) = OpdSign x OpticStudio OPD. -1 (default): OpticStudio's positive OPD is a
+        /// wavefront ahead of the reference sphere (less optical path); confirmed by HARDWARE-CHECKLIST.md step 4b.</summary>
+        public double OpdSign { get; set; } = -1;
+        /// <summary>Drop Z1: piston relative to the chief ray would act as a pure group delay in the engine.</summary>
+        public bool RemovePiston { get; set; } = true;
+        /// <summary>Drop Z2 and Z3 (tilt relative to the chief ray: a pointing error).</summary>
+        public bool RemoveTilt { get; set; }
+
+        public static readonly int[] Samplings = { 32, 64, 128, 256, 512, 1024, 2048 };
+
+        public static ZernikeExport FromJson(JsonObject o)
+        {
+            var z = new ZernikeExport
+            {
+                Field = o.GetInt("field", 1), MaxTerm = o.GetInt("maxTerm", 37), Sampling = o.GetInt("sampling", 64), Position = o.GetString("position", "end"),
+                RadiusM = o.GetDoubleOrNull("radiusM"), OpdSign = o.GetDouble("opdSign", -1), RemovePiston = o.GetBool("removePiston", true), RemoveTilt = o.GetBool("removeTilt", false)
+            };
+            if (z.Field < 1) throw new JsonException("export zernike.field starts at 1.");
+            if (z.MaxTerm < 1 || z.MaxTerm > 231) throw new JsonException("export zernike.maxTerm must be 1..231 (OpticStudio's Zernike Standard limit).");
+            if (Array.IndexOf(Samplings, z.Sampling) < 0) throw new JsonException("export zernike.sampling must be one of " + string.Join(", ", Samplings) + ".");
+            if (z.Position != "end" && z.Position != "start") throw new JsonException("export zernike.position must be \"end\" or \"start\".");
+            if (z.OpdSign != 1 && z.OpdSign != -1) throw new JsonException("export zernike.opdSign must be +1 or -1.");
+            if (z.RadiusM.HasValue && !(z.RadiusM.Value > 0)) throw new JsonException("export zernike.radiusM must be positive.");
+            return z;
+        }
+    }
+
+    /// <summary>
     /// Settings for exporting an OpticStudio system to a system file (<c>export.json</c>, docs/plugins/zemax.md):
     /// <code>
     /// { "format": "ultrafast-zemax-export", "name": "stretcher",
@@ -65,8 +112,12 @@ namespace UltrafastEngine.Zemax
     ///   "beam": { "waistRadiusM": 1e-3, "waistToSurface1M": 0, "m2": 1.1 },   // input beam for GBPS/GBPW
     ///   "media":    [ { "matchMaterial": "ARGON", "material": "Ar@1.5bar", "nonlinear": true,
     ///                   "definition": { "gas": { "species": "Ar", "pressureBar": 1.5 } } } ],
+    ///   "crystals": [ { "matchMaterial": "BBO_O", "interaction": { "process": "shg" }, "orientation": { "axis": [0, 0, 1] } } ],  // optional: crystal surfaces -> "crystal" elements
     ///   "coatings": [ { "matchComment": "MPC_MIRROR", "coating": { "kind": "gdd", "R": 0.999, "gddS2": -150e-30 } } ],
     ///   "coatingSource": "rules" | "zemaxOperand",  "coatingOperand": { ... },
+    ///   "zernike": { "field": 1, "maxTerm": 37 },              // optional: OpticStudio's wavefront -> a "wavefront" element
+    ///   "paraxial": { "field": 1 },                            // optional: paraxial rays -> reduced ABCD matrices (sample file, notes)
+    ///   "stages": [ { "id": "stretcher", "fromSurface": 2, "toSurface": 5, "fitDegree": 5 } ],  // optional: GDD / TOD / FOD of a stretch as one element
     ///   "apertures": true, "vectors": true, "mergeLinear": true }
     /// </code>
     /// </summary>
@@ -90,12 +141,20 @@ namespace UltrafastEngine.Zemax
         public double BeamM2 { get; set; } = 1.0;
         public List<MediumRule> Media { get; } = new List<MediumRule>();
         public List<CoatingRule> Coatings { get; } = new List<CoatingRule>();
+        /// <summary>Rows that are a chi(2) crystal: each pass through them becomes an engine "crystal" element (<see cref="CrystalRule"/>).</summary>
+        public List<CrystalRule> Crystals { get; } = new List<CrystalRule>();
         public string CoatingSource { get; set; } = "rules";
         public CoatingOperandSpec CoatingOperand { get; set; }
         public bool Apertures { get; set; } = true;
         public bool Vectors { get; set; } = true;
         public bool MergeLinear { get; set; } = true;
         public bool Vignetting { get; set; } = true;
+        /// <summary>Null: no Zernike read.</summary>
+        public ZernikeExport Zernike { get; set; }
+        /// <summary>Null: no paraxial ABCD read.</summary>
+        public ParaxialExport Paraxial { get; set; }
+        /// <summary>Stretches of the system summarised as one Taylor dispersion element (GDD, TOD, FOD from the ray-traced group delay).</summary>
+        public List<StageExport> Stages { get; } = new List<StageExport>();
         public JsonObject Raw { get; set; } = new JsonObject();
 
         public static ExportConfig Load(string path) => FromJson(JsonValue.ParseFile(path).AsObject(), Path.GetDirectoryName(Path.GetFullPath(path)));
@@ -116,6 +175,7 @@ namespace UltrafastEngine.Zemax
             var b = o.GetObject("beam");
             if (b != null) { c.BeamWaistM = b.GetDoubleOrNull("waistRadiusM"); c.BeamWaistToSurface1M = b.GetDouble("waistToSurface1M", 0); c.BeamM2 = b.GetDouble("m2", 1.0); }
             foreach (var m in o.GetArray("media") ?? new JsonArray()) c.Media.Add(MediumRule.FromJson(m.AsObject()));
+            foreach (var m in o.GetArray("crystals") ?? new JsonArray()) c.Crystals.Add(CrystalRule.FromJson(m.AsObject()));
             foreach (var m in o.GetArray("coatings") ?? new JsonArray()) c.Coatings.Add(CoatingRule.FromJson(m.AsObject()));
             c.CoatingSource = o.GetString("coatingSource", "rules");
             var co = o.GetObject("coatingOperand");
@@ -133,8 +193,31 @@ namespace UltrafastEngine.Zemax
             }
             c.Apertures = o.GetBool("apertures", true); c.Vectors = o.GetBool("vectors", true);
             c.MergeLinear = o.GetBool("mergeLinear", true); c.Vignetting = o.GetBool("vignetting", true);
+            var zk = o.Has("zernike") ? o["zernike"] : null;
+            if (zk != null && !zk.IsNull && !(zk is JsonBool b0 && !b0.Value)) c.Zernike = zk is JsonBool ? new ZernikeExport() : ZernikeExport.FromJson(zk.AsObject());
+            var px = o.Has("paraxial") ? o["paraxial"] : null;
+            if (px != null && !px.IsNull && !(px is JsonBool b1 && !b1.Value)) c.Paraxial = px is JsonBool ? new ParaxialExport() : ParaxialExport.FromJson(px.AsObject());
+            int si = 0;
+            foreach (var st in o.GetArray("stages") ?? new JsonArray()) c.Stages.Add(StageExport.FromJson(st.AsObject(), si++));
             return c;
         }
+
+        /// <summary>The sampler options this export asks for (lengths converted to the lens units of <paramref name="os"/>).</summary>
+        public SamplerOptions ToSamplerOptions(IOpticStudio os, Action<string> log) => new SamplerOptions
+        {
+            WavelengthsUm = SampleWavelengthsUm(),
+            KeepCurrentWavelengths = string.Equals(SamplingMode, "zemax", StringComparison.OrdinalIgnoreCase),
+            BatchSize = BatchSize,
+            GeometryFromOperands = !string.Equals(Geometry, "batchRayTrace", StringComparison.OrdinalIgnoreCase),
+            CarrierUm = CarrierUm(),
+            BeamWaist = BeamWaistM.HasValue ? BeamWaistM.Value / os.LensUnitToMeters : (double?)null,
+            BeamWaistToSurface1 = BeamWaistToSurface1M / os.LensUnitToMeters,
+            BeamM2 = BeamM2,
+            CoatingOperand = CoatingOperand,
+            Zernike = Zernike,
+            Paraxial = Paraxial,
+            Log = log
+        };
 
         public double CarrierUm()
         {

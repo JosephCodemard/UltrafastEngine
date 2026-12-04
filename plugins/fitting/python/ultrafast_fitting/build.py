@@ -139,12 +139,38 @@ def fit_parameter(path: str, min: Optional[float] = None, max: Optional[float] =
 
 
 def fit(parameters: Optional[Sequence[dict]] = None, estimator: Optional[str] = None, max_iterations: Optional[int] = None,
-        tolerance: Optional[float] = None, freeze_grid: Optional[bool] = None, parallel: Optional[int] = None, **options: Any) -> dict:
+        tolerance: Optional[float] = None, freeze_grid: Optional[bool] = None, parallel: Optional[int] = None,
+        profile: Optional[bool] = None, spectral_bands: Optional[Sequence[Mapping[str, Any]]] = None,
+        terms: Optional[Sequence[Mapping[str, Any]]] = None, constraints: Optional[Sequence[Mapping[str, Any]]] = None,
+        constraint_method: Optional[str] = None, batch: Optional[str] = None, warm_start: Optional[bool] = None, **options: Any) -> dict:
     """The "fit" block: fit every transform number marked with fit_value (and ``parameters`` by path) to every instrument
-    with measured data. ``estimator`` "levenbergMarquardt" (default), "cmaes" or "mcmc"; ``options`` are the estimator's
-    (population, sigma0, walkers, steps, burnIn, seed, ...). ``uf.run`` returns the best run with ``summary["fit"]``."""
+    with measured data. ``estimator`` "levenbergMarquardt" (default), "cmaes", "mcmc" or "bayesian"; ``options`` are the estimator's
+    (population, sigma0, walkers, steps, burnIn, evaluations, seed, ...). ``profile=True`` adds profile-likelihood intervals to every
+    parameter of ``fit.json``; ``spectral_bands`` is a list of ``{"name", "fromNm", "toNm"}`` for the per-condition energy fractions
+    (docs/plugins/fitting.md#fit-diagnostics). ``terms`` and ``constraints`` are lists of ``shape_term`` / ``shape_constraint`` dicts (shape metrics of the
+    spectrum or output pulse as cost terms and constraints; ``constraint_method`` "penalty" or "augmentedLagrangian",
+    docs/plugins/fitting.md#shape-metrics-terms-and-constraints). ``uf.run`` returns the best run with ``summary["fit"]``."""
     return _clean({"parameters": list(parameters) if parameters else None, "estimator": estimator, "maxIterations": max_iterations,
-                   "tolerance": tolerance, "freezeGrid": freeze_grid, "parallel": parallel, **options})
+                   "tolerance": tolerance, "freezeGrid": freeze_grid, "parallel": parallel, "profile": profile,
+                   "spectralBands": list(spectral_bands) if spectral_bands else None, "terms": list(terms) if terms else None,
+                   "constraints": list(constraints) if constraints else None, "constraintMethod": constraint_method, "batch": batch, "warmStart": warm_start, **options})
+
+
+def shape_term(metric: str, target: float, sigma: float, weight: Optional[float] = None, name: Optional[str] = None, instrument: Optional[str] = None,
+               condition: Optional[str] = None, from_nm: Optional[float] = None, to_nm: Optional[float] = None, level: Optional[float] = None) -> dict:
+    """A shape metric driven to ``target`` (cost term ((metric - target) / sigma)^2). Metrics: centroidNm, rmsWidthNm, bandFraction (from_nm, to_nm),
+    edgeLowNm, edgeHighNm, edgeWidthNm (level) of a spectrometer; fwhmS, mainLobeFraction, satelliteCount (level), peakPowerW, energyJ, gddFs2
+    of the output pulse (docs/plugins/fitting.md#shape-metrics-terms-and-constraints)."""
+    return _clean({"metric": metric, "target": target, "sigma": sigma, "weight": weight, "name": name, "instrument": instrument, "condition": condition,
+                   "fromNm": from_nm, "toNm": to_nm, "level": level})
+
+
+def shape_constraint(metric: str, relation: str, value: float, scale: Optional[float] = None, name: Optional[str] = None, instrument: Optional[str] = None,
+                     condition: Optional[str] = None, from_nm: Optional[float] = None, to_nm: Optional[float] = None, level: Optional[float] = None) -> dict:
+    """A shape metric held ``"atMost"``, ``"atLeast"`` or ``"equals"`` ``value``; ``scale`` is the unit of the violation (default abs(value)).
+    Same metrics as ``shape_term``."""
+    return _clean({"metric": metric, "relation": relation, "value": value, "scale": scale, "name": name, "instrument": instrument, "condition": condition,
+                   "fromNm": from_nm, "toNm": to_nm, "level": level})
 
 
 def backward(start: Optional[str] = None, stop: Optional[str] = None, regularization: Optional[float] = None,

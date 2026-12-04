@@ -6,12 +6,17 @@ import json
 import os
 import warnings
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple, TypedDict, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, List, Literal, Mapping, Optional, Sequence, Tuple, TypedDict, Union
 
 import numpy as np
 
 from . import _native as N
 from . import measured as _measured
+
+if TYPE_CHECKING:  # typed keys of a study (schemas/study.schema.json, python/tools/gen_types.py)
+    from typing_extensions import Unpack
+
+    from . import types as T
 
 PathLike = Union[str, os.PathLike]
 JsonLike = Union[Mapping[str, Any], str, os.PathLike]
@@ -111,7 +116,7 @@ def benchmark(backend: Optional[str] = None, device: Optional[int] = None) -> Li
 
 def set_default_backend(backend: Optional[str] = None, fft: Optional[str] = None) -> dict:
     """Process-wide defaults: the back-end of runs whose spec has no ``compute.backend`` ("cpu", "auto", "cuda",
-    "opencl"; None keeps the current one) and the CPU FFT provider ("auto", "managed", "fftw", "accelerate").
+    "opencl", "metal"; None keeps the current one) and the CPU FFT provider ("auto", "managed", "fftw", "accelerate").
     Returns the settings in force. The ULTRAFAST_BACKEND / ULTRAFAST_FFT environment variables set the initial values."""
     req: Dict[str, Any] = {"command": "compute.default"}
     if backend is not None: req["backend"] = backend
@@ -139,7 +144,7 @@ def estimate_memory(system: Any, run_spec: Any) -> dict:
     the solver's working arrays and the delayed-light tail. Returns ``{"totalBytes", "estimate": {"pulseBytes", "profileBytes",
     "workspaceBytes", "tailBytes", "instrumentBytes", ...}, "summary": str, "availableBytes" (-1: unknown), "limitBytes"
     (``compute.memoryLimitBytes``, 0: none), "exceedsLimit": bool, "warning": str (empty: none)}``. The figure is a planning estimate
-    (within about a factor of two); a scan or fit holds one such run per parallel worker."""
+    (in the tests: between a tenth of and all of what a finished run retains); a scan or fit holds one such run per parallel worker."""
     return command({"command": "memory", "system": _as_source(system), "run": _as_source(run_spec)})
 
 
@@ -168,14 +173,17 @@ def _preflight(system: Any, run_spec: Any, memory: str, copies: int = 1) -> None
         warnings.warn(msg, MemoryWarning, stacklevel=3)
 
 
-def study(system: Any, run_spec: Any, parameters: Sequence[Mapping[str, Any]] = (), outputs: Sequence[str] = (), mode: str = "scan",
-          output: Optional[PathLike] = None, **options: Any) -> dict:
+def study(system: Any, run_spec: Any, parameters: "Sequence[T.StudyParameter]" = (), outputs: Sequence[str] = (),
+          mode: Literal["scan", "optimize", "sensitivity", "coherence"] = "scan",
+          output: Optional[PathLike] = None, **options: "Unpack[T.StudyOptions]") -> dict:
     """Parameter study (docs/reference/studies.md): ``mode`` "scan" (``sampling`` grid | random | lhs | sobol,
     ``samples``), "optimize" (``objective={"output": ..., "goal": "min" | "max" | "target", "target": ...}``) or
     "sensitivity" (``sensitivity={"method": "local" | "sobol"}``) or "coherence" (``coherence={"trials": 10, "at": "end"}``:
     repeated runs with independent quantum noise, result in ``analysis["coherence"]``). Parameters are ``{"path": "element:ID/key", "min",
     "max"}``; outputs are names like ``"pulse:end/fwhmS"``, ``"record:plate/BIntegralRad"``, ``"instrument:ac/fwhmS"``.
-    Returns the study result (rows, analysis); ``output`` also writes study.json / study.csv."""
+    Returns the study result (rows, analysis); ``output`` also writes study.json / study.csv. The keyword options are the other keys
+    of a study (``T.StudyOptions``, from schemas/study.schema.json); a key the engine does not know is an error under
+    ``ULTRAFAST_STRICT_OPTIONS=1`` and a note in the result otherwise."""
     req: Dict[str, Any] = {"command": "study", "system": _as_source(system), "run": _as_source(run_spec),
                            "parameters": list(parameters), "outputs": list(outputs), "mode": mode}
     req.update(options)
@@ -243,8 +251,9 @@ class Scan:
         return f"<Scan {'x'.join(str(n) for n in self.shape)} points, outputs {self.outputs}, {state}>"
 
 
-def scan(system: Any, run_spec: Any, axes: Mapping[str, Sequence[float]], outputs: Sequence[str], fidelity: Optional[str] = None,
-         cache: Optional[PathLike] = None, parallel: int = 1, memory: str = "warn", **options: Any) -> Scan:
+def scan(system: Any, run_spec: Any, axes: Mapping[str, Sequence[float]], outputs: Sequence[str],
+         fidelity: Optional[Literal["quick", "standard", "full"]] = None,
+         cache: Optional[PathLike] = None, parallel: int = 1, memory: str = "warn", **options: "Unpack[T.ScanOptions]") -> Scan:
     """Lazy grid scan over named axes (docs/reference/studies.md). ``axes`` maps a study path (``"element:plate/lengthM"``,
     ``"pulse/chirp/gddFs2"``, ...) to its values; every combination is run. ``outputs`` are study output names
     (``"pulse:end/fwhmS"``). Returns a :class:`Scan`; reading ``scan["pulse:end/fwhmS"]`` runs it and gives an array with one
@@ -280,20 +289,22 @@ def coherence(system: Any, run_spec: Any, trials: int = 10, at: str = "end", par
 
 def retrieve(method: str, trace: Any, kind: Optional[str] = None, fundamental: Optional[PathLike] = None,
              material: Optional[str] = None, output: Optional[PathLike] = None, energy: float = 1e-9,
-             instrument: Optional[str] = None, **options: Any) -> dict:
+             instrument: Optional[str] = None, reference: Optional[PathLike] = None, **options: Any) -> dict:
     """Pulse retrieval (docs/reference/retrieval.md): ``method`` "pcgpa" | "epie" (FROG) or "dscan"; ``trace`` an NPZ /
     JSON file or a dict of arrays (delay_s or insertion_m, omega_rad_s or wavelength_m, trace). A results folder's
     ``result.npz`` works too: ``instrument`` names the frog / xfrog / dscan instrument when there are several (its kind is read
     from ``summary.json``). ``kind`` is "shg-frog", "pg-frog", "sd-frog", "xfrog" or "dscan"; a dict may carry it as ``"kind"``.
     Without a kind an SHG-FROG is assumed only if the trace is symmetric in the delay, otherwise the call fails. An XFROG dict
     also needs ``reference_time_s``, ``reference_field_re``, ``reference_field_im`` and ``reference_omega_rad_s`` (a one-element
-    list) -- the arrays of an ``xfrog`` instrument. Returns the result with a ready-to-use run-spec ``"pulse"``."""
+    list) -- the arrays of an ``xfrog`` instrument -- or ``reference``, a CSV of the measured gate (wavelength in nm, intensity,
+    spectral phase in rad). Returns the result with a ready-to-use run-spec ``"pulse"``."""
     req: Dict[str, Any] = {"command": "retrieve", "method": method, "trace": _as_source(trace) if isinstance(trace, (str, os.PathLike)) else
                            {k: (np.asarray(v).tolist()) for k, v in trace.items()}, "options": options, "energyJ": energy}
     if kind: req["kind"] = kind
     if fundamental: req["fundamental"] = os.path.abspath(os.fspath(fundamental))
     if material: req["material"] = material
     if instrument: req["instrument"] = instrument
+    if reference: req["reference"] = os.path.abspath(os.fspath(reference))
     if output is not None: req["output"] = os.path.abspath(os.fspath(output))
     return command(req)
 

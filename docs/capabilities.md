@@ -1,3 +1,7 @@
+---
+description: "What UltrafastEngine can simulate, what it cannot, and the known limitations of version 1.0.0."
+---
+
 # Capabilities and limitations
 
 What UltrafastEngine models, how each part is validated, and what it does not do. Every option mentioned here is
@@ -47,6 +51,7 @@ in the [option reference](reference/options.md#elements). Aliases in brackets.
 | `oscillator`, `saturableAbsorber` (`sesam`) | mode-locked oscillators (parametric, Haus, cavity model); SESAM, fast and Kerr-lens absorbers | [Oscillators](reference/oscillators.md) |
 | `resonator` | passive resonator around nested elements: round-trip matrix, stability, eigenmode, Fox-Li mode and loss | [Oscillators](reference/oscillators.md#resonators) |
 | `user` | your own function of the main beam's spectrum (Python, C#, C) | [Active elements](reference/active-elements.md#user-elements) |
+| `modulator` | pixelated modulator: SLM, deformable-mirror surface or tile mask on a cell grid | [Modulator](reference/modulator.md) |
 | `probe` (`marker`) | a named place for snapshots and instruments; does nothing to the beam | [System file](reference/system-file.md) |
 | `deformableMirror`, `slm`, `spectralShaper`, `aopdf` (ao plugin) | parametric adaptive-optics devices: a deformable mirror and an SLM (cells, influence, stroke, grey levels, liquid-crystal dispersion), a pixelated spectral shaper and an AOPDF; holograms, wavefront control and sensorless optimisers in Python | [AO plugin](plugins/ao.md) |
 | `transform` (fitting plugin) | fittable spectral phase and amplitude, energy, polarisation, contrast, wavefront | [Fitting plugin](plugins/fitting.md#transform-elements) |
@@ -64,10 +69,10 @@ more) are listed in [Instruments](reference/instruments.md).
 | **Polarisation** | Jones calculus with s/p basis transport along folded paths; thin and thick waveplates (multi-order, zero-order, compound, birefringent dispersion), polarisers, rotators, Faraday rotators | waveplates, polariser leakage, periscope basis transport, Faraday double pass |
 | **Ghosts** | double reflections inside plates, windows, ND filters, rods, crystals, gain media and thick lenses, with mode overlap from walk-off and wedge; the replicas are part of the field, so nonlinear elements downstream act on them | delay 2 n_g d / c and level R², Kerr-generated pre-pulse ∝ B² (example 22) |
 | **Kerr nonlinearity** | SPM / XPM with the full isotropic χ(3) tensor, delayed Raman response (Blow–Wood, Lin–Agrawal, Hollenbeck–Cantrell, user) as a tensor with isotropic and anisotropic parts (nonlinear ellipse rotation, circular vs linear light), self-steepening, user responses n(t, I) in co-moving and lab time; adaptive interaction-picture Runge–Kutta solver | SPM vs analytic, fundamental soliton, Raman / steepening directions; NER rotation and circular/linear phase vs analytic (≤ 2 %); **pyNLO**: higher-order soliton with and without Raman (< 0.5 %) |
-| **Liquids and cubic crystals** | built-in CS2 (Kedenburg index, electronic plus orientational n2 with a purely anisotropic delayed response) and BaF2; cubic Kerr anisotropy σ with a cut axis and azimuth for cross-polarised-wave generation; a delayed response of any kind can carry an anisotropic fraction up to 1.5 (purely orientational) | CS2 index and GDD (0.3 %), circular/linear phase and NER against the Hellwarth tensor, XPW ∝ sin²(4β) in a [001] cut; the CS2 n2 and split and the BaF2 n2 and σ are unverified literature values |
-| **Fibres** | Taylor coefficients or dispersion curves, γ or γ(z), loss and gain (flat, spectral, scaled to an output), soliton number, fission length, dispersive-wave resonance; one-photon-per-mode noise and a coherence study | fundamental soliton, D(λ) = Taylor, loss / gain, tapered B-integral, dispersive-wave phase matching; **pyNLO** with Lin–Agrawal Raman and gain (< 0.5 %); supercontinuum benchmark (Dudley 2006) |
+| **Liquids and cubic crystals** | built-in CS2 (Kedenburg index, electronic plus orientational n2 with a purely anisotropic delayed response) and BaF2; cubic Kerr anisotropy σ with a cut axis and azimuth for cross-polarised-wave generation; a delayed response of any kind can carry an anisotropic fraction up to 1.5 (purely orientational) | CS2 index and GDD (0.3 %), circular/linear phase and NER against the Hellwarth tensor, XPW ∝ sin²(4β) in a [001] cut; the CS2 n2 and split and the BaF2 n2 and σ are built-in values (see Numerics and models under [Limitations](#limitations)) |
+| **Fibres** | Taylor coefficients or dispersion curves, γ or γ(z), a frequency-dependent effective area (Lægsgaard form) and a set shock time, hollow capillaries and tapers (`capillary`, `taper`), loss and gain (flat, spectral, scaled to an output; saturated `rateEquations`), soliton number, fission length, dispersive-wave resonance; one-photon-per-mode noise and a coherence study | fundamental soliton, D(λ) = Taylor, loss / gain, tapered B-integral, dispersive-wave phase matching; photon number with A_eff(ω), shock steepening against the kinematic solution; **pyNLO** with Lin–Agrawal Raman and gain (< 0.5 %); supercontinuum benchmark (Dudley 2006) |
 | **Gases** | density-scaled refractivity and n₂; rotational Raman of N₂, O₂, CO₂, H₂ and air (tensor response); photo-ionisation (PPT, ADK, Keldysh, MPI) and Drude plasma with avalanche, recombination and ionisation losses | impulsive rotational response, PPT multiphoton order and tunnelling limit, electron density = ∫W dt, plasma blue shift |
-| **χ(2) crystals** | SHG, SFG, DFG, OPA / OPCPA; birefringent and quasi-phase matching (averaged or domain-resolved, chirped gratings); non-collinear OPA, DFG and SFG, with crossing beams and recorded output angles; walk-off and spatial depletion on grids; phase-matching calculator | Armstrong tanh², OPA cosh² and Manley–Rowe, sinc² detuning, handbook angles; **pyNLO** DFG in PPLN (< 1 %) |
+| **χ(2) crystals** | SHG, SFG, DFG, OPA / OPCPA; birefringent and quasi-phase matching (averaged or domain-resolved, chirped gratings); non-collinear OPA, DFG and SFG, with crossing beams and recorded output angles; walk-off and spatial depletion on grids; phase-matching calculator | Armstrong tanh², OPA cosh² and Manley–Rowe, sinc² detuning, handbook angles; **pyNLO** DFG in PPLN (< 0.7 %) |
 | **Gain and lasers** | Yb:YAG, Ti:sapphire, Nd:YAG and user media; rate equations with pumping, spectral Frantz–Nodvik saturation, pulse-train steady state, thermal lens; multipass and regenerative amplifiers; mode-locked oscillators (Haus master equation, Kerr-lens, SESAM) | small-signal gain, Frantz–Nodvik, soliton area theorem, steady-state energy balance |
 | **Spatial models** | radial (Hankel) and cartesian grids per element: diffraction (exact or paraxial) by round and square apertures with an absorbing boundary; Gaussian, flat-top, tophat, square, Hermite-Gauss, Laguerre-Gauss, Bessel-Gauss, Airy and measured near-field beams; axicon, zone-plate, vortex, slit and file masks; self-focusing, Kerr lensing, Zernike and random wavefront errors, vector (Jones) fields, UPPE coupling, ionisation, spatial gain; profiles carried between elements | Gaussian w(z), M² = 1, lens focus, thin Kerr lens, UPPE = envelope for paraxial beams; apertures vs the Fresnel integral (< 1 % of the peak), Fresnel zones on the axis, Airy and sinc zeros; mode radii, Bessel core, Airy trajectory, zone-plate gain, Young's fringes |
 | **Pixelated modulators and tiled arrays** | `modulator` element (SLM, deformable-mirror surface, tile mask): cell grid with pitch, offset, rotation, fill factor, gaps, quantisation, wrapping, cross-talk (Gaussian or kernel), zero-order leak; maps as arrays, callbacks (no files; a loop reads the callback each trial) or NPZ; chromatic rules `opd`, `fixedPhase`, `index` (liquid-crystal Δn(λ)); coherent tile source (square, hex, ring, explicit; piston, tilt, delay); wavefront-sensor slope maps; frequency streaming and profile retention for 1920 × 1080 panels ([Modulator](reference/modulator.md)) | tilt f θ, thin-lens focus, N-level blaze [sin(π/N)/(π/N)]², replica orders, grating dispersion x₁ ∝ λ, N × peak of N tiles, \|Σ e^{iφ}\|²/N², delay overlap, streaming = all at once (10⁻¹²) |
@@ -89,8 +94,8 @@ tools: [Assets](assets/README.md).
   of BBO, LBO, KDP, KTP and LiNbO₃ are estimates from the transmission edge). Ionisation that cannot matter is skipped automatically in bulk elements, with a note.
 * **Does circular light become elliptical on a mirror at an angle?** Yes when the mirror is a real surface: bare glass or metal (a material
   with n and k), a thin-film stack, or a `table` coating with s and p phases; checked against the Fresnel equations. An ideal mirror (no
-  coating) and `ideal` / `ar` / `gdd` coatings give s and p the same phase and keep circular light circular. There are no built-in metals: load
-  one from refractiveindex.info.
+  coating) and `ideal` / `ar` / `gdd` coatings give s and p the same phase and keep circular light circular. Silver, gold and aluminium are built in (a published table, Rakić 1998);
+  other metals come from refractiveindex.info.
 * **Self-steepening?** On by default in every nonlinear model (the (1 + Ω/ω₀) factor, shock time 1/ω₀), with a per-element switch.
 * **Do thick optics add dispersion?** Plates and windows, thick waveplates (different group delay on the two axes), thin-film polariser
   substrates, Faraday crystals, lenses with `thicknessM`, and polarisers (Glan prisms) with `material` and `thicknessM` do. Ideal polarisers and
@@ -108,12 +113,16 @@ Capabilities that depend on outside software or are not needed by everyone are p
   Levenberg–Marquardt, CMA-ES or MCMC (or your own estimator), priors, instrument-response parameters, three result
   layers (simulated, inferred, believed), an influence map and provenance; a fitted system file for new inputs; and
   backward propagation of a measured field to the input.
-* **zemax** (experimental) — exports a sequential OpticStudio system to a system file. Not tested against a real OpticStudio;
-  see [Zemax plugin](plugins/zemax.md) for its status.
-* **gpu** — CUDA and OpenCL compute back-ends for 1-D and spatial envelope propagation (double precision), and native CPU
+* **zemax** — exports a sequential OpticStudio system to a system file. It needs OpticStudio Professional or Premium on Windows
+  and your own ZOS-API assemblies ([Zemax plugin](plugins/zemax.md)).
+* **coatings** — complex reflection and transmission, group delay, GDD and TOD of multilayer coatings; design generators (Bragg, chirped, double-chirped, Gires-Tournois); Monte Carlo manufacturing tolerances; stack fits to measured reflectance and GDD; the nonlinear levels of a coating ([Coatings plugin](plugins/coatings.md)).
+* **gpu** — CUDA and OpenCL compute back-ends for 1-D and spatial envelope propagation (double precision by default; `compute.precision: "mixed"` evaluates the nonlinear operator of 1-D envelope and χ(2) elements in single precision, `"single"` also the state and the linear step, so FP32-only GPUs such as Apple's run them), and native CPU
   FFTs (Apple Accelerate, FFTW) ([GPU](plugins/gpu.md)).
 * **hitran** — gas absorption and dispersion from HITRAN line lists (Voigt lines, TIPS partition sums) in air gaps and
   `environment.air`, checked against HAPI for H₂O, CO₂ and O₂ ([HITRAN](plugins/hitran.md)).
+
+* **ao** — the parametric adaptive-optics elements `deformableMirror`, `slm`, `spectralShaper` and `aopdf` and their algorithms ([AO plugin](plugins/ao.md)).
+* **twin** — the digital twin of a lab project: a multi-condition fit, validation against held-out conditions and prediction with credible bands (`ultrafast twin`, the MCP tools `twin_init`, `twin_fit`, `twin_validate`, `twin_predict`, `twin_design`, `twin_track`; [Twin plugin](plugins/twin.md)).
 
 Anyone can add element types, instruments, models, run modes, retrieval methods, compute back-ends and CLI commands
 the same way ([Plugin system](reference/plugins.md)).
@@ -153,22 +162,22 @@ the same way ([Plugin system](reference/plugins.md)).
 * Thermal stress birefringence of a gain rod (`thermalLens.stress`, cubic hosts such as YAG) is the beam-averaged result
   for a uniformly heated rod: a depolarised fraction moved between x and y, not the four-lobed pattern. It is off by
   default, and the thermal lens itself is radial with no end-face bulging.
-* Fibres are single-mode with a frequency-independent effective area; within one `fiber` element the dispersion is
-  z-independent (use several elements for a taper's dispersion; γ(z) is supported). Fibre gain is unsaturated. There is
-  no hollow-capillary (Marcatili) waveguide model.
+* Fibres are single-mode. Within one `fiber` element the dispersion is z-independent; use several elements for a dispersion
+  that changes along z (γ(z) is supported). The bore of a `taper` is cut into uniform segments. Saturated gain (`rateEquations`)
+  is checked against the closed form of the integrated rate equations; no measured fibre amplifier is in the test suite.
 * The carrier-resolved field mode is scalar (one polarisation; a y component is propagated linearly with a warning).
 * ASE in amplifiers is one-dimensional, in the signal polarisation, and covers the simulated time window only.
 * The Drude plasma index is applied frequency by frequency in all three models (envelope, carrier-resolved, spatial) as the first-order expansion in the density; a density that changes within an optical cycle is resolved in the ionisation rate, not in the Drude response.
 
 **Numerics and models**
 
-* A pulse of about one optical cycle broadened by SPM until its spectrum reaches zero frequency (for example 10 fs at 2 µm, B = 3) is cut at zero frequency (the envelope model has no negative frequencies); the engine warns and books the lost energy as `spectrum at non-positive frequency`. Use the carrier-resolved model there.
-* The window frame follows the group delay at the lattice centre, not at the pulse carrier: a dispersive pulse whose carrier sits off the lattice drifts by GDD x offset x L inside the window (73 fs for a 1 ps soliton over 3 dispersion lengths at 515 nm). `snapCarrier: false` removes it.
-* A continuous-wave source is one frequency-grid line and sits on the nearest bin (a relative error of about 3e-7 in its frequency on the default grid); only pulses are built at the requested carrier.
+* A pulse of about one optical cycle broadened by SPM until its spectrum reaches zero frequency (for example 10 fs at 2 µm, B = 3) is propagated with the positive-frequency equation: the nonlinear drive stops at zero frequency and the energy is kept. The third harmonic and the coupling to the conjugate field are left out, so the shape there depends on how the light near zero frequency is modelled (the projection alone moves the power profile by 6 % of the peak against the envelope formula); the engine warns (`zeroFrequency`); the spatial models do the same. The carrier-resolved model (`physics.fieldMode: "carrier"`) keeps them; give the medium its dispersion there, because in a dispersionless medium the full field forms a carrier shock near B = 1/4.
+* The transverse profile of a spatial element is stored at `spectralSamples` frequencies (default 48) on lattice bins. A snapped and an unsnapped lattice put them at different places relative to the pulse, so a long nonlinear cell can differ at the per-cent level between the two (0.4 % in B for the 36-bounce Schulte cell); with every bin stored they agree to 1e-7. Converge `spectralSamples` (and the stepper tolerance) before you quote 1e-3.
+* A continuous-wave source is one frequency-grid line. The engine shifts the lattice so that a bin sits exactly on the requested carrier; writing `snapCarrier: true` restores the snapped lattice that carrier-resolved models need. A pulse is built at the requested carrier as an offset of the snapped lattice.
 * The grid planner adds the memory of Raman and orientational delayed responses to the window; a generic `timeResponse` or a gas rotational revival is not planned for, so give a window that holds them.
 * A round aperture ignores `decenterXM` on a one-dimensional beam (a rectangular aperture does not). The tracked-beam overlap of crossing beams in a non-collinear crystal is a Gaussian-overlap estimate (a 2° crossing at 64 / 150 µm radii costs about half of the collinear gain); use a transverse model when it matters.
 * The cubic Kerr anisotropy (cross-polarised waves) runs in 1-D envelope propagation only: spatial (`transverse`) and carrier-resolved fields throw, and GPU back-ends do not take it.
-* `singleShotCorrelator` maps position to delay and applies the crossing geometry's window and resolution; it does not propagate the beams through the crystal (no conversion efficiency, depletion, beam envelope or walk-off), and air scatter, stripe filters, reflection spikes and fibre-array readout are not modelled.
+* `singleShotCorrelator` maps position to delay and applies the crossing geometry's window and resolution; with `model: "propagated"` it propagates the crossed beams through the crystal (conversion efficiency, depletion, walk-off along the depth) with flat-top beams across the overlap (no beam envelope). Air scatter, stripe filters, reflection spikes and fibre-array readout are not modelled.
 * `cellMode` handles round beams and peak power; it is a command and Python function, not an element option.
 * Built-in values that are not checked against the original sources: CS2 n2, orientational fraction and time constants; BaF2 n2 and σ.
 
@@ -181,8 +190,48 @@ the same way ([Plugin system](reference/plugins.md)).
 
 **Software**
 
-* The 1.0.0 alpha is the first release on PyPI (`pip install --pre ultrafast-engine`, platform-independent wheel; the NativeAOT library and a NuGet package are built from source or come with the release assets).
+* The Python package is on PyPI (`pip install ultrafast-engine`): a platform-independent wheel that runs the managed engine and needs
+  the .NET 10 runtime. A NativeAOT build (no .NET at run time, no plugin folders) is a platform wheel of the release where one is published, and otherwise comes from source (`--python-engine native`). There is no NuGet package.
 * GPU back-ends (`gpu` plugin: CUDA, OpenCL) run 1-D envelope and spatial envelope propagation (with the rotational Raman
-  of gases and `expression` / two-photon / extra-Kerr time responses); response callbacks, position-dependent properties, carrier-resolved fields, spatial χ(2) models, amplifiers and ionisation run on the CPU (1-D χ(2) crystals run on the device). Apple GPUs
-  are not used (no double precision); macOS uses the Accelerate FFT on the CPU ([GPU](plugins/gpu.md)).
-* The zemax plugin has never been run against a real OpticStudio ([status](plugins/zemax.md)).
+  of gases and `expression` / two-photon / extra-Kerr time responses); response callbacks, position-dependent properties, carrier-resolved fields, spatial χ(2) models, amplifiers and ionisation in spatial elements run on the CPU (1-D χ(2) crystals and ionisation in 1-D envelope elements run on the device). Apple GPUs
+  (no double precision) run only with `compute.precision: "single"`, and only 1-D envelope and χ(2) elements; otherwise macOS uses the Accelerate FFT on the CPU ([GPU](plugins/gpu.md)).
+
+## Known limitations
+
+What is open in 1.0.0, each with what to do about it. The
+[roadmap](roadmap.md) says when these are planned to close.
+
+**Platforms and hardware outside the routine test runs**
+
+* **Platforms.** The test suite runs in CI on Linux. The maintainer also runs it by hand on macOS arm64 (no macOS runner is available to
+  the repository) and on Windows 11, where the `net48` build runs on the .NET Framework 4.8 and the CUDA and OpenCL tests run on an
+  NVIDIA RTX 3060 Ti. AMD and Intel OpenCL devices and data-centre NVIDIA cards are not covered. Check a GPU run against the CPU
+  (`compute` back-end off) when the device is new to you.
+* **Zemax.** The plugin's ZOS-API calls are tested against a fake OpticStudio. The checks that need a licensed OpticStudio are in
+  `plugins/zemax/HARDWARE-CHECKLIST.md` in the repository: the member names, the layout of the Zernike (ZERN) data, the units of ENPD /
+  EXPD and the sign of the optical path difference (`opdSign`, default -1). If the sign check (step 4b) gives the opposite sign, set
+  `"opdSign": 1` and report it ([Zemax plugin](plugins/zemax.md)).
+
+**Numbers in the examples**
+
+* **Example numbers follow three numerical rules of 1.0.0.** The carrier frame follows the pulse carrier, so group delays are referenced to it. The Raman kernel
+  is normalised to unit sum on the time grid, so `spatial-kerr` gives B = 1.55 rad and a wavefront radius of -70 mm. Free electrons born
+  from a tunnelling rate take their drift energy (the `filament` example loses 8.1 % of its energy to ionisation in the frequency-resolved model). The
+  `contrast-chain` curve flattens onto the correlator's own floor of -56.5 dB.
+* **Chaotic cases differ between machines.** A case with a large B (the `supercontinuum` example, B = 118 rad) is sensitive to rounding: Linux and macOS differ in the fourth digit. The examples quote fewer digits for such cases; do the same when you compare.
+* **The shock time of 0.56 fs** in the `supercontinuum` example is taken from a secondary source that quotes Dudley, Genty and Coen (Rev. Mod. Phys. 78, 2006); the paper itself was not checked. The test checks the engine's own consistency (soliton number, dispersive-wave resonance), not the published spectrum. Leave `shockTimeS` at its default
+  1/omega0 (0.443 fs at 835 nm) if you do not need to match that paper.
+
+**Physics limits**
+
+* **Memory estimate.** The estimate counts the state of a nonlinear spatial element as 10 arrays, a planning figure, not the peak; the real figure can be several times higher and, for some nonlinear spatial elements, up to ten times
+  (the garbage collector releases large arrays late). Size large spatial runs by hand as well ([Memory](reference/memory.md)).
+* **Carrier-resolved Raman.** The delayed (Raman) index follows the cycle-averaged intensity, so the 2 omega0 part of the squared field does not drive it. For an 8 µm
+  carrier in silica that part is about 3 % of the delayed response. The error is smaller for shorter carrier wavelengths; accept the 3 % or use the envelope model when the Raman part must be exact.
+* **`selfSteepening: false` in the carrier-resolved model.** Every frequency is driven with the prefactor omega0/c, so harmonics come out a third of their
+  physical size (the engine notes it on the element when 3 omega0 is in the band). Leave self-steepening on when harmonics matter ([Nonlinear](reference/nonlinear.md)).
+* **Spatial model at zero frequency.** The spatial (transverse) model blocks light at omega <= 0 and does not warn when a spectrum reaches there (about one optical
+  cycle, strong broadening). Check the energy balance of such runs; the envelope model keeps the energy ([Nonlinear](reference/nonlinear.md)).
+* **Carrier-resolved ionisation.** On the default `physics.fieldHarmonic` of 3 the drift energy of tunnelling electrons is booked about twice too large (7 % at
+  12 samples per cycle, 2 % at 24). Raise `fieldHarmonic` or use a finer time step when the drift energy matters ([Ionisation](reference/ionization.md)).
+* **Two-trace multiFrog retrieval.** A reference SHG trace plus one XFROG trace can end in a wrong-direction minimum with the default start. Set `initialPhaseSpreadRad` (default 0.1) wide, run several `seed`s, or add the SHG-FROG of the test pulse ([Retrieval](reference/retrieval.md)).

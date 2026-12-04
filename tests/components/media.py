@@ -27,6 +27,7 @@ from __future__ import annotations
 import math
 import sys
 
+from _analytic import positive_frequency_spm
 from _common import C, CARRIERS_M, DURATIONS_S, Family, b, centroid, fwhm, label_dur, label_wl, np, overlay, rms_width, uf
 
 H = 6.62607015e-34
@@ -77,9 +78,11 @@ def unwrap_about_peak(d, ip):
 
 # ======================================================================================================= fibre
 
-KNOWN_2UM_10FS = ("2 µm, 10 fs is 1.5 optical cycles: the B = 3 SPM spectrum reaches omega = 0, where an envelope model has no field. The engine "
-                  "drops that part, books it as 'spectrum at non-positive frequency' and warns (GridSolverTests."
-                  "PulseBroadenedToZeroFrequency_IsReportedAndBooked); the result is outside the model's range, not a numerical error")
+ONE_CYCLE = ("2 µm, 10 fs is 1.5 optical cycles: the B = 3 SPM spectrum reaches omega = 0. The formula a0 exp(i B a0²) puts 0.19 % of its "
+             "energy at omega <= 0, where a real field has none, so it is not the reference here (dropping that part alone moves the profile by 6 %). "
+             "The engine propagates the positive-frequency equation dA/dz = i γ P+[|A|²A] (WP P11; decision Ph6); the reference is an independent "
+             "numpy RK4 of that equation on the same grid (_analytic.positive_frequency_spm)")
+
 
 def fiber_spm(fam: Family):
     """gamma P(t) L at B = 3 for every carrier and both bandwidths; the Gaussian broadening factor."""
@@ -99,21 +102,34 @@ def fiber_spm(fam: Family):
             d = np.angle(Ao / np.where(np.abs(Ai) > 0, Ai, 1))
             rel = unwrap_about_peak(np.where(m, d, 0.0), ip)
             want = gamma * L * (P - P.max())
-            err = float(np.max(np.abs((rel - rel[ip] - want)[m])))
             tag = f"{label_wl(lam)} {label_dur(tau)}"
-            kn = KNOWN_2UM_10FS if (lam == 2e-6 and tau == 10e-15) else ""
-            # 10 mrad of 3 rad (0.3 %): the auto grid samples a 10 fs pulse with 12 points per FWHM and the SPM spectrum is 2.8x wider
-            fam.check(f"SPM phase max |Δφ - γLΔP| {tag}", err, 0.0, abs=1e-2, unit="rad", known=kn,
-                      formula="φ(t) - φ(0) = γ L (P(t) - P0), B = 3, pulse body P > 5 % of the peak")
-            res_plot[(lam, tau)] = (t, rel - rel[ip], want, m)
             ratio = rms_width(r["output_omega_rad_s"], r["output_spectrum"]) / rms_width(r["input_omega_rad_s"], r["input_spectrum"])
-            fam.check(f"SPM rms broadening {tag}", ratio, math.sqrt(1 + 4 * B0 ** 2 / (3 * math.sqrt(3))), rel=3e-3, known=kn,
-                      formula="σ/σ0 = sqrt(1 + 4 B² / (3 sqrt3)) for a Gaussian (Agrawal, Nonlinear Fiber Optics)")
-            fam.check(f"SPM keeps the power profile {tag}", float(np.max(np.abs(np.abs(Ao) ** 2 - P)) / P.max()), 0.0, abs=2e-3, known=kn,
-                      formula="|A(t)|² unchanged by pure SPM (no dispersion)")
+            if lam == 2e-6 and tau == 10e-15:
+                # one cycle: the reference is the positive-frequency equation, integrated independently on the engine's grid
+                Ar = positive_frequency_spm(Ai, r["input_omega_rad_s"], gamma * L)
+                dr = unwrap_about_peak(np.where(m, np.angle(Ar / np.where(np.abs(Ai) > 0, Ai, 1)), 0.0), ip)
+                want = dr - dr[ip]
+                sr = np.abs(np.fft.fftshift(np.fft.ifft(np.fft.ifftshift(Ar)))) ** 2
+                fam.check(f"SPM phase max |Δφ - Δφ_ref| {tag} (positive-frequency equation)", float(np.max(np.abs((rel - rel[ip] - want)[m]))), 0.0, abs=1e-3, unit="rad",
+                          formula=ONE_CYCLE)
+                fam.check(f"SPM rms broadening {tag} (positive-frequency equation)", ratio, rms_width(r["input_omega_rad_s"], sr) / rms_width(r["input_omega_rad_s"], r["input_spectrum"]),
+                          rel=1e-3, formula="the reference's rms width; the Gaussian formula sqrt(1 + 4B²/(3√3)) needs the light at omega <= 0 (0.8 % wider)")
+                fam.check(f"(informational) envelope formula against the reference, profile {tag}", float(np.max(np.abs(np.abs(Ar) ** 2 - P)) / P.max()), 0.061, rel=0.05,
+                          formula="the old reference a0 exp(iB a0²) keeps |A|²; the positive-frequency equation moves it by 6 % of the peak (kept on record, WP P11)")
+                fam.check(f"SPM power profile = reference {tag}", float(np.max(np.abs(np.abs(Ao) ** 2 - np.abs(Ar) ** 2)) / P.max()), 0.0, abs=2e-3,
+                          formula="|A(t)|² of the positive-frequency equation (it changes by 6 % of the peak: P+ is not a pure phase)")
+            else:
+                # 10 mrad of 3 rad (0.3 %): the auto grid samples a 10 fs pulse with 12 points per FWHM and the SPM spectrum is 2.8x wider
+                fam.check(f"SPM phase max |Δφ - γLΔP| {tag}", float(np.max(np.abs((rel - rel[ip] - want)[m]))), 0.0, abs=1e-2, unit="rad",
+                          formula="φ(t) - φ(0) = γ L (P(t) - P0), B = 3, pulse body P > 5 % of the peak")
+                fam.check(f"SPM rms broadening {tag}", ratio, math.sqrt(1 + 4 * B0 ** 2 / (3 * math.sqrt(3))), rel=3e-3,
+                          formula="σ/σ0 = sqrt(1 + 4 B² / (3 sqrt3)) for a Gaussian (Agrawal, Nonlinear Fiber Optics)")
+                fam.check(f"SPM keeps the power profile {tag}", float(np.max(np.abs(np.abs(Ao) ** 2 - P)) / P.max()), 0.0, abs=2e-3,
+                          formula="|A(t)|² unchanged by pure SPM (no dispersion)")
+            res_plot[(lam, tau)] = (t, rel - rel[ip], want, m)
     for tau, key in ((1e-12, "fiber-spm-phase"), (10e-15, "fiber-spm-phase-10fs")):
         with fam.figure(key, f"Fibre SPM, B = 3, {label_dur(tau)}: temporal phase against γ L P(t), three carriers",
-                        "φ(t) - φ(0) = γ L (P(t) - P0);  engine: arg A_out/A_in from the spectral envelopes") as f:
+                        "φ(t) - φ(0) = γ L (P(t) - P0) (at 2 µm, 10 fs: the positive-frequency equation);  engine: arg A_out/A_in from the spectral envelopes") as f:
             for lam in CARRIERS_M:
                 t, e, a, m = res_plot[(lam, tau)]
                 sc = 1e12 if tau >= 1e-12 else 1e15
@@ -689,7 +705,7 @@ def bulk_kerr(fam: Family):
         for lam in CARRIERS_M:
             for tau in DURATIONS_S:
                 if lam == 2e-6 and tau == 10e-15:
-                    continue                                              # see media.py: fibre_spm (known auto-grid problem)
+                    continue                                              # 1.5 cycles: the Gaussian formula needs light at omega <= 0 (fiber_spm, ONE_CYCLE)
                 Bs = [0.5, 1.5, 3.0]
                 eng, ana = [], []
                 for B_ in Bs:

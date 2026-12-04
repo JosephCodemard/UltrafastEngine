@@ -21,7 +21,7 @@ namespace UltrafastEngine.Tests
         private static readonly Regex UnitSuffix = new Regex(@"(S|M|Ev|J|K|Pa|C|M2|M3|M2PerW|PerCm|PerUm2|Um2|Um|A3|Percent|Ppm|PerBar273K|Bar|Cm2|PerK|WPerMK|PerPpm|JPerMolK|KgPerMol|GPerMol|GPerMolPerPpm|PerGPerMolFactor|PerV)$");
         private static readonly HashSet<string> Dimensionless = new HashSet<string>
         { "a", "b", "c0", "value", "fa", "fb", "fc", "orbitalL", "zEff", "coefficients", "peakIntensities", "relativeUncertainty", "nuclearSpinWeightEven", "nuclearSpinWeightOdd",
-          "anisotropicFraction", "effectiveMassRatio", "borzsonyiCoefficients", "stressCr", "stressCphi", "correctionFactor", "polynomialCoefficients", "a", "b", "N2", "O2", "Ar" };
+          "anisotropicFraction", "order", "n", "k", "effectiveMassRatio", "borzsonyiCoefficients", "stressCr", "stressCphi", "correctionFactor", "polynomialCoefficients", "a", "b", "N2", "O2", "Ar" };
 
         private static void Lint(string where, JsonValue v, List<string> bad, bool unitParent = false)
         {
@@ -52,6 +52,9 @@ namespace UltrafastEngine.Tests
                 files++;
                 var o = JsonValue.Parse(f.Value).AsObject();
                 var qs = o.GetObject("quantities");
+                var al = o.GetArray("aliases");
+                // the empty alias of Air is deliberate: an empty material name means air (EveryBuiltInName_ResolvesToACatalogueEntry_AndBuilds); no other entry may have one
+                if (al != null && o.GetString("id") != "Air") foreach (var a in al) if (string.IsNullOrWhiteSpace(a.AsString())) bad.Add(f.Key + ": an empty alias");
                 foreach (var q in qs)
                 {
                     var qo = q.Value.AsObject();

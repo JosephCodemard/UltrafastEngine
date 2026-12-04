@@ -54,8 +54,8 @@ def main():
 
     for name, r in (("Kerr only", kerr_only), ("Kerr + plasma", with_plasma)):
         s = r.summary
-        print(f"{name:14s}: T = {s['totals']['energyTransmission']:.4f}, spectral centroid "
-              f"{s['output']['centroidWavelengthM'] * 1e9:.2f} nm, rms width {s['output']['spectralRmsWidthM'] * 1e9:.2f} nm, "
+        print(f"{name:14s}: T = {s['totals']['energyTransmission']:.3f}, spectral centroid "
+              f"{s['output']['centroidWavelengthM'] * 1e9:.0f} nm, rms width {s['output']['spectralRmsWidthM'] * 1e9:.1f} nm, "
               f"B = {s['totals']['bIntegralRad']:.2f} rad")
     print("provenance:", [p for p in with_plasma.provenance if "timeResponse" in p["property"]])
     try:

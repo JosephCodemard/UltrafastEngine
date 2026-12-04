@@ -18,6 +18,19 @@ namespace UltrafastEngine.Physics
         public IDelayedResponse Raman { get; set; }
         public bool EnableRaman { get; set; } = true;
         public bool EnableSelfSteepening { get; set; } = true;
+        /// <summary>Frequency-dependent effective area as the ratio r(omega) = A_eff(omega) / A_eff(omega0) at the absolute angular frequency
+        /// omega (rad/s), applied in the photon-number-conserving form of Laegsgaard, Opt. Express 15, 16110 (2007): the field that makes the
+        /// intensity is C(omega) = r^(-1/4) A(omega) and the rate is multiplied by r^(-1/4) again (docs/reference/fibers.md#frequency-dependent-effective-area).
+        /// Null: a constant area (the area of the beam model alone).</summary>
+        public Func<double, double> AreaRatio { get; set; }
+        /// <summary>User-set shock time tau (s): the self-steepening factor is 1 + tau (omega - omega0) instead of omega / omega0. NaN (default): 1 / omega0.</summary>
+        public double ShockTimeS { get; set; } = double.NaN;
+        /// <summary>WP K8a: a real spectral weight g(omega) of the Kerr term at the absolute angular frequency omega (rad/s): the frequency-dependent Kerr
+        /// coefficient of a thin coating path, n2 Leff(omega) / n2 Leff(omega_c). It enters in the Hermitian form N = (G M + M G) / 2 (M: multiplication by the
+        /// index change n2 I(t) in time, G: multiplication by g in frequency), so the phase at omega is g(omega) n2 I to first order in the variation of g
+        /// over the pulse band and the pulse energy is conserved exactly (without self-steepening). Null: 1. Only for a Kerr (+ Raman) medium on the 1-D
+        /// envelope path (no extra or rotational responses, no frequency-dependent area): the problem rejects it otherwise.</summary>
+        public Func<double, double> SpectralWeight { get; set; }
         /// <summary>When true the built-in Kerr (+Raman) response is switched off and only <see cref="ExtraResponses"/> act.</summary>
         public bool ReplaceKerr { get; set; }
         public List<ITimeDomainResponse> ExtraResponses { get; } = new List<ITimeDomainResponse>();
@@ -31,6 +44,25 @@ namespace UltrafastEngine.Physics
         /// <summary>Transverse (lab x, y) components of the three cubic axes [100], [010], [001], [axis, 0/1] (set with <see cref="KerrAnisotropy"/>).</summary>
         public double[,] CubicAxes { get; set; }
         public bool HasCubicAnisotropy => KerrAnisotropy != 0 && CubicAxes != null && !ReplaceKerr && N2 != 0;
+
+        /// <summary>The n2 (m^2/W) that sets the critical power for a pulse of this polarisation, taken at its peak-power sample (WP fix-8a):
+        /// the bare n2 of an isotropic medium; in a cubic crystal n2 [1 - (1 - fR) sigma (1 - sum_a |u_a.e|^4 / iso(e))], with e the unit
+        /// polarisation and iso(e) = 2/3 + |e.e|^2 / 3 the isotropic tensor's factor (1 for linear light). For linear light in a [001] cut at
+        /// beta to [100] this is n2 [1 - (1 - fR)(sigma / 2) sin^2 2 beta], the same factor the propagation applies. The isotropic polarisation
+        /// factor itself (2/3 for circular light) stays out, as for isotropic media.</summary>
+        public double SelfFocusingN2(PulseField p)
+        {
+            if (!HasCubicAnisotropy || p == null) return N2;
+            var ax = p.TemporalAx(); var ay = p.TemporalAy();
+            int k = 0; double best = -1;
+            for (int i = 0; i < ax.Length; i++) { double v = ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary + ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary; if (v > best) { best = v; k = i; } }
+            if (!(best > 0)) return N2;
+            double norm = Math.Sqrt(best);
+            Complex ex = ax[k] / norm, ey = ay[k] / norm;
+            double ee = (ex * ex + ey * ey).Magnitude, iso = 2.0 / 3.0 + ee * ee / 3.0, sum = 0;
+            for (int a = 0; a < CubicAxes.GetLength(0); a++) { double m = (CubicAxes[a, 0] * ex + CubicAxes[a, 1] * ey).Magnitude; sum += m * m * m * m; }
+            return N2 * (1 - (1 - EffectiveRamanFraction) * KerrAnisotropy * (1 - sum / iso));
+        }
         public bool NeedsCarrierResolution => ExtraResponses.Any(r => r.NeedsCarrierResolution);
         public bool IsActive => (!ReplaceKerr && N2 != 0) || ExtraResponses.Count > 0 || Rotational != null;
         public double EffectiveRamanFraction => EnableRaman && Raman != null ? RamanFraction : 0.0;
@@ -39,7 +71,7 @@ namespace UltrafastEngine.Physics
         public NonlinearMedium WithoutResponse(ITimeDomainResponse response)
         {
             var m = new NonlinearMedium { N2 = N2, RamanFraction = RamanFraction, Raman = Raman, EnableRaman = EnableRaman, EnableSelfSteepening = EnableSelfSteepening,
-                ReplaceKerr = ReplaceKerr, Rotational = Rotational, KerrAnisotropy = KerrAnisotropy, CubicAxes = CubicAxes };
+                AreaRatio = AreaRatio, ShockTimeS = ShockTimeS, SpectralWeight = SpectralWeight, ReplaceKerr = ReplaceKerr, Rotational = Rotational, KerrAnisotropy = KerrAnisotropy, CubicAxes = CubicAxes };
             m.ExtraResponses.AddRange(ExtraResponses.Where(r => !ReferenceEquals(r, response)));
             return m;
         }
@@ -140,10 +172,17 @@ namespace UltrafastEngine.Physics
         public double BIntegralRad { get; set; }
         /// <summary>B-integral with the index change weighted by the power over the pulse at each step (sum_t P dn / sum_t P), on axis;
         /// NaN when the problem does not report it (then the executor estimates it). For an unchanged Gaussian pulse with an instantaneous
-        /// Kerr response it is BIntegralRad / sqrt(2).</summary>
-        public double BIntegralPulseAveragedRad { get; set; }
+        /// Kerr response it is BIntegralRad / sqrt(2). The default is NaN ("not reported"): the managed CPU steppers set it to 0 when they
+        /// start and accumulate it; a stepper that does not (the GPU device steppers) leaves NaN, and the executor then estimates it from the
+        /// entry and exit pulse shapes. (A default of 0 made the GPU path report 0, which the executor took as a measured value.)</summary>
+        public double BIntegralPulseAveragedRad { get; set; } = double.NaN;
         public string Representation { get; set; } = "envelope";
         public List<string> Notes { get; } = new List<string>();
+        /// <summary>Optional (CPU steppers): positions (m, ascending, the last may be the element length) at which <see cref="OnSnapshot"/> is called with the
+        /// propagated state (a copy; the lab-frame solution at that z, as RK4IP step ends are); the steppers end a step exactly on each position.</summary>
+        public double[] SnapshotZ { get; set; }
+        /// <summary>Called as (index into <see cref="SnapshotZ"/>, z, state copy).</summary>
+        public Action<int, double, Complex[]> OnSnapshot { get; set; }
     }
 
     // ============================================================================== envelope problem
@@ -168,6 +207,18 @@ namespace UltrafastEngine.Physics
         private readonly double _tArrival0, _tauElement;
         private readonly string _id;
         private readonly double[] _tLab;
+        /// <summary>Laegsgaard area weights w(omega) = [A_eff(omega0) / A_eff(omega)]^(1/4) per frequency bin, or null (constant area).</summary>
+        private readonly double[] _areaW;
+        /// <summary>WP K8a: the spectral weight g(omega) of the rate per frequency bin (0 at omega &lt;= 0), or null.</summary>
+        private readonly double[] _specW;
+        /// <summary>WP P11: indices of the bins at absolute omega &lt;= 0, where the nonlinear drive is set to zero (the
+        /// positive-frequency projection P+), or null when the grid has none. The real field has no light there: on a grid
+        /// reaching zero frequency the envelope at omega &gt; 0 is the analytic signal, and with P+ the element propagates
+        /// the positive-frequency equation, which keeps the energy (photon number with self-steepening) instead of
+        /// losing what the drive puts below zero frequency.</summary>
+        private readonly int[] _nonPositive;
+        /// <summary>The bins at absolute omega &lt;= 0 that get no nonlinear drive (null: none on this grid).</summary>
+        public IReadOnlyList<int> NonPositiveBins => _nonPositive;
 
         public int Length { get; }
         public double LengthM { get; }
@@ -192,7 +243,61 @@ namespace UltrafastEngine.Physics
             if (medium.EffectiveRamanFraction > 0)
                 (_ramanKernelFreq, _ramanAnisoFreq) = RamanKernels(medium.Raman, grid, !scalar);
             _tLab = new double[n];
+            _areaW = AreaWeights(medium.AreaRatio, grid.OmegaAbsolute);
+            _nonPositive = NonPositiveIndices(grid.OmegaAbsolute);
+            _specW = SpectralWeights(medium, grid.OmegaAbsolute);
+            if (_specW != null && !scalar) throw new InvalidOperationException("a spectral weight of the Kerr term (a coating path) takes one polarisation: its coherent two-polarisation term would not be Hermitian");
         }
+
+        /// <summary>The spectral weight g(omega) per bin (0 at omega &lt;= 0), or null without one; rejects a medium the weight would be ambiguous for.</summary>
+        internal static double[] SpectralWeights(NonlinearMedium medium, double[] omegaAbsolute)
+        {
+            if (medium.SpectralWeight == null) return null;
+            if (medium.ExtraResponses.Count > 0 || medium.Rotational != null || medium.AreaRatio != null)
+                throw new InvalidOperationException("a spectral weight of the nonlinear rate is defined for a Kerr (+ Raman) medium only (no extra, rotational or plasma responses and no frequency-dependent area)");
+            var w = new double[omegaAbsolute.Length];
+            for (int i = 0; i < w.Length; i++)
+            {
+                double v = omegaAbsolute[i] > 0 ? medium.SpectralWeight(omegaAbsolute[i]) : 0;
+                if (double.IsNaN(v) || double.IsInfinity(v)) throw new InvalidOperationException("the spectral weight of the nonlinear rate must be finite; got " + v + " at omega = " + omegaAbsolute[i] + " rad/s");
+                w[i] = v;
+            }
+            return w;
+        }
+
+        /// <summary>The indices with omega &lt;= 0, or null when there are none.</summary>
+        internal static int[] NonPositiveIndices(double[] omegaAbsolute)
+        {
+            var l = new List<int>();
+            for (int i = 0; i < omegaAbsolute.Length; i++) if (omegaAbsolute[i] <= 0) l.Add(i);
+            return l.Count > 0 ? l.ToArray() : null;
+        }
+
+        /// <summary>P+: no nonlinear drive at omega &lt;= 0 (both polarisations).</summary>
+        private void ProjectPositive(Complex[] rate)
+        {
+            if (_nonPositive == null) return;
+            int n = _g.N;
+            foreach (int i in _nonPositive) { rate[i] = Complex.Zero; if (!_scalar) rate[n + i] = Complex.Zero; }
+        }
+
+        /// <summary>The Laegsgaard weights [A_eff(omega0) / A_eff(omega)]^(1/4) at the given absolute frequencies, or null for a constant area.</summary>
+        internal static double[] AreaWeights(Func<double, double> ratio, double[] omegaAbsolute)
+        {
+            if (ratio == null) return null;
+            var w = new double[omegaAbsolute.Length];
+            for (int i = 0; i < w.Length; i++)
+            {
+                double r = ratio(omegaAbsolute[i]);
+                if (!(r > 0) || double.IsInfinity(r)) throw new InvalidOperationException("the effective-area ratio A_eff(omega) / A_eff(omega0) must be positive and finite; got " + r + " at omega = " + omegaAbsolute[i] + " rad/s");
+                w[i] = Math.Pow(r, -0.25);
+            }
+            return w;
+        }
+
+        /// <summary>The self-steepening factor at absolute frequency w: w / w_ref, or 1 + tau (w - w_ref) with a user-set shock time tau.</summary>
+        internal static double SteepeningFactor(double w, double wRef, double shockTimeS)
+            => double.IsNaN(shockTimeS) ? w / wRef : 1.0 + shockTimeS * (w - wRef);
 
         /// <summary>The Raman kernel (unit sum on the grid) in the frequency domain, and -- for two polarisations and a
         /// response with a polarisation structure -- its anisotropic part h_b on the same normalisation (else null).</summary>
@@ -307,6 +412,12 @@ namespace UltrafastEngine.Physics
             return h;
         }
 
+        /// <summary>A delayed response on the grid's time samples as every propagation path uses it: band-limited to the grid
+        /// (<see cref="SampledResponse"/>) and scaled to unit sum (<see cref="NormalizedKernel"/>). The carrier-resolved path
+        /// uses it directly; <see cref="RamanKernels"/> does the same for the envelope paths (1-D and transverse) and their
+        /// anisotropic part.</summary>
+        internal static double[] ResponseKernel(IDelayedResponse r, FrequencyGrid grid) => NormalizedKernel(SampledResponse(r.Evaluate, grid), grid.DTime);
+
         internal static Complex Rate(double phase, double amp, double lengthM)
         {
             double la = amp > 1e-300 ? Math.Log(amp) : -690.0;
@@ -343,7 +454,8 @@ namespace UltrafastEngine.Physics
         {
             get
             {
-                if (_m.HasCubicAnisotropy) return "cubic Kerr anisotropy";
+                if (_m.AreaRatio != null) return "a frequency-dependent effective area (fiber effectiveArea)";
+                if (_specW != null && (!_scalar || _m.EffectiveRamanFraction > 0 || _m.HasCubicAnisotropy)) return "a frequency-dependent Kerr coefficient (coating) with two polarisations or a Raman response";
                 if (_m.Rotational != null && (_m.Rotational as IPaddedKernelResponse)?.PaddedKernelSpectrum(_g.N, _g.DTime) == null) return "a rotational response without a padded kernel";
                 if (_m.ExtraResponses.OfType<PlasmaResponse>().Count() > 1) return "more than one plasma response";
                 var others = _m.ExtraResponses.Where(r => !(r is PlasmaResponse)).ToList();
@@ -354,10 +466,11 @@ namespace UltrafastEngine.Physics
 
         /// <summary>The data a device back-end (GPU) needs to evaluate this problem's nonlinear operator itself; null when
         /// the problem uses features only the CPU path implements (<see cref="DeviceUnsupportedReason"/>: callbacks, frequency-resolved
-        /// responses, cubic Kerr anisotropy, a rotational response without a padded kernel).</summary>
+        /// responses, a rotational response without a padded kernel).</summary>
         public EnvelopeDeviceSpec DeviceSpec()
         {
-            if (_m.HasCubicAnisotropy) return null;
+            if (_m.AreaRatio != null) return null;
+            if (_specW != null && (!_scalar || _m.EffectiveRamanFraction > 0 || _m.HasCubicAnisotropy)) return null;
             Complex[] rot = null;
             if (_m.Rotational != null)
             {
@@ -378,9 +491,24 @@ namespace UltrafastEngine.Physics
                 N = _g.N, Scalar = _scalar, K0 = _k0, N2 = kerr ? _m.N2 : 0, RamanFraction = kerr ? _m.EffectiveRamanFraction : 0,
                 RamanKernelFreq = kerr && _m.EffectiveRamanFraction > 0 ? _ramanKernelFreq : null,
                 RamanAnisoFreq = kerr && _m.EffectiveRamanFraction > 0 && !_scalar ? _ramanAnisoFreq : null,
-                SelfSteepening = _m.EnableSelfSteepening, OmegaOffset = _g.OmegaOffsetFromReport(), OmegaCenter = _g.ReportOmega, DTime = _g.DTime,
-                LinearRate = LinearRate, LengthM = LengthM, AreaAt = AreaAt
+                SelfSteepening = _m.EnableSelfSteepening, OmegaOffset = _g.OmegaOffsetFromReport(),
+                OmegaCenter = double.IsNaN(_m.ShockTimeS) ? _g.ReportOmega : 1.0 / _m.ShockTimeS,   // the device factor is 1 + OmegaOffset / OmegaCenter
+                DTime = _g.DTime, LinearRate = LinearRate, LengthM = LengthM, AreaAt = AreaAt,
+                PositiveMask = PositiveMask(), KerrWeight = _specW == null ? null : (double[])_specW.Clone(),
+                CubicAnisotropy = _m.HasCubicAnisotropy && !_scalar ? _m.KerrAnisotropy : 0.0, CubicAxes = _m.HasCubicAnisotropy && !_scalar ? FlatAxes(_m.CubicAxes) : null
             };
+        }
+
+        /// <summary>The cubic axes [axis, 0/1] as a flat array (ux0, uy0, ux1, uy1, ux2, uy2) for a device.</summary>
+        internal static double[] FlatAxes(double[,] u) => new[] { u[0, 0], u[0, 1], u[1, 0], u[1, 1], u[2, 0], u[2, 1] };
+
+        /// <summary>1 at omega &gt; 0, 0 at omega &lt;= 0 (centred order), or null when the grid has no bin at omega &lt;= 0.</summary>
+        private double[] PositiveMask()
+        {
+            if (_nonPositive == null) return null;
+            var m = Enumerable.Repeat(1.0, _g.N).ToArray();
+            foreach (int i in _nonPositive) m[i] = 0;
+            return m;
         }
 
         private static void ConvolveInPlace(double[] signal, Complex[] kFreq, double dt, Complex[] c, double[] result)
@@ -401,8 +529,14 @@ namespace UltrafastEngine.Physics
             double aeff = AreaAt(z);
             var ax = w.Ax; var ay = _scalar ? null : w.Ay;
             Array.Copy(state, 0, ax, 0, n);
+            if (_areaW != null) for (int i = 0; i < n; i++) ax[i] *= _areaW[i];   // the pseudo-field C = [A_eff(w0)/A_eff(w)]^(1/4) A
             SpectralTransform.FreqToTimeInPlace(ax);
-            if (!_scalar) { Array.Copy(state, n, ay, 0, n); SpectralTransform.FreqToTimeInPlace(ay); }
+            if (!_scalar)
+            {
+                Array.Copy(state, n, ay, 0, n);
+                if (_areaW != null) for (int i = 0; i < n; i++) ay[i] *= _areaW[i];
+                SpectralTransform.FreqToTimeInPlace(ay);
+            }
             var ix = w.Ix; var iy = w.Iy; var it = w.It;
             for (int i = 0; i < n; i++)
             {
@@ -429,6 +563,7 @@ namespace UltrafastEngine.Physics
                 else ConvolveInPlace(it, _ramanKernelFreq, _g.DTime, w.C, w.Ram);
             }
             var nx = w.Nx; var ny = _scalar ? null : w.Ny;
+            double[] dnX = _specW != null ? new double[n] : null, dnY = _specW != null && !_scalar ? new double[n] : null;
             bool cubic = kerr && _m.HasCubicAnisotropy && !_scalar;
             double elec = (1 - fR) * (1 - (_m.HasCubicAnisotropy ? _m.KerrAnisotropy : 0.0));   // isotropic share of the electronic Kerr response
             double cc = kerr ? _m.N2 * elec / (3.0 * aeff) : 0.0;
@@ -442,6 +577,7 @@ namespace UltrafastEngine.Physics
                     dnx = _m.N2 * (elec * (ix[i] + 2.0 / 3.0 * iy[i]) + rx);
                     dny = _m.N2 * (elec * (iy[i] + 2.0 / 3.0 * ix[i]) + ry);
                 }
+                if (dnX != null) { dnX[i] = dnx; if (dnY != null) dnY[i] = dny; }
                 nx[i] = Complex.ImaginaryOne * _k0 * new Complex(dnx, 0) * ax[i];
                 if (!_scalar)
                 {
@@ -457,27 +593,68 @@ namespace UltrafastEngine.Physics
             }
             double peak = PeakIndexChange(ax, ay, nx, ny, _k0, out double meanDn);
             LastMeanToPeak = peak > 0 ? meanDn / peak : 0;
+            Complex[] hx = null, hy = null;
+            if (_specW != null) (hx, hy) = WeightedHalf(state, ax, ay, dnX, dnY, nx, ny);
             SpectralTransform.TimeToFreqInPlace(nx);
             if (!_scalar) SpectralTransform.TimeToFreqInPlace(ny);
-            if (_m.EnableSelfSteepening)
+            if (_specW != null)
                 for (int i = 0; i < n; i++)
                 {
-                    double f = _g.OmegaAbsolute[i] / _g.ReportOmega;
+                    nx[i] = _specW[i] * nx[i] + hx[i];
+                    if (ny != null) ny[i] = _specW[i] * ny[i] + hy[i];
+                }
+            if (_m.EnableSelfSteepening || _areaW != null)
+                for (int i = 0; i < n; i++)
+                {
+                    double f = _m.EnableSelfSteepening ? SteepeningFactor(_g.OmegaAbsolute[i], _g.ReportOmega, _m.ShockTimeS) : 1.0;
+                    if (_areaW != null) f *= _areaW[i];
                     nx[i] *= f;
                     if (ny != null) ny[i] *= f;
                 }
             Array.Copy(nx, 0, rate, 0, n);
             if (!_scalar) Array.Copy(ny, 0, rate, n, n);
+            ProjectPositive(rate);
             return _k0 * peak;
+        }
+
+        /// <summary>
+        /// WP K8a, the Hermitian weighted Kerr term (G M + M G) / 2: the index part i k0 dn a of the time-domain rate <paramref name="nx"/> is halved in place
+        /// (it is then transformed and multiplied by g by the caller, which keeps the coherent and cubic terms whole under g), and the returned spectra are
+        /// (1/2) F[i k0 dn F^-1[g A]] per polarisation.
+        /// </summary>
+        private (Complex[] hx, Complex[] hy) WeightedHalf(Complex[] state, Complex[] ax, Complex[] ay, double[] dnX, double[] dnY, Complex[] nx, Complex[] ny)
+        {
+            int n = _g.N;
+            Complex[] Half(int off, Complex[] a, double[] dn, Complex[] r)
+            {
+                var b = new Complex[n];
+                for (int i = 0; i < n; i++) b[i] = _specW[i] * state[off + i];
+                SpectralTransform.FreqToTimeInPlace(b);
+                for (int i = 0; i < n; i++)
+                {
+                    var d = Complex.ImaginaryOne * (0.5 * _k0 * dn[i]);
+                    r[i] -= d * a[i];   // half of i k0 dn a stays in the rate, under g
+                    b[i] = d * b[i];
+                }
+                SpectralTransform.TimeToFreqInPlace(b);
+                return b;
+            }
+            var hx = Half(0, ax, dnX, nx);
+            var hy = _scalar ? null : Half(n, ay, dnY, ny);
+            return (hx, hy);
         }
 
         /// <summary>The cubic-anisotropy term of the Kerr response: dA_x,y += i k0 n2 sigma electronic sum_a u_a,x|y |u_a.A|^2 (u_a.A) / A_eff, with u_a the
         /// transverse components of the cubic axes [100], [010], [001] (the delta_ijkl part of chi(3) of an m3m crystal; the isotropic part is
         /// scaled by 1 - sigma elsewhere, so that n2 is the index change for light polarised along [100]).</summary>
         private void AddCubic(Complex axi, Complex ayi, double aeff, double electronicShare, ref Complex nxi, ref Complex nyi)
+            => AddCubicTerm(_k0 * _m.N2 * electronicShare * _m.KerrAnisotropy / aeff, _m.CubicAxes, axi, ayi, ref nxi, ref nyi);
+
+        /// <summary>dA_x,y += i k sum_a u_a,x|y |u_a.A|^2 (u_a.A) at one sample. Shared by the 1-D problem (A in sqrt(W),
+        /// k = k0 n2 (1 - fR) sigma / A_eff in 1/(m W)) and the spatial problem (E in sqrt(W/m^2), k = k0 n2 s (1 - fR) sigma in m/W,
+        /// s the local n2 scale).</summary>
+        internal static void AddCubicTerm(double k, double[,] u, Complex axi, Complex ayi, ref Complex nxi, ref Complex nyi)
         {
-            double k = _k0 * _m.N2 * electronicShare * _m.KerrAnisotropy / aeff;
-            var u = _m.CubicAxes;
             for (int a = 0; a < 3; a++)
             {
                 double ux = u[a, 0], uy = u[a, 1];
@@ -489,16 +666,18 @@ namespace UltrafastEngine.Physics
 
         public double Nonlinear(Complex[] state, double z, Complex[] rate)
         {
-            if (FastPath) return NonlinearFast(state, z, rate);
+            if (FastPath || _specW != null) return NonlinearFast(state, z, rate);   // a spectral weight implies a Kerr (+ Raman) medium: the fast path's arithmetic
             int n = _g.N;
             double aeff = AreaAt(z);
             Complex[] axF = new Complex[n], ayF = null;
             Array.Copy(state, 0, axF, 0, n);
+            if (_areaW != null) for (int i = 0; i < n; i++) axF[i] *= _areaW[i];   // the pseudo-field C (Laegsgaard)
             Complex[] ax = null, ay = null;
             if (_scalar) ax = SpectralTransform.FreqToTime(axF);
             else
             {
                 ayF = new Complex[n]; Array.Copy(state, n, ayF, 0, n);
+                if (_areaW != null) for (int i = 0; i < n; i++) ayF[i] *= _areaW[i];
                 if (ParallelismSettings.MaxDegreeOfParallelism > 1 && n >= ParallelismSettings.MinLengthToParallelize)
                     Parallel.Invoke(() => ax = SpectralTransform.FreqToTime(axF), () => ay = SpectralTransform.FreqToTime(ayF));
                 else { ax = SpectralTransform.FreqToTime(axF); ay = SpectralTransform.FreqToTime(ayF); }
@@ -601,7 +780,7 @@ namespace UltrafastEngine.Physics
             {
                 for (int i = 0; i < n; i++)
                 {
-                    double f = _g.OmegaAbsolute[i] / _g.ReportOmega;
+                    double f = SteepeningFactor(_g.OmegaAbsolute[i], _g.ReportOmega, _m.ShockTimeS);
                     nxF[i] *= f;
                     if (nyF != null) nyF[i] *= f;
                 }
@@ -611,8 +790,11 @@ namespace UltrafastEngine.Physics
                 DispersiveResponses.AddRate(disp, ax, _g.OmegaAbsolute, nxF, 0, 0, double.PositiveInfinity);
                 if (!_scalar) DispersiveResponses.AddRate(disp, ay, _g.OmegaAbsolute, nyF, 0, 0, double.PositiveInfinity);
             }
+            if (_areaW != null)   // the output weight of the Laegsgaard form, on every term
+                for (int i = 0; i < n; i++) { nxF[i] *= _areaW[i]; if (nyF != null) nyF[i] *= _areaW[i]; }
             Array.Copy(nxF, 0, rate, 0, n);
             if (!_scalar) Array.Copy(nyF, 0, rate, n, n);
+            ProjectPositive(rate);
             return _k0 * peak;
         }
     }
@@ -625,7 +807,18 @@ namespace UltrafastEngine.Physics
         public int N;
         public bool Scalar;
         public double K0, N2, RamanFraction, OmegaCenter, DTime, LengthM;
+        /// <summary>With <see cref="OmegaCenter"/>: the self-steepening factor 1 + OmegaOffset / OmegaCenter of the rate (OmegaCenter = 1 / tau for a
+        /// user-set shock time tau, else the reference frequency).</summary>
         public bool SelfSteepening;
+        /// <summary>WP P11: 1 at omega &gt; 0 and 0 at omega &lt;= 0 (centred order), multiplied into the rate factor; null when the grid has no bin at omega &lt;= 0.</summary>
+        public double[] PositiveMask;
+        /// <summary>WP K8a: the spectral weight g(omega) of the Kerr term (centred order, 0 at omega &lt;= 0; <see cref="NonlinearMedium.SpectralWeight"/>), applied in
+        /// the Hermitian form (G M + M G) / 2, or null. Only with one polarisation and no Raman, cubic, rotational, user or plasma terms.</summary>
+        public double[] KerrWeight;
+        /// <summary>Cubic (m3m) Kerr anisotropy sigma (0 = none; WP X3) and the transverse components of the three cubic axes (ux0, uy0, ux1, uy1, ux2, uy2):
+        /// the device adds <see cref="EnvelopeProblem.AddCubicTerm"/> with k = k0 n2 (1 - fR) sigma / Aeff and scales the isotropic share by 1 - sigma.</summary>
+        public double CubicAnisotropy;
+        public double[] CubicAxes;
         public Complex[] RamanKernelFreq, RamanAnisoFreq, LinearRate;
         /// <summary>Orientational (gas rotational Raman) response: the padded kernel spectrum of
         /// <see cref="IPaddedKernelResponse"/> (length <see cref="AnisotropicKernels.PaddedLength"/>(N)), or null.</summary>
@@ -664,6 +857,7 @@ namespace UltrafastEngine.Physics
             int m = Math.Max(minOversample, (int)Math.Ceiling((highestHarmonic * env.OmegaCenter + w) / w));
             int p = 1; while (p < m) p <<= 1;
             Oversample = p;
+            if ((env.N / 2 - 1 + CarrierBinOf(env)) >= env.N * p / 2) throw new InvalidOperationException("internal: the field grid does not reach the top of the envelope band");
             Field = FrequencyGrid.Create(env.N * p, env.DTime / p, 0.0);
             CarrierBin = (int)Math.Round(env.OmegaCenter / env.DOmega);
             if (Math.Abs(CarrierBin * env.DOmega - env.OmegaCenter) > 1e-6 * env.DOmega)
@@ -672,6 +866,8 @@ namespace UltrafastEngine.Physics
             for (int i = 0; i < env.N; i++) if (FieldIndex(i) <= Field.N / 2) dropped++;
             DroppedBins = dropped;
         }
+
+        private static int CarrierBinOf(FrequencyGrid env) => (int)Math.Round(env.OmegaCenter / env.DOmega);
 
         public int FieldIndex(int envIndex) => Field.N / 2 + CarrierBin + (envIndex - Envelope.N / 2);
 
@@ -690,6 +886,18 @@ namespace UltrafastEngine.Physics
             return e;
         }
 
+        /// <summary>The share of sum |a|^2 that <see cref="ToField"/> leaves out at absolute omega &lt;= 0 (the field grid always reaches above the envelope band).</summary>
+        public double DroppedFraction(Complex[] envSpectrum)
+        {
+            double tot = 0, d = 0; int nf = Field.N;
+            for (int i = 0; i < Envelope.N; i++)
+            {
+                double e2 = envSpectrum[i].Real * envSpectrum[i].Real + envSpectrum[i].Imaginary * envSpectrum[i].Imaginary;
+                tot += e2; if (FieldIndex(i) <= nf / 2) d += e2;
+            }
+            return tot > 0 ? d / tot : 0;
+        }
+
         public Complex[] ToEnvelope(Complex[] fieldSpectrum)
         {
             var a = new Complex[Envelope.N];
@@ -703,13 +911,13 @@ namespace UltrafastEngine.Physics
             return a;
         }
 
-        /// <summary>Positive-frequency axis of the field grid (omega &gt; 0), carrier at CarrierBin - 1.</summary>
+        /// <summary>Positive-frequency axis of the field grid (omega &gt; 0), carrier at CarrierBin - 1; its frame is the envelope's (the pulse carrier).</summary>
         public OmegaAxis PositiveAxis()
         {
             int nf = Field.N;
             var w = new double[nf / 2 - 1];
             for (int k = 0; k < w.Length; k++) w[k] = Field.OmegaAbsolute[nf / 2 + 1 + k];
-            return new OmegaAxis(w, CarrierBin - 1);
+            return new OmegaAxis(w, CarrierBin - 1, Envelope.FrameOmega);
         }
     }
 
@@ -719,6 +927,12 @@ namespace UltrafastEngine.Physics
     /// dn = n2 [ (1-fR) (2/3) e^2 / Aeff + fR h_R * I_env ] + user responses. The (2/3) makes the
     /// cycle-averaged SPM identical to the envelope model; third-harmonic generation and self-steepening come
     /// out automatically. User responses see t_lab with optical-cycle resolution.
+    /// Vector form (WP X2, state = [E_x; E_y], used for a cubic-anisotropic (m3m) Kerr medium, where a linearly polarised pulse
+    /// makes the orthogonal wave, XPW): the electronic polarisation of the real field is
+    /// P_i = n2 (1-fR) (2/3) [ (1-sigma) (e_x^2 + e_y^2) e_i + sigma sum_a u_a,i (u_a.e)^3 ] / Aeff (the m3m chi(3) with
+    /// chi1111 (1-sigma) = 3 chi1122), whose fundamental is the envelope vector Kerr term with its 2/3 cross-phase, the coherent
+    /// A_y^2 A_x* / 3 term and <see cref="EnvelopeProblem.AddCubicTerm"/>; the Raman part is cycle-averaged as in the scalar form,
+    /// with the Hellwarth tensor: n2 fR [ (h_a * I + h_b * I_x) e_x + (h_b * Re(a_x a_y^*)) e_y ] (<see cref="EnvelopeProblem.VectorRaman"/>).
     /// </summary>
     public sealed class FieldProblem : IPropagationProblem
     {
@@ -732,29 +946,57 @@ namespace UltrafastEngine.Physics
         private readonly double _tArrival0, _tauElement;
         private readonly string _id;
         private readonly double[] _tLab;
+        /// <summary>Laegsgaard area weights per field-grid bin (at |omega|), or null.</summary>
+        private readonly double[] _areaW;
         public int Length { get; }
         public double LengthM { get; }
         public Complex[] LinearRate { get; }
+        /// <summary>True for the two-component (x, y) form (WP X2): the state is [E_x; E_y], 2 N_field entries.</summary>
+        public bool Vector => _vector;
+        private readonly bool _vector;
+        /// <summary>Vector form: the Raman kernel and its anisotropic part h_b on the field grid (<see cref="EnvelopeProblem.RamanKernels"/>), or null.</summary>
+        private readonly Complex[] _ramanTotalV, _ramanAnisoV;
 
+        /// <param name="phY">Vector form: the y linear phase on the positive axis (null: as x).</param>
+        /// <param name="ampY">Vector form: the y linear amplitude (null: as x).</param>
+        /// <param name="vector">Propagate E_x and E_y (state length 2 N_field). The extra (user, plasma, chi(2)) and rotational
+        /// responses are scalar in this mode and are refused.</param>
         public FieldProblem(FieldGridMapping map, NonlinearMedium medium, IBeamModel beam, double lengthM, double[] phPos, double[] ampPos,
-            double tArrivalAtStart, double elementCarrierGroupDelay, string elementId)
+            double tArrivalAtStart, double elementCarrierGroupDelay, string elementId, double[] phY = null, double[] ampY = null, bool vector = false)
         {
-            _map = map; _m = medium; _beam = beam; LengthM = lengthM; _id = elementId;
+            if (!vector && medium.HasCubicAnisotropy) throw new InvalidOperationException("A cubic-anisotropic Kerr medium needs vector (x, y) carrier-resolved propagation: the orthogonal wave (XPW) would be lost.");
+            if (vector && (medium.ExtraResponses.Count > 0 || medium.Rotational != null))
+                throw new InvalidOperationException("Vector carrier-resolved propagation takes the Kerr and Raman responses only; the extra (" + string.Join(", ", medium.ExtraResponses.Select(r => r.Description)) + (medium.Rotational != null ? (medium.ExtraResponses.Count > 0 ? ", " : "") + "rotational Raman" : "") + ") responses are scalar in this mode.");
+            _map = map; _m = medium; _beam = beam; LengthM = lengthM; _id = elementId; _vector = vector;
             _tArrival0 = tArrivalAtStart; _tauElement = elementCarrierGroupDelay;
             var g = map.Field;
             int nf = g.N;
-            Length = nf;
-            LinearRate = new Complex[nf];
+            if (medium.SpectralWeight != null) throw new InvalidOperationException("a spectral weight of the nonlinear rate (a coating Kerr path) is defined for the 1-D envelope problem only, not the carrier-resolved one");
+            _areaW = medium.AreaRatio == null ? null : EnvelopeProblem.AreaWeights(medium.AreaRatio, g.OmegaAbsolute.Select(Math.Abs).ToArray());
+            Length = vector ? 2 * nf : nf;
+            LinearRate = new Complex[Length];
             for (int k = 0; k < phPos.Length; k++)
             {
                 int j = nf / 2 + 1 + k;
                 var r = EnvelopeProblem.Rate(phPos[k], ampPos[k], lengthM);
                 LinearRate[j] = r;
                 LinearRate[nf - j] = Complex.Conjugate(r);
+                if (vector)
+                {
+                    var ry = EnvelopeProblem.Rate((phY ?? phPos)[k], (ampY ?? ampPos)[k], lengthM);
+                    LinearRate[nf + j] = ry;
+                    LinearRate[nf + nf - j] = Complex.Conjugate(ry);
+                }
+            }
+            if (vector)
+            {
+                if (medium.EffectiveRamanFraction > 0) (_ramanTotalV, _ramanAnisoV) = EnvelopeProblem.RamanKernels(medium.Raman, g, true);
+                _tLab = new double[nf];
+                return;
             }
             if (medium.EffectiveRamanFraction > 0)
             {
-                var h = EnvelopeProblem.NormalizedKernel(medium.Raman.Evaluate(g.Time), g.DTime);
+                var h = EnvelopeProblem.ResponseKernel(medium.Raman, g);   // band-limited like the envelope paths (a mid-IR carrier allows dt of several fs)
                 var hc = new Complex[nf];
                 for (int i = 0; i < nf; i++) hc[i] = h[i];
                 _ramanKernelFreq = SpectralTransform.TimeToFreq(hc);
@@ -766,6 +1008,7 @@ namespace UltrafastEngine.Physics
 
         public double Nonlinear(Complex[] state, double z, Complex[] rate)
         {
+            if (_vector) return NonlinearVector(state, z, rate);
             var g = _map.Field;
             int nf = g.N;
             double aeff = AreaAt(z);
@@ -773,6 +1016,7 @@ namespace UltrafastEngine.Physics
             var an = new Complex[nf];
             an[nf / 2] = state[nf / 2];
             for (int j = nf / 2 + 1; j < nf; j++) an[j] = 2.0 * state[j];
+            if (_areaW != null) for (int j = nf / 2; j < nf; j++) an[j] *= _areaW[j];   // the pseudo-field C (Laegsgaard)
             var a = SpectralTransform.FreqToTime(an);
             var e = new double[nf]; var ienv = new double[nf]; var iinst = new double[nf];
             for (int i = 0; i < nf; i++)
@@ -823,7 +1067,8 @@ namespace UltrafastEngine.Physics
             {
                 if (g.OmegaAbsolute[j] > wCut) { rate[j] = Complex.Zero; continue; }
                 double w = g.OmegaAbsolute[j];
-                double ws = _m.EnableSelfSteepening ? w : Math.Sign(w) * w0;
+                // a user shock time: w0 (1 + tau (w - w0)), clamped at 0 (it would change sign below w0 - 1/tau, which the field grid reaches)
+                double ws = _m.EnableSelfSteepening ? (double.IsNaN(_m.ShockTimeS) ? w : Math.Max(0.0, w0 * EnvelopeProblem.SteepeningFactor(w, w0, _m.ShockTimeS))) : Math.Sign(w) * w0;
                 var v = Complex.ImaginaryOne * (ws / c) * GR[j];
                 if (GI != null) v -= (Math.Abs(ws) / c) * GI[j];
                 rate[j] = v;
@@ -834,7 +1079,92 @@ namespace UltrafastEngine.Physics
                 var ec = new Complex[nf]; for (int i = 0; i < nf; i++) ec[i] = e[i];
                 DispersiveResponses.AddRate(disp, ec, g.OmegaAbsolute, rate, 0, nf / 2 + 1, wCut);
             }
+            if (_areaW != null) for (int j = nf / 2 + 1; j < nf; j++) rate[j] *= _areaW[j];   // the output weight of the Laegsgaard form, on every term
             return peak * w0 / c * 0.75; // cycle-average of (2/3)*2*I -> I : report envelope-equivalent peak
+        }
+
+        /// <summary>The vector (x, y) nonlinear rate (WP X2): Kerr with the m3m cubic term and Hellwarth Raman on the real fields (class summary).
+        /// The returned peak index uses dn_eff = (e_x P_x + e_y P_y) / (e_x^2 + e_y^2), which is the scalar dn for linear polarisation at any
+        /// azimuth, scaled by 3/4 to the cycle average like the scalar form (for elliptical light this is approximate).</summary>
+        private double NonlinearVector(Complex[] state, double z, Complex[] rate)
+        {
+            var g = _map.Field;
+            int nf = g.N, h = nf / 2;
+            double aeff = AreaAt(z);
+            var anx = new Complex[nf]; var any = new Complex[nf];
+            anx[h] = state[h]; any[h] = state[nf + h];
+            for (int j = h + 1; j < nf; j++) { anx[j] = 2.0 * state[j]; any[j] = 2.0 * state[nf + j]; }
+            if (_areaW != null) for (int j = h; j < nf; j++) { anx[j] *= _areaW[j]; any[j] *= _areaW[j]; }
+            Complex[] a = null, b = null;
+            if (ParallelismSettings.MaxDegreeOfParallelism > 1 && nf >= ParallelismSettings.MinLengthToParallelize)
+                Parallel.Invoke(() => a = SpectralTransform.FreqToTime(anx), () => b = SpectralTransform.FreqToTime(any));
+            else { a = SpectralTransform.FreqToTime(anx); b = SpectralTransform.FreqToTime(any); }
+            var ex = new double[nf]; var ey = new double[nf];
+            for (int i = 0; i < nf; i++) { ex[i] = a[i].Real; ey[i] = b[i].Real; }
+            var grx = new double[nf]; var gry = new double[nf];
+            double fR = _m.EffectiveRamanFraction;
+            bool cubic = _m.HasCubicAnisotropy;
+            if (!_m.ReplaceKerr && _m.N2 != 0)
+            {
+                double[] rx = null, ry = null, rc = null;
+                if (fR > 0)
+                {
+                    // cycle-averaged intensities from the analytic signals: |a_an|^2 / 2 = <e^2>
+                    var ix = new double[nf]; var iy = new double[nf]; var it = new double[nf]; var rxy = new double[nf];
+                    for (int i = 0; i < nf; i++)
+                    {
+                        ix[i] = (a[i].Real * a[i].Real + a[i].Imaginary * a[i].Imaginary) / (2 * aeff);
+                        iy[i] = (b[i].Real * b[i].Real + b[i].Imaginary * b[i].Imaginary) / (2 * aeff);
+                        it[i] = ix[i] + iy[i];
+                        rxy[i] = (a[i].Real * b[i].Real + a[i].Imaginary * b[i].Imaginary) / (2 * aeff);
+                    }
+                    if (_ramanAnisoV != null) EnvelopeProblem.VectorRaman(ix, iy, it, rxy, _ramanTotalV, _ramanAnisoV, g.DTime, out rx, out ry, out rc);
+                    else rx = ry = Convolution.CircularConvolveWithKernelFreq(it, _ramanTotalV, g.DTime);
+                }
+                double kIso = _m.N2 * (1 - fR) * (1 - (cubic ? _m.KerrAnisotropy : 0.0)) * (2.0 / 3.0) / aeff;
+                double kCub = cubic ? _m.N2 * (1 - fR) * _m.KerrAnisotropy * (2.0 / 3.0) / aeff : 0.0;
+                var u = _m.CubicAxes;
+                for (int i = 0; i < nf; i++)
+                {
+                    double e2 = ex[i] * ex[i] + ey[i] * ey[i];
+                    double px = kIso * e2 * ex[i], py = kIso * e2 * ey[i];
+                    if (fR > 0)
+                    {
+                        px += _m.N2 * fR * (rx[i] * ex[i] + (rc != null ? rc[i] * ey[i] : 0.0));
+                        py += _m.N2 * fR * (ry[i] * ey[i] + (rc != null ? rc[i] * ex[i] : 0.0));
+                    }
+                    if (cubic)
+                        for (int k = 0; k < 3; k++)
+                        {
+                            double p = u[k, 0] * ex[i] + u[k, 1] * ey[i], t = kCub * p * p * p;
+                            px += u[k, 0] * t; py += u[k, 1] * t;
+                        }
+                    grx[i] = px; gry[i] = py;
+                }
+            }
+            double peak = 0;
+            for (int i = 0; i < nf; i++)
+            {
+                double e2 = ex[i] * ex[i] + ey[i] * ey[i];
+                if (e2 > 0) { double d = Math.Abs((ex[i] * grx[i] + ey[i] * gry[i]) / e2); if (d > peak) peak = d; }
+            }
+            var cx = new Complex[nf]; var cy = new Complex[nf];
+            for (int i = 0; i < nf; i++) { cx[i] = grx[i]; cy[i] = gry[i]; }
+            Complex[] GX = null, GY = null;
+            if (ParallelismSettings.MaxDegreeOfParallelism > 1 && nf >= ParallelismSettings.MinLengthToParallelize)
+                Parallel.Invoke(() => GX = SpectralTransform.TimeToFreq(cx), () => GY = SpectralTransform.TimeToFreq(cy));
+            else { GX = SpectralTransform.TimeToFreq(cx); GY = SpectralTransform.TimeToFreq(cy); }
+            double c = PhysicalConstants.SpeedOfLightMPerS, w0 = _map.Envelope.ReportOmega;
+            for (int j = 0; j <= h; j++) { rate[j] = Complex.Zero; rate[nf + j] = Complex.Zero; }   // negative frequencies and DC are not driven (analytic signal)
+            for (int j = h + 1; j < nf; j++)
+            {
+                double w = g.OmegaAbsolute[j];
+                double ws = _m.EnableSelfSteepening ? (double.IsNaN(_m.ShockTimeS) ? w : Math.Max(0.0, w0 * EnvelopeProblem.SteepeningFactor(w, w0, _m.ShockTimeS))) : w0;
+                var f = Complex.ImaginaryOne * (ws / c);
+                rate[j] = f * GX[j]; rate[nf + j] = f * GY[j];
+                if (_areaW != null) { rate[j] *= _areaW[j]; rate[nf + j] *= _areaW[j]; }
+            }
+            return peak * w0 / c * 0.75;
         }
     }
 
@@ -880,11 +1210,20 @@ namespace UltrafastEngine.Physics
         public static Complex[] Propagate(IPropagationProblem p, Complex[] a0, StepperSettings st, StepStatistics stats, Action<double> progress = null)
         {
             var b = ComputeBackends.Current;
+            if (b != null && !(b is CpuBackend) && stats.OnSnapshot != null)
+            {
+                stats.Notes.Add(b.Name + ": z snapshots (outputs.zSnapshots) are taken by the CPU stepper; ran on the CPU");
+                return PropagateCpu(p, a0, st, stats, progress);
+            }
             if (b != null && !(b is CpuBackend))
             {
                 if (b is AutoBackend) return b.Propagate(p, a0, st, stats, progress);
                 if (b.Supports(p)) { stats.Notes.Add("compute back-end: " + b.Name); return b.Propagate(p, a0, st, stats, progress); }
-                stats.Notes.Add(b.Name + ": " + ((b as IDeviceBackend)?.WhyNot(p) ?? "this element is not supported") + "; ran on the CPU");
+                string why = (b as IDeviceBackend)?.WhyNot(p);
+                if (why != null && why.StartsWith(ComputeSettings.GpuMemoryLimitReason, StringComparison.Ordinal))   // an explicit back-end does not quietly fall back from a limit the user set
+                    throw new Models.ModelException("compute.gpuMemoryLimitBytes: the " + b.Name + " back-end refuses this element: " + why.Substring(ComputeSettings.GpuMemoryLimitReason.Length + 1).TrimStart()
+                        + " Raise compute.gpuMemoryLimitBytes, use compute.backend \"auto\" (runs the element on the CPU) or \"cpu\", or shrink the grid (grid.maxN, the bandwidth, transverse points).");
+                stats.Notes.Add(b.Name + ": " + (why ?? "this element is not supported") + "; ran on the CPU");
             }
             return PropagateCpu(p, a0, st, stats, progress);
         }
@@ -929,12 +1268,26 @@ namespace UltrafastEngine.Physics
                 double hs = StaticLimit(p, st); if (!double.IsInfinity(hs)) fromMax = Math.Max(fromMax, (long)Math.Ceiling(p.LengthM / hs));
                 steps = (int)Math.Min(st.MaxSteps, Math.Max(1, Math.Max(fromB, Math.Max(fromA, fromMax))));
             }
+            int nSnap = stats.OnSnapshot != null && stats.SnapshotZ != null ? stats.SnapshotZ.Length : 0;
+            int perSnap = 0;
+            if (nSnap > 0)
+            {
+                // equally spaced snapshots: a whole number of steps between them, so every snapshot lies on a step boundary
+                // (rounded up so the step count the estimate asked for is kept, but never beyond MaxSteps: then rounded down; with more
+                // snapshots than MaxSteps one step per interval is the least that can place them, and it is noted)
+                perSnap = Math.Max(1, (int)Math.Ceiling(steps / (double)nSnap));
+                if (st.FixedSteps <= 0 && perSnap * (long)nSnap > st.MaxSteps) perSnap = Math.Max(1, st.MaxSteps / nSnap);
+                steps = perSnap * nSnap;
+                if (st.FixedSteps <= 0 && steps > st.MaxSteps)
+                    stats.Notes.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} z snapshots need at least {0} steps, more than stepper.maxSteps = {1}: used {0} steps. Raise stepper.maxSteps or ask for fewer snapshots.", nSnap, st.MaxSteps));
+            }
             double h = p.LengthM / steps;
             var half = ExpL(p.LinearRate, 0.5 * h);
             var a = (Complex[])a0.Clone();
             var k = new Complex[n];
             int every = Math.Max(1, steps / 200);
             stats.Method = "rk4ip (fixed)";
+            stats.BIntegralPulseAveragedRad = 0;   // accumulated below (NaN when the problem does not report its mean-to-peak ratio)
             if (p is IBreakpoints bpf && bpf.NextBreakpoint(0) < p.LengthM) stats.Notes.Add(FixedStepsIgnoreBreakpoints);
             for (int s = 0; s < steps; s++)
             {
@@ -954,6 +1307,7 @@ namespace UltrafastEngine.Physics
                 k = new Complex[n];
                 stats.Accepted++; stats.BIntegralRad += pk * h; stats.BIntegralPulseAveragedRad += pk * rk * h;
                 stats.MinStepM = Math.Min(stats.MinStepM, h); stats.MaxStepM = Math.Max(stats.MaxStepM, h);
+                if (nSnap > 0 && (s + 1) % perSnap == 0) { int ks = (s + 1) / perSnap - 1; stats.OnSnapshot(ks, stats.SnapshotZ[ks], (Complex[])a.Clone()); }
                 if (progress != null && ((s + 1) % every == 0 || s == steps - 1)) progress((s + 1.0) / steps);
             }
             return a;
@@ -987,8 +1341,10 @@ namespace UltrafastEngine.Physics
             Complex[] half = new Complex[n], aI = new Complex[n], k1 = new Complex[n], k2 = new Complex[n], k3 = new Complex[n], k4 = new Complex[n],
                       k5 = new Complex[n], tmp = new Complex[n], beta = new Complex[n], a4 = new Complex[n];
             stats.Method = "erk4(3)-ip (adaptive, tol " + st.Tolerance.ToString("G2", System.Globalization.CultureInfo.InvariantCulture) + ")";
+            stats.BIntegralPulseAveragedRad = 0;   // accumulated below (NaN when the problem does not report its mean-to-peak ratio)
             int guard = 0;
             double lastReport = 0;
+            var snapZ = stats.OnSnapshot != null ? stats.SnapshotZ : null; int snapIdx = 0;
             while (z < L * (1 - 1e-12))
             {
                 if (++guard > st.MaxSteps) { stats.Notes.Add("maximum step count reached at z = " + z.ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + " m; finished with the last step size"); }
@@ -997,6 +1353,12 @@ namespace UltrafastEngine.Physics
                 h = Math.Min(h, StaticLimit(p, st));
                 h = AreaLimitedStep(p, z, h, st.MaxAreaChangePerStep);
                 h = Math.Max(h, Math.Min(st.MinStepM, L - z));
+                if (snapZ != null && snapIdx < snapZ.Length)
+                {
+                    // end the step exactly on the next snapshot position (stretching it by up to WallSnapFraction rather than leaving a sliver)
+                    double zs = snapZ[snapIdx];
+                    if (zs < z + h * (1 + WallSnapFraction)) h = zs - z;
+                }
                 bool onWall = false;
                 if (bp != null)
                 {
@@ -1005,6 +1367,7 @@ namespace UltrafastEngine.Physics
                     // sliver step before it (down to 1e-9 m), and the result depended on the last bits of the step size
                     if (zb < z + h * (1 + WallSnapFraction)) { h = zb - z; onWall = true; }
                 }
+                if (snapZ != null && snapIdx < snapZ.Length && snapZ[snapIdx] < z + h * (1 - 1e-9)) { h = snapZ[snapIdx] - z; onWall = false; }   // a wall stretch must not carry the step past a snapshot
                 double zEnd = onWall ? z + h * (1 - 1e-9) : z + h; // evaluate end-of-step stages on this side of a wall
                 ComplexKernels.Exp(p.LinearRate, 0.5 * h, half);
                 Mul(half, a, aI);
@@ -1038,6 +1401,11 @@ namespace UltrafastEngine.Physics
                     { var t = a; a = a4; a4 = t; t = kN; kN = k5; k5 = t; }   // a <- a4, kN <- k5 (buffers swapped, not copied)
                     if (onWall && z < L * (1 - 1e-12)) { pk = p.Nonlinear(a, z + 1e-9 * h, kN); rk = MeanToPeak(p); } // the other side of the wall
                     if (forced && err > st.Tolerance && !stats.Notes.Contains("tolerance not met at minimum step")) stats.Notes.Add("tolerance not met at minimum step");
+                    while (snapZ != null && snapIdx < snapZ.Length && z >= snapZ[snapIdx] - 1e-9 * L)
+                    {
+                        // the state a is the solution at z (taken after the wall re-evaluation above changes only the rate, not a)
+                        stats.OnSnapshot(snapIdx, snapZ[snapIdx], (Complex[])a.Clone()); snapIdx++;
+                    }
                     if (progress != null && (z / L - lastReport >= 0.005 || z >= L * (1 - 1e-12))) { lastReport = z / L; progress(Math.Min(1.0, z / L)); }
                 }
                 else stats.Rejected++;

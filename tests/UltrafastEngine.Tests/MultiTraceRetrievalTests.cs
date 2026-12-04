@@ -68,5 +68,34 @@ namespace UltrafastEngine.Tests
                 Assert.Close(fwTest, res.Pulses["test"].FwhmS, 0.05, 0, "seed " + seed + ": test duration");
             }
         }
+
+        /// <summary>Two traces only (reference SHG and the XFROG, no SHG of the test pulse): the default near-flat start falls into the wrong-direction local
+        /// minimum, so the truth is found only from a scrambled phase start (initialPhaseSpreadRad) and only for some seeds. Pins the documented limitation:
+        /// with a wide start several of 24 seeds reach G below 1e-3 with both GDDs of the right sign; the default start finds none of the first six.</summary>
+        [Test(Reference = "Kida et al. 2014: SHG(ref) + XFROG only leaves the time-direction ambiguity; multiFrog needs several starts", Tolerance = "at least 4 of 24 wide starts right (observed 11); 0 of 6 default starts")]
+        public void DoubleFrog_TwoTraces_NeedsWideStartsAndSeveralSeeds()
+        {
+            var refPulse = O("shape", "gaussian", "centerWavelengthM", RefLam, "durationFwhmS", RefFwhm, "chirp", O("gddFs2", RefGdd));
+            var rr = Measure(RefLam, RefFwhm, RefGdd, O("kind", "frog", "type", "shg", "name", "fr", "points", 128));
+            var rx = Measure(TestLam, TestFwhm, TestGdd, O("kind", "xfrog", "name", "fx", "points", 128, "reference", refPulse));
+            var terms = new List<MultiTraceTerm>
+            {
+                new MultiTraceTerm { Data = TraceData.FromInstrument(rr, "fr"), Test = "ref" },
+                new MultiTraceTerm { Data = TraceData.FromInstrument(rx, "fx"), Test = "test", Gate = "ref" },
+            };
+            int wide = 0, dflt = 0;
+            for (int seed = 1; seed <= 24; seed++)
+            {
+                var w = MultiTraceRetrieval.Run(terms, O("maxIterations", 600, "seed", seed, "initialPhaseSpreadRad", 30));
+                if (w.TraceErrors.Max() < 1e-3 && GddOf(w.Pulses["ref"]) > 0 && GddOf(w.Pulses["test"]) > 0) wide++;
+                if (seed <= 6)
+                {
+                    var d = MultiTraceRetrieval.Run(terms, O("maxIterations", 600, "seed", seed));
+                    if (d.TraceErrors.Max() < 1e-3 && GddOf(d.Pulses["ref"]) > 0) dflt++;
+                }
+            }
+            Assert.True(wide >= 4, wide + " of 24 wide starts right, expected at least 4");
+            Assert.True(dflt == 0, dflt + " of 6 default starts right: the limitation in docs/reference/retrieval.md may be outdated");
+        }
     }
 }

@@ -5,7 +5,7 @@ documentation index: [llms.txt](llms.txt).
 
 ## What this is
 
-UltrafastEngine 1.0.0 (first public release: alpha 1.0.0a1): a C# engine for nonlinear ultrafast pulse propagation through optical systems, with a
+UltrafastEngine 1.0.0: a C# engine for nonlinear ultrafast pulse propagation through optical systems, with a
 CLI (`ultrafast`), a C API, a Python package (`ultrafast`) and plugins (fitting, zemax, gpu). Inputs are a system file
 (`.ufs`) and a run spec (`run.json`), both JSON with comments; outputs are `summary.json`, `result.npz`, CSVs.
 
@@ -27,11 +27,13 @@ skills, hooks) -- see [docs/claude-code.md](docs/claude-code.md).
 
 * No NuGet packages. The core targets `net10.0` and `net48`: guard newer APIs with `#if NET`.
 * Every element type and option is declared in `src/UltrafastEngine.Core/Schema/BuiltIn*.cs`. After changing one,
-  regenerate (tests check all five):
-  `ultrafast schema system -o schemas/ufs.schema.json`, `ultrafast schema run -o schemas/run.schema.json`,
+  regenerate (tests check all six):
+  `ultrafast schema system -o schemas/ufs.schema.json`, `ultrafast schema run -o schemas/run.schema.json`, `ultrafast schema study -o schemas/study.schema.json`,
   `ultrafast reference -o docs/reference/options.md`, `python3 python/tools/gen_types.py`,
   `python3 python/tools/gen_api_docs.py`.
 * SI units, with the unit in the key name (`lengthM`, `energyJ`, `gddFs2`).
+* Docs, messages, docstrings and comments follow [docs/style.md](docs/style.md): British spelling, the term list, units in
+  prose, warnings that say what happened, where and the fix.
 * Renamed keys keep working through migrations (`src/UltrafastEngine.Core/Schema/Migrations.cs`) with a deprecation
   warning; do not remove old names.
 * New physics comes with a test against an analytic result or a published value, and a docs page section.

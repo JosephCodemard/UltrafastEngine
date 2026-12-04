@@ -43,7 +43,7 @@ for ax, (tau, length, color) in zip(axes, ((100e-15, 20e-6, BLUE), (30e-15, 1e-3
     signal = np.array([row["energy:end"] for row in scan["rows"]])
     ideal = scan["rows"][0]["instrument:ac/acFwhmS"]
     model = fwhm(delays, signal)
-    print("%3.0f fs  %5.0f um  %7.2f   %7.2f   %7.2f" % (tau * 1e15, length * 1e6, model * 1e15, ideal * 1e15, tau * math.sqrt(2) * 1e15))
+    print("%3.0f fs  %5.0f um  %7.1f   %7.1f   %7.1f" % (tau * 1e15, length * 1e6, model * 1e15, ideal * 1e15, tau * math.sqrt(2) * 1e15))
     gauss = np.exp(-4 * math.log(2) * (delays / ideal) ** 2)
     ax.plot(delays * 1e15, gauss, color="#52514e", lw=1, label="ideal instrument")
     ax.plot(delays * 1e15, signal / signal.max(), "o", color=color, ms=3, label="modelled")

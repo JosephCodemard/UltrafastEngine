@@ -12,5 +12,8 @@
 * Tests: `tests/` with `conftest.requires_engine`; slow ones need `ULTRAFAST_SLOW=1`; pyNLO cross-checks need
   `PYNLO_SRC=$PWD/third_party/pynlo/src` (`python3 tools/get_pynlo.py` fetches the pinned commit; also `pip install scipy jsonpickle`).
   LightPipes cross-checks (`test_lightpipes.py`) need `pip install LightPipes` in a private venv; it is never a dependency.
-* Type check: `mypy --follow-imports=silent src/ultrafast/build.py src/ultrafast/types.py`.
+* Type check (CI gate, `python` job): `cd python && python -m mypy` (config `[tool.mypy]` in `pyproject.toml`: `build.py`, `types.py`, `calc/`;
+  other modules are followed silently, not yet gated). `tests/test_typecheck.py` runs it and seeds a bad snippet (skipped without mypy).
+  Fix errors in the code or, for `types.py`, in `tools/gen_types.py`; a `# type: ignore[code]` needs a reason (unused ones fail).
 * Python ≥ 3.10, NumPy only (matplotlib optional for figures). Must work on arm64 macOS.
+* **A stale NativeAOT build wins over the hosted engine.** The loader tries `ultrafast/bin/native` first. An `ultrafast.dll` left there by `build_engine.py --aot` has no fitting plugin (`transform`, `fit`, `backward` and the twin fail with "needs the fitting plugin (not installed)"). Run the suite against the hosted engine with `ULTRAFAST_LIBRARY=<repo>/python/src/ultrafast/bin/hosted/UltrafastEngine.Native.dll`, or rebuild without `--aot`.

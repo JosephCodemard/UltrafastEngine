@@ -25,13 +25,21 @@ namespace UltrafastEngine.Zemax
   UltrafastEngine.Zemax thermal-lens <results dir> --element <id> --surface <n> [connection] [--dry-run]
         Write the thermal lens of a gain element into OpticStudio: surface n becomes a Gradient 1 surface,
         n(r) = n0 + Nr2 r^2 (z-averaged; set the surface thickness to the crystal length).
+  UltrafastEngine.Zemax extension [--no-pause]
+        What OpticStudio runs from Programming > User Extensions (also what no arguments do): export the open system with the export.json
+        next to the lens file (or named in UltrafastEngine.Zemax.extension.json), write <lens>.ufs into an UltrafastEngine folder beside it.
+  UltrafastEngine.Zemax install-extension [--target <folder>] [--dry-run]
+        Copy this program to <Documents>\Zemax\ZOS-API\Extensions\UltrafastEngine (never a ZOSAPI*.dll).
   UltrafastEngine.Zemax selftest
         Export the built-in fake systems (no OpticStudio needed) and run them.
 
-  connection:  (default) attach to OpticStudio in Interactive Extension mode
-               (in OpticStudio: Programming > Interactive Extension, then run this program)
-               --standalone --file <lens.zos>   start a private OpticStudio and load a file
+  connection:  --interactive (default)          attach to OpticStudio in Interactive Extension mode
+                   (in OpticStudio: Programming > Interactive Extension, then run this program)
+               --instance <n>                   Interactive Extension instance number (default 0)
+               --standalone --file <lens.zos>   start a private OpticStudio, load a file, close it on exit
+               --extension                      started by OpticStudio as a User Extension
                --opticstudio <install dir>      if the installation is not found automatically
+               --skip-version-check             try an OpticStudio older than the supported minimum (20.1)
 
 The system file can then be run anywhere (Windows/macOS/Linux):  ultrafast run system.ufs run.json -o out
 Docs: docs/plugins/zemax.md";
@@ -40,21 +48,37 @@ Docs: docs/plugins/zemax.md";
         {
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
             System.Threading.Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
-            if (args.Length == 0 || args[0] == "-h" || args[0] == "--help") { Console.WriteLine(Usage); return args.Length == 0 ? 1 : 0; }
+            // started by OpticStudio from Programming > User Extensions: no arguments (or only connection flags)
+            if (args.Length > 0 && args[0].StartsWith("--", StringComparison.Ordinal) && args[0] != "--help") args = new[] { "extension" }.Concat(args).ToArray();
+            if (args.Length == 0) args = new[] { "extension" };
+            if (args[0] == "-h" || args[0] == "--help") { Console.WriteLine(Usage); return 0; }
 #if ZOSAPI_STUBS
-            if (args[0] != "selftest") { Console.Error.WriteLine("This build of UltrafastEngine.Zemax was compiled against ZOS-API STUBS (OpticStudio was not found at build time).\nRebuild with -p:ZosApiDir=<OpticStudio install folder>. Only 'selftest' works."); return 3; }
+            if (args[0] != "selftest" && args[0] != "install-extension") { Console.Error.WriteLine("This build of UltrafastEngine.Zemax was compiled against ZOS-API STUBS (OpticStudio was not found at build time).\nRebuild with -p:ZosApiDir=<OpticStudio install folder>. Only 'selftest' works."); return 3; }
 #endif
             try
             {
-                switch (args[0].ToLowerInvariant())
+                string cmd = args[0].ToLowerInvariant();
+                // ZOSAPI_NetHelper must hook the resolution of OpticStudio's assemblies before a command method that names a ZOSAPI
+                // type is compiled (ZosConnection.cs). A failure is reported with its message by ZosSession.Open, not here.
+                if (cmd == "export" || cmd == "run" || cmd == "info" || cmd == "thermal-lens" || cmd == "extension")
+                    try { ZosApiInitializer.Initialize(ConnectionOptions.FromArgs(args).OpticStudioDirectory); } catch { }
+                switch (cmd)
                 {
                     case "export": return Export(args, runAfter: false);
                     case "run": return Export(args, runAfter: true);
                     case "info": return Info(args);
                     case "thermal-lens": return ThermalLens(args);
+                    case "extension": return ZosExtension.Run(args);
+                    case "install-extension": return ZosExtension.Install(args);
                     case "selftest": return SelfTest();
                     default: Console.Error.WriteLine("unknown command '" + args[0] + "'\n\n" + Usage); return 1;
                 }
+            }
+            catch (ZosConnectionException ex)
+            {
+                Console.Error.WriteLine("error: " + ex.Message);
+                if (args.Contains("--verbose")) Console.Error.WriteLine(ex);
+                return ex.Failure == ZosConnectionFailure.InvalidArguments ? 1 : 4;
             }
             catch (Exception ex)
             {
@@ -68,7 +92,7 @@ Docs: docs/plugins/zemax.md";
 
         private static string[] Positional(string[] a)
         {
-            var valued = new HashSet<string> { "-o", "--out", "--file", "--opticstudio", "--save-sample", "--record" };
+            var valued = new HashSet<string>(ConnectionOptions.ValuedFlags) { "-o", "--out", "--save-sample", "--record", "--element", "--surface" };
             var r = new List<string>();
             for (int i = 1; i < a.Length; i++)
             {
@@ -81,28 +105,16 @@ Docs: docs/plugins/zemax.md";
 
         private static ZosConnection Connect(string[] a)
         {
-            bool standalone = a.Contains("--standalone") || Opt(a, "--file") != null;
-            var c = ZosConnection.Connect(standalone ? ConnectionMode.Standalone : ConnectionMode.Extension, Opt(a, "--opticstudio"));
-            if (Opt(a, "--file") != null) c.Load(Path.GetFullPath(Opt(a, "--file")));
-            Console.WriteLine("Connected to OpticStudio (" + (standalone ? "standalone" : "Interactive Extension") + "): " + (string.IsNullOrEmpty(c.System.SystemFile) ? "(untitled)" : c.System.SystemFile));
+            var options = ConnectionOptions.FromArgs(a);
+            if (options.FileToLoad != null) options.FileToLoad = Path.GetFullPath(options.FileToLoad);
+            var c = ZosConnection.Connect(options, Console.WriteLine);
+            Console.WriteLine("System: " + (string.IsNullOrEmpty(c.System.SystemFile) ? "(untitled)" : c.System.SystemFile));
             return c;
         }
 
         internal static (SystemDescription System, ZemaxSample Sample) ExportFrom(IOpticStudio os, ExportConfig cfg, Action<string> log)
         {
-            var opt = new SamplerOptions
-            {
-                WavelengthsUm = cfg.SampleWavelengthsUm(),
-                KeepCurrentWavelengths = string.Equals(cfg.SamplingMode, "zemax", StringComparison.OrdinalIgnoreCase),
-                BatchSize = cfg.BatchSize,
-                GeometryFromOperands = !string.Equals(cfg.Geometry, "batchRayTrace", StringComparison.OrdinalIgnoreCase),
-                CarrierUm = cfg.CarrierUm(),
-                BeamWaist = cfg.BeamWaistM.HasValue ? cfg.BeamWaistM.Value / os.LensUnitToMeters : (double?)null,
-                BeamWaistToSurface1 = cfg.BeamWaistToSurface1M / os.LensUnitToMeters,
-                BeamM2 = cfg.BeamM2,
-                CoatingOperand = cfg.CoatingOperand,
-                Log = log
-            };
+            var opt = cfg.ToSamplerOptions(os, log);
             if (opt.WavelengthsUm != null)
                 log(string.Format(CultureInfo.InvariantCulture, "Sampling {0} wavelengths {1:F1}-{2:F1} nm (carrier {3:F2} nm)", opt.WavelengthsUm.Count, opt.WavelengthsUm.Min() * 1e3, opt.WavelengthsUm.Max() * 1e3, opt.CarrierUm * 1e3));
             var sample = Sampler.Sample(os, opt);
@@ -110,7 +122,7 @@ Docs: docs/plugins/zemax.md";
             var sys = SystemBuilder.Build(sample, cfg, notes);
             foreach (var w in sample.Warnings) log("  WARNING: " + w);
             foreach (var n in notes) log("  " + n);
-            log("System: " + sys.Elements.Count + " elements (" + sys.Elements.Count(e => e.Type == "bulk") + " nonlinear passes, " + sys.Elements.Count(e => e.Type == "interface") + " surfaces)");
+            log("System: " + sys.Elements.Count + " elements (" + sys.Elements.Count(e => e.Type == "bulk" || e.Type == "crystal") + " nonlinear passes, " + sys.Elements.Count(e => e.Type == "interface") + " surfaces)");
             return (sys, sample);
         }
 

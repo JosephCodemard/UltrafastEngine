@@ -146,6 +146,17 @@
       ],
       "description": "Partially coherent beam: a run over coherent modes (docs/reference/transverse.md#partial-coherence)"
     },
+    "analysis": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/obj.analysis"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "Analyses that rerun the system (docs/reference/run-spec.md#pedestal-decomposition)"
+    },
     "fit": {
       "anyOf": [
         {
@@ -638,7 +649,7 @@
     },
     "obj.transverse": {
       "type": "object",
-      "description": "Spatial model of an element (docs/reference/spatial-models.md).",
+      "description": "Spatial model of an element (docs/reference/transverse.md).",
       "properties": {
         "model": {
           "type": "string",
@@ -715,8 +726,15 @@
           "type": "integer",
           "description": "Streaming: a linear spatial element propagates the stored frequencies in blocks of this many, so its propagator holds a block instead of all of them and a block-sized work buffer is added (saves memory for blocks under half the stored frequencies); the result does not depend on it. 0 = all at once Default: 0."
         },
+        "boundaryEnergyThreshold": {
+          "type": "number",
+          "description": "Share of the exit energy in the outer 15 % of the grid radius above which the 'gridBoundary' validity flag is raised (the grid is too small there) Default: 1e-3."
+        },
+        "adaptiveGrid": {
+          "description": "Repeat an element that trips boundaryEnergyThreshold on a wider grid -- true (once, twice the extent and points) or {maxWidenings, factor}; summary.json 'gridBoundary' names the worst element (docs/reference/transverse.md#grid-boundary-check) Default: false."
+        },
         "absorbingBoundary": {
-          "description": "Linear elements: absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures) Default: false."
+          "description": "Absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures) Default: false."
         },
         "comment": {
           "description": "Free text."
@@ -913,7 +931,7 @@
     },
     "obj.stepper": {
       "type": "object",
-      "description": "Nonlinear solver (docs/reference/solvers.md).",
+      "description": "Nonlinear solver (docs/reference/nonlinear.md#steppers).",
       "properties": {
         "method": {
           "type": "string",
@@ -1035,6 +1053,17 @@
           "enum": ["all", "used"],
           "description": "Transverse profiles kept in the result: all (after every element) or used (only where an instrument or the end reads one, and before such an element); used saves memory on large grids Default: all."
         },
+        "zSnapshots": {
+          "type": "integer",
+          "description": "Field snapshots along z inside every propagating nonlinear element (bulk, fibre ...): N positions z = k L / N, k = 1..N (the last is the element output), written as el_<id>_zsnap_* arrays in result.npz; 0 = off. Counted in the memory estimate (N x grid points x 40 B per element) Default: 0."
+        },
+        "zSnapshotElements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Element ids that take the z snapshots (default: every nonlinear propagating element)"
+        },
         "comment": {
           "description": "Free text."
         },
@@ -1056,11 +1085,11 @@
       "properties": {
         "backend": {
           "type": "string",
-          "description": "Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl) Default: cpu."
+          "description": "Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl, metal) Default: cpu."
         },
         "threads": {
           "type": "integer",
-          "description": "Worker threads (0 = all cores) Default: 0."
+          "description": "Worker threads (0 = all cores); also the most points a study runs at once Default: 0."
         },
         "fft": {
           "type": "string",
@@ -1071,6 +1100,13 @@
           "type": "integer",
           "description": "GPU device index (ultrafast devices lists them) Default: -1 (first suitable)."
         },
+        "devices": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "GPU back-ends: device indices over which a study's ensemble points are split, in order (ultrafast devices lists them); the result equals the one-device result bit for bit, a device that fails hands its points to the others or the CPU, and the limits below apply to each device. An index may appear twice. Replaces device for ensembles; the CLI --device overrides it. Default: none (device is used)"
+        },
         "gpuMinPoints": {
           "type": "integer",
           "description": "backend auto: smallest problem (complex samples) sent to a GPU; smaller ones stay on the CPU Default: 8192 (1-D), 32768 (spatial); 0 for an explicit GPU back-end."
@@ -1079,14 +1115,22 @@
           "type": "number",
           "description": "The run is refused before it starts when its estimated memory (shown in validate and in the run notes) is above this; 0 = no limit. A warning is given above 80 % of the free physical memory whatever this is (docs/reference/memory.md) [B] Default: 0."
         },
+        "gpuMemoryLimitBytes": {
+          "type": "number",
+          "description": "GPU back-ends: the most device memory the engine may use. An element that would need more runs on the CPU with backend auto, and is refused with an explicit GPU back-end; 0 = no limit (docs/reference/memory.md) [B] Default: 0."
+        },
+        "gpuUtilisation": {
+          "type": "number",
+          "description": "GPU back-ends: the fraction of wall time the device may be busy, above 0 and at most 1. After each element propagation of busy time t the engine sleeps t (1/u - 1); 0 or 1 = no cap (docs/reference/speed.md) Default: 0."
+        },
         "deviceSlots": {
           "type": "integer",
           "description": "GPU back-ends: element propagations running on one device at the same time (parallel studies, fits); when all are busy, auto runs the element on the CPU and an explicit back-end waits Default: 4."
         },
         "precision": {
           "type": "string",
-          "enum": ["double", "mixed"],
-          "description": "double: everything in double precision. mixed (GPU back-ends, 1-D envelope and chi(2) elements): the nonlinear operator and its FFTs in single precision, the state and the linear step in double; energy and spectrum agree with double to about 1e-6, the intensity floor below about -85 dB is rounding noise, so a run whose instruments ask for more than 70 dB of dynamic range is refused Default: double."
+          "enum": ["double", "mixed", "single"],
+          "description": "double: everything in double precision. mixed (GPU back-ends, 1-D envelope and chi(2) elements): the nonlinear operator and its FFTs in single precision, the state and the linear step in double. single (GPU back-ends, 1-D envelope and chi(2) elements): the state, the linear step and the nonlinear operator in single precision, so FP32-only devices (Apple GPUs) can run them; other elements run in double, or on the CPU when the device has no double precision. Both warn with the expected difference from double (energy and spectrum to about 1e-6); the intensity floor below about -85 dB is rounding noise, so a run whose instruments ask for more than 70 dB of dynamic range is refused Default: double."
         },
         "comment": {
           "description": "Free text."
@@ -1144,6 +1188,87 @@
       },
       "additionalProperties": false
     },
+    "obj.analysis": {
+      "type": "object",
+      "description": "Analyses of a run (docs/reference/run-spec.md#pedestal-decomposition).",
+      "properties": {
+        "pedestalDecomposition": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.pedestalDecomposition"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Where the energy before and behind the pulse comes from: reruns with each source off"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.pedestalDecomposition": {
+      "type": "object",
+      "description": "Pedestal decomposition: energy per window per source (docs/reference/run-spec.md#pedestal-decomposition).",
+      "properties": {
+        "windowsS": {
+          "description": "Windows [[t0, t1], ...] in s from the pulse peak (negative before it), or objects {name, fromS, toS}"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Sources to separate: input (pulse.pedestal), ghosts, hitran (gas lines), raman, nonlinear; default all five"
+        },
+        "at": {
+          "type": "string",
+          "description": "Where the field is read (end, or a probed element id) Default: end."
+        },
+        "attribution": {
+          "type": "string",
+          "enum": ["both", "leaveOneOut"],
+          "description": "both: also a run with only each source on (needed for the trace fit); leaveOneOut: only the runs with one source off Default: both."
+        },
+        "target": {
+          "type": "object",
+          "description": "A measured pedestal to explain: {timesS, relativeIntensities} (time from the peak, intensity relative to the peak); default the simulated pedestal"
+        },
+        "weightFloor": {
+          "type": "number",
+          "description": "Trace fit: each sample is weighted by 1 / (|target| + weightFloor max|target|) Default: 1e-3."
+        },
+        "maxPoints": {
+          "type": "integer",
+          "description": "Samples of the traces written for the figure Default: 4000."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["windowsS"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "obj.fitting:fit": {
       "type": "object",
       "description": "Fit (fitting plugin). (docs/plugins/fitting.md#fitting) [plugin: fitting]",
@@ -1157,7 +1282,7 @@
         },
         "estimator": {
           "type": "string",
-          "enum": ["levenbergMarquardt", "cmaes", "mcmc"],
+          "enum": ["levenbergMarquardt", "cmaes", "mcmc", "bayesian"],
           "description": "Fitting algorithm (plugins may register more) Default: levenbergMarquardt."
         },
         "maxIterations": {
@@ -1181,6 +1306,23 @@
             "$ref": "#/definitions/obj.fitting:surface"
           },
           "description": "Smooth surfaces: several numbers (e.g. the knots of a spectral phase) as Chebyshev series of a condition variable, with smoothness penalties in both directions"
+        },
+        "batch": {
+          "type": "string",
+          "enum": ["auto", "on", "off"],
+          "description": "Evaluate the conditions of one evaluation, and the points a population estimator or the Jacobian evaluates together, as one batch: on a GPU back-end they share device launches (auto); on = batch on any back-end (threads), off = one simulation after the other Default: auto."
+        },
+        "ensemble": {
+          "type": "integer",
+          "description": "Largest number of simulations of one batch that share a device launch (batching only) Default: 64."
+        },
+        "warmStart": {
+          "type": "boolean",
+          "description": "Keep the residuals of every evaluation in a process-wide cache keyed by the content of the compiled system, the condition and the data files; an identical evaluation (a re-fit, constraint rounds, a changed estimator) reads them instead of simulating. Results equal a cold fit Default: true."
+        },
+        "warmStartMB": {
+          "type": "number",
+          "description": "Size bound of the warm-start cache in MB (least recently used entries are dropped) Default: 64."
         },
         "freezeGrid": {
           "type": "boolean",
@@ -1229,7 +1371,73 @@
         },
         "seed": {
           "type": "integer",
-          "description": "Random seed (CMA-ES, MCMC) Default: 1."
+          "description": "Random seed (CMA-ES, MCMC, Bayesian optimisation) Default: 1."
+        },
+        "evaluations": {
+          "type": "integer",
+          "description": "Bayesian optimisation: total simulations (initial design included) Default: 60."
+        },
+        "initialPoints": {
+          "type": "integer",
+          "description": "Bayesian optimisation: simulations of the initial design (the start plus a Latin hypercube) Default: max(5, 5 n)."
+        },
+        "logCost": {
+          "type": "boolean",
+          "description": "Bayesian optimisation: model the logarithm of the cost Default: true."
+        },
+        "profile": {
+          "type": "boolean",
+          "description": "Profile-likelihood intervals (68 % and 95 %) for the parameters: one constrained fit per interval end, valid where the covariance sigma is not (bounds, non-linear models) Default: false."
+        },
+        "profileParameters": {
+          "type": "array",
+          "description": "Names of the parameters to profile (default: all)"
+        },
+        "profileMaxRuns": {
+          "type": "integer",
+          "description": "Constrained fits allowed per interval end Default: 12."
+        },
+        "spectralBands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/obj.fitting:band"
+          },
+          "description": "Wavelength bands whose energy fraction is reported per condition and spectrometer next to the centroid and rms width"
+        },
+        "terms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/obj.fitting:shapeTerm"
+          },
+          "description": "Shape metrics of the simulated spectrum or output pulse driven towards a target: residual (metric - target) / sigma joins the cost"
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/obj.fitting:shapeConstraint"
+          },
+          "description": "Shape metrics held below, above or at a limit, by a penalty or an augmented Lagrangian (rounds of fits)"
+        },
+        "constraintMethod": {
+          "type": "string",
+          "enum": ["penalty", "augmentedLagrangian"],
+          "description": "How constraints are enforced: penalty weight raised every round, or multipliers updated every round (exact at a finite weight) Default: augmentedLagrangian."
+        },
+        "penaltyWeight": {
+          "type": "number",
+          "description": "Starting weight mu of the squared constraint violation (in units of chi^2 per squared constraint scale) Default: 100."
+        },
+        "penaltyGrowth": {
+          "type": "number",
+          "description": "Factor that mu grows by when a round did not satisfy the constraints (augmented Lagrangian: when the violation fell by less than 4x) Default: 10."
+        },
+        "constraintRounds": {
+          "type": "integer",
+          "description": "Most rounds (fits) of the constraint handling Default: 10."
+        },
+        "constraintTolerance": {
+          "type": "number",
+          "description": "Largest accepted violation, in units of the constraint scale Default: 1e-3."
         },
         "comment": {
           "description": "Free text."
@@ -1298,7 +1506,7 @@
           "description": "Multi-condition fit: one value per training condition instead of one shared value Default: false."
         },
         "prior": {
-          "description": "Gaussian prior: sigma (mean = initial) or {mean, sigma}"
+          "description": "Gaussian prior: sigma (mean = initial) or {mean, sigma, side: both|upper|lower, location: label}; pulse/energyScale is a factor on the pulse energy"
         },
         "comment": {
           "description": "Free text."
@@ -1515,6 +1723,168 @@
         }
       },
       "required": ["name", "variable"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.fitting:band": {
+      "type": "object",
+      "description": "A wavelength band for the spectral metrics of a fit (fitting plugin). (docs/plugins/fitting.md#fit-diagnostics) [plugin: fitting]",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Label Default: fromNm-toNm."
+        },
+        "fromNm": {
+          "type": "number",
+          "description": "Lower edge [nm] Default: 0."
+        },
+        "toNm": {
+          "type": "number",
+          "description": "Upper edge (omit: no upper edge, e.g. everything above 1100 nm) [nm]"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.fitting:shapeTerm": {
+      "type": "object",
+      "description": "A shape metric as a cost term of a fit (fitting plugin). (docs/plugins/fitting.md#shape-metrics-terms-and-constraints) [plugin: fitting]",
+      "properties": {
+        "metric": {
+          "type": "string",
+          "enum": ["centroidNm", "rmsWidthNm", "bandFraction", "edgeLowNm", "edgeHighNm", "edgeWidthNm", "fwhmS", "mainLobeFraction", "satelliteCount", "peakPowerW", "energyJ", "gddFs2", "systemGddFs2"],
+          "description": "The number read from the simulated run (spectrum: of a spectrometer; the rest: of the output pulse)"
+        },
+        "target": {
+          "type": "number",
+          "description": "Value the metric is driven to [metric unit]"
+        },
+        "sigma": {
+          "type": "number",
+          "description": "Miss that counts as one unit of chi^2 [metric unit]"
+        },
+        "weight": {
+          "type": "number",
+          "description": "Multiplies the squared residual Default: 1."
+        },
+        "name": {
+          "type": "string",
+          "description": "Label in the report Default: the metric."
+        },
+        "instrument": {
+          "type": "string",
+          "description": "Spectrometer name (spectrum metrics) Default: the first spectrometer."
+        },
+        "condition": {
+          "type": "string",
+          "description": "Training condition read (multi-condition fits) Default: the first training condition."
+        },
+        "fromNm": {
+          "type": "number",
+          "description": "bandFraction / gddFs2 band: lower edge [nm] Default: 0."
+        },
+        "toNm": {
+          "type": "number",
+          "description": "bandFraction / gddFs2 band: upper edge [nm]"
+        },
+        "level": {
+          "type": "number",
+          "description": "edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe Default: 0.1."
+        },
+        "atNm": {
+          "type": "number",
+          "description": "gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band) [nm] Default: the carrier."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["metric", "target", "sigma"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.fitting:shapeConstraint": {
+      "type": "object",
+      "description": "A constraint on a shape metric of a fit (fitting plugin). (docs/plugins/fitting.md#shape-metrics-terms-and-constraints) [plugin: fitting]",
+      "properties": {
+        "metric": {
+          "type": "string",
+          "enum": ["centroidNm", "rmsWidthNm", "bandFraction", "edgeLowNm", "edgeHighNm", "edgeWidthNm", "fwhmS", "mainLobeFraction", "satelliteCount", "peakPowerW", "energyJ", "gddFs2", "systemGddFs2"],
+          "description": "The number read from the simulated run"
+        },
+        "relation": {
+          "type": "string",
+          "enum": ["atMost", "atLeast", "equals"],
+          "description": "metric <= value, metric >= value or metric = value"
+        },
+        "value": {
+          "type": "number",
+          "description": "The limit [metric unit]"
+        },
+        "scale": {
+          "type": "number",
+          "description": "Unit of the violation (tolerances and weights refer to it) [metric unit] Default: abs(value), or 1 when value is 0."
+        },
+        "name": {
+          "type": "string",
+          "description": "Label in the report Default: the metric."
+        },
+        "instrument": {
+          "type": "string",
+          "description": "Spectrometer name (spectrum metrics) Default: the first spectrometer."
+        },
+        "condition": {
+          "type": "string",
+          "description": "Training condition read (multi-condition fits) Default: the first training condition."
+        },
+        "fromNm": {
+          "type": "number",
+          "description": "bandFraction / gddFs2 band: lower edge [nm] Default: 0."
+        },
+        "toNm": {
+          "type": "number",
+          "description": "bandFraction / gddFs2 band: upper edge [nm]"
+        },
+        "level": {
+          "type": "number",
+          "description": "edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe Default: 0.1."
+        },
+        "atNm": {
+          "type": "number",
+          "description": "gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band) [nm] Default: the carrier."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["metric", "relation", "value"],
       "patternProperties": {
         "^_": {}
       },
@@ -2893,7 +3263,16 @@
         },
         "shgAcceptanceFwhmM": {
           "type": "number",
-          "description": "SHG crystal acceptance (SH wavelength FWHM) [m]"
+          "description": "SHG crystal acceptance (SH wavelength FWHM, Gaussian); same as a numeric response [m]"
+        },
+        "response": {
+          "description": "Phase-matching / spectral response of the second-harmonic gate (an intensity curve over the SH wavelength): a number (Gaussian FWHM, m) or {shape: gaussian | sinc2 | table, fwhmM, detuningM, wavelengthsM, values}. A fit parameter: instrument:NAME/response (number) or instrument:NAME/response/fwhmM. The output toccKappa follows it"
+        },
+        "probeResponse": {
+          "description": "Spectral response of the detected fundamental (probe) channel, an intensity curve over the fundamental wavelength: the same forms as response. A feature spectrally apart from the main pulse is weighted by it. Fit path instrument:NAME/probeResponse"
+        },
+        "satellites": {
+          "description": "true or {thresholdFactor (10, x the floor), mainWindowS (5 x trace FWHM around the highest reading is left out; 0: the cluster holding it), mergeS, ghostToleranceDb (3), matchToleranceS, maxCount (20), sources: [{name, delayS} or {name, plateThicknessM, groupIndex, orders}]}: finds the satellites in the trace, flags the gate artefacts (level = square of the mirrored feature), matches known sources and estimates the noise floor"
         },
         "polarization": {
           "description": "\"total\", \"x\", \"y\" or an analyser angle in degrees Default: \"total\"."
@@ -4260,6 +4639,87 @@
         "windowAroundPeakS": {
           "type": "number",
           "description": "Pre / post-pulse contrast is read outside this distance from the peak [s] Default: 5 x FWHM."
+        },
+        "model": {
+          "type": "string",
+          "enum": ["analytic", "propagated"],
+          "description": "analytic: the correlation of the intensities with the depth rectangle; propagated: the crossed beams through the crystal with the chi(2) stepper, one 1-D sum-frequency run per column Default: analytic."
+        },
+        "beamHeightM": {
+          "type": "number",
+          "description": "propagated: height H of the flat-top overlap (the area W x H sets the intensities) [m] Default: beamWidthM."
+        },
+        "deffPmPerV": {
+          "type": "number",
+          "description": "propagated: effective nonlinear coefficient of the sum-frequency process [pm/V] Default: 2."
+        },
+        "samplingEnergyJ": {
+          "type": "number",
+          "description": "propagated: energy of the sampling pulse over the overlap [J] Default: the pulse energy."
+        },
+        "steps": {
+          "type": "integer",
+          "description": "propagated: fixed RK4IP steps through the crystal (0: from the walk and the coupling) Default: 0."
+        },
+        "samplesPerPixel": {
+          "type": "integer",
+          "description": "propagated: columns averaged per pixel Default: ceil(2 pixel delay / pulse FWHM), at most 16."
+        },
+        "faceReflections": {
+          "type": "boolean",
+          "description": "Ghosts from two reflections between the crystal faces: the pulse under test follows itself by 2 n_g L / (c cos a) with intensity R^2 (a post-pulse), the sampling pulse likewise (a pre-pulse in the trace) Default: false."
+        },
+        "faceReflectancePt": {
+          "type": "number",
+          "description": "Intensity reflectance R of one face at the pulse under test (ghost intensity R^2) Default: Fresnel, normal incidence, ((n-1)/(n+1))^2."
+        },
+        "faceReflectanceSampling": {
+          "type": "number",
+          "description": "The same at the sampling pulse Default: Fresnel, normal incidence."
+        },
+        "ghostDelayPtS": {
+          "type": "number",
+          "description": "Ghost delay of the pulse under test (e.g. a window in the beam), instead of 2 n_g L / (c cos a) [s]"
+        },
+        "ghostDelaySamplingS": {
+          "type": "number",
+          "description": "Ghost delay of the sampling pulse, instead of 2 n_g L / (c cos a) [s]"
+        },
+        "airScatterFraction": {
+          "type": "number",
+          "description": "Fraction of the signal energy scattered in the air before the detector: an even floor over all pixels of that fraction of the mean signal Default: 0."
+        },
+        "stripeWidthM": {
+          "type": "number",
+          "description": "Width of a neutral-density stripe on the detector (switches the stripe filter on) [m]"
+        },
+        "stripeCentreM": {
+          "type": "number",
+          "description": "Centre of the stripe from the middle of the overlap [m] Default: 0."
+        },
+        "stripeTransmission": {
+          "type": "number",
+          "description": "Intensity transmission of the stripe Default: 0.01."
+        },
+        "stripeCorrection": {
+          "type": "boolean",
+          "description": "Divide the stripe's transmission out of the reported trace (the scatter floor is amplified with it) Default: false."
+        },
+        "fibreCount": {
+          "type": "integer",
+          "description": "Fibres of a linear array that replaces the camera (adds fibre_* outputs); 0: camera only Default: 0."
+        },
+        "fibrePitchM": {
+          "type": "number",
+          "description": "Fibre pitch (with fibreCount) [m]"
+        },
+        "fibreCoreM": {
+          "type": "number",
+          "description": "Fibre core diameter: each fibre integrates the signal over it (with fibreCount) [m]"
+        },
+        "fibreCentreM": {
+          "type": "number",
+          "description": "Centre of the array from the middle of the overlap [m] Default: 0."
         },
         "kind": {
           "type": "string"

@@ -30,8 +30,23 @@ def series():
     return style._theme["series"]
 
 
+_STYLE = "ultrafast"
+
+
+def use(name: str = "ultrafast") -> None:
+    """Plot style (``ultrafast.plotting.use_style``) of the figures and animation frames this example makes afterwards."""
+    global _STYLE
+    _STYLE = name
+    style.use_style(name)
+
+
 def fig(w: float, h: float):
-    style.set_theme(dark=False)
+    style.use_style(_STYLE)
+    mpl, _ = style._plt()
+    if _STYLE != "ultrafast":                  # axes are added after the figure exists: the non-default styles must be in force for them too
+        mpl.rcParams.update(style._rc())
+    else:
+        mpl.rcdefaults()
     return style._figure(w, h)
 
 

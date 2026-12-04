@@ -123,6 +123,9 @@ namespace UltrafastEngine.Plugins
         public void RegisterResultExtension(IResultExtension extension) => PluginManager.ResultExtensions.Add(extension);
         public void RegisterReporter(IRunReporter reporter) => PluginManager.Reporters.Add(reporter);
         public void RegisterCommand(ICliCommand command) => PluginManager.Commands[command.Name] = command;
+        /// <summary>A JSON command answered by <c>Commands.Execute</c>, so the CLI, the C API (<c>uf_command</c>) and Python
+        /// (<c>ultrafast.command</c>) all reach it: <c>{"command": name, ...}</c> in, a JSON object out. The handler gets the request and its base directory.</summary>
+        public void RegisterJsonCommand(string name, Func<JsonObject, string, JsonObject> handler) => Commands.PluginHandlers[name] = handler;
         /// <summary>A compute back-end (e.g. a GPU): selected with the run spec's "compute": {"backend": name}.</summary>
         public void RegisterBackend(Numerics.IComputeBackend backend) => Numerics.ComputeBackends.Register(backend);
         /// <summary>A pulse-retrieval algorithm (FROG, d-scan, ...): available to "ultrafast retrieve" and the API.</summary>

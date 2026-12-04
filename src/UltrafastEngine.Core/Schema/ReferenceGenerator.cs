@@ -16,6 +16,7 @@ namespace UltrafastEngine.Schema
         {
             ("system", "System file", "Top-level keys of a `.ufs` system file."),
             ("run", "Run spec", "Top-level keys of a run spec (`run.json`). Plugins add keys (see *Plugin keys*)."),
+            ("study", "Study", "Top-level keys of a parameter study (`study.json`)."),
             ("pulse", "Pulse", "`run.pulse`."),
             ("grid", "Grid", "`run.grid`."),
             ("physics", "Physics", "`run.physics`."),

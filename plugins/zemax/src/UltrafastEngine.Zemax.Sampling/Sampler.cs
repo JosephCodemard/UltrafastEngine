@@ -37,6 +37,10 @@ namespace UltrafastEngine.Zemax
         public bool SampleAoi { get; set; } = true;
         public bool SampleNormals { get; set; } = true;
         public CoatingOperandSpec CoatingOperand { get; set; }
+        /// <summary>Read the Zernike Standard Coefficients at the carrier (null: not read).</summary>
+        public ZernikeExport Zernike { get; set; }
+        /// <summary>Read the paraxial marginal and chief rays at the carrier (null: not read).</summary>
+        public ParaxialExport Paraxial { get; set; }
         public Action<string> Log { get; set; } = Console.WriteLine;
     }
 
@@ -73,6 +77,7 @@ namespace UltrafastEngine.Zemax
                 }
             }
             var recs = new List<Rec>();
+            double[][] frames = null;
             double maxMismatch = double.NaN;
             var sw = Stopwatch.StartNew();
             try
@@ -82,6 +87,8 @@ namespace UltrafastEngine.Zemax
                     os.SetWavelengths(new[] { opt.CarrierUm });
                     ReadBeam(os, last, opt, res);
                 }
+                if (opt.Zernike != null) ReadZernike(os, opt, res, log);
+                if (opt.Paraxial != null) ReadParaxial(os, opt, res, log);
                 var queue = new Queue<double>(opt.KeepCurrentWavelengths ? original.Select(w => w.Um) : opt.WavelengthsUm ?? throw new ArgumentException("no wavelengths to sample"));
                 int batchSize = Math.Max(1, opt.BatchSize), batchNo = 0;
                 while (queue.Count > 0)
@@ -98,7 +105,7 @@ namespace UltrafastEngine.Zemax
                         log("  NOTE: OpticStudio accepted only " + set + " wavelengths at once -- batch size reduced.");
                     }
                     double t0 = sw.Elapsed.TotalSeconds;
-                    recs.AddRange(TraceBatch(os, batch, last, opt, res.Warnings, ref maxMismatch));
+                    recs.AddRange(TraceBatch(os, batch, last, opt, res.Warnings, ref maxMismatch, ref frames));
                     batchNo++;
                     log(string.Format(CultureInfo.InvariantCulture, "  batch {0}: {1} wavelengths {2:F1}-{3:F1} nm traced to {4} surfaces in {5:F1} s",
                         batchNo, batch.Count, batch.Min() * 1e3, batch.Max() * 1e3, last, sw.Elapsed.TotalSeconds - t0));
@@ -126,6 +133,7 @@ namespace UltrafastEngine.Zemax
             res.Gl = Take(r => r.Gl); res.Gm = Take(r => r.Gm); res.Gn = Take(r => r.Gn);
             res.Index = Take(r => r.Index); res.Opl = Take(r => r.Opl); res.AoiRad = Take(r => r.Aoi);
             res.Nx = Take(r => r.Nx); res.Ny = Take(r => r.Ny); res.Nz = Take(r => r.Nz);
+            res.Frames = frames;
             res.VignetteSurface = valid.Select(r => r.Vignette).ToArray();
             if (opt.CoatingOperand != null) res.Coating = valid.Select(r => r.Coating).ToArray();
             return res;
@@ -140,7 +148,7 @@ namespace UltrafastEngine.Zemax
             public CoatingSample[] Coating;
         }
 
-        private static List<Rec> TraceBatch(IOpticStudio os, List<double> um, int last, SamplerOptions opt, List<string> warnings, ref double maxMismatch)
+        private static List<Rec> TraceBatch(IOpticStudio os, List<double> um, int last, SamplerOptions opt, List<string> warnings, ref double maxMismatch, ref double[][] frames)
         {
             int nw = um.Count;
             var recs = um.Select(u => new Rec
@@ -173,6 +181,7 @@ namespace UltrafastEngine.Zemax
                 if (!opt.GeometryFromOperands) throw new InvalidOperationException("GetGlobalMatrix failed (" + ex.Message + "); use geometry \"operands\".", ex);
                 warnings.Add("GetGlobalMatrix unavailable (" + ex.Message + "): geometry cross-check skipped, normals left in local coordinates.");
             }
+            if (haveMatrix && frames == null) frames = gm;
             (double, double, double) Rot(double[] g, double x, double y, double z) => (g[0] * x + g[1] * y + g[2] * z, g[3] * x + g[4] * y + g[5] * z, g[6] * x + g[7] * y + g[8] * z);
             for (int w = 0; w < nw; w++)
             {
@@ -270,6 +279,39 @@ namespace UltrafastEngine.Zemax
                 for (int s = 1; s <= last; s++) { res.BeamRadius[s] = v[2 * (s - 1)]; res.BeamWaist[s] = v[2 * (s - 1) + 1]; }
             }
             catch (Exception ex) { res.Warnings.Add("Gaussian beam operands failed (" + ex.Message + "): give nonlinear elements a beam in the export config."); }
+        }
+
+        /// <summary>Zernike Standard Coefficients at the carrier (WDE set to the carrier alone, wave 1). A failure is a warning, not
+        /// an error: the export goes on without the wavefront element.</summary>
+        private static void ReadZernike(IOpticStudio os, SamplerOptions opt, ZemaxSample res, Action<string> log)
+        {
+            var z = opt.Zernike;
+            try
+            {
+                os.SetWavelengths(new[] { opt.CarrierUm });
+                var d = os.ReadZernikeStandard(z.Field, 1, z.MaxTerm, z.Sampling);
+                if (d?.NollWaves == null || d.NollWaves.Length == 0) throw new InvalidOperationException("no coefficients returned");
+                if (d.NollWaves.Any(v => double.IsNaN(v) || double.IsInfinity(v))) throw new InvalidOperationException("non-finite coefficients returned");
+                d.WavelengthUm = opt.CarrierUm; d.Field = z.Field; d.Sampling = z.Sampling;
+                res.Zernike = d;
+                log(string.Format(CultureInfo.InvariantCulture, "  Zernike Standard Z1..Z{0} of field {1} at {2:F2} nm ({3}x{3} pupil): rms of Z4..Z{0} {4:G4} waves",
+                    d.NollWaves.Length, z.Field, opt.CarrierUm * 1e3, z.Sampling, Math.Sqrt(d.NollWaves.Skip(3).Sum(v => v * v))));
+            }
+            catch (Exception ex) { res.Warnings.Add("Zernike Standard Coefficients failed (" + ex.Message + "): no wavefront element exported."); }
+        }
+
+        /// <summary>Paraxial marginal and chief rays at the carrier (WDE set to the carrier alone, wave 1). A failure is a warning.</summary>
+        private static void ReadParaxial(IOpticStudio os, SamplerOptions opt, ZemaxSample res, Action<string> log)
+        {
+            try
+            {
+                os.SetWavelengths(new[] { opt.CarrierUm });
+                var d = ParaxialReader.Read(os, 1, opt.Paraxial.Field);
+                d.WavelengthUm = opt.CarrierUm;
+                res.Paraxial = d;
+                if (d.LastSurface >= 3) log("  " + ParaxialReader.Describe(d));
+            }
+            catch (Exception ex) { res.Warnings.Add("paraxial rays failed (" + ex.Message + "): no ABCD matrices exported."); }
         }
 
         /// <summary>Sample wavelengths (um), evenly spaced in frequency between the limits (nm).</summary>

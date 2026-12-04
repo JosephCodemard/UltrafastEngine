@@ -73,6 +73,47 @@ namespace UltrafastEngine.Materials
         }
     }
 
+    /// <summary>
+    /// Tabulated complex index n + ik of an absorbing material (a metal), linear in wavelength, end values held outside the table.
+    /// It is both the real index and the absorption: alpha = 4 pi k / lambda (1/m), so ThinFilm.ComplexIndex recovers n + ik and a mirror
+    /// whose "after" is this material gets the complex Fresnel coefficients (physics convention exp(-i omega t), k &gt; 0).
+    /// Catalogue form: {"model": "tabulatedNk", "wavelengthsUm": [...], "n": [...], "k": [...]} with ascending wavelengths.
+    /// </summary>
+    public sealed class TabulatedNkIndex : IRefractiveIndex, IAttenuation
+    {
+        private readonly double[] _l, _n, _k; private readonly string _d;
+        public TabulatedNkIndex(double[] wavelengthsUm, double[] n, double[] k, string name)
+        {
+            if (wavelengthsUm == null || wavelengthsUm.Length < 2 || n == null || k == null || n.Length != wavelengthsUm.Length || k.Length != wavelengthsUm.Length)
+                throw new ModelException("tabulatedNk needs wavelengthsUm, n and k of equal length (at least 2).");
+            for (int i = 1; i < wavelengthsUm.Length; i++)
+                if (!(wavelengthsUm[i] > wavelengthsUm[i - 1])) throw new ModelException("tabulatedNk: wavelengthsUm must be strictly ascending (row " + i + ").");
+            _l = wavelengthsUm; _n = n; _k = k;
+            _d = name + " (n + ik table, " + wavelengthsUm[0].ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + "-" + wavelengthsUm[wavelengthsUm.Length - 1].ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + " um)";
+        }
+        public string Description => _d;
+        private static double At(double[] x, double[] y, double v)
+        {
+            if (v <= x[0]) return y[0];
+            if (v >= x[x.Length - 1]) return y[y.Length - 1];
+            int lo = 0, hi = x.Length - 1;
+            while (hi - lo > 1) { int m = (lo + hi) / 2; if (x[m] <= v) lo = m; else hi = m; }
+            return y[lo] + (v - x[lo]) / (x[hi] - x[lo]) * (y[hi] - y[lo]);
+        }
+        public void Evaluate(double[] omega, double[] nOut)
+        {
+            for (int i = 0; i < omega.Length; i++) nOut[i] = omega[i] > 0 ? At(_l, _n, Wl.OmegaToLambdaUm(omega[i])) : double.NaN;
+        }
+        void IAttenuation.Evaluate(double[] omega, double[] alpha)
+        {
+            for (int i = 0; i < omega.Length; i++)
+            {
+                double lm = Wl.OmegaToLambdaM(omega[i]);
+                alpha[i] = omega[i] > 0 ? 4 * Math.PI * At(_l, _k, lm * 1e6) / lm : 0;
+            }
+        }
+    }
+
     /// <summary>Cauchy: n = A + B/lambda^2 + C/lambda^4 + ... (lambda in um). JSON: {"kind":"cauchy","coefficients":[A,B,C,...]}</summary>
     public sealed class CauchyIndex : IRefractiveIndex
     {
@@ -210,6 +251,8 @@ namespace UltrafastEngine.Materials
         public double Co2Ppm { get; }
 
         private static double Svp(Constants k, double T) => Math.Exp(k.Svp[0] * T * T + k.Svp[1] * T + k.Svp[2] + k.Svp[3] / T);
+        /// <summary>Saturation vapour pressure of water (Pa) at <paramref name="temperatureK"/> (the CIPM-2007 / Ciddor formula of the catalogue).</summary>
+        public static double SaturationVapourPressurePa(double temperatureK) => Svp(K, temperatureK);
         private static double Enhancement(Constants k, double p, double t) => k.Enh[0] + k.Enh[1] * p + k.Enh[2] * t * t;
 
         /// <summary>Mole fraction of water vapour: enhancement factor x RH x saturation vapour pressure / pressure (CIPM-2007 / Ciddor).</summary>

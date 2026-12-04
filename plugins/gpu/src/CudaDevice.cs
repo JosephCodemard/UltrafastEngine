@@ -49,6 +49,7 @@ namespace UltrafastEngine.Plugins.Gpu
         public readonly delegate* unmanaged[Cdecl]<int*, int, int, int, int> CufftPlan1d;
         public readonly delegate* unmanaged[Cdecl]<int, IntPtr, int> CufftSetStream;
         public readonly delegate* unmanaged[Cdecl]<int, ulong, ulong, int, int> CufftExecZ2Z;
+        public readonly delegate* unmanaged[Cdecl]<int, ulong, ulong, int, int> CufftExecC2C;   // single precision (WP G3)
         public readonly delegate* unmanaged[Cdecl]<int, int> CufftDestroy;
         // cuBLAS (optional)
         public readonly delegate* unmanaged[Cdecl]<IntPtr*, int> CublasCreate;
@@ -100,6 +101,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 CufftPlan1d = (delegate* unmanaged[Cdecl]<int*, int, int, int, int>)cufft.Get("cufftPlan1d");
                 CufftSetStream = (delegate* unmanaged[Cdecl]<int, IntPtr, int>)cufft.Get("cufftSetStream");
                 CufftExecZ2Z = (delegate* unmanaged[Cdecl]<int, ulong, ulong, int, int>)cufft.Get("cufftExecZ2Z");
+                if (cufft.Find("cufftExecC2C") != IntPtr.Zero) CufftExecC2C = (delegate* unmanaged[Cdecl]<int, ulong, ulong, int, int>)cufft.Get("cufftExecC2C");
                 CufftDestroy = (delegate* unmanaged[Cdecl]<int, int>)cufft.Get("cufftDestroy");
             }
             if (cublas != null)
@@ -213,6 +215,7 @@ namespace UltrafastEngine.Plugins.Gpu
     {
         internal readonly CudaApi Api;
         internal readonly IntPtr Ctx, Module;
+        private IntPtr _singleModule;
         internal readonly int Dev;
         private readonly Dictionary<string, IntPtr> _functions = new Dictionary<string, IntPtr>();
         private readonly Dictionary<string, IntPtr> _extraModules = new Dictionary<string, IntPtr>();
@@ -252,21 +255,28 @@ namespace UltrafastEngine.Plugins.Gpu
             lock (_functions) _extraModules[kernelName] = mod;
         }
 
+        protected override void BuildSingle(string source)
+        {
+            MakeCurrent();
+            _singleModule = Load(Api, Compile(Api, _cc, source, "ultrafast_kernels_f32.cu", true));
+        }
+
         /// <summary>PTX for compute capability <paramref name="cc"/> (falls back to older virtual architectures when
         /// NVRTC does not know the device's).</summary>
-        private static byte[] Compile(CudaApi api, int cc, string source, string fileName)
+        private static byte[] Compile(CudaApi api, int cc, string source, string fileName, bool single = false)
         {
             var src = Encoding.ASCII.GetBytes(source + "\0");
             var name = Encoding.ASCII.GetBytes(fileName + "\0");
             string lastLog = "";
             var archs = new List<int> { cc };
             foreach (var a in new[] { 90, 89, 86, 80, 75, 70, 61, 60, 52 }) if (a < cc && !archs.Contains(a)) archs.Add(a);
-            var ptrs = stackalloc byte*[3];
+            var ptrs = stackalloc byte*[4];
             foreach (var arch in archs)
             {
                 IntPtr prog;
                 fixed (byte* s = src) fixed (byte* nm = name) api.Check(api.NvrtcCreateProgram(&prog, s, nm, 0, null, null), "nvrtcCreateProgram");
-                var opts = new[] { "--gpu-architecture=compute_" + arch, "-DUF_CUDA=1", "--fmad=false" }.Select(o => Encoding.ASCII.GetBytes(o + "\0")).ToArray();
+                var opts = (single ? new[] { "--gpu-architecture=compute_" + arch, "-DUF_CUDA=1", "--fmad=false", "-D" + Kernels.SingleDefine + "=1" }
+                                   : new[] { "--gpu-architecture=compute_" + arch, "-DUF_CUDA=1", "--fmad=false" }).Select(o => Encoding.ASCII.GetBytes(o + "\0")).ToArray();
                 var handles = opts.Select(o => System.Runtime.InteropServices.GCHandle.Alloc(o, System.Runtime.InteropServices.GCHandleType.Pinned)).ToArray();
                 try
                 {
@@ -305,7 +315,8 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 if (_functions.TryGetValue(name, out var f)) return f;
                 var b = Encoding.ASCII.GetBytes(name + "\0");
-                var mod = _extraModules.TryGetValue(name, out var m) ? m : Module;
+                var mod = _extraModules.TryGetValue(name, out var m) ? m
+                        : name.EndsWith(Kernels.SingleSuffix, StringComparison.Ordinal) && _singleModule != IntPtr.Zero ? _singleModule : Module;
                 fixed (byte* p = b) Api.Check(Api.ModuleGetFunction(&f, mod, p), "cuModuleGetFunction " + name);
                 _functions[name] = f;
                 return f;
@@ -314,9 +325,10 @@ namespace UltrafastEngine.Plugins.Gpu
 
         public override GpuBuffer Alloc(long bytes)
         {
+            Reserve(bytes);
             MakeCurrent();
-            ulong p; Api.Check(Api.MemAlloc(&p, (nuint)Math.Max(16, bytes)), "cuMemAlloc (" + bytes + " bytes)");
-            Track(bytes);
+            ulong p;
+            try { Api.Check(Api.MemAlloc(&p, (nuint)Math.Max(16, bytes)), "cuMemAlloc (" + bytes + " bytes)"); } catch { Track(-bytes); throw; }
             return new CuBuffer(this, p, bytes);
         }
 
@@ -383,7 +395,8 @@ namespace UltrafastEngine.Plugins.Gpu
                     var a = args[i];
                     if (a.Kind == 0) vals[i] = ((CuBuffer)a.Buffer).Ptr;
                     else if (a.Kind == 1) { vals[i] = 0; *(int*)&vals[i] = a.I; }
-                    else *(double*)&vals[i] = a.D;
+                    else if (a.Kind == 2) *(double*)&vals[i] = a.D;
+                    else { vals[i] = 0; *(float*)&vals[i] = (float)a.D; }
                     ptrs[i] = &vals[i];
                 }
                 _c.Api.Check(_c.Api.LaunchKernel(f, (uint)groups, 1, 1, (uint)_c.GroupSize, 1, 1, 0, S, ptrs, null), "cuLaunchKernel " + kernel);
@@ -414,15 +427,17 @@ namespace UltrafastEngine.Plugins.Gpu
 
             public override void Finish() { _c.MakeCurrent(); _c.Api.Check(_c.Api.StreamSynchronize(S), "cuStreamSynchronize"); }
 
-            public override IVendorFft VendorFft(int n, int batch)
+            public override IVendorFft VendorFft(int n, int batch, bool single = false)
             {
-                if (_c.Api.CufftPlan1d == null) return null;
+                if (_c.Api.CufftPlan1d == null || (single && _c.Api.CufftExecC2C == null)) return null;
+                long work = (single ? 8L : 16L) * n * batch;   // an upper-bound estimate of the plan's work area (cuFFT does not report it before creation), counted against compute.gpuMemoryLimitBytes
+                try { _c.Reserve(work); } catch (GpuException) { return null; }   // over the cap: the built-in FFT (its scratch goes through Alloc) takes over
                 _c.MakeCurrent();
                 int plan;
-                int e = _c.Api.CufftPlan1d(&plan, n, 0x69 /* CUFFT_Z2Z */, batch);
-                if (e != 0) return null;
+                int e = _c.Api.CufftPlan1d(&plan, n, single ? 0x29 /* CUFFT_C2C */ : 0x69 /* CUFFT_Z2Z */, batch);
+                if (e != 0) { _c.Track(-work); return null; }
                 _c.Api.CufftSetStream(plan, S);
-                return new CuFft(_c, plan);
+                return new CuFft(_c, plan, work, single);
             }
 
             public override bool VendorDgemmRowMajor(GpuBuffer a, GpuBuffer b, GpuBuffer c, int m, int n, int k, long bOff, long cOff)
@@ -450,16 +465,18 @@ namespace UltrafastEngine.Plugins.Gpu
 
         private sealed class CuFft : IVendorFft
         {
-            private readonly CudaContext _c; private readonly int _plan;
-            public CuFft(CudaContext c, int plan) { _c = c; _plan = plan; }
+            private readonly CudaContext _c; private readonly int _plan; private long _work; private readonly bool _single;
+            public CuFft(CudaContext c, int plan, long work, bool single) { _c = c; _plan = plan; _work = work; _single = single; }
             public void Execute(GpuBuffer data, int exponentSign)
             {
                 _c.MakeCurrent();
                 var p = ((CuBuffer)data).Ptr;
                 // cuFFT: CUFFT_FORWARD (-1) = exp(-i ...), CUFFT_INVERSE (+1) = exp(+i ...), both unnormalised
-                _c.Api.Check(_c.Api.CufftExecZ2Z(_plan, p, p, exponentSign < 0 ? -1 : 1), "cufftExecZ2Z");
+                int dir = exponentSign < 0 ? -1 : 1;
+                if (_single) _c.Api.Check(_c.Api.CufftExecC2C(_plan, p, p, dir), "cufftExecC2C");
+                else _c.Api.Check(_c.Api.CufftExecZ2Z(_plan, p, p, dir), "cufftExecZ2Z");
             }
-            public void Dispose() { _c.MakeCurrent(); _c.Api.CufftDestroy(_plan); }
+            public void Dispose() { _c.MakeCurrent(); _c.Api.CufftDestroy(_plan); _c.Track(-_work); _work = 0; }
         }
     }
 }

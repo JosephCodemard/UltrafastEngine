@@ -13,6 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(RepoRoot)src/UltrafastEngine.Core/UltrafastEngine.Core.csproj" Private="false" />
+    <InternalsVisibleTo Include="UltrafastEngine.Tests" />
   </ItemGroup>
   <Import Project="$(RepoRoot)build/Plugin.targets" />
 </Project>

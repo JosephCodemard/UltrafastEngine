@@ -69,12 +69,27 @@ namespace UltrafastEngine.Numerics
     public sealed class ComputeSettings
     {
         public int Device = -1;
+        /// <summary>compute.devices: GPU device indices over which a study's ensemble points are split (null or empty: only <see cref="Device"/>).
+        /// An index may appear twice: that device then takes two parts on separate streams.</summary>
+        public int[] Devices;
         public int GpuMinPoints;
         /// <summary>Concurrent element propagations per device (0: back-end default).</summary>
         public int DeviceSlots;
-        /// <summary>"double" (default) or "mixed": GPU back-ends evaluate the nonlinear operator in single precision (docs/reference/speed.md).</summary>
+        /// <summary>compute.gpuMemoryLimitBytes: most device memory the engine may use (0: no limit). A problem whose device memory is above it runs on the CPU
+        /// with "auto" and is refused with an explicit GPU back-end.</summary>
+        public long GpuMemoryLimitBytes;
+        /// <summary>Start of the reason a device back-end gives (<see cref="IDeviceBackend.WhyNot"/>) for an element above <see cref="GpuMemoryLimitBytes"/>:
+        /// "auto" runs such an element on the CPU, an explicit back-end throws (Steppers.Propagate).</summary>
+        public const string GpuMemoryLimitReason = "above compute.gpuMemoryLimitBytes";
+        /// <summary>compute.gpuUtilisation: the fraction of wall time the device may be busy, in (0, 1]; 0 or 1: no cap.</summary>
+        public double GpuUtilisation;
+        /// <summary>"double" (default), "mixed" (GPU back-ends: the nonlinear operator in single precision) or "single" (GPU back-ends:
+        /// the state, the linear step and the nonlinear operator in single precision; FP32-only devices usable); docs/reference/speed.md.</summary>
         public string Precision = "double";
         public bool Mixed => string.Equals(Precision, "mixed", StringComparison.OrdinalIgnoreCase);
+        public bool Single => string.Equals(Precision, "single", StringComparison.OrdinalIgnoreCase);
+        /// <summary>True for "mixed" and "single".</summary>
+        public bool Reduced => Mixed || Single;
         public Serialization.JsonObject Options;
     }
 
@@ -137,6 +152,13 @@ namespace UltrafastEngine.Numerics
 
         /// <summary>When set, every run uses this back-end whatever its spec says (CLI --backend).</summary>
         public static string OverrideName { get; set; }
+
+        /// <summary>When above 0, every run uses this as compute.threads (CLI --threads), compute.memoryLimitBytes (--memory-limit), compute.gpuMemoryLimitBytes
+        /// (--gpu-memory-limit) or compute.gpuUtilisation (--gpu-utilisation) whatever its spec says; set when a run spec is parsed.</summary>
+        public static int OverrideThreads { get; set; }
+        public static long OverrideMemoryLimitBytes { get; set; }
+        public static long OverrideGpuMemoryLimitBytes { get; set; }
+        public static double OverrideGpuUtilisation { get; set; }
 
         /// <summary>When >= 0, every run uses this device index (CLI --device).</summary>
         public static int OverrideDevice { get; set; } = -1;

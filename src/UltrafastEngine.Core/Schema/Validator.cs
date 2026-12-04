@@ -22,6 +22,18 @@ namespace UltrafastEngine.Schema
         {
             var w = new List<string>();
             if (sys == null) return w;
+            // top-level keys: whatever the system spec does not declare was kept in Extra
+            var sysSpec = OptionRegistry.Get("system", "");
+            if (sys.Extra.Count > 0 && sysSpec != null)
+            {
+                var names = sysSpec.AllParams().Select(p => p.Name).ToList();
+                foreach (var kv in sys.Extra)
+                {
+                    if (Universal.Contains(kv.Key) || kv.Key.StartsWith("_", StringComparison.Ordinal)) continue;
+                    var sug = OptionRegistry.Suggest(kv.Key, names);
+                    w.Add("System file: unknown parameter \"" + kv.Key + "\"" + (sug != null ? " (did you mean \"" + sug + "\"?)" : "") + " -- it is ignored.");
+                }
+            }
             foreach (var e in sys.Elements)
             {
                 var spec = OptionRegistry.Get("element", e.Type);
@@ -52,6 +64,19 @@ namespace UltrafastEngine.Schema
                     if (spec == null) continue;
                     CheckObject(i, spec, "Instrument '" + (i.GetString("name") ?? kind) + "' (" + kind + ")", w, new[] { "instrumentCommon" });
                 }
+            return w.Distinct().ToList();
+        }
+
+        /// <summary>Unknown or mistyped keys of a study (top level, parameters, objective, sensitivity, coherence).
+        /// <paramref name="inline"/>: the study keys sit in an API request, which also carries "command" and "study".</summary>
+        public static List<string> CheckStudy(JsonObject study, bool inline = false)
+        {
+            var w = new List<string>();
+            var spec = OptionRegistry.Get("study", "");
+            if (study == null || spec == null) return w;
+            var o = study;
+            if (inline) { o = new JsonObject(); foreach (var kv in study) if (kv.Key != "command" && kv.Key != "study") o.Set(kv.Key, kv.Value); }
+            CheckObject(o, spec, "Study", w);
             return w.Distinct().ToList();
         }
 

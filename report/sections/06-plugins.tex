@@ -1,0 +1,148 @@
+\section{Plugins}\label{sec:plugins}
+
+Capabilities that depend on outside software, or that not everyone needs, are plugins discovered at start-up
+(\code{ultrafast plugins list}). A plugin can add element types, instruments, models, run modes, retrieval methods,
+compute back-ends and command-line commands. Table~\ref{tab:plugins} lists the plugins of \ver; the three that
+change what can be modelled or how fast are described below.
+
+\begin{table}[H]
+\centering\tabsize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.1cm}X@{}}
+\toprule
+plugin & purpose \\
+\midrule
+fitting & \code{transform} elements (fittable spectral phase and amplitude, energy, polarisation, replicas, phase noise, ASE pedestals, wavefront errors, with passivity, causality and smoothness constraints); fits to recorded instrument data with Levenberg--Marquardt, CMA-ES or MCMC, priors, instrument-response parameters, an influence map and provenance; backward propagation of a measured field to the input \\
+coatings & linear analysis of dielectric multilayers, design generators, tolerances, reverse engineering of measured mirrors, the nonlinear coating operator and two validation levels \\
+ao & deformable mirror, SLM, spectral shaper and AOPDF elements; holography, wavefront-control and sensorless algorithms; closed-loop pulse shaping \\
+gpu & CUDA, OpenCL and Metal compute back-ends \\
+hitran & gas absorption and dispersion from HITRAN line lists (Voigt lines, partition sums) in air gaps and in the environment air, checked against HAPI for H$_2$O, CO$_2$ and O$_2$ \\
+twin & digital twin of a lab: multi-condition fit, validation on held-out conditions with credible bands, prediction, next-measurement planner, drift tracking \\
+zemax & export of a sequential OpticStudio system to a system file (sampler, system builder, Zernike and paraxial-matrix export); tested against a simulated ZOS-API, and the engine does not need it \\
+\bottomrule
+\end{tabularx}
+\caption{Plugins. The ZOS-API libraries that the zemax plugin needs come from the user's own OpticStudio installation and are not part of the engine.}
+\label{tab:plugins}
+\end{table}
+
+\subsection{Coatings}
+
+The coatings plugin analyses a dielectric multilayer (a mirror, an anti-reflection coat, a chirped or Gires--Tournois mirror)
+before it is used in a propagation. From a stack it computes the complex reflection and transmission, the group delay and
+its derivatives, the field in every layer, the stored energy and what a spectrophotometer or a white-light interferometer
+would report. The stored energy obeys the Wigner relation: stored energy over power equals the group delay.
+
+\paragraph{Design and tolerances.} Generators produce Bragg, chirped, double-chirped and Gires--Tournois starting designs.
+Manufacturing tolerances are propagated by Monte Carlo and by the delta method, for reflectance, group delay and GDD.
+
+\paragraph{Reverse engineering.} A vendor sends $R(\lambda)$ and a GDD curve, never the layers. The nonlinear behaviour of
+a coating, $\gamma_c=n_2L_\mathrm{eff}$, depends on the layers, and many layer sequences reproduce the same two curves within
+the noise. \code{fit_stack} therefore returns an \emph{ensemble} of accepted stacks, with the spread of $\gamma_c$, instead
+of one answer: the data fix $\gamma_c$ and its spread, not the thicknesses. In the worked example a hidden 36-layer
+mirror gives 17 accepted stacks of 34 to 38 layers; their layers differ from the hidden mirror by 15\,nm rms, yet the
+hidden $\gamma_c$ lies within 0.8 standard deviations of the ensemble mean at every wavelength from 840 to 1000\,nm
+(relative spread 7 to 26\,\%).
+
+\paragraph{Nonlinear coating in a propagation.} The Level~1 \code{coating} operator of a \code{transform} element
+applies the nonlinear phase of a mirror bounce, from the standing wave of the carrier in the high-index layers
+($\gamma_c(\lambda)$), together with free carriers, so a multi-pass cell with chirped mirrors includes the coating's own
+Kerr effect. The per-mirror report gives the B-integral of the bounce next to the rest of the pass and the damage margin.
+For a 60-layer double-chirped mirror, 40\,\textmu J and 300\,fs on a beam of 0.7\,mm, the B per bounce is 0.011\,rad, a quarter
+of the B of the 1.3\,m of air next to it.
+
+\paragraph{Validation levels.} Level~2 is a quasi-static nonlinear transfer matrix and Level~3 a one-dimensional nonlinear
+FDTD. Table~\ref{tab:coatlevels} compares them on a 20-layer mirror and a Gires--Tournois mirror with 300\,fs Gaussian
+pulses. At first order (B of a few mrad per bounce) Level~1 and the operator agree with the FDTD to 1--3\,\%. The
+departure grows with the index change; for a strongly driven mirror the relative error of the Level~1 B is about $2B$
+($B$ in rad). For a pulse shorter than the stack's group delay (60\,fs on the Gires--Tournois mirror) Level~2 gives half
+the FDTD's B and \code{nonlinear_compare} flags the case.
+
+\begin{table}[H]
+\centering\tabsize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+case & $B$ of Level 1 & Level 2 / Level 3 & Level 1 / Level 3 \\
+\midrule
+20 layers, $I=3\times10^{15}\unit{W/m^2}$ & $3.46\times10^{-3}$\,rad & 1.002 & 1.008 \\
+20 layers, $I=3\times10^{16}\unit{W/m^2}$ & $3.46\times10^{-2}$\,rad & 1.023 & 1.082 \\
+GTI, $I=2\times10^{14}\unit{W/m^2}$ & $3.60\times10^{-3}$\,rad & 0.962 & 0.972 \\
+GTI, $I=2\times10^{15}\unit{W/m^2}$ & $3.60\times10^{-2}$\,rad & 0.967 & 0.936 \\
+GTI, 60\,fs (flagged) & $3.27\times10^{-3}$\,rad & 0.475 & 0.974 \\
+\bottomrule
+\end{tabular}
+\caption{The three levels of the nonlinear coating (\code{CoatingValidationTests}); GTI is the Gires--Tournois mirror.}
+\label{tab:coatlevels}
+\end{table}
+
+\paragraph{Analytic checks.} The Bragg peak reflectance $R=((n_0-Y)/(n_0+Y))^2$ with $Y=(n_H/n_L)^{2N}n_s$ and the band edges
+agree to $10^{-12}$; the quarter-wave group delay at the centre to $10^{-6}$; the Wigner relation to $10^{-6}$ for s and p
+at 50$^\circ$ and 62$^\circ$; the Gires--Tournois group delay, GDD and reflection against the Airy formula
+\citep{kuhl1986} to $10^{-6}$, $10^{-5}$ and $10^{-10}$; $R+T+A=1$ to $10^{-13}$; the Level~1 weight against a brute-force
+sliced transfer matrix to $2\times10^{-4}$; and a thick layer on a perfect conductor against $B=6k_0n_2IL$ to $10^{-6}$. The
+FDTD reflection converges at second order and agrees with the transfer matrix to $10^{-3}$ at 192 cells per wavelength.
+
+\subsection{Adaptive optics, beam shaping and pulse shaping}
+
+The ao plugin adds four parametric device elements; stroke, coupling, grey-level curves and birefringence are parameters you
+set, and none is a vendor model.
+\begin{itemize}
+\item \code{deformableMirror}: actuator layout (square, hexagonal, ring, explicit), Gaussian influence function with a
+  coupling at one pitch, stroke, drive bits, wavefront $2\cos(\mathrm{aoi})\times$ surface. The beam sees an achromatic
+  phase $k\times\mathrm{OPD}$.
+\item \code{slm}: pixels, fill factor, grey levels through a voltage-to-phase curve, liquid-crystal dispersion, cross-talk.
+\item \code{spectralShaper}: a pixelated Fourier-plane mask of a 4f shaper, as a spectral transfer function. Pixel gaps
+  produce side pulses at $2\pi/\delta\omega$ \citep{weiner2000}.
+\item \code{aopdf}: programmed spectral phase and amplitude with a finite acoustic window, efficiency and a spurious replica.
+\end{itemize}
+A tiled-array source gives per-channel piston, tilt, delay and amplitude. The Python module \code{ultrafast.algorithms}
+provides Gerchberg--Saxton and weighted holograms, Bolduc and double-phase encoding, modal wavefront control, Shack--Hartmann
+slope reconstruction and sensorless optimisers (stochastic parallel-gradient descent with a scale-free default step).
+\code{optimise_shaper} runs a closed-loop pulse-shaper optimisation with CMA-ES, a genetic algorithm, gradients or PCGPA.
+A simulated bench drives the engine like a laboratory.
+
+\paragraph{Checks.} The SLM blazed efficiency follows $[\sin(\pi/N)/(\pi/N)]^2$ (Goodman); an influence function at one
+pitch equals its coupling; the Strehl ratio follows Mar\'echal, $\exp(-\sigma^2)$; the closed loop follows $(1-g)^k$; an
+AOPDF recovers a known GDD to 0.5\,\% and TOD to 2\,\% (a 256-level pixel shaper 1\,\% and 3\,\%); a grating-pair
+separation found by the optimiser agrees with Treacy's formula to 1\,\%; and the focusing enhancement of a transmission
+matrix follows $(\pi/4)(N-1)+1$ to 0.6\,\% \citep{vellekoop2007}. In the example, a $10\times10$ deformable mirror,
+calibrated by poking every actuator and run in a closed loop, restores the focus of a beam with defocus, astigmatism and
+coma (0.30, 0.20 and 0.15 waves rms) from a Strehl ratio of 0.32 to about 0.9.
+
+\subsection{GPU back-ends}\label{sec:gpu}
+
+The gpu plugin adds three back-ends for nonlinear propagation: \code{cuda} (NVIDIA GPUs of compute capability 5.0 or newer,
+with the driver and NVRTC; cuFFT and cuBLAS are used when found), \code{opencl} (any OpenCL 1.2 device with double
+precision; with single precision also devices without it) and \code{metal} (Apple GPUs, single precision only, since Metal
+has no double precision). Nothing is linked at build time: the plugin loads on every machine and reports what it found, and
+without a GPU every run stays on the CPU. Device results agree with the CPU to rounding (about $10^{-15}$ relative in the
+self-test).
+
+A back-end receives a whole nonlinear segment (linear operator, nonlinear operator, length and stepper settings) and
+returns the field at its end, so the field stays on the device for all steps and the host reads back a few hundred
+numbers per step. The device runs one-dimensional envelope propagation (Kerr, Raman, self-steepening, vector fields, rotational
+Raman of gases, expression and two-photon responses compiled into kernels), radial and cartesian spatial envelope
+propagation with the paraxial or UPPE coupling, $\chi^{(2)}$ crystals in the one-dimensional and spatial models,
+ionisation, and the rate equations of gain media. Callbacks, position-dependent properties and carrier-resolved fields stay
+on the CPU, and a note says so. With \code{backend=auto} an element goes to the device only when it has at least 8192
+complex samples (1-D) or 32768 (spatial), since each step costs 50 to 150 kernel launches of a few microseconds.
+
+Three precision settings exist. In double precision (the default) the result equals the CPU to rounding. With
+\code{mixed}, the nonlinear operator including its FFTs runs in single precision while the state, the linear step and the
+Runge--Kutta combinations stay double. With \code{single}, the state is kept as a compensated pair of single-precision
+numbers, the linear propagator carries a correction of its rounded norm, and the step error uses the exact embedded
+difference, which lets devices without double precision (Apple GPUs) run envelope and $\chi^{(2)}$ elements. Both reduced
+modes warn with the expected error and are refused when an instrument asks for more than 70\,dB of dynamic range. Parameter
+studies run their points as one device ensemble, and \code{compute.devices} splits an ensemble over several devices with a
+result that equals the one-device result bit for bit. Optional limits on threads, host memory, device memory and the
+fraction of time the device may be busy are available for shared workstations. Section~\ref{sec:bench} gives measured
+accuracy and speed.
+
+\subsection{Fitting, digital twin and gas lines}
+
+The fitting plugin closes the gap between the design and the lab in four steps: a model with fittable spectral phase,
+amplitude, energy, polarisation, replicas and phase noise; a fit to the instruments' recorded data; three result layers
+(simulated, inferred, believed) with an influence map; and a fitted system file for new inputs. Fits batch the conditions
+of one evaluation and the points of a Jacobian into shared device launches, and a content-keyed cache answers repeated
+evaluations. The twin plugin builds on it: a multi-condition fit, validation against held-out conditions, credible
+bands, a planner for the next measurement and drift tracking. The hitran plugin gives line-by-line air with ring-down
+carried by \code{grid.tail}; real H$_2$O and CO$_2$ lines (202\,412) on a 2\,ns grid take 0.66\,s on 8 threads for one line
+sum (Apple M3, 2026-11-30).

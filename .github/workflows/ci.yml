@@ -1,7 +1,11 @@
 # Continuous integration: every platform is compiled with dotnet; the full test suites run on Linux (x64, and arm64 as the stand-in
 # for Apple silicon: GitHub's macOS runner configuration is not available to this repository), the C# and Python tests also on
-# Windows. macOS is verified on the owner's machine (see PROJECT_STATUS.md). GPU tests need an OpenCL / CUDA device and are skipped here.
+# Windows. macOS is verified on the owner's machine (see docs/testing.md). GPU tests need an OpenCL / CUDA device and are skipped here.
 # OpticStudio cannot run in CI: the Zemax binding is built against its stubs and checked by hand on Windows.
+#
+# Run time (WP fix-14, 2026-12): the C# suites run as shards (`--shard i/n`, a stable hash of Class.Method, see tests/UltrafastEngine.Tests/CLAUDE.md),
+# each job in about 30 to 40 minutes; every job has a timeout near twice its expected time so a hang is caught early. The coverage of the shards
+# is merged by `dotnet-coverage merge` in the job `coverage`, the Python coverage runs in its own job in parallel.
 name: CI
 
 on:
@@ -19,9 +23,13 @@ env:
 
 jobs:
   build-and-test:
-    name: Build (net10.0, net48) and C# tests
+    name: Build (net10.0, net48) and C# tests, .NET 10 including slow (shard ${{ matrix.shard }}/2)
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -29,17 +37,45 @@ jobs:
           global-json-file: global.json
       - name: Install Mono (net48 reference assemblies and runtime)
         run: sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update && sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y mono-complete
+      - name: Install PoCL (a CPU OpenCL device with FP64, so GpuTests run instead of skipping)
+        run: sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y pocl-opencl-icd ocl-icd-libopencl1 clinfo
       - name: Build everything
         run: dotnet build UltrafastEngine.sln -c Release
-      - name: C# tests, .NET 10, including slow
-        run: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --slow
-      - name: C# tests, .NET Framework 4.8 build on Mono, including slow
-        run: mono tests/UltrafastEngine.Tests/bin/Release/net48/UltrafastEngine.Tests.exe --slow
+      - name: Show the OpenCL devices (read this on the first run; GpuTests skip when none is listed)
+        run: |
+          ls -l /etc/OpenCL/vendors || true
+          clinfo -l || true
+          dotnet src/UltrafastEngine.Cli/bin/Release/net10.0/ultrafast.dll devices || true
+      - name: C# tests, .NET 10, including slow (shard ${{ matrix.shard }} of 2)
+        run: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --slow --shard ${{ matrix.shard }}/2
+
+  tests-net48-mono:
+    # Separate job (2026-12-01): net10.0 and net48 slow suites in one job exceeded the 90-minute limit. Sharded 2026-12-04 (WP fix-14): 72 min became about 3 x 25.
+    name: C# tests, .NET Framework 4.8 build on Mono, including slow (shard ${{ matrix.shard }}/3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Install Mono (net48 reference assemblies and runtime)
+        run: sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update && sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y mono-complete
+      - name: Install PoCL (a CPU OpenCL device with FP64, so GpuTests run instead of skipping)
+        run: sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y pocl-opencl-icd ocl-icd-libopencl1 clinfo
+      - name: Build everything
+        run: dotnet build UltrafastEngine.sln -c Release
+      - name: C# tests, .NET Framework 4.8 build on Mono, including slow (shard ${{ matrix.shard }} of 3)
+        run: mono tests/UltrafastEngine.Tests/bin/Release/net48/UltrafastEngine.Tests.exe --slow --shard ${{ matrix.shard }}/3
 
   tests-macos-windows:
     name: C# and Python tests on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -68,7 +104,7 @@ jobs:
   compile-platforms:
     name: Compile CLI for ${{ matrix.rid }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -84,7 +120,7 @@ jobs:
   python:
     name: Python tests (hosted engine, pyNLO)
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -95,6 +131,9 @@ jobs:
           python-version: "3.12"
       - name: Install the package
         run: pip install -e "python[hosted,plot,test]"
+      - name: Type check (mypy gate on build.py, types.py, calc/; config in python/pyproject.toml)
+        working-directory: python
+        run: pip install mypy && python -m mypy
       - name: Build the engine for Python
         run: python python/tools/build_engine.py
       - name: Fetch pyNLO (dev-time cross-check, never shipped)
@@ -103,10 +142,102 @@ jobs:
         working-directory: python
         run: PYNLO_SRC=$PWD/third_party/pynlo/src ULTRAFAST_SLOW=1 python -m pytest -q tests
 
+  coverage-csharp:
+    # The not-slow C# tests took 102 minutes in one job under dotnet-coverage (instrumentation makes them about 3 times slower); five shards
+    # take about 25 each. Each shard writes its own cobertura file; the job `coverage` merges them.
+    name: Coverage, C# shard ${{ matrix.shard }}/5 (dotnet-coverage, not the slow tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Install dotnet-coverage (a dotnet tool, not a package reference)
+        run: dotnet tool install --global dotnet-coverage --version "18.*"
+      - name: Build the tests and the CLI (net10.0)
+        run: |
+          dotnet build tests/UltrafastEngine.Tests -c Release -f net10.0
+          dotnet build src/UltrafastEngine.Cli -c Release -f net10.0
+      - name: C# tests under dotnet-coverage (shard ${{ matrix.shard }} of 5, not the slow ones)
+        run: >
+          dotnet-coverage collect -f cobertura -o coverage/csharp-${{ matrix.shard }}.cobertura.xml
+          "dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --shard ${{ matrix.shard }}/5"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-csharp-${{ matrix.shard }}
+          path: coverage/
+
+  coverage-python:
+    name: Coverage, Python (pytest-cov, not the pyNLO and LightPipes cross-checks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Python package and engine
+        run: |
+          pip install -e "python[hosted,plot,test]" pytest-cov
+          python python/tools/build_engine.py
+      - name: Python tests under pytest-cov
+        working-directory: python
+        run: python -m pytest -q tests -k "not pynlo and not lightpipes" --cov=ultrafast --cov-report=xml:../coverage/python.coverage.xml --cov-report=term
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-python
+          path: coverage/
+
+  coverage:
+    name: Coverage summary (merge of the C# shards and the Python report; reports only, no threshold)
+    needs: [coverage-csharp, coverage-python]
+    if: always() && (needs.coverage-csharp.result != 'cancelled') && (needs.coverage-python.result != 'cancelled')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install dotnet-coverage (a dotnet tool, not a package reference)
+        run: dotnet tool install --global dotnet-coverage --version "18.*"
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: coverage-*
+          path: coverage-in
+      - name: Merge the C# shards
+        run: |
+          mkdir -p coverage
+          find coverage-in -type f | sort
+          dotnet-coverage merge -f cobertura -o coverage/csharp.cobertura.xml $(find coverage-in -name 'csharp-*.cobertura.xml' | sort)
+          cp coverage-in/coverage-python/python.coverage.xml coverage/ || true
+      - name: Summary line
+        run: |
+          python build/coverage_summary.py "C# tests=coverage/csharp.cobertura.xml" "Python tests=coverage/python.coverage.xml" --markdown coverage/summary.md | tee -a coverage/summary.txt
+          cat coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-report
+          path: coverage/
+
   components:
     name: Component test scripts (numbers only)
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -130,7 +261,7 @@ jobs:
   papers:
     name: Paper replications (fast tier)
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -157,7 +288,7 @@ jobs:
   docs-and-examples:
     name: Docs and example check
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -167,10 +298,11 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install the package and mkdocs
-        run: pip install -e "python[hosted,plot,test]" mkdocs
-      - name: Example structure, public roadmap in sync, version places agree
+        run: pip install -e "python[hosted,plot,test]" mkdocs pymdown-extensions
+      - name: Example structure, style lint, public roadmap in sync, version places agree
         run: |
           python build/example_lint.py
+          python build/style_lint.py
           python build/sync_skills.py --check
           python build/sync_roadmap.py --check
           python build/check_version.py

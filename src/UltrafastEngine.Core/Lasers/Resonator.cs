@@ -50,6 +50,7 @@ namespace UltrafastEngine.Lasers
             var om = bins.Select(b => g.OmegaAbsolute[b]).ToArray();
             var cur = new PulseField(g, p.Ax, p.Ay, p.RepRateHz) { Profile = TransverseOps.FromShape(basis, null, w, w, double.PositiveInfinity, _ => 1.0, om, ctx.Element.Id) };
             double e0 = cur.TotalEnergyJ(), loss = double.NaN; int it = 0; bool conv = false;
+            var rtN = new List<double>(); var rtRadius = new List<double>(); var rtLoss = new List<double>();
             for (it = 1; it <= MaxRoundTrips; it++)
             {
                 ctx.Cancel.ThrowIfCancellationRequested();
@@ -61,12 +62,16 @@ namespace UltrafastEngine.Lasers
                 var next = new PulseField(g, sub.Output.Ax.Select(z => z * sc).ToArray(), sub.Output.Ay.Select(z => z * sc).ToArray(), p.RepRateHz) { Profile = sub.Output.Profile };
                 double change = Math.Abs(1 - t - loss);
                 loss = 1 - t; cur = next;
+                rtN.Add(it); rtRadius.Add(cur.Profile.SecondMomentRadius().Item1); rtLoss.Add(loss);
                 if (it > 8 && change < Tolerance && Executor.Mismatch(prev.Data, next.Profile.Data) < Tolerance) { conv = true; break; }
             }
             r.Values["foxLiRoundTrips"] = Math.Min(it, MaxRoundTrips);
             r.Values["roundTripLoss"] = loss;
             r.Values["converged"] = conv ? 1 : 0;
             if (!conv) ctx.Result.Warnings.Add("Element '" + ctx.Element.Id + "': the Fox-Li iteration did not converge in " + MaxRoundTrips + " round trips.");
+            r.AddArray("foxLiRoundTrip", rtN.ToArray(), "", "Fox-Li round-trip number");
+            r.AddArray("foxLiRadiusXPerRoundTripM", rtRadius.ToArray(), "m", "second-moment radius of the Fox-Li field after each round trip (the last value is foxLiRadiusXM)");
+            r.AddArray("foxLiLossPerRoundTrip", rtLoss.ToArray(), "", "energy lost in each Fox-Li round trip");
             var (wx, wy) = cur.Profile.SecondMomentRadius();
             r.BeamRadiusXM = wx; r.BeamRadiusYM = wy; r.Values["foxLiRadiusXM"] = wx;
             ctx.Note(string.Format(CultureInfo.InvariantCulture, "Fox-Li: round-trip loss {0:P3} after {1} round trips, mode radius {2:G4} mm", loss, r.Values["foxLiRoundTrips"], wx * 1e3));

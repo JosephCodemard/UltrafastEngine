@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using UltrafastEngine.Engine;
 using UltrafastEngine.Models;
+using UltrafastEngine.Numerics;
 using UltrafastEngine.Results;
 using UltrafastEngine.Measured;
 using UltrafastEngine.Serialization;
@@ -27,16 +28,41 @@ namespace UltrafastEngine.Plugins.Fitting
         public double Initial, Min = double.NegativeInfinity, Max = double.PositiveInfinity, Step = double.NaN, Scale = double.NaN;
         /// <summary>Gaussian prior (NaN sigma: none).</summary>
         public double PriorMean = double.NaN, PriorSigma = double.NaN;
+        /// <summary>Which side of the prior mean is penalised: "both" (Gaussian), "upper" (value above the mean only: the mean is an upper
+        /// bound, such as a power measured upstream of losses) or "lower". <see cref="PriorLocation"/> says where the number was measured (report only).</summary>
+        public string PriorSide = "both", PriorLocation = "";
         public double Value, Sigma = double.NaN;
         /// <summary>Believed layer: median and 68 % / 95 % intervals (from posterior samples, or value +- 1 / 1.96 sigma).</summary>
         public double Median = double.NaN, Lo68 = double.NaN, Hi68 = double.NaN, Lo95 = double.NaN, Hi95 = double.NaN;
         public bool HitBound;
+        /// <summary>"min" / "max" when the optimum sits on that bound; NearBound: within 1 % of the bound range of it.</summary>
+        public string BoundSide; public bool NearBound;
+        /// <summary>Profile-likelihood interval (fit.profile), or null.</summary>
+        public ProfileResult Profile;
         /// <summary>Listed with <c>"perCondition": true</c>: one value per training condition (this slot belongs to <see cref="Condition"/>).</summary>
         public bool PerCondition;
         /// <summary>The condition this value applies to (null: shared by all conditions).</summary>
         public string Condition;
         /// <summary>This parameter is a coefficient of a dependence on the condition (see <see cref="Dependence"/>); the files get the evaluated value.</summary>
         public Dependence Dep;
+
+        /// <summary>Read the optional <c>side</c> and <c>location</c> of a prior object.</summary>
+        public static void ReadPriorExtras(FitParameter p, JsonObject po, string label)
+        {
+            p.PriorSide = po.GetString("side", "both").ToLowerInvariant();
+            if (p.PriorSide != "both" && p.PriorSide != "upper" && p.PriorSide != "lower")
+                throw new JsonException("fit parameter " + label + ": prior side must be \"both\", \"upper\" or \"lower\", got \"" + p.PriorSide + "\"");
+            p.PriorLocation = po.GetString("location", "");
+        }
+
+        /// <summary>The prior residual (x - mean) / sigma, with the side rule: a one-sided prior is zero on the free side.</summary>
+        public double PriorResidual(double x)
+        {
+            double d = x - PriorMean;
+            if (PriorSide == "upper" && d < 0) d = 0;
+            else if (PriorSide == "lower" && d > 0) d = 0;
+            return d / PriorSigma;
+        }
 
         public FitParameter Clone() => (FitParameter)MemberwiseClone();
 
@@ -53,7 +79,7 @@ namespace UltrafastEngine.Plugins.Fitting
             if (o.TryGet("prior", out var pr) && !pr.IsNull)
             {
                 if (pr.Kind == JsonKind.Number) p.PriorSigma = pr.AsDouble();
-                else { p.PriorMean = pr.AsObject().GetDouble("mean", double.NaN); p.PriorSigma = pr.AsObject().GetDouble("sigma", double.NaN); }
+                else { p.PriorMean = pr.AsObject().GetDouble("mean", double.NaN); p.PriorSigma = pr.AsObject().GetDouble("sigma", double.NaN); ReadPriorExtras(p, pr.AsObject(), p.Name); }
                 if (!(p.PriorSigma > 0)) throw new JsonException("fit parameter " + p.Name + ": prior sigma must be > 0");
             }
             if (p.Min >= p.Max) throw new JsonException("fit parameter " + p.Name + ": min must be below max");
@@ -93,11 +119,15 @@ namespace UltrafastEngine.Plugins.Fitting
     {
         public string Name; public bool HeldOut; public int Points; public double Chi2, ReducedChi2, Chi2Initial;
         public Dictionary<string, double> Variables = new Dictionary<string, double>();
+        /// <summary>Spectral metrics of each spectrometer at the optimum (centroid, rms width, band fractions), or null.</summary>
+        public JsonObject Spectral;
         public JsonObject ToJson()
         {
             var v = new JsonObject(); foreach (var kv in Variables) v.Set(kv.Key, kv.Value);
-            return new JsonObject().Set("name", Name).Set("heldOut", HeldOut).Set("variables", v).Set("points", Points).Set("chi2Initial", Chi2Initial).Set("chi2", Chi2)
+            var j = new JsonObject().Set("name", Name).Set("heldOut", HeldOut).Set("variables", v).Set("points", Points).Set("chi2Initial", Chi2Initial).Set("chi2", Chi2)
                 .Set("reducedChi2", double.IsNaN(ReducedChi2) || double.IsInfinity(ReducedChi2) ? JsonValue.Null : (JsonValue)ReducedChi2);
+            if (Spectral != null) j.Set("spectral", Spectral);
+            return j;
         }
     }
 
@@ -126,6 +156,12 @@ namespace UltrafastEngine.Plugins.Fitting
         public List<ConditionReport> Conditions = new List<ConditionReport>();
         /// <summary>Multi-condition fit with per-condition parameters: their fitted values per condition ("fitted-conditions.json").</summary>
         public JsonObject FittedConditions;
+        /// <summary>Spectral metrics of the single condition of a fit without fit.conditions (see <see cref="ConditionReport.Spectral"/>).</summary>
+        public JsonObject Spectral;
+        /// <summary>Optimum on a bound (parameters listed), constraint flag and the validity of the covariance intervals.</summary>
+        public JsonObject Diagnostics;
+        /// <summary>Shape terms and constraints at the optimum (metric values, violations, multipliers, rounds), or null.</summary>
+        public JsonObject Shape;
 
         private static JsonValue F(double v) => double.IsNaN(v) || double.IsInfinity(v) ? JsonValue.Null : (JsonValue)v;
 
@@ -134,8 +170,9 @@ namespace UltrafastEngine.Plugins.Fitting
             var o = new JsonObject().Set("estimator", Estimator).Set("converged", Converged).Set("iterations", Iterations).Set("evaluations", Evaluations)
                 .Set("points", Points).Set("chi2Initial", Chi2Initial).Set("chi2Final", Chi2Final).Set("dataChi2Final", DataChi2Final).Set("reducedChi2", F(ReducedChi2));
             o.Set("parameters", new JsonArray(Parameters.Select(p => (JsonValue)new JsonObject().Set("name", p.Name).Set("path", p.Path).Set("origin", p.Origin).Set("unit", p.Unit).Set("condition", p.Condition == null ? JsonValue.Null : (JsonValue)p.Condition)
-                .Set("initial", p.Initial).Set("value", p.Value).Set("sigma", F(p.Sigma)).Set("min", F(p.Min)).Set("max", F(p.Max)).Set("atBound", p.HitBound)
-                .Set("prior", double.IsNaN(p.PriorSigma) ? JsonValue.Null : new JsonObject().Set("mean", p.PriorMean).Set("sigma", p.PriorSigma)))));
+                .Set("initial", p.Initial).Set("value", p.Value).Set("sigma", F(p.Sigma)).Set("min", F(p.Min)).Set("max", F(p.Max)).Set("atBound", p.HitBound).Set("boundSide", p.BoundSide == null ? JsonValue.Null : (JsonValue)p.BoundSide).Set("nearBound", p.NearBound)
+                .Set("profile", p.Profile == null ? JsonValue.Null : p.Profile.ToJson(new[] { "68", "95" }))
+                .Set("prior", double.IsNaN(p.PriorSigma) ? JsonValue.Null : new JsonObject().Set("mean", p.PriorMean).Set("sigma", p.PriorSigma).Set("side", p.PriorSide).Set("location", p.PriorLocation).Set("pull", F(p.PriorResidual(p.Value)))))));
             if (Correlation != null)
             {
                 int n = Parameters.Count; var rows = new JsonArray();
@@ -154,13 +191,20 @@ namespace UltrafastEngine.Plugins.Fitting
             var believed = new JsonObject().Set("description", Samples > 0 ? "posterior from " + Samples + " MCMC samples: medians and credible intervals; predictions by linear propagation of the sample covariance" : "best fit with 1-sigma (covariance at the optimum) and Gaussian intervals; predictions by linear propagation");
             var bp = new JsonObject();
             foreach (var p in Parameters)
-                bp.Set(p.Name, new JsonObject().Set("value", Samples > 0 ? p.Median : p.Value).Set("sigma", F(p.Sigma)).Set("interval68", new JsonArray(new[] { F(p.Lo68), F(p.Hi68) })).Set("interval95", new JsonArray(new[] { F(p.Lo95), F(p.Hi95) })));
+                {
+                    var bo = new JsonObject().Set("value", Samples > 0 ? p.Median : p.Value).Set("sigma", F(p.Sigma)).Set("interval68", new JsonArray(new[] { F(p.Lo68), F(p.Hi68) })).Set("interval95", new JsonArray(new[] { F(p.Lo95), F(p.Hi95) }));
+                    if (p.Profile != null) bo.Set("profileInterval68", new JsonArray(new[] { F(p.Profile.Lo[0]), F(p.Profile.Hi[0]) })).Set("profileInterval95", new JsonArray(new[] { F(p.Profile.Lo[1]), F(p.Profile.Hi[1]) }));
+                    bp.Set(p.Name, bo);
+                }
             believed.Set("parameters", bp).Set("predictions", pr);
             if (Samples > 0) believed.Set("samples", Samples).Set("acceptanceRate", F(AcceptanceRate));
             o.Set("layers", new JsonObject().Set("simulated", Simulated).Set("inferred", Inferred).Set("believed", believed));
             var inf = new JsonObject();
             foreach (var kv in Influence) { var io = new JsonObject(); foreach (var x in kv.Value) io.Set(x.Key, F(x.Value)); inf.Set(kv.Key, io); }
             o.Set("influence", inf);
+            if (Diagnostics != null) o.Set("diagnostics", Diagnostics);
+            if (Spectral != null) o.Set("spectral", Spectral);
+            if (Shape != null) o.Set("shape", Shape);
             o.Set("provenance", Provenance);
             o.Set("warnings", JsonValue.FromArray(Warnings));
             o.Set("notes", JsonValue.FromArray(Notes));
@@ -183,6 +227,8 @@ namespace UltrafastEngine.Plugins.Fitting
             public List<CondEval> Cond = new List<CondEval>();
             /// <summary>The first training condition's result (the one returned by the run).</summary>
             public RunResult Result; public double[] Data; public double[] R; public double Cost;
+            /// <summary>Shape metrics (terms, then constraints) read from the simulated runs; null without shape terms / constraints.</summary>
+            public double[] M;
             public string Key;
             /// <summary>Drops what only the final report reads from every condition's result (pulses after each element, transverse profiles,
             /// probe snapshots, the compiled run). Instruments, comparisons and element records stay: <c>Predict</c> and the reports read them.</summary>
@@ -279,6 +325,9 @@ namespace UltrafastEngine.Plugins.Fitting
                 if (double.IsNaN(p.Step)) p.Step = 1e-3 * p.Scale;
             }
             int n = rep.Parameters.Count;
+            var shape = ShapeProblem.FromJson(fo);
+            foreach (var nm in shape.Terms.Select(t => t.Metric.Condition).Concat(shape.Constraints.Select(c => c.Metric.Condition)).Where(c => c != null))
+                if (!conds.Any(c => !c.HeldOut && string.Equals(c.Name, nm, StringComparison.OrdinalIgnoreCase))) throw new JsonException("fit shape metric: condition \"" + nm + "\" is not a training condition of fit.conditions");
             string estName = fo.GetString("estimator", "levenbergMarquardt");
             var estimator = Estimators.Get(estName);
             rep.Estimator = estimator.Name;
@@ -296,49 +345,90 @@ namespace UltrafastEngine.Plugins.Fitting
                     foreach (var o in old) if (o != null && !ReferenceEquals(o, latest) && !ReferenceEquals(o, bestEval)) o.Slim();
                 }
             }
-            Eval Evaluate(double[] x, bool withHeld = false, bool track = true)
+            // residual vector: data, shape terms, priors / smoothness, shape constraints (the constraint part depends on the multipliers of the current round)
+            void Assemble(Eval ev, double[] x)
+            {
+                IEnumerable<double> q = ev.Data;
+                if (ev.M != null) q = q.Concat(shape.TermResiduals(ev.M));
+                q = q.Concat(Penalties(x, rep.Parameters, regs, deps));
+                if (ev.M != null) q = q.Concat(shape.ConstraintResiduals(ev.M));
+                ev.R = q.ToArray();
+                ev.Cost = ev.R.Sum(v => v * v);
+            }
+            // batching (WP MD1a): "auto" batches on a device back-end, "on" always (threads, no device needed), "off" never
+            string batchMode = fo.GetString("batch", "auto").ToLowerInvariant();
+            if (batchMode != "auto" && batchMode != "on" && batchMode != "off") throw new JsonException("fit.batch must be \"auto\", \"on\" or \"off\"");
+            int ensembleMax = Math.Max(1, fo.GetInt("ensemble", 64));
+            bool batch = batchMode == "on" || (batchMode == "auto" && EnsembleGate.DeviceAvailable(run.ComputeBackend));
+            var gates = new List<EnsembleGate>();
+            bool warm = fo.GetBool("warmStart", true);
+            if (warm) WarmStartCache.Shared.Configure((long)(Math.Max(0, fo.GetDouble("warmStartMB", 64)) * (1 << 20)));
+            int warmHits = 0;
+            // one condition at one parameter vector: write the values into copies of the files, compile, run (or take the residuals of an identical earlier evaluation)
+            CondEval RunCond(FitCondition c, double[] x, bool allowCache)
             {
                 cancel.ThrowIfCancellationRequested();
-                var ev = new Eval();
-                foreach (var c in conds)
+                var sj = (JsonObject)JsonValue.Parse(sysJson.ToJson(false));
+                var rj = (JsonObject)JsonValue.Parse(runJson.ToJson(false));
+                if (c.Grid != null) rj.Set("grid", JsonValue.Parse(c.Grid.ToJson(false)));
+                var outs = rj.GetObject("outputs");
+                if (outs == null || !outs.Has("keepProfiles")) rj.Set("outputs", (outs ?? new JsonObject()).Set("keepProfiles", "used"));   // evaluations need instrument readings only; an explicit keepProfiles of the run spec is honoured
+                foreach (var (path, value) in c.Set) FitValues.SetValue(sj, rj, path, value);
+                for (int i = 0; i < n; i++)
                 {
-                    if (c.HeldOut && !withHeld) continue;
-                    var sj = (JsonObject)JsonValue.Parse(sysJson.ToJson(false));
-                    var rj = (JsonObject)JsonValue.Parse(runJson.ToJson(false));
-                    if (c.Grid != null) rj.Set("grid", JsonValue.Parse(c.Grid.ToJson(false)));
-                    var outs = rj.GetObject("outputs");
-                    if (outs == null || !outs.Has("keepProfiles")) rj.Set("outputs", (outs ?? new JsonObject()).Set("keepProfiles", "used"));   // evaluations need instrument readings only; an explicit keepProfiles of the run spec is honoured
-                    foreach (var (path, value) in c.Set) FitValues.SetValue(sj, rj, path, value);
-                    for (int i = 0; i < n; i++)
-                    {
-                        var p = rep.Parameters[i];
-                        if (p.Dep != null) continue;
-                        if (p.Condition == null || string.Equals(p.Condition, c.Name, StringComparison.OrdinalIgnoreCase)) FitValues.Set(sj, rj, p.Path, x[i]);
-                    }
-                    foreach (var d in deps)
-                        for (int pi = 0; pi < d.Paths.Length; pi++) FitValues.Set(sj, rj, d.Paths[pi], d.Value(x, pi, c.Variables[d.Variable]));
-                    var sd = SystemDescription.FromJson(sj, system.BaseDirectory);
-                    var rs = RunSpec.FromJson(rj, run.BaseDirectory);
-                    var res = Executor.Execute(Compiler.Compile(sd, rs, registry), null, cancel);
-                    EvaluationObserver?.Invoke(res);
-                    int e = Interlocked.Increment(ref evals);
-                    progress?.Invoke("fit", e, 0, 0);
-                    var data = res.Comparisons().SelectMany(q => q.Residuals).ToArray();
-                    if (c.Weight != 1) { double w = Math.Sqrt(c.Weight); for (int k = 0; k < data.Length; k++) data[k] *= w; }
-                    ev.Cond.Add(new CondEval { Cond = c, Result = res, Data = data });
+                    var p = rep.Parameters[i];
+                    if (p.Dep != null) continue;
+                    if (p.Condition == null || string.Equals(p.Condition, c.Name, StringComparison.OrdinalIgnoreCase)) FitValues.Set(sj, rj, p.Path, x[i]);
                 }
-                var train = ev.Cond.Where(q => !q.Cond.HeldOut).ToList();
-                ev.Result = train[0].Result;
-                ev.Data = train.SelectMany(q => q.Data).ToArray();
-                ev.R = ev.Data.Concat(Penalties(x, rep.Parameters, regs, deps)).ToArray();
-                ev.Cost = ev.R.Sum(v => v * v);
-                ev.Key = Key(x);
-                if (track) Track(ev);
-                return ev;
+                foreach (var d in deps)
+                    for (int pi = 0; pi < d.Paths.Length; pi++) FitValues.Set(sj, rj, d.Paths[pi], d.Value(x, pi, c.Variables[d.Variable]));
+                string wkey = null;
+                if (warm)
+                {
+                    wkey = WarmStartCache.Key(sj, rj, c.Weight, system.BaseDirectory, run.BaseDirectory);
+                    if (allowCache && WarmStartCache.Shared.TryGet(wkey, out var hit)) { Interlocked.Increment(ref warmHits); return new CondEval { Cond = c, Data = hit }; }
+                }
+                var sd = SystemDescription.FromJson(sj, system.BaseDirectory);
+                var rs = RunSpec.FromJson(rj, run.BaseDirectory);
+                var res = Executor.Execute(Compiler.Compile(sd, rs, registry), null, cancel);
+                EvaluationObserver?.Invoke(res);
+                int e = Interlocked.Increment(ref evals);
+                progress?.Invoke("fit", e, 0, 0);
+                var data = res.Comparisons().SelectMany(q => q.Residuals).ToArray();
+                if (c.Weight != 1) { double w = Math.Sqrt(c.Weight); for (int k = 0; k < data.Length; k++) data[k] *= w; }
+                if (wkey != null) WarmStartCache.Shared.Put(wkey, data);
+                return new CondEval { Cond = c, Result = res, Data = data };
             }
+            // several parameter vectors at once: every (vector, condition) pair is one work item; with batching on they run on threads
+            // that meet at one ensemble gate, so a device back-end integrates them in shared launches. Results are collected in the
+            // order of the vectors and conditions, so the outcome does not depend on which thread finished first.
+            Eval[] EvalMany(IList<double[]> xs, bool withHeld, bool track, bool allowCache)
+            {
+                var items = new List<(int Xi, FitCondition C)>();
+                for (int k = 0; k < xs.Count; k++) foreach (var c in conds) if (!c.HeldOut || withHeld) items.Add((k, c));
+                var done = new CondEval[items.Count];
+                if (batch && items.Count > 1) EnsembleGate.RunMembers(items.Count, Math.Min(items.Count, ensembleMax), i => done[i] = RunCond(items[i].C, xs[items[i].Xi], allowCache), ensembleMax, gates);
+                else for (int i = 0; i < items.Count; i++) done[i] = RunCond(items[i].C, xs[items[i].Xi], allowCache);
+                var evs = new Eval[xs.Count];
+                for (int k = 0; k < xs.Count; k++)
+                {
+                    var ev = new Eval();
+                    for (int i = 0; i < items.Count; i++) if (items[i].Xi == k) ev.Cond.Add(done[i]);
+                    var train = ev.Cond.Where(q => !q.Cond.HeldOut).ToList();
+                    ev.Result = train[0].Result;
+                    ev.Data = train.SelectMany(q => q.Data).ToArray();
+                    if (shape.Any) ev.M = shape.Metrics(name => name == null ? train[0].Result : train.First(q => string.Equals(q.Cond.Name, name, StringComparison.OrdinalIgnoreCase)).Result);
+                    Assemble(ev, xs[k]);
+                    ev.Key = Key(xs[k]);
+                    if (track && ev.Cond.All(q => q.Result != null)) Track(ev);   // an evaluation that came from the warm-start cache has no result to keep
+                    evs[k] = ev;
+                }
+                return evs;
+            }
+            Eval Evaluate(double[] x, bool withHeld = false, bool track = true) => EvalMany(new[] { x }, withHeld, track, false)[0];
             var x0 = rep.Parameters.Select(p => p.Initial).ToArray();
             var e0 = Evaluate(x0, true);
-            if (e0.Data.Length == 0) throw new JsonException("fit: no instrument has \"measured\" data to fit");
+            if (e0.Data.Length == 0 && !shape.Any) throw new JsonException("fit: no instrument has \"measured\" data to fit (or give fit.terms / fit.constraints)");
             if (fo.GetBool("freezeGrid", true))
             {
                 // twice the planned bandwidth: the parameters move during the fit (more SPM, other chirps); each condition has its own grid
@@ -354,7 +444,7 @@ namespace UltrafastEngine.Plugins.Fitting
             if (firstTrain.Grid != null) runJson.Set("grid", JsonValue.Parse(firstTrain.Grid.ToJson(false)));   // the fitted run keeps the first condition's grid
             rep.Chi2Initial = e0.Cost; rep.Points = e0.Cond.Where(q => !q.Cond.HeldOut).Sum(q => q.Result.Comparisons().Sum(c => c.Points));   // points outside an instrument's range (residual 0) do not count
             var before = e0.Cond.SelectMany(q => q.Result.Comparisons().Select(c => (Key: Pre(q.Cond) + c.Instrument, c.Chi2, c.RmsError))).ToDictionary(t => t.Key, t => (t.Chi2, t.RmsError));
-            if (rep.Points < n) rep.Warnings.Add("fewer data points than parameters: the fit is under-determined (priors and smoothness help)");
+            if (rep.Points < n && !shape.Any) rep.Warnings.Add("fewer data points than parameters: the fit is under-determined (priors and smoothness help)");
             rep.Simulated = Layer(e0, rep, x0, "the system as described (initial parameter values): the forward model before fitting", multi);
             // ------------------------------------------------------------ estimate
             var cache = new Dictionary<string, (double[] R, double Cost)>();
@@ -366,22 +456,67 @@ namespace UltrafastEngine.Plugins.Fitting
                 Max = rep.Parameters.Select(p => double.IsInfinity(p.Max) && estimator.Name != "levenbergMarquardt" ? p.Initial + 10 * p.Scale : p.Max).ToArray(),
                 Scale = rep.Parameters.Select(p => p.Scale).ToArray(), Step = rep.Parameters.Select(p => p.Step).ToArray(),
                 Parallel = Math.Max(1, fo.GetInt("parallel", 1)), Cancel = cancel,
-                Residuals = x => { var k = Key(x); lock (cache) if (cache.TryGetValue(k, out var hit)) return hit.R; var ev = Evaluate(x); lock (cache) { if (cache.Count > 64) cache.Clear(); cache[k] = (ev.R, ev.Cost); } return ev.R; }
+                Residuals = x => { var k = Key(x); lock (cache) if (cache.TryGetValue(k, out var hit)) return hit.R; var ev = EvalMany(new[] { x }, false, true, !shape.Any)[0]; lock (cache) { if (cache.Count > 64) cache.Clear(); cache[k] = (ev.R, ev.Cost); } return ev.R; },
+                ResidualsBatch = !batch ? null : (Func<IReadOnlyList<double[]>, double[][]>)(xs =>
+                {
+                    var outR = new double[xs.Count][]; var todo = new List<int>(); var seenK = new Dictionary<string, int>();
+                    for (int i = 0; i < xs.Count; i++)
+                    {
+                        var k = Key(xs[i]);
+                        lock (cache) if (cache.TryGetValue(k, out var hit)) { outR[i] = hit.R; continue; }
+                        if (!seenK.ContainsKey(k)) { seenK[k] = i; todo.Add(i); }
+                    }
+                    if (todo.Count > 0)
+                    {
+                        var evs = EvalMany(todo.Select(i => xs[i]).ToList(), false, true, !shape.Any);
+                        lock (cache) { if (cache.Count > 64) cache.Clear(); for (int t = 0; t < todo.Count; t++) cache[Key(xs[todo[t]])] = (evs[t].R, evs[t].Cost); }
+                        for (int t = 0; t < todo.Count; t++) outR[todo[t]] = evs[t].R;
+                    }
+                    for (int i = 0; i < xs.Count; i++) if (outR[i] == null) outR[i] = outR[seenK[Key(xs[i])]];
+                    return outR;
+                })
             };
             var er = estimator.Estimate(problem, fo);
             rep.CostHistory.AddRange(er.CostHistory.Count > 0 ? er.CostHistory : new List<double> { e0.Cost });
             rep.Converged = er.Converged; rep.Iterations = er.Iterations;
             rep.Notes.AddRange(er.Notes); rep.Warnings.AddRange(er.Warnings);
             var x = er.X;
+            double[] shapeM = null; int shapeRounds = 0; bool shapeOk = false;
+            if (shape.Constraints.Count > 0)
+            {
+                // constraint rounds: solve, read the violation, then raise the penalty weight / update the multipliers and solve again from the last point
+                double prevViolation = double.PositiveInfinity;
+                for (int round = 1; ; round++)
+                {
+                    shapeRounds = round;
+                    var ev = Evaluate(x, false, false);
+                    shapeM = ev.M; double violation = shape.MaxViolation(shapeM);
+                    shapeOk = violation <= shape.Tolerance;
+                    if (shapeOk || round >= shape.Rounds) break;
+                    shape.Update(shapeM, violation, prevViolation); prevViolation = violation;
+                    lock (cache) cache.Clear();
+                    lock (trackLock) bestEval = null;
+                    problem.X0 = x;
+                    er = estimator.Estimate(problem, fo);
+                    rep.CostHistory.AddRange(er.CostHistory);
+                    rep.Converged = er.Converged; rep.Iterations += er.Iterations;
+                    rep.Notes.AddRange(er.Notes); rep.Warnings.AddRange(er.Warnings);
+                    x = er.X;
+                }
+                if (!shapeOk) rep.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "constraints not satisfied after {0} rounds (largest violation {1:G3} x its scale, tolerance {2:G3}): the constraints may be infeasible inside the parameter bounds; raise constraintRounds or penaltyWeight, or relax a limit", shapeRounds, shape.MaxViolation(shapeM), shape.Tolerance));
+                rep.Notes.Add(string.Format(CultureInfo.InvariantCulture, "constraints ({0}): {1} round(s), penalty weight {2:G4}; the covariance leaves out the constraint rows (it is that of the data, priors and shape terms; a constraint that is active is not reflected in the sigma)", shape.Method, shapeRounds, shape.Mu));
+            }
             // the optimum with the held-out conditions evaluated too (they are never in the cost)
             Eval cur; string kx = Key(x);
             lock (trackLock) cur = new[] { latest, bestEval }.FirstOrDefault(c => c != null && c.Key == kx && c.Cond.Count == conds.Count);
-            if (cur == null) cur = Evaluate(x, true);
+            if (cur == null) cur = Evaluate(x, true); else if (shape.Any) Assemble(cur, x);   // a stored evaluation may come from an earlier round
+            if (shape.Any) rep.Shape = shape.ToJson(cur.M, shapeRounds, shapeOk || shape.Constraints.Count == 0);
             // ------------------------------------------------------------ uncertainties at the optimum
             var (J, jacRuns) = Jacobian(x, cur, rep, xx => { var je = Evaluate(xx, true, false); je.Slim(); return je; });
             int mm = cur.R.Length, md = cur.Data.Length, mPts = cur.Cond.Where(q => !q.Cond.HeldOut).Sum(q => q.Result.Comparisons().Sum(c => c.Points));   // mPts: compared points only (not those outside a range)
+            int mdt = md + shape.Terms.Count;   // rows that carry information about the parameters from the instruments and the shape terms
             var H = new double[n, n];
-            for (int a = 0; a < n; a++) for (int b = 0; b < n; b++) { double s = 0; for (int k = 0; k < mm; k++) s += J[k, a] * J[k, b]; H[a, b] = s; }
+            for (int a = 0; a < n; a++) for (int b = 0; b < n; b++) { double s = 0; for (int k = 0; k < mm - shape.Constraints.Count; k++) s += J[k, a] * J[k, b]; H[a, b] = s; }   // the constraint rows (the last ones) are a numerical device: their curvature depends on the penalty weight, so they stay out of the covariance
             rep.Chi2Final = cur.Cost; rep.DataChi2Final = cur.Data.Sum(v => v * v);
             rep.ReducedChi2 = mPts > n ? rep.DataChi2Final / (mPts - n) : double.NaN;
             double s2 = rep.ReducedChi2 > 1 ? rep.ReducedChi2 : 1;
@@ -399,6 +534,10 @@ namespace UltrafastEngine.Plugins.Fitting
             for (int a = 0; a < n; a++)
             {
                 var p = rep.Parameters[a]; p.Value = x[a];
+                if (string.Equals(p.Path, FitValues.EnergyScalePath, StringComparison.OrdinalIgnoreCase))
+                    rep.Notes.Add("pulse energy scale " + p.Value.ToString("0.####", CultureInfo.InvariantCulture) + ": the pulse carries " + p.Value.ToString("0.####", CultureInfo.InvariantCulture) + " x the energy of the run file"
+                        + (double.IsNaN(p.PriorSigma) ? "" : "; its prior " + (p.PriorSide == "both" ? "" : p.PriorSide + "-side ") + "mean " + p.PriorMean.ToString("0.####", CultureInfo.InvariantCulture) + " +- " + p.PriorSigma.ToString("0.####", CultureInfo.InvariantCulture)
+                            + (p.PriorLocation.Length > 0 ? " (" + p.PriorLocation + ")" : "") + " pulls it by " + p.PriorResidual(p.Value).ToString("0.##", CultureInfo.InvariantCulture) + " sigma"));
                 p.Sigma = Math.Sqrt(Math.Max(0, C[a, a] * s2)) * p.Scale;
                 if (er.Samples != null && er.Samples.Count > 2 * n)
                 {
@@ -408,10 +547,31 @@ namespace UltrafastEngine.Plugins.Fitting
                 }
                 else { p.Median = p.Value; p.Lo68 = p.Value - p.Sigma; p.Hi68 = p.Value + p.Sigma; p.Lo95 = p.Value - 1.96 * p.Sigma; p.Hi95 = p.Value + 1.96 * p.Sigma; }
                 p.HitBound = Math.Abs(x[a] - p.Min) < 1e-9 * p.Scale || Math.Abs(x[a] - p.Max) < 1e-9 * p.Scale;
-                if (p.HitBound) rep.Warnings.Add("parameter " + p.Name + " ended at a bound (" + p.Value.ToString("G5", CultureInfo.InvariantCulture) + "): widen min/max or check the model");
-                double hd = 0; for (int k = 0; k < md; k++) hd += J[k, a] * J[k, a];
-                double hmax = Enumerable.Range(0, n).Max(b => { double s = 0; for (int k = 0; k < md; k++) s += J[k, b] * J[k, b]; return s; });
-                if (hd <= 1e-12 * Math.Max(1e-300, hmax)) rep.Warnings.Add("parameter " + p.Name + " does not affect any measured instrument: it is not determined by the data" + (double.IsNaN(p.PriorSigma) ? "" : " (only by its prior)"));
+                if (p.HitBound) p.BoundSide = Math.Abs(x[a] - p.Min) < Math.Abs(x[a] - p.Max) ? "min" : "max";
+                double range = p.Max - p.Min;
+                p.NearBound = !p.HitBound && !double.IsInfinity(range) && range > 0 && Math.Min(x[a] - p.Min, p.Max - x[a]) < 0.01 * range;
+                if (p.HitBound) rep.Warnings.Add("parameter " + p.Name + " ended at its " + p.BoundSide + " bound (" + p.Value.ToString("G5", CultureInfo.InvariantCulture) + "): the covariance sigma is not valid there" + (fo.GetBool("profile", false) ? "; use the profile interval" : " (set \"profile\": true for the profile-likelihood interval)") + ", or widen min / max and check the model");
+                else if (p.NearBound) rep.Warnings.Add("parameter " + p.Name + " is within 1 % of its range of a bound (" + p.Value.ToString("G5", CultureInfo.InvariantCulture) + "): the bound may be shaping the result");
+                double hd = 0; for (int k = 0; k < mdt; k++) hd += J[k, a] * J[k, a];
+                double hmax = Enumerable.Range(0, n).Max(b => { double s = 0; for (int k = 0; k < mdt; k++) s += J[k, b] * J[k, b]; return s; });
+                if (hd <= 1e-12 * Math.Max(1e-300, hmax)) rep.Warnings.Add("parameter " + p.Name + " does not affect any measured instrument or shape term: it is not determined by the data" + (double.IsNaN(p.PriorSigma) ? "" : " (only by its prior)"));
+            }
+            // ------------------------------------------------------------ profile likelihood (opt-in: one constrained fit per profile point)
+            if (fo.GetBool("profile", false))
+            {
+                var pp = new FitProblem { N = n, X0 = x, Names = problem.Names, Min = rep.Parameters.Select(q => q.Min).ToArray(), Max = rep.Parameters.Select(q => q.Max).ToArray(), Scale = problem.Scale, Step = problem.Step, Parallel = problem.Parallel, Cancel = cancel, Residuals = problem.Residuals, ResidualsBatch = problem.ResidualsBatch };
+                var wanted = fo.GetArray("profileParameters")?.Select(v => v.AsString()).ToList();
+                var deltas = new[] { 1.0 * s2, 3.841458820694124 * s2 };   // chi^2(1 dof) quantiles of 68.27 % and 95 %
+                int maxRuns = fo.GetInt("profileMaxRuns", 12), total = 0;
+                for (int a = 0; a < n; a++)
+                {
+                    var p = rep.Parameters[a];
+                    if (wanted != null && !wanted.Contains(p.Name, StringComparer.OrdinalIgnoreCase)) continue;
+                    p.Profile = ProfileLikelihood.Run(pp, x, a, cur.Cost, deltas, p.Sigma / Math.Sqrt(s2), maxRuns); total += p.Profile.Runs;
+                    if (p.Profile.LowestDelta < -1e-3 * s2) rep.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "profile of {0} found chi^2 {1:G3} below the optimum: the estimator stopped at a local minimum or short of convergence", p.Name, -p.Profile.LowestDelta));
+                    if (p.Profile.LoUnconverged.Concat(p.Profile.HiUnconverged).Any(u => u)) rep.Warnings.Add("profile of " + p.Name + ": the search for an interval end stopped at profileMaxRuns = " + maxRuns + " before matching the threshold; raise it");
+                }
+                rep.Notes.Add(string.Format(CultureInfo.InvariantCulture, "profile likelihood: {0} constrained fits; the interval is where chi^2 rises by {1:G3} (68 %) / {2:G3} (95 %) over the optimum when the other parameters re-adjust", total, deltas[0], deltas[1]));
             }
             rep.Correlation = new double[n, n];
             for (int a = 0; a < n; a++)
@@ -428,7 +588,9 @@ namespace UltrafastEngine.Plugins.Fitting
             var rows = new List<(string Owner, int Count)>();
             foreach (var q in cur.Cond.Where(q => !q.Cond.HeldOut))
                 foreach (var c in q.Result.Comparisons()) rows.Add((Pre(q.Cond) + c.Instrument, c.Residuals.Length));
-            rows.Add(("priors", mm - md));
+            if (shape.Terms.Count > 0) rows.Add(("shape terms", shape.Terms.Count));
+            rows.Add(("priors", mm - md - shape.Terms.Count - shape.Constraints.Count));
+            if (shape.Constraints.Count > 0) rows.Add(("constraints", shape.Constraints.Count));
             for (int a = 0; a < n; a++)
             {
                 double tot = 0; for (int k = 0; k < mm; k++) tot += J[k, a] * J[k, a];
@@ -461,6 +623,16 @@ namespace UltrafastEngine.Plugins.Fitting
                 }
             }
             if (multi) ConditionReports(rep, e0, cur, n, conds);
+            var bands = (fo.GetArray("spectralBands") ?? new JsonArray()).Select(v => SpectralBand.FromJson(v.AsObject())).ToList();
+            if (multi) { for (int k = 0; k < cur.Cond.Count; k++) rep.Conditions[k].Spectral = SpectralMetrics.Compute(cur.Cond[k].Result, bands); }
+            else rep.Spectral = SpectralMetrics.Compute(cur.Cond[0].Result, bands);
+            var onBound = rep.Parameters.Where(q => q.HitBound).ToList();
+            rep.Diagnostics = new JsonObject().Set("optimumOnBound", onBound.Count > 0)
+                .Set("parametersAtBound", JsonValue.FromArray(onBound.Select(q => q.Name + " (" + q.BoundSide + ")").ToList()))
+                .Set("parametersNearBound", JsonValue.FromArray(rep.Parameters.Where(q => q.NearBound).Select(q => q.Name).ToList()))
+                .Set("unidentifiableDirections", nullDirs.Count)
+                .Set("covarianceIntervalsValid", onBound.Count == 0 && nullDirs.Count == 0)
+                .Set("profileComputed", rep.Parameters.Any(q => q.Profile != null));
             rep.Inferred = Layer(cur, rep, x, "the best fit: the forward model with the fitted parameters (" + estimator.Name + ")", multi);
             rep.Evaluations = evals;
             // ------------------------------------------------------------ fitted files and provenance
@@ -469,6 +641,8 @@ namespace UltrafastEngine.Plugins.Fitting
             best.SetFit(rep);
             best.ElapsedS = clock.Elapsed.TotalSeconds;
             best.Notes.Add(string.Format(CultureInfo.InvariantCulture, "fit ({0}): chi^2 {1:G4} -> {2:G4} in {3} iterations ({4} runs)", estimator.Name, rep.Chi2Initial, rep.Chi2Final, rep.Iterations, evals));
+            if (gates.Count > 0) best.Notes.Add(string.Format(CultureInfo.InvariantCulture, "fit batching: {0} element propagations in {1} device launches (largest {2} members)", gates.Sum(g => g.Members), gates.Sum(g => g.Launches), gates.Max(g => g.Largest)));
+            if (warmHits > 0) best.Notes.Add("fit warm start: " + warmHits + " of " + (evals + warmHits) + " condition evaluations came from the content-keyed cache (" + WarmStartCache.Shared.Count + " entries kept)");
             foreach (var w in rep.Warnings) best.Warnings.Add("Fit: " + w);
             return best;
         }
@@ -479,7 +653,7 @@ namespace UltrafastEngine.Plugins.Fitting
         private static IEnumerable<double> Penalties(double[] x, List<FitParameter> ps, List<FitCollector.Smoothness> regs, List<Dependence> deps)
         {
             for (int a = 0; a < ps.Count; a++)
-                if (!double.IsNaN(ps[a].PriorSigma)) yield return (x[a] - ps[a].PriorMean) / ps[a].PriorSigma;
+                if (!double.IsNaN(ps[a].PriorSigma)) yield return ps[a].PriorResidual(x[a]);
             foreach (var d in deps) foreach (var r in d.Penalty(x, ps)) yield return r;
             foreach (var r in regs)
             {

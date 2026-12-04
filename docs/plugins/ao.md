@@ -2,7 +2,7 @@
 
 The `ao` plugin adds four **parametric** device elements to the engine and a Python module with the algorithms that drive them.
 Nothing in it is a vendor model: stroke, coupling, grey-level curves and birefringence are parameters you set, and the one preset
-(`dispersion: "liquidCrystal"` without values) is labelled generic and unverified. Replace it with numbers from your device.
+(`dispersion: "liquidCrystal"` without values) is a generic preset. Replace it with numbers from your device.
 
 | piece | where | what |
 |---|---|---|
@@ -12,6 +12,7 @@ Nothing in it is a vendor model: stroke, coupling, grey-level curves and birefri
 | `aopdf` | C# element | programmed spectral phase and amplitude with a finite acoustic window, efficiency and a spurious replica |
 | `tiledArray` | Python builder | the core tile source (`initialProfile` kind `tiles`) with per-channel piston, tilt, delay, amplitude. **Not an element** |
 | algorithms | `ultrafast.algorithms` | `holography`, `control`, `sensorless` (NumPy only, usable without the plugin) |
+| `optimise_shaper` | `ultrafast_ao` | closed-loop pulse-shaper optimisation: CMA-ES, genetic, gradient, PCGPA ([Closed-loop pulse shaping](#closed-loop-pulse-shaping)) |
 | benches | `ultrafast_ao` | `DmBench`: a simulated AO bench that drives the engine; `combining_metrics`; NumPy twins of the devices |
 
 ```python
@@ -50,7 +51,7 @@ lengthen the path.
 | `clearApertureRadiusM` | m | 0 (footprint) | circular clear aperture |
 | `marginPitches` | pitches | 0.5 | border around the outermost actuators; light outside the footprint is blocked |
 | `reflectivity` | | 1 | power |
-| `samplesPerActuator` | | 4 | surface cells per pitch (the modulator averages them onto the simulation grid) |
+| `samplesPerActuator` | | 5 | surface cells per pitch (the modulator averages them onto the simulation grid). Use an odd number: the actuators of a square layout then sit on cell centres and a poked actuator reads at its peak (0.998 of the expected reading for 1, 3 or 5; an even number samples the peak off-centre: 2 reads 0.78, 4 reads 0.94, 8 reads 0.98 of it) |
 | `designWavelengthM` | m | carrier | wavelength at which the path becomes a phase |
 
 Use at least two simulation cells per actuator. Hysteresis, creep and print-through are not modelled. A `driveBits` grid has `2^b - 1` steps over `+-strokeM`, so zero is not a level: a zero command becomes a uniform piston of half a step (no tilt).
@@ -71,7 +72,7 @@ wavelength it is scaled by the liquid crystal's dispersion.
 | `greyLevel` or `phaseTargetRad` | | | pixel values `[x][y]`, a callback `"@name"` or an NPZ `file` (`grey_level`, `phase_target_rad`). A phase target is wrapped to 2 pi and mapped to the **nearest grey level** of the curve by circular distance (a curve that spans more than 2 pi is searched at every image of the target) |
 | `designWavelengthM` | m | carrier | wavelength at which the curve holds |
 | `dispersion` | | `liquidCrystal` | `none`: the written phase is an optical path (scales with 1/lambda); `liquidCrystal`: scales with `omega dn(omega)` |
-| `deltaIndexCauchy` | | generic preset | `dn = A + B/lambda^2 + C/lambda^4`, `[A, B_m2, C_m4]`. The preset `[0.1805, 1.6e-14]` is **generic and unverified** |
+| `deltaIndexCauchy` | | generic preset | `dn = A + B/lambda^2 + C/lambda^4`, `[A, B_m2, C_m4]`. The preset `[0.1805, 1.6e-14]` is a **generic preset** |
 | `crosstalkSigmaCells`, `crosstalkKernel` | pixels | 0 | fringing field |
 | `zeroOrderLeak` | | 0 | amplitude that passes unmodulated |
 
@@ -81,7 +82,7 @@ period then keeps only `cos^2(pi / P)` of its light (0.854 at P = 8, 0.962 at P 
 -pitchM / 2` to put the pixel centres on the grid points: the same blaze then keeps all its light (1.0000, `test_slm_pixels_on_the_grid_points_...`) and the focal field equals an exact
 angular-spectrum propagation of the sampled field to 1 % (`docs/examples/AdaptiveOptics/slm-beam-shaping`). The engine warns ("averages two device cells") when the pitch equals the grid step
 and the cell edges fall on grid points. With a grid step of half the pitch or less the average over a pixel is the physical pixel structure and no shift is needed. The engine's absorbing edge removes the replica orders
-that a periodic grid would wrap round the window: compare with a periodic reference only inside the window, or switch the absorbing edge off for the comparison.
+that a periodic grid would wrap round the window: compare with a periodic reference only inside the window, or switch the absorbing edge off for the comparison. Amplitude and phase on the panel (Bolduc and double-phase encoding), end to end through a 4f relay and measured against the target by a matched filter: [Complex-field shaping with a phase-only SLM](../examples/AdaptiveOptics/complex-field-slm/README.md).
 
 **Chromatic model.** The 2 pi reset written at the design wavelength `lambda_d` is `2 pi s(lambda)` at `lambda`, with
 `s = lambda_d dn(lambda) / (lambda dn(lambda_d))`. A blazed ramp of period `n` pixels then sends the fraction `sinc^2(1 - s)` into the
@@ -89,7 +90,7 @@ first order (and the rest into the zero and second orders). `dispersion: "none"`
 the core modulator unquantised, because the grey-level steps are already in the curve (a non-uniform curve is not a uniform quantiser).
 
 **Large panels.** A 1920 x 1080 panel is passed as a callback or an NPZ file, not as a list. On the S2 grid (2048 x 1280, one frequency,
-`outputs.keepProfiles: "used"`) a run takes about 2.4 s on the development laptop; the slow test allows the S2 limit of 13 s.
+`outputs.keepProfiles: "used"`) a run takes 2.2 s (Apple M3; [Speed](../reference/speed.md#benchmarks) owns the figure); the slow test allows the S2 limit of 13 s.
 
 ## spectralShaper
 
@@ -145,12 +146,65 @@ of the aligned value (derivation: the overlap of two Gaussian envelopes shifted 
 | `holography` | `gerchberg_saxton` (optional quantisation in the loop), `weighted_gs`, `mraf`, `double_phase_encode`, `bolduc_encode`, `grey_levels`, `quantise_phase`, `focal_field` | Fienup, Appl. Opt. 21, 2758 (1982); Di Leonardo et al., Opt. Express 15, 1913 (2007); Pasienski and DeMarco, Opt. Express 16, 2176 (2008); Bolduc et al., Opt. Lett. 38, 3546 (2013) |
 | `control` | `shack_hartmann` (lenslet FFT + windowed centroid, noise optional), `modal_fit`, `southwell_reconstructor`, `interaction_matrix`, `control_matrix` (Tikhonov or TSVD), `correct`, `integrator_loop` | Southwell, JOSA 70, 998 (1980) |
 | `sensorless` | `spgd`, `hill_climb`, `modal_search`, `transmission_matrix`, `focus_phases` | Vorontsov and Sivokon, JOSA A 15, 2745 (1998); Vellekoop and Mosk, Opt. Lett. 32, 2309 (2007) |
+| `evolution` | `cmaes`, `genetic`, `gradient` (minimisers on a box; history = best so far per evaluation) | Hansen and Ostermeier, Evol. Comput. 9, 159 (2001) |
 
 Things measured while writing them (and stated in their tests): quantisation in the GS loop helps at 2 and 3 grey levels but **not** at 4
 or 8 on the test target; SPGD with the classical fixed gain 20 and `amplitude 0.2` on 16 channels diverges (gain 10 locks to 1.000 on 10 of 10 seeds), and a fixed gain that works at metric scale 1 does nothing at 1e-3 or 1e3 (see [SPGD gain](#spgd-gain));
 modal search climbs by one `bias` per sweep until the metric is concave, because a peak-type metric is convex far from the optimum;
 the phase-stepping transmission matrix recovers the phases exactly (mixed second difference: no reference arm, any output however
 dark) but the amplitudes only relative within a row.
+
+## Closed-loop pulse shaping
+
+`ultrafast_ao.optimise_shaper(system, shaper_ids, target, *, spec, algorithm="cmaes", constraints=None, ...)` drives the engine the way a lab drives a
+pulse shaper: write a mask into the `spectralShaper` / `aopdf` elements, run the system, read **one number as the lab reads it**, let an optimiser choose the
+next mask. The result (`ShaperResult`, a TypedDict) has the mask of each shaper (`masks`: the phase written, the phase the device applies after wrapping and
+quantisation, the amplitude, the pixel wavelengths), the optimised system (`system`, ready to run), the convergence `history` (best signal after each
+measurement), the number of runs and why the loop stopped.
+
+```python
+from ultrafast import build as b
+from ultrafast_ao import SpectralShaper, optimise_shaper
+
+sh = SpectralShaper("sh", pixels=128, pixel_pitch_m=100e-6, dispersion_m_per_m=2e5, spot_radius_m=30e-6, center_wavelength_m=800e-9)
+system = b.system("s", [b.gap("g", 0.0, medium="Vacuum"), {"id": "chirp", "type": "aopdf", "gddFs2": 900.0, "todFs3": 12000.0}, sh])
+spec = b.run_spec(b.pulse(800e-9, 30e-15, energy=1e-6))
+r = optimise_shaper(system, "sh", {"signal": "shg"}, spec=spec, parametrisation="polynomial", constraints={"grey_levels": 256})
+r["parameters"]   # {'sh.gdd_fs2': about -900, 'sh.tod_fs3': about -12000}
+r["improvement"]  # SHG signal after / before (2.3)
+```
+
+**What is read (`target`).** `{"signal": ...}` with `"shg"` (the integral of `I(t)^2`: a SHG photodiode or counts; for a pure phase mask it is maximal only for a
+flat spectral phase), `"peak_power_w"`, `"energy_j"` (a photodiode behind an analyser: put a polariser in the system, a phase mask does not change the energy),
+`"spectrum"` (a spectrometer: rms difference to `target["spectrum"]`, both normalised to unit area), `"temporal_strehl"` and `"fwhm_s"` (these need the field: simulation only), or a
+function `f(result) -> float` to maximise. `goal` is `"maximise"`, `"minimise"` or `"match"` (with `value`). `feedback={"noise_rel": 0.02, "averages": 4, "seed": 1}`
+adds the reading noise (the optimiser sees it; the result's `signal` is the noise-free value of the final mask).
+
+**Parametrisation.** `"pixels"` (default for a `spectralShaper`): one phase per pixel, or per `control_points` knot, interpolated linearly; the box of one phase is
++-`phase_range_rad` (pi), which covers every mask because the device wraps. `"polynomial"` (the only choice for an `aopdf`): `terms` from `delay_fs`, `gdd_fs2`, `tod_fs3`,
+`fod_fs4`, expanded about the shaper's `centerWavelengthM` (else the pulse centre), written as coefficients into an `aopdf` and as the phase at the pixels of a
+`spectralShaper`; bounds default to 8 rad of phase at one rms bandwidth of the pulse (`constraints["bounds"]` overrides them). Chain the two: `start=result["masks"]`
+starts a pixel stage from a polynomial stage. `scalars=[{"element": "gp", "key": "separationM", "min": 0, "max": 0.3}]` adds any number of any element as a gene (a
+grating separation, a glass length); `shaper_ids` may be empty then.
+
+**Hardware limits (`constraints`, `ShaperConstraints`).** `pixels` and `pixel_pitch_m` (otherwise the element's), `phase_wrap_rad` and `grey_levels` (written into the
+element, which applies them; `ultrafast_ao.devices.quantise_phase` is the NumPy twin), `optimise_amplitude` with `amplitude_min` / `amplitude_max`, and the damage limits
+`max_peak_power_w` and `max_energy_j` (a reading above a limit costs `10 x` the relative excess, plus 1). A pixelated mask makes replica pulses: set `grid.windowS`
+in the run spec as [above](#spectralshaper) (the grid planner does not know a phase written into pixels).
+
+**Algorithms.** All use the same budget (`max_evaluations`, default `150 + 40 x genes`) and count one engine run per measurement.
+
+| `algorithm` | what it does | use it for |
+|---|---|---|
+| `cmaes` | CMA-ES (`ultrafast.algorithms.evolution.cmaes`) | default; noisy readings; rough pixel landscapes; `population`, `sigma0` (0.1 polynomial, 0.3 pixels) |
+| `ga` | elitist real-coded genetic algorithm (population 40) | many genes, no covariance model; slower to converge than CMA-ES on smooth problems |
+| `gradient` | central finite-difference steepest descent (2 n + 1 runs per step) up to 16 genes, else SPGD (2 runs per step) | a good start (after a polynomial stage), noise-free readings |
+| `pcgpa` | model based: measure a PG-FROG trace of the output (`frog={"points": ...}` sets the instrument), retrieve the spectral phase with the engine's PCGPA, subtract it from the mask; `iterations` (4) rounds; keeps the best iterate and stops when a correction makes the signal worse | the fastest route (2 to 3 runs), needs a trace the retrieval accepts: the grid must be fine enough for the FROG (do **not** set a long `grid.windowS`: the FROG delay step is the grid step) |
+
+**Measured while writing it** (Apple M3, 30 fs pulse, GDD 900 fs^2 and TOD 12000 fs^3 chirp, SHG signal): CMA-ES needs about 220 runs (3 s) for GDD within 0.2 % and TOD within 1 %,
+the finite-difference gradient 60 to 100 runs; with 2 % reading noise 300 runs give GDD within 3 %. PCGPA on a 128-pixel mask reaches 0.96 of the transform-limit SHG signal in 3 runs,
+CMA-ES on 10 knots of a 64-pixel mask 1.00 in 550 runs. A grating pair found by its separation as the only gene lands within 0.02 % of the Treacy value. The PG-FROG retrieval
+fails (error `Infinity`) when the grid step is above about 20 fs for a 30 fs pulse: keep the FROG run on the automatic grid.
 
 ## What the tests check
 
@@ -169,6 +223,7 @@ dark) but the amplitudes only relative within a row.
 | spectral shaper side pulses and delay (`AoDeviceTests`) | Weiner; shift theorem |
 | Strehl, Maréchal; twin vs engine; fit residual vs actuators (`test_ao_plugin.py`) | exact on-axis field `|<a e^{i phi}>|^2`; `exp(-sigma^2)` |
 | one-shot correction, closed loop, modal search (`test_ao_plugin.py`) | twin prediction; `(1 - g)^k` |
+| `optimise_shaper`: known GDD / TOD recovered (aopdf: 0.5 % / 2 %; 256-level pixel shaper: 1 % / 3 %), grating-pair separation against Treacy 1969 (1 %), PCGPA loop flattens the mask, noisy readings, damage limit, amplitude genes, CMA-ES / GA / gradient on a shifted sphere (`test_ao_shaper.py`) | exact optimum of the SHG signal (flat phase); Treacy GDD formula; box optimum |
 | tiled array N, pistons, delays, SPGD lock (`test_ao_plugin.py`) | `|sum e^{i phi}|^2 / N^2`; Gaussian envelope overlap |
 | Bolduc and double-phase maps through the `slm` element with a varying complex field (`test_ao_plugin.py`) | first order / low-frequency field = Fourier transform of illumination x `A e^{i phi}` (correlation > 0.99; energy against the same ratio of transforms, 3 %); the Bolduc energy is taken relative to an engine blaze of A = 1 because of the SLM efficiency finding: an 8-pixel blaze on a grid whose cells straddle the pixels keeps 0.85 of the light (explained and fixed by the half-pixel offset, see Placement on the engine's grid; this test keeps the ratio so that it needs no offset) |
 | SPGD default step: scale invariance (1e-9) and at least 0.9 of the optimum at metric scales 1e-3 .. 1e3, engine deformable-mirror focus (`test_ao_algorithms.py`, `test_ao_plugin.py`) | exact invariance; measured worst 0.98, 0.996, 0.994 |

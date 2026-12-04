@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
+using UltrafastEngine.Engine;
 using UltrafastEngine.Models;
 using UltrafastEngine.Numerics;
 using UltrafastEngine.Optics;
@@ -23,6 +24,22 @@ namespace UltrafastEngine.Plugins.Fitting
         public List<string> Notes { get; } = new List<string>();
         /// <summary>Scalar readings for the element record ("wavefrontRmsWaves", "strehl", ...).</summary>
         public Dictionary<string, double> Values { get; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Warnings for the run (filled during execution; nonlinear operators use them when there is no run result to flag).</summary>
+        public List<string> Warnings { get; } = new List<string>();
+        /// <summary>B-integral (rad) the element's Kerr operators added in this execution (written to the element record).</summary>
+        public double BIntegralRad { get; set; }
+        /// <summary>Beam area at the element for operators that need the intensity (set by the compiler).</summary>
+        public BeamArea Beam { get; set; }
+        /// <summary>Material lookup of the run (system materials, then the catalogue), for operators that read a stack (set by the compiler; null outside a run).</summary>
+        public Func<string, Materials.Material> Materials { get; set; }
+        /// <summary>Identity of the compile (the run spec or the system): operators cache per-grid work under it so identical copies share it.</summary>
+        public object CompileKey { get; set; }
+        /// <summary>Record a reading: the larger value wins (peaks), or the values add (<paramref name="sum"/>: energies, times).</summary>
+        public void AddValue(string key, double v, bool sum = false)
+        {
+            if (Values.TryGetValue(key, out var old)) Values[key] = sum ? old + v : Math.Max(old, v);
+            else Values[key] = v;
+        }
     }
 
     /// <summary>
@@ -60,6 +77,12 @@ namespace UltrafastEngine.Plugins.Fitting
             h.Apply(p.Ax, p.Ay, out var bx, out var by);
             return p.WithSpectrum(bx, by);
         }
+
+        /// <summary>Apply inside a run: field operators that need the run (its stepper, compute back-end, result for warnings) override this;
+        /// <paramref name="ctx"/> is null outside a run (backward propagation, direct calls).</summary>
+        public virtual PulseField Apply(PulseField p, ActiveContext ctx) => Apply(p);
+        /// <summary>Loss-budget mechanism for the energy the operator removes.</summary>
+        public virtual string LossMechanism => "transform";
 
         /// <summary>Undo the operator. Linear operators: the regularised inverse of the transfer (Tikhonov, relative
         /// level <paramref name="regularization"/>). Non-invertible parts return the pulse unchanged with a note.</summary>
@@ -99,6 +122,12 @@ namespace UltrafastEngine.Plugins.Fitting
             { "pedestal", o => new PedestalOperator() },
             { "wavefront", o => new WavefrontOperator() },
             { "nonlinearPhase", o => new NonlinearPhaseOperator() },
+            { "resonance", o => new ResonanceOperator() },
+            { "gdSpline", o => new GdSplineOperator() },
+            { "coatingTable", o => new CoatingTableOperator() },
+            { "kerr", o => new KerrOperator() },
+            { "freeCarriers", o => new FreeCarriersOperator() },
+            { "coating", o => new CoatingOperator() },
         };
 
         /// <summary>Add an operator kind (e.g. from another plugin: a learned operator, a measured transfer matrix).</summary>
@@ -112,6 +141,12 @@ namespace UltrafastEngine.Plugins.Fitting
             lock (Factories) if (!Factories.TryGetValue(kind, out f)) throw new JsonException("transform operator #" + index + ": unknown kind \"" + kind + "\" (" + string.Join(", ", Kinds) + ")");
             var op = f(spec);
             op.Spec = spec; op.Kind = kind; op.Index = index; op.Context = ctx;
+            if (spec.Has("hold"))
+            {
+                if (!op.IsLinear) throw new JsonException("transform operator #" + index + " (" + kind + "): \"hold\" needs a linear operator (a field operator has no transfer function to compensate)");
+                var held = new HeldOperator(op) { Spec = spec, Kind = kind, Index = index, Context = ctx };
+                return held;
+            }
             return op;
         }
     }
@@ -492,6 +527,37 @@ namespace UltrafastEngine.Plugins.Fitting
                 A[n - 1, n - 3] = b1; A[n - 1, n - 2] = -(b0 + b1); A[n - 1, n - 1] = b0;
             }
             _m = FitMath.Solve(A, d) ?? new double[n];
+        }
+
+        /// <summary>First and last knot position.</summary>
+        public double First => _x[0];
+        public double Last => _x[_x.Length - 1];
+
+        private double[] _cum;
+        private static readonly double[] GaussX = { -Math.Sqrt(0.6), 0, Math.Sqrt(0.6) }, GaussW = { 5.0 / 9, 8.0 / 9, 5.0 / 9 };
+        private double Piece(double a, double b)   // exact (a cubic, 3-point Gauss is exact to degree 5), a and b inside one interval
+        {
+            double m = (a + b) / 2, h = (b - a) / 2, s = 0;
+            for (int k = 0; k < 3; k++) s += GaussW[k] * Eval(m + h * GaussX[k]);
+            return s * h;
+        }
+
+        /// <summary>The integral of the spline from the first knot to v, exact for the cubic pieces; outside the knots the spline
+        /// is constant, so the integral continues linearly.</summary>
+        public double Antiderivative(double v)
+        {
+            int n = _x.Length;
+            if (_cum == null)
+            {
+                var c = new double[n];
+                for (int i = 1; i < n; i++) c[i] = c[i - 1] + Piece(_x[i - 1], _x[i]);
+                _cum = c;
+            }
+            if (v <= _x[0]) return _y[0] * (v - _x[0]);
+            if (v >= _x[n - 1]) return _cum[n - 1] + _y[n - 1] * (v - _x[n - 1]);
+            int lo = 0, hi = n - 1;
+            while (hi - lo > 1) { int mid = (lo + hi) / 2; if (_x[mid] <= v) lo = mid; else hi = mid; }
+            return _cum[lo] + Piece(_x[lo], v);
         }
 
         public double Eval(double v)

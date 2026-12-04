@@ -1,0 +1,291 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ultrafastengine.dev/schemas/study.schema.json",
+  "title": "UltrafastEngine study (study.json)",
+  "description": "A parameter study: scan, optimisation, sensitivity or coherence (docs/reference/studies.md). SI units.",
+  "type": "object",
+  "required": ["system", "run"],
+  "properties": {
+    "format": {
+      "const": "ultrafast-study",
+      "description": "\"ultrafast-study\" (optional)."
+    },
+    "system": {
+      "description": "The system file (path) or the system object"
+    },
+    "run": {
+      "description": "The run spec (path) or the run object"
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["scan", "optimize", "sensitivity", "coherence"],
+      "description": "What the study does Default: scan."
+    },
+    "sampling": {
+      "type": "string",
+      "enum": ["grid", "random", "lhs", "sobol"],
+      "description": "Scan sampler Default: grid."
+    },
+    "samples": {
+      "type": "integer",
+      "description": "Points for random, lhs, sobol (ignored by grid); sensitivity sobol Default: 64."
+    },
+    "seed": {
+      "type": "integer",
+      "description": "Seed of the samplers Default: 1."
+    },
+    "parallel": {
+      "type": "integer",
+      "description": "Points run at the same time; capped at compute.threads when that is above 0, and at the number whose estimated memory fits compute.memoryLimitBytes (a note says so) Default: 1."
+    },
+    "freezeGrid": {
+      "type": "boolean",
+      "description": "Use one grid for every point (comparable results) Default: true."
+    },
+    "prefixCache": {
+      "type": "boolean",
+      "description": "Restart each point from the cached unchanged part of the system Default: true."
+    },
+    "ensemble": {
+      "description": "Device ensembles (docs/reference/studies.md#speed): true / false, or the largest number of points per launch Default: up to 64 with a GPU back-end."
+    },
+    "cache": {
+      "type": "string",
+      "description": "Folder of the point cache (a repeated or interrupted study computes only the missing points)"
+    },
+    "fidelity": {
+      "type": "string",
+      "description": "Replaces the run's fidelity (quick, standard or full; docs/reference/fidelity.md)"
+    },
+    "output": {
+      "type": "string",
+      "description": "Folder for the result files (study.json, study.csv, ...)"
+    },
+    "parameters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/obj.studyParameter"
+      },
+      "description": "What to vary (not needed for mode coherence)"
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Outputs to record, e.g. \"pulse:end/fwhmS\" (not needed for mode coherence)"
+    },
+    "arrayOutputs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Whole arrays to keep per point, as \"instrument/array\" (written to study.npz)"
+    },
+    "objective": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/obj.studyObjective"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "Optimize mode: what to minimise, maximise or hit"
+    },
+    "sensitivity": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/obj.studySensitivity"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "Sensitivity mode settings"
+    },
+    "coherence": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/obj.studyCoherence"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "Coherence mode settings"
+    },
+    "$schema": {
+      "type": "string",
+      "description": "Path or URL of this schema (editor support)."
+    },
+    "comment": {
+      "description": "Free text."
+    },
+    "description": {
+      "description": "Free text."
+    },
+    "notes": {
+      "description": "Free text."
+    }
+  },
+  "patternProperties": {
+    "^_": {}
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "obj.studyParameter": {
+      "type": "object",
+      "description": "One varied parameter of a study (docs/reference/studies.md#parameters).",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "What changes: element:ID/key, material:NAME/property, type:NAME/property, pulse/key, run/a/b, system/a/b"
+        },
+        "min": {
+          "type": "number",
+          "description": "Lower bound (with max; not needed with values)"
+        },
+        "max": {
+          "type": "number",
+          "description": "Upper bound"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "Explicit values (instead of min and max)"
+        },
+        "scale": {
+          "type": "string",
+          "enum": ["linear", "log"],
+          "description": "Spacing between min and max Default: linear."
+        },
+        "points": {
+          "type": "integer",
+          "description": "Points per parameter on a grid Default: 5."
+        },
+        "nominal": {
+          "type": "number",
+          "description": "Value of the reference run and of local sensitivities Default: the middle of the range."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["path"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "_any": {},
+    "obj.studyObjective": {
+      "type": "object",
+      "description": "Objective of an optimize study (docs/reference/studies.md#modes).",
+      "properties": {
+        "output": {
+          "type": "string",
+          "description": "The output to optimise (added to outputs)"
+        },
+        "goal": {
+          "type": "string",
+          "enum": ["min", "max", "target"],
+          "description": "Minimise, maximise or reach target Default: min."
+        },
+        "target": {
+          "type": "number",
+          "description": "Value to reach (goal target)"
+        },
+        "maxEvaluations": {
+          "type": "integer",
+          "description": "Largest number of runs Default: 200."
+        },
+        "tolerance": {
+          "type": "number",
+          "description": "Convergence tolerance on the scaled box Default: 1e-4."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["output"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.studySensitivity": {
+      "type": "object",
+      "description": "Settings of a sensitivity study (docs/reference/studies.md#modes).",
+      "properties": {
+        "method": {
+          "type": "string",
+          "enum": ["local", "sobol"],
+          "description": "Central differences, or Sobol indices Default: local."
+        },
+        "stepFraction": {
+          "type": "number",
+          "description": "Relative step of the central differences Default: 0.01."
+        },
+        "samples": {
+          "type": "integer",
+          "description": "Samples of the Sobol method (default: the study's samples)"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.studyCoherence": {
+      "type": "object",
+      "description": "Settings of a coherence study (docs/reference/studies.md#modes).",
+      "properties": {
+        "trials": {
+          "type": "integer",
+          "description": "Runs with independent quantum noise (at least 2) Default: 10."
+        },
+        "at": {
+          "type": "string",
+          "description": "Where the coherence is taken (an element id, a probe id or end) Default: end."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    }
+  }
+}

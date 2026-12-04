@@ -3,6 +3,7 @@ using System.Linq;
 using System.Numerics;
 using UltrafastEngine.Engine;
 using UltrafastEngine.Optics;
+using UltrafastEngine.Pulses;
 using UltrafastEngine.Results;
 using UltrafastEngine.Serialization;
 using UltrafastEngine.Systems;
@@ -372,6 +373,98 @@ namespace UltrafastEngine.Tests
                 Assert.Close(1e-4, m2, 0.25, 0, "csv in dB");
             }
             finally { System.IO.File.Delete(file); }
+        }
+
+        [Test(Reference = "floor handling of a measured pedestal trace with zeros: drop removes them and reports the largest gap bridged, clip / value raise them, noiseFloor flags upper limits", Tolerance = "exact")]
+        public void Pedestal_Measured_FloorModes()
+        {
+            // a trace whose floor was recorded as 0 between 4 and 9 ps (the points at 3, 4 and 5 ps are dropped: the largest gap bridged runs from 2 to 6 ps)
+            var t = new[] { 1e-12, 2e-12, 3e-12, 4e-12, 5e-12, 6e-12, 9e-12 };
+            var v = new[] { 1e-3, 1e-4, 0.0, 0.0, 0.0, 1e-5, 2e-6 };
+            var d = PedestalTrace.Condition(t, v, "drop", double.NaN, 0);
+            Assert.Equal(3, d.Dropped, "dropped points");
+            Assert.Equal(4, d.TimesS.Length, "points kept");
+            Assert.Close(4e-12, d.LargestGapS, 1e-12, 0, "largest gap bridged (2 ps to 6 ps)");
+            Assert.True(d.Warnings.Any(w => w.Contains("3 point(s)") && w.Contains("dropped") && w.Contains("4 ps")), "drop warning names count and gap");
+            var c = PedestalTrace.Condition(t, v, "clip", 1e-5, 0);
+            Assert.Equal(7, c.TimesS.Length, "clip keeps all points");
+            Assert.Equal(4, c.Clipped, "clipped: the three zeros and 2e-6 (1e-5 itself is not below the floor)");
+            Assert.Close(1e-5, c.Levels[2], 1e-12, 0, "zero raised to the floor");
+            Assert.Close(2e-6, PedestalTrace.Condition(t, v, "value", 1e-7, 0).Levels[6], 1e-12, 0, "value mode leaves positive points alone");
+            var cl = PedestalTrace.Condition(t, v, "clip", 1e-5, 0);
+            Assert.Close(1e-5, cl.Levels[6], 1e-12, 0, "clip raises a positive point below the floor");
+            var u = PedestalTrace.Condition(t, v, "value", 1e-7, 1e-5);
+            Assert.Equal(4, u.UpperLimits, "zeros and points under noiseFloor 1e-5 are upper limits (1e-5 itself is not)");
+            Assert.True(u.UpperLimit[2] && u.UpperLimit[6] && !u.UpperLimit[0], "flags");
+            Assert.True(u.Warnings.Any(w => w.Contains("upper limits")), "upper-limit warning");
+            Assert.Throws<ArgumentException>(() => PedestalTrace.Condition(t, v, "clip", double.NaN, 0), "clip needs a value");
+        }
+
+        [Test(Reference = "the engine warns when a measured pedestal trace has zeros; floor mode value keeps them at the stated level", Tolerance = "25 % (random field)")]
+        public void Pedestal_Measured_ZerosWarnAndFloorValueWorks()
+        {
+            var times = new[] { -12e-12, -6e-12, -2e-12, 2e-12, 6e-12, 12e-12 };
+            var level = new[] { 1e-6, 0.0, 1e-6, 1e-6, 0.0, 1e-6 };
+            var p = Gauss(Lam, 100e-15, 1e-6);
+            p.Set("pedestal", O("kind", "measured", "timesS", times, "relativeIntensities", level));
+            var r = GoJ(SysWith(null, O("id", "x", "type", "probe")), Run(p, O("grid", O("windowS", 40e-12, "auto", false, "n", 8192))));
+            Assert.True(r.Warnings.Any(w => w.Contains("2 point(s)") && w.Contains("dropped")), "zeros dropped with a warning");
+            var q = Gauss(Lam, 100e-15, 1e-6);
+            q.Set("pedestal", O("kind", "measured", "timesS", times, "relativeIntensities", level, "floor", O("mode", "value", "value", 1e-8)));
+            var r2 = GoJ(SysWith(null, O("id", "x", "type", "probe")), Run(q, O("grid", O("windowS", 40e-12, "auto", false, "n", 8192))));
+            Assert.False(r2.Warnings.Any(w => w.Contains("dropped")), "no drop warning in value mode");
+            var pw = PulseMetrics.TemporalPower(r2.Output); var t = r2.Output.Grid.Time; double pk = pw.Max();
+            double m = Enumerable.Range(0, pw.Length).Where(i => t[i] > 5e-12 && t[i] < 7e-12).Average(i => pw[i]) / pk;
+            Assert.True(m > 1e-9 && m < 1e-7, "the former zero at 6 ps sits at the floor value 1e-8, got " + m);
+        }
+
+        [Test(Reference = "third-order cross-correlator factor kappa = int I^3 / (Imax int I^2): Gaussian sqrt(2/3), sech^2 4/5", Tolerance = "1e-4 (quadrature)")]
+        public void Pedestal_ToccKappa_Analytic()
+        {
+            int n = 20001; var t = new double[n]; var g = new double[n]; var s = new double[n];
+            for (int i = 0; i < n; i++) { t[i] = -20 + 40.0 * i / (n - 1); g[i] = Math.Exp(-t[i] * t[i]); double c = 1 / Math.Cosh(t[i]); s[i] = c * c; }
+            Assert.Close(Math.Sqrt(2.0 / 3.0), PedestalTrace.ToccKappa(t, g), 1e-4, 0, "Gaussian kappa");
+            Assert.Close(0.8, PedestalTrace.ToccKappa(t, s), 1e-4, 0, "sech^2 kappa");
+            // a TOCC trace S/Smax with a 1e-4 contrast plateau reads 1e-4 / kappa and converts back
+            double k = PedestalTrace.ToccKappaGaussian;
+            var con = PedestalTrace.ToccToContrast(new[] { 1.0, 1e-4 / k }, k);
+            Assert.Close(1e-4, con[1], 1e-12, 0, "contrast from TOCC");
+            // end to end: trace "tocc" in the pedestal spec gives the intensity contrast
+            var p = Gauss(Lam, 100e-15, 1e-6);
+            p.Set("pedestal", O("kind", "measured", "trace", "tocc", "timesS", new[] { -12e-12, -2e-12, 0.0, 2e-12, 12e-12 }, "relativeIntensities", new[] { 1e-4 / k, 1e-4 / k, 1.0, 1e-4 / k, 1e-4 / k }, "excludeWithinS", 1e-12));
+            var r = GoJ(SysWith(null, O("id", "x", "type", "probe")), Run(p, O("grid", O("windowS", 40e-12, "auto", false, "n", 8192))));
+            var pw = PulseMetrics.TemporalPower(r.Output); var tt = r.Output.Grid.Time; double pk = pw.Max();
+            double m = Enumerable.Range(0, pw.Length).Where(i => tt[i] > 3e-12 && tt[i] < 11e-12).Average(i => pw[i]) / pk;
+            Assert.Close(1e-4, m, 0.25, 0, "pedestal level from a TOCC trace");
+        }
+
+        [Test(Reference = "a TOCC file is divided by its own largest value: without the main-peak row that value is a pedestal point, so the contrast is too strong by peak / that value; the engine says so (and refuses in ULTRAFAST_STRICT_OPTIONS=1), and stays silent when the peak row is present", Tolerance = "exact (warning text, strict error)")]
+        public void Pedestal_ToccWithoutPeakRow_Warns()
+        {
+            double k = PedestalTrace.ToccKappaGaussian;
+            JsonObject Pulse(double[] t, double[] s)
+            {
+                var p = Gauss(Lam, 100e-15, 1e-6);
+                p.Set("pedestal", O("kind", "measured", "trace", "tocc", "timesS", t, "relativeIntensities", s));
+                return p;
+            }
+            var noPeakT = new[] { -12e-12, -6e-12, 6e-12, 12e-12 };
+            var noPeakS = new[] { 1.6e-3, 1e-4, 1e-4, 1e-4 };     // largest value is 16 x the rest: the pedestal came out 16 x too strong
+            var grid = O("grid", O("windowS", 40e-12, "auto", false, "n", 8192));
+            var r = GoJ(SysWith(null, O("id", "x", "type", "probe")), Run(Pulse(noPeakT, noPeakS), grid));
+            Assert.True(r.Warnings.Any(w => w.Contains("pedestal measured") && w.Contains("no main-peak row") && w.Contains("Add the row of the main peak")), "warns, names the fix");
+            var withPeak = GoJ(SysWith(null, O("id", "x", "type", "probe")), Run(Pulse(new[] { -12e-12, -2e-12, 0.0, 2e-12, 12e-12 }, new[] { 1e-4 / k, 1e-4 / k, 1.0, 1e-4 / k, 1e-4 / k }), grid));
+            Assert.False(withPeak.Warnings.Any(w => w.Contains("no main-peak row")), "no warning with the peak row");
+            string prev = Environment.GetEnvironmentVariable("ULTRAFAST_STRICT_OPTIONS");
+            Environment.SetEnvironmentVariable("ULTRAFAST_STRICT_OPTIONS", "1");
+            try
+            {
+                bool threw = false;
+                try { GoJ(SysWith(null, O("id", "x", "type", "probe")), Run(Pulse(noPeakT, noPeakS), grid)); }
+                catch (JsonException e) { threw = e.Message.Contains("no main-peak row"); }
+                Assert.True(threw, "strict mode makes it an error");
+            }
+            finally { Environment.SetEnvironmentVariable("ULTRAFAST_STRICT_OPTIONS", prev); }
         }
 
         [Test]

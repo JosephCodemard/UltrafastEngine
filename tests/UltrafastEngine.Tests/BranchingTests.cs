@@ -110,7 +110,7 @@ namespace UltrafastEngine.Tests
             }
         }
 
-        [Test(Reference = "ring ring-down: pass n carries R^(n-1) T^2", Tolerance = "1e-9")]
+        [Test(Reference = "ring longer than the window: the first reflection is R of the input, and the later passes (R^(n-1) T^2 each) are booked so that the budget closes", Tolerance = "1e-9")]
         public void Ring_RoundTripLongerThanTheWindow_GivesAPulseTrain()
         {
             double R = 0.5;

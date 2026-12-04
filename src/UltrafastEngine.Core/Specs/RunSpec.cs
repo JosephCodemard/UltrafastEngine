@@ -161,6 +161,11 @@ namespace UltrafastEngine.Specs
         /// <summary>"all" (default): the transverse profile after every element stays in the result; "used": only where an instrument
         /// or the end reads it (and before such an element; probes keep their 1-D snapshots), so a long chain on a large grid holds one or two profiles, not one per element.</summary>
         public string KeepProfiles { get; set; } = "all";
+        /// <summary>Field snapshots along z inside every propagating nonlinear element (bulk, fibre ...): N equally spaced positions z = k L / N, k = 1..N
+        /// (the last one is the element output); 0 = none. Stored as el_&lt;id&gt;_zsnap_* arrays.</summary>
+        public int ZSnapshots { get; set; }
+        /// <summary>Element ids that take the snapshots (empty = every nonlinear propagating element).</summary>
+        public List<string> ZSnapshotElements { get; } = new List<string>();
 
         public static OutputOptions FromJson(JsonObject o)
         {
@@ -170,6 +175,9 @@ namespace UltrafastEngine.Specs
             r.MaxPoints = o.GetInt("maxPoints", 0);
             r.KeepProfiles = o.GetString("keepProfiles", "all").ToLowerInvariant();
             if (r.KeepProfiles != "all" && r.KeepProfiles != "used") throw new JsonException("outputs.keepProfiles must be \"all\" or \"used\".");
+            r.ZSnapshots = o.GetInt("zSnapshots", 0);
+            if (r.ZSnapshots < 0) throw new JsonException("outputs.zSnapshots must be 0 (off) or a positive number of positions along z.");
+            var zl = o.GetArray("zSnapshotElements"); if (zl != null) foreach (var a in zl) r.ZSnapshotElements.Add(a.AsString());
             return r;
         }
     }
@@ -196,30 +204,51 @@ namespace UltrafastEngine.Specs
         public JsonObject Detectors { get; set; } = new JsonObject();
         public List<OverrideRule> Overrides { get; } = new List<OverrideRule>();
         public OutputOptions Outputs { get; set; } = new OutputOptions();
-        /// <summary>Compute back-end ("cpu", "auto" or a plugin's: "cuda", "opencl"); null = the process default
+        /// <summary>Compute back-end ("cpu", "auto" or a plugin's: "cuda", "opencl", "metal"); null = the process default
         /// (<see cref="Numerics.ComputeBackends.DefaultName"/>: ULTRAFAST_BACKEND or "cpu").</summary>
         public string ComputeBackend { get; set; }
         /// <summary>FFT provider for the run ("auto", "managed", "fftw", "accelerate"); null keeps the process default.</summary>
         public string ComputeFft { get; set; }
         /// <summary>Device index for GPU back-ends (-1: the back-end's choice).</summary>
         public int ComputeDevice { get; set; } = -1;
+        /// <summary>compute.devices: device indices over which a study's ensemble points are split; null when not given.</summary>
+        public int[] ComputeDevices { get; set; }
         /// <summary>"auto" back-end: smallest problem (complex samples per state) sent to a GPU (0: the back-end's default).</summary>
         public int GpuMinPoints { get; set; }
         /// <summary>GPU back-ends: concurrent element propagations per device (0: the back-end's default, 4).</summary>
         public int DeviceSlots { get; set; }
         /// <summary>The raw "compute" object (back-end specific keys).</summary>
         public JsonObject ComputeOptions { get; set; }
-        /// <summary>"double" (default) or "mixed" (GPU back-ends: nonlinear operator in single precision).</summary>
+        /// <summary>"double" (default), "mixed" (GPU back-ends: nonlinear operator in single precision) or "single" (GPU back-ends: state,
+        /// linear step and nonlinear operator in single precision).</summary>
         public string ComputePrecision { get; set; } = "double";
         /// <summary>compute.memoryLimitBytes: the run is refused before it starts when its estimated memory (Engine/MemoryEstimate.cs) is above this (0: no limit).</summary>
         public long MemoryLimitBytes { get; set; }
+        /// <summary>compute.gpuMemoryLimitBytes: the most device memory the engine may use (0: no limit); see <see cref="Numerics.ComputeSettings.GpuMemoryLimitBytes"/>.</summary>
+        public long GpuMemoryLimitBytes { get; set; }
+        /// <summary>compute.gpuUtilisation: the fraction of wall time a GPU may be busy (0: no cap); see <see cref="Numerics.ComputeSettings.GpuUtilisation"/>.</summary>
+        public double GpuUtilisation { get; set; }
 
-        /// <summary>Largest dynamic range (dB) a run may ask of an instrument in mixed precision: the single-precision rounding noise fills
+        /// <summary>Largest dynamic range (dB) a run may ask of an instrument in mixed or single precision: the single-precision rounding noise fills
         /// the intensity floor below about -85 dB (docs/reference/speed.md, FP32 study), so 70 dB keeps a 15 dB margin.</summary>
         public const double MixedPrecisionMaxDynamicRangeDb = 70;
 
+        /// <summary>The warning of every run in reduced precision ("mixed" or "single") on a GPU back-end: what was rounded and the
+        /// expected difference from double precision, from the FP32 study and the device measurements (docs/reference/speed.md).</summary>
+        public static string ReducedPrecisionWarning(string precision) => string.Equals(precision, "single", StringComparison.OrdinalIgnoreCase)
+            ? "compute.precision \"single\": 1-D envelope and chi(2) elements on the device keep the state, the linear step and the nonlinear operator in single precision (other elements run in double). Expected difference from double precision (docs/reference/speed.md): " + SingleExpectedError + "; the intensity floor below about -85 dB is rounding noise. Use \"double\" for contrast, pedestals or long propagation."
+            : "compute.precision \"mixed\": the nonlinear operator of 1-D envelope and chi(2) elements on the device runs in single precision (the state and the linear step stay double). Expected difference from double precision (docs/reference/speed.md): " + MixedExpectedError + "; the intensity floor below about -85 dB is rounding noise.";
+
+        /// <summary>Largest differences from double precision measured on the speed.md cases (docs/reference/speed.md tables).</summary>
+        public const string MixedExpectedError = "energy up to about 1e-7, spectrum L1 about 1e-6, intensity up to 1e-4 of the peak after 3500 steps";
+        /// <inheritdoc cref="MixedExpectedError"/>
+        public const string SingleExpectedError = "energy up to about 1e-7, spectrum L1 about 1e-6, intensity up to 1e-4 of the peak after 3500 steps (the same as mixed: the state is compensated)";
+
         /// <summary>Why mixed precision is refused for these instruments (one asks for more than <see cref="MixedPrecisionMaxDynamicRangeDb"/>), or null.</summary>
-        public static string MixedPrecisionConflict(JsonArray instruments)
+        public static string MixedPrecisionConflict(JsonArray instruments) => ReducedPrecisionConflict(instruments, "mixed");
+
+        /// <summary>Why compute.precision <paramref name="precision"/> ("mixed" or "single") is refused for these instruments, or null.</summary>
+        public static string ReducedPrecisionConflict(JsonArray instruments, string precision)
         {
             if (instruments == null) return null;
             foreach (var v in instruments)
@@ -241,8 +270,8 @@ namespace UltrafastEngine.Specs
                 }
                 if (db > MixedPrecisionMaxDynamicRangeDb)
                     return string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "compute.precision \"mixed\" is refused: instrument \"{0}\" ({1}) asks for {2:G3} dB of dynamic range, and single-precision rounding fills the intensity floor below about -85 dB; the limit is {3:G2} dB. Use \"double\" precision, or set its dynamicRangeDb to {3:G2} or less.",
-                        o.GetString("name", kind), kind, db, MixedPrecisionMaxDynamicRangeDb);
+                        "compute.precision \"{4}\" is refused: instrument \"{0}\" ({1}) asks for {2:G3} dB of dynamic range, and single-precision rounding fills the intensity floor below about -85 dB; the limit is {3:G2} dB. Use \"double\" precision, or set its dynamicRangeDb to {3:G2} or less.",
+                        o.GetString("name", kind), kind, db, MixedPrecisionMaxDynamicRangeDb, precision);
             }
             return null;
         }
@@ -287,16 +316,32 @@ namespace UltrafastEngine.Specs
                 r.ComputeFft = co.GetString("fft"); r.ComputeDevice = co.GetInt("device", -1);
                 r.GpuMinPoints = co.GetInt("gpuMinPoints", 0); r.DeviceSlots = co.GetInt("deviceSlots", 0); r.ComputeOptions = co;
                 r.ComputePrecision = co.GetString("precision", "double");
+                if (co.Has("devices"))
+                {
+                    var dv = co.GetArray("devices").AsDoubleArray();
+                    foreach (var d in dv) if (!(d >= 0) || d != Math.Floor(d)) throw new JsonException("compute.devices must be a list of device indices (whole numbers, 0 or more; ultrafast devices lists them); got " + d.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
+                    r.ComputeDevices = dv.Select(d => (int)d).ToArray();
+                }
                 double mlb = co.GetDouble("memoryLimitBytes", 0);
                 if (!(mlb >= 0)) throw new JsonException("compute.memoryLimitBytes must be 0 (no limit) or a positive number of bytes.");
                 r.MemoryLimitBytes = (long)mlb;
-                if (r.ComputePrecision != "double" && r.ComputePrecision != "mixed") throw new JsonException("compute.precision must be \"double\" or \"mixed\" (got \"" + r.ComputePrecision + "\")");
-                if (r.ComputePrecision == "mixed")
+                double gml = co.GetDouble("gpuMemoryLimitBytes", 0);
+                if (!(gml >= 0)) throw new JsonException("compute.gpuMemoryLimitBytes must be 0 (no limit) or a positive number of bytes.");
+                r.GpuMemoryLimitBytes = (long)gml;
+                double gu = co.GetDouble("gpuUtilisation", 0);
+                if (!(gu >= 0 && gu <= 1)) throw new JsonException("compute.gpuUtilisation must be a fraction above 0 and at most 1 (0 or 1: no cap); got " + gu.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
+                r.GpuUtilisation = gu;
+                if (r.ComputePrecision != "double" && r.ComputePrecision != "mixed" && r.ComputePrecision != "single") throw new JsonException("compute.precision must be \"double\", \"mixed\" or \"single\" (got \"" + r.ComputePrecision + "\")");
+                if (r.ComputePrecision != "double")
                 {
-                    var why = MixedPrecisionConflict(o.GetArray("instruments"));
+                    var why = ReducedPrecisionConflict(o.GetArray("instruments"), r.ComputePrecision);
                     if (why != null) throw new JsonException(why);
                 }
             }
+            if (Numerics.ComputeBackends.OverrideThreads > 0) r.Threads = Numerics.ComputeBackends.OverrideThreads;
+            if (Numerics.ComputeBackends.OverrideMemoryLimitBytes > 0) r.MemoryLimitBytes = Numerics.ComputeBackends.OverrideMemoryLimitBytes;
+            if (Numerics.ComputeBackends.OverrideGpuMemoryLimitBytes > 0) r.GpuMemoryLimitBytes = Numerics.ComputeBackends.OverrideGpuMemoryLimitBytes;
+            if (Numerics.ComputeBackends.OverrideGpuUtilisation > 0) r.GpuUtilisation = Numerics.ComputeBackends.OverrideGpuUtilisation;
             var st = o.GetObject("stepper");
             if (st != null)
             {

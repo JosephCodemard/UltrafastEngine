@@ -15,7 +15,8 @@ An optical system: a chain of elements. More: [system-file.md](system-file.md)
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `format` | string |  |  | "ultrafast-system" |
-| `version` | integer |  | 2 | Format version |
+| `version` | integer |  | 3 | Format version |
+| `topology` | `"sequential"` \| `"branched"` |  | sequential | sequential: one chain of elements; branched: splitters and ports, linked by "from" / "to" (docs/reference/branches.md) |
 | `name` | string |  |  | Name of the system |
 | `description` | string |  |  | Free text |
 | `source` | object |  |  | Provenance of the file (written by exporters, e.g. the zemax plugin); free-form |
@@ -52,6 +53,36 @@ A run: the pulse, the instruments and numerical settings. More: [run-spec.md](ru
 | `outputs` | object (`outputs`) |  |  | Which files to write |
 | `compute` | object (`compute`) |  |  | Compute back-end and threads |
 | `coherence` | object (`coherence`) |  |  | Partially coherent beam: a run over coherent modes (docs/reference/transverse.md#partial-coherence) |
+| `analysis` | object (`analysis`) |  |  | Analyses that rerun the system (docs/reference/run-spec.md#pedestal-decomposition) |
+
+## Study
+
+Top-level keys of a parameter study (`study.json`).
+
+A parameter study: what to vary, what to record and how (docs/reference/studies.md). More: [studies.md](studies.md)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `format` | string |  |  | "ultrafast-study" (optional, not checked) |
+| `system` | any |  |  | The system file (path) or the system object **Required.** |
+| `run` | any |  |  | The run spec (path) or the run object **Required.** |
+| `mode` | `"scan"` \| `"optimize"` \| `"sensitivity"` \| `"coherence"` |  | scan | What the study does |
+| `sampling` | `"grid"` \| `"random"` \| `"lhs"` \| `"sobol"` |  | grid | Scan sampler |
+| `samples` | integer |  | 64 | Points for random, lhs, sobol (ignored by grid); sensitivity sobol |
+| `seed` | integer |  | 1 | Seed of the samplers |
+| `parallel` | integer |  | 1 | Points run at the same time; capped at compute.threads when that is above 0, and at the number whose estimated memory fits compute.memoryLimitBytes (a note says so) |
+| `freezeGrid` | boolean |  | true | Use one grid for every point (comparable results) |
+| `prefixCache` | boolean |  | true | Restart each point from the cached unchanged part of the system |
+| `ensemble` | any |  | up to 64 with a GPU back-end | Device ensembles (docs/reference/studies.md#speed): true / false, or the largest number of points per launch |
+| `cache` | string |  |  | Folder of the point cache (a repeated or interrupted study computes only the missing points) |
+| `fidelity` | string |  |  | Replaces the run's fidelity (quick, standard or full; docs/reference/fidelity.md) |
+| `output` | string |  |  | Folder for the result files (study.json, study.csv, ...) |
+| `parameters` | array of `studyParameter` |  |  | What to vary (not needed for mode coherence) |
+| `outputs` | array |  |  | Outputs to record, e.g. "pulse:end/fwhmS" (not needed for mode coherence) |
+| `arrayOutputs` | array |  |  | Whole arrays to keep per point, as "instrument/array" (written to study.npz) |
+| `objective` | object (`studyObjective`) |  |  | Optimize mode: what to minimise, maximise or hit |
+| `sensitivity` | object (`studySensitivity`) |  |  | Sensitivity mode settings |
+| `coherence` | object (`studyCoherence`) |  |  | Coherence mode settings |
 
 ## Pulse
 
@@ -132,7 +163,7 @@ Physics switches (docs/reference/run-spec.md#physics).
 
 `run.stepper`.
 
-Nonlinear solver (docs/reference/solvers.md).
+Nonlinear solver (docs/reference/nonlinear.md#steppers).
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
@@ -158,6 +189,8 @@ Files written by the CLI / WriteAll.
 | `csv` | boolean |  | true | CSV files |
 | `maxPoints` | integer |  | 0 | Cap exported traces (0 = full grid incl. complex fields) |
 | `keepProfiles` | `"all"` \| `"used"` |  | all | Transverse profiles kept in the result: all (after every element) or used (only where an instrument or the end reads one, and before such an element); used saves memory on large grids |
+| `zSnapshots` | integer |  | 0 | Field snapshots along z inside every propagating nonlinear element (bulk, fibre ...): N positions z = k L / N, k = 1..N (the last is the element output), written as el_<id>_zsnap_* arrays in result.npz; 0 = off. Counted in the memory estimate (N x grid points x 40 B per element) |
+| `zSnapshotElements` | array |  |  | Element ids that take the z snapshots (default: every nonlinear propagating element) |
 
 ## Elements
 
@@ -225,6 +258,9 @@ Also accepts: `elementCommon` (see *Common key groups*).
 | `reflectivity` | number |  | 0.5 | Power reflectivity R |
 | `output` | string |  | c | Port that continues in a Sequential system (c, d; also transmitted, reflected) |
 | `side` | integer |  | 1 | Side the light meets: 2 reverses the sign of r (Michelson return) |
+| `material` | string |  |  | Glass of the splitter (plate substrate or cube); with transmittedThicknessM / reflectedThicknessM its dispersion is applied on each path |
+| `transmittedThicknessM` | number | m | 0 | Glass path length of the transmitted beam (a -> c, b -> d) |
+| `reflectedThicknessM` | number | m | 0 | Glass path length of the reflected beam (a -> d, b -> c) |
 
 ### `bulk` (also `medium`)
 
@@ -239,7 +275,7 @@ Also accepts: `nonlinearMedium` (see *Common key groups*).
 | `groupDelayS` | number or array | s |  | Traced group delay (used instead of the material index unless overridden) |
 | `groupDelayYS` | number or array | s |  | Traced group delay of y |
 | `transmission` | number or array |  |  | Per-wavelength internal transmission (else the material's attenuation) |
-| `dispersionSource` | `"data"` \| `"material"` |  | data | Use traced data or the material index |
+| `dispersionSource` | `"auto"` \| `"data"` \| `"material"` |  | auto | auto: the traced data unless the material index was overridden; data: always the traced group delay; material: always the material index |
 | `airPathM` | number | m |  | Air path whose data are relative to air |
 | `air` | any |  |  | gap only: this gap's air (temperatureC, pressurePa, humidity, co2ppm, and the keys of environment.air), overriding the system's environment.air (docs/reference/gases.md#air-in-the-gaps) |
 | `ghosts` | any |  | false | Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) |
@@ -290,7 +326,7 @@ Chi(2) frequency conversion and parametric amplification (SHG, SFG, OPA, DFG). M
 | `ionization` | any |  | false | Photo-ionisation and plasma: each field ionises at its own carrier and intensity, the densities add (Keldysh or MPI; band gap from the catalogue): true or an ionization object (element-level only; off by default) |
 | `chi3` | boolean |  | true | Include the crystal's chi(3) (SPM/XPM) |
 | `n2` | number | m^2/W |  | n2 of the crystal |
-| `seedNoise` | boolean |  | true | Seed generated fields with vacuum noise |
+| `seedNoise` | boolean |  | false | Seed generated fields with vacuum noise (opt-in: runs are deterministic by default) |
 | `noiseSeed` | integer |  |  | Noise random seed |
 | `spectralMargin` | number |  |  | Spectral span factor |
 | `polarizationAxisDeg` | number | deg |  | Angle of the crystal's slow axis in the lab x-y plane |
@@ -327,7 +363,7 @@ A parametric deformable mirror on the carried transverse profile: actuator layou
 | `clearApertureRadiusM` | number | m | 0 | Radius of the circular clear aperture (0 = the actuator footprint) |
 | `marginPitches` | number |  | 0.5 | Border around the outermost actuators, in pitches |
 | `reflectivity` | number |  | 1 | Power reflectivity |
-| `samplesPerActuator` | integer |  | 4 | Surface cells per actuator pitch along x and y |
+| `samplesPerActuator` | integer |  | 5 | Surface cells per actuator pitch along x and y (use an odd number: every actuator of a square layout then sits on a cell centre and a poked actuator reads at its peak; 4 reads 6 % low) |
 | `designWavelengthM` | number | m | the carrier | Wavelength at which the optical path becomes a phase |
 
 ### `delay`
@@ -412,17 +448,22 @@ A single-mode fibre or waveguide: Taylor betas, a dispersion curve or a material
 | `betasPsKm` | number or array | ps^k/km |  | Taylor coefficients [beta2, beta3, ...] in ps^k/km (pyNLO / fibre-datasheet units) |
 | `referenceWavelengthM` | number | m | the carrier | Wavelength of the Taylor expansion |
 | `dispersion` | object (`fiberDispersion`) |  |  | Dispersion curve {wavelengthsM, dPsNmKm \| beta2S2PerM} (alternative to betas) |
-| `material` | string |  |  | Bulk material for the dispersion (alternative to betas) |
+| `material` | string |  |  | Bulk material for the dispersion (alternative to betas); a gas fills a hollow core and brings its n2, rotational Raman and ionisation data |
+| `capillary` | object (`fiberCapillary`) |  |  | Hollow-capillary waveguide filled with the gas of "material": the EH_1m mode's loss and dispersion after Marcatili and Schmeltzer (1964), A_eff 1.497 a^2 for EH11 (docs/reference/fibers.md#hollow-capillary) |
+| `taper` | object (`fiberTaper`) |  |  | Core radius and / or gas pressure changing along z (tapered bore, gradient fill): the fibre is cut into uniform segments at their mid-point values (docs/reference/fibers.md#tapers-and-gradient-fill) |
 | `effectiveIndex` | number |  | 1.45 | Mode index at the reference (sets only the absolute phase / group delay) |
 | `gamma` | any | 1/(W m) |  | Nonlinear coefficient: a number, or an expression in z (m) for a tapered fibre |
-| `n2` | number | m^2/W | 2.6e-20 | Nonlinear index (with effectiveAreaM2 or modeFieldDiameterM, instead of gamma) |
+| `n2` | number | m^2/W | 2.6e-20; a gas material's own n2 | Nonlinear index (with effectiveAreaM2 or modeFieldDiameterM, instead of gamma) |
 | `effectiveAreaM2` | number | m^2 | 1e-11 with gamma | Effective mode area |
 | `modeFieldDiameterM` | number | m |  | Mode-field diameter (A_eff = pi MFD^2 / 4) |
+| `effectiveArea` | object (`fiberEffectiveArea`) |  |  | Frequency-dependent effective area {wavelengthsM, areasM2 \| modeFieldDiametersM} (Laegsgaard form, photon number conserved; instead of effectiveAreaM2) |
+| `shockTimeS` | number | s | 1/omega0 | Shock time tau of the self-steepening factor 1 + tau (omega - omega0) |
 | `lossDbPerKm` | number | dB/km | 0 | Propagation loss |
 | `loss` | object (`fiberLossTable`) |  |  | Loss vs wavelength {wavelengthsM, dbPerKm} (alternative) |
 | `gainDbPerM` | number | dB/m | 0 | Flat (small-signal) gain |
 | `gain` | object (`fiberGain`) |  |  | Gain spectrum {wavelengthsM, dbPerM, outputEnergyJ \| outputPowerW} |
-| `raman` | any |  | "silica" | Raman model: "silica" (Blow-Wood), "linAgrawal", "hollenbeck", "none" / false, or a delayed-response model |
+| `rateEquations` | object (`fiberRateEquations`) |  |  | Saturated rate-equation gain of a doped core with forward and backward ASE (Giles-Desurvire, steady state of the pulse train's average powers; docs/reference/fibers.md#rate-equation-gain) |
+| `raman` | any |  | "silica"; "none" for a gas material (its rotational Raman is kept) | Raman model: "silica" (Blow-Wood), "linAgrawal", "hollenbeck", "none" / false, or a delayed-response model |
 | `ramanFraction` | number |  | the model's (0.18; Lin-Agrawal 0.245) | Raman fraction |
 | `nonlinear` | boolean |  | true | false forces linear propagation |
 | `selfSteepening` | boolean |  | run setting | Self-steepening (optical shock) |
@@ -463,7 +504,7 @@ Also accepts: `nonlinearMedium` (see *Common key groups*).
 | `groupDelayS` | number or array | s |  | Traced group delay (used instead of the material index unless overridden) |
 | `groupDelayYS` | number or array | s |  | Traced group delay of y |
 | `transmission` | number or array |  |  | Per-wavelength internal transmission (else the material's attenuation) |
-| `dispersionSource` | `"data"` \| `"material"` |  | data | Use traced data or the material index |
+| `dispersionSource` | `"auto"` \| `"data"` \| `"material"` |  | auto | auto: the traced data unless the material index was overridden; data: always the traced group delay; material: always the material index |
 | `airPathM` | number | m |  | Air path whose data are relative to air |
 | `air` | any |  |  | gap only: this gap's air (temperatureC, pressurePa, humidity, co2ppm, and the keys of environment.air), overriding the system's environment.air (docs/reference/gases.md#air-in-the-gaps) |
 | `ghosts` | any |  | false | Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) |
@@ -607,6 +648,21 @@ A thin mask on the carried transverse profile: axicon, Fresnel zone plate, vorte
 | `decenterXM` | number | m |  | Decentre in x |
 | `decenterYM` | number | m |  | Decentre in y |
 
+### `measuredField`
+
+Replaces the beam by a measured field: a measured spectrum, a phase (simulated, flat, chirp or from a file such as a retrieval result) and an energy. First in the system: an initial condition. More: [measured-data.md#measured-field-element](measured-data.md#measured-field-element)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `spectrum` | object (`pulseSpectrum`) |  | the arriving beam's spectrum | Measured spectrum (intensity per unit wavelength): wavelengthsM + intensity (+ phaseRad), or csv; cleaned as the input pulse's |
+| `phase` | `"simulated"` \| `"flat"` \| `"chirp"` \| `"file"` |  | chirp if a chirp is given, file if phase data exist, else simulated | Spectral phase: the arriving beam's, flat, the chirp's Taylor terms about the carrier, or a file (phaseData, else the spectrum's phase column) |
+| `chirp` | object (`chirp`) |  |  | phase chirp: gddS2 / todS3 / fodS4 (or gddFs2 / todFs3 / fodFs4) about referenceWavelengthM, the sign of pulse.chirp |
+| `phaseData` | object (`measuredPhase`) |  |  | phase file: a CSV (wavelength, intensity, phase, as a retrieval's retrieved_spectrum.csv; or wavelength, phase) or wavelengthsM + phaseRad |
+| `energyJ` | number | J | the arriving beam's energy | Energy of the field leaving the element |
+| `polarization` | any |  | "simulated" | "simulated" (the arriving beam's Jones vector in each frequency bin) or a polarisation as in pulse.polarization |
+| `referenceWavelengthM` | number | m | the carrier | Expansion wavelength of the chirp |
+| `delayS` | number | s | 0 | Time offset added to the phase (positive: later) |
+
 ### `mirror`
 
 A reflecting surface: coating, AOI, s/p phases, curvature. More: [system-file.md](system-file.md)
@@ -722,13 +778,13 @@ A mode-locked laser that replaces the incoming beam (parametric, Haus or cavity 
 | `start` | `"noise"` \| `"pulse"` |  |  | Start from quantum noise or from the run's pulse |
 | `seed` | integer |  |  | Noise seed |
 | `seedEnergyJ` | number | J |  | Energy of the starting pulse |
-| `roundTrips` | any |  |  | Maximum round trips, or {max} |
-| `checkEvery` | integer |  | 25 | Convergence check interval |
-| `tolerance` | number |  |  | Convergence tolerance |
+| `roundTrips` | any |  |  | Maximum round trips, or an object {max, tolerance, checkEvery, snapshots} (the three keys are also read on the element itself) |
+| `checkEvery` | integer |  | 25 | Convergence check interval, in round trips |
+| `tolerance` | number |  | 1e-5 | Convergence tolerance |
 | `gridPoints` | integer |  | 4096 | Samples the oscillator iterates on |
-| `relaxation` | number |  | 0.2 | cavity: inversion relaxation per round trip |
-| `passesPerRoundTrip` | integer |  | 2 | cavity: crystal passes per round trip |
-| `snapshots` | integer |  |  | Evolution snapshots kept |
+| `relaxation` | number |  | 0.2 | cavity: inversion relaxation per round trip (also read inside the gain object) |
+| `passesPerRoundTrip` | integer |  | 2 | cavity: crystal passes per round trip (also read inside the gain object) |
+| `snapshots` | integer |  | 120 | Evolution snapshots kept |
 
 ### `plate` (also `window`)
 
@@ -778,6 +834,9 @@ Also accepts: `elementCommon` (see *Common key groups*).
 | `reflectivityS` | number |  | 1 | Power reflectivity of y |
 | `output` | string |  | c | Port that continues in a Sequential system (c, d) |
 | `side` | integer |  | 1 | 2 reverses the sign of r |
+| `material` | string |  |  | Glass of the splitter (a cube's prisms, a plate's substrate); with transmittedThicknessM / reflectedThicknessM its dispersion is applied on each path |
+| `transmittedThicknessM` | number | m | 0 | Glass path length of the transmitted beam (a -> c, b -> d) |
+| `reflectedThicknessM` | number | m | 0 | Glass path length of the reflected beam (a -> d, b -> c) |
 
 ### `prism`
 
@@ -921,6 +980,8 @@ Fittable physical changes to the beam: spectral phase / amplitude, energy, polar
 |---|---|---|---|---|
 | `operators` | array of `fitting:operator` |  |  | The operators, applied in order **Required.** |
 | `regularization` | number |  | the run's backward.regularization | Backward propagation: relative Tikhonov level for inverting this element |
+| `beam` | model (beam) |  | a carried transverse profile, else the tracked beam, else inputBeam | Beam at the element for the kerr, freeCarriers and coating operators (intensity = power / effective area) |
+| `hold` | object |  |  | Hold the GDD of all the element's linear operators with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)} |
 
 ### `user`
 
@@ -1052,7 +1113,10 @@ Third-order (SHG-gated) cross-correlator: high-dynamic-range contrast with noise
 | `saturationLevel` | number |  | 0 | Detector saturation: the reading (signal x attenuation + floor) is clipped at this level, relative to the unattenuated peak (0 or omitted: none) |
 | `segments` | any |  |  | Attenuation-range stitching: a list of {fromS, toS, attenuation (or gain), noiseFloor} -- the signal in that delay range is measured through the attenuation (power factor) and divided by it afterwards, so the floor rises as 1/attenuation and saturation moves up accordingly |
 | `resolutionS` | number | s | 0 | Extra temporal resolution (Gaussian FWHM) |
-| `shgAcceptanceFwhmM` | number | m |  | SHG crystal acceptance (SH wavelength FWHM) |
+| `shgAcceptanceFwhmM` | number | m |  | SHG crystal acceptance (SH wavelength FWHM, Gaussian); same as a numeric response |
+| `response` | any |  |  | Phase-matching / spectral response of the second-harmonic gate (an intensity curve over the SH wavelength): a number (Gaussian FWHM, m) or {shape: gaussian \| sinc2 \| table, fwhmM, detuningM, wavelengthsM, values}. A fit parameter: instrument:NAME/response (number) or instrument:NAME/response/fwhmM. The output toccKappa follows it |
+| `probeResponse` | any |  |  | Spectral response of the detected fundamental (probe) channel, an intensity curve over the fundamental wavelength: the same forms as response. A feature spectrally apart from the main pulse is weighted by it. Fit path instrument:NAME/probeResponse |
+| `satellites` | any |  |  | true or {thresholdFactor (10, x the floor), mainWindowS (5 x trace FWHM around the highest reading is left out; 0: the cluster holding it), mergeS, ghostToleranceDb (3), matchToleranceS, maxCount (20), sources: [{name, delayS} or {name, plateThicknessM, groupIndex, orders}]}: finds the satellites in the trace, flags the gate artefacts (level = square of the mirrored feature), matches known sources and estimates the noise floor |
 | `polarization` | any |  | "total" | "total", "x", "y" or an analyser angle in degrees |
 | `gateArm` | any |  |  | Elements in the gate arm only: {elements: [...], materials: {...}}. The second-harmonic gate (at lambda0/2) passes them before the sum-frequency step; the probe channel does not. Window: the instrument's (grid.windowS or grid.tail) must hold the replicas |
 | `probeDelaysS` | number or array | s |  | Delays at which to report the contrast in dB |
@@ -1173,6 +1237,26 @@ Single-shot time-to-space cross-correlator: two beams cross in a nonlinear cryst
 | `noise` | boolean |  | true | Fluctuating floor (else flat) |
 | `seed` | integer |  | 1 | Noise seed |
 | `windowAroundPeakS` | number | s | 5 x FWHM | Pre / post-pulse contrast is read outside this distance from the peak |
+| `model` | `"analytic"` \| `"propagated"` |  | analytic | analytic: the correlation of the intensities with the depth rectangle; propagated: the crossed beams through the crystal with the chi(2) stepper, one 1-D sum-frequency run per column |
+| `beamHeightM` | number | m | beamWidthM | propagated: height H of the flat-top overlap (the area W x H sets the intensities) |
+| `deffPmPerV` | number | pm/V | 2 | propagated: effective nonlinear coefficient of the sum-frequency process |
+| `samplingEnergyJ` | number | J | the pulse energy | propagated: energy of the sampling pulse over the overlap |
+| `steps` | integer |  | 0 | propagated: fixed RK4IP steps through the crystal (0: from the walk and the coupling) |
+| `samplesPerPixel` | integer |  | ceil(2 pixel delay / pulse FWHM), at most 16 | propagated: columns averaged per pixel |
+| `faceReflections` | boolean |  | false | Ghosts from two reflections between the crystal faces: the pulse under test follows itself by 2 n_g L / (c cos a) with intensity R^2 (a post-pulse), the sampling pulse likewise (a pre-pulse in the trace) |
+| `faceReflectancePt` | number |  | Fresnel, normal incidence, ((n-1)/(n+1))^2 | Intensity reflectance R of one face at the pulse under test (ghost intensity R^2) |
+| `faceReflectanceSampling` | number |  | Fresnel, normal incidence | The same at the sampling pulse |
+| `ghostDelayPtS` | number | s |  | Ghost delay of the pulse under test (e.g. a window in the beam), instead of 2 n_g L / (c cos a) |
+| `ghostDelaySamplingS` | number | s |  | Ghost delay of the sampling pulse, instead of 2 n_g L / (c cos a) |
+| `airScatterFraction` | number |  | 0 | Fraction of the signal energy scattered in the air before the detector: an even floor over all pixels of that fraction of the mean signal |
+| `stripeWidthM` | number | m |  | Width of a neutral-density stripe on the detector (switches the stripe filter on) |
+| `stripeCentreM` | number | m | 0 | Centre of the stripe from the middle of the overlap |
+| `stripeTransmission` | number |  | 0.01 | Intensity transmission of the stripe |
+| `stripeCorrection` | boolean |  | false | Divide the stripe's transmission out of the reported trace (the scatter floor is amplified with it) |
+| `fibreCount` | integer |  | 0 | Fibres of a linear array that replaces the camera (adds fibre_* outputs); 0: camera only |
+| `fibrePitchM` | number | m |  | Fibre pitch (with fibreCount) |
+| `fibreCoreM` | number | m |  | Fibre core diameter: each fibre integrates the signal over it (with fibreCount) |
+| `fibreCentreM` | number | m | 0 | Centre of the array from the middle of the overlap |
 
 ### `spaceTime`
 
@@ -1315,6 +1399,8 @@ Keys of gain and amplifier elements.
 | `aseModel` | any |  | false | true / false or {solidAngleSr, polarizations, points, bandLowerM, bandUpperM}: inter-pulse ASE in both directions over the inversion lifetime; it depletes the inversion between pulses and reports the ASE power in the signal mode (docs/reference/gain.md#ase) |
 | `temperatureK` | number | K |  | Crystal temperature |
 | `dopingDensityM3` | number | 1/m^3 |  | Doping density (overrides the medium's) |
+| `n2` | number | m^2/W |  | Nonlinear index of the host for the gain element's own self-phase modulation (default: the host material's) |
+| `pumpDurationS` | number | s |  | cw pump: pumping time before a single shot (default 8 upper-state lifetimes) |
 
 ### `nonlinearMedium`
 
@@ -1420,6 +1506,14 @@ Laboratory air (Ciddor).
 | `kind` | string |  |  | An index model kind instead (e.g. "ciddor", or "hitran" with the hitran plugin) |
 | `applyToGaps` | boolean |  | false | Use this air (humidity, temperature, pressure, gas lines) as the "Air" of every gap; a gap's own "air" overrides it. Off by default: existing results do not change |
 
+### `analysis`
+
+Analyses of a run (docs/reference/run-spec.md#pedestal-decomposition).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `pedestalDecomposition` | object (`pedestalDecomposition`) |  |  | Where the energy before and behind the pulse comes from: reruns with each source off |
+
 ### `auxBeam`
 
 An auxiliary beam entering an active element (docs/reference/active-elements.md#auxiliary-beams).
@@ -1445,7 +1539,7 @@ Transverse shape of an auxiliary beam.
 | `radiusXM` | number | m |  | x radius |
 | `radiusYM` | number | m |  | y radius |
 | `w0M` | number | m |  | Radius (alternative key) |
-| `order` | integer |  | 6 | superGaussian order |
+| `order` | integer |  | 4 | superGaussian order |
 | `radiusOfCurvatureM` | number | m |  | Wavefront radius of curvature |
 | `decenterXM` | number | m |  | Decentre x |
 | `decenterYM` | number | m |  | Decentre y |
@@ -1495,14 +1589,17 @@ Compute back-end (docs/reference/speed.md).
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `backend` | string |  | cpu | Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl) |
-| `threads` | integer |  | 0 | Worker threads (0 = all cores) |
+| `backend` | string |  | cpu | Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl, metal) |
+| `threads` | integer |  | 0 | Worker threads (0 = all cores); also the most points a study runs at once |
 | `fft` | `"auto"` \| `"managed"` \| `"fftw"` \| `"accelerate"` |  | ULTRAFAST_FFT or auto | CPU FFT provider (process-wide): auto = Accelerate on macOS, FFTW when installed, else managed |
 | `device` | integer |  | -1 (first suitable) | GPU device index (ultrafast devices lists them) |
+| `devices` | array |  |  | GPU back-ends: device indices over which a study's ensemble points are split, in order (ultrafast devices lists them); the result equals the one-device result bit for bit, a device that fails hands its points to the others or the CPU, and the limits below apply to each device. An index may appear twice. Replaces device for ensembles; the CLI --device overrides it. Default: none (device is used) |
 | `gpuMinPoints` | integer |  | 8192 (1-D), 32768 (spatial); 0 for an explicit GPU back-end | backend auto: smallest problem (complex samples) sent to a GPU; smaller ones stay on the CPU |
 | `memoryLimitBytes` | number | B | 0 | The run is refused before it starts when its estimated memory (shown in validate and in the run notes) is above this; 0 = no limit. A warning is given above 80 % of the free physical memory whatever this is (docs/reference/memory.md) |
+| `gpuMemoryLimitBytes` | number | B | 0 | GPU back-ends: the most device memory the engine may use. An element that would need more runs on the CPU with backend auto, and is refused with an explicit GPU back-end; 0 = no limit (docs/reference/memory.md) |
+| `gpuUtilisation` | number |  | 0 | GPU back-ends: the fraction of wall time the device may be busy, above 0 and at most 1. After each element propagation of busy time t the engine sleeps t (1/u - 1); 0 or 1 = no cap (docs/reference/speed.md) |
 | `deviceSlots` | integer |  | 4 | GPU back-ends: element propagations running on one device at the same time (parallel studies, fits); when all are busy, auto runs the element on the CPU and an explicit back-end waits |
-| `precision` | `"double"` \| `"mixed"` |  | double | double: everything in double precision. mixed (GPU back-ends, 1-D envelope and chi(2) elements): the nonlinear operator and its FFTs in single precision, the state and the linear step in double; energy and spectrum agree with double to about 1e-6, the intensity floor below about -85 dB is rounding noise, so a run whose instruments ask for more than 70 dB of dynamic range is refused |
+| `precision` | `"double"` \| `"mixed"` \| `"single"` |  | double | double: everything in double precision. mixed (GPU back-ends, 1-D envelope and chi(2) elements): the nonlinear operator and its FFTs in single precision, the state and the linear step in double. single (GPU back-ends, 1-D envelope and chi(2) elements): the state, the linear step and the nonlinear operator in single precision, so FP32-only devices (Apple GPUs) can run them; other elements run in double, or on the CPU when the device has no double precision. Both warn with the expected difference from double (energy and spectrum to about 1e-6); the intensity floor below about -85 dB is rounding noise, so a run whose instruments ask for more than 70 dB of dynamic range is refused |
 
 ### `detector`
 
@@ -1528,6 +1625,40 @@ Laboratory air.
 |---|---|---|---|---|
 | `indexReference` | `"air"` \| `"vacuum"` |  | vacuum (air for zemax exports) | Quoted data are relative to air (OpticStudio) or vacuum |
 | `air` | object (`air`) |  |  | Air: temperatureC, pressurePa, humidity, co2ppm, or an index model with kind |
+| `gas` | any |  | air | The gas in every gap (and wherever the material is "Air"): "air", a species ("N2", "Ar", ...) or a mixture {"N2": 0.8, "O2": 0.2} of mole fractions. Giving any of the state keys below applies the environment to every gap (docs/reference/gases.md#the-environment) |
+| `pressurePa` | number | Pa | 101325 | Total pressure of the gas |
+| `temperatureK` | number | K | 293.15 | Gas temperature |
+| `relativeHumidity` | number |  | 0 | Relative humidity of air, 0..1 |
+| `dewPointK` | number | K |  | Dew point of air (instead of relativeHumidity): RH = Svp(Td) / Svp(T) |
+| `co2Ppm` | number | ppm | 450 | CO2 of air |
+| `regions` | array of `environmentRegion` |  |  | Places where the gas differs (a sealed or gas-filled cell): each names elements or a z range and gives the keys to change |
+
+### `environmentRegion`
+
+One region of the environment: the elements it covers and the gas state there.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `name` | string |  |  | Name in the run notes |
+| `elements` | array |  |  | Element ids; a trailing * matches a prefix ("cell*") |
+| `zRangeM` | number or array | m |  | [z0, z1] along the beam path (sum of the lengthM of the elements before): the whole elements whose middle lies inside |
+| `gas` | any |  |  | Gas in the region: a species or a mixture of mole fractions |
+| `pressurePa` | number | Pa |  | Pressure |
+| `temperatureK` | number | K |  | Temperature |
+| `relativeHumidity` | number |  |  | Relative humidity of air, 0..1 |
+| `dewPointK` | number | K |  | Dew point of air |
+| `co2Ppm` | number | ppm |  | CO2 of air |
+
+### `fiberCapillary`
+
+Hollow dielectric capillary guiding the EH_1m mode (Marcatili-Schmeltzer 1964): n_eff = n_gas - u^2 c^2 / (2 n_gas w^2 a^2), power loss 2 u^2 nu_n / (k1^2 a^3), nu_n = (nu^2 + 1) / (2 sqrt(nu^2 - 1)), nu = n_clad / n_gas.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `coreRadiusM` | number | m |  | Bore (core) radius a; override as capillary.coreRadiusM **Required.** |
+| `mode` | `"EH11"` \| `"EH12"` \| `"EH13"` \| `"EH14"` \| `"EH15"` |  | EH11 | Mode EH_1m (u = m-th zero of J0) |
+| `claddingMaterial` | string |  | FusedSilica | Cladding (wall) material |
+| `claddingIndex` | number |  |  | Constant cladding index (instead of claddingMaterial) |
 
 ### `fiberDispersion`
 
@@ -1539,6 +1670,17 @@ Tabulated fibre dispersion.
 | `wavelengthsNm` | number or array | nm |  | Wavelengths in nm |
 | `dPsNmKm` | number or array | ps/(nm km) |  | Dispersion parameter D |
 | `beta2S2PerM` | number or array | s^2/m |  | beta2 (alternative) |
+
+### `fiberEffectiveArea`
+
+Fibre effective area vs wavelength (its value at the carrier sets the area; end values are held outside the table).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `wavelengthsM` | number or array | m |  | Wavelengths |
+| `wavelengthsNm` | number or array | nm |  | Wavelengths in nm |
+| `areasM2` | number or array | m^2 |  | Effective area per wavelength |
+| `modeFieldDiametersM` | number or array | m |  | Mode-field diameter per wavelength (A_eff = pi MFD^2 / 4) |
 
 ### `fiberGain`
 
@@ -1562,6 +1704,49 @@ Fibre loss vs wavelength.
 | `wavelengthsNm` | number or array | nm |  | Wavelengths in nm |
 | `dbPerKm` | number or array | dB/km |  | Loss |
 
+### `fiberPump`
+
+A pump of the fibre rate equations.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `powerW` | number | W |  | Launched pump power **Required.** |
+| `wavelengthM` | number | m |  | Pump wavelength **Required.** |
+| `direction` | `"forward"` \| `"backward"` |  | forward | Forward (enters at z = 0, with the signal) or backward (enters at z = L) |
+| `overlap` | number |  | (core / cladding)^2 with claddingDiameterM, else the signal overlap | Overlap of the pump with the doped core |
+
+### `fiberRateEquations`
+
+Rate-equation gain of a doped fibre core: pumps, the pulse train as signal, spectrally resolved ASE in both directions; the inversion is the steady state of the average powers.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `medium` | any |  | "Yb:silica" | Gain medium: a name ("Yb:silica") or an object as for the gain element ({base, dopingDensityM3, lifetimeS, emission, absorption, zeroLineWavelengthM, ...}) |
+| `dopedCoreDiameterM` | number | m |  | Diameter of the doped region **Required.** |
+| `claddingDiameterM` | number | m |  | Pump cladding diameter: cladding pumping with overlap (core / cladding)^2 (default: core pumping in the signal mode) |
+| `signalOverlap` | number |  | 1 - exp(-2 a^2 / w^2), A_eff = pi w^2 | Overlap Gamma_s of the signal and ASE with the doped core |
+| `dopingDensityM3` | number | 1/m^3 | the medium's | Dopant density (overrides the medium's) |
+| `lifetimeS` | number | s | the medium's | Upper-state lifetime (overrides the medium's) |
+| `pumps` | array of `fiberPump` |  |  | Pumps: a list of {powerW, wavelengthM, direction, overlap} |
+| `pump` | object (`fiberPump`) |  |  | One pump (instead of pumps) |
+| `repRateHz` | number | Hz | the pulse's repRateHz | Repetition rate of the pulse train (sets the signal's average power) |
+| `ase` | any |  | true | true / false or {enabled, points, polarizations, bandLowerM, bandUpperM}: forward and backward ASE over the emission band |
+| `slices` | integer |  | 200 | Slices of the rate equations along z (rounded up to a multiple of pulseSlices) |
+| `pulseSlices` | integer |  | 16 | Steps of the pulse propagation, each with the gain of its own stretch |
+| `tolerance` | number |  | 1e-12 | Convergence of the forward / backward sweeps (largest change of N2 / N_t) |
+| `maxSweeps` | integer |  | 400 | Most forward / backward sweeps |
+
+### `fiberTaper`
+
+Taper of a hollow capillary: the start values are capillary.coreRadiusM and the material's gas pressure; give an end value for what changes. A taper whose end values equal the start values is the uniform fibre.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `coreRadiusEndM` | number | m | the start radius | Bore radius at the exit face (linear in z); needs a capillary; override as taper.coreRadiusEndM |
+| `pressureEndBar` | number | bar | the material's pressure | Gas pressure at the exit face; needs a gas material; override as taper.pressureEndBar |
+| `pressureProfile` | `"linear"` \| `"differential"` |  | linear | Pressure along z: linear, or differential pumping (p^2 linear in z, a leak into a pumped end) |
+| `segments` | integer |  | 20 | Number of uniform segments (the midpoint rule: exact for a lossless linear ramp, otherwise converges as 1/N^2) |
+
 ### `fitting:backward`
 
 Backward propagation (fitting plugin). More: [plugins/fitting.md#backward-propagation](../plugins/fitting.md#backward-propagation)
@@ -1573,6 +1758,16 @@ Backward propagation (fitting plugin). More: [plugins/fitting.md#backward-propag
 | `regularization` | number |  | 1e-3 | Relative Tikhonov level for inverting linear terms (transmission below this x the peak is not recovered) |
 | `active` | `"error"` \| `"linearized"` \| `"identity"` |  | error | Amplifiers, crystals and spatial elements: refuse, undo as the filter they were in a forward reference run, or pass through |
 | `referencePulse` | object (`pulse`) |  |  | active = linearized: the input pulse of the forward reference run |
+
+### `fitting:band`
+
+A wavelength band for the spectral metrics of a fit (fitting plugin). More: [plugins/fitting.md#fit-diagnostics](../plugins/fitting.md#fit-diagnostics)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `name` | string |  | fromNm-toNm | Label |
+| `fromNm` | number | nm | 0 | Lower edge |
+| `toNm` | number | nm |  | Upper edge (omit: no upper edge, e.g. everything above 1100 nm) |
 
 ### `fitting:condition`
 
@@ -1606,6 +1801,16 @@ How a fitted number depends on the condition (fitting plugin). More: [plugins/fi
 | `monotone` | `"none"` \| `"increasing"` \| `"decreasing"` |  | none | network: output monotone in the variable (squared weights), exact by construction |
 | `weightDecay` | number |  | 1e-4 | network: L2 penalty on the weights (a prior of sigma 1/sqrt(weightDecay)) |
 
+### `fitting:enhancementTable`
+
+Intensity enhancement of a coating's carrier layers against wavelength.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `wavelengthsM` | number or array | m |  | Knot wavelengths |
+| `wavelengthsNm` | number or array | nm |  | Knot wavelengths in nm |
+| `enhancement` | array |  |  | Layer intensity / incident intensity at the knots (numbers or fit objects) |
+
 ### `fitting:fit`
 
 Fit (fitting plugin). More: [plugins/fitting.md#fitting](../plugins/fitting.md#fitting)
@@ -1613,11 +1818,15 @@ Fit (fitting plugin). More: [plugins/fitting.md#fitting](../plugins/fitting.md#f
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `parameters` | array of `fitting:parameter` |  |  | Numbers to fit by path (in addition to the transform parameters marked for fitting) |
-| `estimator` | `"levenbergMarquardt"` \| `"cmaes"` \| `"mcmc"` |  | levenbergMarquardt | Fitting algorithm (plugins may register more) |
+| `estimator` | `"levenbergMarquardt"` \| `"cmaes"` \| `"mcmc"` \| `"bayesian"` |  | levenbergMarquardt | Fitting algorithm (plugins may register more) |
 | `maxIterations` | integer |  | 20 (LM), 60 (CMA-ES) | Iterations (LM) / generations (CMA-ES) |
 | `tolerance` | number |  | 1e-4 (LM), 1e-6 (CMA-ES) | Relative chi^2 change (LM) / cost spread (CMA-ES) that ends the fit |
 | `conditions` | array of `fitting:condition` |  |  | Operating conditions fitted together with one set of shared parameters (energies, angles, ...); empty: one condition, the run itself |
 | `surfaces` | array of `fitting:surface` |  |  | Smooth surfaces: several numbers (e.g. the knots of a spectral phase) as Chebyshev series of a condition variable, with smoothness penalties in both directions |
+| `batch` | `"auto"` \| `"on"` \| `"off"` |  | auto | Evaluate the conditions of one evaluation, and the points a population estimator or the Jacobian evaluates together, as one batch: on a GPU back-end they share device launches (auto); on = batch on any back-end (threads), off = one simulation after the other |
+| `ensemble` | integer |  | 64 | Largest number of simulations of one batch that share a device launch (batching only) |
+| `warmStart` | boolean |  | true | Keep the residuals of every evaluation in a process-wide cache keyed by the content of the compiled system, the condition and the data files; an identical evaluation (a re-fit, constraint rounds, a changed estimator) reads them instead of simulating. Results equal a cold fit |
+| `warmStartMB` | number |  | 64 | Size bound of the warm-start cache in MB (least recently used entries are dropped) |
 | `freezeGrid` | boolean |  | true | Fix the time/frequency grid (2x the planned bandwidth) for all evaluations |
 | `parallel` | integer |  | 1 | Simulations run at the same time (Jacobian columns, CMA-ES population, MCMC walkers) |
 | `population` | integer |  | 4 + 3 ln n | CMA-ES population |
@@ -1629,7 +1838,31 @@ Fit (fitting plugin). More: [plugins/fitting.md#fitting](../plugins/fitting.md#f
 | `thin` | integer |  | 1 | MCMC thinning |
 | `start` | `"optimum"` \| `"initial"` |  | optimum | MCMC start: a Levenberg-Marquardt optimum or the initial values |
 | `spread` | number |  | 0.1 | MCMC starting ball (in units of each scale) |
-| `seed` | integer |  | 1 | Random seed (CMA-ES, MCMC) |
+| `seed` | integer |  | 1 | Random seed (CMA-ES, MCMC, Bayesian optimisation) |
+| `evaluations` | integer |  | 60 | Bayesian optimisation: total simulations (initial design included) |
+| `initialPoints` | integer |  | max(5, 5 n) | Bayesian optimisation: simulations of the initial design (the start plus a Latin hypercube) |
+| `logCost` | boolean |  | true | Bayesian optimisation: model the logarithm of the cost |
+| `profile` | boolean |  | false | Profile-likelihood intervals (68 % and 95 %) for the parameters: one constrained fit per interval end, valid where the covariance sigma is not (bounds, non-linear models) |
+| `profileParameters` | array |  |  | Names of the parameters to profile (default: all) |
+| `profileMaxRuns` | integer |  | 12 | Constrained fits allowed per interval end |
+| `spectralBands` | array of `fitting:band` |  |  | Wavelength bands whose energy fraction is reported per condition and spectrometer next to the centroid and rms width |
+| `terms` | array of `fitting:shapeTerm` |  |  | Shape metrics of the simulated spectrum or output pulse driven towards a target: residual (metric - target) / sigma joins the cost |
+| `constraints` | array of `fitting:shapeConstraint` |  |  | Shape metrics held below, above or at a limit, by a penalty or an augmented Lagrangian (rounds of fits) |
+| `constraintMethod` | `"penalty"` \| `"augmentedLagrangian"` |  | augmentedLagrangian | How constraints are enforced: penalty weight raised every round, or multipliers updated every round (exact at a finite weight) |
+| `penaltyWeight` | number |  | 100 | Starting weight mu of the squared constraint violation (in units of chi^2 per squared constraint scale) |
+| `penaltyGrowth` | number |  | 10 | Factor that mu grows by when a round did not satisfy the constraints (augmented Lagrangian: when the violation fell by less than 4x) |
+| `constraintRounds` | integer |  | 10 | Most rounds (fits) of the constraint handling |
+| `constraintTolerance` | number |  | 1e-3 | Largest accepted violation, in units of the constraint scale |
+
+### `fitting:gammaTable`
+
+Frequency-dependent n2 Leff of a kerr operator.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `wavelengthsM` | number or array | m |  | Knot wavelengths |
+| `wavelengthsNm` | number or array | nm |  | Knot wavelengths in nm |
+| `n2LeffM3PerW` | array |  |  | n2 Leff (m^3/W) at the knots (numbers or fit objects) |
 
 ### `fitting:knots`
 
@@ -1642,6 +1875,9 @@ Spline knots of a transform operator.
 | `phaseRad` | array |  |  | spectralPhase: phase at the knots (numbers or fit objects) |
 | `transmission` | array |  |  | spectralAmplitude: power transmission at the knots |
 | `transmissionDb` | array |  |  | spectralAmplitude: transmission in dB at the knots |
+| `groupDelayFs` | array |  |  | gdSpline: group delay in fs at the knots |
+| `reflectance` | array |  |  | coatingTable: power reflectance (0..1) at the knots |
+| `gddFs2` | array |  |  | coatingTable: GDD in fs^2 at the knots |
 
 ### `fitting:operator`
 
@@ -1649,7 +1885,7 @@ One transform operator (kind + parameters; numbers may be fit objects). More: [p
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `kind` | `"spectralPhase"` \| `"spectralAmplitude"` \| `"energy"` \| `"delay"` \| `"jones"` \| `"replica"` \| `"phaseNoise"` \| `"pedestal"` \| `"wavefront"` \| `"nonlinearPhase"` |  |  | Operator kind (plugins may add more) **Required.** |
+| `kind` | `"spectralPhase"` \| `"spectralAmplitude"` \| `"energy"` \| `"delay"` \| `"jones"` \| `"replica"` \| `"phaseNoise"` \| `"pedestal"` \| `"wavefront"` \| `"nonlinearPhase"` \| `"resonance"` \| `"gdSpline"` \| `"coatingTable"` \| `"kerr"` \| `"freeCarriers"` \| `"coating"` |  |  | Operator kind (plugins may add more) **Required.** |
 | `enabled` | boolean |  | true | false skips the operator |
 | `fit` | array |  |  | Names of parameters to fit (dotted for nested: "knots.phaseRad" fits every knot), alternative to fit objects |
 | `bounds` | object |  |  | Bounds for the names in "fit": {name: [min, max]} |
@@ -1664,11 +1900,11 @@ One transform operator (kind + parameters; numbers may be fit objects). More: [p
 | `fodS4` | number or fit object | s^4 |  | spectralPhase: FOD in s^4 |
 | `centerWavelengthM` | number or fit object | m | the element's carrier | Reference / centre wavelength |
 | `centerWavelengthNm` | number or fit object | nm |  | Reference / centre wavelength in nm |
-| `knots` | object (`fitting:knots`) |  |  | Spline knots: wavelengthsM \| wavelengthsNm with phaseRad (spectralPhase) or transmission \| transmissionDb (spectralAmplitude) |
+| `knots` | object (`fitting:knots`) |  |  | Spline knots: wavelengthsM \| wavelengthsNm with phaseRad (spectralPhase), transmission \| transmissionDb (spectralAmplitude), groupDelayFs (gdSpline) or reflectance and / or gddFs2 (coatingTable) |
 | `shape` | `"gaussian"` \| `"superGaussian"` \| `"tilt"` \| `"spline"` \| `"model"` |  | from the keys given | spectralAmplitude: shape |
 | `fwhmM` | number or fit object | m |  | spectralAmplitude: band FWHM |
 | `fwhmNm` | number or fit object | nm |  | spectralAmplitude: band FWHM in nm |
-| `order` | number or fit object |  | 2 | superGaussian order |
+| `order` | number or fit object |  |  | spectralAmplitude: superGaussian order (default 2); freeCarriers: photons per carrier K (whole number, required) |
 | `peak` | number or fit object |  | 1 | Peak power transmission |
 | `tiltDbPerNm` | number or fit object | dB/nm |  | spectralAmplitude: transmission slope |
 | `curvatureDbPerNm2` | number or fit object | dB/nm^2 |  | spectralAmplitude: curvature |
@@ -1676,7 +1912,35 @@ One transform operator (kind + parameters; numbers may be fit objects). More: [p
 | `passive` | boolean |  | true | spectralAmplitude: clip the transmission to <= 1 |
 | `causal` | boolean |  | false | spectralAmplitude: add the minimum phase (Kramers-Kronig) |
 | `floor` | number |  | 1e-8 | causal: smallest relative transmission used in the logarithm |
+| `count` | number or fit object |  | 1 | resonance: number of identical resonances (rounded to an integer) |
+| `peakGroupDelayFs` | number or fit object | fs |  | resonance: peak group delay of one resonance (2 / gamma); one of fwhmNm, peakGroupDelayFs, gddAmplitudeFs2 |
+| `gddAmplitudeFs2` | number or fit object | fs^2 |  | resonance: largest \|GDD\| of one resonance (9 / (4 sqrt 3 gamma^2)) |
+| `reflectanceDip` | number or fit object |  | 0 | resonance: power reflectance dip at the centre (Lorentz oscillator, minimum phase), 0..1 |
+| `hold` | object |  |  | Any linear operator: hold its GDD with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)} |
 | `bRad` | number or fit object | rad |  | nonlinearPhase: peak nonlinear phase (B-integral of a thin Kerr plate), phi(t) = bRad I(t)/max I |
+| `n2LeffM3PerW` | number or fit object | m^3/W |  | kerr: n2 x effective path (integral of n2 times the intensity enhancement over the layers); B = k0 n2Leff P / A |
+| `gammaTable` | object (`fitting:gammaTable`) |  |  | kerr / coating: frequency-dependent n2 Leff, {wavelengthsNm, n2LeffM3PerW} (cubic spline in omega; kerr runs it on the CPU, coating on the run's back-end) |
+| `selfSteepening` | boolean |  | true | kerr / coating: gamma proportional to omega (the shock term) instead of the carrier |
+| `areaM2` | number or fit object | m^2 | the element's beam, the carried profile, the tracked beam or inputBeam | kerr / freeCarriers / coating: effective beam area at the element |
+| `beamRadiusM` | number or fit object | m |  | kerr / freeCarriers / coating: 1/e^2 beam radius at the element (area pi w^2 / 2) |
+| `sigmaK` | number or fit object | (m^2/W)^K/s |  | freeCarriers: K-photon cross-section per neutral: d rho / dt = sigmaK (enhancement I)^K (neutralDensityM3 - rho) |
+| `enhancement` | number or fit object |  | 1 | freeCarriers: intensity in the layer / incident intensity (drives the K-photon rate) |
+| `leffM` | number or fit object | m |  | freeCarriers: effective path through the absorbing layers (the Drude phase is k0 dn leffM) |
+| `neutralDensityM3` | number or fit object | 1/m^3 | 2.1e28 (catalogue defaults:solidIonization, unverified) | freeCarriers: density of electrons that can be excited |
+| `recombinationS` | number or fit object | s | none | freeCarriers: recombination (trapping) time |
+| `effectiveMass` | number or fit object |  | 1 | freeCarriers: carrier mass / electron mass in the Drude term |
+| `collisionTimeS` | number or fit object | s | none (no collisions) | freeCarriers: electron collision time (inverse bremsstrahlung, avalanche) |
+| `layerIndex` | number or fit object |  | 1 | freeCarriers: linear index n0 of the layer in the Drude term |
+| `avalanche` | boolean |  | false | freeCarriers: impact ionisation (needs collisionTimeS) |
+| `absorption` | boolean |  | true | freeCarriers: K-photon and inverse-bremsstrahlung absorption |
+| `frequencyResolved` | boolean |  | true | freeCarriers: Drude index at every frequency (else at the carrier) |
+| `stack` | object |  |  | coating: the multilayer, as the coatings plugin reads it: {incident, substrate, layers: [{material \| n, k; thicknessM \| qwot}], designWavelengthM} or {kind: quarterWave, design, H, L} |
+| `n2M2PerW` | object |  |  | coating: n2 (m^2/W) by material or layer name, overriding the catalogue n2 (values may be fit objects) |
+| `aoiDeg` | number or fit object | deg | 0 | coating: angle of incidence on the stack |
+| `polarization` | `"s"` \| `"p"` |  | s | coating: polarisation of the light on the stack |
+| `linear` | boolean |  | true (with a stack) | coating: apply the stack's linear reflection r(omega) after the nonlinear part |
+| `carriers` | object |  |  | coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS, avalanche, absorption, frequencyResolved; with a gammaTable also leffM, layerIndex, enhancement} |
+| `enhancementTable` | object (`fitting:enhancementTable`) |  |  | coating (with a gammaTable): layer intensity / incident intensity of the carrier layers against wavelength, {wavelengthsNm, enhancement}; read at the carrier |
 | `transmission` | number or fit object |  | 1 | energy: power transmission |
 | `gainDb` | number or fit object | dB |  | energy: gain (alternative) |
 | `delayS` | number or fit object | s |  | delay / replica: delay |
@@ -1726,7 +1990,43 @@ One fit parameter.
 | `unit` | string |  |  | Unit label for reports |
 | `dependence` | object (`fitting:dependence`) |  |  | The value follows the condition variable: its coefficients are fitted instead (fitting across conditions) |
 | `perCondition` | boolean |  | false | Multi-condition fit: one value per training condition instead of one shared value |
-| `prior` | any |  |  | Gaussian prior: sigma (mean = initial) or {mean, sigma} |
+| `prior` | any |  |  | Gaussian prior: sigma (mean = initial) or {mean, sigma, side: both\|upper\|lower, location: label}; pulse/energyScale is a factor on the pulse energy |
+
+### `fitting:shapeConstraint`
+
+A constraint on a shape metric of a fit (fitting plugin). More: [plugins/fitting.md#shape-metrics-terms-and-constraints](../plugins/fitting.md#shape-metrics-terms-and-constraints)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `metric` | `"centroidNm"` \| `"rmsWidthNm"` \| `"bandFraction"` \| `"edgeLowNm"` \| `"edgeHighNm"` \| `"edgeWidthNm"` \| `"fwhmS"` \| `"mainLobeFraction"` \| `"satelliteCount"` \| `"peakPowerW"` \| `"energyJ"` \| `"gddFs2"` \| `"systemGddFs2"` |  |  | The number read from the simulated run **Required.** |
+| `relation` | `"atMost"` \| `"atLeast"` \| `"equals"` |  |  | metric <= value, metric >= value or metric = value **Required.** |
+| `value` | number | metric unit |  | The limit **Required.** |
+| `scale` | number | metric unit | abs(value), or 1 when value is 0 | Unit of the violation (tolerances and weights refer to it) |
+| `name` | string |  | the metric | Label in the report |
+| `instrument` | string |  | the first spectrometer | Spectrometer name (spectrum metrics) |
+| `condition` | string |  | the first training condition | Training condition read (multi-condition fits) |
+| `fromNm` | number | nm | 0 | bandFraction / gddFs2 band: lower edge |
+| `toNm` | number | nm |  | bandFraction / gddFs2 band: upper edge |
+| `level` | number |  | 0.1 | edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe |
+| `atNm` | number | nm | the carrier | gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band) |
+
+### `fitting:shapeTerm`
+
+A shape metric as a cost term of a fit (fitting plugin). More: [plugins/fitting.md#shape-metrics-terms-and-constraints](../plugins/fitting.md#shape-metrics-terms-and-constraints)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `metric` | `"centroidNm"` \| `"rmsWidthNm"` \| `"bandFraction"` \| `"edgeLowNm"` \| `"edgeHighNm"` \| `"edgeWidthNm"` \| `"fwhmS"` \| `"mainLobeFraction"` \| `"satelliteCount"` \| `"peakPowerW"` \| `"energyJ"` \| `"gddFs2"` \| `"systemGddFs2"` |  |  | The number read from the simulated run (spectrum: of a spectrometer; the rest: of the output pulse) **Required.** |
+| `target` | number | metric unit |  | Value the metric is driven to **Required.** |
+| `sigma` | number | metric unit |  | Miss that counts as one unit of chi^2 **Required.** |
+| `weight` | number |  | 1 | Multiplies the squared residual |
+| `name` | string |  | the metric | Label in the report |
+| `instrument` | string |  | the first spectrometer | Spectrometer name (spectrum metrics) |
+| `condition` | string |  | the first training condition | Training condition read (multi-condition fits) |
+| `fromNm` | number | nm | 0 | bandFraction / gddFs2 band: lower edge |
+| `toNm` | number | nm |  | bandFraction / gddFs2 band: upper edge |
+| `level` | number |  | 0.1 | edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe |
+| `atNm` | number | nm | the carrier | gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band) |
 
 ### `fitting:surface`
 
@@ -1911,7 +2211,7 @@ Photo-ionisation and plasma (docs/reference/ionization.md).
 | `electronDensityM3` | number | 1/m^3 | 0 | Free-electron density present before the pulse (a prepared plasma) |
 | `skipNegligible` | boolean |  | true | Leave the plasma term out of an element when a conservative bound (rates at 4 x the entry peak intensity over 4 x the effective pulse duration, avalanche included) keeps its Drude phase below 1e-6 rad and its absorbed energy below 1e-9 of the pulse; the element note gives the density bound. 1-D elements only; never with a prepared plasma |
 | `frequencyResolved` | boolean |  | true | Apply the Drude index at every frequency of the pulse (1/(omega (omega + i nu))); false: at the carrier only |
-| `avalanche` | boolean |  | true for solids | Avalanche (impact) ionisation |
+| `avalanche` | boolean |  | true for solids; false for gases, unless collisionTimeS is given, which switches it on | Avalanche (impact) ionisation |
 | `absorption` | boolean |  | true | Plasma and ionisation losses |
 | `species` | string |  |  | Gas species (when the material does not say) |
 
@@ -1985,6 +2285,18 @@ Recorded data for one instrument, compared with its simulated reading on the mea
 | `resolutionS` | number | s |  | Temporal / delay resolution (Gaussian FWHM) of the recording instrument |
 | `matchResolution` | boolean |  | true | Curves: when the recording is coarser than the simulated instrument, blur the simulated reading by the missing width before comparing |
 
+### `measuredPhase`
+
+A measured or retrieved spectral phase.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `csv` | string |  |  | CSV file: wavelength, intensity, phase (a retrieval's retrieved_spectrum.csv) or wavelength, phase |
+| `wavelengthUnit` | string |  | nm | Unit of the CSV wavelength column |
+| `wavelengthsM` | number or array | m |  | Wavelengths |
+| `wavelengthsNm` | number or array | nm |  | Wavelengths in nm |
+| `phaseRad` | number or array | rad |  | Spectral phase |
+
 ### `override`
 
 One override (docs/reference/models.md#overrides).
@@ -2029,7 +2341,34 @@ A pedestal / contrast component of the input pulse (docs/reference/run-spec.md#p
 | `relativeIntensities` | any |  |  | measured: intensity relative to the main peak at each delay (alternative to csv) |
 | `excludeWithinS` | number | s | 0 | measured: trace points closer than this to t = 0 are ignored (the main pulse is already there) |
 | `outside` | string |  | zero | measured: "zero" (no pedestal beyond the trace) or "hold" (the end values continue) |
+| `trace` | `"intensity"` \| `"tocc"` |  | intensity | measured: what the trace is. intensity: intensity relative to the main peak. tocc: a third-order cross-correlator signal, converted with I / I_max = toccKappa x S / S_max (docs/reference/measured-data.md) |
+| `toccKappa` | number |  | 0.8165 | measured, trace tocc: kappa = integral(I^3) / (I_max integral(I^2)) of the main pulse; sqrt(2/3) for a Gaussian, 0.8 for sech^2 |
+| `floor` | object (`pedestalFloor`) |  |  | measured: what to do with points that are zero, negative or under the noise floor (floor: mode drop / clip / value, value, noiseFloor) |
 | `seed` | integer |  | 1 | Random seed |
+
+### `pedestalDecomposition`
+
+Pedestal decomposition: energy per window per source (docs/reference/run-spec.md#pedestal-decomposition).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `windowsS` | any |  |  | Windows [[t0, t1], ...] in s from the pulse peak (negative before it), or objects {name, fromS, toS} **Required.** |
+| `sources` | array |  |  | Sources to separate: input (pulse.pedestal), ghosts, hitran (gas lines), raman, nonlinear; default all five |
+| `at` | string |  | end | Where the field is read (end, or a probed element id) |
+| `attribution` | `"both"` \| `"leaveOneOut"` |  | both | both: also a run with only each source on (needed for the trace fit); leaveOneOut: only the runs with one source off |
+| `target` | object |  |  | A measured pedestal to explain: {timesS, relativeIntensities} (time from the peak, intensity relative to the peak); default the simulated pedestal |
+| `weightFloor` | number |  | 1e-3 | Trace fit: each sample is weighted by 1 / (\|target\| + weightFloor max\|target\|) |
+| `maxPoints` | integer |  | 4000 | Samples of the traces written for the figure |
+
+### `pedestalFloor`
+
+Floor handling of a measured pedestal trace (docs/reference/run-spec.md#pedestal).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `mode` | `"drop"` \| `"clip"` \| `"value"` |  | drop | drop: remove points that are zero, negative or not a number (warns with the count and the largest gap bridged). clip: raise every point below value to value. value: replace points <= 0 by value |
+| `value` | number |  |  | Relative intensity used by modes clip and value (above 0) |
+| `noiseFloor` | number |  | 0 | Points under this relative intensity are upper limits: flagged (upperLimit), reported in a warning, left out of fits |
 
 ### `pulseNoise`
 
@@ -2067,14 +2406,14 @@ A pump for gain media.
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `kind` | `"cw"` \| `"pulsed"` \| `"none"` |  | cw | Pump type |
+| `kind` | `"cw"` \| `"pulsed"` \| `"none"` |  | cw | Pump type (default: pulsed when energyJ is given, else cw) |
 | `powerW` | number | W |  | cw power |
 | `energyJ` | number | J |  | Pump pulse energy |
-| `pumpDurationS` | number | s |  | Pump pulse duration |
+| `pumpDurationS` | number | s |  | cw pump: pumping time before a single shot (default 8 upper-state lifetimes); also read as an element key |
 | `wavelengthM` | number | m |  | Pump wavelength |
 | `radiusM` | number | m |  | 1/e^2 or edge radius |
 | `profile` | `"tophat"` \| `"gaussian"` \| `"superGaussian"` |  | tophat | Pump profile |
-| `order` | integer |  |  | superGaussian order |
+| `order` | integer |  | 4 | superGaussian order |
 | `passes` | integer |  | 1 | 1, or 2 (reflected back) |
 | `delayS` | number | s |  | Pulsed pump: time before the seed |
 
@@ -2128,9 +2467,54 @@ Also accepts: `sensorFlat` (see *Common key groups*).
 
 No parameters of its own.
 
+### `studyCoherence`
+
+Settings of a coherence study (docs/reference/studies.md#modes).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `trials` | integer |  | 10 | Runs with independent quantum noise (at least 2) |
+| `at` | string |  | end | Where the coherence is taken (an element id, a probe id or end) |
+
+### `studyObjective`
+
+Objective of an optimize study (docs/reference/studies.md#modes).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `output` | string |  |  | The output to optimise (added to outputs) **Required.** |
+| `goal` | `"min"` \| `"max"` \| `"target"` |  | min | Minimise, maximise or reach target |
+| `target` | number |  |  | Value to reach (goal target) |
+| `maxEvaluations` | integer |  | 200 | Largest number of runs |
+| `tolerance` | number |  | 1e-4 | Convergence tolerance on the scaled box |
+
+### `studyParameter`
+
+One varied parameter of a study (docs/reference/studies.md#parameters).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `path` | string |  |  | What changes: element:ID/key, material:NAME/property, type:NAME/property, pulse/key, run/a/b, system/a/b **Required.** |
+| `min` | number |  |  | Lower bound (with max; not needed with values) |
+| `max` | number |  |  | Upper bound |
+| `values` | array |  |  | Explicit values (instead of min and max) |
+| `scale` | `"linear"` \| `"log"` |  | linear | Spacing between min and max |
+| `points` | integer |  | 5 | Points per parameter on a grid |
+| `nominal` | number |  | the middle of the range | Value of the reference run and of local sensitivities |
+
+### `studySensitivity`
+
+Settings of a sensitivity study (docs/reference/studies.md#modes).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `method` | `"local"` \| `"sobol"` |  | local | Central differences, or Sobol indices |
+| `stepFraction` | number |  | 0.01 | Relative step of the central differences |
+| `samples` | integer |  |  | Samples of the Sobol method (default: the study's samples) |
+
 ### `transverse`
 
-Spatial model of an element (docs/reference/spatial-models.md).
+Spatial model of an element (docs/reference/transverse.md).
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
@@ -2150,7 +2534,9 @@ Spatial model of an element (docs/reference/spatial-models.md).
 | `equation` | `"envelope"` \| `"uppe"` |  | envelope | Nonlinear coupling: paraxial envelope, or UPPE (n omega / c k_z per plane wave) |
 | `spectralSamples` | integer |  | 48 | Frequencies at which the transverse profile is stored and (linear elements) propagated; fewer is faster for narrowband pulses |
 | `frequencyBlock` | integer |  | 0 | Streaming: a linear spatial element propagates the stored frequencies in blocks of this many, so its propagator holds a block instead of all of them and a block-sized work buffer is added (saves memory for blocks under half the stored frequencies); the result does not depend on it. 0 = all at once |
-| `absorbingBoundary` | any |  | false | Linear elements: absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures) |
+| `boundaryEnergyThreshold` | number |  | 1e-3 | Share of the exit energy in the outer 15 % of the grid radius above which the 'gridBoundary' validity flag is raised (the grid is too small there) |
+| `adaptiveGrid` | any |  | false | Repeat an element that trips boundaryEnergyThreshold on a wider grid -- true (once, twice the extent and points) or {maxWidenings, factor}; summary.json 'gridBoundary' names the worst element (docs/reference/transverse.md#grid-boundary-check) |
+| `absorbingBoundary` | any |  | false | Absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures) |
 
 ## Model kinds
 
@@ -2185,8 +2571,8 @@ Gaussian beam w(z) = w0 sqrt(1 + ((z - zWaist)/zR)^2). More: [models.md#beam](mo
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `w0M` | number | m |  | Waist 1/e^2 radius |
-| `w0xM` | number | m |  | Waist in x |
-| `w0yM` | number | m |  | Waist in y |
+| `w0xM` | number | m |  | Waist in x (w0XM is read too, like zWaistXM) |
+| `w0yM` | number | m |  | Waist in y (w0YM is read too) |
 | `zWaistM` | number | m | 0 | Waist position from the element start |
 | `zWaistXM` | number | m |  | Waist position x |
 | `zWaistYM` | number | m |  | Waist position y |
@@ -2209,6 +2595,121 @@ Beam radii sampled along z (e.g. from OpticStudio).
 | `radiusM` | number or array | m |  | Radii |
 | `radiusXM` | number or array | m |  | x radii |
 | `radiusYM` | number or array | m |  | y radii |
+
+### coating / `ar`
+
+An anti-reflection coating: as ideal with R = 0.0025. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `R` | number |  | 0.0025 | Reflectance |
+| `Rs` | number |  |  | s reflectance |
+| `Rp` | number |  |  | p reflectance |
+| `T` | number |  |  | Transmittance (default 1 - R) |
+| `lidt` | any |  |  | Damage threshold |
+
+### coating / `efficiency`
+
+A power efficiency for s and p (gratings, special surfaces), used in reflect and diffract modes. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `efficiency` | number |  | 1 | Efficiency of both polarisations |
+| `s` | number |  |  | s efficiency |
+| `p` | number |  |  | p efficiency |
+| `lidt` | any |  |  | Damage threshold |
+
+### coating / `gdd`
+
+A dispersive mirror: reflectance and a polynomial phase about a reference wavelength. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `R` | number |  | 0.999 | Reflectance |
+| `gddS2` | number | s^2 | 0 | GDD |
+| `todS3` | number | s^3 | 0 | TOD |
+| `fodS4` | number | s^4 | 0 | FOD |
+| `referenceWavelengthM` | number | m |  | Wavelength of the expansion (default: the carrier) |
+| `lidt` | any |  |  | Damage threshold |
+
+### coating / `gddRipple`
+
+A dispersive mirror with a sinusoidal GDD (and reflectance) ripple; also "chirped". More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `R` | number |  | 0.998 | Reflectance |
+| `gddS2` | number | s^2 |  | GDD |
+| `gddFs2` | number | fs^2 |  | GDD (alternative) |
+| `todS3` | number | s^3 |  | TOD |
+| `todFs3` | number | fs^3 |  | TOD (alternative) |
+| `rippleGddS2` | number | s^2 |  | GDD ripple amplitude |
+| `rippleGddFs2` | number | fs^2 |  | GDD ripple amplitude (alternative) |
+| `reflectanceRipple` | number |  |  | Reflectance ripple amplitude |
+| `ripplePeriodNm` | number | nm |  | Ripple period in wavelength |
+| `ripplePeriodThz` | number | THz |  | Ripple period in frequency |
+| `ripplePeriodRadPerS` | number | rad/s |  | Ripple period in angular frequency |
+| `ripplePhaseRad` | number | rad |  | Ripple phase |
+| `referenceWavelengthM` | number | m |  | Reference wavelength (default: the carrier) |
+| `lidt` | any |  |  | Damage threshold |
+
+### coating / `ideal`
+
+A specified coating: reflectance R (default 1), equal for s and p unless Rs / Rp are given. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `R` | number |  | 1 | Reflectance |
+| `Rs` | number |  |  | s reflectance |
+| `Rp` | number |  |  | p reflectance |
+| `T` | number |  |  | Transmittance (default 1 - R) |
+| `Ts` | number |  |  | s transmittance |
+| `Tp` | number |  |  | p transmittance |
+| `phaseRad` | number | rad | 0 | Reflection phase |
+| `lidt` | any |  |  | Damage threshold |
+
+### coating / `none`
+
+Bare surface (Fresnel only); also "bare". More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+No parameters of its own.
+
+### coating / `quarterWave`
+
+A stack from a design string such as "(HL)^14 H". More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `design` | string |  |  | Design string: H, L, M layers, groups and powers **Required.** |
+| `designWavelengthM` | number | m |  | Design wavelength (default: the carrier) |
+| `H` | string |  | Ta2O5 | High-index material |
+| `L` | string |  | SiO2_film | Low-index material |
+| `M` | string |  |  | Medium-index material |
+| `name` | string |  |  | Label |
+| `lidt` | any |  |  | Damage threshold |
+
+### coating / `stack`
+
+A thin-film stack from explicit layers (transfer matrix). More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `layers` | array |  |  | List of {material, thicknessM \| qwot}; qwot = optical thickness in quarter waves at the design wavelength **Required.** |
+| `designWavelengthM` | number | m |  | Design wavelength for qwot (default: the carrier) |
+| `name` | string |  |  | Label |
+| `lidt` | any |  |  | Damage threshold {fluenceJPerCm2, pulseDurationS} |
+
+### coating / `table`
+
+Tabulated reflectance / transmittance / phase against wavelength (keys as in docs/reference/coatings.md). More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `wavelengthsM` | number or array | m |  | Wavelengths |
+| `wavelengthsNm` | number or array | nm |  | Wavelengths (alternative) |
+| `wavelengthsUm` | number or array | um |  | Wavelengths (alternative) |
+| `name` | string |  |  | Label |
+| `lidt` | any |  |  | Damage threshold |
 
 ### delayedResponse / `callback`
 
@@ -2285,6 +2786,71 @@ Fused-silica Raman response: Blow-Wood damped oscillator (12.2 / 32 fs), fR = 0.
 | `fR` | number |  | 0.18 | Raman fraction |
 | `anisotropicFraction` | number |  | 0.25 | Anisotropic share of the response (vector Raman: ellipse rotation, circular light) |
 
+### field / `callback`
+
+A host-language function f(x, y, z) registered by name. More: [spatial-properties.md#field-kinds](spatial-properties.md#field-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `name` | string |  |  | Registered callback name **Required.** |
+
+### field / `constant`
+
+A constant value. More: [spatial-properties.md#field-kinds](spatial-properties.md#field-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `value` | number |  |  | Value **Required.** |
+
+### field / `expression`
+
+An expression in x, y, z, r, theta and params. More: [spatial-properties.md#field-kinds](spatial-properties.md#field-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `expr` | string |  |  | Expression, e.g. "-2e-4*(r/1e-3)^2" **Required.** |
+| `params` | object |  |  | Named constants used in expr |
+
+### field / `gaussian`
+
+amplitude exp(-(r / radiusM)^2) + background (super-Gaussian of the given order). More: [spatial-properties.md#field-kinds](spatial-properties.md#field-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `amplitude` | number |  | 1 | Peak value |
+| `radiusM` | number | m |  | 1/e radius **Required.** |
+| `order` | integer |  | 1 | Super-Gaussian order |
+| `centerXM` | number | m | 0 | Centre x |
+| `centerYM` | number | m | 0 | Centre y |
+| `background` | number |  | 0 | Value far from the centre |
+
+### field / `superGaussian`
+
+As gaussian with order 4. More: [spatial-properties.md#field-kinds](spatial-properties.md#field-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `amplitude` | number |  | 1 | Peak value |
+| `radiusM` | number | m |  | Radius **Required.** |
+| `order` | integer |  | 4 | Order |
+| `centerXM` | number | m | 0 | Centre x |
+| `centerYM` | number | m | 0 | Centre y |
+| `background` | number |  | 0 | Value far from the centre |
+
+### field / `table`
+
+Values on axes (x, y, z, r in any combination), interpolated. More: [spatial-properties.md#field-kinds](spatial-properties.md#field-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `axes` | string |  | r | Axes of the table, e.g. "r" or "xy" |
+| `values` | array |  |  | Values (C order over the axes) **Required.** |
+| `r` | number or array | m |  | Axis values of r, strictly ascending (required when "r" is in axes) |
+| `x` | number or array | m |  | Axis values of x, strictly ascending (required when "x" is in axes) |
+| `y` | number or array | m |  | Axis values of y, strictly ascending (required when "y" is in axes) |
+| `z` | number or array | m |  | Axis values of z, strictly ascending (required when "z" is in axes) |
+| `outside` | any |  |  | A number used outside the table, or "clamp" (default): the edge values continue |
+
 ### filter / `constant`
 
 Constant transmission.
@@ -2360,4 +2926,26 @@ Sellmeier: n^2 = A + sum B lambda^2 / (lambda^2 - C) (lambda in um, C in um^2). 
 | `B` | number or array |  |  | B coefficients |
 | `C` | number or array | um^2 |  | C coefficients |
 | `A` | number |  | 1 | Constant term |
+
+### timeResponse / `callback`
+
+Delta n(t) from a registered callback (C#, Python, C API). More: [models.md#the-time-domain-response-nt-i](models.md#the-time-domain-response-nt-i)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `name` | string |  |  | Registered callback name **Required.** |
+| `carrierResolved` | boolean |  | as registered | The response varies on the optical-cycle scale |
+| `memoryS` | number | s |  | How long (s) the index change lasts after the light that drives it; the auto grid makes the window hold it (needed when the response convolves the intensity on the periodic window) |
+
+### timeResponse / `expression`
+
+Delta n(t) = expr + i exprIm from expressions in t, I, F (running fluence), ... and the entries of params, added to the Kerr response or replacing it. More: [models.md#the-time-domain-response-nt-i](models.md#the-time-domain-response-nt-i)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `expr` | string |  | 0 | Real part of Delta n (expression) |
+| `exprRe` | string |  |  | Alternative name of expr |
+| `exprIm` | string |  |  | Imaginary part of Delta n (positive = absorption) |
+| `carrierResolved` | boolean |  | false | The response varies on the optical-cycle scale: propagate the element with the real field |
+| `memoryS` | number | s |  | How long (s) the index change lasts after the light that drives it; the auto grid makes the window hold it (needed when the response convolves the intensity on the periodic window) |
 

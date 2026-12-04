@@ -22,12 +22,14 @@ namespace UltrafastEngine.Zemax
     /// (GBPS/GBPW); every surface that does something (index step, mirror, grating, coating, aperture) becomes
     /// an "interface" element with per-wavelength angle of incidence, ray vectors and aperture data.
     /// Coordinate breaks and MIRROR rows inherit the medium before them (Zemax semantics).
+    /// With an export "zernike" block, OpticStudio's Zernike Standard Coefficients become one "wavefront" element
+    /// (<see cref="BuildWavefront"/>), at the end of the list (default) or at the start.
     /// </summary>
     public static class SystemBuilder
     {
         private sealed class Medium
         {
-            public string Name; public bool Nonlinear; public MediumRule Rule; public bool IsAir; public int Row;
+            public string Name; public bool Nonlinear; public MediumRule Rule; public CrystalRule Crystal; public string CrystalName; public bool IsAir; public int Row;
         }
 
         private static readonly double C = PhysicalConstants.SpeedOfLightMPerS;
@@ -94,6 +96,17 @@ namespace UltrafastEngine.Zemax
                     notes.Add("nonlinear medium " + passMedium.Name + " surfaces " + a + "-" + b + ": zero ray length, skipped");
                     passGaps.Clear(); return;
                 }
+                if (passMedium.Crystal != null)
+                {
+                    string cid = "crystal" + passNo + "_s" + a + "_" + b, clabel = passMedium.CrystalName + " crystal pass " + passNo + " (surfaces " + a + "-" + b + ")";
+                    var ce = CrystalExport.Build(d, passMedium.Crystal, passMedium.CrystalName, cid, clabel, passGaps, jc, len, notes);
+                    var cbeam = BuildBeam(d, passGaps, jc, cfg.BeamM2, carrierUm * 1e-6, out string chow);
+                    if (cbeam != null && !ce.Has("beam")) { ce.Set("beam", cbeam); notes.Add(clabel + ": L = " + (len * 1e3).ToString("F3", CultureInfo.InvariantCulture) + " mm, beam " + chow); }
+                    else if (!ce.Has("beam")) notes.Add(clabel + ": no Gaussian beam data (give export \"beam\" or a \"beam\" in the crystals entry)");
+                    sys.Elements.Add(new SystemElement { Id = cid, Type = "crystal", Label = clabel, Json = ce });
+                    passGaps.Clear(); elementNo++;
+                    return;
+                }
                 var e = new JsonObject().Set("id", "pass" + passNo + "_s" + a + "_" + b).Set("type", "bulk")
                     .Set("label", passMedium.Name + " pass " + passNo + " (surfaces " + a + "-" + b + ")")
                     .Set("surfaces", JsonValue.FromArray(new double[] { a, b }))
@@ -111,6 +124,8 @@ namespace UltrafastEngine.Zemax
             {
                 if (s >= 2)
                 {
+                    // a stage ends or starts at surface s - 1: no merged gap element may cross the border
+                    if (cfg.Stages.Any(st => st.FromSurface == s - 1 || st.ToSurface == s - 1)) { FlushLinear(); FlushPass(); }
                     var med = media[s - 1];
                     double L = Math.Abs(d.GapLength(jc, s));
                     if (med.Nonlinear)
@@ -151,6 +166,27 @@ namespace UltrafastEngine.Zemax
                 }
             }
             FlushLinear(); FlushPass();
+
+            // OpticStudio's wavefront (Zernike Standard Coefficients) as one "wavefront" element
+            if (cfg.Zernike != null)
+            {
+                var we = BuildWavefront(d, cfg.Zernike, notes);
+                if (we != null)
+                {
+                    var el = new SystemElement { Id = we.GetString("id"), Type = "wavefront", Label = we.GetString("label"), Json = we };
+                    if (cfg.Zernike.Position == "start") sys.Elements.Insert(0, el); else sys.Elements.Add(el);
+                }
+            }
+
+            // stages: GDD / TOD / FOD of a stretch of the system as one Taylor element (prism pair, stretcher, ...)
+            if (cfg.Stages.Count > 0) DispersionStages.Apply(sys, d, cfg, notes);
+
+            // paraxial ABCD of the optics (surfaces 2..last-1) as a note; the data stays in the sample file (ParaxialData.Matrix)
+            if (cfg.Paraxial != null && d.Paraxial != null && d.LastSurface >= 3)
+            {
+                try { notes.Add(ParaxialReader.Describe(d.Paraxial)); }
+                catch (Exception ex) { notes.Add("paraxial ABCD not available: " + ex.Message); }
+            }
 
             // materials
             foreach (var med in usedMedia.Values)
@@ -194,8 +230,14 @@ namespace UltrafastEngine.Zemax
             {
                 var row = k < d.Surfaces.Count ? d.Surfaces[k] : new SurfaceRow { Index = k };
                 var rule = k == 0 ? null : rules.FirstOrDefault(r => r.Matches(row));
+                var crule = k == 0 ? null : cfg.Crystals.FirstOrDefault(r => r.Matches(row));
                 Medium med;
-                if (k == 0 || (prev != null && rule == null && (row.IsCoordinateBreak || row.IsMirror)))
+                if (crule != null && !row.IsCoordinateBreak && !row.IsMirror)
+                {
+                    string cname = crule.ResolveCrystal(row), zm = (row.Material ?? "").Trim();
+                    med = new Medium { Name = zm.Equals(cname, StringComparison.OrdinalIgnoreCase) || zm.Length == 0 ? cname + "_zemax" : zm, Nonlinear = true, Crystal = crule, CrystalName = cname, Row = k };
+                }
+                else if (k == 0 || (prev != null && rule == null && (row.IsCoordinateBreak || row.IsMirror)))
                     med = k == 0 ? new Medium { Name = "Air", IsAir = true, Row = 0 } : prev;
                 else
                 {
@@ -205,7 +247,7 @@ namespace UltrafastEngine.Zemax
                     else med = new Medium { Name = rule?.Material ?? (air ? "Air" : zname), Nonlinear = rule?.Nonlinear ?? false, Rule = rule, IsAir = air && rule?.Definition == null, Row = k };
                 }
                 // reuse the same object for consecutive identical media so passes group naturally
-                if (prev != null && med != prev && med.Name == prev.Name && med.Nonlinear == prev.Nonlinear && med.Rule == prev.Rule) med = prev;
+                if (prev != null && med != prev && med.Name == prev.Name && med.Nonlinear == prev.Nonlinear && med.Rule == prev.Rule && med.Crystal == prev.Crystal) med = prev;
                 list.Add(med);
                 prev = med;
             }
@@ -277,6 +319,49 @@ namespace UltrafastEngine.Zemax
         }
 
         private static string Sanitize(string s) => new string(s.Trim().Select(ch => char.IsLetterOrDigit(ch) ? ch : '_').ToArray());
+
+        // ---------------------------------------------------------------------------------- wavefront
+
+        /// <summary>
+        /// The "wavefront" element for the sampled Zernike Standard Coefficients (null when the sample has none).
+        ///
+        /// Conversion, OpticStudio -> engine (Optics/ComponentTerms.cs Zernike and Aberration):
+        ///   * ordering and normalisation: none. Zernike Standard is Noll's ordering and normalisation (rms of Z_j over the unit
+        ///     disc = 1; Z5 = sqrt(6) rho^2 sin 2 theta, Z6 = sqrt(6) rho^2 cos 2 theta, theta from +x towards +y), which is the
+        ///     engine's zernikeNollWaves convention term by term.
+        ///   * units: both in waves; referenceWavelengthM = the wavelength OpticStudio fitted at (the carrier).
+        ///   * sign: the engine's W(x, y) is extra optical path (applied as exp(+i omega W / c): W > 0 lags); OpticStudio's OPD is
+        ///     taken as positive where the wavefront is ahead of the reference sphere, so coefficient_engine = opdSign x
+        ///     coefficient_OpticStudio with opdSign = -1 by default (to confirm: HARDWARE-CHECKLIST.md step 4b).
+        ///   * radius: rho = 1 is the pupil edge. The engine's beam is the input beam, so radiusM = the entrance pupil radius
+        ///     (ENPD / 2) unless the export gives radiusM.
+        ///   * piston Z1 is dropped by default (relative to the chief ray it would act as a group delay); tilt Z2, Z3 only on request.
+        /// The wavefront is OpticStudio's at the carrier, applied as a non-dispersive optical path at every frequency.
+        /// </summary>
+        public static JsonObject BuildWavefront(ZemaxSample d, ZernikeExport z, List<string> notes = null)
+        {
+            var zd = d.Zernike;
+            if (zd?.NollWaves == null || zd.NollWaves.Length == 0) return null;
+            double lu = d.LensUnitToMeters;
+            double radius = z.RadiusM ?? zd.EntrancePupilRadius * lu;
+            if (!(radius > 0))
+            {
+                notes?.Add("Zernike coefficients read but no pupil radius (ENPD) and no zernike.radiusM: no wavefront element exported");
+                return null;
+            }
+            var c = zd.NollWaves.Select(v => z.OpdSign * v).ToArray();
+            if (z.RemovePiston && c.Length >= 1) c[0] = 0;
+            if (z.RemoveTilt) for (int j = 1; j < 3 && j < c.Length; j++) c[j] = 0;
+            double lambdaM = (double.IsNaN(zd.WavelengthUm) || zd.WavelengthUm <= 0 ? d.CarrierUm : zd.WavelengthUm) * 1e-6;
+            var e = new JsonObject().Set("id", "zemax_wavefront").Set("type", "wavefront")
+                .Set("label", string.Format(CultureInfo.InvariantCulture, "OpticStudio wavefront, field {0} at {1:F2} nm (Zernike Standard Z1..Z{2})", zd.Field, lambdaM * 1e9, c.Length))
+                .Set("zernikeNollWaves", JsonValue.FromArray(c)).Set("radiusM", radius).Set("referenceWavelengthM", lambdaM);
+            double beamR = d.BeamRadius != null && d.BeamRadius.Length > 1 ? d.BeamRadius[1] * lu : double.NaN;
+            if (beamR > 0) e.Set("beamRadiusM", beamR);
+            notes?.Add(string.Format(CultureInfo.InvariantCulture, "wavefront element: Zernike Z1..Z{0} at {1:F2} nm over r = {2:G4} mm ({3}), sign x{4}{5}",
+                c.Length, lambdaM * 1e9, radius * 1e3, z.RadiusM.HasValue ? "zernike.radiusM" : "entrance pupil", z.OpdSign, z.RemovePiston ? ", piston removed" : ""));
+            return e;
+        }
 
         // ---------------------------------------------------------------------------------- beams
 

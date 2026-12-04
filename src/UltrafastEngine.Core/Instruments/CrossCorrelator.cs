@@ -28,9 +28,19 @@ namespace UltrafastEngine.Instruments
             var p = ctx.Pulse; var s = ctx.Spec; var g = p.Grid; int n = g.N;
             // ---- the field the device accepts (input polariser)
             var ax = p.TemporalAx(); var ay = p.TemporalAy();
+            var axGate = ax; var ayGate = ay;   // the gate is made from the unfiltered field
+            // probe response: a spectral weight on the detected fundamental (an intensity curve over the fundamental wavelength, same forms as "response"):
+            // a feature that is spectrally apart from the main pulse (an FID line, a Raman band) is read through it, so its level against the peak changes
+            if (s.Has("probeResponse") && !s["probeResponse"].IsNull)
+            {
+                var hp = ToccAnalysis.ResponseAmplitude(s["probeResponse"], g.OmegaOffset, g.OmegaCenter, out string pdesc, out double pfwhm);
+                Complex[] Filt(Complex[] a) { var f = new Complex[n]; for (int i = 0; i < n; i++) f[i] = a[i] * hp[i]; return SpectralTransform.FreqToTime(f); }
+                ax = p.Ax.All(z => z == Complex.Zero) ? ax : Filt(p.Ax); ay = p.Ay.All(z => z == Complex.Zero) ? ay : Filt(p.Ay);
+                Tools.Put(o, "probeResponseFwhmM", pfwhm); o.Values.Set("probeResponseShape", pdesc);
+            }
             // gate field: with a delayed-light tail the SHG gate comes from the main field only (the probe channel is linear
             // in intensity, so main + tail is right there)
-            var gx = ctx.GatePulse != null ? ctx.GatePulse.TemporalAx() : ax; var gy = ctx.GatePulse != null ? ctx.GatePulse.TemporalAy() : ay;
+            var gx = ctx.GatePulse != null ? ctx.GatePulse.TemporalAx() : axGate; var gy = ctx.GatePulse != null ? ctx.GatePulse.TemporalAy() : ayGate;
             var e = new Complex[n];
             string pol = s.Has("polarization") ? (s["polarization"].Kind == JsonKind.Number ? s["polarization"].AsDouble().ToString(CultureInfo.InvariantCulture) : s.GetString("polarization", "total")) : "total";
             double[] I = new double[n];
@@ -51,30 +61,45 @@ namespace UltrafastEngine.Instruments
             // ---- gate: second harmonic of the same field (through the crystal acceptance, if given)
             var e2 = new Complex[n];
             for (int i = 0; i < n; i++) e2[i] = e[i] * e[i];
-            double acc = s.GetDouble("shgAcceptanceFwhmM", double.NaN);
-            if (!double.IsNaN(acc) && acc > 0)
+            // gate response: "response" (number = Gaussian FWHM in m, or {shape, fwhmM, detuningM, wavelengthsM, values}; a fit parameter,
+            // instrument:NAME/response) or the older shgAcceptanceFwhmM (Gaussian)
+            JsonValue resp = null;
+            if (s.Has("response") && !s["response"].IsNull) resp = s["response"];
+            else if (s.GetDouble("shgAcceptanceFwhmM", 0) > 0) resp = s["shgAcceptanceFwhmM"];
+            if (resp != null)
             {
-                var f = SpectralTransform.TimeToFreq(e2);
-                double lam2 = Math.PI * PhysicalConstants.SpeedOfLightMPerS / g.OmegaCenter;   // SH wavelength
-                double dw = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS * acc / (lam2 * lam2);
-                for (int i = 0; i < n; i++) f[i] *= Math.Exp(-2 * Math.Log(2) * Math.Pow(g.OmegaOffset[i] / dw, 2)) ;
-                e2 = SpectralTransform.FreqToTime(f);
+                if (s.Has("response") && !s["response"].IsNull && s.GetDouble("shgAcceptanceFwhmM", 0) > 0) o.Notes.Add("both response and shgAcceptanceFwhmM are given: response is used");
+                var f = (Complex[])e2.Clone(); BatchTransforms.TimeToFreqRows(f, 1, n);
+                var h = ToccAnalysis.ResponseAmplitude(resp, g.OmegaOffset, 2 * g.OmegaCenter, out string rdesc, out double rfwhm);
+                for (int i = 0; i < n; i++) f[i] *= h[i];
+                BatchTransforms.FreqToTimeRows(f, 1, n); e2 = f;
+                Tools.Put(o, "responseFwhmM", rfwhm); o.Values.Set("responseShape", rdesc);
             }
             if (s.Has("gateArm") && s["gateArm"].Kind == JsonKind.Object) e2 = PropagateGateArm(ctx, s.GetObject("gateArm"), e2, o);
             var G = e2.Select(z => z.Real * z.Real + z.Imaginary * z.Imaginary).ToArray();
             // ---- S(tau) = sum_t I(t) G(t - tau), linear correlation by zero-padded FFT
             int m = 2 * n;
-            var fi = new Complex[m]; var fg = new Complex[m];
-            for (int i = 0; i < n; i++) { fi[i] = I[i]; fg[i] = G[i]; }
-            var FI = SpectralTransform.TimeToFreq(fi); var FG = SpectralTransform.TimeToFreq(fg);
-            var prod = new Complex[m];
-            for (int k = 0; k < m; k++) prod[k] = FI[k] * Complex.Conjugate(FG[k]);
-            var corr = SpectralTransform.FreqToTime(prod);
+            // the two spectra are rows of one batch, the product goes back in a second transform (device when there is one: BatchTransforms)
+            var both = new Complex[2 * m];
+            for (int i = 0; i < n; i++) { both[i] = I[i]; both[m + i] = G[i]; }
+            BatchTransforms.TimeToFreqRows(both, 2, m);
+            var corr = new Complex[m];
+            for (int k = 0; k < m; k++) corr[k] = both[k] * Complex.Conjugate(both[m + k]);
+            BatchTransforms.FreqToTimeRows(corr, 1, m);
             // corr is centred (FFT-shifted convention of SpectralTransform): find the lag axis by locating zero lag
             var lags = new double[m]; var S = new double[m];
             // SpectralTransform works on centred arrays: element index j <-> lag (j - m/2) dt
             for (int j = 0; j < m; j++) { lags[j] = (j - m / 2) * g.DTime; S[j] = Math.Max(0, corr[j].Real); }
             double smax = S.Max();
+            // kappa = S_max / (I_max sum G): I(tau) / I_max = kappa S(tau) / S_max away from the peak (PedestalTrace.ToccKappa). The FFT scale is fixed
+            // by the zero-lag sum of I x G.
+            double toccKappa = double.NaN;
+            {
+                double sIG = 0, sG = 0, iMax = I.Max();
+                for (int i = 0; i < n; i++) { sIG += I[i] * G[i]; sG += G[i]; }
+                double s0 = Math.Max(0, corr[m / 2].Real);
+                if (s0 > 0 && sG > 0 && iMax > 0) toccKappa = sIG * (smax / s0) / (iMax * sG);
+            }
             if (!(smax > 0)) throw new InvalidOperationException("crossCorrelator: no signal");
             for (int j = 0; j < m; j++) S[j] /= smax;
             double res = s.GetDouble("resolutionS", 0);
@@ -144,7 +169,28 @@ namespace UltrafastEngine.Instruments
             o.Add("signal_ideal", ideal, "", "correlation without noise or floor");
             Tools.Put(o, "noiseFloor", floor);
             Tools.Put(o, "dynamicRangeDb", -10 * Math.Log10(floor));
-            Tools.Put(o, "fwhmS", PulseMetrics.Fwhm(lags, S));
+            double fwhmTrace = PulseMetrics.Fwhm(lags, S);
+            Tools.Put(o, "toccKappa", toccKappa);
+            if (s.Has("satellites") && !(s["satellites"].Kind == JsonKind.Bool && !s["satellites"].AsBool()))
+            {
+                // noise floor measured from the readings where no signal is expected (ideal below a tenth of the nominal floor)
+                var quiet = Enumerable.Range(0, delays.Count).Where(k => ideal[k] < 0.1 * floor).Select(k => meas[k] / mmax).ToArray();
+                double fl = noise && segs.Count == 0 ? ToccAnalysis.EstimateFloor(quiet) : double.NaN;
+                if (noise && segs.Count > 0) o.Notes.Add("satellites: the noise floor is not estimated with attenuation segments (each has its own floor); the nominal floor is the threshold");
+                if (!double.IsNaN(fl)) { Tools.Put(o, "noiseFloorMeasured", fl); Tools.Put(o, "dynamicRangeMeasuredDb", -10 * Math.Log10(fl)); }
+                double stepMed = delays.Count > 1 ? (delays[delays.Count - 1] - delays[0]) / (delays.Count - 1) : 0;
+                var op = ToccAnalysis.ReadOptions(s["satellites"], double.IsNaN(fl) ? floor : fl, toccKappa, fwhmTrace, Math.Abs(stepMed));
+                var sats = ToccAnalysis.FindSatellites(delays.ToArray(), meas.Select(v => v / mmax).ToArray(), op);
+                o.Values.Set("satellites", ToccAnalysis.ToJson(sats));
+                o.Add("satellite_delay_s", sats.Select(x => x.DelayS).ToArray(), "s", "satellite delays (positive: after the main pulse)");
+                o.Add("satellite_level", sats.Select(x => x.Level).ToArray(), "", "satellite level in the normalised trace");
+                o.Add("satellite_is_ghost", sats.Select(x => x.IsGhost ? 1.0 : 0.0).ToArray(), "", "1 where the satellite is the gate artefact of the satellite at the mirrored delay");
+                foreach (var x in sats)
+                    o.Notes.Add(string.Format(CultureInfo.InvariantCulture, "satellite at {0:G5} ps, level {1:G3} ({2:F1} dB){3}{4}; its gate artefact would sit at {5:G5} ps with level {6:G3}{7}",
+                        x.DelayS * 1e12, x.Level, 10 * Math.Log10(x.Level), x.IsGhost ? ", a ghost of the feature at " + (x.GhostOfDelayS * 1e12).ToString("G5", CultureInfo.InvariantCulture) + " ps" : "", x.Source.Length > 0 ? ", matches " + x.Source : "",
+                        x.ExpectedGhostDelayS * 1e12, x.ExpectedGhostLevel, x.ExpectedGhostVisible ? "" : " (under the noise floor)"));
+            }
+            Tools.Put(o, "fwhmS", fwhmTrace);
             // contrast at requested delays and the strongest pre / post features
             foreach (var dv in s.GetDoubleArray("probeDelaysS") ?? new double[0])
             {

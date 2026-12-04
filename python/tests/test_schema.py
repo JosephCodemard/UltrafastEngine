@@ -30,7 +30,8 @@ def _jsonc(text: str):
     return json.loads(re.sub(r",(\s*[}\]])", r"\1", "".join(out)))
 
 
-SCHEMAS = {"ultrafast-system": REPO / "schemas" / "ufs.schema.json", "ultrafast-run": REPO / "schemas" / "run.schema.json"}
+SCHEMAS = {"ultrafast-system": REPO / "schemas" / "ufs.schema.json", "ultrafast-run": REPO / "schemas" / "run.schema.json",
+           "ultrafast-study": REPO / "schemas" / "study.schema.json"}
 
 
 def _validator(fmt):
@@ -82,3 +83,25 @@ def test_typed_dicts_cover_every_element_type():
             name = et[:1].upper() + et[1:] + "Element"
             assert hasattr(T, name), name
             assert "id" in getattr(T, name).__annotations__
+
+
+def test_study_schema_accepts_the_examples_and_rejects_wrong_keys():
+    v = _validator("ultrafast-study")
+    good = {"format": "ultrafast-study", "system": "a.ufs", "run": "b.json", "mode": "optimize",
+            "parameters": [{"path": "element:p/lengthM", "min": 1e-3, "max": 2e-3, "scale": "log"}],
+            "outputs": ["pulse:end/fwhmS"], "objective": {"output": "pulse:end/fwhmS", "goal": "min"}}
+    assert not list(v.iter_errors(good))
+    for bad in ({**good, "paralel": 2}, {**good, "mode": "scann"}, {**good, "outputs": [1]},
+                {**good, "parameters": [{"path": "x", "mn": 1}]}, {**good, "objective": {"output": "x", "gaol": "max"}}):
+        assert list(v.iter_errors(bad)), bad
+
+
+def test_study_and_scan_are_typed_from_the_study_schema():
+    import json
+    from ultrafast import types as T
+    props = json.loads(SCHEMAS["ultrafast-study"].read_text())["properties"]
+    assert set(T.Study.__annotations__) == set(props)
+    assert {"parameters", "mode", "outputs"} <= set(T.Study.__annotations__)
+    assert set(T.StudyOptions.__annotations__) <= set(props) and "sampling" in T.StudyOptions.__annotations__
+    assert "parallel" not in T.ScanOptions.__annotations__ and "parallel" in T.StudyOptions.__annotations__
+    assert {"path", "min", "max", "values", "scale", "points", "nominal"} <= set(T.StudyParameter.__annotations__)

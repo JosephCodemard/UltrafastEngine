@@ -9,6 +9,7 @@ import solitons as ex
 
 args = V.parser().parse_args()
 r = ex.run()
+V.use("science")                         # plot style of this example
 th = V.series()
 f = V.fig(12.5, 7.0)
 ax = f.subplots(2, 3)

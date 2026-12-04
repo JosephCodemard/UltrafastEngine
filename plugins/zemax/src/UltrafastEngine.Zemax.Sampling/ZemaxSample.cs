@@ -38,6 +38,8 @@ namespace UltrafastEngine.Zemax
         // [j][s]
         public double[][] Gx, Gy, Gz, Gl, Gm, Gn, Index, Opl, AoiRad, Nx, Ny, Nz;
         public int[] VignetteSurface { get; set; }
+        /// <summary>Local-to-global matrix of every surface (GetGlobalMatrix: r11 r12 r13 r21 r22 r23 r31 r32 r33 x0 y0 z0, lens units); index = surface, entry 0 null. Null when the read failed. The crystal orientation uses it.</summary>
+        public double[][] Frames { get; set; }
         public CoatingSample[][] Coating { get; set; }
 
         // Gaussian beam at the carrier, per surface (lens units)
@@ -46,6 +48,12 @@ namespace UltrafastEngine.Zemax
         public double InputWaist { get; set; }
         public double InputWaistToSurface1 { get; set; }
         public double InputM2 { get; set; } = 1;
+
+        /// <summary>Zernike Standard Coefficients at the carrier (null unless the export asked for "zernike").</summary>
+        public ZernikeStandardData Zernike { get; set; }
+
+        /// <summary>Paraxial marginal and chief rays at the carrier (null unless the export asked for "paraxial"); the ABCD matrices come from it.</summary>
+        public ParaxialData Paraxial { get; set; }
 
         public List<string> Warnings { get; } = new List<string>();
 
@@ -84,6 +92,7 @@ namespace UltrafastEngine.Zemax
             o.Set("surfaces", rows);
             o.Set("gx", M(Gx)).Set("gy", M(Gy)).Set("gz", M(Gz)).Set("gl", M(Gl)).Set("gm", M(Gm)).Set("gn", M(Gn));
             o.Set("index", M(Index)).Set("opl", M(Opl)).Set("aoiRad", M(AoiRad)).Set("nx", M(Nx)).Set("ny", M(Ny)).Set("nz", M(Nz));
+            if (Frames != null) o.Set("frames", new JsonArray(Frames.Select(f => f == null ? JsonValue.Null : (JsonValue)JsonValue.FromArray(f))));
             if (VignetteSurface != null) o.Set("vignetteSurface", JsonValue.FromArray(VignetteSurface.Select(v => (double)v)));
             if (Coating != null)
             {
@@ -94,6 +103,8 @@ namespace UltrafastEngine.Zemax
             }
             o.Set("beamRadius", BeamRadius == null ? null : JsonValue.FromArray(BeamRadius)).Set("beamWaist", BeamWaist == null ? null : JsonValue.FromArray(BeamWaist));
             o.Set("inputBeam", new JsonObject().Set("waist", InputWaist).Set("waistToSurface1", InputWaistToSurface1).Set("m2", InputM2));
+            if (Zernike != null) o.Set("zernike", ZernikeToJson(Zernike));
+            if (Paraxial != null) o.Set("paraxial", Paraxial.ToJson());
             o.Set("warnings", JsonValue.FromArray(Warnings));
             return o;
         }
@@ -119,6 +130,7 @@ namespace UltrafastEngine.Zemax
                     Coating = r.GetString("coating", ""), Thickness = r.GetDouble("thickness", 0), SemiDiameter = r.GetDouble("semiDiameter", double.NaN), IsIgnored = r.GetBool("ignored", false)
                 });
             }
+            if (o.Has("frames") && !o["frames"].IsNull) s.Frames = o.GetArray("frames").Select(f => f.IsNull ? null : f.AsDoubleArray()).ToArray();
             if (o.Has("vignetteSurface")) s.VignetteSurface = o.GetDoubleArray("vignetteSurface").Select(v => (int)v).ToArray();
             if (o.Has("coating"))
                 s.Coating = o.GetArray("coating").Select(row => row.AsArray().Select(x =>
@@ -129,9 +141,21 @@ namespace UltrafastEngine.Zemax
                 }).ToArray()).ToArray();
             var ib = o.GetObject("inputBeam");
             if (ib != null) { s.InputWaist = ib.GetDouble("waist", 0); s.InputWaistToSurface1 = ib.GetDouble("waistToSurface1", 0); s.InputM2 = ib.GetDouble("m2", 1); }
+            if (o.Has("zernike") && !o["zernike"].IsNull) s.Zernike = ZernikeFromJson(o.GetObject("zernike"));
+            if (o.Has("paraxial") && !o["paraxial"].IsNull) s.Paraxial = ParaxialData.FromJson(o.GetObject("paraxial"));
             foreach (var w in o.GetArray("warnings") ?? new JsonArray()) s.Warnings.Add(w.AsString());
             return s;
         }
+
+        internal static JsonObject ZernikeToJson(ZernikeStandardData z) => new JsonObject()
+            .Set("nollWaves", JsonValue.FromArray(z.NollWaves ?? new double[0])).Set("wavelengthUm", z.WavelengthUm).Set("field", z.Field)
+            .Set("sampling", z.Sampling).Set("entrancePupilRadius", z.EntrancePupilRadius).Set("exitPupilRadius", z.ExitPupilRadius);
+
+        internal static ZernikeStandardData ZernikeFromJson(JsonObject z) => new ZernikeStandardData
+        {
+            NollWaves = z.GetDoubleArray("nollWaves") ?? new double[0], WavelengthUm = z.GetDouble("wavelengthUm", double.NaN), Field = z.GetInt("field", 1),
+            Sampling = z.GetInt("sampling", 64), EntrancePupilRadius = z.GetDouble("entrancePupilRadius", double.NaN), ExitPupilRadius = z.GetDouble("exitPupilRadius", double.NaN)
+        };
 
         public void Save(string path) => File.WriteAllText(path, ToJson().ToJson(true));
         public static ZemaxSample Load(string path) => FromJson(JsonValue.ParseFile(path).AsObject());

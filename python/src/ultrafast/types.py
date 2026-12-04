@@ -73,6 +73,10 @@ class AmplifierElement(TypedDict, total=False):
     """Crystal temperature [K]"""
     dopingDensityM3: float
     """Doping density (overrides the medium's) [1/m^3]"""
+    n2: float
+    """Nonlinear index of the host for the gain element's own self-phase modulation (default: the host material's) [m^2/W]"""
+    pumpDurationS: float
+    """cw pump: pumping time before a single shot (default 8 upper-state lifetimes) [s]"""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -167,7 +171,7 @@ class AopdfElement(TypedDict, total=False):
 
 
 class ApertureElement(TypedDict, total=False):
-    """A hard or soft aperture (clips; acts on a carried transverse profile). (docs/reference/elements.md#aperture)"""
+    """A hard or soft aperture (clips; acts on a carried transverse profile). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -236,6 +240,12 @@ class BeamSplitterElement(TypedDict, total=False):
     """Port that continues in a Sequential system (c, d; also transmitted, reflected) Default: c."""
     side: int
     """Side the light meets: 2 reverses the sign of r (Michelson return) Default: 1."""
+    material: str
+    """Glass of the splitter (plate substrate or cube); with transmittedThicknessM / reflectedThicknessM its dispersion is applied on each path"""
+    transmittedThicknessM: float
+    """Glass path length of the transmitted beam (a -> c, b -> d) [m] Default: 0."""
+    reflectedThicknessM: float
+    """Glass path length of the reflected beam (a -> d, b -> c) [m] Default: 0."""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -269,7 +279,7 @@ class BeamSplitterElement(TypedDict, total=False):
 
 
 class BulkElement(TypedDict, total=False):
-    """Propagation in a material, nonlinear when it has a beam and n2. (docs/reference/elements.md#bulk)"""
+    """Propagation in a material, nonlinear when it has a beam and n2. (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -283,8 +293,8 @@ class BulkElement(TypedDict, total=False):
     """Traced group delay of y [s]"""
     transmission: Union[float, List[float]]
     """Per-wavelength internal transmission (else the material's attenuation)"""
-    dispersionSource: Literal["data", "material"]
-    """Use traced data or the material index Default: data."""
+    dispersionSource: Literal["auto", "data", "material"]
+    """auto: the traced data unless the material index was overridden; data: always the traced group delay; material: always the material index Default: auto."""
     airPathM: float
     """Air path whose data are relative to air [m]"""
     air: Any
@@ -354,7 +364,7 @@ class BulkElement(TypedDict, total=False):
 
 
 class ChirpedMirrorElement(TypedDict, total=False):
-    """Chirped (dispersive) mirror: GDD/TOD/FOD per bounce. (docs/reference/elements.md#chirpedmirror)"""
+    """Chirped (dispersive) mirror: GDD/TOD/FOD per bounce. (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -462,7 +472,7 @@ class CrystalElement(TypedDict, total=False):
     n2: float
     """n2 of the crystal [m^2/W]"""
     seedNoise: bool
-    """Seed generated fields with vacuum noise Default: true."""
+    """Seed generated fields with vacuum noise (opt-in: runs are deterministic by default) Default: false."""
     noiseSeed: int
     """Noise random seed"""
     spectralMargin: float
@@ -504,7 +514,7 @@ class CrystalElement(TypedDict, total=False):
 
 
 class CustomElement(TypedDict, total=False):
-    """A spectral filter: any filter model (transmission and phase). (docs/reference/elements.md#filter)"""
+    """A spectral filter: any filter model (transmission and phase). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -582,7 +592,7 @@ class DeformableMirrorElement(TypedDict, total=False):
     reflectivity: float
     """Power reflectivity Default: 1."""
     samplesPerActuator: int
-    """Surface cells per actuator pitch along x and y Default: 4."""
+    """Surface cells per actuator pitch along x and y (use an odd number: every actuator of a square layout then sits on a cell centre and a poked actuator reads at its peak; 4 reads 6 % low) Default: 5."""
     designWavelengthM: float
     """Wavelength at which the optical path becomes a phase [m] Default: the carrier."""
     sameAs: str
@@ -712,7 +722,7 @@ class DichroicElement(TypedDict, total=False):
 
 
 class DispersionElement(TypedDict, total=False):
-    """Linear dispersion: sampled group delay, spectral phase or Taylor coefficients. (docs/reference/elements.md#dispersion)"""
+    """Linear dispersion: sampled group delay, spectral phase or Taylor coefficients. (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -885,17 +895,25 @@ class FiberElement(TypedDict, total=False):
     dispersion: Union["FiberDispersion", str]
     """Dispersion curve {wavelengthsM, dPsNmKm | beta2S2PerM} (alternative to betas)"""
     material: str
-    """Bulk material for the dispersion (alternative to betas)"""
+    """Bulk material for the dispersion (alternative to betas); a gas fills a hollow core and brings its n2, rotational Raman and ionisation data"""
+    capillary: Union["FiberCapillary", str]
+    """Hollow-capillary waveguide filled with the gas of "material": the EH_1m mode's loss and dispersion after Marcatili and Schmeltzer (1964), A_eff 1.497 a^2 for EH11 (docs/reference/fibers.md#hollow-capillary)"""
+    taper: Union["FiberTaper", str]
+    """Core radius and / or gas pressure changing along z (tapered bore, gradient fill): the fibre is cut into uniform segments at their mid-point values (docs/reference/fibers.md#tapers-and-gradient-fill)"""
     effectiveIndex: float
     """Mode index at the reference (sets only the absolute phase / group delay) Default: 1.45."""
     gamma: Any
     """Nonlinear coefficient: a number, or an expression in z (m) for a tapered fibre [1/(W m)]"""
     n2: float
-    """Nonlinear index (with effectiveAreaM2 or modeFieldDiameterM, instead of gamma) [m^2/W] Default: 2.6e-20."""
+    """Nonlinear index (with effectiveAreaM2 or modeFieldDiameterM, instead of gamma) [m^2/W] Default: 2.6e-20; a gas material's own n2."""
     effectiveAreaM2: float
     """Effective mode area [m^2] Default: 1e-11 with gamma."""
     modeFieldDiameterM: float
     """Mode-field diameter (A_eff = pi MFD^2 / 4) [m]"""
+    effectiveArea: Union["FiberEffectiveArea", str]
+    """Frequency-dependent effective area {wavelengthsM, areasM2 | modeFieldDiametersM} (Laegsgaard form, photon number conserved; instead of effectiveAreaM2)"""
+    shockTimeS: float
+    """Shock time tau of the self-steepening factor 1 + tau (omega - omega0) [s] Default: 1/omega0."""
     lossDbPerKm: float
     """Propagation loss [dB/km] Default: 0."""
     loss: Union["FiberLossTable", str]
@@ -904,8 +922,10 @@ class FiberElement(TypedDict, total=False):
     """Flat (small-signal) gain [dB/m] Default: 0."""
     gain: Union["FiberGain", str]
     """Gain spectrum {wavelengthsM, dbPerM, outputEnergyJ | outputPowerW}"""
+    rateEquations: Union["FiberRateEquations", str]
+    """Saturated rate-equation gain of a doped core with forward and backward ASE (Giles-Desurvire, steady state of the pulse train's average powers; docs/reference/fibers.md#rate-equation-gain)"""
     raman: Any
-    """Raman model: "silica" (Blow-Wood), "linAgrawal", "hollenbeck", "none" / false, or a delayed-response model Default: "silica"."""
+    """Raman model: "silica" (Blow-Wood), "linAgrawal", "hollenbeck", "none" / false, or a delayed-response model Default: "silica"; "none" for a gas material (its rotational Raman is kept)."""
     ramanFraction: float
     """Raman fraction Default: the model's (0.18; Lin-Agrawal 0.245)."""
     nonlinear: bool
@@ -951,7 +971,7 @@ class FiberElement(TypedDict, total=False):
 
 
 class FilterElement(TypedDict, total=False):
-    """A spectral filter: any filter model (transmission and phase). (docs/reference/elements.md#filter)"""
+    """A spectral filter: any filter model (transmission and phase). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -1040,6 +1060,10 @@ class GainElement(TypedDict, total=False):
     """Crystal temperature [K]"""
     dopingDensityM3: float
     """Doping density (overrides the medium's) [1/m^3]"""
+    n2: float
+    """Nonlinear index of the host for the gain element's own self-phase modulation (default: the host material's) [m^2/W]"""
+    pumpDurationS: float
+    """cw pump: pumping time before a single shot (default 8 upper-state lifetimes) [s]"""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -1073,7 +1097,7 @@ class GainElement(TypedDict, total=False):
 
 
 class GapElement(TypedDict, total=False):
-    """Free space (air by default); linear unless nonlinear: true. (docs/reference/elements.md#bulk)"""
+    """Free space (air by default); linear unless nonlinear: true. (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -1087,8 +1111,8 @@ class GapElement(TypedDict, total=False):
     """Traced group delay of y [s]"""
     transmission: Union[float, List[float]]
     """Per-wavelength internal transmission (else the material's attenuation)"""
-    dispersionSource: Literal["data", "material"]
-    """Use traced data or the material index Default: data."""
+    dispersionSource: Literal["auto", "data", "material"]
+    """auto: the traced data unless the material index was overridden; data: always the traced group delay; material: always the material index Default: auto."""
     airPathM: float
     """Air path whose data are relative to air [m]"""
     air: Any
@@ -1158,7 +1182,7 @@ class GapElement(TypedDict, total=False):
 
 
 class GratingElement(TypedDict, total=False):
-    """A diffracting surface (one grating). (docs/reference/elements.md#surfaces)"""
+    """A diffracting surface (one grating). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -1173,7 +1197,7 @@ class GratingElement(TypedDict, total=False):
     aoiDeg: Union[float, List[float]]
     """Angle of incidence in degrees [deg]"""
     coating: Union[float, str, Dict[str, Any], List[Any]]
-    """Coating name (from coatings) or inline coating; none = bare Fresnel A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Coating name (from coatings) or inline coating; none = bare Fresnel A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     ripple: Any
     """Phase / amplitude ripple of the coating: {phaseRmsRad, amplitudeRms, maxDelayS (5e-12), seed, components (64)} -- a random ripple whose pedestal lies within +-maxDelayS (docs/reference/coatings.md#coating-ripple). Measured ripple: a table coating"""
     delayedScatter: Any
@@ -1263,7 +1287,7 @@ class GratingElement(TypedDict, total=False):
 
 
 class GratingPairElement(TypedDict, total=False):
-    """Treacy grating pair (exact dispersion; negative separation = stretcher). (docs/reference/elements.md#gratingpair)"""
+    """Treacy grating pair (exact dispersion; negative separation = stretcher). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -1316,7 +1340,7 @@ class GratingPairElement(TypedDict, total=False):
 
 
 class InterfaceElement(TypedDict, total=False):
-    """A refracting surface: Fresnel or coating, clipping, polarisation basis. (docs/reference/elements.md#surfaces)"""
+    """A refracting surface: Fresnel or coating, clipping, polarisation basis. (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -1331,7 +1355,7 @@ class InterfaceElement(TypedDict, total=False):
     aoiDeg: Union[float, List[float]]
     """Angle of incidence in degrees [deg]"""
     coating: Union[float, str, Dict[str, Any], List[Any]]
-    """Coating name (from coatings) or inline coating; none = bare Fresnel A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Coating name (from coatings) or inline coating; none = bare Fresnel A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     ripple: Any
     """Phase / amplitude ripple of the coating: {phaseRmsRad, amplitudeRms, maxDelayS (5e-12), seed, components (64)} -- a random ripple whose pedestal lies within +-maxDelayS (docs/reference/coatings.md#coating-ripple). Measured ripple: a table coating"""
     delayedScatter: Any
@@ -1468,7 +1492,7 @@ class LeakMirrorElement(TypedDict, total=False):
 
 
 class LensElement(TypedDict, total=False):
-    """Thin lens on a carried transverse profile (chromatic with a material). (docs/reference/elements.md#lens)"""
+    """Thin lens on a carried transverse profile (chromatic with a material). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -1583,8 +1607,61 @@ class MaskElement(TypedDict, total=False):
     """Free text."""
 
 
+class MeasuredFieldElement(TypedDict, total=False):
+    """Replaces the beam by a measured field: a measured spectrum, a phase (simulated, flat, chirp or from a file such as a retrieval result) and an energy. First in the system: an initial condition. (docs/reference/measured-data.md#measured-field-element)"""
+    id: str
+    """Unique id"""
+    type: str
+    spectrum: Union["PulseSpectrum", str]
+    """Measured spectrum (intensity per unit wavelength): wavelengthsM + intensity (+ phaseRad), or csv; cleaned as the input pulse's Default: the arriving beam's spectrum."""
+    phase: Literal["simulated", "flat", "chirp", "file"]
+    """Spectral phase: the arriving beam's, flat, the chirp's Taylor terms about the carrier, or a file (phaseData, else the spectrum's phase column) Default: chirp if a chirp is given, file if phase data exist, else simulated."""
+    chirp: Union["Chirp", str]
+    """phase chirp: gddS2 / todS3 / fodS4 (or gddFs2 / todFs3 / fodFs4) about referenceWavelengthM, the sign of pulse.chirp"""
+    phaseData: Union["MeasuredPhase", str]
+    """phase file: a CSV (wavelength, intensity, phase, as a retrieval's retrieved_spectrum.csv; or wavelength, phase) or wavelengthsM + phaseRad"""
+    energyJ: float
+    """Energy of the field leaving the element [J] Default: the arriving beam's energy."""
+    polarization: Any
+    """"simulated" (the arriving beam's Jones vector in each frequency bin) or a polarisation as in pulse.polarization Default: "simulated"."""
+    referenceWavelengthM: float
+    """Expansion wavelength of the chirp [m] Default: the carrier."""
+    delayS: float
+    """Time offset added to the phase (positive: later) [s] Default: 0."""
+    sameAs: str
+    """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
+    label: str
+    """Display name"""
+    enabled: bool
+    """false skips the element Default: true."""
+    next: Any
+    """Branched systems: where the light goes. A target ("bs:1", {"id": "bs", "port": 1}, "end", "virtual"), or an object of targets by output port (docs/reference/branches.md)"""
+    inputs: Any
+    """Virtual input beams by input port: the keys of an aux beam, with phaseRad and coherentWith, or {"virtual": true} for an input left empty on purpose (docs/reference/branches.md)"""
+    loop: Any
+    """Branched systems: on the element where light enters a loop: kind ("ringDown", "steadyState"), maxRoundTrips, tolerance (docs/reference/branches.md)"""
+    surfaces: Union[float, List[float]]
+    """[first, last] source surfaces (OpticStudio rows), informational"""
+    wavelengthsM: Union[float, List[float]]
+    """Wavelengths of this element's per-wavelength arrays (default: the file's sampling) [m]"""
+    indexProfile: Union[float, str, Dict[str, Any], List[Any]]
+    """Position-dependent index change dn(x, y, z) (docs/reference/spatial-properties.md) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
+    """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    n2Scale: Union[float, str, Dict[str, Any], List[Any]]
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    params: Any
+    """Free parameters (expressions, user elements)"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 class MirrorElement(TypedDict, total=False):
-    """A reflecting surface: coating, AOI, s/p phases, curvature. (docs/reference/elements.md#surfaces)"""
+    """A reflecting surface: coating, AOI, s/p phases, curvature. (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -1599,7 +1676,7 @@ class MirrorElement(TypedDict, total=False):
     aoiDeg: Union[float, List[float]]
     """Angle of incidence in degrees [deg]"""
     coating: Union[float, str, Dict[str, Any], List[Any]]
-    """Coating name (from coatings) or inline coating; none = bare Fresnel A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Coating name (from coatings) or inline coating; none = bare Fresnel A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     ripple: Any
     """Phase / amplitude ripple of the coating: {phaseRmsRad, amplitudeRms, maxDelayS (5e-12), seed, components (64)} -- a random ripple whose pedestal lies within +-maxDelayS (docs/reference/coatings.md#coating-ripple). Measured ripple: a table coating"""
     delayedScatter: Any
@@ -1791,11 +1868,11 @@ class NdFilterElement(TypedDict, total=False):
     medium: str
     """Surrounding medium Default: Air."""
     coating: Union[float, str, Dict[str, Any], List[Any]]
-    """Coating of both surfaces A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Coating of both surfaces A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     coatingFront: Union[float, str, Dict[str, Any], List[Any]]
-    """Front coating A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Front coating A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     coatingBack: Union[float, str, Dict[str, Any], List[Any]]
-    """Back coating A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Back coating A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     wedgeDeg: float
     """Wedge angle (tilts the ghosts) [deg] Default: 0."""
     ghosts: Any
@@ -1920,19 +1997,19 @@ class OscillatorElement(TypedDict, total=False):
     seedEnergyJ: float
     """Energy of the starting pulse [J]"""
     roundTrips: Any
-    """Maximum round trips, or {max}"""
+    """Maximum round trips, or an object {max, tolerance, checkEvery, snapshots} (the three keys are also read on the element itself)"""
     checkEvery: int
-    """Convergence check interval Default: 25."""
+    """Convergence check interval, in round trips Default: 25."""
     tolerance: float
-    """Convergence tolerance"""
+    """Convergence tolerance Default: 1e-5."""
     gridPoints: int
     """Samples the oscillator iterates on Default: 4096."""
     relaxation: float
-    """cavity: inversion relaxation per round trip Default: 0.2."""
+    """cavity: inversion relaxation per round trip (also read inside the gain object) Default: 0.2."""
     passesPerRoundTrip: int
-    """cavity: crystal passes per round trip Default: 2."""
+    """cavity: crystal passes per round trip (also read inside the gain object) Default: 2."""
     snapshots: int
-    """Evolution snapshots kept"""
+    """Evolution snapshots kept Default: 120."""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -1983,11 +2060,11 @@ class PlateElement(TypedDict, total=False):
     medium: str
     """Surrounding medium Default: Air."""
     coating: Union[float, str, Dict[str, Any], List[Any]]
-    """Coating of both surfaces A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Coating of both surfaces A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     coatingFront: Union[float, str, Dict[str, Any], List[Any]]
-    """Front coating A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Front coating A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     coatingBack: Union[float, str, Dict[str, Any], List[Any]]
-    """Back coating A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Back coating A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     wedgeDeg: float
     """Wedge angle (tilts the ghosts) [deg] Default: 0."""
     ghosts: Any
@@ -2071,7 +2148,7 @@ class PlateElement(TypedDict, total=False):
 
 
 class PolarizerElement(TypedDict, total=False):
-    """A linear polariser. (docs/reference/elements.md#polarizer)"""
+    """A linear polariser. (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -2132,6 +2209,12 @@ class PolarizingSplitterElement(TypedDict, total=False):
     """Port that continues in a Sequential system (c, d) Default: c."""
     side: int
     """2 reverses the sign of r Default: 1."""
+    material: str
+    """Glass of the splitter (a cube's prisms, a plate's substrate); with transmittedThicknessM / reflectedThicknessM its dispersion is applied on each path"""
+    transmittedThicknessM: float
+    """Glass path length of the transmitted beam (a -> c, b -> d) [m] Default: 0."""
+    reflectedThicknessM: float
+    """Glass path length of the reflected beam (a -> d, b -> c) [m] Default: 0."""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -2218,7 +2301,7 @@ class PrismElement(TypedDict, total=False):
 
 
 class ProbeElement(TypedDict, total=False):
-    """A named place in the beam (does nothing; snapshots and instruments). (docs/reference/elements.md#probe)"""
+    """A named place in the beam (does nothing; snapshots and instruments). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -2300,7 +2383,7 @@ class ResonatorElement(TypedDict, total=False):
 
 
 class RotatorElement(TypedDict, total=False):
-    """Rotates the polarisation (and the image). (docs/reference/elements.md#rotator)"""
+    """Rotates the polarisation (and the image). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -2595,7 +2678,7 @@ class ThinFilmPolarizerElement(TypedDict, total=False):
     low: str
     """Low-index film Default: SiO2_film."""
     coatingBack: Union[float, str, Dict[str, Any], List[Any]]
-    """Back-surface coating A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    """Back-surface coating A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     transmissionP: float
     """ideal: Tp Default: 0.98."""
     transmissionS: float
@@ -2685,6 +2768,10 @@ class TransformElement(TypedDict, total=False):
     """The operators, applied in order"""
     regularization: float
     """Backward propagation: relative Tikhonov level for inverting this element Default: the run's backward.regularization."""
+    beam: Union[float, str, Dict[str, Any], List[Any]]
+    """Beam at the element for the kerr, freeCarriers and coating operators (intensity = power / effective area) Default: a carried transverse profile, else the tracked beam, else inputBeam. A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    hold: Dict[str, Any]
+    """Hold the GDD of all the element's linear operators with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)}"""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -2718,7 +2805,7 @@ class TransformElement(TypedDict, total=False):
 
 
 class UserElement(TypedDict, total=False):
-    """Your own function of the main beam's spectrum (Python, C#, C). (docs/reference/elements.md#user)"""
+    """Your own function of the main beam's spectrum (Python, C#, C). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
@@ -3138,7 +3225,13 @@ class CrossCorrelatorInstrument(TypedDict, total=False):
     resolutionS: float
     """Extra temporal resolution (Gaussian FWHM) [s] Default: 0."""
     shgAcceptanceFwhmM: float
-    """SHG crystal acceptance (SH wavelength FWHM) [m]"""
+    """SHG crystal acceptance (SH wavelength FWHM, Gaussian); same as a numeric response [m]"""
+    response: Any
+    """Phase-matching / spectral response of the second-harmonic gate (an intensity curve over the SH wavelength): a number (Gaussian FWHM, m) or {shape: gaussian | sinc2 | table, fwhmM, detuningM, wavelengthsM, values}. A fit parameter: instrument:NAME/response (number) or instrument:NAME/response/fwhmM. The output toccKappa follows it"""
+    probeResponse: Any
+    """Spectral response of the detected fundamental (probe) channel, an intensity curve over the fundamental wavelength: the same forms as response. A feature spectrally apart from the main pulse is weighted by it. Fit path instrument:NAME/probeResponse"""
+    satellites: Any
+    """true or {thresholdFactor (10, x the floor), mainWindowS (5 x trace FWHM around the highest reading is left out; 0: the cluster holding it), mergeS, ghostToleranceDb (3), matchToleranceS, maxCount (20), sources: [{name, delayS} or {name, plateThicknessM, groupIndex, orders}]}: finds the satellites in the trace, flags the gate artefacts (level = square of the mirrored feature), matches known sources and estimates the noise floor"""
     polarization: Any
     """"total", "x", "y" or an analyser angle in degrees Default: "total"."""
     gateArm: Any
@@ -3511,6 +3604,46 @@ class SingleShotCorrelatorInstrument(TypedDict, total=False):
     """Noise seed Default: 1."""
     windowAroundPeakS: float
     """Pre / post-pulse contrast is read outside this distance from the peak [s] Default: 5 x FWHM."""
+    model: Literal["analytic", "propagated"]
+    """analytic: the correlation of the intensities with the depth rectangle; propagated: the crossed beams through the crystal with the chi(2) stepper, one 1-D sum-frequency run per column Default: analytic."""
+    beamHeightM: float
+    """propagated: height H of the flat-top overlap (the area W x H sets the intensities) [m] Default: beamWidthM."""
+    deffPmPerV: float
+    """propagated: effective nonlinear coefficient of the sum-frequency process [pm/V] Default: 2."""
+    samplingEnergyJ: float
+    """propagated: energy of the sampling pulse over the overlap [J] Default: the pulse energy."""
+    steps: int
+    """propagated: fixed RK4IP steps through the crystal (0: from the walk and the coupling) Default: 0."""
+    samplesPerPixel: int
+    """propagated: columns averaged per pixel Default: ceil(2 pixel delay / pulse FWHM), at most 16."""
+    faceReflections: bool
+    """Ghosts from two reflections between the crystal faces: the pulse under test follows itself by 2 n_g L / (c cos a) with intensity R^2 (a post-pulse), the sampling pulse likewise (a pre-pulse in the trace) Default: false."""
+    faceReflectancePt: float
+    """Intensity reflectance R of one face at the pulse under test (ghost intensity R^2) Default: Fresnel, normal incidence, ((n-1)/(n+1))^2."""
+    faceReflectanceSampling: float
+    """The same at the sampling pulse Default: Fresnel, normal incidence."""
+    ghostDelayPtS: float
+    """Ghost delay of the pulse under test (e.g. a window in the beam), instead of 2 n_g L / (c cos a) [s]"""
+    ghostDelaySamplingS: float
+    """Ghost delay of the sampling pulse, instead of 2 n_g L / (c cos a) [s]"""
+    airScatterFraction: float
+    """Fraction of the signal energy scattered in the air before the detector: an even floor over all pixels of that fraction of the mean signal Default: 0."""
+    stripeWidthM: float
+    """Width of a neutral-density stripe on the detector (switches the stripe filter on) [m]"""
+    stripeCentreM: float
+    """Centre of the stripe from the middle of the overlap [m] Default: 0."""
+    stripeTransmission: float
+    """Intensity transmission of the stripe Default: 0.01."""
+    stripeCorrection: bool
+    """Divide the stripe's transmission out of the reported trace (the scatter floor is amplified with it) Default: false."""
+    fibreCount: int
+    """Fibres of a linear array that replaces the camera (adds fibre_* outputs); 0: camera only Default: 0."""
+    fibrePitchM: float
+    """Fibre pitch (with fibreCount) [m]"""
+    fibreCoreM: float
+    """Fibre core diameter: each fibre integrates the signal over it (with fibreCount) [m]"""
+    fibreCentreM: float
+    """Centre of the array from the middle of the overlap [m] Default: 0."""
     kind: str
     name: str
     """Name in the results (unique; repeated names get _2, _3) Default: kind_at."""
@@ -3765,6 +3898,18 @@ class Air(TypedDict, total=False):
     """Free text."""
 
 
+class Analysis(TypedDict, total=False):
+    """Analyses of a run (docs/reference/run-spec.md#pedestal-decomposition)."""
+    pedestalDecomposition: Union["PedestalDecomposition", str]
+    """Where the energy before and behind the pulse comes from: reruns with each source off"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 AuxBeam = TypedDict('AuxBeam', {
     'role': str,  # pump, signal, idler, b Default: pump.
     'pulse': Union["Pulse", str],  # The aux pulse (same keys as the run's pulse)
@@ -3793,7 +3938,7 @@ class AuxBeamShape(TypedDict, total=False):
     w0M: float
     """Radius (alternative key) [m]"""
     order: int
-    """superGaussian order Default: 6."""
+    """superGaussian order Default: 4."""
     radiusOfCurvatureM: float
     """Wavefront radius of curvature [m]"""
     decenterXM: float
@@ -3877,21 +4022,27 @@ class Coherence(TypedDict, total=False):
 class Compute(TypedDict, total=False):
     """Compute back-end (docs/reference/speed.md)."""
     backend: str
-    """Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl) Default: cpu."""
+    """Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl, metal) Default: cpu."""
     threads: int
-    """Worker threads (0 = all cores) Default: 0."""
+    """Worker threads (0 = all cores); also the most points a study runs at once Default: 0."""
     fft: Literal["auto", "managed", "fftw", "accelerate"]
     """CPU FFT provider (process-wide): auto = Accelerate on macOS, FFTW when installed, else managed Default: ULTRAFAST_FFT or auto."""
     device: int
     """GPU device index (ultrafast devices lists them) Default: -1 (first suitable)."""
+    devices: List[float]
+    """GPU back-ends: device indices over which a study's ensemble points are split, in order (ultrafast devices lists them); the result equals the one-device result bit for bit, a device that fails hands its points to the others or the CPU, and the limits below apply to each device. An index may appear twice. Replaces device for ensembles; the CLI --device overrides it. Default: none (device is used)"""
     gpuMinPoints: int
     """backend auto: smallest problem (complex samples) sent to a GPU; smaller ones stay on the CPU Default: 8192 (1-D), 32768 (spatial); 0 for an explicit GPU back-end."""
     memoryLimitBytes: float
     """The run is refused before it starts when its estimated memory (shown in validate and in the run notes) is above this; 0 = no limit. A warning is given above 80 % of the free physical memory whatever this is (docs/reference/memory.md) [B] Default: 0."""
+    gpuMemoryLimitBytes: float
+    """GPU back-ends: the most device memory the engine may use. An element that would need more runs on the CPU with backend auto, and is refused with an explicit GPU back-end; 0 = no limit (docs/reference/memory.md) [B] Default: 0."""
+    gpuUtilisation: float
+    """GPU back-ends: the fraction of wall time the device may be busy, above 0 and at most 1. After each element propagation of busy time t the engine sleeps t (1/u - 1); 0 or 1 = no cap (docs/reference/speed.md) Default: 0."""
     deviceSlots: int
     """GPU back-ends: element propagations running on one device at the same time (parallel studies, fits); when all are busy, auto runs the element on the CPU and an explicit back-end waits Default: 4."""
-    precision: Literal["double", "mixed"]
-    """double: everything in double precision. mixed (GPU back-ends, 1-D envelope and chi(2) elements): the nonlinear operator and its FFTs in single precision, the state and the linear step in double; energy and spectrum agree with double to about 1e-6, the intensity floor below about -85 dB is rounding noise, so a run whose instruments ask for more than 70 dB of dynamic range is refused Default: double."""
+    precision: Literal["double", "mixed", "single"]
+    """double: everything in double precision. mixed (GPU back-ends, 1-D envelope and chi(2) elements): the nonlinear operator and its FFTs in single precision, the state and the linear step in double. single (GPU back-ends, 1-D envelope and chi(2) elements): the state, the linear step and the nonlinear operator in single precision, so FP32-only devices (Apple GPUs) can run them; other elements run in double, or on the CPU when the device has no double precision. Both warn with the expected difference from double (energy and spectrum to about 1e-6); the intensity floor below about -85 dB is rounding noise, so a run whose instruments ask for more than 70 dB of dynamic range is refused Default: double."""
     comment: Any
     """Free text."""
     description: Any
@@ -3906,6 +4057,66 @@ class Environment(TypedDict, total=False):
     """Quoted data are relative to air (OpticStudio) or vacuum Default: vacuum (air for zemax exports)."""
     air: Union["Air", str]
     """Air: temperatureC, pressurePa, humidity, co2ppm, or an index model with kind"""
+    gas: Any
+    """The gas in every gap (and wherever the material is "Air"): "air", a species ("N2", "Ar", ...) or a mixture {"N2": 0.8, "O2": 0.2} of mole fractions. Giving any of the state keys below applies the environment to every gap (docs/reference/gases.md#the-environment) Default: air."""
+    pressurePa: float
+    """Total pressure of the gas [Pa] Default: 101325."""
+    temperatureK: float
+    """Gas temperature [K] Default: 293.15."""
+    relativeHumidity: float
+    """Relative humidity of air, 0..1 Default: 0."""
+    dewPointK: float
+    """Dew point of air (instead of relativeHumidity): RH = Svp(Td) / Svp(T) [K]"""
+    co2Ppm: float
+    """CO2 of air [ppm] Default: 450."""
+    regions: List["EnvironmentRegion"]
+    """Places where the gas differs (a sealed or gas-filled cell): each names elements or a z range and gives the keys to change"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class EnvironmentRegion(TypedDict, total=False):
+    """One region of the environment: the elements it covers and the gas state there."""
+    name: str
+    """Name in the run notes"""
+    elements: List[str]
+    """Element ids; a trailing * matches a prefix ("cell*")"""
+    zRangeM: Union[float, List[float]]
+    """[z0, z1] along the beam path (sum of the lengthM of the elements before): the whole elements whose middle lies inside [m]"""
+    gas: Any
+    """Gas in the region: a species or a mixture of mole fractions"""
+    pressurePa: float
+    """Pressure [Pa]"""
+    temperatureK: float
+    """Temperature [K]"""
+    relativeHumidity: float
+    """Relative humidity of air, 0..1"""
+    dewPointK: float
+    """Dew point of air [K]"""
+    co2Ppm: float
+    """CO2 of air [ppm]"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class FiberCapillary(TypedDict, total=False):
+    """Hollow dielectric capillary guiding the EH_1m mode (Marcatili-Schmeltzer 1964): n_eff = n_gas - u^2 c^2 / (2 n_gas w^2 a^2), power loss 2 u^2 nu_n / (k1^2 a^3), nu_n = (nu^2 + 1) / (2 sqrt(nu^2 - 1)), nu = n_clad / n_gas."""
+    coreRadiusM: float
+    """Bore (core) radius a; override as capillary.coreRadiusM [m]"""
+    mode: Literal["EH11", "EH12", "EH13", "EH14", "EH15"]
+    """Mode EH_1m (u = m-th zero of J0) Default: EH11."""
+    claddingMaterial: str
+    """Cladding (wall) material Default: FusedSilica."""
+    claddingIndex: float
+    """Constant cladding index (instead of claddingMaterial)"""
     comment: Any
     """Free text."""
     description: Any
@@ -3924,6 +4135,24 @@ class FiberDispersion(TypedDict, total=False):
     """Dispersion parameter D [ps/(nm km)]"""
     beta2S2PerM: Union[float, List[float]]
     """beta2 (alternative) [s^2/m]"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class FiberEffectiveArea(TypedDict, total=False):
+    """Fibre effective area vs wavelength (its value at the carrier sets the area; end values are held outside the table)."""
+    wavelengthsM: Union[float, List[float]]
+    """Wavelengths [m]"""
+    wavelengthsNm: Union[float, List[float]]
+    """Wavelengths in nm [nm]"""
+    areasM2: Union[float, List[float]]
+    """Effective area per wavelength [m^2]"""
+    modeFieldDiametersM: Union[float, List[float]]
+    """Mode-field diameter per wavelength (A_eff = pi MFD^2 / 4) [m]"""
     comment: Any
     """Free text."""
     description: Any
@@ -3968,6 +4197,80 @@ class FiberLossTable(TypedDict, total=False):
     """Free text."""
 
 
+class FiberPump(TypedDict, total=False):
+    """A pump of the fibre rate equations."""
+    powerW: float
+    """Launched pump power [W]"""
+    wavelengthM: float
+    """Pump wavelength [m]"""
+    direction: Literal["forward", "backward"]
+    """Forward (enters at z = 0, with the signal) or backward (enters at z = L) Default: forward."""
+    overlap: float
+    """Overlap of the pump with the doped core Default: (core / cladding)^2 with claddingDiameterM, else the signal overlap."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class FiberRateEquations(TypedDict, total=False):
+    """Rate-equation gain of a doped fibre core: pumps, the pulse train as signal, spectrally resolved ASE in both directions; the inversion is the steady state of the average powers."""
+    medium: Any
+    """Gain medium: a name ("Yb:silica") or an object as for the gain element ({base, dopingDensityM3, lifetimeS, emission, absorption, zeroLineWavelengthM, ...}) Default: "Yb:silica"."""
+    dopedCoreDiameterM: float
+    """Diameter of the doped region [m]"""
+    claddingDiameterM: float
+    """Pump cladding diameter: cladding pumping with overlap (core / cladding)^2 (default: core pumping in the signal mode) [m]"""
+    signalOverlap: float
+    """Overlap Gamma_s of the signal and ASE with the doped core Default: 1 - exp(-2 a^2 / w^2), A_eff = pi w^2."""
+    dopingDensityM3: float
+    """Dopant density (overrides the medium's) [1/m^3] Default: the medium's."""
+    lifetimeS: float
+    """Upper-state lifetime (overrides the medium's) [s] Default: the medium's."""
+    pumps: List["FiberPump"]
+    """Pumps: a list of {powerW, wavelengthM, direction, overlap}"""
+    pump: Union["FiberPump", str]
+    """One pump (instead of pumps)"""
+    repRateHz: float
+    """Repetition rate of the pulse train (sets the signal's average power) [Hz] Default: the pulse's repRateHz."""
+    ase: Any
+    """true / false or {enabled, points, polarizations, bandLowerM, bandUpperM}: forward and backward ASE over the emission band Default: true."""
+    slices: int
+    """Slices of the rate equations along z (rounded up to a multiple of pulseSlices) Default: 200."""
+    pulseSlices: int
+    """Steps of the pulse propagation, each with the gain of its own stretch Default: 16."""
+    tolerance: float
+    """Convergence of the forward / backward sweeps (largest change of N2 / N_t) Default: 1e-12."""
+    maxSweeps: int
+    """Most forward / backward sweeps Default: 400."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class FiberTaper(TypedDict, total=False):
+    """Taper of a hollow capillary: the start values are capillary.coreRadiusM and the material's gas pressure; give an end value for what changes. A taper whose end values equal the start values is the uniform fibre."""
+    coreRadiusEndM: float
+    """Bore radius at the exit face (linear in z); needs a capillary; override as taper.coreRadiusEndM [m] Default: the start radius."""
+    pressureEndBar: float
+    """Gas pressure at the exit face; needs a gas material; override as taper.pressureEndBar [bar] Default: the material's pressure."""
+    pressureProfile: Literal["linear", "differential"]
+    """Pressure along z: linear, or differential pumping (p^2 linear in z, a leak into a pumped end) Default: linear."""
+    segments: int
+    """Number of uniform segments (the midpoint rule: exact for a lossless linear ramp, otherwise converges as 1/N^2) Default: 20."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 Fitting_backward = TypedDict('Fitting_backward', {
     'from': str,  # Plane where the run's pulse was measured: an element id (after it) or "end" Default: "end".
     'to': str,  # Plane to propagate back to: an element id (after it) or "input" Default: "input".
@@ -3979,6 +4282,22 @@ Fitting_backward = TypedDict('Fitting_backward', {
     'notes': Any,  # Free text.
 }, total=False)
 """Backward propagation (fitting plugin). (docs/plugins/fitting.md#backward-propagation) [plugin: fitting]"""
+
+
+class Fitting_band(TypedDict, total=False):
+    """A wavelength band for the spectral metrics of a fit (fitting plugin). (docs/plugins/fitting.md#fit-diagnostics) [plugin: fitting]"""
+    name: str
+    """Label Default: fromNm-toNm."""
+    fromNm: float
+    """Lower edge [nm] Default: 0."""
+    toNm: float
+    """Upper edge (omit: no upper edge, e.g. everything above 1100 nm) [nm]"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
 
 
 class Fitting_condition(TypedDict, total=False):
@@ -4037,11 +4356,27 @@ class Fitting_dependence(TypedDict, total=False):
     """Free text."""
 
 
+class Fitting_enhancementTable(TypedDict, total=False):
+    """Intensity enhancement of a coating's carrier layers against wavelength. [plugin: fitting]"""
+    wavelengthsM: Union[float, List[float]]
+    """Knot wavelengths [m]"""
+    wavelengthsNm: Union[float, List[float]]
+    """Knot wavelengths in nm [nm]"""
+    enhancement: List[Any]
+    """Layer intensity / incident intensity at the knots (numbers or fit objects)"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 class Fitting_fit(TypedDict, total=False):
     """Fit (fitting plugin). (docs/plugins/fitting.md#fitting) [plugin: fitting]"""
     parameters: List["Fitting_parameter"]
     """Numbers to fit by path (in addition to the transform parameters marked for fitting)"""
-    estimator: Literal["levenbergMarquardt", "cmaes", "mcmc"]
+    estimator: Literal["levenbergMarquardt", "cmaes", "mcmc", "bayesian"]
     """Fitting algorithm (plugins may register more) Default: levenbergMarquardt."""
     maxIterations: int
     """Iterations (LM) / generations (CMA-ES) Default: 20 (LM), 60 (CMA-ES)."""
@@ -4051,6 +4386,14 @@ class Fitting_fit(TypedDict, total=False):
     """Operating conditions fitted together with one set of shared parameters (energies, angles, ...); empty: one condition, the run itself"""
     surfaces: List["Fitting_surface"]
     """Smooth surfaces: several numbers (e.g. the knots of a spectral phase) as Chebyshev series of a condition variable, with smoothness penalties in both directions"""
+    batch: Literal["auto", "on", "off"]
+    """Evaluate the conditions of one evaluation, and the points a population estimator or the Jacobian evaluates together, as one batch: on a GPU back-end they share device launches (auto); on = batch on any back-end (threads), off = one simulation after the other Default: auto."""
+    ensemble: int
+    """Largest number of simulations of one batch that share a device launch (batching only) Default: 64."""
+    warmStart: bool
+    """Keep the residuals of every evaluation in a process-wide cache keyed by the content of the compiled system, the condition and the data files; an identical evaluation (a re-fit, constraint rounds, a changed estimator) reads them instead of simulating. Results equal a cold fit Default: true."""
+    warmStartMB: float
+    """Size bound of the warm-start cache in MB (least recently used entries are dropped) Default: 64."""
     freezeGrid: bool
     """Fix the time/frequency grid (2x the planned bandwidth) for all evaluations Default: true."""
     parallel: int
@@ -4074,7 +4417,51 @@ class Fitting_fit(TypedDict, total=False):
     spread: float
     """MCMC starting ball (in units of each scale) Default: 0.1."""
     seed: int
-    """Random seed (CMA-ES, MCMC) Default: 1."""
+    """Random seed (CMA-ES, MCMC, Bayesian optimisation) Default: 1."""
+    evaluations: int
+    """Bayesian optimisation: total simulations (initial design included) Default: 60."""
+    initialPoints: int
+    """Bayesian optimisation: simulations of the initial design (the start plus a Latin hypercube) Default: max(5, 5 n)."""
+    logCost: bool
+    """Bayesian optimisation: model the logarithm of the cost Default: true."""
+    profile: bool
+    """Profile-likelihood intervals (68 % and 95 %) for the parameters: one constrained fit per interval end, valid where the covariance sigma is not (bounds, non-linear models) Default: false."""
+    profileParameters: List[Any]
+    """Names of the parameters to profile (default: all)"""
+    profileMaxRuns: int
+    """Constrained fits allowed per interval end Default: 12."""
+    spectralBands: List["Fitting_band"]
+    """Wavelength bands whose energy fraction is reported per condition and spectrometer next to the centroid and rms width"""
+    terms: List["Fitting_shapeTerm"]
+    """Shape metrics of the simulated spectrum or output pulse driven towards a target: residual (metric - target) / sigma joins the cost"""
+    constraints: List["Fitting_shapeConstraint"]
+    """Shape metrics held below, above or at a limit, by a penalty or an augmented Lagrangian (rounds of fits)"""
+    constraintMethod: Literal["penalty", "augmentedLagrangian"]
+    """How constraints are enforced: penalty weight raised every round, or multipliers updated every round (exact at a finite weight) Default: augmentedLagrangian."""
+    penaltyWeight: float
+    """Starting weight mu of the squared constraint violation (in units of chi^2 per squared constraint scale) Default: 100."""
+    penaltyGrowth: float
+    """Factor that mu grows by when a round did not satisfy the constraints (augmented Lagrangian: when the violation fell by less than 4x) Default: 10."""
+    constraintRounds: int
+    """Most rounds (fits) of the constraint handling Default: 10."""
+    constraintTolerance: float
+    """Largest accepted violation, in units of the constraint scale Default: 1e-3."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class Fitting_gammaTable(TypedDict, total=False):
+    """Frequency-dependent n2 Leff of a kerr operator. [plugin: fitting]"""
+    wavelengthsM: Union[float, List[float]]
+    """Knot wavelengths [m]"""
+    wavelengthsNm: Union[float, List[float]]
+    """Knot wavelengths in nm [nm]"""
+    n2LeffM3PerW: List[Any]
+    """n2 Leff (m^3/W) at the knots (numbers or fit objects)"""
     comment: Any
     """Free text."""
     description: Any
@@ -4095,6 +4482,12 @@ class Fitting_knots(TypedDict, total=False):
     """spectralAmplitude: power transmission at the knots"""
     transmissionDb: List[Any]
     """spectralAmplitude: transmission in dB at the knots"""
+    groupDelayFs: List[Any]
+    """gdSpline: group delay in fs at the knots"""
+    reflectance: List[Any]
+    """coatingTable: power reflectance (0..1) at the knots"""
+    gddFs2: List[Any]
+    """coatingTable: GDD in fs^2 at the knots"""
     comment: Any
     """Free text."""
     description: Any
@@ -4105,7 +4498,7 @@ class Fitting_knots(TypedDict, total=False):
 
 class Fitting_operator(TypedDict, total=False):
     """One transform operator (kind + parameters; numbers may be fit objects). (docs/plugins/fitting.md#operators) [plugin: fitting]"""
-    kind: Literal["spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase"]
+    kind: Literal["spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase", "resonance", "gdSpline", "coatingTable", "kerr", "freeCarriers", "coating"]
     """Operator kind (plugins may add more)"""
     enabled: bool
     """false skips the operator Default: true."""
@@ -4136,7 +4529,7 @@ class Fitting_operator(TypedDict, total=False):
     centerWavelengthNm: Union[float, "Fitting_value"]
     """Reference / centre wavelength in nm [nm] May be a fit object {value, fit, min, max, prior}."""
     knots: Union["Fitting_knots", str]
-    """Spline knots: wavelengthsM | wavelengthsNm with phaseRad (spectralPhase) or transmission | transmissionDb (spectralAmplitude)"""
+    """Spline knots: wavelengthsM | wavelengthsNm with phaseRad (spectralPhase), transmission | transmissionDb (spectralAmplitude), groupDelayFs (gdSpline) or reflectance and / or gddFs2 (coatingTable)"""
     shape: Literal["gaussian", "superGaussian", "tilt", "spline", "model"]
     """spectralAmplitude: shape Default: from the keys given."""
     fwhmM: Union[float, "Fitting_value"]
@@ -4144,7 +4537,7 @@ class Fitting_operator(TypedDict, total=False):
     fwhmNm: Union[float, "Fitting_value"]
     """spectralAmplitude: band FWHM in nm [nm] May be a fit object {value, fit, min, max, prior}."""
     order: Union[float, "Fitting_value"]
-    """superGaussian order Default: 2. May be a fit object {value, fit, min, max, prior}."""
+    """spectralAmplitude: superGaussian order (default 2); freeCarriers: photons per carrier K (whole number, required) May be a fit object {value, fit, min, max, prior}."""
     peak: Union[float, "Fitting_value"]
     """Peak power transmission Default: 1. May be a fit object {value, fit, min, max, prior}."""
     tiltDbPerNm: Union[float, "Fitting_value"]
@@ -4159,8 +4552,64 @@ class Fitting_operator(TypedDict, total=False):
     """spectralAmplitude: add the minimum phase (Kramers-Kronig) Default: false."""
     floor: float
     """causal: smallest relative transmission used in the logarithm Default: 1e-8."""
+    count: Union[float, "Fitting_value"]
+    """resonance: number of identical resonances (rounded to an integer) Default: 1. May be a fit object {value, fit, min, max, prior}."""
+    peakGroupDelayFs: Union[float, "Fitting_value"]
+    """resonance: peak group delay of one resonance (2 / gamma); one of fwhmNm, peakGroupDelayFs, gddAmplitudeFs2 [fs] May be a fit object {value, fit, min, max, prior}."""
+    gddAmplitudeFs2: Union[float, "Fitting_value"]
+    """resonance: largest |GDD| of one resonance (9 / (4 sqrt 3 gamma^2)) [fs^2] May be a fit object {value, fit, min, max, prior}."""
+    reflectanceDip: Union[float, "Fitting_value"]
+    """resonance: power reflectance dip at the centre (Lorentz oscillator, minimum phase), 0..1 Default: 0. May be a fit object {value, fit, min, max, prior}."""
+    hold: Dict[str, Any]
+    """Any linear operator: hold its GDD with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)}"""
     bRad: Union[float, "Fitting_value"]
     """nonlinearPhase: peak nonlinear phase (B-integral of a thin Kerr plate), phi(t) = bRad I(t)/max I [rad] May be a fit object {value, fit, min, max, prior}."""
+    n2LeffM3PerW: Union[float, "Fitting_value"]
+    """kerr: n2 x effective path (integral of n2 times the intensity enhancement over the layers); B = k0 n2Leff P / A [m^3/W] May be a fit object {value, fit, min, max, prior}."""
+    gammaTable: Union["Fitting_gammaTable", str]
+    """kerr / coating: frequency-dependent n2 Leff, {wavelengthsNm, n2LeffM3PerW} (cubic spline in omega; kerr runs it on the CPU, coating on the run's back-end)"""
+    selfSteepening: bool
+    """kerr / coating: gamma proportional to omega (the shock term) instead of the carrier Default: true."""
+    areaM2: Union[float, "Fitting_value"]
+    """kerr / freeCarriers / coating: effective beam area at the element [m^2] Default: the element's beam, the carried profile, the tracked beam or inputBeam. May be a fit object {value, fit, min, max, prior}."""
+    beamRadiusM: Union[float, "Fitting_value"]
+    """kerr / freeCarriers / coating: 1/e^2 beam radius at the element (area pi w^2 / 2) [m] May be a fit object {value, fit, min, max, prior}."""
+    sigmaK: Union[float, "Fitting_value"]
+    """freeCarriers: K-photon cross-section per neutral: d rho / dt = sigmaK (enhancement I)^K (neutralDensityM3 - rho) [(m^2/W)^K/s] May be a fit object {value, fit, min, max, prior}."""
+    enhancement: Union[float, "Fitting_value"]
+    """freeCarriers: intensity in the layer / incident intensity (drives the K-photon rate) Default: 1. May be a fit object {value, fit, min, max, prior}."""
+    leffM: Union[float, "Fitting_value"]
+    """freeCarriers: effective path through the absorbing layers (the Drude phase is k0 dn leffM) [m] May be a fit object {value, fit, min, max, prior}."""
+    neutralDensityM3: Union[float, "Fitting_value"]
+    """freeCarriers: density of electrons that can be excited [1/m^3] Default: 2.1e28 (catalogue defaults:solidIonization, unverified). May be a fit object {value, fit, min, max, prior}."""
+    recombinationS: Union[float, "Fitting_value"]
+    """freeCarriers: recombination (trapping) time [s] Default: none. May be a fit object {value, fit, min, max, prior}."""
+    effectiveMass: Union[float, "Fitting_value"]
+    """freeCarriers: carrier mass / electron mass in the Drude term Default: 1. May be a fit object {value, fit, min, max, prior}."""
+    collisionTimeS: Union[float, "Fitting_value"]
+    """freeCarriers: electron collision time (inverse bremsstrahlung, avalanche) [s] Default: none (no collisions). May be a fit object {value, fit, min, max, prior}."""
+    layerIndex: Union[float, "Fitting_value"]
+    """freeCarriers: linear index n0 of the layer in the Drude term Default: 1. May be a fit object {value, fit, min, max, prior}."""
+    avalanche: bool
+    """freeCarriers: impact ionisation (needs collisionTimeS) Default: false."""
+    absorption: bool
+    """freeCarriers: K-photon and inverse-bremsstrahlung absorption Default: true."""
+    frequencyResolved: bool
+    """freeCarriers: Drude index at every frequency (else at the carrier) Default: true."""
+    stack: Dict[str, Any]
+    """coating: the multilayer, as the coatings plugin reads it: {incident, substrate, layers: [{material | n, k; thicknessM | qwot}], designWavelengthM} or {kind: quarterWave, design, H, L}"""
+    n2M2PerW: Dict[str, Any]
+    """coating: n2 (m^2/W) by material or layer name, overriding the catalogue n2 (values may be fit objects)"""
+    aoiDeg: Union[float, "Fitting_value"]
+    """coating: angle of incidence on the stack [deg] Default: 0. May be a fit object {value, fit, min, max, prior}."""
+    polarization: Literal["s", "p"]
+    """coating: polarisation of the light on the stack Default: s."""
+    linear: bool
+    """coating: apply the stack's linear reflection r(omega) after the nonlinear part Default: true (with a stack)."""
+    carriers: Dict[str, Any]
+    """coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS, avalanche, absorption, frequencyResolved; with a gammaTable also leffM, layerIndex, enhancement}"""
+    enhancementTable: Union["Fitting_enhancementTable", str]
+    """coating (with a gammaTable): layer intensity / incident intensity of the carrier layers against wavelength, {wavelengthsNm, enhancement}; read at the carrier"""
     transmission: Union[float, "Fitting_value"]
     """energy: power transmission Default: 1. May be a fit object {value, fit, min, max, prior}."""
     gainDb: Union[float, "Fitting_value"]
@@ -4256,7 +4705,71 @@ class Fitting_parameter(TypedDict, total=False):
     perCondition: bool
     """Multi-condition fit: one value per training condition instead of one shared value Default: false."""
     prior: Any
-    """Gaussian prior: sigma (mean = initial) or {mean, sigma}"""
+    """Gaussian prior: sigma (mean = initial) or {mean, sigma, side: both|upper|lower, location: label}; pulse/energyScale is a factor on the pulse energy"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class Fitting_shapeConstraint(TypedDict, total=False):
+    """A constraint on a shape metric of a fit (fitting plugin). (docs/plugins/fitting.md#shape-metrics-terms-and-constraints) [plugin: fitting]"""
+    metric: Literal["centroidNm", "rmsWidthNm", "bandFraction", "edgeLowNm", "edgeHighNm", "edgeWidthNm", "fwhmS", "mainLobeFraction", "satelliteCount", "peakPowerW", "energyJ", "gddFs2", "systemGddFs2"]
+    """The number read from the simulated run"""
+    relation: Literal["atMost", "atLeast", "equals"]
+    """metric <= value, metric >= value or metric = value"""
+    value: float
+    """The limit [metric unit]"""
+    scale: float
+    """Unit of the violation (tolerances and weights refer to it) [metric unit] Default: abs(value), or 1 when value is 0."""
+    name: str
+    """Label in the report Default: the metric."""
+    instrument: str
+    """Spectrometer name (spectrum metrics) Default: the first spectrometer."""
+    condition: str
+    """Training condition read (multi-condition fits) Default: the first training condition."""
+    fromNm: float
+    """bandFraction / gddFs2 band: lower edge [nm] Default: 0."""
+    toNm: float
+    """bandFraction / gddFs2 band: upper edge [nm]"""
+    level: float
+    """edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe Default: 0.1."""
+    atNm: float
+    """gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band) [nm] Default: the carrier."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class Fitting_shapeTerm(TypedDict, total=False):
+    """A shape metric as a cost term of a fit (fitting plugin). (docs/plugins/fitting.md#shape-metrics-terms-and-constraints) [plugin: fitting]"""
+    metric: Literal["centroidNm", "rmsWidthNm", "bandFraction", "edgeLowNm", "edgeHighNm", "edgeWidthNm", "fwhmS", "mainLobeFraction", "satelliteCount", "peakPowerW", "energyJ", "gddFs2", "systemGddFs2"]
+    """The number read from the simulated run (spectrum: of a spectrometer; the rest: of the output pulse)"""
+    target: float
+    """Value the metric is driven to [metric unit]"""
+    sigma: float
+    """Miss that counts as one unit of chi^2 [metric unit]"""
+    weight: float
+    """Multiplies the squared residual Default: 1."""
+    name: str
+    """Label in the report Default: the metric."""
+    instrument: str
+    """Spectrometer name (spectrum metrics) Default: the first spectrometer."""
+    condition: str
+    """Training condition read (multi-condition fits) Default: the first training condition."""
+    fromNm: float
+    """bandFraction / gddFs2 band: lower edge [nm] Default: 0."""
+    toNm: float
+    """bandFraction / gddFs2 band: upper edge [nm]"""
+    level: float
+    """edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe Default: 0.1."""
+    atNm: float
+    """gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band) [nm] Default: the carrier."""
     comment: Any
     """Free text."""
     description: Any
@@ -4624,6 +5137,26 @@ class Measured(TypedDict, total=False):
     """Free text."""
 
 
+class MeasuredPhase(TypedDict, total=False):
+    """A measured or retrieved spectral phase."""
+    csv: str
+    """CSV file: wavelength, intensity, phase (a retrieval's retrieved_spectrum.csv) or wavelength, phase"""
+    wavelengthUnit: str
+    """Unit of the CSV wavelength column Default: nm."""
+    wavelengthsM: Union[float, List[float]]
+    """Wavelengths [m]"""
+    wavelengthsNm: Union[float, List[float]]
+    """Wavelengths in nm [nm]"""
+    phaseRad: Union[float, List[float]]
+    """Spectral phase [rad]"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 class Outputs(TypedDict, total=False):
     """Files written by the CLI / WriteAll."""
     json: bool
@@ -4636,6 +5169,10 @@ class Outputs(TypedDict, total=False):
     """Cap exported traces (0 = full grid incl. complex fields) Default: 0."""
     keepProfiles: Literal["all", "used"]
     """Transverse profiles kept in the result: all (after every element) or used (only where an instrument or the end reads one, and before such an element); used saves memory on large grids Default: all."""
+    zSnapshots: int
+    """Field snapshots along z inside every propagating nonlinear element (bulk, fibre ...): N positions z = k L / N, k = 1..N (the last is the element output), written as el_<id>_zsnap_* arrays in result.npz; 0 = off. Counted in the memory estimate (N x grid points x 40 B per element) Default: 0."""
+    zSnapshotElements: List[str]
+    """Element ids that take the z snapshots (default: every nonlinear propagating element)"""
     comment: Any
     """Free text."""
     description: Any
@@ -4660,6 +5197,30 @@ class Override(TypedDict, total=False):
     """Provenance label"""
     origin: str
     """Provenance detail"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class PedestalDecomposition(TypedDict, total=False):
+    """Pedestal decomposition: energy per window per source (docs/reference/run-spec.md#pedestal-decomposition)."""
+    windowsS: Any
+    """Windows [[t0, t1], ...] in s from the pulse peak (negative before it), or objects {name, fromS, toS}"""
+    sources: List[str]
+    """Sources to separate: input (pulse.pedestal), ghosts, hitran (gas lines), raman, nonlinear; default all five"""
+    at: str
+    """Where the field is read (end, or a probed element id) Default: end."""
+    attribution: Literal["both", "leaveOneOut"]
+    """both: also a run with only each source on (needed for the trace fit); leaveOneOut: only the runs with one source off Default: both."""
+    target: Dict[str, Any]
+    """A measured pedestal to explain: {timesS, relativeIntensities} (time from the peak, intensity relative to the peak); default the simulated pedestal"""
+    weightFloor: float
+    """Trace fit: each sample is weighted by 1 / (|target| + weightFloor max|target|) Default: 1e-3."""
+    maxPoints: int
+    """Samples of the traces written for the figure Default: 4000."""
     comment: Any
     """Free text."""
     description: Any
@@ -4813,13 +5374,13 @@ class PulseSpectrum(TypedDict, total=False):
 class Pump(TypedDict, total=False):
     """A pump for gain media."""
     kind: Literal["cw", "pulsed", "none"]
-    """Pump type Default: cw."""
+    """Pump type (default: pulsed when energyJ is given, else cw) Default: cw."""
     powerW: float
     """cw power [W]"""
     energyJ: float
     """Pump pulse energy [J]"""
     pumpDurationS: float
-    """Pump pulse duration [s]"""
+    """cw pump: pumping time before a single shot (default 8 upper-state lifetimes); also read as an element key [s]"""
     wavelengthM: float
     """Pump wavelength [m]"""
     radiusM: float
@@ -4827,7 +5388,7 @@ class Pump(TypedDict, total=False):
     profile: Literal["tophat", "gaussian", "superGaussian"]
     """Pump profile Default: tophat."""
     order: int
-    """superGaussian order"""
+    """superGaussian order Default: 4."""
     passes: int
     """1, or 2 (reflected back) Default: 1."""
     delayS: float
@@ -4947,7 +5508,7 @@ class Sensor(TypedDict, total=False):
 
 
 class Stepper(TypedDict, total=False):
-    """Nonlinear solver (docs/reference/solvers.md)."""
+    """Nonlinear solver (docs/reference/nonlinear.md#steppers)."""
     method: Literal["adaptive", "rk4ip"]
     """Adaptive ERK4(3)-IP or fixed-step RK4IP Default: adaptive."""
     tolerance: float
@@ -4972,8 +5533,82 @@ class Stepper(TypedDict, total=False):
     """Free text."""
 
 
+class StudyCoherence(TypedDict, total=False):
+    """Settings of a coherence study (docs/reference/studies.md#modes)."""
+    trials: int
+    """Runs with independent quantum noise (at least 2) Default: 10."""
+    at: str
+    """Where the coherence is taken (an element id, a probe id or end) Default: end."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class StudyObjective(TypedDict, total=False):
+    """Objective of an optimize study (docs/reference/studies.md#modes)."""
+    output: str
+    """The output to optimise (added to outputs)"""
+    goal: Literal["min", "max", "target"]
+    """Minimise, maximise or reach target Default: min."""
+    target: float
+    """Value to reach (goal target)"""
+    maxEvaluations: int
+    """Largest number of runs Default: 200."""
+    tolerance: float
+    """Convergence tolerance on the scaled box Default: 1e-4."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class StudyParameter(TypedDict, total=False):
+    """One varied parameter of a study (docs/reference/studies.md#parameters)."""
+    path: str
+    """What changes: element:ID/key, material:NAME/property, type:NAME/property, pulse/key, run/a/b, system/a/b"""
+    min: float
+    """Lower bound (with max; not needed with values)"""
+    max: float
+    """Upper bound"""
+    values: List[float]
+    """Explicit values (instead of min and max)"""
+    scale: Literal["linear", "log"]
+    """Spacing between min and max Default: linear."""
+    points: int
+    """Points per parameter on a grid Default: 5."""
+    nominal: float
+    """Value of the reference run and of local sensitivities Default: the middle of the range."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class StudySensitivity(TypedDict, total=False):
+    """Settings of a sensitivity study (docs/reference/studies.md#modes)."""
+    method: Literal["local", "sobol"]
+    """Central differences, or Sobol indices Default: local."""
+    stepFraction: float
+    """Relative step of the central differences Default: 0.01."""
+    samples: int
+    """Samples of the Sobol method (default: the study's samples)"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 class Transverse(TypedDict, total=False):
-    """Spatial model of an element (docs/reference/spatial-models.md)."""
+    """Spatial model of an element (docs/reference/transverse.md)."""
     model: Literal["none", "radial", "cartesian"]
     """Representation Default: none."""
     points: int
@@ -5006,8 +5641,12 @@ class Transverse(TypedDict, total=False):
     """Frequencies at which the transverse profile is stored and (linear elements) propagated; fewer is faster for narrowband pulses Default: 48."""
     frequencyBlock: int
     """Streaming: a linear spatial element propagates the stored frequencies in blocks of this many, so its propagator holds a block instead of all of them and a block-sized work buffer is added (saves memory for blocks under half the stored frequencies); the result does not depend on it. 0 = all at once Default: 0."""
+    boundaryEnergyThreshold: float
+    """Share of the exit energy in the outer 15 % of the grid radius above which the 'gridBoundary' validity flag is raised (the grid is too small there) Default: 1e-3."""
+    adaptiveGrid: Any
+    """Repeat an element that trips boundaryEnergyThreshold on a wider grid -- true (once, twice the extent and points) or {maxWidenings, factor}; summary.json 'gridBoundary' names the worst element (docs/reference/transverse.md#grid-boundary-check) Default: false."""
     absorbingBoundary: Any
-    """Linear elements: absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures) Default: false."""
+    """Absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures) Default: false."""
     comment: Any
     """Free text."""
     description: Any
@@ -5016,13 +5655,14 @@ class Transverse(TypedDict, total=False):
     """Free text."""
 
 
-Element = Union["AmplifierElement", "AopdfElement", "ApertureElement", "BeamSplitterElement", "BulkElement", "ChirpedMirrorElement", "CrystalElement", "CustomElement", "DeformableMirrorElement", "DelayElement", "DichroicElement", "DispersionElement", "FaradayRotatorElement", "FiberElement", "FilterElement", "GainElement", "GapElement", "GratingElement", "GratingPairElement", "InterfaceElement", "LeakMirrorElement", "LensElement", "MaskElement", "MirrorElement", "ModulatorElement", "NdFilterElement", "OscillatorElement", "PlateElement", "PolarizerElement", "PolarizingSplitterElement", "PrismElement", "ProbeElement", "ResonatorElement", "RotatorElement", "SaturableAbsorberElement", "SlmElement", "SpectralShaperElement", "ThinFilmPolarizerElement", "TransformElement", "UserElement", "WavefrontElement", "WaveplateElement", Dict[str, Any]]
+Element = Union["AmplifierElement", "AopdfElement", "ApertureElement", "BeamSplitterElement", "BulkElement", "ChirpedMirrorElement", "CrystalElement", "CustomElement", "DeformableMirrorElement", "DelayElement", "DichroicElement", "DispersionElement", "FaradayRotatorElement", "FiberElement", "FilterElement", "GainElement", "GapElement", "GratingElement", "GratingPairElement", "InterfaceElement", "LeakMirrorElement", "LensElement", "MaskElement", "MeasuredFieldElement", "MirrorElement", "ModulatorElement", "NdFilterElement", "OscillatorElement", "PlateElement", "PolarizerElement", "PolarizingSplitterElement", "PrismElement", "ProbeElement", "ResonatorElement", "RotatorElement", "SaturableAbsorberElement", "SlmElement", "SpectralShaperElement", "ThinFilmPolarizerElement", "TransformElement", "UserElement", "WavefrontElement", "WaveplateElement", Dict[str, Any]]
 """Any element dictionary (the typed forms first; a plain dict for plugin elements)."""
 
 
 System = TypedDict('System', {
     'format': Literal["ultrafast-system"],  # Must be "ultrafast-system".
     'version': int,  # Format version (older versions are migrated on load).
+    'topology': Literal["sequential", "branched"],  # sequential: one chain of elements; branched: splitters and ports, linked by "from" / "to" (docs/refe
     'name': str,  # Name of the system
     'description': str,  # Free text
     'source': Dict[str, Any],  # Provenance of the file (written by exporters, e.g. the zemax plugin); free-form
@@ -5056,6 +5696,7 @@ RunSpec = TypedDict('RunSpec', {
     'outputs': Union["Outputs", str],  # Which files to write
     'compute': Union["Compute", str],  # Compute back-end and threads
     'coherence': Union["Coherence", str],  # Partially coherent beam: a run over coherent modes (docs/reference/transverse.md#partial-coherence)
+    'analysis': Union["Analysis", str],  # Analyses that rerun the system (docs/reference/run-spec.md#pedestal-decomposition)
     'fit': Union["Fitting_fit", str],  # Fit transform parameters (and any listed number) to every instrument with measured data (fitting plu
     'backward': Union["Fitting_backward", str],  # Backward propagation: the pulse is the field measured downstream; find the field at every plane upst
     '$schema': str,  # Path or URL of this schema (editor support).
@@ -5063,4 +5704,99 @@ RunSpec = TypedDict('RunSpec', {
 """The pulse, instruments and numerical settings of a run (docs/reference/run-spec.md). SI units."""
 
 
-__all__ = ['Aberration', 'Air', 'AmplifierElement', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'FaradayRotatorElement', 'FiberDispersion', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_condition', 'Fitting_dependence', 'Fitting_fit', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']
+Study = TypedDict('Study', {
+    'format': Literal["ultrafast-study"],  # "ultrafast-study" (optional).
+    'system': Any,  # The system file (path) or the system object
+    'run': Any,  # The run spec (path) or the run object
+    'mode': Literal["scan", "optimize", "sensitivity", "coherence"],  # What the study does Default: scan.
+    'sampling': Literal["grid", "random", "lhs", "sobol"],  # Scan sampler Default: grid.
+    'samples': int,  # Points for random, lhs, sobol (ignored by grid); sensitivity sobol Default: 64.
+    'seed': int,  # Seed of the samplers Default: 1.
+    'parallel': int,  # Points run at the same time; capped at compute.threads when that is above 0, and at the number whose
+    'freezeGrid': bool,  # Use one grid for every point (comparable results) Default: true.
+    'prefixCache': bool,  # Restart each point from the cached unchanged part of the system Default: true.
+    'ensemble': Any,  # Device ensembles (docs/reference/studies.md#speed): true / false, or the largest number of points pe
+    'cache': str,  # Folder of the point cache (a repeated or interrupted study computes only the missing points)
+    'fidelity': str,  # Replaces the run's fidelity (quick, standard or full; docs/reference/fidelity.md)
+    'output': str,  # Folder for the result files (study.json, study.csv, ...)
+    'parameters': List["StudyParameter"],  # What to vary (not needed for mode coherence)
+    'outputs': List[str],  # Outputs to record, e.g. "pulse:end/fwhmS" (not needed for mode coherence)
+    'arrayOutputs': List[str],  # Whole arrays to keep per point, as "instrument/array" (written to study.npz)
+    'objective': Union["StudyObjective", str],  # Optimize mode: what to minimise, maximise or hit
+    'sensitivity': Union["StudySensitivity", str],  # Sensitivity mode settings
+    'coherence': Union["StudyCoherence", str],  # Coherence mode settings
+    '$schema': str,  # Path or URL of this schema (editor support).
+    'comment': Any,  # Free text.
+    'description': Any,  # Free text.
+    'notes': Any,  # Free text.
+}, total=False)
+"""A parameter study: scan, optimisation, sensitivity or coherence (docs/reference/studies.md). SI units."""
+
+
+class StudyOptions(TypedDict, total=False):
+    """Keyword options of ``ultrafast.study()``: the study keys that are not arguments of their own."""
+    sampling: Literal["grid", "random", "lhs", "sobol"]
+    """Scan sampler Default: grid."""
+    samples: int
+    """Points for random, lhs, sobol (ignored by grid); sensitivity sobol Default: 64."""
+    seed: int
+    """Seed of the samplers Default: 1."""
+    parallel: int
+    """Points run at the same time; capped at compute.threads when that is above 0, and at the number whose estimated memory fits compute.memoryLimitBytes (a note says so) Default: 1."""
+    freezeGrid: bool
+    """Use one grid for every point (comparable results) Default: true."""
+    prefixCache: bool
+    """Restart each point from the cached unchanged part of the system Default: true."""
+    ensemble: Any
+    """Device ensembles (docs/reference/studies.md#speed): true / false, or the largest number of points per launch Default: up to 64 with a GPU back-end."""
+    cache: str
+    """Folder of the point cache (a repeated or interrupted study computes only the missing points)"""
+    fidelity: str
+    """Replaces the run's fidelity (quick, standard or full; docs/reference/fidelity.md)"""
+    arrayOutputs: List[str]
+    """Whole arrays to keep per point, as "instrument/array" (written to study.npz)"""
+    objective: Union["StudyObjective", str]
+    """Optimize mode: what to minimise, maximise or hit"""
+    sensitivity: Union["StudySensitivity", str]
+    """Sensitivity mode settings"""
+    coherence: Union["StudyCoherence", str]
+    """Coherence mode settings"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class ScanOptions(TypedDict, total=False):
+    """Keyword options of ``ultrafast.scan()``: the study keys that are not arguments of their own."""
+    sampling: Literal["grid", "random", "lhs", "sobol"]
+    """Scan sampler Default: grid."""
+    samples: int
+    """Points for random, lhs, sobol (ignored by grid); sensitivity sobol Default: 64."""
+    seed: int
+    """Seed of the samplers Default: 1."""
+    freezeGrid: bool
+    """Use one grid for every point (comparable results) Default: true."""
+    prefixCache: bool
+    """Restart each point from the cached unchanged part of the system Default: true."""
+    ensemble: Any
+    """Device ensembles (docs/reference/studies.md#speed): true / false, or the largest number of points per launch Default: up to 64 with a GPU back-end."""
+    arrayOutputs: List[str]
+    """Whole arrays to keep per point, as "instrument/array" (written to study.npz)"""
+    objective: Union["StudyObjective", str]
+    """Optimize mode: what to minimise, maximise or hit"""
+    sensitivity: Union["StudySensitivity", str]
+    """Sensitivity mode settings"""
+    coherence: Union["StudyCoherence", str]
+    """Coherence mode settings"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']

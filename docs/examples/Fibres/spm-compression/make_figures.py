@@ -9,6 +9,7 @@ import spm_compression as ex
 
 args = V.parser().parse_args()
 r = ex.run()
+V.use("ultrafast-dark")                         # plot style of this example
 th = V.series()
 lam = r["lam"] * 1e9
 ok = (lam > 900) & (lam < 1200); order = np.argsort(lam[ok])

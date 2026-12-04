@@ -16,7 +16,7 @@ namespace UltrafastEngine.Plugins.Gpu
     /// (kernels compiled on first use), one stream per (device, thread) so concurrent runs overlap, the decision which
     /// problems go to the device, and a fall-back to the CPU with a note if the device fails.
     /// </summary>
-    public abstract class GpuBackend : IEnsembleBackend
+    public abstract partial class GpuBackend : IEnsembleBackend, IBatchTransformBackend
     {
         public abstract string Name { get; }
         public abstract int Priority { get; }
@@ -41,6 +41,17 @@ namespace UltrafastEngine.Plugins.Gpu
         protected virtual bool AutoEligible(int index) => true;
         /// <summary>True when transforms of any even length run on the device (a vendor FFT such as cuFFT was found).</summary>
         protected virtual bool HasVendorFft => false;
+        /// <summary>True when device <paramref name="index"/> has no double precision but runs the single-precision program
+        /// (an OpenCL GPU such as Apple's): used only with compute.precision "single".</summary>
+        protected virtual bool SingleOnly(int index) => false;
+
+        /// <summary>True when device <paramref name="index"/> can run compute.precision "single": it has double precision (usable), or
+        /// it is a single-precision-only device that runs the single-precision program.</summary>
+        public bool SingleCapable(int index) { EnsureDiscovered(); return index >= 0 && index < _devices.Count && (_devices[index].Usable || SingleOnly(index)); }
+
+        private static bool SingleRun => ComputeBackends.Settings?.Single == true;
+        /// <summary>Whether device <paramref name="index"/> can take the current run (its precision included).</summary>
+        private bool UsableNow(int index) => _devices[index].Usable || (SingleRun && SingleOnly(index));
 
         public List<string> RuntimeNotes { get; } = new List<string>();
 
@@ -54,7 +65,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 try { _unavailable = Discover(d, RuntimeNotes); }
                 catch (Exception ex) { _unavailable = Name + " discovery failed: " + ex.Message; }
                 _devices = d;
-                if (_unavailable == null && !d.Any(x => x.Usable)) _unavailable = "no usable " + Name + " device (double precision is required)";
+                if (_unavailable == null && !d.Any(x => x.Usable) && !d.Any(x => SingleOnly(x.Index))) _unavailable = "no usable " + Name + " device (double precision is required)";
                 _discovered = true;
             }
         }
@@ -62,15 +73,26 @@ namespace UltrafastEngine.Plugins.Gpu
         public IReadOnlyList<ComputeDeviceInfo> Devices { get { EnsureDiscovered(); return _devices; } }
         public string Unavailable { get { EnsureDiscovered(); return _unavailable; } }
 
-        /// <summary>The device a run uses: "compute.device" if set (must be usable), else the first usable (for "auto":
-        /// the first eligible).</summary>
-        protected int SelectDevice(bool auto)
+        /// <summary>The device a run uses: the first of <see cref="SelectDevices"/>, or -1.</summary>
+        protected int SelectDevice(bool auto) { var l = SelectDevices(auto); return l.Count > 0 ? l[0] : -1; }
+
+        /// <summary>The devices a run may use. With "compute.devices" the usable ones of that list in its order (an index may appear twice: that device
+        /// then takes two parts of a study ensemble on separate streams); else "compute.device" if set (must be usable), else the first usable
+        /// (for "auto": the first eligible). Empty when nothing is usable.</summary>
+        protected List<int> SelectDevices(bool auto)
         {
-            if (Unavailable != null) return -1;
-            int want = ComputeBackends.Settings.Device;
-            if (want >= 0) return want < _devices.Count && _devices[want].Usable && !_failed.ContainsKey(want) ? want : -1;
-            foreach (var d in _devices) if (d.Usable && !_failed.ContainsKey(d.Index) && (!auto || AutoEligible(d.Index))) return d.Index;
-            return -1;
+            var r = new List<int>();
+            if (Unavailable != null) return r;
+            var set = ComputeBackends.Settings;
+            if (set.Devices != null && set.Devices.Length > 0)
+            {
+                foreach (int w in set.Devices) if (w >= 0 && w < _devices.Count && UsableNow(w) && !_failed.ContainsKey(w)) r.Add(w);
+                return r;
+            }
+            int want = set.Device;
+            if (want >= 0) { if (want < _devices.Count && UsableNow(want) && !_failed.ContainsKey(want)) r.Add(want); return r; }
+            foreach (var d in _devices) if (UsableNow(d.Index) && !_failed.ContainsKey(d.Index) && (!auto || AutoEligible(d.Index))) { r.Add(d.Index); break; }
+            return r;
         }
 
         public GpuContext Context(int index)
@@ -134,7 +156,9 @@ namespace UltrafastEngine.Plugins.Gpu
         private int SlotLimit(int dev, long needed)
         {
             int slots = ComputeBackends.Settings.DeviceSlots > 0 ? ComputeBackends.Settings.DeviceSlots : DefaultDeviceSlots;
-            return GpuMemory.MaxConcurrent(needed, TotalBytes(dev), slots);
+            long total = TotalBytes(dev), cap = ComputeBackends.Settings.GpuMemoryLimitBytes;
+            if (cap > 0 && (total <= 0 || cap < total)) total = cap;   // compute.gpuMemoryLimitBytes: only as many propagations at once as fit under the cap
+            return GpuMemory.MaxConcurrent(needed, total, slots);
         }
 
         /// <summary>Why this back-end would not run <paramref name="p"/> (null when it would).</summary>
@@ -142,13 +166,19 @@ namespace UltrafastEngine.Plugins.Gpu
         {
             if (Unavailable != null) return Unavailable;
             int dev = SelectDevice(IsAuto);
-            if (dev < 0) return "no usable device selected";
+            if (dev < 0)
+                return !SingleRun && _devices.Any(d => SingleOnly(d.Index)) && !_devices.Any(d => d.Usable)
+                    ? "no device with double precision (single-precision-only devices are used with compute.precision \"single\")" : "no usable device selected";
             var info = _devices[dev];
-            bool vendorFft = HasVendorFft;
+            var overCap = GpuMemory.OverLimit(NeededBytes(p), ComputeBackends.Settings.GpuMemoryLimitBytes);
+            if (overCap != null) return overCap;
+            bool fp32Only = !info.DoublePrecision;           // reached only with compute.precision "single"
+            bool vendorFft = HasVendorFft && !fp32Only;
             if (p is EnvelopeProblem ep)
             {
                 var spec = ep.DeviceSpec();
                 if (spec == null) return "the element uses " + (ep.DeviceUnsupportedReason ?? "a feature only the CPU implements");
+                if (fp32Only && !EnvelopeStepper.SupportsReduced(spec)) return "the element needs double precision (orientational, user-defined or plasma responses, a cubic Kerr anisotropy, or a grid that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
                 if (spec.N % 2 != 0) return "odd grid size";
                 if (!vendorFft && !GpuFft.BuiltInSupports(spec.N)) return "grid size " + spec.N + " is not a power of two (built-in GPU FFT)";
                 int pts = spec.N * (spec.Scalar ? 1 : 2);
@@ -160,6 +190,7 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 var spec = sp.DeviceSpec();
                 if (spec == null) return "the spatial element uses a feature only the CPU implements (" + sp.DeviceUnsupportedReason + ")";
+                if (fp32Only && !SpatialStepper.SupportsReduced(spec)) return "the spatial element needs double precision (orientational or user-defined responses, photo-ionisation and plasma, a cubic Kerr anisotropy, or a size that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
                 if (!vendorFft && !GpuFft.BuiltInSupports(spec.N)) return "grid size " + spec.N + " is not a power of two (built-in GPU FFT)";
                 if (spec.Cartesian && !vendorFft && (!GpuFft.BuiltInSupports(spec.Nx) || (spec.Ny > 1 && !GpuFft.BuiltInSupports(spec.Ny)))) return "transverse sizes must be powers of two (built-in GPU FFT)";
                 long pts = (long)spec.N * spec.M * (spec.Vector ? 2 : 1);
@@ -171,9 +202,11 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 var spec = cp.DeviceSpec();
                 if (spec == null) return "the crystal uses " + cp.DeviceUnsupportedReason;
+                if (fp32Only && !Chi2Stepper.SupportsReduced(spec)) return "the crystal needs double precision (photo-ionisation and plasma, or a size that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
                 if (!vendorFft && !GpuFft.BuiltInSupports(spec.N)) return "grid size " + spec.N + " is not a power of two (built-in GPU FFT)";
-                int pts = spec.N * spec.K;
-                if (pts < MinPoints(false)) return "small problem (" + pts + " samples < gpuMinPoints " + MinPoints(false) + ")";
+                if (spec.Cartesian && (!GpuFft.BuiltInSupports(spec.Nx) || (spec.Ny > 1 && !GpuFft.BuiltInSupports(spec.Ny)))) return "transverse sizes must be powers of two (built-in GPU FFT)";
+                long pts = (long)spec.N * spec.K * spec.M;
+                if (pts < MinPoints(spec.Spatial)) return "small problem (" + pts + " samples < gpuMinPoints " + MinPoints(spec.Spatial) + ")";
                 if (!GpuMemory.Fits(Chi2Stepper.MemoryNeeded(spec), FreeBytes(dev))) return "not enough free device memory (" + GpuMemory.Short(Chi2Stepper.MemoryNeeded(spec), FreeBytes(dev)) + ")";
                 return null;
             }
@@ -225,17 +258,19 @@ namespace UltrafastEngine.Plugins.Gpu
 
         /// <summary>Note of an element whose nonlinear operator ran in single precision.</summary>
         public const string MixedNote = "mixed precision: nonlinear operator and its FFTs in single precision (compute.precision)";
+        /// <summary>Note of an element whose state, linear step and nonlinear operator ran in single precision.</summary>
+        public const string SingleNote = "single precision: state, linear step and nonlinear operator in FP32 (compute.precision)";
 
         public string EnsembleKey(IPropagationProblem p, StepperSettings st)
         {
-            if (!(p is EnvelopeProblem ep) || WhyNot(p) != null || ComputeBackends.Settings.Mixed) return null;
+            if (!(p is EnvelopeProblem ep) || WhyNot(p) != null || ComputeBackends.Settings.Reduced) return null;   // ensembles run in double only
             if (string.Equals(st.Method, "rk4ip", StringComparison.OrdinalIgnoreCase) || string.Equals(st.Method, "fixed", StringComparison.OrdinalIgnoreCase)) return null;
             var s = ep.DeviceSpec();
-            if (s == null || s.Responses != null || s.Plasma != null) return null;
+            if (s == null || s.Responses != null || s.Plasma != null || s.CubicAnisotropy != 0 || s.KerrWeight != null) return null;   // the ensemble kernel has no cubic term (WP X3) and no Kerr spectral weight (WP K8a)
             bool raman = s.RamanKernelFreq != null && s.RamanFraction > 0 && s.N2 != 0;
             var inv = CultureInfo.InvariantCulture;
-            return string.Join("|", Name, SelectDevice(IsAuto).ToString(inv), s.N.ToString(inv), s.Scalar ? "s" : "v", raman ? "R" + Hash(s.RamanKernelFreq) + Hash(s.RamanAnisoFreq) : "-",
-                s.RotationalKernelFreq != null ? "Q" + Hash(s.RotationalKernelFreq) : "-", s.SelfSteepening ? "S" + Hash(s.OmegaOffset) + s.OmegaCenter.ToString("R", inv) : "-",
+            return string.Join("|", Name, string.Join(",", SelectDevices(IsAuto)), s.N.ToString(inv), s.Scalar ? "s" : "v", raman ? "R" + Hash(s.RamanKernelFreq) + Hash(s.RamanAnisoFreq) : "-",
+                s.RotationalKernelFreq != null ? "Q" + Hash(s.RotationalKernelFreq) : "-", s.SelfSteepening ? "S" + Hash(s.OmegaOffset) + s.OmegaCenter.ToString("R", inv) : "-", s.PositiveMask != null ? "P" + Hash(s.PositiveMask) : "-",
                 s.DTime.ToString("R", inv), st.Tolerance.ToString("R", inv), st.MaxNonlinearPhasePerStepRad.ToString("R", inv), st.MaxStepM.ToString("R", inv),
                 st.MinStepM.ToString("R", inv), st.MaxSteps.ToString(inv), st.MaxAreaChangePerStep.ToString("R", inv));
         }
@@ -243,59 +278,151 @@ namespace UltrafastEngine.Plugins.Gpu
         private static string Hash(Complex[] a) { if (a == null) return "0"; ulong h = 14695981039346656037UL; foreach (var c in a) { h = (h ^ (ulong)BitConverter.DoubleToInt64Bits(c.Real)) * 1099511628211UL; h = (h ^ (ulong)BitConverter.DoubleToInt64Bits(c.Imaginary)) * 1099511628211UL; } return h.ToString("x16"); }
         private static string Hash(double[] a) { if (a == null) return "0"; ulong h = 14695981039346656037UL; foreach (var c in a) h = (h ^ (ulong)BitConverter.DoubleToInt64Bits(c)) * 1099511628211UL; return h.ToString("x16"); }
 
+        /// <summary>Tests: when set, a study-ensemble part on device d fails with the returned message (null: no failure), as a driver error would.</summary>
+        public static Func<int, string> InjectedEnsembleFailure;
+        /// <summary>Device launches of study ensembles since the process started (tests: how a study was split) and members that fell back to the CPU.</summary>
+        public static int EnsembleLaunchCount, EnsembleCpuFallbackCount;
+
         public void PropagateEnsemble(IList<EnsembleJob> jobs)
         {
-            int max = EnsembleGate.Current?.MaxMembers > 0 ? EnsembleGate.Current.MaxMembers : DefaultEnsembleMax;
-            if (max < 1) max = 1;
-            for (int start = 0; start < jobs.Count; start += max)
-            {
-                var part = new List<EnsembleJob>();
-                for (int i = start; i < Math.Min(jobs.Count, start + max); i++) part.Add(jobs[i]);
-                RunEnsemble(part);
-            }
+            var list = new List<EnsembleJob>(jobs);
+            if (list.Count == 1) { Alone(list[0], null); return; }
+            RunSplit(list, SelectDevices(IsAuto));
         }
 
-        private void RunEnsemble(List<EnsembleJob> jobs)
+        private void Alone(EnsembleJob j, string note) { if (note != null) j.Stats.Notes.Add(note); j.Result = PropagateOne(j.Problem, j.Initial, j.Settings, j.Stats, j.Progress); }
+
+        private static void ResetStats(StepStatistics s) { s.Accepted = 0; s.Rejected = 0; s.BIntegralRad = 0; s.BIntegralPulseAveragedRad = double.NaN; s.MinStepM = double.PositiveInfinity; s.MaxStepM = 0; }
+
+        /// <summary>Runs the jobs over <paramref name="devs"/>: in order, as contiguous equal parts (part i = jobs [i n / k, (i + 1) n / k)), one part per device
+        /// entry, concurrently on separate streams; every member is integrated exactly as in a single ensemble, so the result does not depend on k. A part
+        /// whose device fails is re-run over the devices that did not fail, and on the CPU when none is left.</summary>
+        private void RunSplit(List<EnsembleJob> jobs, List<int> devs)
         {
-            void Alone(EnsembleJob j, string note) { if (note != null) j.Stats.Notes.Add(note); j.Result = PropagateOne(j.Problem, j.Initial, j.Settings, j.Stats, j.Progress); }
-            if (jobs.Count == 1) { Alone(jobs[0], null); return; }
-            int dev = SelectDevice(IsAuto);
+            if (jobs.Count == 0) return;
+            if (devs.Count == 0)
+            {
+                foreach (var j in jobs)
+                {
+                    j.Stats.Notes.Add(Name + ": no usable device left for the study ensemble; ran on the CPU"); ResetStats(j.Stats);
+                    System.Threading.Interlocked.Increment(ref EnsembleCpuFallbackCount);
+                    j.Result = Steppers.PropagateCpu(j.Problem, j.Initial, j.Settings, j.Stats, j.Progress);
+                }
+                return;
+            }
+            int k = Math.Min(devs.Count, jobs.Count), n = jobs.Count;
+            var parts = new List<EnsembleJob>[k]; var failed = new List<EnsembleJob>[k]; var why = new string[k];
+            for (int i = 0; i < k; i++) parts[i] = jobs.GetRange(i * n / k, (i + 1) * n / k - i * n / k);
+            if (k > 1)
+            {
+                string split = Name + ": the study's " + n + " points are split over " + k + " devices (" + string.Join(", ", devs.Take(k).Select(d => "#" + d)) + ") in order";
+                foreach (var j in jobs) j.Stats.Notes.Add(split);
+            }
+            void RunPart(int i) { failed[i] = RunOnDevice(parts[i], devs[i], out why[i]); }
+            if (k == 1) RunPart(0);
+            else
+            {
+                var cur = ComputeBackends.Current; var set = ComputeBackends.Settings;
+                var tasks = new System.Threading.Tasks.Task[k - 1];
+                for (int i = 1; i < k; i++)
+                {
+                    int ii = i;
+                    tasks[i - 1] = System.Threading.Tasks.Task.Run(() => { ComputeBackends.Current = cur; ComputeBackends.Settings = set; RunPart(ii); });
+                }
+                Exception first = null;
+                try { RunPart(0); } catch (Exception ex) { first = ex; }
+                try { System.Threading.Tasks.Task.WaitAll(tasks); }
+                catch (AggregateException ae) { first = first ?? ae.InnerExceptions[0]; }
+                if (first != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(first).Throw();
+            }
+            var redo = new List<EnsembleJob>(); var bad = new HashSet<int>(); string msg = null;
+            for (int i = 0; i < k; i++) if (failed[i].Count > 0) { redo.AddRange(failed[i]); bad.Add(devs[i]); msg = msg ?? why[i]; }
+            if (redo.Count == 0) return;
+            var healthy = devs.Take(k).Where(d => !bad.Contains(d)).ToList();
+            string again = Name + " ensemble failed on device" + (bad.Count > 1 ? "s " : " ") + string.Join(", ", bad.OrderBy(d => d).Select(d => "#" + d)) + " (" + msg + "); "
+                + (healthy.Count > 0 ? "re-run on " + string.Join(", ", healthy.Select(d => "#" + d)) : "ran on the CPU");
+            foreach (var j in redo) { j.Stats.Notes.Add(again); ResetStats(j.Stats); }
+            RunSplit(redo, healthy);
+        }
+
+        /// <summary>Largest ensemble per launch on a device for the study key "ensemble".</summary>
+        private static int MaxMembers() { int m = EnsembleGate.Current?.MaxMembers > 0 ? EnsembleGate.Current.MaxMembers : DefaultEnsembleMax; return m < 1 ? 1 : m; }
+
+        /// <summary>Runs <paramref name="jobs"/> on device <paramref name="dev"/> in launches of at most the ensemble size; returns the jobs that could not run
+        /// there (a device error), with the reason in <paramref name="why"/>.</summary>
+        private List<EnsembleJob> RunOnDevice(List<EnsembleJob> jobs, int dev, out string why)
+        {
+            var failed = new List<EnsembleJob>(); why = null;
+            int max = MaxMembers();
+            for (int start = 0; start < jobs.Count; start += max)
+            {
+                var part = jobs.GetRange(start, Math.Min(jobs.Count, start + max) - start);
+                var f = RunChunk(part, dev, ref why);
+                failed.AddRange(f);
+            }
+            return failed;
+        }
+
+        private List<EnsembleJob> RunChunk(List<EnsembleJob> jobs, int dev, ref string why)
+        {
             var specs = jobs.Select(j => ((EnvelopeProblem)j.Problem).DeviceSpec()).ToList();
-            var info = _devices[dev];
             long ensembleBytes = EnsembleStepper.MemoryNeeded(specs[0], jobs.Count);
-            if (!GpuMemory.Fits(ensembleBytes, FreeBytes(dev)) && jobs.Count > 1)
+            long cap = ComputeBackends.Settings.GpuMemoryLimitBytes;   // compute.gpuMemoryLimitBytes applies to each device
+            if (jobs.Count > 1 && (!GpuMemory.Fits(ensembleBytes, FreeBytes(dev)) || (cap > 0 && ensembleBytes > cap)))
             {   // split in halves until it fits
                 int h = jobs.Count / 2;
-                string halved = Name + ": an ensemble of " + jobs.Count + " study points does not fit the free device memory (" + GpuMemory.Short(ensembleBytes, FreeBytes(dev)) + "); run as " + h + " + " + (jobs.Count - h);
+                string halved = Name + " #" + dev + ": an ensemble of " + jobs.Count + " study points does not fit the " + (cap > 0 && ensembleBytes > cap ? "compute.gpuMemoryLimitBytes cap (" + GpuMemory.Short(ensembleBytes, cap) + ")" : "free device memory (" + GpuMemory.Short(ensembleBytes, FreeBytes(dev)) + ")") + "; run as " + h + " + " + (jobs.Count - h);
                 foreach (var j in jobs) j.Stats.Notes.Add(halved);
-                RunEnsemble(jobs.GetRange(0, h)); RunEnsemble(jobs.GetRange(h, jobs.Count - h));
-                return;
+                var f = RunChunk(jobs.GetRange(0, h), dev, ref why);
+                f.AddRange(RunChunk(jobs.GetRange(h, jobs.Count - h), dev, ref why));
+                return f;
             }
             int slots = SlotLimit(dev, ensembleBytes);
             var gate = Gate(dev);
             gate.Enter(slots, true);
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             try
             {
+                var inj = InjectedEnsembleFailure?.Invoke(dev);
+                if (inj != null) throw new GpuException(inj);
                 var ctx = Context(dev);
                 var s = StreamFor(ctx);
                 string note = "device: " + Name + " #" + dev + " " + ctx.Info.Name + (ctx.VendorFftName != null ? " (" + ctx.VendorFftName + ")" : " (built-in FFT)") + "; ensemble of " + jobs.Count + " study points in one launch";
-                foreach (var j in jobs) j.Stats.Notes.Add(note);
+                foreach (var j in jobs) { j.Stats.Notes.Add(note); j.Stats.BIntegralPulseAveragedRad = double.NaN; }   // not accumulated on the device: estimated by the executor
                 using (var stp = new EnsembleStepper(s, specs))
                 {
                     var outs = stp.Propagate(jobs.Select(j => j.Initial).ToList(), jobs.Select(j => j.Settings).ToList(), jobs.Select(j => j.Stats).ToList());
                     for (int i = 0; i < jobs.Count; i++) { jobs[i].Result = outs[i]; jobs[i].Progress?.Invoke(1.0); }
                 }
+                System.Threading.Interlocked.Increment(ref EnsembleLaunchCount);
+                return new List<EnsembleJob>();
             }
             catch (GpuException ex)
             {
-                foreach (var j in jobs)
-                {
-                    j.Stats.Notes.Add(Name + " ensemble failed (" + ex.Message.Split('\n')[0] + "); ran on the CPU");
-                    j.Stats.Accepted = 0; j.Stats.Rejected = 0; j.Stats.BIntegralRad = 0; j.Stats.BIntegralPulseAveragedRad = double.NaN; j.Stats.MinStepM = double.PositiveInfinity; j.Stats.MaxStepM = 0;
-                    j.Result = Steppers.PropagateCpu(j.Problem, j.Initial, j.Settings, j.Stats, j.Progress);
-                }
+                why = ex.Message.Split('\n')[0];
+                return new List<EnsembleJob>(jobs);
             }
-            finally { gate.Exit(); }
+            finally { gate.Exit(); Rest(this, dev, System.Diagnostics.Stopwatch.GetTimestamp() - t0); }
+        }
+
+        // compute.gpuUtilisation: the time before which the device counts as resting (Stopwatch ticks); every finished propagation pushes it on by t (1/u - 1)
+        private readonly Dictionary<int, long> _restUntil = new Dictionary<int, long>();
+        /// <summary>Device busy time and rest time added by compute.gpuUtilisation since the process started (seconds); RestS / BusyS = 1/u - 1.</summary>
+        public double BusyS { get; private set; }
+        public double RestS { get; private set; }
+        private readonly object _restLock = new object();
+
+        /// <summary>Sleeps so that the device is busy at most the fraction compute.gpuUtilisation of wall time: after a propagation of busy time
+        /// <paramref name="busyTicks"/> (Stopwatch ticks) the device rests for t (1/u - 1); concurrent runs on one device add up, so the cap holds for each device, not per run.</summary>
+        private static void Rest(GpuBackend b, int dev, long busyTicks, StepStatistics stats = null)
+        {
+            double u = ComputeBackends.Settings.GpuUtilisation;
+            if (!(u > 0 && u < 1)) return;
+            long now = System.Diagnostics.Stopwatch.GetTimestamp(), until, rest = (long)(busyTicks * (1.0 / u - 1.0));
+            lock (b._restLock) { b._restUntil.TryGetValue(dev, out long prev); b._restUntil[dev] = until = Math.Max(prev, now) + rest; b.BusyS += busyTicks / (double)System.Diagnostics.Stopwatch.Frequency; b.RestS += rest / (double)System.Diagnostics.Stopwatch.Frequency; }
+            stats?.Notes.Add("compute.gpuUtilisation " + u.ToString("G3", CultureInfo.InvariantCulture) + ": the device rests " + (rest / (double)System.Diagnostics.Stopwatch.Frequency).ToString("G3", CultureInfo.InvariantCulture) + " s after this element");
+            double ms = (until - now) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            if (ms > 0) System.Threading.Thread.Sleep((int)Math.Min(int.MaxValue, Math.Ceiling(ms)));
         }
 
         private Complex[] PropagateOne(IPropagationProblem p, Complex[] a0, StepperSettings st, StepStatistics stats, Action<double> progress)
@@ -306,27 +433,44 @@ namespace UltrafastEngine.Plugins.Gpu
             int slots = SlotLimit(dev, NeededBytes(p));   // the configured slots, fewer when that many such problems would not fit together
             var gate = Gate(dev);
             if (!gate.Enter(slots, !IsAuto)) { stats.Notes.Add(Name + ": all " + slots + " device slots busy; ran on the CPU"); return Steppers.PropagateCpu(p, a0, st, stats, progress); }
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            bool onDevice = false;
             try
             {
                 var ctx = Context(dev);
                 var s = StreamFor(ctx);
-                stats.Notes.Add("device: " + Name + " #" + dev + " " + ctx.Info.Name + (ctx.VendorFftName != null ? " (" + ctx.VendorFftName + ")" : " (built-in FFT)"));
-                bool mixed = ComputeBackends.Settings.Mixed;
+                onDevice = true;
+                bool fp32Only = !ctx.Info.DoublePrecision;
+                stats.Notes.Add("device: " + Name + " #" + dev + " " + ctx.Info.Name + (ctx.VendorFftName != null && !fp32Only ? " (" + ctx.VendorFftName + ")" : " (built-in FFT)")
+                    + (fp32Only ? "; single precision only, used because compute.precision is \"single\"" : ""));
+                stats.BIntegralPulseAveragedRad = double.NaN;   // the device steppers do not accumulate it: NaN makes the executor estimate it (0 was reported as measured)
+                var set = ComputeBackends.Settings;
+                var prec = set.Single ? DevicePrecision.Single : set.Mixed ? DevicePrecision.Mixed : DevicePrecision.Double;
+                string mode = set.Single ? "single" : "mixed";
                 if (p is EnvelopeProblem ep)
-                    using (var stp = new EnvelopeStepper(s, ep.DeviceSpec(), true, mixed))
+                    using (var stp = new EnvelopeStepper(s, ep.DeviceSpec(), true, prec))
                     {
-                        if (mixed) stats.Notes.Add(stp.Mixed ? MixedNote : "mixed precision not available for this element (orientational or user responses); ran in double");
+                        if (prec != DevicePrecision.Double)
+                            stats.Notes.Add(stp.Precision == DevicePrecision.Single ? SingleNote : stp.Precision == DevicePrecision.Mixed ? MixedNote
+                                : mode + " precision not available for this element (orientational, user or plasma responses, a cubic Kerr anisotropy, or a grid that is not a power of two); ran in double");
                         return stp.Propagate(a0, st, stats, progress);
                     }
                 if (p is Crystals.Chi2Problem cp)
-                    using (var stp = new Chi2Stepper(s, cp.DeviceSpec(), true, mixed))
+                    using (var stp = new Chi2Stepper(s, cp.DeviceSpec(), true, prec))
                     {
-                        if (mixed) stats.Notes.Add(stp.Mixed ? MixedNote : "mixed precision needs a power-of-two grid; ran in double");
+                        if (prec != DevicePrecision.Double)
+                            stats.Notes.Add(stp.Precision == DevicePrecision.Single ? SingleNote : stp.Precision == DevicePrecision.Mixed ? MixedNote
+                                : mode + " precision not available for this crystal (photo-ionisation and plasma, or a size that is not a power of two); ran in double");
                         return stp.Propagate(a0, st, stats, progress);
                     }
-                if (mixed) stats.Notes.Add("mixed precision is not implemented for spatial elements; ran in double");
                 var sp = (SpatialEnvelopeProblem)p;
-                using (var stp = new SpatialStepper(s, sp.DeviceSpec())) return stp.Propagate(a0, st, stats, progress);
+                using (var stp = new SpatialStepper(s, sp.DeviceSpec(), true, prec))
+                {
+                    if (prec != DevicePrecision.Double)
+                        stats.Notes.Add(stp.Precision == DevicePrecision.Single ? SingleNote : stp.Precision == DevicePrecision.Mixed ? MixedNote
+                            : mode + " precision not available for this spatial element (orientational or user-defined responses, photo-ionisation and plasma, a cubic Kerr anisotropy, or a size that is not a power of two); ran in double");
+                    return stp.Propagate(a0, st, stats, progress);
+                }
             }
             catch (GpuException ex)
             {
@@ -334,6 +478,41 @@ namespace UltrafastEngine.Plugins.Gpu
                 stats.Accepted = 0; stats.Rejected = 0; stats.BIntegralRad = 0; stats.BIntegralPulseAveragedRad = double.NaN; stats.MinStepM = double.PositiveInfinity; stats.MaxStepM = 0;
                 return Steppers.PropagateCpu(p, a0, st, stats, progress);
             }
+            finally { gate.Exit(); if (onDevice) Rest(this, dev, System.Diagnostics.Stopwatch.GetTimestamp() - t0, stats); }
+        }
+
+        /// <summary>Instrument read-outs (FROG, d-scan, cross-correlator): <paramref name="rows"/> transforms of length <paramref name="n"/> in one batch
+        /// on the device (BatchTransforms). Null when done; else why the caller must use the CPU (small, busy, no memory, length, error).</summary>
+        public string TryRowFft(Complex[] data, int rows, int n, int exponentSign, bool normalize)
+        {
+            if (Unavailable != null) return Unavailable;
+            int dev = SelectDevice(IsAuto);
+            if (dev < 0) return "no usable device selected";
+            var info = _devices[dev];
+            if (!info.DoublePrecision) return "device #" + dev + " " + info.Name + " has no double precision";
+            if (!HasVendorFft && !GpuFft.BuiltInSupports(n)) return "length " + n + " is not a power of two (built-in GPU FFT)";
+            long pts = (long)rows * n;
+            if (pts < MinPoints(false)) return "small problem (" + pts + " samples < gpuMinPoints " + MinPoints(false) + ")";
+            long needed = 16L * pts * 2 + 16L * n;   // data, FFT scratch, twiddles
+            if (!GpuMemory.Fits(needed, FreeBytes(dev))) return "not enough free device memory (" + GpuMemory.Short(needed, FreeBytes(dev)) + ")";
+            var gate = Gate(dev);
+            if (!gate.Enter(SlotLimit(dev, needed), !IsAuto)) return "all device slots busy";
+            try
+            {
+                var s = StreamFor(Context(dev));
+                using (var buf = s.Context.Alloc(16L * pts))
+                using (var fft = new GpuFft(s, n, rows, true))
+                {
+                    var host = data.Length == pts ? data : null;
+                    if (host != null) s.Write(buf, host); else s.Write(buf, data, 0, (int)pts);
+                    fft.Transform(buf, exponentSign, normalize);
+                    var outp = host ?? new Complex[pts];
+                    s.Read(buf, outp);
+                    if (host == null) Array.Copy(outp, data, pts);
+                }
+                return null;
+            }
+            catch (GpuException ex) { return Name + " failed (" + ex.Message.Split('\n')[0] + ")"; }
             finally { gate.Exit(); }
         }
 
@@ -383,22 +562,23 @@ namespace UltrafastEngine.Plugins.Gpu
     /// PoCL for testing).</summary>
     public sealed class OpenClBackend : GpuBackend
     {
-        private OpenClApi _api;
+        private List<OpenClApi> _apis = new List<OpenClApi>();
         private List<OpenClDeviceRef> _refs = new List<OpenClDeviceRef>();
         public override string Name => "opencl";
         public override int Priority => 10;
 
         protected override string Discover(List<ComputeDeviceInfo> devices, List<string> notes)
         {
-            _api = OpenClApi.TryLoad(out var why);
-            if (_api == null) return why;
-            notes.Add("OpenCL " + System.IO.Path.GetFileName(_api.Lib.Path));
-            _refs = OpenClDevices.List(_api, out why);
+            _apis = OpenClApi.LoadAll(out var why);
+            if (_apis.Count == 0) return why;
+            notes.Add("OpenCL " + string.Join(" + ", _apis.Select(a => System.IO.Path.GetFileName(a.Lib.Path))));
+            _refs = OpenClDevices.List(_apis, out why);
             devices.AddRange(_refs.Select(r => r.Info));
             return _refs.Count == 0 ? why : null;
         }
 
         protected override bool AutoEligible(int index) => !_refs[index].IsCpu || Environment.GetEnvironmentVariable("ULTRAFAST_OPENCL_ALLOW_CPU") == "1";
-        protected override GpuContext CreateContext(int index) => new OpenClContext(_api, _refs[index]);
+        protected override bool SingleOnly(int index) => index < _refs.Count && !_refs[index].Info.DoublePrecision;
+        protected override GpuContext CreateContext(int index) => new OpenClContext(_refs[index].Api, _refs[index]);
     }
 }

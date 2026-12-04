@@ -125,7 +125,8 @@ def fiber(id: str, length_m: float, betas: Optional[Sequence[float]] = None, gam
           raman: Any = None, **extra) -> "T.FiberElement":
     """Single-mode fibre (docs/reference/fibers.md): Taylor ``betas`` [beta2, beta3, ...] in s^k/m (key ``betasSkPerM``; or ``betas_ps_km``
     in ps^k/km), ``gamma`` in 1/(W m) (or an expression in z), loss, gain, ``raman`` = "silica" | "linAgrawal" |
-    "hollenbeck" | "none". ``extra``: ``dispersion``, ``material``, ``n2``, ``effectiveAreaM2``, ``gain`` (spectrum), ..."""
+    "hollenbeck" | "none". ``extra``: ``dispersion``, ``material``, ``n2``, ``effectiveAreaM2``, ``gain`` (spectrum), ``rateEquations`` (saturated
+    rate-equation gain of a doped core with forward and backward ASE, docs/reference/fibers.md#rate-equation-gain), ..."""
     return _clean({"id": id, "type": "fiber", "lengthM": length_m, "betasSkPerM": list(betas) if betas is not None else None,
                    "betasPsKm": list(betas_ps_km) if betas_ps_km is not None else None, "gamma": gamma,
                    "lossDbPerKm": loss_db_per_km, "gainDbPerM": gain_db_per_m, "raman": raman, **extra})
@@ -250,6 +251,17 @@ def coherence(m2: float, modes: Optional[int] = None, *, dimensions: Optional[in
     return _clean({"model": "gaussianSchell", "m2": m2, "modes": modes, "dimensions": dimensions, "element": element})
 
 
+def pedestal_decomposition(windows_s: Sequence[Any], sources: Optional[Sequence[str]] = None, *, at: Optional[str] = None, attribution: Optional[str] = None,
+                           target: Optional[Mapping[str, Any]] = None, weight_floor: Optional[float] = None, max_points: Optional[int] = None) -> dict:
+    """Where does the energy before and behind the pulse come from (``run_spec(analysis=...)``; docs/reference/run-spec.md#pedestal-decomposition)?
+    The engine reruns the system with each of ``sources`` ("input", "ghosts", "hitran", "raman", "nonlinear") off and alone and reports the energy per
+    window (``windows_s``: ``[t0, t1]`` in s from the pulse peak, or ``{"name", "fromS", "toS"}``), the interaction and a non-negative least-squares fit
+    of the traces to ``target`` (``{"timesS", "relativeIntensities"}``, a measured pedestal; default the simulated one). Use as
+    ``analysis={"pedestalDecomposition": pedestal_decomposition(...)}``."""
+    return _clean({"windowsS": [list(w) if not isinstance(w, Mapping) else dict(w) for w in windows_s], "sources": list(sources) if sources is not None else None,
+                   "at": at, "attribution": attribution, "target": target, "weightFloor": weight_floor, "maxPoints": max_points})
+
+
 def grating(id: str, lines_per_mm: float, aoi_deg: float, order: int = -1, efficiency: Optional[float] = None, **extra) -> "T.GratingElement":
     """One diffraction grating. With the beam tracked (an ``inputBeam``) it disperses the beam: sin(theta_out) = sin(theta_in) + m lambda / period
     with signed angles in the unfolded beam (a second grating that undoes it has ``aoi_deg`` = the first's diffraction angle and the opposite
@@ -358,9 +370,27 @@ def air(*, temperature_c: Optional[float] = None, pressure_pa: Optional[float] =
                    "applyToGaps": apply_to_gaps, "kind": kind, **model})
 
 
-def environment(air: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None) -> "T.Environment":
-    """The system's ``environment``: the lab air and whether quoted data are relative to "air" or "vacuum"."""
-    return _clean({"air": air, "indexReference": index_reference})
+def environment(air: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None, *, gas: Any = None,
+                pressure_pa: Optional[float] = None, temperature_k: Optional[float] = None, relative_humidity: Optional[float] = None,
+                dew_point_k: Optional[float] = None, co2_ppm: Optional[float] = None, regions: Optional[Sequence[Any]] = None) -> "T.Environment":
+    """The system's ``environment``: the lab air and whether quoted data are relative to "air" or "vacuum".
+
+    ``gas`` ("air", a species such as "N2" or "Ar", or a mixture ``{"N2": 0.8, "O2": 0.2}`` of mole fractions) with ``pressure_pa``,
+    ``temperature_k``, ``relative_humidity`` (0..1) or ``dew_point_k``, and ``co2_ppm`` set the gas of every gap: index, n2 and rotational
+    Raman follow it, and the hitran plugin's ``air`` is given the same state. ``regions`` (see :func:`environment_region`) change it for
+    some elements (a sealed or gas-filled cell)."""
+    return _clean({"air": air, "indexReference": index_reference, "gas": gas, "pressurePa": pressure_pa, "temperatureK": temperature_k,
+                   "relativeHumidity": relative_humidity, "dewPointK": dew_point_k, "co2Ppm": co2_ppm, "regions": regions})
+
+
+def environment_region(*, elements: Optional[Sequence[str]] = None, z_range_m: Optional[Sequence[float]] = None, name: Optional[str] = None,
+                       gas: Any = None, pressure_pa: Optional[float] = None, temperature_k: Optional[float] = None,
+                       relative_humidity: Optional[float] = None, dew_point_k: Optional[float] = None, co2_ppm: Optional[float] = None) -> "T.EnvironmentRegion":
+    """A region of the environment: ``elements`` (ids, a trailing ``*`` matches a prefix) or ``z_range_m`` ``[z0, z1]`` select whole
+    elements; the other keys replace the environment's state there (``environment_region(elements=["cell*"], gas="Ar", pressure_pa=2e5)``)."""
+    return _clean({"name": name, "elements": list(elements) if elements is not None else None, "zRangeM": list(z_range_m) if z_range_m is not None else None,
+                   "gas": gas, "pressurePa": pressure_pa, "temperatureK": temperature_k, "relativeHumidity": relative_humidity,
+                   "dewPointK": dew_point_k, "co2Ppm": co2_ppm})
 
 
 def grid(*, n: Optional[int] = None, window_s: Optional[float] = None, window_ps: Optional[float] = None, auto: Optional[bool] = None,
@@ -428,7 +458,7 @@ def polarizer(id: str, axis_deg: float = 0.0, extinction_ratio: float = 1e5, mat
     if material is not None:
         el["material"] = material
         el["thicknessM"] = thickness_m
-    return el  # type: ignore[return-value]
+    return el
 
 
 def filter_element(id: str, model: Mapping[str, Any]) -> dict:
@@ -437,6 +467,35 @@ def filter_element(id: str, model: Mapping[str, Any]) -> dict:
 
 def probe(id: str) -> "T.ProbeElement":
     return {"id": id, "type": "probe"}
+
+
+def measured_field(id: str, spectrum: Optional[Mapping[str, Any]] = None, *, phase: Optional[str] = None,
+                   gdd_s2: Optional[float] = None, tod_s3: Optional[float] = None, fod_s4: Optional[float] = None,
+                   phase_csv: Optional[str] = None, phase_wavelengths_m: Optional[Sequence[float]] = None,
+                   phase_rad: Optional[Sequence[float]] = None, energy: Optional[float] = None, polarization: Any = None,
+                   reference_wavelength_m: Optional[float] = None, delay_s: Optional[float] = None, **extra) -> "T.MeasuredFieldElement":
+    """Replace the beam at this point by a measured field (docs/reference/measured-data.md#measured-field-element).
+
+    ``spectrum``: the ``"spectrum"`` object of :func:`measured_spectrum` or :func:`measured_spectrum_csv` (``["spectrum"]`` of
+    their result), or None to keep the arriving beam's spectrum. ``phase``: ``"simulated"`` (the arriving beam's), ``"flat"``,
+    ``"chirp"`` (``gdd_s2``, ``tod_s3``, ``fod_s4`` about the carrier, the sign of ``pulse.chirp``) or ``"file"``
+    (``phase_csv``, for example a retrieval's ``retrieved_spectrum.csv``, or ``phase_wavelengths_m`` + ``phase_rad``; else the
+    spectrum's own phase column). Left out: chirp if a chirp is given, file if phase data exist, else simulated. ``energy`` (J):
+    the energy leaving the element; None keeps the arriving energy. ``polarization``: None keeps the arriving beam's Jones
+    vector in each frequency bin. Placed first in the system it is an initial condition."""
+    chirp = _clean({"gddS2": gdd_s2, "todS3": tod_s3, "fodS4": fod_s4}) or None
+    phase_data: Optional[Dict[str, Any]]
+    if phase_csv is not None:
+        phase_data = {"csv": str(phase_csv)}
+    elif phase_rad is not None:
+        if phase_wavelengths_m is None:
+            raise ValueError("measured_field: phase_rad needs phase_wavelengths_m")
+        phase_data = {"wavelengthsM": list(phase_wavelengths_m), "phaseRad": list(phase_rad)}
+    else:
+        phase_data = None
+    return _clean({"id": id, "type": "measuredField", "spectrum": dict(spectrum) if spectrum is not None else None, "phase": phase,
+                   "chirp": chirp, "phaseData": phase_data, "energyJ": energy, "polarization": polarization,
+                   "referenceWavelengthM": reference_wavelength_m, "delayS": delay_s, **extra})
 
 
 def lens(id: str, focal_length_m: float, material: Optional[str] = None, thickness_m: float = 0.0, medium: str = "Air") -> "T.LensElement":
@@ -748,31 +807,42 @@ def physics(*, beam_tracking: Any = None, spatio_temporal: Any = None, transvers
     the tracked beam, their dispersion applied to the pulse ("track": reported only; "profile": gratings and tilted surfaces tilt each frequency of
     a carried cartesian profile instead); ``transverse``: the default spatial model.
     Other keys (``nonlinear``, ``raman``, ...) go through ``extra``."""
-    return _clean({"beamTracking": beam_tracking, "spatioTemporal": spatio_temporal, "transverse": transverse, **extra})  # type: ignore[return-value]
+    return _clean({"beamTracking": beam_tracking, "spatioTemporal": spatio_temporal, "transverse": transverse, **extra})
 
 
 def run_spec(pulse: Mapping[str, Any], name: str = "run", grid: Optional[Mapping[str, Any]] = None, physics: Optional[Mapping[str, Any]] = None,
              stepper: Optional[Mapping[str, Any]] = None, probes: Any = "all", instruments: Optional[list] = None,
              overrides: Optional[list] = None, outputs: Optional[Mapping[str, Any]] = None, input_beam: Optional[Mapping[str, Any]] = None,
-             compute: Optional[Mapping[str, Any]] = None, detectors: Optional[Mapping[str, Any]] = None, **extra: Any) -> "T.RunSpec":
+             compute: Optional[Mapping[str, Any]] = None, detectors: Optional[Mapping[str, Any]] = None,
+             analysis: Optional[Mapping[str, Any]] = None, **extra: Any) -> "T.RunSpec":
     """A run spec. ``compute`` selects the compute back-end (:func:`compute`; GPU: ``compute(backend="auto")``).
     ``extra`` adds top-level keys provided by plugins, e.g. ``fit=`` (fitting plugin: ``from ultrafast_fitting import fit``)."""
     return _clean({"format": "ultrafast-run", "version": 2, "name": name, "pulse": pulse, "grid": grid, "physics": physics,
                    "stepper": stepper, "probes": probes, "instruments": instruments, "overrides": overrides,
-                   "outputs": outputs, "inputBeam": input_beam, "compute": compute, "detectors": detectors, **extra})
+                   "outputs": outputs, "inputBeam": input_beam, "compute": compute, "detectors": detectors, "analysis": analysis, **extra})
 
 
 def compute(backend: Optional[str] = None, *, threads: Optional[int] = None, fft: Optional[str] = None, device: Optional[int] = None,
-            gpu_min_points: Optional[int] = None) -> "T.Compute":
+            gpu_min_points: Optional[int] = None, memory_limit_bytes: Optional[float] = None,
+            gpu_memory_limit_bytes: Optional[float] = None, gpu_utilisation: Optional[float] = None,
+            devices: Optional[Sequence[int]] = None) -> "T.Compute":
     """Where the run computes (docs/reference/speed.md).
 
     ``backend``: "cpu" (default), "auto" (each nonlinear element goes to the fastest device that supports it and is
-    large enough -- a GPU when the gpu plugin finds one -- else the CPU), "cuda" or "opencl" (gpu plugin; elements
-    the device cannot run stay on the CPU with a note). ``threads``: CPU worker threads (0 = all cores). ``fft``: CPU
+    large enough -- a GPU when the gpu plugin finds one -- else the CPU), "cuda", "opencl" or "metal" (gpu plugin; "metal": Apple
+    GPUs, ``precision="single"`` only; elements the device cannot run stay on the CPU with a note). ``threads``: CPU worker threads (0 = all cores). ``fft``: CPU
     FFT provider "auto" (Accelerate on macOS, FFTW when installed, else managed), "managed", "fftw", "accelerate".
-    ``device``: GPU index from :func:`ultrafast.devices`. ``gpu_min_points``: smallest problem (complex samples per
-    state) "auto" sends to a GPU (default 8192 for 1-D, 32768 for spatial). Results agree with the CPU to rounding."""
-    return _clean({"backend": backend, "threads": threads, "fft": fft, "device": device, "gpuMinPoints": gpu_min_points})  # type: ignore[return-value]
+    ``device``: GPU index from :func:`ultrafast.devices`. ``devices``: several indices; a study's ensemble points are split over them
+    (same result as on one device, a failing device hands its points to the others). ``gpu_min_points``: smallest problem (complex samples per
+    state) "auto" sends to a GPU (default 8192 for 1-D, 32768 for spatial). Results agree with the CPU to rounding.
+
+    Limits on the resources a run may use (all optional, 0 or omitted = no limit; docs/reference/speed.md): ``threads`` also caps the
+    ``parallel`` of a study; ``memory_limit_bytes`` refuses a run whose estimated memory is above it (a study runs fewer points at
+    once instead); ``gpu_memory_limit_bytes`` caps the device memory (``backend="auto"`` runs a larger element on the CPU, an explicit
+    GPU back-end refuses it); ``gpu_utilisation`` (above 0, at most 1) is the fraction of wall time the GPU may be busy."""
+    return _clean({"backend": backend, "threads": threads, "fft": fft, "device": device, "gpuMinPoints": gpu_min_points,
+                   "memoryLimitBytes": memory_limit_bytes, "gpuMemoryLimitBytes": gpu_memory_limit_bytes, "gpuUtilisation": gpu_utilisation,
+                   "devices": None if devices is None else list(devices)})
 
 
 def sampling(plane: str = "near", aperture: str = "pinhole", radius_m: Optional[float] = None,

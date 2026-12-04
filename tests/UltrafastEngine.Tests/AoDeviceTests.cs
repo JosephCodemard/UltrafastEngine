@@ -55,11 +55,53 @@ namespace UltrafastEngine.Tests
             Assert.Close(0.5, Cx(r60) / Cx(r0), 0.01, 0, "surface-to-wavefront factor 2 cos(aoi): cos 60 deg = 0.5");
         }
 
+        [Test(Reference = "wavefront sensor of a poked deformable mirror (docs/examples/AdaptiveOptics/component-gallery): one actuator moved by h gives the wavefront 2 h at the actuator, and the sensor map has the piston (the mean over its aperture) removed, which for the Gaussian influence exp(ln(c) r^2 / p^2) is the volume pi p^2 / |ln c| over the aperture area pi a^2, so the map peaks at 2 h (1 - p^2 / (|ln c| a^2)), 2.3 % below 2 h for the gallery's mirror", Tolerance = "0.5 % of 2 h")]
+        public void WavefrontSensor_OfAPokedActuator_ReadsTwoPokeLessTheRemovedPiston()
+        {
+            double h = 100e-9, p = 0.4e-3, c = 0.15, ap = 1.9e-3; int n = 10;
+            // actuators sit at (i - 4.5) p; the one at (0.2 mm, 0.2 mm) is i = j = 5; samplesPerActuator 5 puts it on the centre of a surface cell
+            var cmd2 = new JsonArray();
+            for (int i = 0; i < n; i++) { var row = new JsonArray(); for (int j = 0; j < n; j++) row.Add(i == 5 && j == 5 ? h : 0.0); cmd2.Add(row); }
+            var dm = O("id", "dm", "type", "deformableMirror", "actuatorsX", n, "actuatorsY", n, "pitchM", p, "commandsM", cmd2, "influenceCoupling", c, "samplesPerActuator", 5);
+            var grid = O("model", "cartesian", "nx", 128, "ny", 128, "halfWidthM", 2e-3, "spectralSamples", 1, "absorbingBoundary", true,
+                         "initialProfile", O("kind", "gaussian", "radiusM", 1e-3));
+            var r = Go(Sys(O("id", "src", "type", "gap", "lengthM", 0.0, "material", "Vacuum", "transverse", grid), dm),
+                       Spec(Gauss(Lam, 1e-12, 1e-6), O("instruments", A(O("kind", "wavefrontSensor", "name", "wfs", "at", "dm", "pixels", 128, "apertureRadiusM", ap, "threshold", 0.0, "zernikeTerms", 15)))));
+            var wfs = r.Instruments.First(i => i.Name == "wfs");
+            double peak = wfs.Arrays.First(x => x.Name.EndsWith("wavefront_waves")).Data.Where(d => !double.IsNaN(d)).Max();
+            double twoPoke = 2 * h / Lam, removed = p * p / (Math.Abs(Math.Log(c)) * ap * ap);
+            Assert.Close(0.0234, removed, 0.01, 0, "removed piston fraction of the gallery mirror (2.3 %)");
+            Assert.Close(twoPoke * (1 - removed), peak, 0, 0.005 * twoPoke, "sensor peak = 2 poke (1 - removed piston)");
+        }
+
+        /// <summary>The sensor peak of the poked actuator of the gallery mirror (128-pixel sensor) divided by 2 h (1 - removed piston), for a number of surface cells per actuator.</summary>
+        private static double PokeReading(int spa)
+        {
+            double h = 100e-9, p = 0.4e-3, c = 0.15, ap = 1.9e-3; int n = 10;
+            var cmd2 = new JsonArray();
+            for (int i = 0; i < n; i++) { var row = new JsonArray(); for (int j = 0; j < n; j++) row.Add(i == 5 && j == 5 ? h : 0.0); cmd2.Add(row); }
+            var dm = O("id", "dm", "type", "deformableMirror", "actuatorsX", n, "actuatorsY", n, "pitchM", p, "commandsM", cmd2, "influenceCoupling", c);
+            if (spa > 0) dm.Set("samplesPerActuator", spa);
+            var grid = O("model", "cartesian", "nx", 128, "ny", 128, "halfWidthM", 2e-3, "spectralSamples", 1, "absorbingBoundary", true, "initialProfile", O("kind", "gaussian", "radiusM", 1e-3));
+            var r = Go(Sys(O("id", "src", "type", "gap", "lengthM", 0.0, "material", "Vacuum", "transverse", grid), dm),
+                       Spec(Gauss(Lam, 1e-12, 1e-6), O("instruments", A(O("kind", "wavefrontSensor", "name", "wfs", "at", "dm", "pixels", 128, "apertureRadiusM", ap, "threshold", 0.0, "zernikeTerms", 15)))));
+            double peak = r.Instruments.First(i => i.Name == "wfs").Arrays.First(x => x.Name.EndsWith("wavefront_waves")).Data.Where(d => !double.IsNaN(d)).Max();
+            return peak / (2 * h / Lam * (1 - p * p / (Math.Abs(Math.Log(c)) * ap * ap)));
+        }
+
+        [Test(Reference = "surface sampling of the deformable mirror: with an odd number of cells per actuator the actuator sits on a cell centre and the sensor reads the peak 2 h (1 - removed piston); with an even number s the nearest cell centre is p / (2 s) away in x and y, so the peak reads c^(1 / (2 s^2)) of it (Gaussian influence c^(r^2 / p^2)): 0.789 for 2, 0.942 for 4, 0.992 for 8; the default (5) is on a cell centre", Tolerance = "0.5 % (odd counts), 1.5 % (even counts)")]
+        public void DeformableMirror_SamplesPerActuator_OddCountsReadThePeak()
+        {
+            double c = 0.15;
+            foreach (int spa in new[] { 1, 3, 5, 0 }) Assert.Close(1.0, PokeReading(spa), 0.005, 0, "odd count " + (spa == 0 ? "(the default)" : spa.ToString()) + ": the peak");
+            foreach (int spa in new[] { 2, 4, 8 }) Assert.Close(Math.Pow(c, 1.0 / (2 * spa * spa)), PokeReading(spa), 0.015, 0, "even count " + spa);
+        }
+
         [Test(Reference = "stroke limit and drive resolution: commands clip at +-stroke; a b-bit drive over +-stroke has 2^b - 1 steps", Tolerance = "exact (1e-12)")]
         public void StrokeAndDriveBits_ClipAndQuantiseCommands()
         {
             double p = 125e-6;
-            JsonObject Mk(double cmd, int bits) { var c = new JsonArray(); for (int k = 0; k < 4; k++) c.Add(cmd); return O("id", "dm", "type", "deformableMirror", "actuatorsX", 2, "actuatorsY", 2, "pitchM", p, "commandsM", c, "strokeM", 1e-6, "driveBits", bits); }
+            JsonObject Mk(double cmd, int bits) { var c = new JsonArray(); for (int k = 0; k < 4; k++) c.Add(cmd); return O("id", "dm", "type", "deformableMirror", "actuatorsX", 2, "actuatorsY", 2, "pitchM", p, "commandsM", c, "strokeM", 1e-6, "driveBits", bits, "samplesPerActuator", 4); }   // 4 cells: 31 um cells fill the 8 um simulation pixels symmetrically; an odd count (the default 5) leaves a 3 um (0.08 focal pixel) centroid offset of a uniform piston from the cell / pixel overlap
             // a 3x-stroke command is the same surface as exactly the stroke
             Assert.Close(Cx(DmFocus(Mk(1e-6, 0))), Cx(DmFocus(Mk(3e-6, 0))), 1e-12, 1e-15, "clipped");
             // a uniform piston has no tilt: the focus stays on axis for any command

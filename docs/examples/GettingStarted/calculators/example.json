@@ -4,6 +4,9 @@
   "group": "GettingStarted",
   "script": "calculators.py",
   "plugins": [],
-  "figures": ["hero.png"],
-  "wave": 1
+  "figures": [
+    "hero.png"
+  ],
+  "wave": 2,
+  "python": true
 }

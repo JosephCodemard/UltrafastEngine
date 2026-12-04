@@ -1,6 +1,6 @@
 # Digital twin plugin (`twin`)
 
-A **digital twin** of a lab is the engine model of it, fitted to the lab's measurements, *with an honest statement of what it can
+A **digital twin** of a lab is the engine model of it, fitted to the lab's measurements, *with a statement of what it can
 predict*. The `twin` plugin is the project layer on top of the [fitting plugin](fitting.md): a folder layout, the multi-condition fit,
 validation against held-out conditions with credible bands, a planner for the next measurement, a what-if explorer and drift tracking.
 It is Python (`ultrafast_twin`, NumPy only) plus one command, `ultrafast twin`.
@@ -39,7 +39,7 @@ ultrafast twin check lab [--goals goals.json] | --benchmark
 
 `ultrafast twin` starts `python -m ultrafast_twin`. It uses `ULTRAFAST_PYTHON` as the interpreter (else `python3`, or `python` on Windows):
 point it at a Python that has NumPy and the `ultrafast` package (in a source checkout also set `PYTHONPATH=python/src`).
-`ultrafast twin serve <folder>` starts the MCP server for agents (the core `ultrafast-mcp`, [MCP reference](../reference/mcp.md)) with the project folder as workspace. The twin-specific tools (fit, validate, predict) are not in it yet.
+`ultrafast twin serve <folder>` starts the MCP server for agents (the core `ultrafast-mcp`, [MCP reference](../reference/mcp.md)) with the project folder as workspace. Its twin tools are `twin_init`, `twin_fit`, `twin_validate`, `twin_predict`, `twin_design` and `twin_track` ([MCP reference](../reference/mcp.md#digital-twin-tools)).
 
 ## Python
 
@@ -91,6 +91,13 @@ construction of the synthetic lab (placement; a phase proportional to the energy
   correlated with and shrinks its uncertainty most in the synthetic lab.
 * A tracker needs the expected drift in physical units: at the fitted sigma (0.006 nm) a 0.5 nm shift was followed only 17 % in three
   steps; with `process_sigma` 0.3 nm it followed in one update.
+
+## What is checked
+
+`python/tests/test_twin.py` and `PluginTests` use a synthetic lab whose hidden centre, width and slope are known: the
+fit recovers them, held-out energies inside and outside the training range are predicted (chi-squared per point about 1),
+a saturating lab is flagged `fits-training-only`, and stored dependences reproduce the fitted values. The test suite uses
+synthetic data only ([Testing](../testing.md)).
 
 ## Limits and not built
 

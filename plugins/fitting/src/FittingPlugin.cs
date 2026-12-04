@@ -29,6 +29,12 @@ namespace UltrafastEngine.Plugins.Fitting
         public string Version => PluginVersion;
         public string Description => "Fittable \"transform\" elements, fits to recorded data with replaceable estimators (\"fit\") and backward propagation (\"backward\").";
 
+        /// <summary>Registers the plugin in-process (hosts that cannot load plugin folders, e.g. the NativeAOT library, <c>UF_WITH_FITTING</c>).</summary>
+        public static void RegisterStatic()
+        {
+            try { PluginManager.Register(new FittingPlugin(), "built-in"); } catch { }
+        }
+
         public void Register(PluginContext ctx)
         {
             var specs = TransformElement.Specs().ToList();
@@ -49,18 +55,54 @@ namespace UltrafastEngine.Plugins.Fitting
                 .Obj("referencePulse", "active = linearized: the input pulse of the forward reference run", "pulse"));
             ctx.RegisterSpecKeys(new ComponentSpec("fitting:fit", "", "Fit (fitting plugin).").DocAt("plugins/fitting.md#fitting")
                 .ListOf("parameters", "fitting:parameter", "Numbers to fit by path (in addition to the transform parameters marked for fitting)")
-                .Enum("estimator", new[] { "levenbergMarquardt", "cmaes", "mcmc" }, "Fitting algorithm (plugins may register more)", "levenbergMarquardt")
+                .Enum("estimator", new[] { "levenbergMarquardt", "cmaes", "mcmc", "bayesian" }, "Fitting algorithm (plugins may register more)", "levenbergMarquardt")
                 .Int("maxIterations", "Iterations (LM) / generations (CMA-ES)", "20 (LM), 60 (CMA-ES)")
                 .Num("tolerance", "", "Relative chi^2 change (LM) / cost spread (CMA-ES) that ends the fit", "1e-4 (LM), 1e-6 (CMA-ES)")
                 .ListOf("conditions", "fitting:condition", "Operating conditions fitted together with one set of shared parameters (energies, angles, ...); empty: one condition, the run itself")
                 .ListOf("surfaces", "fitting:surface", "Smooth surfaces: several numbers (e.g. the knots of a spectral phase) as Chebyshev series of a condition variable, with smoothness penalties in both directions")
+                .Enum("batch", new[] { "auto", "on", "off" }, "Evaluate the conditions of one evaluation, and the points a population estimator or the Jacobian evaluates together, as one batch: on a GPU back-end they share device launches (auto); on = batch on any back-end (threads), off = one simulation after the other", "auto")
+                .Int("ensemble", "Largest number of simulations of one batch that share a device launch (batching only)", "64")
+                .Bool("warmStart", "Keep the residuals of every evaluation in a process-wide cache keyed by the content of the compiled system, the condition and the data files; an identical evaluation (a re-fit, constraint rounds, a changed estimator) reads them instead of simulating. Results equal a cold fit", "true")
+                .Num("warmStartMB", "", "Size bound of the warm-start cache in MB (least recently used entries are dropped)", "64")
                 .Bool("freezeGrid", "Fix the time/frequency grid (2x the planned bandwidth) for all evaluations", "true")
                 .Int("parallel", "Simulations run at the same time (Jacobian columns, CMA-ES population, MCMC walkers)", "1")
                 .Int("population", "CMA-ES population", "4 + 3 ln n").Num("sigma0", "", "CMA-ES initial step (in units of each parameter's scale)", "0.3")
                 .Bool("polish", "CMA-ES: finish with Levenberg-Marquardt", "true")
                 .Int("walkers", "MCMC walkers", "max(2n + 2, 8)").Int("steps", "MCMC steps", "200").Num("burnIn", "", "MCMC burn-in fraction", "0.5")
                 .Int("thin", "MCMC thinning", "1").Enum("start", new[] { "optimum", "initial" }, "MCMC start: a Levenberg-Marquardt optimum or the initial values", "optimum")
-                .Num("spread", "", "MCMC starting ball (in units of each scale)", "0.1").Int("seed", "Random seed (CMA-ES, MCMC)", "1"));
+                .Num("spread", "", "MCMC starting ball (in units of each scale)", "0.1").Int("seed", "Random seed (CMA-ES, MCMC, Bayesian optimisation)", "1")
+                .Int("evaluations", "Bayesian optimisation: total simulations (initial design included)", "60").Int("initialPoints", "Bayesian optimisation: simulations of the initial design (the start plus a Latin hypercube)", "max(5, 5 n)")
+                .Bool("logCost", "Bayesian optimisation: model the logarithm of the cost", "true")
+                .Bool("profile", "Profile-likelihood intervals (68 % and 95 %) for the parameters: one constrained fit per interval end, valid where the covariance sigma is not (bounds, non-linear models)", "false")
+                .Free("profileParameters", ParamType.Array, "Names of the parameters to profile (default: all)")
+                .Int("profileMaxRuns", "Constrained fits allowed per interval end", "12")
+                .ListOf("spectralBands", "fitting:band", "Wavelength bands whose energy fraction is reported per condition and spectrometer next to the centroid and rms width")
+                .ListOf("terms", "fitting:shapeTerm", "Shape metrics of the simulated spectrum or output pulse driven towards a target: residual (metric - target) / sigma joins the cost")
+                .ListOf("constraints", "fitting:shapeConstraint", "Shape metrics held below, above or at a limit, by a penalty or an augmented Lagrangian (rounds of fits)")
+                .Enum("constraintMethod", new[] { "penalty", "augmentedLagrangian" }, "How constraints are enforced: penalty weight raised every round, or multipliers updated every round (exact at a finite weight)", "augmentedLagrangian")
+                .Num("penaltyWeight", "", "Starting weight mu of the squared constraint violation (in units of chi^2 per squared constraint scale)", "100")
+                .Num("penaltyGrowth", "", "Factor that mu grows by when a round did not satisfy the constraints (augmented Lagrangian: when the violation fell by less than 4x)", "10")
+                .Int("constraintRounds", "Most rounds (fits) of the constraint handling", "10")
+                .Num("constraintTolerance", "", "Largest accepted violation, in units of the constraint scale", "1e-3"));
+            ctx.RegisterSpecKeys(new ComponentSpec("fitting:shapeTerm", "", "A shape metric as a cost term of a fit (fitting plugin).").DocAt("plugins/fitting.md#shape-metrics-terms-and-constraints")
+                .Enum("metric", ShapeMetric.SpectrumKinds.Concat(ShapeMetric.PulseKinds).ToArray(), "The number read from the simulated run (spectrum: of a spectrometer; the rest: of the output pulse)", required: true)
+                .Num("target", "metric unit", "Value the metric is driven to", required: true).Num("sigma", "metric unit", "Miss that counts as one unit of chi^2", required: true)
+                .Num("weight", "", "Multiplies the squared residual", "1").Str("name", "Label in the report", "the metric")
+                .Str("instrument", "Spectrometer name (spectrum metrics)", "the first spectrometer").Str("condition", "Training condition read (multi-condition fits)", "the first training condition")
+                .Num("fromNm", "nm", "bandFraction / gddFs2 band: lower edge", "0").Num("toNm", "nm", "bandFraction / gddFs2 band: upper edge")
+                .Num("level", "", "edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe", "0.1")
+                .Num("atNm", "nm", "gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band)", "the carrier"));
+            ctx.RegisterSpecKeys(new ComponentSpec("fitting:shapeConstraint", "", "A constraint on a shape metric of a fit (fitting plugin).").DocAt("plugins/fitting.md#shape-metrics-terms-and-constraints")
+                .Enum("metric", ShapeMetric.SpectrumKinds.Concat(ShapeMetric.PulseKinds).ToArray(), "The number read from the simulated run", required: true)
+                .Enum("relation", new[] { "atMost", "atLeast", "equals" }, "metric <= value, metric >= value or metric = value", required: true)
+                .Num("value", "metric unit", "The limit", required: true).Num("scale", "metric unit", "Unit of the violation (tolerances and weights refer to it)", "abs(value), or 1 when value is 0")
+                .Str("name", "Label in the report", "the metric")
+                .Str("instrument", "Spectrometer name (spectrum metrics)", "the first spectrometer").Str("condition", "Training condition read (multi-condition fits)", "the first training condition")
+                .Num("fromNm", "nm", "bandFraction / gddFs2 band: lower edge", "0").Num("toNm", "nm", "bandFraction / gddFs2 band: upper edge")
+                .Num("level", "", "edge*: fraction of the peak that defines the edge; pulse lobes: fraction of the peak intensity that bounds a lobe", "0.1")
+                .Num("atNm", "nm", "gddFs2 / systemGddFs2: wavelength at which the group-delay dispersion is read (or fromNm / toNm for the mean over a band)", "the carrier"));
+            ctx.RegisterSpecKeys(new ComponentSpec("fitting:band", "", "A wavelength band for the spectral metrics of a fit (fitting plugin).").DocAt("plugins/fitting.md#fit-diagnostics")
+                .Str("name", "Label", "fromNm-toNm").Num("fromNm", "nm", "Lower edge", "0").Num("toNm", "nm", "Upper edge (omit: no upper edge, e.g. everything above 1100 nm)"));
             ctx.RegisterSpecKeys(new ComponentSpec("fitting:condition", "", "One operating condition of a multi-condition fit (fitting plugin).").DocAt("plugins/fitting.md#fitting-across-conditions")
                 .Str("name", "Label (unique); used in the report as condition/instrument", required: true)
                 .Bool("heldOut", "Not in the cost: predicted from the fit and compared with its data afterwards", "false")
@@ -98,7 +140,7 @@ namespace UltrafastEngine.Plugins.Fitting
                 .Str("unit", "Unit label for reports")
                 .Obj("dependence", "The value follows the condition variable: its coefficients are fitted instead (fitting across conditions)", "fitting:dependence")
                 .Bool("perCondition", "Multi-condition fit: one value per training condition instead of one shared value", "false")
-                .P("prior", ParamType.Any, "", "Gaussian prior: sigma (mean = initial) or {mean, sigma}"));
+                .P("prior", ParamType.Any, "", "Gaussian prior: sigma (mean = initial) or {mean, sigma, side: both|upper|lower, location: label}; pulse/energyScale is a factor on the pulse energy"));
         }
     }
 

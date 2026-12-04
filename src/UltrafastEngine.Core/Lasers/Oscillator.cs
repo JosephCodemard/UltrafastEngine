@@ -179,7 +179,7 @@ namespace UltrafastEngine.Lasers
             if (S.Model == "parametric" || p.Grid.N <= no) return Run(ctx, p);
             // iterate on a smaller window (same time step and carrier): the central part of the run's window;
             // the result is embedded back exactly (zero padding in time)
-            var big = p.Grid; var small = FrequencyGrid.Create(no, big.DTime, big.OmegaCenter);
+            var big = p.Grid; var small = FrequencyGrid.Create(no, big.DTime, big.OmegaCenter).WithFrameOf(big);
             int off = big.N / 2 - no / 2;
             Complex[] Crop(Complex[] a) { var t = SpectralTransform.FreqToTime(a); var c = new Complex[no]; Array.Copy(t, off, c, 0, no); return SpectralTransform.TimeToFreq(c); }
             Complex[] Embed(Complex[] a) { var t = SpectralTransform.FreqToTime(a); var c = new Complex[big.N]; Array.Copy(t, 0, c, off, no); return SpectralTransform.TimeToFreq(c); }
@@ -535,6 +535,8 @@ namespace UltrafastEngine.Lasers
             s.Seed = j.GetInt("seed", 1);
             s.GridPoints = j.GetInt("gridPoints", 4096);
             if (s.GridPoints < 64 || (s.GridPoints & (s.GridPoints - 1)) != 0) throw new JsonException(origin + ": gridPoints must be a power of two >= 64");
+            // the convergence keys sit in the roundTrips object or, as the schema declares them, on the element itself (the object wins)
+            s.Tolerance = j.GetDouble("tolerance", s.Tolerance); s.CheckEvery = Math.Max(1, j.GetInt("checkEvery", s.CheckEvery)); s.RecordSnapshots = j.GetInt("snapshots", s.RecordSnapshots);
             var rto = j.GetObject("roundTrips");
             if (rto != null) { s.MaxRoundTrips = rto.GetInt("max", s.MaxRoundTrips); s.Tolerance = rto.GetDouble("tolerance", s.Tolerance); s.CheckEvery = Math.Max(1, rto.GetInt("checkEvery", s.CheckEvery)); s.RecordSnapshots = rto.GetInt("snapshots", s.RecordSnapshots); }
             else if (j.Has("roundTrips")) s.MaxRoundTrips = j.GetInt("roundTrips", s.MaxRoundTrips);
@@ -547,7 +549,7 @@ namespace UltrafastEngine.Lasers
                 GainCompiler.Compile(c, gs, tmp, false);
                 var setup = ((GainElement)tmp.Active).S;
                 if (setup.Pump.Kind == "pulsed") throw new JsonException(origin + ": oscillator gain media need a cw pump (or an inversion)");
-                s.Cavity = new CavityGain { S = setup, Passes = Math.Max(1, go.GetInt("passesPerRoundTrip", 2)), Relaxation = go.GetDouble("relaxation", 0.2) };
+                s.Cavity = new CavityGain { S = setup, Passes = Math.Max(1, go.GetInt("passesPerRoundTrip", j.GetInt("passesPerRoundTrip", 2))), Relaxation = go.GetDouble("relaxation", j.GetDouble("relaxation", 0.2)) };
                 s.ModeRadiusM = setup.ModeRadiusM;
             }
             else s.Simple = SimpleGain.FromJson(go, c.Omega0, origin + ".gain");

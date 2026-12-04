@@ -16,6 +16,11 @@
       "maximum": 3,
       "description": "Format version (older versions are migrated on load)."
     },
+    "topology": {
+      "type": "string",
+      "enum": ["sequential", "branched"],
+      "description": "sequential: one chain of elements; branched: splitters and ports, linked by \"from\" / \"to\" (docs/reference/branches.md) Default: sequential."
+    },
     "name": {
       "type": "string",
       "description": "Name of the system"
@@ -173,6 +178,36 @@
           ],
           "description": "Air: temperatureC, pressurePa, humidity, co2ppm, or an index model with kind"
         },
+        "gas": {
+          "description": "The gas in every gap (and wherever the material is \"Air\"): \"air\", a species (\"N2\", \"Ar\", ...) or a mixture {\"N2\": 0.8, \"O2\": 0.2} of mole fractions. Giving any of the state keys below applies the environment to every gap (docs/reference/gases.md#the-environment) Default: air."
+        },
+        "pressurePa": {
+          "type": "number",
+          "description": "Total pressure of the gas [Pa] Default: 101325."
+        },
+        "temperatureK": {
+          "type": "number",
+          "description": "Gas temperature [K] Default: 293.15."
+        },
+        "relativeHumidity": {
+          "type": "number",
+          "description": "Relative humidity of air, 0..1 Default: 0."
+        },
+        "dewPointK": {
+          "type": "number",
+          "description": "Dew point of air (instead of relativeHumidity): RH = Svp(Td) / Svp(T) [K]"
+        },
+        "co2Ppm": {
+          "type": "number",
+          "description": "CO2 of air [ppm] Default: 450."
+        },
+        "regions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/obj.environmentRegion"
+          },
+          "description": "Places where the gas differs (a sealed or gas-filled cell): each names elements or a z range and gives the keys to change"
+        },
         "comment": {
           "description": "Free text."
         },
@@ -226,6 +261,73 @@
           "description": "Free text."
         }
       }
+    },
+    "obj.environmentRegion": {
+      "type": "object",
+      "description": "One region of the environment: the elements it covers and the gas state there.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name in the run notes"
+        },
+        "elements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Element ids; a trailing * matches a prefix (\"cell*\")"
+        },
+        "zRangeM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "[z0, z1] along the beam path (sum of the lengthM of the elements before): the whole elements whose middle lies inside [m]"
+        },
+        "gas": {
+          "description": "Gas in the region: a species or a mixture of mole fractions"
+        },
+        "pressurePa": {
+          "type": "number",
+          "description": "Pressure [Pa]"
+        },
+        "temperatureK": {
+          "type": "number",
+          "description": "Temperature [K]"
+        },
+        "relativeHumidity": {
+          "type": "number",
+          "description": "Relative humidity of air, 0..1"
+        },
+        "dewPointK": {
+          "type": "number",
+          "description": "Dew point of air [K]"
+        },
+        "co2Ppm": {
+          "type": "number",
+          "description": "CO2 of air [ppm]"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
     },
     "obj.override": {
       "type": "object",
@@ -359,7 +461,7 @@
         "kind": {
           "type": "string",
           "enum": ["cw", "pulsed", "none"],
-          "description": "Pump type Default: cw."
+          "description": "Pump type (default: pulsed when energyJ is given, else cw) Default: cw."
         },
         "powerW": {
           "type": "number",
@@ -371,7 +473,7 @@
         },
         "pumpDurationS": {
           "type": "number",
-          "description": "Pump pulse duration [s]"
+          "description": "cw pump: pumping time before a single shot (default 8 upper-state lifetimes); also read as an element key [s]"
         },
         "wavelengthM": {
           "type": "number",
@@ -388,7 +490,7 @@
         },
         "order": {
           "type": "integer",
-          "description": "superGaussian order"
+          "description": "superGaussian order Default: 4."
         },
         "passes": {
           "type": "integer",
@@ -446,7 +548,7 @@
     },
     "obj.transverse": {
       "type": "object",
-      "description": "Spatial model of an element (docs/reference/spatial-models.md).",
+      "description": "Spatial model of an element (docs/reference/transverse.md).",
       "properties": {
         "model": {
           "type": "string",
@@ -523,8 +625,15 @@
           "type": "integer",
           "description": "Streaming: a linear spatial element propagates the stored frequencies in blocks of this many, so its propagator holds a block instead of all of them and a block-sized work buffer is added (saves memory for blocks under half the stored frequencies); the result does not depend on it. 0 = all at once Default: 0."
         },
+        "boundaryEnergyThreshold": {
+          "type": "number",
+          "description": "Share of the exit energy in the outer 15 % of the grid radius above which the 'gridBoundary' validity flag is raised (the grid is too small there) Default: 1e-3."
+        },
+        "adaptiveGrid": {
+          "description": "Repeat an element that trips boundaryEnergyThreshold on a wider grid -- true (once, twice the extent and points) or {maxWidenings, factor}; summary.json 'gridBoundary' names the worst element (docs/reference/transverse.md#grid-boundary-check) Default: false."
+        },
         "absorbingBoundary": {
-          "description": "Linear elements: absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures) Default: false."
+          "description": "Absorb light leaving the grid instead of reflecting / wrapping it -- true (outer 15 %) or {widthFraction}; the absorbed energy is booked as 'grid boundary' (docs/reference/transverse.md#diffraction-and-apertures) Default: false."
         },
         "comment": {
           "description": "Free text."
@@ -922,6 +1031,14 @@
           "type": "number",
           "description": "Doping density (overrides the medium's) [1/m^3]"
         },
+        "n2": {
+          "type": "number",
+          "description": "Nonlinear index of the host for the gain element's own self-phase modulation (default: the host material's) [m^2/W]"
+        },
+        "pumpDurationS": {
+          "type": "number",
+          "description": "cw pump: pumping time before a single shot (default 8 upper-state lifetimes) [s]"
+        },
         "id": {
           "type": "string",
           "description": "Unique id"
@@ -1293,7 +1410,7 @@
     },
     "element.aperture": {
       "type": "object",
-      "description": "A hard or soft aperture (clips; acts on a carried transverse profile). (docs/reference/elements.md#aperture)",
+      "description": "A hard or soft aperture (clips; acts on a carried transverse profile). (docs/reference/system-file.md)",
       "properties": {
         "radiusM": {
           "type": "number",
@@ -1547,6 +1664,18 @@
           "type": "integer",
           "description": "Side the light meets: 2 reverses the sign of r (Michelson return) Default: 1."
         },
+        "material": {
+          "type": "string",
+          "description": "Glass of the splitter (plate substrate or cube); with transmittedThicknessM / reflectedThicknessM its dispersion is applied on each path"
+        },
+        "transmittedThicknessM": {
+          "type": "number",
+          "description": "Glass path length of the transmitted beam (a -> c, b -> d) [m] Default: 0."
+        },
+        "reflectedThicknessM": {
+          "type": "number",
+          "description": "Glass path length of the reflected beam (a -> d, b -> c) [m] Default: 0."
+        },
         "id": {
           "type": "string",
           "description": "Unique id"
@@ -1693,7 +1822,7 @@
     },
     "element.bulk": {
       "type": "object",
-      "description": "Propagation in a material, nonlinear when it has a beam and n2. (docs/reference/elements.md#bulk)",
+      "description": "Propagation in a material, nonlinear when it has a beam and n2. (docs/reference/system-file.md)",
       "properties": {
         "material": {
           "type": "string",
@@ -1747,8 +1876,8 @@
         },
         "dispersionSource": {
           "type": "string",
-          "enum": ["data", "material"],
-          "description": "Use traced data or the material index Default: data."
+          "enum": ["auto", "data", "material"],
+          "description": "auto: the traced data unless the material index was overridden; data: always the traced group delay; material: always the material index Default: auto."
         },
         "airPathM": {
           "type": "number",
@@ -2021,7 +2150,7 @@
     },
     "element.chirpedMirror": {
       "type": "object",
-      "description": "Chirped (dispersive) mirror: GDD/TOD/FOD per bounce. (docs/reference/elements.md#chirpedmirror)",
+      "description": "Chirped (dispersive) mirror: GDD/TOD/FOD per bounce. (docs/reference/system-file.md)",
       "properties": {
         "gddS2": {
           "type": "number",
@@ -2671,7 +2800,7 @@
         },
         "order": {
           "type": "integer",
-          "description": "superGaussian order Default: 6."
+          "description": "superGaussian order Default: 4."
         },
         "radiusOfCurvatureM": {
           "type": "number",
@@ -2817,7 +2946,7 @@
         },
         "seedNoise": {
           "type": "boolean",
-          "description": "Seed generated fields with vacuum noise Default: true."
+          "description": "Seed generated fields with vacuum noise (opt-in: runs are deterministic by default) Default: false."
         },
         "noiseSeed": {
           "type": "integer",
@@ -2988,7 +3117,7 @@
     },
     "element.custom": {
       "type": "object",
-      "description": "A spectral filter: any filter model (transmission and phase). (docs/reference/elements.md#filter)",
+      "description": "A spectral filter: any filter model (transmission and phase). (docs/reference/system-file.md)",
       "properties": {
         "filter": {
           "anyOf": [
@@ -3279,7 +3408,7 @@
         },
         "samplesPerActuator": {
           "type": "integer",
-          "description": "Surface cells per actuator pitch along x and y Default: 4."
+          "description": "Surface cells per actuator pitch along x and y (use an odd number: every actuator of a square layout then sits on a cell centre and a poked actuator reads at its peak; 4 reads 6 % low) Default: 5."
         },
         "designWavelengthM": {
           "type": "number",
@@ -3767,7 +3896,7 @@
     },
     "element.dispersion": {
       "type": "object",
-      "description": "Linear dispersion: sampled group delay, spectral phase or Taylor coefficients. (docs/reference/elements.md#dispersion)",
+      "description": "Linear dispersion: sampled group delay, spectral phase or Taylor coefficients. (docs/reference/system-file.md)",
       "properties": {
         "groupDelayS": {
           "anyOf": [
@@ -4394,6 +4523,154 @@
       },
       "additionalProperties": false
     },
+    "obj.fiberCapillary": {
+      "type": "object",
+      "description": "Hollow dielectric capillary guiding the EH_1m mode (Marcatili-Schmeltzer 1964): n_eff = n_gas - u^2 c^2 / (2 n_gas w^2 a^2), power loss 2 u^2 nu_n / (k1^2 a^3), nu_n = (nu^2 + 1) / (2 sqrt(nu^2 - 1)), nu = n_clad / n_gas.",
+      "properties": {
+        "coreRadiusM": {
+          "type": "number",
+          "description": "Bore (core) radius a; override as capillary.coreRadiusM [m]"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["EH11", "EH12", "EH13", "EH14", "EH15"],
+          "description": "Mode EH_1m (u = m-th zero of J0) Default: EH11."
+        },
+        "claddingMaterial": {
+          "type": "string",
+          "description": "Cladding (wall) material Default: FusedSilica."
+        },
+        "claddingIndex": {
+          "type": "number",
+          "description": "Constant cladding index (instead of claddingMaterial)"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["coreRadiusM"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.fiberTaper": {
+      "type": "object",
+      "description": "Taper of a hollow capillary: the start values are capillary.coreRadiusM and the material's gas pressure; give an end value for what changes. A taper whose end values equal the start values is the uniform fibre.",
+      "properties": {
+        "coreRadiusEndM": {
+          "type": "number",
+          "description": "Bore radius at the exit face (linear in z); needs a capillary; override as taper.coreRadiusEndM [m] Default: the start radius."
+        },
+        "pressureEndBar": {
+          "type": "number",
+          "description": "Gas pressure at the exit face; needs a gas material; override as taper.pressureEndBar [bar] Default: the material's pressure."
+        },
+        "pressureProfile": {
+          "type": "string",
+          "enum": ["linear", "differential"],
+          "description": "Pressure along z: linear, or differential pumping (p^2 linear in z, a leak into a pumped end) Default: linear."
+        },
+        "segments": {
+          "type": "integer",
+          "description": "Number of uniform segments (the midpoint rule: exact for a lossless linear ramp, otherwise converges as 1/N^2) Default: 20."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.fiberEffectiveArea": {
+      "type": "object",
+      "description": "Fibre effective area vs wavelength (its value at the carrier sets the area; end values are held outside the table).",
+      "properties": {
+        "wavelengthsM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Wavelengths [m]"
+        },
+        "wavelengthsNm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Wavelengths in nm [nm]"
+        },
+        "areasM2": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Effective area per wavelength [m^2]"
+        },
+        "modeFieldDiametersM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Mode-field diameter per wavelength (A_eff = pi MFD^2 / 4) [m]"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "obj.fiberLossTable": {
       "type": "object",
       "description": "Fibre loss vs wavelength.",
@@ -4524,6 +4801,127 @@
       },
       "additionalProperties": false
     },
+    "obj.fiberRateEquations": {
+      "type": "object",
+      "description": "Rate-equation gain of a doped fibre core: pumps, the pulse train as signal, spectrally resolved ASE in both directions; the inversion is the steady state of the average powers.",
+      "properties": {
+        "medium": {
+          "description": "Gain medium: a name (\"Yb:silica\") or an object as for the gain element ({base, dopingDensityM3, lifetimeS, emission, absorption, zeroLineWavelengthM, ...}) Default: \"Yb:silica\"."
+        },
+        "dopedCoreDiameterM": {
+          "type": "number",
+          "description": "Diameter of the doped region [m]"
+        },
+        "claddingDiameterM": {
+          "type": "number",
+          "description": "Pump cladding diameter: cladding pumping with overlap (core / cladding)^2 (default: core pumping in the signal mode) [m]"
+        },
+        "signalOverlap": {
+          "type": "number",
+          "description": "Overlap Gamma_s of the signal and ASE with the doped core Default: 1 - exp(-2 a^2 / w^2), A_eff = pi w^2."
+        },
+        "dopingDensityM3": {
+          "type": "number",
+          "description": "Dopant density (overrides the medium's) [1/m^3] Default: the medium's."
+        },
+        "lifetimeS": {
+          "type": "number",
+          "description": "Upper-state lifetime (overrides the medium's) [s] Default: the medium's."
+        },
+        "pumps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/obj.fiberPump"
+          },
+          "description": "Pumps: a list of {powerW, wavelengthM, direction, overlap}"
+        },
+        "pump": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.fiberPump"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "One pump (instead of pumps)"
+        },
+        "repRateHz": {
+          "type": "number",
+          "description": "Repetition rate of the pulse train (sets the signal's average power) [Hz] Default: the pulse's repRateHz."
+        },
+        "ase": {
+          "description": "true / false or {enabled, points, polarizations, bandLowerM, bandUpperM}: forward and backward ASE over the emission band Default: true."
+        },
+        "slices": {
+          "type": "integer",
+          "description": "Slices of the rate equations along z (rounded up to a multiple of pulseSlices) Default: 200."
+        },
+        "pulseSlices": {
+          "type": "integer",
+          "description": "Steps of the pulse propagation, each with the gain of its own stretch Default: 16."
+        },
+        "tolerance": {
+          "type": "number",
+          "description": "Convergence of the forward / backward sweeps (largest change of N2 / N_t) Default: 1e-12."
+        },
+        "maxSweeps": {
+          "type": "integer",
+          "description": "Most forward / backward sweeps Default: 400."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["dopedCoreDiameterM"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.fiberPump": {
+      "type": "object",
+      "description": "A pump of the fibre rate equations.",
+      "properties": {
+        "powerW": {
+          "type": "number",
+          "description": "Launched pump power [W]"
+        },
+        "wavelengthM": {
+          "type": "number",
+          "description": "Pump wavelength [m]"
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["forward", "backward"],
+          "description": "Forward (enters at z = 0, with the signal) or backward (enters at z = L) Default: forward."
+        },
+        "overlap": {
+          "type": "number",
+          "description": "Overlap of the pump with the doped core Default: (core / cladding)^2 with claddingDiameterM, else the signal overlap."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["powerW", "wavelengthM"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "element.fiber": {
       "type": "object",
       "description": "A single-mode fibre or waveguide: Taylor betas, a dispersion curve or a material; gamma or n2 + effective area; loss; gain; Raman; soliton and dispersive-wave diagnostics. (docs/reference/fibers.md)",
@@ -4591,7 +4989,29 @@
         },
         "material": {
           "type": "string",
-          "description": "Bulk material for the dispersion (alternative to betas)"
+          "description": "Bulk material for the dispersion (alternative to betas); a gas fills a hollow core and brings its n2, rotational Raman and ionisation data"
+        },
+        "capillary": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.fiberCapillary"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Hollow-capillary waveguide filled with the gas of \"material\": the EH_1m mode's loss and dispersion after Marcatili and Schmeltzer (1964), A_eff 1.497 a^2 for EH11 (docs/reference/fibers.md#hollow-capillary)"
+        },
+        "taper": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.fiberTaper"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Core radius and / or gas pressure changing along z (tapered bore, gradient fill): the fibre is cut into uniform segments at their mid-point values (docs/reference/fibers.md#tapers-and-gradient-fill)"
         },
         "effectiveIndex": {
           "type": "number",
@@ -4602,7 +5022,7 @@
         },
         "n2": {
           "type": "number",
-          "description": "Nonlinear index (with effectiveAreaM2 or modeFieldDiameterM, instead of gamma) [m^2/W] Default: 2.6e-20."
+          "description": "Nonlinear index (with effectiveAreaM2 or modeFieldDiameterM, instead of gamma) [m^2/W] Default: 2.6e-20; a gas material's own n2."
         },
         "effectiveAreaM2": {
           "type": "number",
@@ -4611,6 +5031,21 @@
         "modeFieldDiameterM": {
           "type": "number",
           "description": "Mode-field diameter (A_eff = pi MFD^2 / 4) [m]"
+        },
+        "effectiveArea": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.fiberEffectiveArea"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Frequency-dependent effective area {wavelengthsM, areasM2 | modeFieldDiametersM} (Laegsgaard form, photon number conserved; instead of effectiveAreaM2)"
+        },
+        "shockTimeS": {
+          "type": "number",
+          "description": "Shock time tau of the self-steepening factor 1 + tau (omega - omega0) [s] Default: 1/omega0."
         },
         "lossDbPerKm": {
           "type": "number",
@@ -4642,8 +5077,19 @@
           ],
           "description": "Gain spectrum {wavelengthsM, dbPerM, outputEnergyJ | outputPowerW}"
         },
+        "rateEquations": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.fiberRateEquations"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Saturated rate-equation gain of a doped core with forward and backward ASE (Giles-Desurvire, steady state of the pulse train's average powers; docs/reference/fibers.md#rate-equation-gain)"
+        },
         "raman": {
-          "description": "Raman model: \"silica\" (Blow-Wood), \"linAgrawal\", \"hollenbeck\", \"none\" / false, or a delayed-response model Default: \"silica\"."
+          "description": "Raman model: \"silica\" (Blow-Wood), \"linAgrawal\", \"hollenbeck\", \"none\" / false, or a delayed-response model Default: \"silica\"; \"none\" for a gas material (its rotational Raman is kept)."
         },
         "ramanFraction": {
           "type": "number",
@@ -4833,7 +5279,7 @@
     },
     "element.filter": {
       "type": "object",
-      "description": "A spectral filter: any filter model (transmission and phase). (docs/reference/elements.md#filter)",
+      "description": "A spectral filter: any filter model (transmission and phase). (docs/reference/system-file.md)",
       "properties": {
         "filter": {
           "anyOf": [
@@ -5189,6 +5635,14 @@
           "type": "number",
           "description": "Doping density (overrides the medium's) [1/m^3]"
         },
+        "n2": {
+          "type": "number",
+          "description": "Nonlinear index of the host for the gain element's own self-phase modulation (default: the host material's) [m^2/W]"
+        },
+        "pumpDurationS": {
+          "type": "number",
+          "description": "cw pump: pumping time before a single shot (default 8 upper-state lifetimes) [s]"
+        },
         "id": {
           "type": "string",
           "description": "Unique id"
@@ -5335,7 +5789,7 @@
     },
     "element.gap": {
       "type": "object",
-      "description": "Free space (air by default); linear unless nonlinear: true. (docs/reference/elements.md#bulk)",
+      "description": "Free space (air by default); linear unless nonlinear: true. (docs/reference/system-file.md)",
       "properties": {
         "material": {
           "type": "string",
@@ -5389,8 +5843,8 @@
         },
         "dispersionSource": {
           "type": "string",
-          "enum": ["data", "material"],
-          "description": "Use traced data or the material index Default: data."
+          "enum": ["auto", "data", "material"],
+          "description": "auto: the traced data unless the material index was overridden; data: always the traced group delay; material: always the material index Default: auto."
         },
         "airPathM": {
           "type": "number",
@@ -5760,7 +6214,7 @@
     },
     "element.grating": {
       "type": "object",
-      "description": "A diffracting surface (one grating). (docs/reference/elements.md#surfaces)",
+      "description": "A diffracting surface (one grating). (docs/reference/system-file.md)",
       "properties": {
         "mode": {
           "type": "string",
@@ -5815,7 +6269,8 @@
               "type": "object",
               "properties": {
                 "kind": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": ["ar", "efficiency", "gdd", "gddRipple", "ideal", "none", "quarterWave", "stack", "table"]
                 }
               }
             },
@@ -5823,7 +6278,7 @@
               "type": "array"
             }
           ],
-          "description": "Coating name (from coatings) or inline coating; none = bare Fresnel A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\"."
+          "description": "Coating name (from coatings) or inline coating; none = bare Fresnel A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
         },
         "ripple": {
           "description": "Phase / amplitude ripple of the coating: {phaseRmsRad, amplitudeRms, maxDelayS (5e-12), seed, components (64)} -- a random ripple whose pedestal lies within +-maxDelayS (docs/reference/coatings.md#coating-ripple). Measured ripple: a table coating"
@@ -6221,7 +6676,7 @@
     },
     "element.gratingPair": {
       "type": "object",
-      "description": "Treacy grating pair (exact dispersion; negative separation = stretcher). (docs/reference/elements.md#gratingpair)",
+      "description": "Treacy grating pair (exact dispersion; negative separation = stretcher). (docs/reference/system-file.md)",
       "properties": {
         "linesPerMm": {
           "type": "number",
@@ -6401,7 +6856,7 @@
     },
     "element.interface": {
       "type": "object",
-      "description": "A refracting surface: Fresnel or coating, clipping, polarisation basis. (docs/reference/elements.md#surfaces)",
+      "description": "A refracting surface: Fresnel or coating, clipping, polarisation basis. (docs/reference/system-file.md)",
       "properties": {
         "mode": {
           "type": "string",
@@ -6456,7 +6911,8 @@
               "type": "object",
               "properties": {
                 "kind": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": ["ar", "efficiency", "gdd", "gddRipple", "ideal", "none", "quarterWave", "stack", "table"]
                 }
               }
             },
@@ -6464,7 +6920,7 @@
               "type": "array"
             }
           ],
-          "description": "Coating name (from coatings) or inline coating; none = bare Fresnel A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\"."
+          "description": "Coating name (from coatings) or inline coating; none = bare Fresnel A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
         },
         "ripple": {
           "description": "Phase / amplitude ripple of the coating: {phaseRmsRad, amplitudeRms, maxDelayS (5e-12), seed, components (64)} -- a random ripple whose pedestal lies within +-maxDelayS (docs/reference/coatings.md#coating-ripple). Measured ripple: a table coating"
@@ -7040,7 +7496,7 @@
     },
     "element.lens": {
       "type": "object",
-      "description": "Thin lens on a carried transverse profile (chromatic with a material). (docs/reference/elements.md#lens)",
+      "description": "Thin lens on a carried transverse profile (chromatic with a material). (docs/reference/system-file.md)",
       "properties": {
         "ghosts": {
           "description": "Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) Default: false."
@@ -7425,9 +7881,278 @@
       },
       "additionalProperties": false
     },
+    "obj.measuredPhase": {
+      "type": "object",
+      "description": "A measured or retrieved spectral phase.",
+      "properties": {
+        "csv": {
+          "type": "string",
+          "description": "CSV file: wavelength, intensity, phase (a retrieval's retrieved_spectrum.csv) or wavelength, phase"
+        },
+        "wavelengthUnit": {
+          "type": "string",
+          "description": "Unit of the CSV wavelength column Default: nm."
+        },
+        "wavelengthsM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Wavelengths [m]"
+        },
+        "wavelengthsNm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Wavelengths in nm [nm]"
+        },
+        "phaseRad": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Spectral phase [rad]"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "element.measuredField": {
+      "type": "object",
+      "description": "Replaces the beam by a measured field: a measured spectrum, a phase (simulated, flat, chirp or from a file such as a retrieval result) and an energy. First in the system: an initial condition. (docs/reference/measured-data.md#measured-field-element)",
+      "properties": {
+        "spectrum": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.pulseSpectrum"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Measured spectrum (intensity per unit wavelength): wavelengthsM + intensity (+ phaseRad), or csv; cleaned as the input pulse's Default: the arriving beam's spectrum."
+        },
+        "phase": {
+          "type": "string",
+          "enum": ["simulated", "flat", "chirp", "file"],
+          "description": "Spectral phase: the arriving beam's, flat, the chirp's Taylor terms about the carrier, or a file (phaseData, else the spectrum's phase column) Default: chirp if a chirp is given, file if phase data exist, else simulated."
+        },
+        "chirp": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.chirp"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "phase chirp: gddS2 / todS3 / fodS4 (or gddFs2 / todFs3 / fodFs4) about referenceWavelengthM, the sign of pulse.chirp"
+        },
+        "phaseData": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.measuredPhase"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "phase file: a CSV (wavelength, intensity, phase, as a retrieval's retrieved_spectrum.csv; or wavelength, phase) or wavelengthsM + phaseRad"
+        },
+        "energyJ": {
+          "type": "number",
+          "description": "Energy of the field leaving the element [J] Default: the arriving beam's energy."
+        },
+        "polarization": {
+          "description": "\"simulated\" (the arriving beam's Jones vector in each frequency bin) or a polarisation as in pulse.polarization Default: \"simulated\"."
+        },
+        "referenceWavelengthM": {
+          "type": "number",
+          "description": "Expansion wavelength of the chirp [m] Default: the carrier."
+        },
+        "delayS": {
+          "type": "number",
+          "description": "Time offset added to the phase (positive: later) [s] Default: 0."
+        },
+        "id": {
+          "type": "string",
+          "description": "Unique id"
+        },
+        "type": {
+          "type": "string"
+        },
+        "sameAs": {
+          "type": "string",
+          "description": "Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"
+        },
+        "label": {
+          "type": "string",
+          "description": "Display name"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "false skips the element Default: true."
+        },
+        "next": {
+          "description": "Branched systems: where the light goes. A target (\"bs:1\", {\"id\": \"bs\", \"port\": 1}, \"end\", \"virtual\"), or an object of targets by output port (docs/reference/branches.md)"
+        },
+        "inputs": {
+          "description": "Virtual input beams by input port: the keys of an aux beam, with phaseRad and coherentWith, or {\"virtual\": true} for an input left empty on purpose (docs/reference/branches.md)"
+        },
+        "loop": {
+          "description": "Branched systems: on the element where light enters a loop: kind (\"ringDown\", \"steadyState\"), maxRoundTrips, tolerance (docs/reference/branches.md)"
+        },
+        "surfaces": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "[first, last] source surfaces (OpticStudio rows), informational"
+        },
+        "wavelengthsM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Wavelengths of this element's per-wavelength arrays (default: the file's sampling) [m]"
+        },
+        "indexProfile": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["callback", "constant", "expression", "gaussian", "superGaussian", "table"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Position-dependent index change dn(x, y, z) (docs/reference/spatial-properties.md) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+        },
+        "absorptionProfile": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["callback", "constant", "expression", "gaussian", "superGaussian", "table"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+        },
+        "n2Scale": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["callback", "constant", "expression", "gaussian", "superGaussian", "table"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+        },
+        "params": {
+          "description": "Free parameters (expressions, user elements)"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "element.mirror": {
       "type": "object",
-      "description": "A reflecting surface: coating, AOI, s/p phases, curvature. (docs/reference/elements.md#surfaces)",
+      "description": "A reflecting surface: coating, AOI, s/p phases, curvature. (docs/reference/system-file.md)",
       "properties": {
         "mode": {
           "type": "string",
@@ -7482,7 +8207,8 @@
               "type": "object",
               "properties": {
                 "kind": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": ["ar", "efficiency", "gdd", "gddRipple", "ideal", "none", "quarterWave", "stack", "table"]
                 }
               }
             },
@@ -7490,7 +8216,7 @@
               "type": "array"
             }
           ],
-          "description": "Coating name (from coatings) or inline coating; none = bare Fresnel A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\"."
+          "description": "Coating name (from coatings) or inline coating; none = bare Fresnel A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
         },
         "ripple": {
           "description": "Phase / amplitude ripple of the coating: {phaseRmsRad, amplitudeRms, maxDelayS (5e-12), seed, components (64)} -- a random ripple whose pedestal lies within +-maxDelayS (docs/reference/coatings.md#coating-ripple). Measured ripple: a table coating"
@@ -8208,7 +8934,8 @@
               "type": "object",
               "properties": {
                 "kind": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": ["ar", "efficiency", "gdd", "gddRipple", "ideal", "none", "quarterWave", "stack", "table"]
                 }
               }
             },
@@ -8216,7 +8943,7 @@
               "type": "array"
             }
           ],
-          "description": "Coating of both surfaces A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\"."
+          "description": "Coating of both surfaces A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
         },
         "coatingFront": {
           "anyOf": [
@@ -8230,7 +8957,8 @@
               "type": "object",
               "properties": {
                 "kind": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": ["ar", "efficiency", "gdd", "gddRipple", "ideal", "none", "quarterWave", "stack", "table"]
                 }
               }
             },
@@ -8238,7 +8966,7 @@
               "type": "array"
             }
           ],
-          "description": "Front coating A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\"."
+          "description": "Front coating A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
         },
         "coatingBack": {
           "anyOf": [
@@ -8252,7 +8980,8 @@
               "type": "object",
               "properties": {
                 "kind": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": ["ar", "efficiency", "gdd", "gddRipple", "ideal", "none", "quarterWave", "stack", "table"]
                 }
               }
             },
@@ -8260,7 +8989,7 @@
               "type": "array"
             }
           ],
-          "description": "Back coating A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\"."
+          "description": "Back coating A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
         },
         "wedgeDeg": {
           "type": "number",
@@ -8685,15 +9414,15 @@
           "description": "Energy of the starting pulse [J]"
         },
         "roundTrips": {
-          "description": "Maximum round trips, or {max}"
+          "description": "Maximum round trips, or an object {max, tolerance, checkEvery, snapshots} (the three keys are also read on the element itself)"
         },
         "checkEvery": {
           "type": "integer",
-          "description": "Convergence check interval Default: 25."
+          "description": "Convergence check interval, in round trips Default: 25."
         },
         "tolerance": {
           "type": "number",
-          "description": "Convergence tolerance"
+          "description": "Convergence tolerance Default: 1e-5."
         },
         "gridPoints": {
           "type": "integer",
@@ -8701,15 +9430,15 @@
         },
         "relaxation": {
           "type": "number",
-          "description": "cavity: inversion relaxation per round trip Default: 0.2."
+          "description": "cavity: inversion relaxation per round trip (also read inside the gain object) Default: 0.2."
         },
         "passesPerRoundTrip": {
           "type": "integer",
-          "description": "cavity: crystal passes per round trip Default: 2."
+          "description": "cavity: crystal passes per round trip (also read inside the gain object) Default: 2."
         },
         "snapshots": {
           "type": "integer",
-          "description": "Evolution snapshots kept"
+          "description": "Evolution snapshots kept Default: 120."
         },
         "id": {
           "type": "string",
@@ -8895,7 +9624,8 @@
               "type": "object",
               "properties": {
                 "kind": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": ["ar", "efficiency", "gdd", "gddRipple", "ideal", "none", "quarterWave", "stack", "table"]
                 }
               }
             },
@@ -8903,7 +9633,7 @@
               "type": "array"
             }
           ],
-          "description": "Coating of both surfaces A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\"."
+          "description": "Coating of both surfaces A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
         },
         "coatingFront": {
           "anyOf": [
@@ -8917,7 +9647,8 @@
               "type": "object",
               "properties": {
                 "kind": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": ["ar", "efficiency", "gdd", "gddRipple", "ideal", "none", "quarterWave", "stack", "table"]
                 }
               }
             },
@@ -8925,7 +9656,7 @@
               "type": "array"
             }
           ],
-          "description": "Front coating A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\"."
+          "description": "Front coating A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
         },
         "coatingBack": {
           "anyOf": [
@@ -8939,7 +9670,8 @@
               "type": "object",
               "properties": {
                 "kind": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": ["ar", "efficiency", "gdd", "gddRipple", "ideal", "none", "quarterWave", "stack", "table"]
                 }
               }
             },
@@ -8947,7 +9679,7 @@
               "type": "array"
             }
           ],
-          "description": "Back coating A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\"."
+          "description": "Back coating A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
         },
         "wedgeDeg": {
           "type": "number",
@@ -9289,7 +10021,7 @@
     },
     "element.polarizer": {
       "type": "object",
-      "description": "A linear polariser. (docs/reference/elements.md#polarizer)",
+      "description": "A linear polariser. (docs/reference/system-file.md)",
       "properties": {
         "axisDeg": {
           "type": "number",
@@ -9477,6 +10209,18 @@
         "side": {
           "type": "integer",
           "description": "2 reverses the sign of r Default: 1."
+        },
+        "material": {
+          "type": "string",
+          "description": "Glass of the splitter (a cube's prisms, a plate's substrate); with transmittedThicknessM / reflectedThicknessM its dispersion is applied on each path"
+        },
+        "transmittedThicknessM": {
+          "type": "number",
+          "description": "Glass path length of the transmitted beam (a -> c, b -> d) [m] Default: 0."
+        },
+        "reflectedThicknessM": {
+          "type": "number",
+          "description": "Glass path length of the reflected beam (a -> d, b -> c) [m] Default: 0."
         },
         "id": {
           "type": "string",
@@ -9804,7 +10548,7 @@
     },
     "element.probe": {
       "type": "object",
-      "description": "A named place in the beam (does nothing; snapshots and instruments). (docs/reference/elements.md#probe)",
+      "description": "A named place in the beam (does nothing; snapshots and instruments). (docs/reference/system-file.md)",
       "properties": {
         "id": {
           "type": "string",
@@ -10121,7 +10865,7 @@
     },
     "element.rotator": {
       "type": "object",
-      "description": "Rotates the polarisation (and the image). (docs/reference/elements.md#rotator)",
+      "description": "Rotates the polarisation (and the image). (docs/reference/system-file.md)",
       "properties": {
         "angleDeg": {
           "type": "number",
@@ -11077,7 +11821,8 @@
               "type": "object",
               "properties": {
                 "kind": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": ["ar", "efficiency", "gdd", "gddRipple", "ideal", "none", "quarterWave", "stack", "table"]
                 }
               }
             },
@@ -11085,7 +11830,7 @@
               "type": "array"
             }
           ],
-          "description": "Back-surface coating A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\"."
+          "description": "Back-surface coating A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
         },
         "transmissionP": {
           "type": "number",
@@ -11417,7 +12162,7 @@
       "properties": {
         "kind": {
           "type": "string",
-          "enum": ["spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase"],
+          "enum": ["spectralPhase", "spectralAmplitude", "energy", "delay", "jones", "replica", "phaseNoise", "pedestal", "wavefront", "nonlinearPhase", "resonance", "gdSpline", "coatingTable", "kerr", "freeCarriers", "coating"],
           "description": "Operator kind (plugins may add more)"
         },
         "enabled": {
@@ -11548,7 +12293,7 @@
               "type": "string"
             }
           ],
-          "description": "Spline knots: wavelengthsM | wavelengthsNm with phaseRad (spectralPhase) or transmission | transmissionDb (spectralAmplitude)"
+          "description": "Spline knots: wavelengthsM | wavelengthsNm with phaseRad (spectralPhase), transmission | transmissionDb (spectralAmplitude), groupDelayFs (gdSpline) or reflectance and / or gddFs2 (coatingTable)"
         },
         "shape": {
           "type": "string",
@@ -11586,7 +12331,7 @@
               "$ref": "#/definitions/obj.fitting:value"
             }
           ],
-          "description": "superGaussian order Default: 2. May be a fit object {value, fit, min, max, prior}."
+          "description": "spectralAmplitude: superGaussian order (default 2); freeCarriers: photons per carrier K (whole number, required) May be a fit object {value, fit, min, max, prior}."
         },
         "peak": {
           "anyOf": [
@@ -11656,6 +12401,54 @@
           "type": "number",
           "description": "causal: smallest relative transmission used in the logarithm Default: 1e-8."
         },
+        "count": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "resonance: number of identical resonances (rounded to an integer) Default: 1. May be a fit object {value, fit, min, max, prior}."
+        },
+        "peakGroupDelayFs": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "resonance: peak group delay of one resonance (2 / gamma); one of fwhmNm, peakGroupDelayFs, gddAmplitudeFs2 [fs] May be a fit object {value, fit, min, max, prior}."
+        },
+        "gddAmplitudeFs2": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "resonance: largest |GDD| of one resonance (9 / (4 sqrt 3 gamma^2)) [fs^2] May be a fit object {value, fit, min, max, prior}."
+        },
+        "reflectanceDip": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "resonance: power reflectance dip at the centre (Lorentz oscillator, minimum phase), 0..1 Default: 0. May be a fit object {value, fit, min, max, prior}."
+        },
+        "hold": {
+          "type": "object",
+          "description": "Any linear operator: hold its GDD with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)}"
+        },
         "bRad": {
           "anyOf": [
             {
@@ -11666,6 +12459,197 @@
             }
           ],
           "description": "nonlinearPhase: peak nonlinear phase (B-integral of a thin Kerr plate), phi(t) = bRad I(t)/max I [rad] May be a fit object {value, fit, min, max, prior}."
+        },
+        "n2LeffM3PerW": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "kerr: n2 x effective path (integral of n2 times the intensity enhancement over the layers); B = k0 n2Leff P / A [m^3/W] May be a fit object {value, fit, min, max, prior}."
+        },
+        "gammaTable": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.fitting:gammaTable"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "kerr / coating: frequency-dependent n2 Leff, {wavelengthsNm, n2LeffM3PerW} (cubic spline in omega; kerr runs it on the CPU, coating on the run's back-end)"
+        },
+        "selfSteepening": {
+          "type": "boolean",
+          "description": "kerr / coating: gamma proportional to omega (the shock term) instead of the carrier Default: true."
+        },
+        "areaM2": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "kerr / freeCarriers / coating: effective beam area at the element [m^2] Default: the element's beam, the carried profile, the tracked beam or inputBeam. May be a fit object {value, fit, min, max, prior}."
+        },
+        "beamRadiusM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "kerr / freeCarriers / coating: 1/e^2 beam radius at the element (area pi w^2 / 2) [m] May be a fit object {value, fit, min, max, prior}."
+        },
+        "sigmaK": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "freeCarriers: K-photon cross-section per neutral: d rho / dt = sigmaK (enhancement I)^K (neutralDensityM3 - rho) [(m^2/W)^K/s] May be a fit object {value, fit, min, max, prior}."
+        },
+        "enhancement": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "freeCarriers: intensity in the layer / incident intensity (drives the K-photon rate) Default: 1. May be a fit object {value, fit, min, max, prior}."
+        },
+        "leffM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "freeCarriers: effective path through the absorbing layers (the Drude phase is k0 dn leffM) [m] May be a fit object {value, fit, min, max, prior}."
+        },
+        "neutralDensityM3": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "freeCarriers: density of electrons that can be excited [1/m^3] Default: 2.1e28 (catalogue defaults:solidIonization, unverified). May be a fit object {value, fit, min, max, prior}."
+        },
+        "recombinationS": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "freeCarriers: recombination (trapping) time [s] Default: none. May be a fit object {value, fit, min, max, prior}."
+        },
+        "effectiveMass": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "freeCarriers: carrier mass / electron mass in the Drude term Default: 1. May be a fit object {value, fit, min, max, prior}."
+        },
+        "collisionTimeS": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "freeCarriers: electron collision time (inverse bremsstrahlung, avalanche) [s] Default: none (no collisions). May be a fit object {value, fit, min, max, prior}."
+        },
+        "layerIndex": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "freeCarriers: linear index n0 of the layer in the Drude term Default: 1. May be a fit object {value, fit, min, max, prior}."
+        },
+        "avalanche": {
+          "type": "boolean",
+          "description": "freeCarriers: impact ionisation (needs collisionTimeS) Default: false."
+        },
+        "absorption": {
+          "type": "boolean",
+          "description": "freeCarriers: K-photon and inverse-bremsstrahlung absorption Default: true."
+        },
+        "frequencyResolved": {
+          "type": "boolean",
+          "description": "freeCarriers: Drude index at every frequency (else at the carrier) Default: true."
+        },
+        "stack": {
+          "type": "object",
+          "description": "coating: the multilayer, as the coatings plugin reads it: {incident, substrate, layers: [{material | n, k; thicknessM | qwot}], designWavelengthM} or {kind: quarterWave, design, H, L}"
+        },
+        "n2M2PerW": {
+          "type": "object",
+          "description": "coating: n2 (m^2/W) by material or layer name, overriding the catalogue n2 (values may be fit objects)"
+        },
+        "aoiDeg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/obj.fitting:value"
+            }
+          ],
+          "description": "coating: angle of incidence on the stack [deg] Default: 0. May be a fit object {value, fit, min, max, prior}."
+        },
+        "polarization": {
+          "type": "string",
+          "enum": ["s", "p"],
+          "description": "coating: polarisation of the light on the stack Default: s."
+        },
+        "linear": {
+          "type": "boolean",
+          "description": "coating: apply the stack's linear reflection r(omega) after the nonlinear part Default: true (with a stack)."
+        },
+        "carriers": {
+          "type": "object",
+          "description": "coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS, avalanche, absorption, frequencyResolved; with a gammaTable also leffM, layerIndex, enhancement}"
+        },
+        "enhancementTable": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.fitting:enhancementTable"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "coating (with a gammaTable): layer intensity / incident intensity of the carrier layers against wavelength, {wavelengthsNm, enhancement}; read at the carrier"
         },
         "transmission": {
           "anyOf": [
@@ -12107,6 +13091,120 @@
           "type": "array",
           "description": "spectralAmplitude: transmission in dB at the knots"
         },
+        "groupDelayFs": {
+          "type": "array",
+          "description": "gdSpline: group delay in fs at the knots"
+        },
+        "reflectance": {
+          "type": "array",
+          "description": "coatingTable: power reflectance (0..1) at the knots"
+        },
+        "gddFs2": {
+          "type": "array",
+          "description": "coatingTable: GDD in fs^2 at the knots"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.fitting:gammaTable": {
+      "type": "object",
+      "description": "Frequency-dependent n2 Leff of a kerr operator. [plugin: fitting]",
+      "properties": {
+        "wavelengthsM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Knot wavelengths [m]"
+        },
+        "wavelengthsNm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Knot wavelengths in nm [nm]"
+        },
+        "n2LeffM3PerW": {
+          "type": "array",
+          "description": "n2 Leff (m^3/W) at the knots (numbers or fit objects)"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.fitting:enhancementTable": {
+      "type": "object",
+      "description": "Intensity enhancement of a coating's carrier layers against wavelength. [plugin: fitting]",
+      "properties": {
+        "wavelengthsM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Knot wavelengths [m]"
+        },
+        "wavelengthsNm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Knot wavelengths in nm [nm]"
+        },
+        "enhancement": {
+          "type": "array",
+          "description": "Layer intensity / incident intensity at the knots (numbers or fit objects)"
+        },
         "comment": {
           "description": "Free text."
         },
@@ -12136,6 +13234,33 @@
         "regularization": {
           "type": "number",
           "description": "Backward propagation: relative Tikhonov level for inverting this element Default: the run's backward.regularization."
+        },
+        "beam": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Beam at the element for the kerr, freeCarriers and coating operators (intensity = power / effective area) Default: a carried transverse profile, else the tracked beam, else inputBeam. A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+        },
+        "hold": {
+          "type": "object",
+          "description": "Hold the GDD of all the element's linear operators with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)}"
         },
         "id": {
           "type": "string",
@@ -12283,7 +13408,7 @@
     },
     "element.user": {
       "type": "object",
-      "description": "Your own function of the main beam's spectrum (Python, C#, C). (docs/reference/elements.md#user)",
+      "description": "Your own function of the main beam's spectrum (Python, C#, C). (docs/reference/system-file.md)",
       "properties": {
         "callback": {
           "anyOf": [
@@ -12912,7 +14037,7 @@
         },
         "type": {
           "type": "string",
-          "enum": ["aberration", "amplifier", "aopdf", "aperture", "beamSplitter", "bulk", "chirpedMirror", "crystal", "custom", "deformableMirror", "delay", "dichroic", "dispersion", "faraday", "faradayRotator", "fiber", "fibre", "filter", "gain", "gap", "grating", "gratingPair", "interface", "leakMirror", "lens", "marker", "mask", "medium", "mirror", "modulator", "ndFilter", "oscillator", "plate", "polarizer", "polarizingSplitter", "prism", "probe", "resonator", "rotator", "saturableAbsorber", "sesam", "slm", "spectralShaper", "surface", "tfp", "thinFilmPolarizer", "transform", "user", "wavefront", "waveguide", "waveplate", "window"],
+          "enum": ["aberration", "amplifier", "aopdf", "aperture", "beamSplitter", "bulk", "chirpedMirror", "crystal", "custom", "deformableMirror", "delay", "dichroic", "dispersion", "faraday", "faradayRotator", "fiber", "fibre", "filter", "gain", "gap", "grating", "gratingPair", "interface", "leakMirror", "lens", "marker", "mask", "measuredField", "medium", "mirror", "modulator", "ndFilter", "oscillator", "plate", "polarizer", "polarizingSplitter", "prism", "probe", "resonator", "rotator", "saturableAbsorber", "sesam", "slm", "spectralShaper", "surface", "tfp", "thinFilmPolarizer", "transform", "user", "wavefront", "waveguide", "waveplate", "window"],
           "description": "Element type."
         }
       },
@@ -13214,6 +14339,19 @@
           },
           "then": {
             "$ref": "#/definitions/element.mask"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": ["measuredField"]
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "$ref": "#/definitions/element.measuredField"
           }
         },
         {

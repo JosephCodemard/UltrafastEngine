@@ -1,11 +1,12 @@
-# GPU (CUDA and OpenCL)
+# GPU (CUDA, OpenCL and Metal)
 
-The `gpu` plugin runs nonlinear propagation on a graphics card. It adds two compute back-ends:
+The `gpu` plugin runs nonlinear propagation on a graphics card. It adds three compute back-ends:
 
 | back-end | devices | needs |
 |---|---|---|
 | `cuda` | NVIDIA GPUs (compute capability 5.0 or newer) | the NVIDIA driver and NVRTC (the CUDA run-time compiler, from the CUDA toolkit or `pip install nvidia-cuda-nvrtc-cu12`); cuFFT and cuBLAS are used when found |
-| `opencl` | any OpenCL 1.2 device with double precision: NVIDIA, AMD and Intel GPUs | the GPU driver (it installs the OpenCL runtime) |
+| `opencl` | any OpenCL 1.2 device with double precision: NVIDIA, AMD and Intel GPUs; with `compute.precision: "single"` also devices without it (Apple GPUs) | the GPU driver (it installs the OpenCL runtime) |
+| `metal` | Apple GPUs through Metal (macOS), with `compute.precision: "single"` only: Metal has no double precision | nothing (Metal is part of macOS) |
 
 Nothing is linked at build time: the plugin loads on every machine and reports what it found. Without a GPU the
 back-ends say why they are unavailable and every run stays on the CPU. Results on the device agree with the CPU to
@@ -58,9 +59,14 @@ CPU (`cuda: small problem (4096 samples < gpuMinPoints 8192); ran on the CPU`).
 | rotational (orientational) Raman of molecular gases (N2, O2, CO2, air, mixtures; `n2Scale`), 1-D and spatial: the causal response is a zero-padded linear convolution, done with the same kernel spectrum as the CPU | yes |
 | `timeResponse` models `expression`, `twoPhotonAbsorption` and `kerr` (any number, summed in order; every variable, including the running fluence `F`), 1-D and spatial: each element's responses are translated to C and compiled into a kernel of their own the first time they are seen (NVRTC or the OpenCL compiler), then cached per device | yes |
 | `ionization` (photo-ionisation, avalanche, recombination, Drude index at the carrier or at every frequency) in 1-D envelope elements: rates from a table of ln W / ln I (exact for MPI, 4e-6 in the ionised density for PPT / Keldysh), the density integrated in time order by one work-item ([ionisation](../reference/ionization.md)) | yes |
-| `timeResponse` callbacks (user code), position-dependent properties, ionisation in spatial elements | CPU |
+| `ionization` in spatial (radial / cartesian) envelope (bulk) elements (WP MB4): the intensity at every transverse point, the MPI and Keldysh rates in closed form (the device equals the CPU to rounding) and PPT / ADK from the table, one density history per transverse point, the Drude index at the carrier or at every frequency; double precision only ([ionisation](../reference/ionization.md)) | yes |
+| `timeResponse` callbacks (user code), position-dependent properties | CPU |
+| cubic Kerr anisotropy (XPW; [Nonlinear](../reference/nonlinear.md#cubic-anisotropy)), 1-D vector and spatial (radial, cartesian): the delta_ijkl term of the CPU is evaluated per sample in the Kerr kernel; double precision only (under `mixed` the element runs in double with a note; an FP32-only device refuses it, so it stays on the CPU with the reason); not in a study ensemble (such points run one by one on the device) | yes |
 | χ(2) crystals in the 1-D coupled-wave model: SHG, SFG / DFG / OPA (three waves), χ(3) SPM / XPM, self-steepening, averaged or domain-resolved QPM (the stepper lands on every domain wall, as on the CPU), crossing beams | yes |
-| spatial (radial / cartesian) χ(2) crystals, carrier-resolved field propagation, amplifiers, ionisation | CPU |
+| `ionization` in 1-D χ(2) crystals: each field's MPI or Keldysh rate evaluated in closed form (no table, so the device equals the CPU to rounding), each field's density history by one work-item, the Drude index and the loss on every field at its own carrier; double precision only ([ionisation in χ(2) crystals](../reference/ionization.md#limits)) | yes |
+| χ(2) crystals in the spatial (radial / cartesian) models, with or without `ionization`: each field to space by the transverse transform, the 1-D coupled-wave operator at every transverse point with the local intensity (area 1), one density history per point and field (WP G7) | yes |
+| the rate equations of gain media (WP G5): the fibre `rateEquations` steady state (forward / backward pumps, two-way spectrally resolved ASE: the sweeps and Newton's marches), and in `gain` / `amplifier` elements the cw pumping interval with the inter-pulse ASE (`aseModel`), the decay with ASE and the energy-model passes of the pulse-train iteration; double precision only ([below](#rate-equation-gain)) | yes |
+| carrier-resolved field propagation; the full-model pass of `gain` / `amplifier` elements (field, SPM, time-ordered saturation, the random ASE seed) | CPU |
 
 The built-in GPU FFT needs power-of-two lengths (the grid planner always picks them); with cuFFT any even length
 works for the time axis. Cartesian transverse grids must be powers of two on the device.
@@ -71,11 +77,23 @@ launches of a few µs each. An explicit `"cuda"` / `"opencl"` uses the device fo
 `gpuMinPoints` is set. `"auto"` never picks an OpenCL device that is a CPU (PoCL, Intel's CPU runtime) unless
 `ULTRAFAST_OPENCL_ALLOW_CPU=1`. What speed-up to expect: [Speed](../reference/speed.md#what-gains-from-a-gpu).
 
-`"compute": {"precision": "mixed"}` evaluates the nonlinear operator of 1-D envelope and χ(2) elements in single precision (off by default;
-refused when an instrument asks for more than 70 dB of dynamic range): [Speed](../reference/speed.md#mixed-precision-on-the-gpu).
+`"compute": {"precision": "mixed"}` evaluates the nonlinear operator of envelope and χ(2) elements (1-D and spatial) in single precision;
+`"single"` also keeps the state and the linear step in single precision, so a GPU without double precision (Apple silicon) can run
+those elements. Both are off by default, warn with the expected difference from double and are refused when an instrument asks for
+more than 70 dB of dynamic range: [Speed](../reference/speed.md#mixed-precision-on-the-gpu),
+[single precision](../reference/speed.md#single-precision-on-the-gpu).
+
+A device without double precision (Apple silicon, many integrated Intel and AMD GPUs) is never chosen silently: `"auto"`, `"opencl"`
+and `"metal"` take it only with `"precision": "single"`, and the element note then says `single precision only, used because compute.precision is "single"`.
+With `"precision": "double"` (the default) it is skipped, and when no other device can run the element `auto` notes
+`no device with double precision (single-precision-only devices are used with compute.precision "single")` and uses the CPU. With an FP64
+device and an FP32-only one in the same machine, a single run takes the first device that can run it: pick the one you want with `compute.device`.
 
 Parameter studies run their points as one device ensemble (all points' 1-D elements in the same launches; study key `ensemble`):
 [Parameter studies](../reference/studies.md), measured gains in [Speed](../reference/speed.md#device-ensembles-for-studies).
+With several devices, `"compute": {"devices": [0, 1]}` splits one study's ensemble points over them (equal contiguous parts, one stream each,
+bit-for-bit the one-device result; a failing device hands its points to the others or the CPU; the memory cap, slots and utilisation apply to each
+device): [Several devices](../reference/speed.md#several-devices).
 
 An expression is compiled with its parameters written in as constants, so a study that changes an expression parameter
 compiles one kernel per value; a study over anything else reuses the kernel. The device evaluates the same arithmetic as
@@ -110,8 +128,29 @@ not, and are listed as not usable).
 
 ### macOS
 
-Apple GPUs have no double-precision arithmetic and CUDA does not exist on macOS, so the GPU back-ends are not
-used there. The CPU uses Apple's Accelerate FFT automatically (`"fft": "auto"`), which is the fast path on a Mac.
+Apple GPUs have no double-precision arithmetic and CUDA does not exist on macOS: `ultrafast devices` lists the Apple GPU as
+`single precision only (no FP64): not usable`, and runs in double precision never use it. With
+`"compute": {"backend": "opencl", "precision": "single"}` envelope and χ(2) elements, 1-D and spatial, run on it in single precision
+(the element notes say `single precision only, used because compute.precision is "single"`); elements with gas, user-defined or
+plasma responses or a cubic Kerr anisotropy, and χ(2) crystals with ionisation, stay on the CPU. Otherwise the CPU with Apple's Accelerate FFT (`"fft": "auto"`)
+is the fast path on a Mac: [single precision](../reference/speed.md#single-precision-on-the-gpu) has the timings.
+
+The `metal` back-end reaches the same GPU through Metal instead of OpenCL, with the same kernels and the same results to FP32
+rounding; it needs nothing installed and keeps working if Apple removes OpenCL from macOS. See [Metal](#metal) below.
+
+The `opencl` back-end on macOS loads Apple's `OpenCL.framework` **and** every vendor library named by an `.icd` file
+in `$OCL_ICD_VENDORS`, `/opt/homebrew/etc/OpenCL/vendors`, `/usr/local/etc/OpenCL/vendors` or `/etc/OpenCL/vendors`,
+directly (no ICD loader needed), and lists the devices of all of them. With Homebrew PoCL (`brew install pocl`) this
+adds a CPU OpenCL device with double precision:
+
+```text
+opencl #0 Apple M3, 11.8 GB [not usable]  (GPU; single precision only (no FP64): not usable, ...)
+opencl #1 Portable Computing Language cpu, 12.0 GB  (CPU device (used only with backend "opencl", never by "auto"); double precision)
+```
+
+It is not faster than the CPU back-end; it exists so that the device kernels can be checked in double precision on a
+Mac (`GpuTests`, `ultrafast devices --selftest`). An ICD loader (`libOpenCL.dylib`, Homebrew `opencl-icd-loader` or
+`ocl-icd`) is used only when no `.icd` file names a library that loads.
 
 ### Environment variables
 
@@ -121,8 +160,11 @@ used there. The CPU uses Apple's Accelerate FFT automatically (`"fft": "auto"`),
 | `ULTRAFAST_DEVICE` | default device index |
 | `ULTRAFAST_CUDA_LIB_DIR` | folders searched first for NVRTC, cuFFT, cuBLAS (`;` / `:` separated) |
 | `ULTRAFAST_CUDA_NO_VENDOR=1` | ignore cuFFT and cuBLAS (use the built-in kernels; for comparisons) |
-| `ULTRAFAST_OPENCL_LIBRARY` | the OpenCL ICD loader to load |
+| `ULTRAFAST_CUFFT_SINGLE=1` | CUDA: let `compute.precision` `mixed` and `single` use cuFFT's single-precision plan (C2C) instead of the built-in kernels. Off by default: about 1.5 to 2 times faster at N = 4096 on the RTX 3060 Ti, but 10 times less accurate (see [Speed](../reference/speed.md#mixed-precision-on-the-gpu)) |
+| `ULTRAFAST_OPENCL_LIBRARY` | the OpenCL library (or libraries, separated by `:` / `;`) to load instead of the search; their devices are listed in that order |
+| `OCL_ICD_VENDORS` | macOS: a further folder of `.icd` files whose vendor libraries are loaded (searched first) |
 | `ULTRAFAST_OPENCL_ALLOW_CPU=1` | let `auto` use OpenCL CPU devices |
+| `ULTRAFAST_METAL=0` | macOS: switch the `metal` back-end off (it then reports `Metal is disabled by ULTRAFAST_METAL=0`) |
 
 ### Troubleshooting
 
@@ -131,9 +173,112 @@ used there. The CPU uses Apple's Accelerate FFT automatically (`"fft": "auto"`),
 | `NVIDIA driver not found` | install / update the driver; on Linux check `ldconfig -p \| grep libcuda` |
 | `NVRTC ... not found` | install the CUDA toolkit or the NVRTC wheel and set `ULTRAFAST_CUDA_LIB_DIR`; meanwhile use `opencl` |
 | `CUDA_ERROR_UNSUPPORTED_PTX_VERSION` | the driver is older than the toolkit's NVRTC: update the driver |
-| `no usable ... device (double precision is required)` | the GPU has no fp64 (Apple, many Intel iGPUs) |
+| `no usable ... device (double precision is required)` | the GPU has no fp64 (Apple, many Intel iGPUs); OpenCL devices without fp64 run `compute.precision: "single"` |
+| `no device with double precision (single-precision-only devices are used with compute.precision "single")` | the only device is FP32-only (Apple silicon, an integrated GPU): set `"precision": "single"` or run on the CPU |
 | `not enough device memory` | smaller grid / fewer transverse points, or `deviceSlots: 1` for parallel studies |
+| `Metal is available on macOS only` | the `metal` back-end exists only on macOS; use `cuda` or `opencl` elsewhere |
+| `metal: no device with double precision ...` | the run asks for `double` or `mixed`; Metal runs `"precision": "single"` only |
 | `cuda failed (...); ran on the CPU` | the run finished on the CPU; send the message with `ultrafast devices --selftest --json` in a bug report |
+
+### Continuous integration (Linux)
+
+The Linux job of `.github/workflows/ci.yml` that builds and runs the C# tests installs PoCL (`pocl-opencl-icd`,
+`ocl-icd-libopencl1`, `clinfo`) before the build. `ocl-icd-libopencl1` provides `libOpenCL.so.1`, the ICD loader the
+`opencl` back-end loads on Linux; PoCL registers itself there through `/etc/OpenCL/vendors/pocl.icd`. The job prints
+`ls /etc/OpenCL/vendors`, `clinfo -l` and `ultrafast devices`, so `GpuTests` run on the PoCL CPU device (double
+precision, selected by `backend: "opencl"`) instead of skipping. This was added without a CI run: **read the output of the
+first run** (the `devices` step must list a `Portable Computing Language` device with double precision, and the test
+log must show `GpuTests` passing, not skipped) before relying on it. The Windows and arm64 jobs do not install PoCL.
+
+## Metal
+
+```jsonc
+"compute": { "backend": "metal", "precision": "single" }   // the Apple GPU through Metal
+```
+
+`ultrafast devices` lists the Apple GPU under `metal` as `single precision only (Metal has no FP64): used only with compute.precision
+"single"`, beside the same GPU under `opencl`. What runs on it is what an FP32-only OpenCL device runs in single precision:
+
+* 1-D envelope propagation: Kerr (scalar or vector, with the coherent coupling), Raman (scalar, or vector with the anisotropic part),
+  self-steepening, dispersion, loss, z-dependent beam area; both steppers (ERK4(3)-IP and RK4IP);
+* 1-D χ(2) coupled waves without ionisation (SHG, SFG / DFG / OPA, χ(3) SPM / XPM, QPM);
+* spatial (radial, cartesian) envelope and χ(2) elements without the terms below (WP G7; `MetalTests.Metal_SpatialElements_*`: equal to
+  OpenCL single precision on the same GPU bit for bit or within 6e-9 in energy, with the same steps).
+
+Not ported, because these kernels exist in double precision only (they stay on the CPU with the reason in the element notes):
+
+* rotational Raman of gases, `expression` / `twoPhotonAbsorption` / `kerr` time responses, ionisation (1-D and spatial envelope
+  elements), the cubic Kerr anisotropy (XPW), χ(2) crystals with ionisation;
+* `"precision": "double"` and `"mixed"` (`mixed` needs the double program);
+* study ensembles and instrument read-outs (double only); vendor FFTs (the built-in Stockham FFT runs).
+
+The kernels are not a second copy: `MetalSource.cs` turns the single-precision program of `Kernels.cs` into Metal Shading Language
+when the device is first used. Measured on an Apple M3 (`MetalTests`): on the G1 cases Metal takes the same steps as OpenCL on the
+same GPU and gives the same result bit for bit, except BBO SHG, where they differ by 8e-9 in energy (either differs from double
+by 7e-8).
+Under `"auto"` the `opencl` back-end (priority 10) is tried before `metal` (priority 5), so Metal is used when it is named or when
+OpenCL is missing. Design rationale: the internal architecture notes (`docs/design/architecture.md`, section "Design rationale of two back-ends and instruments").
+
+## Instrument read-outs
+
+The read-outs of the `frog` (all types, and `xfrog`), `dscan` and `crossCorrelator` instruments are many equal-length
+transforms: one per delay (FROG), per scan step (d-scan) or per correlated signal (cross-correlator). They run as
+batched row transforms, the engine's batched 2-D transform along the rows, on the device of the run's `compute` back-end
+(an explicit `cuda` or `opencl`, or the devices `auto` would pick). The reading is the same as on the CPU: the device runs
+the same FFT algorithm, and the traces agree to 1e-9 (about 1e-15 measured on PoCL). The instrument output carries no
+device note; the device is a speed-up, not a setting.
+
+A read-out goes back to the CPU, with the same output, when:
+
+* the back-end is `cpu`, or no device is usable;
+* the problem is smaller than `gpuMinPoints` samples (`auto` default 8192; an explicit back-end 0);
+* all `deviceSlots` of the device are busy (`auto` only; an explicit back-end waits);
+* the free device memory is short for the batch;
+* the transform length is not a power of two and the device has no vendor FFT, or the device has no double precision;
+* the device reports an error.
+
+Large batches are handed to the device in blocks of about 4 million samples. The d-scan uses two batched transforms per block
+(scan phase to pulse, squared pulse to SHG spectrum) and copies the data between them through the host. The row transforms
+need no new kernels: they reuse the batched FFT of the elements.
+
+## Rate-equation gain
+
+The rate equations of gain media run on the device of the run's `compute` back-end (an explicit `cuda` or `opencl`, or the devices
+`auto` would pick), with the same algorithm as the CPU (WP G5):
+
+* **Fibre `rateEquations`** ([fibres](../reference/fibers.md#rate-equation-gain)): each Gauss-Seidel sweep is one launch. One work group
+  walks the slices in order. For each slice, every work item steps its channels exactly (pump, signal bins, ASE bins in both directions)
+  and the pump and stimulated-emission rates are summed in local memory. All items then take the same regula falsi decision for the
+  slice's N2. Newton's residual is one launch, and so is its Jacobian: the S perturbed inversions are marched in one launch, one work
+  group per profile. The convergence tests, Newton's linear solve and the line search stay on the host.
+* **`gain` and `amplifier` elements** ([gain](../reference/gain.md)): a cw pumping interval between pulses is one launch. It contains the
+  pump sweeps, the spectrally resolved inter-pulse ASE of `aseModel` (one work item per transverse cell, frequency and direction), the
+  sub-steps and the exact exponential update of the inversion. The decay with ASE and each energy-model pass of the pulse-train
+  iteration (Frantz-Nodvik scale and depletion per slice) are one launch each. The iteration itself and the full-model pass of the
+  pulse stay on the CPU.
+
+The results equal the CPU's to rounding: 1e-9 is required, and the tests print about 1e-13 on PoCL. The algorithm is the same; only the
+order of the sums over channels differs, which can move a stopping test (and so an iteration count) by one. The element's notes say where the jobs ran, for example
+`rate equations on the device: 412 job(s) on opencl #0 (<device name>)`, and why any ran on the CPU.
+
+A job runs on the CPU, with the same result, when:
+
+* the back-end is `cpu`, or no device is usable;
+* the device has no double precision. The kernels exist in double only, so an FP32-only device (the Apple GPU, every Metal device)
+  never takes them, also under `"precision": "single"`. The note says `has no double precision`;
+* under `auto`, the job is smaller than `gpuMinPoints` channel-slice steps (default 8192). A 1-D amplifier with a 24-point `aseModel`
+  is below this, so it stays on the CPU;
+* all `deviceSlots` of the device are busy (`auto` only; an explicit back-end waits);
+* the job is above `gpuMemoryLimitBytes` or the free device memory;
+* the device reports an error.
+
+Under `"precision": "mixed"` or `"single"`, a device with double precision runs the jobs in double, and the note says so.
+
+On the speed: a 1-D amplifier has one cell and a few dozen ASE frequencies, so a launch per pumping interval or pass costs more than
+the CPU loop. The sweep, the pumping interval and the pass run in one work group (one compute unit), so a gain is expected only where
+the parallel part is large: Newton's Jacobian of a fibre with many channels (one work group per perturbed profile), and the ASE columns of
+spatial gain elements. Neither is timed on a GPU yet. A pumping interval of many lifetimes on a large spatial grid is one long launch, which a
+Windows display driver may stop (TDR); the job then runs on the CPU with a note: [Speed](../reference/speed.md#what-gains-from-a-gpu).
 
 ## Concurrent runs (studies, fits)
 
@@ -151,11 +296,23 @@ the CPU (CPU and GPU then work together) and an explicit back-end waits.
 * **Slots follow the size.** `compute.deviceSlots` (default 4) is lowered to `floor(0.8 x total / needed)` (at least 1) when that many
   propagations of this size would not fit together; a problem close to the device size runs alone.
 * **Ensembles are halved for memory.** A study batch that does not fit is split in halves until it does, and every point's notes say so
-  (`an ensemble of 64 study points does not fit the free device memory (...); run as 32 + 32`).
+  (`an ensemble of 64 study points does not fit the free device memory (...); run as 32 + 32`). The cap `compute.gpuMemoryLimitBytes` halves
+  an ensemble the same way, for each device of `compute.devices`.
 * **Bounded caches.** Programs compiled for user-response expressions are kept per device up to 32 (least recently used released);
   the contexts are disposed by `GpuBackend.ReleaseContexts()`. The built-in kernels are compiled once and stay.
 * The decisions are pure functions (`GpuMemory.Fits`, `GpuMemory.MaxConcurrent`), tested with a fake device size
   (`GpuMemoryTests`). See [memory](../reference/memory.md) for the host-side estimate.
+
+## What is checked
+
+`GpuTests` compare every device kernel with the CPU result (field, B-integral, step count) in double precision, and `MetalTests` the Metal
+back-end with the OpenCL single-precision result and the CPU:
+the FFT (contiguous and strided), 1-D scalar and vector Kerr with Raman and steepening, the radial and cartesian
+spatial models and the UPPE coupling; `GpuRateEquationTests` the rate-equation jobs (fibre sweeps, Newton and two-way ASE; the gain
+crystal's pumping, ASE, decay and passes, 1-D and cartesian; a regenerative-amplifier scan) and their CPU fall-backs; `GpuMemoryTests` check the fit-in-memory decision and the CPU fall-back.
+Verified devices: CUDA and OpenCL on one RTX 3060 Ti, PoCL (CPU OpenCL, FP64) on macOS arm64 and in the Linux CI job, and the Apple M3
+GPU through OpenCL and Metal (single precision).
+The tests do not cover AMD or Intel OpenCL devices or data-centre cards. Without a double-precision device the tests skip. Details: [Testing](../testing.md).
 
 ## How it works (for developers and AI agents)
 
@@ -165,20 +322,49 @@ Source: `plugins/gpu/src/`.
 |---|---|
 | `NativeLib.cs` | run-time loading of vendor libraries (NativeLibrary on .NET 10, LoadLibrary / dlopen on .NET Framework / Mono) |
 | `GpuDevice.cs` | device abstraction: `GpuContext` (one device, compiled kernels), `GpuStream` (one per thread), buffers, `GpuFft` (vendor or built-in Stockham, contiguous or strided layouts) |
-| `Kernels.cs` | **one** kernel source, compiled as OpenCL C or CUDA C++ (NVRTC) through a few macros: element-wise RK operations, reductions, radix-4 Stockham FFT passes, the 1-D and spatial nonlinear operators, the Hankel matrix product |
+| `Kernels.cs` | **one** kernel source, compiled as OpenCL C or CUDA C++ (NVRTC) through a few macros: element-wise RK operations, reductions, radix-4 Stockham FFT passes, the 1-D and spatial nonlinear operators, the Hankel matrix product. The source is written in a `real` type and compiled twice: double (the default program) and float (`-D UF_SINGLE`, kernel names ending in `_f32`, no `double` anywhere, built when a run asks for `mixed` or `single`, and as the only program on an FP32-only device) |
 | `OpenClDevice.cs`, `CudaDevice.cs` | the two runtimes (function pointers to the C APIs; cuFFT / cuBLAS optional) |
 | `EnvelopeStepper.cs` | `DeviceStepper`: ERK4(3)-IP and RK4IP exactly as `Steppers.AdaptiveErk43Ip` / `FixedRk4Ip`, and the 1-D operator (mirrors `EnvelopeProblem.NonlinearFast`) |
-| `SpatialStepper.cs` | the spatial operator (mirrors `SpatialEnvelopeProblem.Nonlinear`) |
+| `SpatialStepper.cs` | `DeviceTransverse` (the radial Hankel matrix product or the cartesian 2-D FFT, for any number of components, in either precision) and the spatial operator (mirrors `SpatialEnvelopeProblem.Nonlinear`), with the plasma term (kernels `uf_sp_plasma_rate`, `_scan`, `_dprod`: closed-form or tabulated rates, one density history per transverse point, the Drude term per frequency) |
+| `Chi2Stepper.cs` | the χ(2) coupled-wave operator, 1-D and spatial (mirrors `Chi2Problem.Nonlinear`; spatial: `DeviceTransverse` to space, the same pointwise kernels with area 1, and back), with the plasma term of `Chi2PlasmaDeviceSpec` (kernels `uf_chi2_plasma_rate`, `_scan`, `_add`: rates in closed form, density history per field and transverse point, Drude index and loss per carrier) |
 | `GpuBackend.cs` | `cuda` / `opencl` back-ends: discovery, device choice, `WhyNot(problem)`, slots, CPU fall-back on device errors |
+| `RateKernels.cs`, `GpuBackend.Rate.cs` | the rate-equation jobs of `Numerics/RateEquationDevice.cs` (WP G5): kernels `uf_fre_sweep`, `uf_fre_march` (fibre), `uf_gc_pump`, `uf_gc_fastpass` (gain crystal), appended to the double-precision program only; `TryRateJob` (device choice, FP64, auto threshold, memory, slots) and `HoldSlot` (tests). The core side packs the jobs in `Gain/FiberRateEquations.Device.cs` and `Gain/GainCrystal.Device.cs` |
+| `MetalDevice.cs` | the `metal` back-end: the Objective-C runtime and Metal through typed `objc_msgSend` function pointers (no binding library), context (one pipeline per kernel), stream (one open command buffer, commit and wait on read / write) |
+| `MetalSource.cs` | generates the Metal Shading Language program from the single-precision program of `Kernels.cs` (platform macros, `#ifdef UF_SINGLE` resolved, kernel signatures rewritten with `[[buffer(i)]]` and one packed scalar block) |
 | `GpuSelfTest.cs` | standard problems, self-test and benchmark |
 
 Conventions: on the device every spectrum is in natural FFT order (the host swaps halves on upload and download), so
 the engine's centred spectral transforms become plain FFTs; the time→frequency transform uses exponent +1,
 unnormalised, frequency→time exponent -1 with 1/N, as `SpectralTransform`. A new physics term must be added to the
-CPU operator, to `DeviceSpec()` (or make it return null), to the kernel and to `GpuTests`.
+CPU operator, to `DeviceSpec()` (or make it return null), to the kernel and to `GpuTests`. Literals in the shared kernels are
+written `RL(1.0)` and kernels are declared `UF(uf_name)`, so the single-precision program stays free of `double`; a kernel that
+exists only in double goes inside `#ifndef UF_SINGLE` (and its element must then be rejected by `EnvelopeStepper.SupportsReduced`,
+`SpatialStepper.SupportsReduced` or `Chi2Stepper.SupportsReduced`).
 
-Tests: `tests/UltrafastEngine.Tests/GpuTests.cs` compares every path with the CPU (1e-9 required). Machines without
-a GPU can run them on the CPU through PoCL:
+Single precision (`DevicePrecision.Single`): the state is a compensated pair of float buffers (hi + lo) updated with error-free
+transformations (two-sum, fma two-product), the linear propagator carries a norm correction, the embedded error is
+(h/10)(k4 - k5) and the reductions use Kahan sums; the stages and the nonlinear operator are plain float. Why each is needed is in the
+comments of `Kernels.cs` and in [speed](../reference/speed.md#single-precision-on-the-gpu).
+
+B-integral accounting: with the peak of the index change (`uf_peak`), the 1-D envelope stepper reduces Σ P and Σ P Δn over the same samples
+(`uf_pmean`, read back in the same transfer) and accumulates `bIntegralPulseAveragedRad` exactly as the CPU steppers do
+(`DeviceStepper.ReportsMean`). A device stepper that does not (ensemble, spatial, χ(2)) leaves `StepStatistics.BIntegralPulseAveragedRad` at
+NaN, and the executor *estimates* it from the entry and exit pulse shapes ([nonlinear](../reference/nonlinear.md)); the estimate is 8-15 % off
+when Raman reshapes the pulse (the ensemble path, `EnsembleStepper` in `GpuBackend.cs`, does not accumulate the exact power-weighted mean). Until 2026-11-24 the
+default was 0, which the executor took as a measured value: GPU runs reported 0 pulse- and beam-averaged B
+(`GpuTests.BIntegral_PulseAndBeamAveraged_OnTheDevice_MatchTheCpu`).
+
+Tests: `tests/UltrafastEngine.Tests/GpuTests.cs` compares every path with the CPU (1e-9 required). The tests ask for
+`"backend": "opencl"` (or `cuda`) explicitly and take the first usable device, so a CPU OpenCL device is used by them
+although `auto` never picks one. On a Mac, `brew install pocl` is all that is needed (the Apple GPU is skipped as not
+usable, PoCL is device #1):
+
+```bash
+brew install pocl
+dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll GpuTests
+```
+
+On Linux without a GPU:
 
 ```bash
 pip install pocl-binary-distribution

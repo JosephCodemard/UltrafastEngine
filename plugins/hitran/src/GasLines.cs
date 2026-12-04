@@ -85,20 +85,17 @@ namespace UltrafastEngine.Plugins.Hitran
     {
         private const double KB = 1.380649e-23, CLight = 299792458.0, Amu = 1.66053906660e-27, C2 = 1.4387769, TRef = 296.0;
 
-        private struct Prepared { public double Center, GammaL, GammaD, Amp; }
-
         private readonly IRefractiveIndex _base;
-        private readonly List<Prepared> _lines = new List<Prepared>();
+        private readonly LineSet _lines;
         private readonly string _desc;
-        private readonly Dictionary<(int, double, double), (double[] Dn, double[] Alpha)> _cache = new Dictionary<(int, double, double), (double[], double[])>();
-        private readonly Queue<(int, double, double)> _order = new Queue<(int, double, double)>();
-        private readonly object _lock = new object();
 
         public double TemperatureK { get; }
         public double PressurePa { get; }
         public double CutoffCm1 { get; }
         public int LineCount => _lines.Count;
         public string Description => _desc;
+        /// <summary>The prepared lines (shared by every model of the same gas state: <see cref="HitranCache"/>).</summary>
+        public LineSet Lines => _lines;
 
         /// <summary>The index without the lines (Ciddor, or 1): what the frame of a propagation step is referenced to.</summary>
         public IRefractiveIndex Smooth => _base ?? new VacuumIndex();
@@ -110,11 +107,22 @@ namespace UltrafastEngine.Plugins.Hitran
         }
 
         public HitranAirIndex(IRefractiveIndex baseIndex, double temperatureK, double pressurePa, IEnumerable<GasSpecies> species, double cutoffCm1 = 25.0, double lineScale = 1.0)
+            : this(baseIndex, temperatureK, pressurePa, Prepare(temperatureK, pressurePa, species, lineScale), cutoffCm1) { }
+
+        private HitranAirIndex(IRefractiveIndex baseIndex, double temperatureK, double pressurePa, (LineSet Lines, string Names) prepared, double cutoffCm1)
         {
-            _base = baseIndex; TemperatureK = temperatureK; PressurePa = pressurePa; CutoffCm1 = cutoffCm1;
+            _base = baseIndex; TemperatureK = temperatureK; PressurePa = pressurePa; CutoffCm1 = cutoffCm1; _lines = prepared.Lines;
+            _desc = string.Format(CultureInfo.InvariantCulture, "hitran air ({0:G4} K, {1:G6} Pa; {2}; Voigt, cutoff {3:G3} cm-1)", temperatureK, pressurePa, prepared.Names, cutoffCm1);
+        }
+
+        /// <summary>The per-line quantities at (T, p, composition): strength (Boltzmann, stimulated emission, Q(296)/Q(T)), Lorentz and
+        /// Doppler half widths, shifted centre. Computed once per gas state; the line sum only evaluates w(z).</summary>
+        private static (LineSet, string) Prepare(double temperatureK, double pressurePa, IEnumerable<GasSpecies> species, double lineScale)
+        {
             double pAtm = pressurePa / 101325.0;
             double nTotalPerCm3 = pressurePa / (KB * temperatureK) * 1e-6;
             var names = new List<string>();
+            var prepared = new List<LineSet.Prepared>();
             foreach (var sp in species)
             {
                 double pSelf = sp.MoleFraction * pAtm, nd = sp.MoleFraction * nTotalPerCm3;
@@ -129,13 +137,12 @@ namespace UltrafastEngine.Plugins.Hitran
                     double center = nu + l.DeltaAir * pAtm;
                     double gD = center * Math.Sqrt(2.0 * KB * temperatureK * Math.Log(2.0) / (Mass(sp.Name, l) * Amu * CLight * CLight));
                     if (!(s > 0) || !(gL > 0) || !(gD > 0)) continue;
-                    _lines.Add(new Prepared { Center = center, GammaL = gL, GammaD = gD, Amp = nd * s });
+                    prepared.Add(new LineSet.Prepared { Center = center, GammaL = gL, GammaD = gD, Amp = nd * s });
                     count++;
                 }
                 names.Add(sp.Name + " " + count + " lines, x = " + sp.MoleFraction.ToString("G3", CultureInfo.InvariantCulture) + (sp.Partition != null ? ", TIPS partition sums" : ", Q ~ T^" + sp.PartitionExponent.ToString("G2", CultureInfo.InvariantCulture)));
             }
-            _lines.Sort((a, b) => a.Center.CompareTo(b.Center));
-            _desc = string.Format(CultureInfo.InvariantCulture, "hitran air ({0:G4} K, {1:G6} Pa; {2}; Voigt, cutoff {3:G3} cm-1)", temperatureK, pressurePa, string.Join(", ", names), cutoffCm1);
+            return (new LineSet(prepared), string.Join(", ", names));
         }
 
         /// <summary>Doppler half width at half maximum (cm-1) of a line of wavenumber nu (cm-1) for molar mass M (g/mol) at T (K).</summary>
@@ -165,60 +172,46 @@ namespace UltrafastEngine.Plugins.Hitran
             }
         }
 
-        /// <summary>Refractivity change Dn and intensity absorption coefficient (1/m) of the lines on an angular-frequency axis.</summary>
+        /// <summary>Refractivity change Dn and intensity absorption coefficient (1/m) of the lines on an angular-frequency axis (any order).
+        /// Returns new arrays (a copy of the cached result: see <see cref="HitranCache"/>).</summary>
         public (double[] Dn, double[] AlphaPerM) Compute(double[] omega)
         {
-            int n = omega.Length;
-            if (n == 0) return (new double[0], new double[0]);
-            var key = (n, omega[0], omega[n - 1]);
-            lock (_lock) { if (_cache.TryGetValue(key, out var hit)) return hit; }
-            var dn = new double[n]; var alpha = new double[n];
-            bool ascending = omega[n - 1] > omega[0];
-            var nu = new double[n];
-            double k = 1.0 / (2.0 * Math.PI * CLight * 100.0);
-            for (int i = 0; i < n; i++) nu[i] = omega[i] * k;
-            foreach (var l in _lines)
-            {
-                int i0, i1;
-                if (ascending) { i0 = LowerBound(nu, l.Center - CutoffCm1); i1 = LowerBound(nu, l.Center + CutoffCm1); }
-                else { i0 = 0; i1 = n; }
-                double invGd = 1.0 / l.GammaD, pref = l.Amp * invGd / Math.Sqrt(Math.PI);
-                for (int i = i0; i < i1; i++)
-                {
-                    double d = nu[i] - l.Center;
-                    if (Math.Abs(d) > CutoffCm1 || nu[i] <= 0) continue;
-                    var q = pref * Faddeeva.W(new Complex(d * invGd, l.GammaL * invGd));      // n_d S F, 1/cm
-                    alpha[i] += q.Real;
-                    dn[i] += -q.Imaginary / (4.0 * Math.PI * nu[i]);
-                }
-            }
-            for (int i = 0; i < n; i++) alpha[i] *= 100.0;
-            var res = (dn, alpha);
-            lock (_lock)
-            {
-                _cache[key] = res; _order.Enqueue(key);
-                while (_order.Count > 6) _cache.Remove(_order.Dequeue());
-            }
-            return res;
+            var r = ComputeShared(omega);
+            return ((double[])r.Dn.Clone(), (double[])r.AlphaPerM.Clone());
         }
 
-        private static int LowerBound(double[] a, double v)
+        /// <summary>The line sum without the cache (always computed; <paramref name="parallel"/> false: one thread). For tests and timing.</summary>
+        public (double[] Dn, double[] AlphaPerM) ComputeUncached(double[] omega, bool parallel = true) => LineSum(_lines, CutoffCm1, omega, parallel);
+
+        /// <summary>The cached result itself: read only.</summary>
+        private (double[] Dn, double[] AlphaPerM) ComputeShared(double[] omega)
         {
-            int lo = 0, hi = a.Length;
-            while (lo < hi) { int mid = (lo + hi) >> 1; if (a[mid] < v) lo = mid + 1; else hi = mid; }
-            return lo;
+            if (omega.Length == 0) return (new double[0], new double[0]);
+            var lines = _lines; double cut = CutoffCm1;
+            return HitranCache.Spectrum(lines, cut, omega, () => LineSum(lines, cut, omega, true));
+        }
+
+        private static (double[], double[]) LineSum(LineSet lines, double cutoffCm1, double[] omega, bool parallel)
+        {
+            int n = omega.Length;
+            var dn = new double[n]; var alpha = new double[n]; var nu = new double[n];
+            double k = 1.0 / (2.0 * Math.PI * CLight * 100.0);
+            for (int i = 0; i < n; i++) nu[i] = omega[i] * k;
+            lines.Sum(nu, cutoffCm1, dn, alpha, parallel);
+            for (int i = 0; i < n; i++) alpha[i] *= 100.0;
+            return (dn, alpha);
         }
 
         void IRefractiveIndex.Evaluate(double[] omega, double[] nOut)
         {
-            var dn = Compute(omega).Dn;
+            var dn = ComputeShared(omega).Dn;
             if (_base != null) _base.Evaluate(omega, nOut); else for (int i = 0; i < omega.Length; i++) nOut[i] = 1.0;
             for (int i = 0; i < omega.Length; i++) nOut[i] += dn[i];
         }
 
         void IAttenuation.Evaluate(double[] omega, double[] alphaPerMOut)
         {
-            var a = Compute(omega).AlphaPerM;
+            var a = ComputeShared(omega).AlphaPerM;
             Array.Copy(a, alphaPerMOut, omega.Length);
         }
 
@@ -231,7 +224,8 @@ namespace UltrafastEngine.Plugins.Hitran
         /// "species": {"H2O": "H2O.par", "CO2": {"file": "CO2.csv", "moleFraction": 4.2e-4}, "O2": true},
         /// "rangeCm1": [6500, 14000], "cutoffCm1": 25, "baseIndex": "ciddor" | "vacuum", "lineScale": 1}</c>.
         /// A species given as true (or without "file") reads &lt;name&gt;.par / &lt;name&gt;.csv from <c>dataDir</c>, the environment
-        /// variable ULTRAFAST_HITRAN_DIR or ~/.ultrafast/hitran.
+        /// variable ULTRAFAST_HITRAN_DIR or ~/.ultrafast/hitran. Files are parsed and lines prepared once per (file path, size and
+        /// last-write time, range, temperature, pressure, composition, line scale): every gap of the same air shares them (HitranCache).
         /// </summary>
         public static HitranAirIndex FromSpec(ModelSpec s)
         {
@@ -242,7 +236,10 @@ namespace UltrafastEngine.Plugins.Hitran
             var range = j.GetDoubleArray("rangeCm1") ?? new[] { 6500.0, 14000.0 };
             if (range.Length != 2 || !(range[1] > range[0])) throw new JsonException(s.Origin + ": rangeCm1 is [min, max] in cm-1.");
             var sp = j.GetObject("species") ?? new JsonObject().Set("H2O", true);
-            var list = new List<GasSpecies>();
+            double tK = tC + 273.15, lineScale = j.GetDouble("lineScale", 1.0);
+            // what the prepared lines depend on: files (path, size, time), range, composition, partition sums, T, p, line scale
+            var todo = new List<(string Name, int Mol, string Path, double X, double QExp, string PartPath)>();
+            var key = new System.Text.StringBuilder("T=" + HitranCache.R(tK) + "|p=" + HitranCache.R(p) + "|scale=" + HitranCache.R(lineScale) + "|range=" + HitranCache.R(range[0]) + "," + HitranCache.R(range[1]));
             foreach (var kv in sp)
             {
                 string name = kv.Key;
@@ -256,19 +253,31 @@ namespace UltrafastEngine.Plugins.Hitran
                 }
                 else if (kv.Value.Kind == JsonKind.Bool && !kv.Value.AsBool()) continue;
                 string path = Locate(file, name, j.GetString("dataDir"), s.Origin);
-                var lines = HitranFile.Read(path, range[0], range[1]).Where(l => l.Molecule == 0 || l.Molecule == mol).ToList();
-                if (lines.Count == 0) throw new JsonException(s.Origin + ": " + path + " has no " + name + " lines between " + range[0] + " and " + range[1] + " cm-1.");
                 if (double.IsNaN(x)) x = name.ToUpperInvariant() == "H2O" ? xw : name.ToUpperInvariant() == "CO2" ? co2 * 1e-6 : 0.2095 * (1 - xw);
                 // partition sums: an explicit partitionFile, or <name>.partition.csv next to the line file (written by the downloader)
-                Dictionary<int, PartitionTable> part = null;
                 if (partFile == null) { var guess = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".", name.ToUpperInvariant() + ".partition.csv"); if (File.Exists(guess) && double.IsNaN(qexp)) partFile = guess; }
-                if (partFile != null) part = PartitionTable.Read(Locate(partFile, name, j.GetString("dataDir"), s.Origin));
+                string partPath = partFile != null ? Locate(partFile, name, j.GetString("dataDir"), s.Origin) : null;
                 if (double.IsNaN(qexp)) qexp = name.ToUpperInvariant() == "H2O" ? 1.5 : 1.0;
-                list.Add(new GasSpecies { Name = name.ToUpperInvariant(), Lines = lines, MoleFraction = x, PartitionExponent = qexp, Partition = part });
+                todo.Add((name.ToUpperInvariant(), mol, path, x, qexp, partPath));
+                key.Append("|" + name.ToUpperInvariant() + ":" + mol + ":" + HitranCache.Identity(path) + ":x=" + HitranCache.R(x) + ":q=" + HitranCache.R(qexp) + ":part=" + (partPath != null ? HitranCache.Identity(partPath) : "none"));
             }
+            var prepared = HitranCache.Prepared(key.ToString(), () =>
+            {
+                var list = new List<GasSpecies>();
+                foreach (var t in todo)
+                {
+                    var lines = HitranCache.Lines(t.Path, range[0], range[1]).Where(l => l.Molecule == 0 || l.Molecule == t.Mol).ToList();
+                    if (lines.Count == 0) throw new JsonException(s.Origin + ": " + t.Path + " has no " + t.Name + " lines between " + range[0] + " and " + range[1] + " cm-1.");
+                    var part = t.PartPath != null ? HitranCache.Partition(t.PartPath) : null;
+                    list.Add(new GasSpecies { Name = t.Name, Lines = lines, MoleFraction = t.X, PartitionExponent = t.QExp, Partition = part });
+                }
+                return new PreparedHolder(Prepare(tK, p, list, lineScale));
+            });
             var baseIdx = string.Equals(j.GetString("baseIndex", "ciddor"), "vacuum", StringComparison.OrdinalIgnoreCase) ? null : (IRefractiveIndex)ciddor;
-            return new HitranAirIndex(baseIdx, tC + 273.15, p, list, j.GetDouble("cutoffCm1", 25.0), j.GetDouble("lineScale", 1.0));
+            return new HitranAirIndex(baseIdx, tK, p, prepared.Value, j.GetDouble("cutoffCm1", 25.0));
         }
+
+        private sealed class PreparedHolder { public readonly (LineSet, string) Value; public PreparedHolder((LineSet, string) v) { Value = v; } }
 
         private static string Locate(string file, string species, string dataDir, string origin)
         {

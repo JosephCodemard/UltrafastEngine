@@ -203,7 +203,7 @@ namespace UltrafastEngine.Tests
 
         /// <summary>The echo delay is the group delay of exp(i 2 n(w) w d cos(theta)/c): 2 n_g d / c. For fused silica near 1030 nm
         /// n_g is about 1.46, so a 6.35 mm substrate gives about 62 ps (not the 61.4 ps of the phase index 1.45).</summary>
-        [Test(Reference = "echo delay 2 n_g d / c (fused silica n_g = 1.4635 at 1030 nm)", Tolerance = "0.3 %, 1 %, 8 %")]
+        [Test(Reference = "echo delay 2 n_g d / c (fused silica n_g = 1.4627 at 1030 nm)", Tolerance = "0.3 %, 1 %, 8 %")]
         public void MirrorEcho_DelayIsTwoGroupIndexThicknessOverC()
         {
             var fs = Materials.MaterialLibrary.BuiltIn("FusedSilica");
