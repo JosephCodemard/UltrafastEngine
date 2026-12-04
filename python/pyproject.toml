@@ -5,16 +5,23 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ultrafast-engine"
 version = "1.0.0"
-description = "Nonlinear ultrafast pulse propagation through complete optical systems (Python bindings for UltrafastEngine)"
+description = "Simulate nonlinear ultrafast pulse propagation through complete optical systems: Kerr and Raman nonlinearity, chi(2) crystals, multipass cells, pulse compression and FROG, with GPU back-ends."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 authors = [{ name = "Joseph Codemard", email = "jac318@bath.ac.uk" }]
-keywords = ["ultrafast", "nonlinear optics", "pulse propagation", "NLSE", "Zemax", "OpticStudio", "laser"]
+keywords = [
+  "ultrafast", "ultrafast optics", "ultrashort pulse", "nonlinear optics", "pulse propagation", "NLSE", "Kerr", "Raman",
+  "chi(2)", "multipass cell", "pulse compression", "FROG", "d-scan", "laser", "laser simulation", "optical system", "GPU",
+  "Zemax", "OpticStudio",
+]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Science/Research",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
   "Topic :: Scientific/Engineering :: Physics",
+  "Topic :: Scientific/Engineering :: Optics",
   "Operating System :: Microsoft :: Windows",
   "Operating System :: MacOS",
   "Operating System :: POSIX :: Linux",
@@ -23,7 +30,7 @@ classifiers = [
 dependencies = ["numpy>=1.21", "clr_loader>=0.2", "matplotlib>=3.5"]
 
 [project.optional-dependencies]
-# These two are in the default install since 1.0.0a2; the names stay so that `pip install "ultrafast-engine[hosted,plot]"` keeps working.
+# Kept for older instructions; both are in the default install since 1.0.0, so `pip install "ultrafast-engine[hosted,plot]"` keeps working.
 hosted = ["clr_loader>=0.2"]
 plot = ["matplotlib>=3.5"]
 paper = ["matplotlib>=3.5", "SciencePlots>=2.1"]      # plotting style "science" (the look of SciencePlots; without it "paper" is used)
@@ -41,6 +48,7 @@ Homepage = "https://github.com/JosephCodemard/UltrafastEngine"
 Documentation = "https://josephcodemard.github.io/UltrafastEngine/"
 Source = "https://github.com/JosephCodemard/UltrafastEngine"
 Issues = "https://github.com/JosephCodemard/UltrafastEngine/issues"
+Changelog = "https://github.com/JosephCodemard/UltrafastEngine/blob/main/CHANGELOG.md"
 Citation = "https://github.com/JosephCodemard/UltrafastEngine/blob/main/CITATION.cff"
 
 [tool.setuptools.packages.find]
@@ -54,7 +62,7 @@ testpaths = ["tests"]
 
 # Type check (CI `python` job, tests/test_typecheck.py): `python -m mypy` from this folder.
 # Scope: the typed front door only (builders, generated TypedDicts, calculators). Other modules are followed
-# silently (their errors are not reported) and are not yet part of the gate.
+# silently (their errors are not reported) and are outside the gate.
 [tool.mypy]
 python_version = "3.10"
 files = ["src/ultrafast/build.py", "src/ultrafast/types.py", "src/ultrafast/calc"]

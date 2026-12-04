@@ -1,50 +1,58 @@
 # Roadmap
 
-What is planned, in three blocks: **in 1.0.0** (the steps left before the first upload), **next** (the first releases after it) and
-**later** (wanted, not scheduled). What the engine can do today is in [Capabilities and limitations](docs/capabilities.md); the physics it
-reproduces is shown in the [paper replications](docs/papers/README.md) and the [examples](docs/examples/README.md); history is in
-the [changelog](https://github.com/JosephCodemard/UltrafastEngine/blob/main/CHANGELOG.md). Fitting, Zemax, hitran, GPU, adaptive optics and the digital twin are *plugins*:
-installed separately, loaded through public interfaces, never required by the core. Dates are not promised; order is.
+UltrafastEngine 1.0.0 is released. This page lists what it contains and what comes next. What the engine can do is in
+[Capabilities and limitations](docs/capabilities.md); the physics it reproduces is shown in the [paper replications](docs/papers/README.md) and the
+[examples](docs/examples/README.md); the history of every change is in the [changelog](https://github.com/JosephCodemard/UltrafastEngine/blob/main/CHANGELOG.md).
+Fitting, Zemax, hitran, GPU, adaptive optics and the digital twin are *plugins*: installed separately, loaded through public interfaces, and
+never required by the core. Dates are not promised; order is.
 
 ## In 1.0.0
 
-**Version 1.0.0 is on PyPI** (`pip install --pre ultrafast-engine`; the plain install brings everything needed to simulate and plot). Everything described in
-[capabilities](docs/capabilities.md) is built and tested on macOS arm64 and Linux; use in real labs will show what still needs fixing, and fixes follow in later releases. What is known to be open is in [Known limitations](docs/capabilities.md#known-limitations). Still to do:
+UltrafastEngine 1.0.0 is released, with:
 
-1. **Next release** (made from `main` by the maintainer) carries, from the changelog: example numbers re-checked after the carrier-frame, Raman-kernel and fibre-area changes; the frequency-dependent fibre mode area and shock time; the birth phase of tunnelling electrons (drift energy); pulses near one optical cycle (energy kept when the spectrum reaches zero frequency); field snapshots along z; the multiFrog two-trace option; and the example pages with a CLI and a Python tab.
-2. **macOS NativeAOT wheel:** built on the maintainer's Mac with `./build.sh --python --python-engine native` and attached to the release (there is no macOS runner for this repository). Linux wheels follow when they are built in a manylinux container.
-3. **Release safety:** required reviewers on the `pypi` and `testpypi` environments, so that an upload waits for a maintainer's click.
-4. **Settle:** fix what use in labs shows and run the checks on real Windows (GPU back-ends, .NET Framework 4.8, OpticStudio), then tag `v1.0.0`. Install is then `pip install ultrafast-engine` (the import name is `ultrafast`).
+* **Engine:** the envelope, carrier-resolved and spatial (radial and cartesian) pulse models; Kerr, Raman and plasma nonlinearities; χ(2)
+  crystals; gain media and oscillators; single-mode fibres; gases; branched systems and cavities; delayed light (ghosts, echoes, scatter).
+* **Instruments:** spectrometer, autocorrelators, FROG, d-scan, cross-correlators, polarimeter, cameras and wavefront sensor, each with its
+  resolution and detector model; measured data compared with the simulation.
+* **Interfaces:** the `ultrafast` command line, the Python package (`pip install ultrafast-engine`), a C API and any .NET language; a Model
+  Context Protocol server with 16 tools for AI agents.
+* **Plugins:** fitting (transforms, fits to recorded data, backward propagation), gpu (CUDA, OpenCL and Apple Metal), hitran (gas lines), ao
+  (adaptive optics), twin (digital twin) and zemax (export from OpticStudio).
+* **Validation:** 1695 component checks against analytic answers, 12 published experiments replicated, cross-checks against pyNLO, LightPipes
+  and HAPI, 581 Python tests and more than 1000 C# tests, and 67 worked examples re-run in CI.
+* **Stable formats:** system files (format 3) and run specs (format 2), with migrations of older files on load.
 
 ## Next
 
-Version 1.1.0 and after, most useful first. Each item says what is done when it is done.
+**Next: 1.1.0**, the first release after 1.0.0, in rough order. Each item says what is done when it is done.
 
-1. **Agents (extensions of the shipped pack and server):** the 16 MCP tools, six skills and seven evals are shipped. To do: score all seven evals with a live agent (only the mandatory one has been scored:
-   Sonnet and Haiku passed) and with a third agent family (Codex, Cursor), with an adapter that reads their transcripts; MCP tools `twin_design` (the next measurement to take) and `twin_track` (drift);
-   a user pack that mentions nothing of the repository's development rules.
-2. **Speed and GPU:** for rapid calculations on the device. In this order: (a) the plasma term of χ(2) crystals (ionisation in BBO, LBO, KTP) in the coupled-wave kernel, 1-D first and then spatial, parity 1e-9 with the CPU;
-   (b) rate-equation gain with spectrally resolved ASE for amplifier chains, so that a regenerative-amplifier scan runs on the device; (c) FROG, d-scan and cross-correlator traces as batched 2-D transforms on the device;
-   (d) spatial χ(2) and spatial mixed precision; (e) multi-GPU studies and Apple Metal single precision for quick-fidelity scans. Benchmarks on a data-centre GPU (full-rate FP64) are missing; the current ones are an RTX 3060 Ti and an Apple M3 CPU ([speed](docs/reference/speed.md#benchmarks)).
-3. **Design plugins** (separate plugins; each emits ordinary `.ufs` objects that the core re-checks): *coating design* (R, T, group delay and GDD over band, angle and polarisation; then design against a goal; then tolerance Monte Carlo) and
-   *crystal design* (custom crystals from index data; quasi-phase-matching domain engineering). Both use the fitting plugin's estimators.
-4. **Engine accuracy and elements:**
-   * a carrier-resolved path for pulses near one optical cycle (the carrier frame is done: the window moves with the pulse carrier);
-   * the Kerr-lensed beam carried to later elements, and field snapshots along z inside an element (evolution maps within one fibre or crystal);
-   * glass in beam splitters and polarising splitters; delayed-response window planning for generic time responses and rotational revivals;
-   * built-in metal mirrors (Ag, Au, Al) from a published table; frequency-dependent effective area; a schema file for study specs.
-5. **Examples and documentation:** convert the remaining example groups to the template (README structure, `example.json`, lint): `Wavefronts`, `LaserSystems`, `Nonlinear`, then the others, in waves; a complex-field shaping example with a phase-only SLM; the convergence history of the Fox-Li resonator example.
-6. **More paper replications** (`docs/papers/`): polarisation, diffraction, supercontinuum, hollow-fibre compression, OPCPA design, SPIDER, d-scan.
-7. **Quality gates in CI:** test coverage and static typing (mypy) as checks on every pull request; net48 tests on a Mono runner.
+1. **Fibres:** a frequency-dependent effective area A_eff(ω) and a set shock time in each fibre; saturated rate-equation gain with spectrally
+   resolved ASE; fibre tapers; a hollow-capillary (Marcatili) gas waveguide on the same fibre model.
+2. **Nonlinear physics:** self-steepening with A_eff(ω) and a user shock time; a Kerr-lensed beam carried to later active elements; `cellMode`
+   as an element option and a run mode, with astigmatic injection; a two-trace `multiFrog` retrieval that finds the right minimum from its
+   default start.
+3. **Pulse switching:** a `pockelsCell` element and a pulse picker for repetition-rate studies.
+4. **GPU speed:** the plasma term of χ(2) crystals on the device; rate-equation gain with spectrally resolved ASE on the device, so that a
+   regenerative-amplifier scan runs there; FROG, d-scan and cross-correlator traces as batched transforms on the device; spatial χ(2) and
+   spatial mixed precision; multi-GPU studies. Benchmarks on a data-centre GPU at full double-precision rate are added to the
+   [speed](docs/reference/speed.md#benchmarks) page.
+5. **Design plugins:** *coating design* (reflection, transmission, group delay and GDD over band, angle and polarisation; design against a
+   goal; tolerance Monte Carlo) and *crystal design* (custom crystals from index data; quasi-phase-matching domain engineering). Both emit
+   ordinary system-file objects that the core checks, and both use the fitting plugin's estimators.
+6. **Fitting estimators:** a Bayesian-optimisation estimator, then ensemble Kalman filtering and spatio-temporal transform operators.
+7. **Measured constants:** crystal band gaps from published optical-gap measurements (BBO, LBO, KDP, KTP, LiNbO₃); the CS₂ and BaF₂ nonlinear
+   values and the rotational Raman constants of N₂, O₂, CO₂ and H₂ checked against their sources; the LBO and LiNbO₃ extraordinary-ray forms.
+8. **OpticStudio:** the [hardware checklist](docs/plugins/zemax.md) run on a licensed OpticStudio installation; then Zernike aberrations, paraxial
+   ABCD matrices from operands, prism pairs and Martinez stretchers, crystal surfaces, and a menu-integrated extension.
+9. **Paper replications:** more published results in [`papers`](docs/papers/README.md), by topic: multipass-cell compression and NER, Yb lasers,
+   Ti:sapphire oscillators and amplifiers, OPA and OPCPA, fibres and capillaries, χ(2) mixing, filaments, contrast and d-scan.
+10. **Agents:** all seven agent evals scored with a live agent, and a third agent family (Codex, Cursor) through its transcript adapter.
+11. **Single-shot cross-correlator:** a component with air scatter, stripe filters, reflection spikes and fibre-array readout.
 
 ## Later
 
-* **Waveguides and gain:** hollow-capillary gas waveguides, tapers, saturated rate-equation gain in fibres with spectrally resolved ASE.
-* **Cross-polarised-wave generation** in the spatial and carrier-resolved models and on the GPU (the 1-D version exists).
-* **Fitting:** ensemble Kalman and Bayesian-optimisation estimators, learned field operators, spatio-temporal transform operators.
-* **Zemax depth** (needs the user's OpticStudio installation): Zernike aberrations, paraxial ABCD matrices from operands, prism pairs and Martinez stretchers, crystal surfaces, a menu-integrated extension.
-* **A catalogue** of materials, coatings, crystals and substrates checked against published sources, with the user's own entries beside them. Users bring vendor data; none is shipped.
-* **Single-shot cross-correlator** as a component (crystal propagation, air scatter, stripe filter, face reflections, fibre array); the `multiFrog` two-trace case; the birth phase of tunnelling electrons.
-* **Known limits that are planned work:** resonators as graphs, thermal-stress birefringence patterns, very large delayed-light grids, detector presets, live-data plugins.
-
-Ideas and priorities are tracked in issues; contributions are welcome (`CONTRIBUTING.md` in the repository).
+* **Waveguides and gain:** cross-polarised-wave generation in the spatial and carrier-resolved models and on the GPU; ray-based ASE for bulk
+  crystals and disks, with parasitic lasing.
+* **Thermal and stress effects:** thermal-stress birefringence patterns of gain rods, and larger grids for delayed light.
+* **Plugins and packaging:** a live-data plugin, machine-learned surrogate plugins, a NuGet package of the engine, and an OpticStudio User
+  Extension for one-click use.

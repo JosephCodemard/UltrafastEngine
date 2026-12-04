@@ -15,7 +15,7 @@ src/UltrafastEngine.Core             the physics engine (net10.0 + net48, no dep
 src/UltrafastEngine.Native           C API exports (+ include/ultrafast.h); NativeAOT -> ultrafast.dll/.so/.dylib
 src/UltrafastEngine.Cli              `ultrafast` command line (Windows/macOS/Linux)
 plugins/fitting                      fitting plugin: transforms, calibration fits, backward propagation (C# + Python module)
-plugins/zemax                        experimental OpticStudio plugin (see plugins/zemax.md; not needed for anything else)
+plugins/zemax                        OpticStudio export plugin (see plugins/zemax.md; not needed for anything else)
 plugins/gpu                          gpu plugin: CUDA and OpenCL compute back-ends
 plugins/hitran                       hitran plugin: gas absorption and dispersion lines (C# + Python downloader)
 schemas/                             JSON Schemas of system files and run specs (editor completion)
@@ -60,7 +60,7 @@ Works on Intel and Apple-silicon Macs and on x64 / ARM64 Linux: the core is mana
 SSE2 on x64 and NEON on ARM64.
 
 ```bash
-dotnet build UltrafastEngine.sln                      # everything (the experimental zemax plugin builds against stubs, with one warning)
+dotnet build UltrafastEngine.sln                      # everything (the zemax plugin builds against ZOS-API stubs when OpticStudio is not installed, with one warning)
 dotnet run --project tests/UltrafastEngine.Tests -f net10.0
 dotnet run --project src/UltrafastEngine.Cli -- run docs/examples/GettingStarted/spm-plate/plate.ufs docs/examples/GettingStarted/spm-plate/run.json -o results
 ```

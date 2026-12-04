@@ -228,7 +228,7 @@ constrained (warning); n2 per layer comes from
 `n2_m2_per_w` (by layer name `H` / `L` or material name), else from the catalogue (`unset_n2` names the materials with n2 = 0).
 
 **Damage-limiting layer.** It is the layer with the largest peak local intensity eta = (n / n0) |E|^2 at the carrier, divided by `relative_threshold[material]`
-when given. The catalogue's damage thresholds are unverified (WP K4), so none is applied by default; for a margin in fluence use the
+when given. The catalogue's damage thresholds are not applied by default; for a margin in fluence use the
 [calculators](../reference/calculators.md#coatings-calccoatings).
 
 **Synthetic test** (`CoatingFitTests`):
@@ -314,7 +314,7 @@ carrier segment follows the Kerr segment (they nearly commute over a dispersionl
 carrier layers; `peakLayerCarrierDensityM3` scales it to the most loaded layer by (eta_max / eta_eff)^K.
 
 **Inputs.** `stack` takes the coatings plugin's stack (a design generator's `stack` works); material names are looked up in the system's `materials`, then in the
-catalogue. The n2 of a layer is the catalogue's (`Ta2O5` 6.2e-19 m^2/W is the only verified film value) unless `n2M2PerW` gives it by material or layer name; the
+catalogue. The n2 of a layer is the catalogue's (`Ta2O5`, 6.2e-19 m^2/W, from Jung 2021) unless `n2M2PerW` gives it by material or layer name; the
 note names the materials whose n2 is 0. `aoiDeg` and `polarization` (`s`, `p`) set the geometry. With `linear` (default true) the stack's reflection r(omega)
 follows the nonlinear part as an ordinary linear term (grid planner, transfer cache, backward propagation). For fitting, give tables instead of a stack:
 `gammaTable` {wavelengthsNm, n2LeffM3PerW} and in `carriers` `leffM`, `layerIndex` and `enhancement` (or `enhancementTable` {wavelengthsNm, enhancement}, read at

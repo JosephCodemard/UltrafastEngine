@@ -69,7 +69,7 @@ more) are listed in [Instruments](reference/instruments.md).
 | **Polarisation** | Jones calculus with s/p basis transport along folded paths; thin and thick waveplates (multi-order, zero-order, compound, birefringent dispersion), polarisers, rotators, Faraday rotators | waveplates, polariser leakage, periscope basis transport, Faraday double pass |
 | **Ghosts** | double reflections inside plates, windows, ND filters, rods, crystals, gain media and thick lenses, with mode overlap from walk-off and wedge; the replicas are part of the field, so nonlinear elements downstream act on them | delay 2 n_g d / c and level R², Kerr-generated pre-pulse ∝ B² (example 22) |
 | **Kerr nonlinearity** | SPM / XPM with the full isotropic χ(3) tensor, delayed Raman response (Blow–Wood, Lin–Agrawal, Hollenbeck–Cantrell, user) as a tensor with isotropic and anisotropic parts (nonlinear ellipse rotation, circular vs linear light), self-steepening, user responses n(t, I) in co-moving and lab time; adaptive interaction-picture Runge–Kutta solver | SPM vs analytic, fundamental soliton, Raman / steepening directions; NER rotation and circular/linear phase vs analytic (≤ 2 %); **pyNLO**: higher-order soliton with and without Raman (< 0.5 %) |
-| **Liquids and cubic crystals** | built-in CS2 (Kedenburg index, electronic plus orientational n2 with a purely anisotropic delayed response) and BaF2; cubic Kerr anisotropy σ with a cut axis and azimuth for cross-polarised-wave generation; a delayed response of any kind can carry an anisotropic fraction up to 1.5 (purely orientational) | CS2 index and GDD (0.3 %), circular/linear phase and NER against the Hellwarth tensor, XPW ∝ sin²(4β) in a [001] cut; the CS2 n2 and split and the BaF2 n2 and σ are unverified literature values |
+| **Liquids and cubic crystals** | built-in CS2 (Kedenburg index, electronic plus orientational n2 with a purely anisotropic delayed response) and BaF2; cubic Kerr anisotropy σ with a cut axis and azimuth for cross-polarised-wave generation; a delayed response of any kind can carry an anisotropic fraction up to 1.5 (purely orientational) | CS2 index and GDD (0.3 %), circular/linear phase and NER against the Hellwarth tensor, XPW ∝ sin²(4β) in a [001] cut; the CS2 n2 and split and the BaF2 n2 and σ are built-in values (see Physics under [Limitations](#limitations)) |
 | **Fibres** | Taylor coefficients or dispersion curves, γ or γ(z), a frequency-dependent effective area (Lægsgaard form) and a set shock time, loss and gain (flat, spectral, scaled to an output), soliton number, fission length, dispersive-wave resonance; one-photon-per-mode noise and a coherence study | fundamental soliton, D(λ) = Taylor, loss / gain, tapered B-integral, dispersive-wave phase matching; photon number with A_eff(ω), shock steepening against the kinematic solution; **pyNLO** with Lin–Agrawal Raman and gain (< 0.5 %); supercontinuum benchmark (Dudley 2006) |
 | **Gases** | density-scaled refractivity and n₂; rotational Raman of N₂, O₂, CO₂, H₂ and air (tensor response); photo-ionisation (PPT, ADK, Keldysh, MPI) and Drude plasma with avalanche, recombination and ionisation losses | impulsive rotational response, PPT multiphoton order and tunnelling limit, electron density = ∫W dt, plasma blue shift |
 | **χ(2) crystals** | SHG, SFG, DFG, OPA / OPCPA; birefringent and quasi-phase matching (averaged or domain-resolved, chirped gratings); non-collinear OPA, DFG and SFG, with crossing beams and recorded output angles; walk-off and spatial depletion on grids; phase-matching calculator | Armstrong tanh², OPA cosh² and Manley–Rowe, sinc² detuning, handbook angles; **pyNLO** DFG in PPLN (< 0.7 %) |
@@ -94,8 +94,8 @@ tools: [Assets](assets/README.md).
   of BBO, LBO, KDP, KTP and LiNbO₃ are estimates from the transmission edge). Ionisation that cannot matter is skipped automatically in bulk elements, with a note.
 * **Does circular light become elliptical on a mirror at an angle?** Yes when the mirror is a real surface: bare glass or metal (a material
   with n and k), a thin-film stack, or a `table` coating with s and p phases; checked against the Fresnel equations. An ideal mirror (no
-  coating) and `ideal` / `ar` / `gdd` coatings give s and p the same phase and keep circular light circular. There are no built-in metals: load
-  one from refractiveindex.info.
+  coating) and `ideal` / `ar` / `gdd` coatings give s and p the same phase and keep circular light circular. Silver, gold and aluminium are built in (a published table, Rakić 1998);
+  other metals come from refractiveindex.info.
 * **Self-steepening?** On by default in every nonlinear model (the (1 + Ω/ω₀) factor, shock time 1/ω₀), with a per-element switch.
 * **Do thick optics add dispersion?** Plates and windows, thick waveplates (different group delay on the two axes), thin-film polariser
   substrates, Faraday crystals, lenses with `thicknessM`, and polarisers (Glan prisms) with `material` and `thicknessM` do. Ideal polarisers and
@@ -113,8 +113,8 @@ Capabilities that depend on outside software or are not needed by everyone are p
   Levenberg–Marquardt, CMA-ES or MCMC (or your own estimator), priors, instrument-response parameters, three result
   layers (simulated, inferred, believed), an influence map and provenance; a fitted system file for new inputs; and
   backward propagation of a measured field to the input.
-* **zemax** (experimental) — exports a sequential OpticStudio system to a system file. Not tested against a real OpticStudio;
-  see [Zemax plugin](plugins/zemax.md) for its status.
+* **zemax** — exports a sequential OpticStudio system to a system file. It needs OpticStudio Professional or Premium on Windows
+  and your own ZOS-API assemblies ([Zemax plugin](plugins/zemax.md)).
 * **gpu** — CUDA and OpenCL compute back-ends for 1-D and spatial envelope propagation (double precision by default; `compute.precision: "mixed"` evaluates the nonlinear operator of 1-D envelope and χ(2) elements in single precision, `"single"` also the state and the linear step, so FP32-only GPUs such as Apple's run them), and native CPU
   FFTs (Apple Accelerate, FFTW) ([GPU](plugins/gpu.md)).
 * **hitran** — gas absorption and dispersion from HITRAN line lists (Voigt lines, TIPS partition sums) in air gaps and
@@ -189,36 +189,36 @@ the same way ([Plugin system](reference/plugins.md)).
 
 **Software**
 
-* 1.0.0 is on PyPI (`pip install --pre ultrafast-engine`, platform-independent wheel; the NativeAOT library and a NuGet package are built from source or come with the release assets).
+* The Python package is on PyPI (`pip install ultrafast-engine`): a platform-independent wheel that runs the managed engine and needs
+  the .NET 10 runtime. The NativeAOT library (no .NET at run time) is built from source or comes with the release assets. There is no NuGet package.
 * GPU back-ends (`gpu` plugin: CUDA, OpenCL) run 1-D envelope and spatial envelope propagation (with the rotational Raman
   of gases and `expression` / two-photon / extra-Kerr time responses); response callbacks, position-dependent properties, carrier-resolved fields, spatial χ(2) models, amplifiers and ionisation in spatial elements run on the CPU (1-D χ(2) crystals and ionisation in 1-D envelope elements run on the device). Apple GPUs
   (no double precision) run only with `compute.precision: "single"`, and only 1-D envelope and χ(2) elements; otherwise macOS uses the Accelerate FFT on the CPU ([GPU](plugins/gpu.md)).
-* The zemax plugin has never been run against a real OpticStudio ([status](plugins/zemax.md)).
 
 ## Known limitations
 
 What is open in 1.0.0, each with what to do about it. The
 [roadmap](roadmap.md) says when these are planned to close.
 
-**Not yet verified on the target machines**
+**Platforms and hardware outside the routine test runs**
 
-* **Windows and OpticStudio.** 1.0.0 is verified on macOS arm64 and on Linux in CI. The CUDA and OpenCL back-ends on real Windows GPUs, the `net48` build under the
-  real .NET Framework 4.8 and the zemax plugin with a real OpticStudio have not been run. Check a GPU run against the CPU
-  (`compute` back-end off) before relying on it.
-* **Zemax.** The plugin's steps Z1 to Z4 are tested only against a fake OpticStudio. The real ZOS-API member
-  names, the layout of the Zernike (ZERN) data, the units of ENPD / EXPD and the sign of the optical path difference (`opdSign`, default -1) are unconfirmed until
-  the hardware checklist (`plugins/zemax/HARDWARE-CHECKLIST.md` in the repository) has run. If the sign check of the checklist (step 4b) fails, set `"opdSign": 1` and report it
-  ([Zemax plugin](plugins/zemax.md)).
+* **Platforms.** The test suite runs in CI on Linux. The maintainer also runs it by hand on macOS arm64 (no macOS runner is available to
+  the repository) and on Windows 11, where the `net48` build runs on the .NET Framework 4.8 and the CUDA and OpenCL tests run on an
+  NVIDIA RTX 3060 Ti. AMD and Intel OpenCL devices and data-centre NVIDIA cards are not covered. Check a GPU run against the CPU
+  (`compute` back-end off) when the device is new to you.
+* **Zemax.** The plugin's ZOS-API calls are tested against a fake OpticStudio. The checks that need a licensed OpticStudio are in
+  `plugins/zemax/HARDWARE-CHECKLIST.md` in the repository: the member names, the layout of the Zernike (ZERN) data, the units of ENPD /
+  EXPD and the sign of the optical path difference (`opdSign`, default -1). If the sign check (step 4b) gives the opposite sign, set
+  `"opdSign": 1` and report it ([Zemax plugin](plugins/zemax.md)).
 
 **Numbers in the examples**
 
-* **Example numbers moved** after three engine changes. The carrier frame now follows the pulse carrier, so group delays are referenced to it. The Raman kernel
-  is normalised to unit sum on the time grid, so `spatial-kerr` now gives B = 1.55 rad (was 1.4) and a wavefront radius of -70 mm (was -81 mm). Free electrons born
-  from a tunnelling rate now take their drift energy (the `filament` example loses 8.1 % of its energy to ionisation in the frequency-resolved model). The
-  `contrast-chain` curve flattens onto the correlator's own floor of -56.5 dB. Quote these numbers, not those of older write-ups.
+* **Example numbers follow three numerical rules of 1.0.0.** The carrier frame follows the pulse carrier, so group delays are referenced to it. The Raman kernel
+  is normalised to unit sum on the time grid, so `spatial-kerr` gives B = 1.55 rad and a wavefront radius of -70 mm. Free electrons born
+  from a tunnelling rate take their drift energy (the `filament` example loses 8.1 % of its energy to ionisation in the frequency-resolved model). The
+  `contrast-chain` curve flattens onto the correlator's own floor of -56.5 dB.
 * **Chaotic cases differ between machines.** A case with a large B (the `supercontinuum` example, B = 118 rad) is sensitive to rounding: Linux and macOS differ in the fourth digit. The examples quote fewer digits for such cases; do the same when you compare.
-* **The shock time of 0.56 fs** in the `supercontinuum` example comes from a secondary source (the published value in Dudley, Genty and Coen, Rev. Mod. Phys. 78, 2006; the
-  paper itself was not read). The test checks the engine's own consistency (soliton number, dispersive-wave resonance), not the published spectrum. Leave `shockTimeS` at its default
+* **The shock time of 0.56 fs** in the `supercontinuum` example is the value quoted for the fibre in Dudley, Genty and Coen (Rev. Mod. Phys. 78, 2006). The test checks the engine's own consistency (soliton number, dispersive-wave resonance), not the published spectrum. Leave `shockTimeS` at its default
   1/omega0 (0.443 fs at 835 nm) if you do not need to match that paper.
 
 **Physics limits**
