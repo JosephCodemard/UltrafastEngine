@@ -116,14 +116,17 @@ namespace UltrafastEngine.Plugins.Fitting
             }
         }
 
-        // content digests of files, remembered by (length, last write time) so a data file is read once per change, not per evaluation
+        // content digests of files, remembered by (length, last write time) once the file is older than 3 s, so a data file is read once per change, not per evaluation
         private static readonly Dictionary<string, (long Len, long Ticks, string Hash)> FileMemo = new Dictionary<string, (long, long, string)>();
 
         private static string Digest(string path)
         {
             var fi = new FileInfo(path);
+            // A memo entry is trusted only when the file was last written well before now: a rewrite of the same length inside the
+            // timestamp resolution (about 10-16 ms on Windows) leaves (length, time) unchanged, so recent files are always re-read.
+            bool settled = DateTime.UtcNow - fi.LastWriteTimeUtc > TimeSpan.FromSeconds(3);
             lock (FileMemo)
-                if (FileMemo.TryGetValue(path, out var m) && m.Len == fi.Length && m.Ticks == fi.LastWriteTimeUtc.Ticks) return m.Hash;
+                if (settled && FileMemo.TryGetValue(path, out var m) && m.Len == fi.Length && m.Ticks == fi.LastWriteTimeUtc.Ticks) return m.Hash;
             string h;
             try { using (var sha = SHA256.Create()) using (var f = File.OpenRead(path)) h = Convert.ToBase64String(sha.ComputeHash(f)); }
             catch (IOException) { h = "unreadable"; }

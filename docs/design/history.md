@@ -928,3 +928,9 @@ TOCC trace without its peak row is normalised by its own largest value (warned i
 
 A TOCC trace whose peak row is missing now warns (an error under strict options). Tests `ComponentTests.Pedestal_ToccWithoutPeakRow_Warns`
 and `PedestalDecompositionTests.CliBranch_RunsFromFilesAndWritesTheDecomposition`.
+
+## Stage XX -- WP fix-16: warm-start key and coarse file times  (2026-12-04, `dev/wp-fix-16`)
+
+`WarmStartCache.Key` hashed data files but memoised the digest by (length, last write time); a same-length rewrite within the
+timestamp resolution (Windows) kept the stale digest. The memo is now used only for files older than 3 s. Not run on Windows
+(reasoned from the code); the new test forces the same length and time on every platform.
