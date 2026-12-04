@@ -191,6 +191,21 @@ that did not attach cannot pass as 100 %.
 
 To measure Python yourself: `pip install pytest-cov` and, in `python/`, `python -m pytest tests -k "not pynlo and not lightpipes" --cov=ultrafast --cov-report=term`.
 
+## Verified status
+
+The last recorded runs, which the README badges follow:
+
+| check | result |
+|---|---|
+| C# tests (`--slow`, net10.0) | 1042 passed, 0 failed, 13 skipped (GPU and HAPI gates) |
+| Python tests (`python/tests`, with pyNLO) | 581 passed |
+| component checks (`tests/components/`) | 1695 of 1695 |
+| paper replications (`docs/papers/`) | 12 paper folders, each with its `paper.json` and comparison |
+| platforms | macOS arm64 (Apple M3, OpenCL and Metal devices), Windows with an NVIDIA RTX 3060 Ti (CUDA and OpenCL), Linux CI (PoCL) |
+
+The changelog (`CHANGELOG.md` in the repository root) records the counts of each release. Checks that need hardware
+the maintainers may lack are listed in the internal hardware checklists (`docs/design/hardware-checklists.md`).
+
 ## pyNLO
 
 `python/tests/test_pynlo.py` runs the same fibre in pyNLO and UltrafastEngine (identical grid, dispersion, gamma,

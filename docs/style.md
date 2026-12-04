@@ -147,7 +147,7 @@ copies. WP C3 (2026-11-26) checked the values below.
 | critical power | P_cr = 3.77 λ² / (8π n0 n2) | [Nonlinear](reference/nonlinear.md) |
 | pulse-averaged B estimate on a device ensemble | 8 to 15 % off with a delayed Raman response | [Nonlinear](reference/nonlinear.md#b-integral) |
 | timings and memory of a large panel (1920 × 1080, one frequency) | 2.2 s, 260 MB held (Apple M3) | [Speed](reference/speed.md#benchmarks) |
-| test counts | C# 668 passing (fast run), Python 439 passing | `PROJECT_STATUS.md` (dated runs); the README badges follow it |
+| test counts | C# 1042 passing (`--slow`), Python 581 passing | [Testing](testing.md#verified-status) (dated runs); the README badges follow it |
 
 ## Warnings and errors
 
@@ -294,7 +294,7 @@ suffix (`"wavelength": 1030e-9` instead of `"wavelengthM"`); counts, ratios and 
 
 Hits that existed when the linter was added are in `build/style_lint_baseline.txt` (moving a line does not matter; changing it does).
 A new hit fails the `docs-and-examples` CI job. Fix the prose; if a line must keep its wording (a quoted title), end it with
-`<!-- style: ignore -->`. `docs/style.md` itself, the generated reference files and `docs/design/notes/` are not scanned.
+`<!-- style: ignore -->`. `docs/style.md` itself and the generated reference files are not scanned.
 A test in `python/tests/test_style_lint.py` checks that a seeded violation fails.
 
 ## Checklist before a commit

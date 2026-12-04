@@ -1,5 +1,5 @@
 // SingleShotPropagationTests.cs -- the single-shot cross-correlator with the crystal propagated by the chi(2) stepper
-// ("model": "propagated", Instruments/SingleShotPropagation.cs; design note docs/design/notes/s1-single-shot-propagated.md).
+// ("model": "propagated", Instruments/SingleShotPropagation.cs; design rationale in docs/design/architecture.md).
 // References: the thin-crystal limit is the third-order correlation of the analytic crossCorrelator; the undepleted plane-wave
 // sum-frequency law F_3 = (w_3 G L)^2 integral F_T F_S dt / (cos a cos b) with G = d sqrt(2 / (eps0 c^3 n_T n_S n_3)); the depth rectangle
 // L |dz_T - dz_S| / c of the analytic instrument for a thick crystal; Manley-Rowe photon balance.

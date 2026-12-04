@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Repository cleanup (2026-12-04, WP prune)**
+- Removed the internal work-package material (`docs/design/` coordinator, handoff, internal roadmap and notes; `build/wp/`) and `PROJECT_STATUS.md`; the verified status is in `docs/testing.md`, and `docs/design/history.md` is a short record per stage.
+
 **Fixes after WP MF1 (2026-12-04, WP fix-15)**
 - A measured `trace: "tocc"` file without its main-peak row is divided by its own largest value and gave a pedestal far too strong without a message: the run now warns (what happened, where, the fix) when that value is less than 100 times the median of the other rows, and `ULTRAFAST_STRICT_OPTIONS=1` makes it an error. New C# tests `ComponentTests.Pedestal_ToccWithoutPeakRow_Warns` and `PedestalDecompositionTests.CliBranch_RunsFromFilesAndWritesTheDecomposition` (the `ultrafast run` pedestal-decomposition branch). The Windows, import and pedestal pages no longer carry status hedging.
 

@@ -13,7 +13,7 @@ using static UltrafastEngine.Tests.U;
 
 namespace UltrafastEngine.Tests
 {
-    /// <summary>Fixes from the reference audit (work package C4, docs/design/notes/reference-audit-*.md): declared defaults and keys
+    /// <summary>Fixes from the reference audit (work package C4 of the reference audit, history stage 45): declared defaults and keys
     /// agree with the code, declaration links point at existing pages, the biaxial crystal class is inferred, the crystal detune moves
     /// phi in the XY plane, the memory estimate counts a nonlinear spatial element, and the CLI energy line does not print a gain as a percentage.</summary>
     [TestArea("Reference audit fixes (C4)")]
