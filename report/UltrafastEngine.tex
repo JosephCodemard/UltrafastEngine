@@ -23,11 +23,22 @@
 \setlength{\emergencystretch}{3em}
 \renewcommand{\arraystretch}{1.15}
 \setlength{\headheight}{14pt}
+\definecolor{ufblue}{HTML}{336EB0}
+\definecolor{ufnavy}{HTML}{18202C}
+\definecolor{uforange}{HTML}{C85A28}
+\newcommand{\footlogo}{\includegraphics[height=0.85cm]{figures/logo-small.pdf}}
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{UltrafastEngine v1.0.0}
-\fancyhead[R]{\nouppercase{\leftmark}}
-\fancyfoot[C]{\thepage}
+\fancyhead[L]{\color{ufnavy}\small Ultrafast Engine \ver}
+\fancyhead[R]{\color{ufnavy}\small\nouppercase{\leftmark}}
+\fancyfoot[L]{\color{ufnavy}\small Ultrafast Engine technical report}
+\fancyfoot[R]{\color{ufnavy}\small\thepage\hspace{0.6em}\raisebox{-0.3cm}{\footlogo}}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{ufblue}\leaders\hrule height 0.5pt\hfill}}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{ufblue}\leaders\hrule height 0.5pt\hfill}}
+\renewcommand{\headrulewidth}{0.5pt}
+\renewcommand{\footrulewidth}{0.5pt}
+\setlength{\footskip}{1.6cm}
+\fancypagestyle{plain}{\fancyhead{}\renewcommand{\headrule}{}\renewcommand{\headrulewidth}{0pt}}
 \setcounter{tocdepth}{2}
 
 % Code and identifiers (underscores and braces allowed; no backslashes inside).
@@ -41,13 +52,35 @@
 \newcommand{\unit}[1]{\,\mathrm{#1}}
 \newcommand{\tabsize}{\small}
 
-\title{\textbf{UltrafastEngine \ver}\\[0.3em]
-\large Nonlinear ultrafast pulse propagation through optical systems:\\ models, physics, validation and performance}
-\author{The UltrafastEngine authors}
-\date{December 2026}
+\hypersetup{pdftitle={Ultrafast Engine v1.0.0},pdfauthor={Joseph Codemard}}
 
 \begin{document}
-\maketitle
+\pagenumbering{alph}
+\begin{titlepage}
+\thispagestyle{empty}
+\centering
+\vspace*{\fill}
+\includegraphics[width=0.85\textwidth]{figures/logo-large.pdf}\\[2.5em]
+{\color{ufblue}\rule{0.5\textwidth}{1.2pt}}\\[1.2em]
+{\color{ufnavy}\large Nonlinear ultrafast pulse propagation through optical systems}\\[0.3em]
+{\color{ufnavy}\large Technical report}
+\vspace*{\fill}
+\end{titlepage}
+\pagenumbering{arabic}
+\thispagestyle{plain}
+\begin{center}
+{\color{ufnavy}\fontsize{34}{40}\selectfont\bfseries Ultrafast Engine\par}
+\vspace{0.6em}
+{\color{ufblue}\Large Version 1.0.0\par}
+\vspace{0.5em}
+{\large December 2026\par}
+\vspace{1.6em}
+{\large Joseph Codemard\par}
+{\small\code{jac318@bath.ac.uk}\par}
+\vspace{1.4em}
+{\color{ufblue}\rule{0.6\textwidth}{0.8pt}}
+\end{center}
+\vspace{0.8em}
 \begin{abstract}
 \noindent UltrafastEngine \ver{} simulates the propagation of ultrashort laser pulses through complete table-top
 optical systems: stretchers and compressors, amplifiers, multi-pass cells, fibres, crystals, gas paths, mirrors and
@@ -60,7 +93,7 @@ published reference values used by the test suite, and the headline results of t
 the engine. It closes with example figures produced by the repository's own examples and with benchmarks that
 state the machine and the date of every measurement.
 \end{abstract}
-
+\clearpage
 \tableofcontents
 \clearpage
 

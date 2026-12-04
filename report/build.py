@@ -30,6 +30,11 @@ def main() -> int:
         print("latexmk not found; install a TeX Live (see report/README.md)", file=sys.stderr)
         return 2
     BUILD.mkdir(exist_ok=True)
+    # The logo PDFs are generated from assets/logo/make_logo.py; refresh them when the generator is newer.
+    gen = ROOT / "assets" / "logo" / "make_logo.py"
+    logos = [HERE / "figures" / "logo-large.pdf", HERE / "figures" / "logo-small.pdf"]
+    if any((not f.exists()) or f.stat().st_mtime < gen.stat().st_mtime for f in logos):
+        subprocess.run([sys.executable, str(HERE / "make_logo_pdf.py")], check=True)
     cmd = ["latexmk", "-pdf", "-interaction=nonstopmode", "-halt-on-error", "-file-line-error",
            f"-outdir={BUILD}", f"{NAME}.tex"]
     r = subprocess.run(cmd, cwd=HERE, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
