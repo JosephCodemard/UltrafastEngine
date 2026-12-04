@@ -10,10 +10,16 @@ physics) and draws them in every style.
 
 ![the Mach-Zehnder in each style](hero.png)
 
+`styles/plot-styles.png` draws one data panel (the output power of the Mach-Zehnder) in the four styles, labelled; the [gallery](../../../gallery.md) uses it.
+
+![one data panel in each style](styles/plot-styles.png)
+
+`paper` and `science` are close (both serif, inward ticks, no grid); `paper` uses a line style per series, `science` its own colours.
+
 **Layout** (`schematics.py`): a Mach-Zehnder (`bs1`, arms `armA` / `armB` with 0 and 300 fs delay, `bs2`) run with a 100 fs, 1 nJ pulse at 1030 nm, and a
 ring-down etalon (two 80 % mirrors 10 mm apart joined by a loop) run with a cw source. About 5 s.
 
-**Run it** in the example folder. The CLI tab runs the example's script (all four styles, the compact figures and `hero.png`); the Python tab is its core for the three styles that need no extra package. With SciencePlots installed (`pip install ultrafast-engine[paper]`) the script's fourth style line becomes `mach-zehnder drawn in style science`.
+**Run it** in the example folder. The CLI tab runs the example's script (all four styles, the compact figures and `hero.png`); the Python tab is its core for the three styles that need no extra package. The `science` style needs SciencePlots (`pip install ultrafast-engine[paper]`); without it the script prints `style science not available (SciencePlots missing): skipped` instead of the `science` line and `hero.png` shows three rows. The committed `hero.png` was drawn with SciencePlots installed.
 
 === "CLI"
 
@@ -25,7 +31,7 @@ ring-down etalon (two 80 % mirrors 10 mm apart joined by a loop) run with a cw s
     mach-zehnder drawn in style ultrafast
     mach-zehnder drawn in style ultrafast-dark
     mach-zehnder drawn in style paper
-    style science not available (SciencePlots missing): skipped
+    mach-zehnder drawn in style science
     layout deterministic: True  nodes: 4
     ```
 
