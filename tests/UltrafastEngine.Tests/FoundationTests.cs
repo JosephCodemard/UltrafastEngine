@@ -16,6 +16,26 @@ namespace UltrafastEngine.Tests
     public class FoundationTests
     {
         [Test]
+        public void TestShards_PartitionTheTestSetExactly()
+        {
+            // --shard i/n (CI splits the suite this way): every test lies in exactly one shard, shards are similar in size, and the
+            // assignment is a fixed function of the name (FNV-1a), so it is the same on every platform and run
+            var names = typeof(FoundationTests).Assembly.GetTypes().SelectMany(t => t.GetMethods())
+                .Where(m => m.GetCustomAttributes(typeof(TestAttribute), false).Length > 0).Select(m => m.DeclaringType.Name + "." + m.Name).ToList();
+            Assert.True(names.Count > 500, "found the tests");
+            foreach (int n in new[] { 1, 2, 3, 5 })
+            {
+                var counts = new int[n];
+                foreach (var name in names) counts[Program.ShardOf(name, n)]++;
+                Assert.Equal(names.Count, counts.Sum(), "n=" + n + ": every test in exactly one shard");
+                Assert.True(counts.Min() > 0.7 * names.Count / n && counts.Max() < 1.3 * names.Count / n, "n=" + n + ": balanced, sizes " + string.Join(",", counts));
+            }
+            Assert.Equal(0, Program.ShardOf("A.B", 4), "fixed hash: FNV-1a of \"A.B\" is 0x54538ecc; mod 4 is 0 on every platform");
+            Assert.True(Program.TryParseShard("2/5", out int i, out int c) && i == 2 && c == 5, "parses i/n");
+            Assert.True(!Program.TryParseShard("0/5", out _, out _) && !Program.TryParseShard("6/5", out _, out _) && !Program.TryParseShard("x", out _, out _), "rejects bad shards");
+        }
+
+        [Test]
         public void Json_RoundTripCommentsTrailingCommas()
         {
             var v = JsonValue.Parse("{ // comment\n \"a\": [1, 2.5e-3, -4,], /* block */ \"b\": {\"c\": \"x\\ny\\u00e9\", \"d\": true, \"e\": null}, }").AsObject();

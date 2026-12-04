@@ -115,12 +115,15 @@ namespace UltrafastEngine.Tests
             var (sys, dir, mk) = Case(4);
             var a = Go(sys, mk(O())).Fit();
             // same file names, other content: the key hashes the file bytes, so nothing may come from the cache
-            var lines = File.ReadAllLines(Path.Combine(dir, "a.csv")).Select((l, i) => i == 0 ? l : l.Split(',')[0] + "," + R(double.Parse(l.Split(',')[1], CultureInfo.InvariantCulture) * 1.05)).ToArray();
+            // A uniform factor is not enough: the measured spectrum is compared after normalisation, so x1.05 can leave chi^2 equal up to
+            // rounding (the last bit then depends on the platform: it failed on Windows). A tilt across the band changes the shape.
+            var all = File.ReadAllLines(Path.Combine(dir, "a.csv"));
+            var lines = all.Select((l, i) => i == 0 ? l : l.Split(',')[0] + "," + R(double.Parse(l.Split(',')[1], CultureInfo.InvariantCulture) * (1 + 0.5 * i / all.Length))).ToArray();
             File.WriteAllLines(Path.Combine(dir, "a.csv"), lines);
             var b = Go(sys, mk(O()));
             var cold = Go(sys, mk(O("warmStart", false)));
             SameBits(cold.Fit(), b.Fit(), "changed data");
-            Assert.True(Bits(a.Chi2Final) != Bits(b.Fit().Chi2Final), "the changed data change chi^2 (so a stale hit would show)");
+            Assert.True(Math.Abs(a.Chi2Final - b.Fit().Chi2Final) > 1e-6 * Math.Abs(a.Chi2Final), "the changed data change chi^2 (so a stale hit would show)");
         }
 
         [Test(Category = "fitting")]

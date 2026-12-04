@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1051 tests** in 115 classes. **741** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1046 tests** in 114 classes. **735** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -26,7 +26,6 @@ Every C# test of the engine: **1051 tests** in 115 classes. **741** of them chec
 | [Coatings plugin: design generators and tolerances (K6)](#coatingdesigntests) | `CoatingDesignTests` | 8 | 8 |
 | [Coatings: Level 1 nonlinear coating (K8a)](#coatingnonlineartests) | `CoatingNonlinearTests` | 6 | 6 |
 | [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
-| [Coatings: validation levels 2 and 3 of the nonlinear coating (K9)](#coatingvalidationtests) | `CoatingValidationTests` | 6 | 6 |
 | [Coatings plugin: linear analysis (K5)](#coatingstests) | `CoatingsTests` | 12 | 11 |
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#componenttests) | `ComponentTests` | 25 | 19 |
 | [CPU FFTs and compute back-ends](#computetests) | `ComputeTests` | 5 | 1 |
@@ -49,7 +48,7 @@ Every C# test of the engine: **1051 tests** in 115 classes. **741** of them chec
 | [Fitting plugin: pulse energy scale](#fittingenergyscaletests) | `FittingEnergyScaleTests` | 4 | 3 |
 | [Memory safety: fitting](#fittingmemorytests) | `FittingMemoryTests` | 2 | 2 |
 | [Fitting plugin: shape metrics](#fittingshapetests) | `FittingShapeTests` | 11 | 11 |
-| [Foundations: JSON, expressions, NPZ, FFT, dispersion maths, materials, Fresnel, thin films, Treacy](#foundationtests) | `FoundationTests` | 10 | 7 |
+| [Foundations: JSON, expressions, NPZ, FFT, dispersion maths, materials, Fresnel, thin films, Treacy](#foundationtests) | `FoundationTests` | 11 | 7 |
 | [FROG geometries: PG, SD, XFROG, kind inference](#frogkindstests) | `FrogKindsTests` | 5 | 5 |
 | [Gain catalogue consistency (Fuchtbauer-Ladenburg)](#gaincatalogueconsistencytests) | `GainCatalogueConsistencyTests` | 2 | 2 |
 | [Gain media, pumping, thermal lens and position-dependent properties](#gaintests) | `GainTests` | 10 | 6 |
@@ -474,19 +473,6 @@ Fitting plugin: coating operators and hold.
 | `Resonance_ImpulseResponse_IsZeroBeforeZeroAndTheAnalyticExponentialAfter` | a causal response is analytic in the upper half plane: the Lorentzian all-pass (x - ig)/(x + ig) has h(t) = -2g exp(-g t) for t > 0 and nothing before | 1e-3 of the peak (band-limited sum) |
 | `Resonance_WithReflectanceDip_StaysCausal` | Lorentz oscillator + all-pass: Kramers-Kronig consistent amplitude and phase | 1e-3 of the peak |
 
-## CoatingValidationTests
-
-Coatings: validation levels 2 and 3 of the nonlinear coating (K9).
-
-| test | reference | tolerance |
-|---|---|---|
-| `Carriers_DensityEnergyAndBlueShift_AgreeWithTheAnalyticValues` | free carriers (K = 3 in the H layers, Kerr off), Gaussian pulse I0 exp(-4 ln2 t^2 / T^2): mean density sigma_K rho_n I0^K T sqrt(pi / (4 K ln2)) int eta^K dz / L_H (Couairon & Mysyrowicz, Phys. Rep. 441, 47 (2007), no depletion); K-photon energy K hbar omega_c rho L_H; Drude blue shift k_c \|dn_D / rho\| P sigma_K rho_n I0^K / sqrt(K + 1) with P = int eta^K w dz; the three levels and both collision times | density 1 % (independent for Level 3; for Levels 1 and 2 it checks the time quadrature, as they use the same eta^K integral), ionisation energy 2 %, blue shift 3 % (measured 0.2-1.2 %), carrier phase at the peak of Levels 1 and 2 within 10 % of Level 3 (measured 2.5 and 7 %: the read-out depends on when each level applies rho(t) against the stack delay; the blue shift does not); energy 1e-5 |
-| `Commands_ReturnTheDocumentedKeys` | the JSON commands: coatings.nonlinear_tmm, coatings.fdtd (with linearCheck) and coatings.nonlinear_compare return the documented keys; the FDTD refuses oblique incidence and layers thinner than one cell | keys present; errors raised |
-| `Fdtd_Linear_EqualsTheTransferMatrix_AndConservesEnergy` | the transfer matrix (core ThinFilm): complex r of a bare surface (phase pi), one layer, a 20-layer mirror (quarter-waves at 1000 nm, so no layer fits the lattice) and a Gires-Tournois mirror, on the band where the 20 fs probe spectrum exceeds 1e-3 of its peak; second-order convergence in the cell size; R + T = 1 of the lossless stacks | \|r_FDTD - r_TMM\| < 1e-3 at 192 cells per wavelength (measured 2e-4 or less); 1e-12 (bare surface); R + T - 1 below 1e-8 (the ring-down beyond the window) |
-| `LevelOne_AgainstTheFdtd_OnATwentyLayerStackAndAGti_BWithinTenPercent` | WP K9 acceptance: Level 1 (the K8a weight, B = k_c n2Leff(omega_c) I) against the 1-D nonlinear FDTD (an independent solution of Maxwell's equations with D = eps0 (n^2 E + chi3 E^3)) on a 20-layer stack and a Gires-Tournois mirror, 300 fs, B at the peak of the reflected pulse; Level 2 (quasi-static nonlinear transfer matrix) against the FDTD where the stack's group delay is below 0.2 of the pulse; the K8a operator itself (spectral weight, self-steepening) measured the same way; energy conserved and the phase odd in n2 at first order | Level 1: 4 % at first order, 10 % at B = 3.5e-2 rad (measured 0.8 and 2.8 % at B = 3.5e-3 rad, 8 and 6 % at 3.5e-2 rad: the self-consistent field, second order); the K8a operator 1 % at low B; Level 2: 5 % (measured 2.3 % on the 20 layers, 3.8 % on the GTI, whose group delay is 0.11 of the pulse); energy 1e-5 |
-| `LevelTwo_AtLowIntensity_IsLevelOne` | Level 2 at low intensity is first order: its B equals Level 1's k_c n2Leff(omega_c) I (the sliced transfer matrix is the brute force of CoatingNonlinearTests), with and without the self-consistent field | 2e-3 (measured 9e-4: the quasi-static ordering of phase and reflection) |
-| `ShortPulseOnTheGti_IsFlagged_AndLevelOneIsRecorded` | the quasi-static validity flag: a 60 fs pulse on the Gires-Tournois mirror (group delay 33 fs, ratio 0.55) is flagged; Level 1 and the FDTD are recorded there (the borderline case of the WP) | flag present; Level 1 within 15 % of the FDTD (measured in the test output) |
-
 ## CoatingsTests
 
 Coatings plugin: linear analysis (K5).
@@ -871,6 +857,7 @@ Foundations: JSON, expressions, NPZ, FFT, dispersion maths, materials, Fresnel, 
 | `Json_RoundTripCommentsTrailingCommas` | -- | -- |
 | `Materials_IndicesMatchReferenceValues` | Ciddor (1996) air at 633 nm; Schott N-BK7 and Malitson fused silica n_d | 2e-05, 1 %, 3 % |
 | `Npz_WriteReadRoundTrip` | -- | -- |
+| `TestShards_PartitionTheTestSetExactly` | -- | -- |
 | `ThinFilm_QuarterWaveArAndBraggMirror` | quarter-wave AR and Bragg mirror (analytic thin-film results) | 1e-10, 1e-09 |
 
 ## FrogKindsTests

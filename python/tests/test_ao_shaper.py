@@ -136,14 +136,18 @@ def test_damage_limit_keeps_the_peak_power_below_the_limit():
 
 @requires_engine
 def test_amplitude_genes_match_a_spectrum_within_the_range():
-    """With the amplitude free in [0, 1] on 12 control points, the rms difference to a 12 nm Gaussian target spectrum falls at least 4 times; the mask carries the amplitudes (all inside the range, largest more than 10 times the smallest)."""
+    """With the amplitude free in [0, 1] on 12 control points, the rms difference to a 12 nm Gaussian target spectrum falls at least 4 times; the mask carries the amplitudes (all inside the range, largest at the middle of the band and more than 3 times the smallest).
+    Why 3 and not 10: the 64 pixels span only +-32 nm. The 30 fs input has a 1/e half-width of 18.6 nm, the target 12 nm, so the
+    best amplitude (intensity ratio target / input, square root) at the band edge is exp(-0.5 (32^2/12^2 - 32^2/18.6^2)) = 0.126 of the
+    centre, a ratio of 8 at best; the edge pixels also carry little light, so the cost hardly depends on them and the optimiser leaves
+    them at 0.06 to 0.2 (Linux, arm64 and macOS differ in the last bits of a closed-loop run)."""
     sh = SpectralShaper("sh", pixels=64, pixel_pitch_m=200e-6, dispersion_m_per_m=2e5, spot_radius_m=60e-6, center_wavelength_m=800e-9)
     w = np.linspace(700e-9, 900e-9, 400)
     tgt = {"wavelength_m": w, "intensity": np.exp(-((w - 800e-9) / 12e-9) ** 2)}
     r = optimise_shaper(b.system("s", [b.gap("g", 0.0, medium="Vacuum"), sh]), "sh", {"signal": "spectrum", "spectrum": tgt}, spec=SPEC,
                         constraints={"control_points": 12, "optimise_amplitude": True, "amplitude_min": 0.0, "amplitude_max": 1.0}, max_evaluations=600)
     amp = np.asarray(r["masks"]["sh"]["amplitude"])
-    assert r["signal"] < r["baseline_signal"] / 4 and amp.min() >= 0.0 and amp.max() <= 1.0 + 1e-12 and amp.max() > 10 * amp.min()
+    assert r["signal"] < r["baseline_signal"] / 4 and amp.min() >= 0.0 and amp.max() <= 1.0 + 1e-12 and amp.max() > 3 * amp.min() and abs(int(np.argmax(amp)) - len(amp) // 2) <= 8
 
 
 @requires_engine

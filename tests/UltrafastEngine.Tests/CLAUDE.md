@@ -9,6 +9,8 @@
 * Run: build `-f net10.0`, then `dotnet bin/Release/net10.0/UltrafastEngine.Tests.dll <filter...>` (substring of
   `Class.Method`; a filter includes slow tests) or `--slow` for all. Mono: `mono bin/Release/net48/UltrafastEngine.Tests.exe --slow`
   (unset `ULTRAFAST_STRICT_OPTIONS`). Add `--verbose` for timings.
+* Shards (CI): `--shard i/n` runs the tests whose `Class.Method` FNV-1a hash mod n is i-1 (stable, an exact partition, combines with a filter and
+  `--slow`); `--list` prints the selected names only. Do not use `string.GetHashCode` for anything that must agree between runs.
 * Physics tests compare against an analytic result or a published value and declare it:
   `[Test(Reference = "Treacy, IEEE JQE 5, 454 (1969)", Tolerance = "0.1 %")]`, with detail in a comment. Tolerances: as tight as
   the numerics allow, with a reason. Every test class has `[TestArea("...")]`.
