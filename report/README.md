@@ -1,0 +1,38 @@
+# Technical report: UltrafastEngine v1.0.0
+
+`UltrafastEngine.pdf` (repository root) is a LaTeX report of about 40 pages: what the engine does, the model levels, the
+physics with its equations, elements, instruments, retrieval, the plugins (coatings, adaptive optics, GPU back-ends and
+others), the validation evidence (analytic and published references, twelve replicated papers), example figures and
+benchmarks. The source is in this folder.
+
+## Build
+
+```bash
+report/build.sh          # or: python3 report/build.py
+```
+
+The command runs `latexmk -pdf` (pdflatex and BibTeX), writes `report/build/UltrafastEngine.pdf`, copies it to
+`UltrafastEngine.pdf` in the repository root and prints the page count. It exits with an error when the log shows an
+undefined reference or citation, a missing figure or file, a Unicode character the fonts cannot set, or a BibTeX
+warning, and when the PDF is above 8 MB. It needs a TeX Live with `latexmk` (on macOS `/Library/TeX/texbin`, which the
+script adds to `PATH`); the document uses only packages of a basic TeX Live (no `siunitx`, `titlesec`, `enumitem`).
+
+## Files
+
+| file | content |
+|---|---|
+| `UltrafastEngine.tex` | preamble, title, abstract, the list of sections |
+| `sections/01-introduction.tex` ... `10-summary.tex` | one file per section |
+| `references.bib` | the published results the tests and the replication folders use |
+| `figures/*.jpg` | the example overview figures (`docs/examples/*/*/hero.png`), downsampled |
+| `make_figures.py` | rebuilds `figures/` from the examples (needs Pillow); the files are committed, so the build does not |
+| `build.py`, `build.sh` | the build and its checks |
+
+## Rules for changes
+
+* Facts come from the documentation and the code: copy numbers from the reference pages, `docs/testing.md`,
+  `docs/reference/speed.md` and the paper READMEs; every benchmark keeps its machine and date.
+* Figures are the repository's own example figures. Never add a licensed paper PDF or a figure from a paper.
+* Text is ASCII LaTeX (write `\"u`, not a Unicode letter, and transcribe equations by hand); keep to the style guide
+  (`docs/style.md`: British spelling, units in prose).
+* Rebuild and commit `UltrafastEngine.pdf` after a change to the sources.

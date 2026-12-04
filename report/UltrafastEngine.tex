@@ -1,0 +1,80 @@
+% UltrafastEngine v1.0.0 -- technical report.
+% Build: report/build.sh (or python3 report/build.py). Packages: standard TeX Live only.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs,array,tabularx,longtable}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{url}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{UltrafastEngine v1.0.0}
+\fancyhead[R]{\nouppercase{\leftmark}}
+\fancyfoot[C]{\thepage}
+\setcounter{tocdepth}{2}
+
+% Code and identifiers (underscores and braces allowed; no backslashes inside).
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\ver}{v1.0.0}
+\newcommand{\Dd}{\mathrm{d}}
+\newcommand{\ii}{\mathrm{i}}
+\newcommand{\ee}{\mathrm{e}}
+\newcommand{\Aeff}{A_\mathrm{eff}}
+\newcommand{\Pcr}{P_\mathrm{cr}}
+\newcommand{\unit}[1]{\,\mathrm{#1}}
+\newcommand{\tabsize}{\small}
+
+\title{\textbf{UltrafastEngine \ver}\\[0.3em]
+\large Nonlinear ultrafast pulse propagation through optical systems:\\ models, physics, validation and performance}
+\author{The UltrafastEngine authors}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+\noindent UltrafastEngine \ver{} simulates the propagation of ultrashort laser pulses through complete table-top
+optical systems: stretchers and compressors, amplifiers, multi-pass cells, fibres, crystals, gas paths, mirrors and
+coatings, with virtual instruments that read the result the way a laboratory device would. It is a C\# engine with a
+command-line tool, a C API, a Python package and plugins for fitting, coatings, adaptive optics, HITRAN gas lines,
+digital twins and GPU computing (CUDA, OpenCL and Metal). This report describes what the engine does, how its models are
+organised from the temporal envelope up to the full spatial field, the equations behind each physical effect, the
+elements, instruments and retrieval methods, the plugins, and the evidence that the numbers are right: analytic and
+published reference values used by the test suite, and the headline results of twelve published papers reproduced with
+the engine. It closes with example figures produced by the repository's own examples and with benchmarks that
+state the machine and the date of every measurement.
+\end{abstract}
+
+\tableofcontents
+\clearpage
+
+\input{sections/01-introduction}
+\input{sections/02-models}
+\input{sections/03-physics}
+\input{sections/04-elements}
+\input{sections/05-retrieval}
+\input{sections/06-plugins}
+\input{sections/07-validation}
+\input{sections/08-examples}
+\input{sections/09-benchmarks}
+\input{sections/10-summary}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+\end{document}

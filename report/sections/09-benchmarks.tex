@@ -1,0 +1,172 @@
+\section{Benchmarks}\label{sec:bench}
+
+All timings come from the repository's speed page, which names the machine, the date and the script or test that
+produced each one. They show the order of magnitude, not a promise: they depend on the machine, the load and the problem.
+Where a bench was repeated, timings varied by a factor of two to three between repeats (the CPU figures most), and each
+GPU figure is one measurement. \code{ultrafast devices --benchmark} times your own devices.
+
+\paragraph{Machines.}
+\emph{Apple M3}: 8 cores, 16\,GB, macOS, .NET~10, Accelerate FFT.
+\emph{Windows desktop}: Intel Core i7-12700F (12 cores, 20 threads), 16\,GB, Windows~11, NVIDIA GeForce RTX 3060~Ti
+(8\,GB, FP64 at 1/64 of FP32, driver 610.88, CUDA 13.3), .NET 10.0.402, measured 2026-12-01 in an ordinary desktop session
+(the card also drove the display).
+
+\subsection{CPU: FFT providers and scaling}
+
+The CPU FFT is one process-wide provider: Apple Accelerate on macOS, FFTW on Windows and Linux when installed, and a
+managed implementation everywhere (radix-4 Stockham for powers of two, mixed radix and Bluestein otherwise) that is the
+only provider of the .NET Framework build. A native provider is used only after it reproduced the managed FFT on test
+vectors to a relative error below $10^{-12}$. Element-wise kernels use 128-bit SIMD (SSE2 on x64, NEON on ARM64).
+Table~\ref{tab:cpu} gives the time of one run of a scalar fibre of 0.5\,m with Kerr, self-steepening and Raman (200\,fs,
+5\,nJ) and of a 200-point scan of its length.
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}rr@{\qquad}rrrr@{}}
+\toprule
+$N$ & one run & $N$ & \code{parallel} 1 & \code{parallel} 4 & \code{parallel} 8 \\
+\midrule
+1024 & 42\,ms & 4096 & 19.8\,s & 7.2\,s & 5.3\,s \\
+4096 & 109\,ms & 16384 & 96\,s & 36\,s & 30\,s \\
+16384 & 0.48\,s & & & & \\
+65536 & 2.3\,s & & & & \\
+\bottomrule
+\end{tabular}
+\caption{Left: one run of the fibre (median of 5, first excluded). Right: whole-study time of a 200-point scan of the fibre length. Apple M3, 2026-11-18.}
+\label{tab:cpu}
+\end{table}
+
+\subsection{Parameter studies against a loop}
+
+A study freezes the grid, caches the unchanged prefix of the system, skips instruments no output reads and runs points in
+parallel batches. Table~\ref{tab:study} compares it with the same points run as independent calls.
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+case & points & loop & study & gain & allocated (loop / study) \\
+\midrule
+\code{mpc-argon}, last gap length & 20 & 6.4\,s & 1.2\,s & $\times5.3$ & 2.5\,GB / 1.9\,GB \\
+\code{spm-plate}, plate length & 200 & 0.94\,s & 0.65\,s & $\times1.4$ & 2.3\,GB / 0.79\,GB \\
+\code{spm-plate}, input GDD & 200 & 0.88\,s & 0.45\,s & $\times2.0$ & 2.3\,GB / 0.85\,GB \\
+\bottomrule
+\end{tabular}
+\caption{Studies against loops (\code{tools/bench}; Apple M3, 2026-11-26). Outputs of the multi-pass cell agree to $10^{-11}$ relative.}
+\label{tab:study}
+\end{table}
+
+\subsection{GPU: speed-up against the CPU}
+
+The device runs the whole adaptive integration, so every stage, FFT and step-control decision stays on the GPU. Launch
+latency (a few microseconds per kernel) dominates small problems: below about 8192 samples the CPU is faster, and
+\code{auto} keeps those elements on the CPU. The gain grows with $N$ because the CPU cost grows as $N\log N$ per FFT
+while the GPU stays near its launch floor. Tables~\ref{tab:gpu3060} and~\ref{tab:gpum3} give the wall time of one run of
+the GPU self-test plate (5\,mm, Kerr, Raman and self-steepening, 100\,fs, 2\,\textmu J, window 2\,ps; median of 3 after a
+warm-up).
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+problem & CPU, dbl & CUDA, single & CUDA, dbl & OpenCL, single & OpenCL, dbl \\
+\midrule
+scalar, $N=4096$ & 0.079\,s & 0.071\,s ($\times1.1$) & 0.108\,s & 0.095\,s ($\times0.83$) & 0.091\,s \\
+scalar, $N=16384$ & 0.311\,s & 0.091\,s ($\times3.4$) & 0.105\,s & 0.119\,s ($\times2.6$) & 0.131\,s \\
+scalar, $N=65536$ & 2.52\,s & 0.324\,s ($\times7.8$) & 0.476\,s & 0.363\,s ($\times6.9$) & 0.566\,s \\
+vector, $N=4096$ & 0.098\,s & 0.031\,s ($\times3.2$) & 0.051\,s & 0.039\,s ($\times2.5$) & 0.043\,s \\
+vector, $N=16384$ & 0.428\,s & 0.061\,s ($\times7.0$) & 0.074\,s & 0.062\,s ($\times6.9$) & 0.077\,s \\
+vector, $N=65536$ & 3.16\,s & 0.237\,s ($\times13$) & 0.439\,s & 0.240\,s ($\times13$) & 0.486\,s \\
+\bottomrule
+\end{tabular}
+\caption{CUDA and OpenCL on the RTX 3060~Ti (Windows desktop, 2026-12-01, \code{tools/bench single}); speed-up over the CPU in double precision in brackets.}
+\label{tab:gpu3060}
+\end{table}
+
+On this consumer card the FP64 rate is 1/64 of FP32, yet the double-precision runs are at most twice as slow as single
+precision, which points to runs limited by memory traffic and launches rather than by arithmetic (not profiled).
+Data-centre cards with full-rate FP64 (A100, H100) were not measured.
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+problem & CPU, double & Apple GPU, OpenCL, single & Apple GPU, Metal, single \\
+\midrule
+scalar, $N=4096$ & 0.058\,s & 0.099\,s & 0.062\,s \\
+scalar, $N=16384$ & 0.26\,s & 0.11\,s ($\times2.3$) & 0.21\,s ($\times1.3$) \\
+scalar, $N=65536$ & 4.6\,s & 0.60\,s ($\times7.6$) & 0.59\,s ($\times7.7$) \\
+vector, $N=4096$ & 0.069\,s & 0.037\,s ($\times1.9$) & 0.028\,s ($\times2.5$) \\
+vector, $N=16384$ & 0.35\,s & 0.066\,s ($\times5.3$) & 0.061\,s ($\times5.8$) \\
+vector, $N=65536$ & 5.0\,s & 1.05\,s ($\times4.7$) & 0.50\,s ($\times9.9$) \\
+\bottomrule
+\end{tabular}
+\caption{Metal and OpenCL on the Apple M3 GPU in single precision (macOS 27.2.1, .NET 10.0.402, 2026-11-30). The two are equally fast within the factor-of-two spread of these timings.}
+\label{tab:gpum3}
+\end{table}
+
+\subsection{Device ensembles for parameter studies}
+
+With a GPU back-end the points of a study run as one ensemble: every one-dimensional element of every point is integrated
+in the same kernel launches, each point with its own steps, so launch latency is paid once per step for all points.
+Table~\ref{tab:ensemble} gives the whole study time (compile, nominal run, all points) of a 200-point scan of the plate
+length of a Kerr plus Raman plate, 3 to 6\,mm. The ensemble is 3 to 10 times faster than separate streams at $N=4096$
+and 1.9 to 3.0 times at $N=16384$. On this consumer card it matches a fully loaded 20-thread CPU at $N=4096$ and is
+1.6 times faster at $N=16384$ with CUDA (1.1 times with OpenCL). The ensemble result equals the CPU study.
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrp{3.1cm}p{2.6cm}@{}}
+\toprule
+case & CPU, par.\ 4 & CPU, par.\ 20 & GPU stream per point (CUDA / OpenCL) & GPU ensemble (CUDA / OpenCL) \\
+\midrule
+scalar, $N=4096$ & 4.2\,s & 1.7\,s & 9.5\,s / 17.4\,s & 1.7\,s / 1.7\,s \\
+vector, $N=4096$ & 5.6\,s & 2.4\,s & 5.1\,s / 7.8\,s & 1.7\,s / 1.8\,s \\
+scalar, $N=16384$ & 18.5\,s & 12.4\,s & 14.3\,s / 33.1\,s & 7.6\,s / 11.0\,s \\
+\bottomrule
+\end{tabular}
+\caption{200-point study (Windows desktop, 2026-12-01, \code{tools/bench ensemble}; one run after a 4-point warm-up).}
+\label{tab:ensemble}
+\end{table}
+
+\subsection{Reduced precision: accuracy}
+
+The \code{cpu-fp32} emulation rounds the nonlinear operator's input and result to single precision and is a lower bound of
+the error of a real single-precision kernel. Its energy error is $3\times10^{-10}$ to $6\times10^{-10}$ and its spectrum
+$L^1$ error $4\times10^{-10}$ to $10^{-9}$ on the three bench cases, but the intensity floor fails where it lies below
+about $10^{-8}$ of the peak (rounding noise of about $-85$\,dB fills it). Reduced precision is therefore acceptable for
+energy, spectrum and pulse shape and is refused when a contrast or pedestal instrument asks for more than about 70\,dB.
+Table~\ref{tab:fp32} gives the error of the GPU single-precision path against the double-precision CPU run (acceptance:
+energy $10^{-6}$, spectrum $L^1$ $10^{-4}$, B-integral $10^{-3}$).
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+case & energy & spectrum $L^1$ & $\max|\Delta I|/$peak \\
+\midrule
+\code{spm-plate} & $3\times10^{-11}$ to $2\times10^{-9}$ & $2\times10^{-8}$ & $4\times10^{-8}$ \\
+\code{mpc-argon} (20 passes) & $10^{-9}$ to $5\times10^{-9}$ & $10^{-6}$ & $9\times10^{-5}$ \\
+$N=3$ soliton with dispersive wave & $2\times10^{-11}$ to $9\times10^{-11}$ & $2\times10^{-9}$ & $6\times10^{-9}$ to $10^{-8}$ \\
+BBO type-I SHG & $7\times10^{-8}$ to $8\times10^{-8}$ & $3\times10^{-7}$ & $7\times10^{-7}$ to $8\times10^{-7}$ \\
+radial Kerr + Raman plate & $3\times10^{-10}$ to $8\times10^{-10}$ & $7\times10^{-9}$ to $9\times10^{-9}$ & $2\times10^{-8}$ \\
+radial BBO SHG, 20\,\textmu J (73\,\% conversion) & $7\times10^{-7}$ to $1.1\times10^{-6}$ & $4\times10^{-6}$ to $5\times10^{-6}$ & $2\times10^{-5}$ \\
+\bottomrule
+\end{tabular}
+\caption{Single precision on the Apple GPU and PoCL against the double-precision CPU (Apple M3, 2026-11-29 and 2026-11-30). The strongly driven radial SHG is the one case at the $10^{-6}$ energy limit; its double-precision reference has a step error of its own of $6\times10^{-5}$.}
+\label{tab:fp32}
+\end{table}
+
+Mixed precision (single-precision operator and FFTs, double state) on the RTX 3060~Ti gives energy errors of
+$4\times10^{-10}$ to $2\times10^{-9}$ for the plate and $6\times10^{-9}$ to $8\times10^{-9}$ for the 20-pass cell, with
+spectrum $L^1$ errors of $2\times10^{-8}$ and $10^{-6}$. CUDA and OpenCL agree. Mixed precision is 0.9 to 1.9 times as fast
+as double on the same device and does not pay at $N=4096$.
+
+\subsection{Further benchmarks}
+
+A spatial single-frequency panel of $1920\times1080$ samples on a $2048\times1280$ grid (modulator, 0.2\,m gap, beam
+profile) runs in 2.2\,s and holds 260\,MB after the run on the Apple M3 (2026-11-26), and 3.75\,s with the same memory on
+the Windows desktop (2026-12-01). A radial \code{spatial-kerr} run allocates 1.0\,GB, and a one-dimensional \code{spm-plate}
+run at $N=4096$ allocates 15\,MB. Real H$_2$O and CO$_2$ lines (202\,412) on a 2\,ns delayed-light grid cost 3.2\,s per line
+sum before the speed-up of the hitran plugin and 0.66\,s on 8 threads after it, and 0.002\,s when the same air meets the same
+grid again (Apple M3, 2026-11-30 and 2026-12-01).

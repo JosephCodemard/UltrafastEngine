@@ -1,0 +1,64 @@
+\section{What the engine does}
+
+UltrafastEngine \ver{} propagates an ultrashort pulse through a described optical system and reports what the pulse
+looks like at any point. The pulse is a two-polarisation field resolved in time and frequency. The system is a sequence,
+or a graph with named ports, of elements: dispersive and nonlinear media, plates, mirrors, gratings, prisms, lenses,
+crystals, fibres, gain media, polarisation optics, modulators, filters and instruments. The engine is built for
+table-top, open-air ultrafast optics. It does not trace rays: geometry enters through element parameters or through
+ray-traced data (a group-delay table, for example) that you supply.
+
+Three questions drive the design.
+\begin{itemize}
+\item \emph{What does the pulse do in my system?} The engine integrates the envelope equation through every
+  nonlinear element and applies every linear element exactly, one complex multiplication per frequency.
+\item \emph{What would my instrument show?} Spectrometers, autocorrelators, FROG and d-scan devices, cross-correlators,
+  cameras, wavefront sensors and more read the pulse where they are placed and report resolution-limited traces with
+  their settings recorded next to the data.
+\item \emph{Does the model agree with the lab?} Measured spectra can be the input pulse, any instrument can be compared
+  with a recording, and the fitting and digital-twin plugins adjust model parameters to measurements.
+\end{itemize}
+
+\subsection{Interfaces and platforms}
+
+A \emph{system file} (\code{.ufs}) describes the optics and a \emph{run specification} (\code{run.json}) describes one
+experiment on it: pulse, grid, physics switches, solver, probes, instruments, overrides and outputs. Both are JSON with
+comments. The engine offers four front ends over the same core.
+
+\begin{table}[H]
+\centering\tabsize
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+front end & use \\
+\midrule
+\code{ultrafast} command line & run, study, retrieve, schema, reference, devices, crystal and pulse calculators \\
+C API (\code{ultrafast.h}) & embed the engine in C or C++ programs; JSON commands through \code{uf_command} \\
+Python package \code{ultrafast} & typed builders that return the generated TypedDicts (full editor completion), \code{run}, studies, calculators, plotting \\
+plugins & fitting, coatings, adaptive optics (ao), hitran, twin, gpu, zemax; anyone can add elements, instruments, models, retrieval methods, compute back-ends and commands \\
+\bottomrule
+\end{tabularx}
+\caption{Front ends of UltrafastEngine \ver.}
+\end{table}
+
+The core targets .NET~10 and .NET Framework~4.8 (the latter for the OpticStudio add-in) and has no third-party NuGet
+dependency. \ver{} runs on Apple-silicon macOS, Windows and Linux. Outputs are \code{summary.json}, \code{result.npz} and
+CSV files. The Python package keeps full autocompletion: builders return the TypedDicts generated from the engine's
+schema.
+
+\subsection{Units and sign conventions}
+
+Everything is SI, with the unit in the key name (\code{lengthM}, \code{durationFwhmS}, \code{gddS2}, \code{energyJ}).
+A few inputs also accept convenience units where noted (\code{centerWavelengthNm}, \code{durationFwhmFs},
+\code{linesPerMm}, \code{aoiDeg}). The real field is $E(t)=\mathrm{Re}\{A(t)\,\ee^{-\ii\omega_0 t}\}$ with the envelope
+$A$ in $\sqrt{\mathrm{W}}$, so that $|A_x|^2+|A_y|^2$ is the instantaneous power (physics sign convention, as in Agrawal
+\citep{agrawal2019} and pyNLO \citep{pynlo}). Consequences that the test suite checks explicitly: multiplying $A(\omega)$
+by $\ee^{+\ii\phi(\omega)}$ with $\Dd\phi/\Dd\omega=\tau$ delays the pulse by $\tau$; positive group-delay dispersion
+(GDD) puts red light first; Kerr self-phase modulation (SPM) is $+\ii\gamma|A|^2A$; Raman scattering red-shifts.
+
+\subsection{Organisation of this report}
+
+Section~\ref{sec:models} describes the model hierarchy and the conventions of the compile-and-execute pipeline.
+Section~\ref{sec:physics} gives the physics, equation by equation, with the reference value each piece is tested
+against. Section~\ref{sec:elements} lists elements and instruments, Section~\ref{sec:retrieval} the pulse-retrieval
+methods and Section~\ref{sec:plugins} the plugins (coatings, adaptive optics, GPU back-ends and others).
+Section~\ref{sec:validation} collects the validation evidence, including twelve replicated papers.
+Section~\ref{sec:examples} shows figures from the repository's examples and Section~\ref{sec:bench} the benchmarks.

@@ -1,0 +1,157 @@
+\section{Validation}\label{sec:validation}
+
+\subsection{Approach}
+
+A physics change enters the engine only with a test against an analytic result, a published value or another code.
+The evidence has five layers.
+\begin{itemize}
+\item \textbf{Unit and physics tests.} More than 1100 C\# test methods on .NET~10 (and the same suite on .NET Framework 4.8),
+  and more than 570 Python tests including the pyNLO cross-checks. The generated validation matrix lists, for every
+  test, the analytic result, published value or other code it is checked against.
+\item \textbf{Component checks.} Ten families of scripts, covering linear optics, splitters, polarisation, crystals,
+  nonlinear media, spatial components and instruments, check 1695 of 1695 quantities against analytic answers and
+  produce plots in an HTML gallery.
+\item \textbf{Cross-code checks.} The engine's fibre and difference-frequency models are compared with pyNLO \citep{pynlo}.
+\item \textbf{Paper replications.} Twelve folders reproduce the headline numbers of published papers, or model one real
+  beamline, and compare them with the published values (Section~\ref{sec:papers}).
+\item \textbf{Examples that check themselves.} Every example and tutorial is rerun in continuous integration with unknown
+  keys treated as errors, and the numbers its README quotes are compared with the fresh run.
+\end{itemize}
+Continuous integration builds both runtimes, runs the C\# and Python tests on Linux, a coverage job and the strict
+documentation build. Device back-ends are checked against the CPU on every machine that has a usable device
+(Section~\ref{sec:bench}).
+
+\subsection{Analytic and published references}
+
+Table~\ref{tab:analytic} selects references by area; each row has its own test, named in the repository's testing page.
+Tolerances are the acceptance levels of the tests; observed errors are usually smaller.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{7.4cm}>{\raggedright\arraybackslash}p{2.7cm}@{}}
+\caption{Analytic and published references used by the test suite.}\label{tab:analytic}\\
+\toprule
+area & quantity and reference & agreement \\
+\midrule
+\endfirsthead
+\toprule
+area & quantity and reference & agreement \\
+\midrule
+\endhead
+numerics & FFT round trip, Parseval, delay sign, Stockham FFT against radix-2 and the DFT for every power of two; native FFT against the managed one & $10^{-12}$ \\
+materials & Ciddor air at 633\,nm; N-BK7 and fused-silica $n_d$; fused-silica GDD and TOD at 800\,nm; argon refractivity & $2\times10^{-5}$ to 3\,\% \\
+surfaces & Fresnel $R+T=1$; Brewster $r_p=0$; total internal reflection; quarter-wave AR; Bragg reflectance and group-delay sign & $10^{-9}$ to $10^{-12}$ \\
+linear optics & Treacy grating-pair GDD; sampled stretcher; chirped-mirror GDD per bounce; Beer--Lambert & $10^{-4}$ to 2\,\% \\
+Kerr, SPM & Gaussian SPM broadening against Agrawal eq.~4.1.15; B-integral; fundamental soliton over a period & $10^{-6}$ (phase), 1\,\% \\
+steppers & adaptive against fixed RK4IP & $10^{-4}$ ($L^2$) \\
+time responses & lab-time modulation: Bessel sidebands $J_n(m)$; callback and expression equal the built-in Kerr & 1\,\% (4\,\% carrier-resolved); $10^{-9}$ \\
+carrier-resolved & fundamental SPM phase equals $k_0n_2I_0L$; undepleted third harmonic $|A_3/A_1|=k_0n_2I_0L$; 1.5-cycle pulse against the simple-wave solution; carrier against envelope SPM in silica & 0.1\,\%, 1\,\%, $5\times10^{-4}$, 2\,\% \\
+vector Kerr, NER & circular / linear phase $2/3$; ellipse rotation $B\sin(2\chi)/3$; with anisotropic Raman $B\sin 2\chi[(1-f_R)/3+f_Rb/2]$ (Maker, Terhune and Savage \citep{maker1964}; Hellwarth tensor); NER-filter efficiency against the closed Jones form & 0.5--2\,\%; 0.2\,\% ($B=0.15$), 0.5\,\% ($B=1.1$) \\
+B-integral & pulse-averaged $1/\sqrt2$ (Gaussian), $2/3$ (sech$^2$); beam-averaged $1/2$ & $10^{-6}$, $10^{-4}$ \\
+Kerr lens & Ermakov solution at $P/P_c=0,0.5,1,2$; collapse distance $z_R/\sqrt{P/P_c-1}$; ratio $4/3.77$; virial law; thin-plate $B$ and focal length & $10^{-6}$, 1\,\%; $10^{-4}$; 0.3\,\%, 0.5\,\% \\
+XPW & $(B\sigma\sin4\beta/4)^2/\sqrt3$ (1-D); $/(3\sqrt3)$ (Gaussian beam); plane wave on the grid equals 1-D vector & 3\,\%, 0.3\,\%; 0.5\,\%, $10^{-9}$ \\
+$\chi^{(2)}$ & SHG against Armstrong's $\tanh^2$ \citep{armstrong1962} from 0.02 to 85\,\% conversion; OPA against $\cosh^2$ at gain 34; $\mathrm{sinc}^2$ angle detuning; cascaded $\chi^{(2)}$ phase; QPM averaged against domain-resolved & $2\times10^{-4}$; $10^{-3}$; 1\,\%; 2\,\% \\
+$\chi^{(2)}$ calculator & BBO type-I SHG 29.2$^\circ$ / 23.4$^\circ$ (800 / 1030\,nm), KDP 41.2$^\circ$, LBO $\varphi$ 11.6$^\circ$ / 13.8$^\circ$ / 31.7$^\circ$, KTP type II 24.0$^\circ$, BBO NOPA magic angle 2.55$^\circ$, MgO:PPLN periods 19.4 and 6.95\,\textmu m & 0.15$^\circ$ to 0.3$^\circ$ \\
+non-collinear OPA & mismatched parametric gain, transverse momentum, Manley--Rowe \citep{cerullo2003} & residual $-2\times10^{-8}$ \\
+gain & Frantz--Nodvik saturated gain; McCumber relation and the Yb:YAG $\sigma_e(1030\unit{nm})\approx2.1\times10^{-24}\unit{m^2}$; steady-state inversion; regenerative small-signal growth & 0.03\,\%; $10^{-9}$ to 15\,\%; 1\,\%; 0.2\,\% \\
+ASE & uniform inversion $n_{sp}h\nu\Delta\nu(G-1)$ per polarisation \citep{desurvire1994}; F\"uchtbauer--Ladenburg source & $10^{-12}$; $10^{-9}$ \\
+thermal lens & focal lengths of top-hat and Gaussian pumps; Innocenzi $f=\pi Kw_p^2/(P_h\,\Dd n/\Dd T)$; Koechner depolarisation $D=(1-\sin C/C)/4$ & $10^{-9}$; 5\,\%; 2\,\% \\
+ionisation & electron density $\rho_n\int W\Dd t$; Drude filter of a prepared plasma (15\,rad); Corkum drift energy; PPT multiphoton order and tunnelling limit; Keldysh silica rate against ``about 70'' & $10^{-8}$; 3\,\%; 30\,\% \\
+spatial & Hankel quadrature; Gaussian $w(z)$; thin Kerr lens; virial law; Bespalov--Talanov ripple growth; Talbot ripple & $10^{-12}$; 1\,\%; 2\,\%; $10^{-4}$; 6\,\% \\
+diffraction & round iris against the Fresnel integral; on-axis $4F\sin^2(\pi N/2)$; Airy ring $0.61\lambda z/a$; square aperture; absorbing boundary & 1\,\%; 1.5\,\%; 2\,\%; 2\,\%; $10^{-6}$ \\
+beams & Hermite--Gauss and Laguerre--Gauss radii $w\sqrt{2m+1}$; Bessel--Gauss core (Durnin); Airy lobe; zone plate, axicon, Young fringes & 0.5--5\,\% \\
+fibres & fundamental soliton; soliton number against pyNLO; Gordon's $T_0^{-4}$ Raman shift; hollow-capillary EH modes (Marcatili); dispersive-wave resonance for the Dudley benchmark ($N=8.7$, shock time 0.56\,fs) & 1--2\,\%; scaling; resonance position \\
+instruments & autocorrelation deconvolution, 8:1 interferometric ratio, spectrometer FWHM, d-scan optimum, FROG marginals & 1--5\,\% \\
+polarisation & waveplates, polariser leakage, Brewster window, periscope basis transport & $10^{-3}$ to $10^{-12}$ \\
+coatings & Bragg $R$ and band edge, Wigner relation, Gires--Tournois Airy formula, FDTD against transfer matrix & $10^{-12}$ to $10^{-3}$ \\
+retrieval & PG and SD trace tilts $2b/3$, $4b/3$; chirp recovery; Gerchberg--Saxton phase & 2\,\%; 3--6\,\%; 0.1\,rad \\
+GPU & device against CPU: field, B-integral, step count & $10^{-15}$ (double) \\
+\bottomrule
+\end{longtable}
+
+\subsection{Cross-code checks}
+
+\code{python/tests/test_pynlo.py} runs the same fibre through pyNLO's split-step solver and through the \code{fiber}
+element: a higher-order soliton ($N\approx2.4$) with Blow--Wood Raman, with the Lin--Agrawal model and with
+30\,m$^{-1}$ flat gain. Temporal profiles and spectra agree to 0.3\,\% (L$^1$ distance) with either Raman model and
+to 0.5\,\% with gain, and the reported soliton number matches $\sqrt{\gamma P_0T_0^2/|\beta_2|}$ to 2\,\%. One
+documented difference: the pinned pyNLO commit writes the oscillator part of the Lin--Agrawal response with a
+misprinted, unit-dependent normalisation, so the comparison reproduces pyNLO's weights explicitly while the engine
+follows the paper. Difference-frequency generation in MgO:PPLN agrees with pyNLO to 0.1--0.7\,\% in the small-signal
+regime and 0.5\,\% at a gain of 50.
+
+\subsection{Replicated papers}\label{sec:papers}
+
+Each folder in the repository's paper directory reproduces the headline results of one paper, or models one real
+beamline, and records what agrees, what does not and why. The papers' own figures are never reproduced; the plots carry
+the published numbers or formula. Where a paper does not give its inputs, the folder lists the assumption.
+Table~\ref{tab:papers} gives published and engine values side by side; all rows are kept, including those that differ.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{4.0cm}@{}}
+\caption{Published and engine values in the twelve replication folders.}\label{tab:papers}\\
+\toprule
+paper & quantity & published & engine \\
+\midrule
+\endfirsthead
+\toprule
+paper & quantity & published & engine \\
+\midrule
+\endhead
+Kane and Trebino 1993 \citep{kane1993} & PG, SD trace chirp-rate slopes & $2/3$, $4/3$ & 0.6667, 1.3333 \\
+ & SD retrieval, 6 seeds & sign of chirp & right on 6 of 6; GDD within 4.2\,\% of $+6247\unit{fs^2}$ \\
+ & SHG trace symmetry & symmetric in delay & $10^{-15}$ \\
+\addlinespace
+Kida et al.\ 2014 \citep{kida2014} & double FROG time direction & 6 of 6 & 16 of 16 starts (partly by construction) \\
+ & XFROG error ratio, wrong / right reference & 1.8--2.5 & 2.06 \\
+ & substrate GDD & 25.6\,fs$^2$ (path not specified) & 18.2\,fs$^2$ \\
+ & two-trace retrieval in the twin & --- & 13 of 16 starts \\
+\addlinespace
+Michelson and Morley 1887 \citep{michelson1887} & fringe shift, $D=11\unit{m}$ & 0.4 fringe & 0.4000; equal arms 0 (the null is built in) \\
+\addlinespace
+Perot and Fabry 1899 \citep{perot1899} & Airy coefficient & 80 & 80 \\
+ & coincidence periods & 311.9, 14.56515, 4.759901 & 311.914, 14.56515, 4.759902 \\
+\addlinespace
+Treacy 1969 \citep{treacy1969} & GDD and delay against eqs.~7, 8 & --- & $10^{-5}$ \\
+ & delay per cm & 0.58\,ps (printed) & 0.610 (equals eq.~5a) \\
+ & optimum separation & 10\,cm (printed) & 9.51\,cm \\
+ & TOD, eq.~17 & --- & eq.~17 is $1.76\times$ the exact value \\
+\addlinespace
+Shimizu 1967 \citep{shimizu1967} & fringe spacing to the extremity & stationary-phase formula & 1.02 of the formula \\
+ & red-side asymmetry & about 0.9 & 0.72--0.95 \\
+ & mean period & $10\pm3\unit{cm^{-1}}$ & $6.8\unit{cm^{-1}}$ ($n_2$, intensity, $\tau$ assumed) \\
+\addlinespace
+Liu et al.\ 2013 \citep{liu2013} & maximum NER transmissivity & about 0.66 & 0.667 \\
+ & contrast gain & 3.7 orders & 3.9 orders \\
+ & cleaned width & about 60\,fs & 158\,fs (CS$_2$ GDD in the 1-D model) \\
+\addlinespace
+Schulte et al.\ 2016 \citep{schulte2016} & bandwidth at 354 / 375 / 446\,W & 13.4 / 13.5 / 16.1\,nm & 13.6 / 14.1 / 17.2\,nm \\
+ & autocorrelation FWHM & 200\,fs & 207\,fs \\
+ & energy in main peak & about 75\,\% & 79\,\% \\
+ & B-integral at maximum power & about $5\pi$ & $6.7\pi$ \\
+\addlinespace
+Kaur et al.\ 2024 \citep{kaur2024} & NER efficiency ceiling, $\varepsilon=0.25$ / 0.18 & 58 / 69\,\% & analytic 60 / 68\,\% \\
+ & pressure and B of the optimum & about 350\,mbar, $B\approx6$ & differ with the assumed cell \\
+ & XPW peak input angle ([011] cut) & 64.5$^\circ$ from [01$\bar1$] & 25.5$^\circ$ from [100] (the same) \\
+ & XPW internal efficiency, 16 passes & 57--65\,\% & 26--53\,\% depending on the assumed beam radius \\
+\addlinespace
+Ma et al.\ 2018 \citep{ma2018} & window per cm, BBO & eqs.\ 1--2 & 32.4 / 37.6\,ps (800 / 1053\,nm), equal to $10^{-6}$ \\
+ & resolution, 1 / 1.5 / 2\,mm & about 1\,ps & 0.53 / 0.79 / 1.05\,ps \\
+ & BK7 replica spacing & about 11.3--11.8\,ps & 11.63\,ps \\
+ & replica I / II / III & $6\times10^{-4}$ / $2.7\times10^{-6}$ / $10^{-9}$ & $1.9\times10^{-3}$ / $3.7\times10^{-6}$ / $7.2\times10^{-9}$ (plate angle and coating unspecified) \\
+\addlinespace
+Maker et al.\ 1962 \citep{maker1962} & quartz fringe spacing & 13.9\,\textmu m (14 measured) & 13.71\,\textmu m \\
+ & KDP phase-matching angle & $52\pm2^\circ$ & $50.55^\circ$ \\
+ & $d_\mathrm{eff}$ against azimuth & $\sin2\varphi$ & follows at all 19 azimuths \\
+ & focusing gain & $100\times30$ & 123 for an area ratio of 225 (0.54 of the $1/$area law) \\
+\addlinespace
+Dubietis et al.\ 1992 \citep{dubietis1992} & transform limit, 155\,cm$^{-1}$ & 67\,fs & 67.8\,fs \\
+ & compression ratio; peak power & about 24; 0.9\,GW & 24.3; 0.93\,GW \\
+ & OPA stage gain at 2$^\circ$ crossing & --- & 6.9 (15.8 collinear) \\
+ & fibre output width & 155\,cm$^{-1}$ & 264\,cm$^{-1}$ \\
+ & grating separation; compressed duration & 170\,mm; 70\,fs & 202\,mm; 129\,fs \\
+\bottomrule
+\end{longtable}
+
+Several of the older papers are scans, and numbers that could not be read reliably are marked as soft checks in the
+folder: reported, never failing. The differences have identifiable causes: an input the paper does not state (the
+Schulte cell geometry, the Shimizu intensity, the Ma plate angle), a printed number that disagrees with the paper's own
+equation (Treacy's 0.58\,ps/cm against eq.~5a, which gives 0.610), or a model limit (the 1-D model's CS$_2$ GDD in the
+Liu pulse cleaner). Each folder ends with a per-quantity account of how well the science matched and the most likely reason.
