@@ -274,7 +274,7 @@ Models follow 0.1: **Opus** for device kernels and the physics-critical rows, **
 | MD1b | Sonnet | M | MD3 | Bayesian-optimisation estimator (`future-plugins.md` D2: Matern 5/2 GP, expected improvement) (3) | Branin minimum 0.397887 within 1e-2 in at most 60 evaluations | done 2026-12-02 |
 | ME1 | Sonnet | M | — | `ultrafast_ao.optimise_shaper` (3) | known GDD / TOD recovered; analytic compressor setting found | done 2026-12-02 |
 | K11 | Sonnet | M | K10, K9 | `docs/plugins/coatings.md`, worked examples, data copied into `docs/papers/` (2) | `mkdocs build --strict`; examples run strict | done 2026-12-04: page map and worked examples `chirped-mirror-nonlinear`, `coatings-reverse-engineering`; the vendor-curve data copy into `docs/papers/` is still open (refused by the permission system, files are in `../Experiments/` root) |
-| MF1 | Sonnet | M | all M*, K* | docs: hybrid air-glass MPC worked example, pedestal diagnosis guide, measured-data import, Windows install (3) | `mkdocs build --strict`; `/example-check` | open |
+| MF1 | Sonnet | M | all M*, K* | docs: hybrid air-glass MPC worked example, pedestal diagnosis guide, measured-data import, Windows install (3) | `mkdocs build --strict`; `/example-check` | done 2026-12-04 |
 | V2 | Haiku + Sonnet | S | all above | session 4 close: `/verify` (net10.0, net48, Python with pyNLO, examples strict, docs), `/regen`, counts, push, CI twice, alpha-4 candidate for the owner to tag | all tests pass | open |
 | V3 | Sonnet | M | V2 | session 5: owner's documentation findings, `v1.0.0` release files for all platforms, LaTeX report, prune `docs/design/`, `ROADMAP.md`, remove `PROJECT_STATUS.md` | owner's go-ahead; tags and PyPI are the owner's | open |
 

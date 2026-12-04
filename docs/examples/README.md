@@ -39,6 +39,7 @@ Kerr, plasma, Raman, supercontinuum, chi(2) conversion in gases, fibres and crys
 | example | old no. | interface | what it shows | run |
 |---|---|---|---|---|
 | [mpc-argon](Nonlinear/mpc-argon/README.md) | 03 | CLI + Python | 20-pass argon Herriott cell generated from Python; per-pass B, LIDT, compression | `python make_mpc.py; ultrafast run mpc.ufs run.json` |
+| [hybrid-air-glass-mpc](Nonlinear/hybrid-air-glass-mpc/README.md) | new | CLI + Python | a 12-pass air cell with a 1 mm fused-silica plate: mode matching, spectra with and without the plate, energy calibration, TOCC contrast and the sources of the pedestal | `python make_mpc.py; ultrafast run cell.ufs run.json` |
 | [carrier-resolved](Nonlinear/carrier-resolved/README.md) | 06 | CLI + Python | index modulated on the fs scale in lab time -> real-field propagation | `ultrafast run fast-index.ufs run.json` |
 | [spatial-kerr](Nonlinear/spatial-kerr/README.md) | 11 | CLI + Python | self-focusing with diffraction resolved (radial model), profile carried through free space; on-axis vs whole-beam spectra and autocorrelations (pinhole, slit, fibre in the far field) | `ultrafast run kerr.ufs run.json` |
 | [filament](Nonlinear/filament/README.md) | 24 | CLI + Python | a gas cell with rotational Raman and ionisation: blue shift, plasma density, retrieval of the output pulse from a simulated FROG | `ultrafast run cell.ufs run.json`, `ultrafast retrieve pcgpa results/result.npz` |

@@ -1843,3 +1843,12 @@ seed 7), 17 of 24 starts accepted, layers 34-38, hidden gamma_c within 0.8 std o
 the permission system refused the copy, so the reverse-engineering example runs on synthetic data only and the page says the vendor curves are not in yet. Gotchas: the shell's `ultrafast` can be an editable install of the main checkout
 (no K10); run examples in a worktree with `PYTHONPATH=<worktree>/python/src`. FDTD (and so `nonlinear_compare`) is normal incidence only.
 
+## Stage 134 -- WP MF1: hybrid air-glass MPC example, pedestal guide, measured-data import, Windows install  (2026-12-04, `dev/wp-mf1`, macOS arm64)
+
+Documentation only, on what M* and K* built. Example `docs/examples/Nonlinear/hybrid-air-glass-mpc`: 12-pass Herriott air cell (R = 1 m, L = 0.5 m from `reentrant_separation`, waist 0.377 mm) with a 1 mm fused-silica plate (AR 0.2 % per face, ghosts) at the waist, built by `make_mpc.py`;
+synthetic recordings by `make_data.py`. Numbers: 6.5 uJ, 250 fs sech^2; B 0.342 rad with the plate against 0.155 rad without; output TL 234.4 against 249.5 fs; transmission 94.83 % against 99.44 %; `pulse/energyScale` fit gives 6.52 uJ for a true 6.5 uJ;
+12 identical ghosts add in amplitude: post-pulse -32.4 dB at +9.75 ps = (12 R)^2 with R = 0.002 (window energy 5.73e-4 of the output); the input pedestal window (-60 to -25 ps) holds 2.7e-6 against 2.5e-6 from the file. Pages: `diagnosing-a-pedestal.md`, `measured-data-import.md`, `install-windows.md`.
+Findings: (1) `ultrafast run` ignored `analysis.pedestalDecomposition` (the CLI called `Executor.Execute`); fixed in `Program.cs` (one branch), no C# test added (the CLI is not called in-process by any test). (2) A TOCC trace given as `"trace": "tocc"` without its peak row is divided by its own largest value: the pedestal came out at 0.8 of the pulse (input energy 6.5 -> 106 uJ);
+documented in the import page, not changed. (3) A 1-D run with a thin plate at 5.4 x P_cr warns although the Kerr focal length is 53 m; the example explains it. (4) Decomposition windows must lie on the grid: a window at -60 ps on a 64 ps grid silently held only the part inside it (the example sets `grid.windowS`).
+**Not done:** the water-vapour FID, the fitted transform with GDD held, NER maps and shaping are linked from the example, not run in it (HITRAN lines are downloaded by the user; the others need a different system). The Windows page is untested on Windows.
+
