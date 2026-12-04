@@ -599,6 +599,91 @@ namespace UltrafastEngine.Tests
             }
         }
 
+        /// <summary>A spatial bulk element with photo-ionisation (WP MB4): radial or cartesian, 1024 samples over 1 ps, self-steepening on.</summary>
+        internal static RunResult SpatialPlasmaPlate(JsonObject compute, string material, JsonObject materials, JsonObject ionization, JsonValue pol, double energyJ, double lam,
+            double lengthM, double w0M, JsonObject transverse, double durationS = 50e-15, JsonObject extra = null)
+        {
+            var el = O("id", "p", "type", "bulk", "material", material, "lengthM", lengthM, "beam", O("kind", "gaussian", "w0M", w0M), "transverse", transverse);
+            if (extra != null) foreach (var kv in extra) el.Set(kv.Key, kv.Value);
+            if (ionization != null) el.Set("ionization", ionization);
+            var s = O("format", "ultrafast-system", "version", 2, "name", "spatial plasma", "elements", A(el));
+            if (materials != null) s.Set("materials", materials);
+            var pulse = O("shape", "gaussian", "centerWavelengthM", lam, "durationFwhmS", durationS, "energyJ", energyJ);
+            pulse.Set("polarization", pol);
+            var run = O("format", "ultrafast-run", "version", 2, "pulse", pulse, "grid", O("auto", false, "n", 1024, "windowS", 1e-12), "compute", compute, "physics", O("selfSteepening", true));
+            return Simulation.Run(Systems.SystemDescription.FromJson(s), Specs.RunSpec.FromJson(run));
+        }
+
+        /// <summary>The spatial plasma cases of <see cref="SpatialPlasma_IonisationInGlassAndGas_MatchesTheCpu"/>: name, closed-form rate (1e-9 parity) or table, run.</summary>
+        internal static (string Name, bool Exact, Func<JsonObject, RunResult> Run)[] SpatialPlasmaCases()
+        {
+            var argon = O("argon", O("gas", O("species", "Ar", "pressureBar", 1.0)));
+            JsonObject Radial(int pts, double r) => O("model", "radial", "points", pts, "radiusM", r);
+            JsonObject Cart(int nx, double h) => O("model", "cartesian", "nx", nx, "ny", nx, "halfWidthM", h);
+            return new (string, bool, Func<JsonObject, RunResult>)[]
+            {
+                ("fused silica (catalogue Keldysh), avalanche, Drude at every frequency, radial 24 points", true,
+                    c => SpatialPlasmaPlate(c, "FusedSilica", null, O("skipNegligible", false), "x", 6e-6, 800e-9, 0.3e-3, 20e-6, Radial(24, 80e-6))),
+                ("fused silica Keldysh (Ug 7.5 eV), recombination, elliptical (vector), UPPE, radial 20 points", true,
+                    c => { var t = Radial(20, 80e-6); t.Set("equation", "uppe"); t.Set("polarization", "vector");
+                           return SpatialPlasmaPlate(c, "FusedSilica", null, O("skipNegligible", false, "bandGapEv", 7.5, "recombinationTimeS", 150e-15), O("angleDeg", 10.0, "ellipticity", 0.3), 3e-6, 800e-9, 0.3e-3, 20e-6, t); }),
+                ("glass MPI (K = 5), Drude at the carrier, prepared plasma, cartesian 16 x 16", true,
+                    c => SpatialPlasmaPlate(c, "FusedSilica", null, O("skipNegligible", false, "model", "mpi", "photons", 5, "sigmaK", 1e-75, "frequencyResolved", false, "electronDensityM3", 1e23), "x", 4e-6, 800e-9, 0.3e-3, 20e-6, Cart(16, 60e-6))),
+                ("fused silica Keldysh with a two-photon-absorption time response (user kernel, the plasma adds to its U), radial 16 points", true,
+                    c => SpatialPlasmaPlate(c, "FusedSilica", null, O("skipNegligible", false), "x", 6e-6, 800e-9, 0.3e-3, 20e-6, Radial(16, 80e-6), 50e-15,
+                        O("timeResponse", O("kind", "twoPhotonAbsorption", "beta", 1e-11)))),
+                ("argon PPT (table), Drude at every frequency, radial 16 points", false,
+                    c => SpatialPlasmaPlate(c, "argon", argon, O("skipNegligible", false), "x", 0.5e-3, 800e-9, 5e-3, 60e-6, Radial(16, 240e-6))),
+            };
+        }
+
+        [Test(Category = "gpu", Reference = "WP MB4: cross-check against the CPU solver (SpatialEnvelopeProblem.Nonlinear with PlasmaResponse.Run at every transverse point, DispersiveResponses.AddRate); the device evaluates MPI and Keldysh in closed form, PPT from the ln W / ln I table", Tolerance = "1e-9 (MPI, Keldysh; 1e-15 typical); 1e-4 field, 3e-3 peak density for PPT (table at channel kinks, as the 1-D device path; one step more or less)")]
+        public void SpatialPlasma_IonisationInGlassAndGas_MatchesTheCpu()
+        {
+            // a plate with ionization in the radial model used to run on the CPU (hours for a converged grid)
+            var devices = AllDevices();
+            foreach (var (name, exact, run) in SpatialPlasmaCases())
+            {
+                var c = run(O("backend", "cpu"));
+                var rc = c.Records[0];
+                double rho = rc.Values["peakElectronDensityM3"];
+                Assert.Greater(rho, 1e18, name + ": a plasma forms");
+                foreach (var b in devices)
+                {
+                    var d = run(On(b));
+                    var rd = d.Records[0];
+                    string label = b.Name + " " + name;
+                    Assert.True(OnDevice(d), label + " ran on the device: " + Notes(d));
+                    Console.WriteLine("    " + label + ": rel. field error " + Diff(d, c).ToString("E2") + ", peak density " + rho.ToString("E3") + " (device "
+                        + rd.Values["peakElectronDensityM3"].ToString("E3") + ") /m^3, loss " + (rc.EnergyInJ - rc.EnergyOutJ).ToString("E3") + " J, B " + rc.BIntegralRad.ToString("F3") + " rad, steps " + rc.Steps.Accepted + " / " + rd.Steps.Accepted);
+                    double tol = exact ? 1e-9 : 1e-4;
+                    Assert.Less(Diff(d, c), tol, label + ": output field");
+                    Assert.Close(c.Output.TotalEnergyJ(), d.Output.TotalEnergyJ(), exact ? 1e-9 : 1e-5, 0, label + ": energy");
+                    // the peak density is the largest seen in any evaluation (trial stages included): a different step path moves it (1.2e-3 for argon PPT)
+                    Assert.Close(rho, rd.Values["peakElectronDensityM3"], exact ? 1e-9 : 3e-3, 0, label + ": peak electron density");
+                    Assert.Close(rc.BIntegralRad, rd.BIntegralRad, exact ? 1e-9 : 1e-3, 0, label + ": B-integral (with the Drude term)");
+                    if (exact) Assert.Equal(rc.Steps.Accepted, rd.Steps.Accepted, label + ": same steps");
+                }
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "WP MB4: the plasma changes the spatial result (so the parity test checks the plasma kernels), and with compute.precision mixed the element runs in double with a note (the plasma kernels exist in double only)", Tolerance = "1e-9")]
+        public void SpatialPlasma_ChangesTheField_AndRunsInDoubleUnderMixed()
+        {
+            var devices = AllDevices();
+            var (name, _, run) = SpatialPlasmaCases()[0];
+            var c = run(O("backend", "cpu"));
+            var off = SpatialPlasmaPlate(O("backend", "cpu"), "FusedSilica", null, null, "x", 6e-6, 800e-9, 0.3e-3, 20e-6, O("model", "radial", "points", 24, "radiusM", 80e-6));
+            Assert.Greater(Diff(off, c), 1e-6, name + ": the plasma changes the output field by more than 1e-6 (so 1e-9 parity tests it)");
+            foreach (var b in devices)
+            {
+                var m = run(On(b, O("precision", "mixed")));
+                Assert.True(OnDevice(m), b.Name + " mixed ran on the device: " + Notes(m));
+                Assert.True(Notes(m).Contains("precision not available for this spatial element") && Notes(m).Contains("plasma") && Notes(m).Contains("ran in double"), b.Name + ": the note says it ran in double: " + Notes(m));
+                Assert.Less(Diff(m, c), 1e-9, b.Name + " mixed: output field equals the CPU (double)");
+            }
+        }
+
         private const string StrongRadialShg = "BBO SHG 20 uJ, radial 16 points (guard 3e-6)";
 
         [Test(Category = "gpu", Reference = "acceptance of G7 (the FP32 criteria of docs/reference/speed.md for spatial elements): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run; single on every device that runs it (on a Mac: the Apple GPU and PoCL), mixed on the FP64 devices", Tolerance = "1e-6, 1e-4")]
@@ -1169,6 +1254,11 @@ namespace UltrafastEngine.Tests
             ComputeBackends.Register(cprobe);
             Simulation.Run(cry, cspec(O("backend", "g2probe", "gpuMinPoints", 1, "precision", "single")));
             Assert.True(cprobe.Why.Contains("needs double precision") && cprobe.Why.Contains("plasma"), "a chi(2) plasma is refused on the FP32-only device: " + cprobe.Why);
+            // WP MB4: a spatial element with a plasma likewise (Metal and OpenCL single devices are FP32 only): the CPU runs it, the probe says why
+            var sprobe = new WhyNotProbe(only, false);
+            ComputeBackends.Register(sprobe);
+            SpatialPlasmaCases()[0].Run(O("backend", "g2probe", "gpuMinPoints", 1, "precision", "single"));
+            Assert.True(sprobe.Why.Contains("needs double precision") && sprobe.Why.Contains("plasma"), "a spatial plasma is refused on the FP32-only device: " + sprobe.Why);
         }
 
         [Test(Category = "gpu")]
