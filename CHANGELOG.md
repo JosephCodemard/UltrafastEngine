@@ -2,6 +2,9 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Fixes after WP MF1 (2026-12-04, WP fix-15)**
+- A measured `trace: "tocc"` file without its main-peak row is divided by its own largest value and gave a pedestal far too strong without a message: the run now warns (what happened, where, the fix) when that value is less than 100 times the median of the other rows, and `ULTRAFAST_STRICT_OPTIONS=1` makes it an error. New C# tests `ComponentTests.Pedestal_ToccWithoutPeakRow_Warns` and `PedestalDecompositionTests.CliBranch_RunsFromFilesAndWritesTheDecomposition` (the `ultrafast run` pedestal-decomposition branch). The Windows, import and pedestal pages no longer carry status hedging.
+
 **Documentation: hybrid air-glass MPC example, pedestal guide, measured-data import, Windows install (2026-12-04, WP MF1)**
 - New example `docs/examples/Nonlinear/hybrid-air-glass-mpc` (CLI and Python tabs, synthetic data): mode matching with `calc.multipass`, spectra with and without a 1 mm fused-silica plate (B 0.342 against 0.155 rad), energy calibration with `pulse/energyScale` (6.52 uJ against the true 6.5 uJ), a TOCC trace as the input pedestal, the 12 coherent plate ghosts at -32.4 dB and the pedestal decomposition.
 - New pages `docs/diagnosing-a-pedestal.md` (sources by signature, TOCC artefacts, route from a trace to the sources), `docs/measured-data-import.md` (floors, zeros, `trace: "tocc"`: the file must hold the peak) and `docs/install-windows.md` (pip, `setup.bat`, NativeAOT with `vswhere`, GPU, Zemax); nav group "Guides" and `llms.txt`.

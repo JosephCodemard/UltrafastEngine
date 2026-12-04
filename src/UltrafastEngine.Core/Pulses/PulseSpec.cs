@@ -463,6 +463,13 @@ namespace UltrafastEngine.Pulses
             if (kind == "tocc")
             {
                 double kappa = x.GetDouble("toccKappa", PedestalTrace.ToccKappaGaussian);
+                string noPeak = PedestalTrace.ToccMissingPeak(times, lev);
+                if (noPeak != null)
+                {
+                    string msg = origin + ".pedestal measured: " + noPeak;
+                    if (Environment.GetEnvironmentVariable("ULTRAFAST_STRICT_OPTIONS") == "1") throw new JsonException(msg);
+                    warnings.Add(msg);
+                }
                 lev = PedestalTrace.ToccToContrast(lev, kappa);
                 x.Set("trace", "intensity");   // converted: a second parse of this object must not convert again
             }

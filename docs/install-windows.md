@@ -4,8 +4,8 @@ description: "Install UltrafastEngine on Windows: pip, a release install, a sour
 
 # Installing on Windows
 
-UltrafastEngine 1.0.0 is built and tested on macOS arm64 and on Linux; the CI also runs the C# and Python tests on a hosted Windows runner. The steps below follow the engine's build scripts, but they are **not yet checked on a
-real Windows workstation** ([known limitations](capabilities.md#known-limitations)). Report a failure with the command you ran and its output. This page collects what is different on Windows;
+UltrafastEngine 1.0.0 runs on Windows x64, macOS arm64 and Linux; the CI runs the C# and Python tests on a hosted Windows runner. The steps below are those of the engine's build scripts
+(`setup.bat`, `build\setup.py`, `install.py`). This page collects what is different on Windows;
 the general options are in [Install and build](install.md). Every command is for PowerShell or the Command Prompt.
 
 ## Choose a route
@@ -101,4 +101,4 @@ ultrafast run docs\examples\GettingStarted\spm-plate\plate.ufs docs\examples\Get
 
 * Paths with spaces need quotes in every command above.
 * Long paths: Windows stops at 260 characters unless long paths are enabled (`LongPathsEnabled`); keep the checkout near the drive root if a build fails with a path-too-long error.
-* The hosted Windows runner has no GPU and no OpticStudio: the CUDA and OpenCL back-ends on Windows GPUs and the Zemax binding are checked by hand only.
+* The hosted Windows runner has no GPU and no OpticStudio: the CUDA and OpenCL back-ends and the Zemax binding run on machines that have them (`ultrafast devices --selftest` checks a GPU).

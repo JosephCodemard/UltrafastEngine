@@ -62,9 +62,10 @@ A third-order cross-correlator records S(τ) = ∫ I(t) G(t − τ) dt, not I(τ
 
 Two points decide whether the conversion is right.
 
-* **The file must contain the peak.** The conversion divides by the largest value of the signal column, S_max. A trace of the pedestal alone, cut before the peak, is
-  divided by its own largest value and comes out far too strong (in a test with a pedestal-only trace the input energy rose from 6.5 µJ to 106 µJ). Keep the row at τ = 0, or
-  normalise the file so that the peak reads 1 and the signal is S / S_max.
+* **The file must contain the peak.** The conversion divides by the largest value of the signal column, S_max. A trace of the pedestal alone, cut before the peak, would be
+  divided by its own largest value and come out far too strong (in a test with a pedestal-only trace the input energy rose from 6.5 µJ to 106 µJ). The engine checks this: when the largest
+  value is less than 100 times the median of the other rows it warns (`pedestal measured: trace "tocc" has no main-peak row ...`), and with `ULTRAFAST_STRICT_OPTIONS=1` it stops with that message.
+  Keep the row at τ = 0, or normalise the file so that the peak reads 1 and the signal is S / S_max.
 * **κ belongs to the instrument and the pulse.** A response of the doubling crystal changes the gate width: the cross-correlator instrument reports `toccKappa` for its own gate
   ([Instruments](reference/instruments.md#crosscorrelator)). For a recorded trace take κ from the pulse shape the correlator measured, or fit `instrument:NAME/response`
   ([fitting plugin](plugins/fitting.md)).
