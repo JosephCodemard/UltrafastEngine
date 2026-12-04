@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using UltrafastEngine.Engine;
 using UltrafastEngine.Results;
@@ -148,6 +149,39 @@ namespace UltrafastEngine.Tests
             Assert.True(!env.Has("kind") && env.GetBool("applyToGaps", false) && !env.Has("rangeCm1"), "environment air likewise");
             Assert.True(!run.GetObject("pulse").Has("pedestal") && !run.GetObject("physics").GetBool("nonlinear", true), "input removed, nonlinear off");
             Assert.True(!PedestalDecomposition.IsPresent("hitran", sys, run), "no longer present");
+        }
+
+        [Test(Reference = "the `ultrafast run` branch for analysis.pedestalDecomposition (load files, Compiler.Compile, PedestalDecomposition.Run with the compiled registry, WriteAll): a 1e-3 pre-pulse 8 ps ahead of a Gaussian pulse in an empty system is recovered as 1e-3 of the pulse energy in a window around it and 0 in a window elsewhere; summary.json carries the instrument", Tolerance = "0.1 % (energy), exact (zero window)")]
+        public void CliBranch_RunsFromFilesAndWritesTheDecomposition()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "uf-cli-pedestal-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var sysO = Sys(O("id", "p", "type", "probe")).ToJson();
+                File.WriteAllText(Path.Combine(dir, "s.ufs"), sysO.ToJson(true));
+                var pulse = Gauss(Lam, 100e-15, 1e-6);
+                pulse.Set("pedestal", A(O("kind", "prePulse", "delayS", PreDelay, "relativeIntensity", PreLevel)));
+                double w = 1.5e-12;
+                var dec = O("windowsS", JsonValue.FromMatrix(new[] { new[] { -PreDelay - w, -PreDelay + w }, new[] { 5e-12 - w, 5e-12 + w } }), "sources", A("input"));
+                var runO = O("format", "ultrafast-run", "version", 2, "pulse", pulse, "physics", O("nonlinear", false), "analysis", O("pedestalDecomposition", dec));
+                File.WriteAllText(Path.Combine(dir, "r.json"), runO.ToJson(true));
+
+                var sys = SystemDescription.Load(Path.Combine(dir, "s.ufs"));
+                var run = Specs.RunSpec.Load(Path.Combine(dir, "r.json"));
+                Assert.True(PedestalDecomposition.Requested(run), "the CLI branch is taken");
+                var compiled = Compiler.Compile(sys, run);
+                var res = PedestalDecomposition.Run(sys, run, compiled.Registry, null, default);
+                res.WriteAll(Path.Combine(dir, "out"));
+                Assert.True(File.Exists(Path.Combine(dir, "out", "summary.json")), "summary.json written");
+                var summary = JsonValue.ParseFile(Path.Combine(dir, "out", "summary.json")).AsObject();
+                Assert.True(summary.ToJson(false).Contains("pedestalDecomposition"), "summary carries the decomposition");
+                var wins = res.Instruments.First(i => i.Kind == "pedestalDecomposition").Values.GetArray("windows");
+                double e0 = res.Output.TotalEnergyJ();
+                Assert.Close(PreLevel * e0, wins[0].AsObject().GetObject("aloneJ").GetDouble("input", 0), 1e-3, 0, "pre-pulse window");
+                Assert.Close(0.0, wins[1].AsObject().GetObject("aloneJ").GetDouble("input", 1), 0, 1e-6 * PreLevel * e0, "empty window");
+            }
+            finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
         }
     }
 }

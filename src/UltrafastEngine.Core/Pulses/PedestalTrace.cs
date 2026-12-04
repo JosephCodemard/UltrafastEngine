@@ -86,6 +86,29 @@ namespace UltrafastEngine.Pulses
         /// <summary>Gaussian-pulse kappa, sqrt(2/3).</summary>
         public static readonly double ToccKappaGaussian = Math.Sqrt(2.0 / 3.0);
 
+        /// <summary>Ratio of the largest value to the median of the other positive values above which a TOCC trace counts as having its peak row.</summary>
+        public const double ToccPeakRatio = 100;
+
+        /// <summary>
+        /// Checks that a TOCC trace carries its main-peak row, because <see cref="ToccToContrast"/> divides by the file's largest value. Returns null when the
+        /// largest value is at least <see cref="ToccPeakRatio"/> times the median of the other positive values, else a warning text (what happened, the
+        /// consequence, the fix). Without the peak row the divisor is a pedestal value and the contrast comes out too strong by the missing ratio.
+        /// </summary>
+        public static string ToccMissingPeak(double[] timeS, double[] s)
+        {
+            int im = -1;
+            for (int i = 0; i < s.Length; i++) if (!double.IsNaN(s[i]) && (im < 0 || s[i] > s[im])) im = i;
+            if (im < 0) return null;
+            var rest = s.Where((v, i) => i != im && !double.IsNaN(v) && v > 0).OrderBy(v => v).ToArray();
+            if (rest.Length == 0) return null;
+            double med = rest[rest.Length / 2], ratio = s[im] / med;
+            if (ratio >= ToccPeakRatio) return null;
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "trace \"tocc\" has no main-peak row: its largest value {0:G3} (at {1:G3} ps) is only {2:G3} times the median of the other rows, so the file's own maximum was used as S_max " +
+                "and the pedestal contrast is too strong by about the ratio of the missing peak to that value. Add the row of the main peak (the largest signal of the recording, normally at delay 0) to the file.",
+                s[im], timeS[im] * 1e12, ratio);
+        }
+
         /// <summary>Intensity contrast I(tau) / I_max from a TOCC signal: kappa x S / S_max.</summary>
         public static double[] ToccToContrast(double[] s, double kappa)
         {

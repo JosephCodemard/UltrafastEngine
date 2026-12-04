@@ -438,6 +438,35 @@ namespace UltrafastEngine.Tests
             Assert.Close(1e-4, m, 0.25, 0, "pedestal level from a TOCC trace");
         }
 
+        [Test(Reference = "a TOCC file is divided by its own largest value: without the main-peak row that value is a pedestal point, so the contrast is too strong by peak / that value; the engine says so (and refuses in ULTRAFAST_STRICT_OPTIONS=1), and stays silent when the peak row is present", Tolerance = "exact (warning text, strict error)")]
+        public void Pedestal_ToccWithoutPeakRow_Warns()
+        {
+            double k = PedestalTrace.ToccKappaGaussian;
+            JsonObject Pulse(double[] t, double[] s)
+            {
+                var p = Gauss(Lam, 100e-15, 1e-6);
+                p.Set("pedestal", O("kind", "measured", "trace", "tocc", "timesS", t, "relativeIntensities", s));
+                return p;
+            }
+            var noPeakT = new[] { -12e-12, -6e-12, 6e-12, 12e-12 };
+            var noPeakS = new[] { 1.6e-3, 1e-4, 1e-4, 1e-4 };     // largest value is 16 x the rest: the pedestal came out 16 x too strong
+            var grid = O("grid", O("windowS", 40e-12, "auto", false, "n", 8192));
+            var r = GoJ(SysWith(null, O("id", "x", "type", "probe")), Run(Pulse(noPeakT, noPeakS), grid));
+            Assert.True(r.Warnings.Any(w => w.Contains("pedestal measured") && w.Contains("no main-peak row") && w.Contains("Add the row of the main peak")), "warns, names the fix");
+            var withPeak = GoJ(SysWith(null, O("id", "x", "type", "probe")), Run(Pulse(new[] { -12e-12, -2e-12, 0.0, 2e-12, 12e-12 }, new[] { 1e-4 / k, 1e-4 / k, 1.0, 1e-4 / k, 1e-4 / k }), grid));
+            Assert.False(withPeak.Warnings.Any(w => w.Contains("no main-peak row")), "no warning with the peak row");
+            string prev = Environment.GetEnvironmentVariable("ULTRAFAST_STRICT_OPTIONS");
+            Environment.SetEnvironmentVariable("ULTRAFAST_STRICT_OPTIONS", "1");
+            try
+            {
+                bool threw = false;
+                try { GoJ(SysWith(null, O("id", "x", "type", "probe")), Run(Pulse(noPeakT, noPeakS), grid)); }
+                catch (JsonException e) { threw = e.Message.Contains("no main-peak row"); }
+                Assert.True(threw, "strict mode makes it an error");
+            }
+            finally { Environment.SetEnvironmentVariable("ULTRAFAST_STRICT_OPTIONS", prev); }
+        }
+
         [Test]
         public void Pedestal_AseLevelAndPhaseNoiseConservesEnergy()
         {

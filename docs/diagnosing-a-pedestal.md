@@ -10,7 +10,8 @@ The worked example [Hybrid air-glass multipass cell](examples/Nonlinear/hybrid-a
 * **A TOCC trace is not the contrast.** Away from the peak S(τ) = I(τ) ∫I_gate², so I(τ) / I_max = κ S(τ) / S_max, with κ = 0.8 for a
   sech² pulse and √(2/3) = 0.8165 for a Gaussian pulse ([Instruments](reference/instruments.md#crosscorrelator)). The engine converts a
   recorded trace with `"trace": "tocc"` ([Importing measured data](measured-data-import.md)). The `toccKappa` the cross-correlator instrument reports
-  is the factor for its own gate (a gate response changes it).
+  is the factor for its own gate (a gate response changes it). The file must keep its peak row: without it the engine warns that the
+  pedestal is too strong ([Importing measured data](measured-data-import.md#from-a-tocc-trace-to-an-intensity)).
 * **Every post-pulse has a mirror image.** The gate G = |E²|² of a pulse with a post-pulse of relative intensity ε at +T carries ε² of the main
   gate at T, so the trace shows the real feature S(+T) = ε and a weaker artefact S(-T) = ε². A real pre-pulse at -T makes an artefact at +T the same
   way. Read the contrast from the feature whose mirror image is its square root. The satellite finder (`"satellites": true`) reports for each
