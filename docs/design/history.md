@@ -1767,3 +1767,19 @@ K8a found that the one-factor Kerr weight of K7 and `field_map` is about 3x low 
   test. Open: no test of the positive mask (needs a broadening case that reaches zero frequency on the device); the birth-phase deficit on
   the device is only covered by argon PPT at 1e-4; a failed peak-density read in `Dispose` reports 0 without a note (as the 1-D path);
   1e-9 parity measured on PoCL only.
+
+## Stage XX -- WP fix-14: CI timeouts, test sharding, two flaky tests  (2026-12-04, `dev/wp-fix-14`, macOS arm64)
+
+CI run 46847927548 hit its timeouts: coverage 102 min of C# under `dotnet-coverage` (limit 120), Mono net48 slow 72 min (limit 90), net10.0 slow 24 min,
+Python coverage 17 min. The test runner (`TestFramework.cs`) has `--shard i/n` (FNV-1a of `Class.Method` mod n: stable across platforms, an
+exact partition, balanced to within a few per cent: 1046 tests give 218/206/218/187/217 in 5 shards) and `--list`; `FoundationTests.TestShards_PartitionTheTestSetExactly`
+checks the partition, and a local run of 3 shards of a filter gives the union of the unsharded list. `ci.yml`: `coverage-csharp` 5 shards (about 102/5 = 20 min
+plus build and set-up, expected 30 min, limit 60), `coverage-python` in parallel (17 min), `coverage` merges the cobertura files and prints the summary;
+Mono 3 shards (72/3 = 24 min, expected 35 min, limit 60); net10.0 slow 2 shards (12 min, expected 22 min, limit 50); other jobs 30 to 60 min. Nothing about what
+is tested changed. Job names changed (shard suffix): a branch-protection rule that names the old jobs must be updated. Not done: coverage excludes (no
+measurement of the instrumentation hot spots; unsafe to guess). Two tests: (a) `WarmStart_ChangedData...` scaled the data by 1.05, but the measured
+spectrum is compared after normalisation, so chi^2 differed only by rounding and was bit-equal on Windows; the data now get a tilt across the band and the test
+compares chi^2 with a 1e-6 relative margin. (b) `test_amplitude_genes_...`: the 64 pixels span only +-32 nm, the best edge amplitude is exp(-0.5 (32^2/12^2 - 32^2/18.6^2)) = 0.126 of the
+centre (ratio 8 at best) and the edge pixels barely change the cost, so "max > 10 min" could never be required (min 0.06 to 0.2 by platform); now max > 3 min and the maximum near the band centre.
+Windows cause for (a) is inferred from the code (no Windows machine here): confirm on the next CI run.
+

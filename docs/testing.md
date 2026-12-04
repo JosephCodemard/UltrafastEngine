@@ -14,6 +14,7 @@ dotnet run --project tests/UltrafastEngine.Tests -f net10.0             # all (s
 dotnet run --project tests/UltrafastEngine.Tests -f net10.0 -- Soliton  # name filter
 dotnet run --project tests/UltrafastEngine.Tests -f net10.0 -- --slow --verbose
 mono tests/UltrafastEngine.Tests/bin/Debug/net48/UltrafastEngine.Tests.exe   # .NET Framework build (macOS/Linux)
+dotnet run --project tests/UltrafastEngine.Tests -f net10.0 -- --slow --shard 2/5   # one fifth of the tests (CI shards); --list only prints the names
 python -m pytest python/tests                                            # Python bindings + pyNLO cross-checks
 ULTRAFAST_SLOW=1 python -m pytest python/tests                           # + slow Python tests (high-gain DFG vs pyNLO)
 UltrafastEngine.Zemax.exe selftest                                       # binding on fake systems
@@ -164,9 +165,17 @@ Framework 4.8/Mono). In Visual Studio set it as start-up project and press Ctrl+
 | cross-code | branched arms vs **pyNLO** (`test_pynlo_branched.py`): a fibre after a splitter, before one, and in both arms of a Mach-Zehnder | 0.5 % |
 | cross-code | DFG 1064 + 1550 → 3.39 µm in MgO:PPLN vs **pyNLO** three-wave mixing (energies, idler spectrum) | 0.1-0.7 % small signal, 0.5 % at gain 50 |
 
+## Shards (how CI splits the C# suite)
+
+`--shard i/n` (1 <= i <= n) runs the tests whose name `Class.Method` hashes (FNV-1a, so the same on every platform and run) to shard `i`.
+The shards partition the test set exactly (checked by `FoundationTests.TestShards_PartitionTheTestSetExactly`), have about equal
+numbers of tests and do not move when other tests are added. It combines with a filter and with `--slow`; `--list` prints the selected
+names without running them. CI uses 5 shards for the coverage run, 3 for the slow suite on Mono (net48) and 2 for the slow suite on
+net10.0, so no job runs longer than about 40 minutes (one job used to need 102 minutes). A run without `--shard` runs everything.
+
 ## Coverage
 
-The CI job `coverage` measures how much of the code the tests run and keeps the reports; it applies no threshold, so it never
+The CI jobs `coverage-csharp` (5 shards), `coverage-python` and `coverage` (merge of the shards with `dotnet-coverage merge`, and the summary) measure how much of the code the tests run and keeps the reports; it applies no threshold, so it never
 fails a build on a number. The C# suite (net10.0, the slow tests not included) runs under `dotnet-coverage`, installed as a dotnet tool and not
 as a package reference; the Python tests run under `pytest-cov` with the pyNLO and LightPipes cross-checks left out. The job
 prints one line per suite (`coverage: Python tests: lines 90.4 %, ...`), appends a table to the job summary and uploads the Cobertura XML files as the

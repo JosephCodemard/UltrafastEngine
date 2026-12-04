@@ -2,6 +2,10 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**CI split into shards (2026-12-04, WP fix-14)**
+- C# test runner: `--shard i/n` (stable hash of `Class.Method`, exact partition) and `--list`; CI runs the coverage, Mono net48 slow and net10.0 slow suites as 5, 3 and 2 shards with 30 to 60 minute job limits, and merges the coverage with `dotnet-coverage merge`.
+- Fixed tests: `FittingBatchTests.WarmStart_ChangedData_IsNotServedFromTheCache` (changed data now differ in shape, not by a normalised-away factor) and `test_amplitude_genes_match_a_spectrum_within_the_range` (threshold from the physics of the 64 pixel band).
+
 **Ionisation in spatial elements on the GPU (2026-12-02, WP MB4)**
 - GPU plugin: `ionization` in spatial (radial / cartesian) envelope bulk elements runs on the device (it used to send the element to the CPU, hours for a converged radial plate): one density history per transverse point, MPI and Keldysh rates in closed form (equal to the CPU to 1e-15 on PoCL, the same steps), PPT / ADK from the ln W / ln I table of the 1-D path (4e-5 for argon), the Drude term at every frequency or at the carrier, the birth-phase drift deficit; double precision only (`mixed` / `single` run it in double with a note; an FP32-only device such as the Apple GPU under `opencl` or `metal` leaves it on the CPU with the reason). Tests `GpuTests.SpatialPlasma_*`; the Keldysh rate of fused silica against Rolle et al., arXiv:1405.4171 (`IonizationTests.Keldysh_FusedSilica_*`: ratio to sigma_5 I^5 64.7 against "about 70").
 - **Changed (parity fix)**: the spatial device operator keeps the drive off bins at omega <= 0 as the CPU does (WP fix-8a); before it did not (only grids that reach zero frequency are affected).
