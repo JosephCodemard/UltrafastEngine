@@ -1,3 +1,7 @@
+---
+description: "How AI agents drive UltrafastEngine: writing system files and run specs, running them, reading results, and changing the code."
+---
+
 # For AI agents
 
 This page is for an AI agent (or a person scripting one) that drives UltrafastEngine: writing system files and run
@@ -82,7 +86,7 @@ measured field to the input ([Fitting](plugins/fitting.md)).
 
 Two plugins, driven from Python (load them with `uf.plugins.load_python_plugins()`; the examples show the pattern):
 
-* **`ao`**: `from ultrafast_ao import DmBench, Slm, DeformableMirror, SpectralShaper, Aopdf, tiled_array`. A deformable mirror and an SLM are
+* **`ao`**: `from ultrafast_ao import DmBench, Slm, DeformableMirror, SpectralShaper, Aopdf, tiled_array, optimise_shaper` (`optimise_shaper`: closed-loop mask search for a pulse shaper, [ao plugin](plugins/ao.md#closed-loop-pulse-shaping)). A deformable mirror and an SLM are
   elements that compile into the core `modulator`; big maps are passed as a callback (`"phaseTargetRad": "@name"`, `fields={"name": f(x, y, z)}`) or an NPZ
   file, never as JSON. The algorithms are NumPy: `ultrafast.algorithms.holography` (Gerchberg-Saxton, weighted GS), `.control` (modal and zonal
   reconstruction, interaction and control matrices, integrator loop) and `.sensorless` (`spgd`, `modal_search`, `transmission_matrix`). Rules that save

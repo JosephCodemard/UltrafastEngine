@@ -44,7 +44,9 @@ the tangential fields are exact sums of forward and backward waves; integrals ov
 | function | returns |
 |---|---|
 | `response(stack, wavelengths_m, aoi_deg, pol)` | per polarisation: `reflectance`, `transmittance`, `absorptance`, complex r and t (`r_re`, `r_im`), `phase_rad`, `group_delay_fs`, `gdd_fs2`, `tod_fs3`; `sp_phase_rad` = phase of r_s minus r_p |
-| `field_map(stack, wavelength_m, ...)` | per layer: depth `z_m`, `intensity_rel`, `integral_intensity_m` (the integral of \|E\|^2 dz; the Kerr weight of a layer is the [Level 1](#level-1-nonlinear-coating) integral, not this one), `stored_energy_fs`, `absorbed_fraction`; optional samples of the standing wave in the incident medium |
+| `field_map(stack, wavelength_m, ...)` | per layer: depth `z_m`, `intensity_rel`, `integral_intensity_m` (the integral of \|E\|^2 dz, not a Kerr weight), `stored_energy_fs`, `absorbed_fraction`, `kerr_weight_m` (the [Level 1](#level-1-nonlinear-coating) weight per unit n2, m; absent when the stack reflects nothing) and `peak_local_intensity_rel`; optional samples of the standing wave in the incident medium |
+| `n2_leff(stack, wavelength_m, aoi_deg, pol, n2_m2_per_w=, wavelengths_m=, carriers=)` | command `coatings.n2leff`: `n2_leff_at_carrier_m3_per_w`, n2 Leff(lambda) on `wavelengths_m`, per layer `n2_leff_m3_per_w`, `peak_local_enhancement`, `peak_field_enhancement`, `kerr_path_m`; `reflectance`; `unset_n2`; with `carriers={material, order}` the effective enhancement, path and Drude index of the carrier layers. The numbers the `coating` operator uses; B of a bounce = (2 pi / lambda) n2 Leff I0 |
+| `mirror_report(stack, wavelength_m, pulse_energy_j=, ...)` | the per-mirror report ([Calculators](../reference/calculators.md#per-mirror-report)) from the two above |
 | `penetration(stack, wavelength_m, ...)` | per material: stored energy, `effective_depth_m` (centroid of the stored energy, from the top surface), `intensity_weighted_path_m` (integral of n \|E\|^2 dz); the Wigner delay next to the group delay |
 | `emulate_measurement(stack, wavelengths_m, ..., resolution_m, window_fs, smoothing_m)` | spectrophotometer R and T at a slit width; interferometer group delay and GDD after a phase-retrieval window |
 | `causal_complete(wavelengths_m, reflectance)` | minimum-phase `phase_rad`, `group_delay_fs`, `gdd_fs2` by Kramers-Kronig |
@@ -164,8 +166,9 @@ local intensity over the incident intensity at the carrier omega_c. The stack th
 n2 Leff(omega) = sum over layers of n2 integral eta(z, omega_c) w(z, omega) dz   (m^3/W),
 
 evaluated in closed form per layer at every frequency of the grid (`CoatingNonlinearity` in the core, `Physics/ThinFilmFields.cs`). Note the two field factors:
-the local intensity and the weight of the reflected wave. The calculators of K7 (`b_coating_vs_air`) and the `integral_intensity_m` of `field_map` use one
-factor (integral of n2 |E|^2 dz); for a mirror they underestimate the coating's B (a factor of 3 for a layer in front of a perfect mirror).
+the local intensity and the weight of the reflected wave. Since WP K8b the calculators of K7 (`b_coating_vs_air`)
+and `field_map` (`kerr_weight_m`) use the same weight; the single factor (integral of n2 |E|^2 dz) of earlier versions underestimated the coating's B for a
+mirror (a factor of 3 for a layer in front of a perfect mirror) and is gone. A stack that reflects nothing (r = 0) has no Level 1 weight.
 
 The pulse sees
 
@@ -339,7 +342,8 @@ Each analytic item has its own test in `CoatingsTests`:
 | Monte Carlo | delta-method standard deviation of R, GD, GDD (layer and material index errors), Gaussian peak prominence and FWHM, seed determinism | 4 %, 1e-3 |
 | causal completion | phase of H = (w0^2 - w^2 - i w ga)/(w0^2 - w^2 - i w gb) from |H| | 3e-4 rad |
 
-The Level 1 nonlinear coating has its tests in `CoatingNonlinearTests` and `GpuTests`:
+The Level 1 nonlinear coating has its tests in `CoatingNonlinearTests` and `GpuTests`; the field-map weight, `n2_leff` and the report are tested in `python/tests/test_calc_coatings.py`
+(layer in front of a conductor: `16 n2 ∫ sin⁴`, n2 Leff(lambda) closed form, report equals the calculators):
 
 | item | reference | tolerance |
 |---|---|---|

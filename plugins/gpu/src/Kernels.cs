@@ -600,7 +600,7 @@ KERNEL void UF(uf_sp_raman_mul)(G cplx* C, G const cplx* K, G const cplx* Kb, in
    rot: 0 none, 1 scalar, 2 vector orientational index changes from Q (uf_rot_in layout, already convolved; rows of n). */
 KERNEL void UF(uf_sp_kerr)(G const cplx* T, G const cplx* C, int block, int vector, int raman, real k0, real n2, real fR, real dt,
                        real cc, G cplx* R, G real* P, G real* D, G const cplx* Q, int rot, int m, int n, int M,
-                       G const cplx* U, int user, real sg, real kc, G const real* cu)
+                       G const cplx* U, int user, real sg, real kc, G const real* cu, G const cplx* Dd, int disp)
 {
     int h = n >> 1;
     real el = (RL(1.0) - fR) * (RL(1.0) - sg);   /* isotropic share of the electronic Kerr response (WP X3: sg = cubic anisotropy sigma) */
@@ -657,8 +657,11 @@ KERNEL void UF(uf_sp_kerr)(G const cplx* T, G const cplx* C, int block, int vect
         }
         R[i] = nx;
         real p = ix + iy;
-        cplx sx = cmul(cconj(ax), nx);
-        if (vector) sx = cadd(sx, cmul(cconj(ay), ny));
+        /* the peak index change includes the frequency-resolved Drude term (WP MB4; applied to the rate in the spectral domain) */
+        cplx nxp = nx, nyp = ny;
+        if (disp) { cplx dd = Dd[i]; cplx f = C2(-k0 * dd.y, k0 * dd.x); nxp = cadd(nx, cmul(f, ax)); if (vector) nyp = cadd(ny, cmul(f, ay)); }
+        cplx sx = cmul(cconj(ax), nxp);
+        if (vector) sx = cadd(sx, cmul(cconj(ay), nyp));
         P[i] = p;
         D[i] = p > RL(0.0) ? fabs(sx.y / (k0 * p)) : RL(0.0);
     }
@@ -980,6 +983,97 @@ KERNEL void uf_chi2_plasma_add(G const cplx* T, int n, int K, G const double* pr
     SYNC();
     for (int s = LSZ / 2; s > 0; s >>= 1) { if (LID < s) sm[LID] = fmax(sm[LID], sm[LID + s]); SYNC(); }
     if (LID == 0) part[GRP] = sm[0];
+}
+
+/* ---- plasma in spatial envelope elements (WP MB4; Transverse.SpatialEnvelopeProblem.Nonlinear with PlasmaResponse.Run per transverse point;
+   Physics.PlasmaDeviceSpec). Layout: point m, sample i at m n + i (block = M n); the intensity is |Ex|^2 + |Ey|^2 (W/m^2, no area).
+   uf_sp_plasma_rate: per (point, sample) the intensity and the rate of each channel: closed form for MPI and Keldysh (uf_ion_rate, prm: 24
+   doubles per channel, slot 0 = kind 0 MPI / 1 Keldysh / 2 table), else the ln W / ln I table (Catmull-Rom, as uf_plasma_rate); with drift
+   the birth-phase deficit 1 - f(I) per channel (Physics.BirthPhase.FromTable). */
+KERNEL void uf_sp_plasma_rate(G const cplx* T, int block, int vector, int K, G const double* prm, G const double* lnw, int tn, double lnI0, double dlnI,
+                              G double* I, G double* W, int drift, G const double* lnf, int fn, double dlnf, G double* D)
+{
+    for (int i = GID; i < block; i += GSZ) {
+        double it = cabs2(T[i]) + (vector ? cabs2(T[block + i]) : 0.0);
+        I[i] = it;
+        for (int k = 0; k < K; k++) {
+            G const double* q = prm + 24 * k;
+            double w = 0.0;
+            if (q[0] != 2.0) w = it > 0.0 ? uf_ion_rate(q, it) : 0.0;
+            else if (it > 0.0) {
+                double x = (log(it) - lnI0) / dlnI;
+                if (x >= 0.0) {
+                    int o = k * tn;
+                    if (x >= (double)(tn - 1)) { double sl = lnw[o + tn - 1] - lnw[o + tn - 2]; w = exp(lnw[o + tn - 1] + sl * (x - (double)(tn - 1))); }
+                    else {
+                        int j = (int)x; double f = x - (double)j;
+                        double p1 = lnw[o + j], p2 = lnw[o + j + 1];
+                        double p0 = j > 0 ? lnw[o + j - 1] : 2.0 * p1 - p2;
+                        double p3 = j + 2 < tn ? lnw[o + j + 2] : 2.0 * p2 - p1;
+                        w = exp(p1 + 0.5 * f * (p2 - p0 + f * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3 + f * (3.0 * (p1 - p2) + p3 - p0))));
+                    }
+                }
+            }
+            W[(long)k * block + i] = w;
+            if (drift) {
+                int o = k * fn; double lf = lnf[o];
+                if (it > 0.0) {
+                    double x = (log(it) - lnI0) / dlnf;
+                    if (x >= (double)(fn - 1)) lf = lnf[o + fn - 1];
+                    else if (x > 0.0) { int j = (int)x; double t = x - (double)j; lf = lnf[o + j] + t * (lnf[o + j + 1] - lnf[o + j]); }
+                }
+                D[(long)k * block + i] = 1.0 - exp(lf);
+            }
+        }
+    }
+}
+
+/* uf_sp_plasma_scan: one work-item per transverse point walks its row in time order (centred c = natural d - n/2) with the arithmetic of
+   uf_plasma_scan (PlasmaResponse.History and Run): depletion per channel, avalanche, recombination. Writes the carrier part of the index
+   change to U (added to U when accumulate: the user responses are there) and, when fres, the Drude part to Dd. ion: K M doubles of work
+   space; peak[m]: running maximum of the density of point m. */
+KERNEL void uf_sp_plasma_scan(G const double* I, G const double* W, int n, int M, int K, G const double* dens, G const double* uj, double dt,
+                              double drude, double wt, double k0, double sigma, double umean, int aval, int absorb, double recRate, double recBeta,
+                              double rho0, int fres, G cplx* U, int accumulate, G cplx* Dd, G double* ion, G double* peak,
+                              int drift, G const double* D, double dcoef)
+{
+    int h = n >> 1;
+    long block = (long)M * n;
+    for (int m = GID; m < M; m += GSZ) {
+        long o = (long)m * n;
+        G double* io = ion + (long)m * K;
+        double rho = rho0, pk = rho0;
+        for (int k = 0; k < K; k++) io[k] = 0.0;
+        for (int c = 0; c < n; c++) {
+            int d = c + h; if (d >= n) d -= n;
+            long x = o + d;
+            double it = I[x], gen = 0.0, loss = 0.0, def = 0.0;
+            for (int k = 0; k < K; k++) {
+                double avail = fmax(0.0, dens[k] - io[k]);
+                double g = W[k * block + x] * avail;
+                gen += g; loss += g * uj[k];
+                if (drift && g > 0.0) def += g * D[k * block + x];
+                io[k] = fmin(dens[k], io[k] + g * dt);
+            }
+            double av = aval ? sigma * it / umean * rho : 0.0;
+            double dre = -drude * rho, dim = 0.0, cim = drift ? -def * dcoef : 0.0;
+            if (absorb) { dim = drude * rho / wt; if (it > 0.0) cim += loss / it / (2.0 * k0); }
+            cplx u = accumulate ? U[x] : C2(0.0, 0.0);
+            if (fres) { Dd[x] = C2(dre, dim); u = C2(u.x, u.y + cim); }
+            else u = C2(u.x + dre, u.y + dim + cim);
+            U[x] = u;
+            double drho = gen + av - rho * recRate - recBeta * rho * rho;
+            rho = fmax(0.0, rho + drho * dt);
+            pk = fmax(pk, rho);
+        }
+        peak[m] = fmax(peak[m], pk);
+    }
+}
+
+/* frequency-resolved Drude term on a spatial state: P = Dd E (each component; Dd per point and sample, block = M n) */
+KERNEL void uf_sp_plasma_dprod(G const cplx* T, G const cplx* Dd, int block, int len, G cplx* P)
+{
+    for (int i = GID; i < len; i += GSZ) P[i] = cmul(Dd[i % block], T[i]);
 }
 
 /* ---------------------------------------------------------------- ensembles of 1-D envelope problems (EnsembleStepper) */

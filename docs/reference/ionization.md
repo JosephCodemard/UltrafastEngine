@@ -131,6 +131,15 @@ density history is integrated by one work-item, and the Drude index and the loss
 as on the CPU. With `compute.precision` `mixed` or `single` such a crystal runs in double (the note says so), and a
 single-precision-only device does not take it.
 
+**On a GPU in a spatial (radial or cartesian) bulk element** the plasma term runs on the device as well (WP MB4): the
+intensity |E|² at every transverse point and time sample, the rate of every channel in parallel, one work-item per
+transverse point integrating that point's density along the pulse (as `PlasmaResponse.Run` does at each point on the
+CPU), and the Drude term at every frequency with one more batch of row FFTs. The MPI and Keldysh rates (glasses, crystals,
+`model: "mpi"`) are evaluated in closed form, so the device equals the CPU to rounding (1e-15 in the field, the same
+steps, on PoCL); PPT and ADK (gases) come from the ln W / ln I table of the 1-D path (4e-5 in the field for argon). The
+element runs in double; under `mixed` or `single` it says so, and a single-precision-only device (the Apple GPU under
+`opencl` or `metal`) leaves it on the CPU with the reason in the notes.
+
 **Carrier-resolved mode** (`physics.fieldMode: "carrier"`). PPT and ADK use the quasi-static rate at the instantaneous
 field, so the sub-cycle steps of ionisation are resolved, and the birth phase with them: the drift energy comes out of
 the Drude operator, which is the one above. The ionisation energy of these births is made at the crests and is divided by
@@ -206,6 +215,15 @@ focused; for paraxial beams it agrees with the envelope model.
   against the 1-D density (1 %).
 * `GpuTests.Plasma_IonisationDrudeAndAvalanche_MatchTheCpu`: the device plasma term against the CPU (1e-16 for MPI,
   4e-6 in the density for PPT and Keldysh).
+* `GpuTests.SpatialPlasma_IonisationInGlassAndGas_MatchesTheCpu` (WP MB4): spatial plates of fused silica (Keldysh with
+  avalanche, radial; Keldysh with recombination, elliptical vector field and UPPE coupling; MPI with a prepared plasma and
+  the Drude term at the carrier, cartesian) on the device against the CPU: field, energy, peak density and B-integral
+  to 1e-9 with the same steps (measured 1e-15 on PoCL); an argon cell with PPT from the table to 1e-4 (measured 4e-5);
+  `SpatialPlasma_ChangesTheField_AndRunsInDoubleUnderMixed`.
+* `IonizationTests.Keldysh_FusedSilica_AgainstThePublishedRatioToTheKdpRate`: the Keldysh rate of fused silica (9 eV,
+  m* = 0.635, 2.1 × 10²² cm⁻³, 800 nm) is on average 64.7 times σ₅ I⁵ (σ₅ = 10⁻⁵⁹ s⁻¹ cm¹⁰ W⁻⁵) over 10-200 TW/cm²;
+  Rolle et al., arXiv:1405.4171 (2014), section II.B, give "about 70" (30 %; m* is not printed there, 0.635 is the value of
+  their ref. 13, Couairon et al., Phys. Rev. B 71, 125435 (2005)).
 * `GpuTests.Chi2Plasma_IonisationDrudeAndLossInCrystals_MatchTheCpu`: the six 1-D runs of `Chi2IonizationTests` and a
   three-wave OPA with recombination and a prepared absorbing plasma, on the device against the CPU: field, energy, energy
   taken, conversion, peak density to 1e-9 and the same steps (measured 1e-15, 7e-13 for the OPA, on PoCL); `Chi2Plasma_RunsInDoubleUnderReducedPrecision`.
@@ -220,7 +238,8 @@ focused; for paraxial beams it agrees with the envelope model.
   the multiphoton regime is not included.
 * A density that changes within a cycle (the carrier-resolved ionisation steps) is resolved in the rate, not in the
   Drude response.
-* Spatial elements and carrier-resolved propagation with ionisation run on the CPU.
+* Carrier-resolved propagation with ionisation runs on the CPU. Spatial bulk elements with ionisation run on a GPU in
+  double precision (not on a single-precision-only device); more than one plasma response in one element stays on the CPU.
 * In χ(2) crystals: multiphoton steps that mix colours (one photon of each field) are not included, so the plasma is a
   lower bound where both fields are strong; each field's avalanche follows its own intensity; a prepared density
   (`electronDensityM3`) is counted once; the Drude response is applied at each field's carrier, not frequency by

@@ -505,6 +505,21 @@ namespace UltrafastEngine.Physics
                     }
                 Array.Copy(tab, 0, s.LnRate, k * nt, nt);
             }
+            // closed-form rate parameters (WP MB4): the spatial device path evaluates MPI and Keldysh exactly, other models from the table
+            int S = PlasmaDeviceSpec.RateStride;
+            s.RateParameters = new double[S * Math.Max(1, Channels.Count)];
+            for (int k = 0; k < Channels.Count; k++)
+            {
+                int o = k * S; var rate = Channels[k].Rate;
+                if (rate is MpiRate m) { s.RateParameters[o] = PlasmaDeviceSpec.RateKindMpi; s.RateParameters[o + 1] = m.SigmaK; s.RateParameters[o + 2] = m.K; }
+                else if (rate is KeldyshRate kr)
+                {
+                    s.RateParameters[o] = PlasmaDeviceSpec.RateKindKeldysh; s.RateParameters[o + 3] = kr.Omega; s.RateParameters[o + 4] = kr.Mass;
+                    s.RateParameters[o + 5] = kr.BandGapJ; s.RateParameters[o + 6] = kr.NeutralDensity; s.RateParameters[o + 7] = kr.N0;
+                }
+                else s.RateParameters[o] = PlasmaDeviceSpec.RateKindTable;
+                s.RateParameters[o + 20] = Au.E; s.RateParameters[o + 21] = Au.Hbar; s.RateParameters[o + 22] = Au.Eps0; s.RateParameters[o + 23] = PhysicalConstants.SpeedOfLightMPerS;
+            }
             if (FrequencyResolved && Channels.Any(ch => BirthPhase.Applies(ch.Rate)))
             {
                 s.DriftLnF = new double[BirthPhase.TableN * Channels.Count];

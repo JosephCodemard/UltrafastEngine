@@ -59,7 +59,8 @@ CPU (`cuda: small problem (4096 samples < gpuMinPoints 8192); ran on the CPU`).
 | rotational (orientational) Raman of molecular gases (N2, O2, CO2, air, mixtures; `n2Scale`), 1-D and spatial: the causal response is a zero-padded linear convolution, done with the same kernel spectrum as the CPU | yes |
 | `timeResponse` models `expression`, `twoPhotonAbsorption` and `kerr` (any number, summed in order; every variable, including the running fluence `F`), 1-D and spatial: each element's responses are translated to C and compiled into a kernel of their own the first time they are seen (NVRTC or the OpenCL compiler), then cached per device | yes |
 | `ionization` (photo-ionisation, avalanche, recombination, Drude index at the carrier or at every frequency) in 1-D envelope elements: rates from a table of ln W / ln I (exact for MPI, 4e-6 in the ionised density for PPT / Keldysh), the density integrated in time order by one work-item ([ionisation](../reference/ionization.md)) | yes |
-| `timeResponse` callbacks (user code), position-dependent properties, ionisation in spatial envelope (bulk) elements | CPU |
+| `ionization` in spatial (radial / cartesian) envelope (bulk) elements (WP MB4): the intensity at every transverse point, the MPI and Keldysh rates in closed form (the device equals the CPU to rounding) and PPT / ADK from the table, one density history per transverse point, the Drude index at the carrier or at every frequency; double precision only ([ionisation](../reference/ionization.md)) | yes |
+| `timeResponse` callbacks (user code), position-dependent properties | CPU |
 | cubic Kerr anisotropy (XPW; [Nonlinear](../reference/nonlinear.md#cubic-anisotropy)), 1-D vector and spatial (radial, cartesian): the delta_ijkl term of the CPU is evaluated per sample in the Kerr kernel; double precision only (under `mixed` the element runs in double with a note; an FP32-only device refuses it, so it stays on the CPU with the reason); not in a study ensemble (such points run one by one on the device) | yes |
 | χ(2) crystals in the 1-D coupled-wave model: SHG, SFG / DFG / OPA (three waves), χ(3) SPM / XPM, self-steepening, averaged or domain-resolved QPM (the stepper lands on every domain wall, as on the CPU), crossing beams | yes |
 | `ionization` in 1-D χ(2) crystals: each field's MPI or Keldysh rate evaluated in closed form (no table, so the device equals the CPU to rounding), each field's density history by one work-item, the Drude index and the loss on every field at its own carrier; double precision only ([ionisation in χ(2) crystals](../reference/ionization.md#limits)) | yes |
@@ -159,6 +160,7 @@ Mac (`GpuTests`, `ultrafast devices --selftest`). An ICD loader (`libOpenCL.dyli
 | `ULTRAFAST_DEVICE` | default device index |
 | `ULTRAFAST_CUDA_LIB_DIR` | folders searched first for NVRTC, cuFFT, cuBLAS (`;` / `:` separated) |
 | `ULTRAFAST_CUDA_NO_VENDOR=1` | ignore cuFFT and cuBLAS (use the built-in kernels; for comparisons) |
+| `ULTRAFAST_CUFFT_SINGLE=1` | CUDA: let `compute.precision` `mixed` and `single` use cuFFT's single-precision plan (C2C) instead of the built-in kernels. Off by default: about 1.5 to 2 times faster at N = 4096 on the RTX 3060 Ti, but 10 times less accurate (see [Speed](../reference/speed.md#mixed-precision-on-the-gpu)) |
 | `ULTRAFAST_OPENCL_LIBRARY` | the OpenCL library (or libraries, separated by `:` / `;`) to load instead of the search; their devices are listed in that order |
 | `OCL_ICD_VENDORS` | macOS: a further folder of `.icd` files whose vendor libraries are loaded (searched first) |
 | `ULTRAFAST_OPENCL_ALLOW_CPU=1` | let `auto` use OpenCL CPU devices |
@@ -205,8 +207,8 @@ log must show `GpuTests` passing, not skipped) before relying on it. The Windows
 
 Not ported, because these kernels exist in double precision only (they stay on the CPU with the reason in the element notes):
 
-* rotational Raman of gases, `expression` / `twoPhotonAbsorption` / `kerr` time responses, ionisation, the cubic Kerr anisotropy (XPW),
-  χ(2) crystals with ionisation;
+* rotational Raman of gases, `expression` / `twoPhotonAbsorption` / `kerr` time responses, ionisation (1-D and spatial envelope
+  elements), the cubic Kerr anisotropy (XPW), χ(2) crystals with ionisation;
 * `"precision": "double"` and `"mixed"` (`mixed` needs the double program);
 * study ensembles and instrument read-outs (double only); vendor FFTs (the built-in Stockham FFT runs).
 
@@ -323,7 +325,7 @@ Source: `plugins/gpu/src/`.
 | `Kernels.cs` | **one** kernel source, compiled as OpenCL C or CUDA C++ (NVRTC) through a few macros: element-wise RK operations, reductions, radix-4 Stockham FFT passes, the 1-D and spatial nonlinear operators, the Hankel matrix product. The source is written in a `real` type and compiled twice: double (the default program) and float (`-D UF_SINGLE`, kernel names ending in `_f32`, no `double` anywhere, built when a run asks for `mixed` or `single`, and as the only program on an FP32-only device) |
 | `OpenClDevice.cs`, `CudaDevice.cs` | the two runtimes (function pointers to the C APIs; cuFFT / cuBLAS optional) |
 | `EnvelopeStepper.cs` | `DeviceStepper`: ERK4(3)-IP and RK4IP exactly as `Steppers.AdaptiveErk43Ip` / `FixedRk4Ip`, and the 1-D operator (mirrors `EnvelopeProblem.NonlinearFast`) |
-| `SpatialStepper.cs` | `DeviceTransverse` (the radial Hankel matrix product or the cartesian 2-D FFT, for any number of components, in either precision) and the spatial operator (mirrors `SpatialEnvelopeProblem.Nonlinear`) |
+| `SpatialStepper.cs` | `DeviceTransverse` (the radial Hankel matrix product or the cartesian 2-D FFT, for any number of components, in either precision) and the spatial operator (mirrors `SpatialEnvelopeProblem.Nonlinear`), with the plasma term (kernels `uf_sp_plasma_rate`, `_scan`, `_dprod`: closed-form or tabulated rates, one density history per transverse point, the Drude term per frequency) |
 | `Chi2Stepper.cs` | the χ(2) coupled-wave operator, 1-D and spatial (mirrors `Chi2Problem.Nonlinear`; spatial: `DeviceTransverse` to space, the same pointwise kernels with area 1, and back), with the plasma term of `Chi2PlasmaDeviceSpec` (kernels `uf_chi2_plasma_rate`, `_scan`, `_add`: rates in closed form, density history per field and transverse point, Drude index and loss per carrier) |
 | `GpuBackend.cs` | `cuda` / `opencl` back-ends: discovery, device choice, `WhyNot(problem)`, slots, CPU fall-back on device errors |
 | `RateKernels.cs`, `GpuBackend.Rate.cs` | the rate-equation jobs of `Numerics/RateEquationDevice.cs` (WP G5): kernels `uf_fre_sweep`, `uf_fre_march` (fibre), `uf_gc_pump`, `uf_gc_fastpass` (gain crystal), appended to the double-precision program only; `TryRateJob` (device choice, FP64, auto threshold, memory, slots) and `HoldSlot` (tests). The core side packs the jobs in `Gain/FiberRateEquations.Device.cs` and `Gain/GainCrystal.Device.cs` |

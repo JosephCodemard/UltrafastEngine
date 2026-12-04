@@ -3,7 +3,9 @@
 //   coatings.response            {stack, wavelengthsM, aoiDeg = 0, pol = "both" | "s" | "p", holdKx = false}
 //                                -> per polarisation: reflectance, transmittance, absorptance, phaseRad, groupDelayFs, gddFs2, todFs3, reRe/reIm, spPhaseRad
 //   coatings.field_map           {stack, wavelengthM, aoiDeg, pol, pointsPerLayer = 64, incidentPoints = 0}
-//                                -> layers[]: material, thicknessM, zM[] (depth from the top), intensityRel[], integralIntensityM, storedEnergyS, absorbedFraction
+//                                -> layers[]: material, thicknessM, zM[] (depth from the top), intensityRel[], integralIntensityM, storedEnergyS, absorbedFraction,
+//                                   kerrWeightM, peakLocalIntensityRel (the Level 1 Kerr weight int eta w dz per unit n2 and the largest local intensity eta; WP K8b; absent for r = 0)
+//   coatings.n2leff              {stack, wavelengthM, wavelengthsM, aoiDeg, pol, n2M2PerW, carriers: {material, order}} -> n2 Leff(lambda), per layer numbers (NonlinearCommands.cs)
 //   coatings.penetration         {stack, wavelengthM, aoiDeg, pol} -> per material: storedEnergyFs, effectiveDepthM, intensityWeightedPathM; wignerDelayFs, groupDelayFs
 //   coatings.emulate_measurement {stack, wavelengthsM, aoiDeg, pol, instrument: {resolutionM, windowFs, smoothingM}}
 //   coatings.causal_complete     {wavelengthsM, reflectance} -> phaseRad, groupDelayFs, gddFs2 (minimum phase by Kramers-Kronig)
@@ -14,7 +16,7 @@
 //   coatings.gti                 {H, L, lambda0M, spacerM, topReflectance, backPairs = 16, spacer = "L" | "H", aoiDeg, pol}
 //   coatings.monte_carlo         {stack, wavelengthsM, aoiDeg, pol, thicknessErrorRel, thicknessErrorAbsM, indexErrorRel, indexErrorMode = "layer" | "material", n = 1000, seed = 1,
 //                                 percentiles = [5, 50, 95], fieldEnhancement = false, resonanceMinFs = 20, enhancementMin = 0.25} -> statistics, deltaMethod, resonances, maxDeviation
-// WP K9 (NonlinearCommands.cs): coatings.nonlinear_tmm (Level 2), coatings.fdtd (Level 3), coatings.nonlinear_compare (Levels 1-3 on one request).
+// WP K9 (NonlinearValidationCommands.cs): coatings.nonlinear_tmm (Level 2), coatings.fdtd (Level 3), coatings.nonlinear_compare (Levels 1-3 on one request).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,7 +29,7 @@ namespace UltrafastEngine.Plugins.Coatings
 {
     public static class CoatingsCommands
     {
-        public static readonly string[] Names = { "coatings.response", "coatings.field_map", "coatings.penetration", "coatings.emulate_measurement", "coatings.causal_complete",
+        public static readonly string[] Names = { "coatings.response", "coatings.field_map", "coatings.n2leff", "coatings.penetration", "coatings.emulate_measurement", "coatings.causal_complete",
             "coatings.bragg", "coatings.chirped", "coatings.double_chirped", "coatings.gti", "coatings.monte_carlo",
             "coatings.nonlinear_tmm", "coatings.fdtd", "coatings.nonlinear_compare" };
         private const double C = PhysicalConstants.SpeedOfLightMPerS;
@@ -38,6 +40,7 @@ namespace UltrafastEngine.Plugins.Coatings
             {
                 case "coatings.response": return Response(req);
                 case "coatings.field_map": return FieldMap(req);
+                case "coatings.n2leff": return NonlinearCommands.N2Leff(req);
                 case "coatings.penetration": return Penetration(req);
                 case "coatings.emulate_measurement": return Emulate(req);
                 case "coatings.causal_complete": return CausalComplete(req);
@@ -48,7 +51,7 @@ namespace UltrafastEngine.Plugins.Coatings
                 case "coatings.monte_carlo": return Tolerances.MonteCarlo(req);
                 case "coatings.nonlinear_tmm":
                 case "coatings.fdtd":
-                case "coatings.nonlinear_compare": return NonlinearCommands.Run(name, req);
+                case "coatings.nonlinear_compare": return NonlinearValidationCommands.Run(name, req);
                 default: throw new JsonException("unknown coatings command " + name);
             }
         }
@@ -104,6 +107,7 @@ namespace UltrafastEngine.Plugins.Coatings
             int inc = Math.Max(0, req.GetInt("incidentPoints", 0));
             double s0sq = sol.IncidentScale * sol.IncidentScale;
             var layers = new JsonArray(); double z0 = 0;
+            var kw = NonlinearCommands.KerrWeights(stack, l, req.GetDouble("aoiDeg", 0) * Math.PI / 180, pol == "p");
             for (int j = 0; j < stack.Layers.Count; j++)
             {
                 var f = sol.Layers[j]; double d = f.ThicknessM;
@@ -121,6 +125,7 @@ namespace UltrafastEngine.Plugins.Coatings
                     .Set("integralIntensityM", integral)
                     .Set("storedEnergyFs", StackAnalysis.StoredEnergyOverPower(sol, j) * 1e15)
                     .Set("absorbedFraction", absorbed));
+                if (kw.HasValue) layers[j].AsObject().Set("kerrWeightM", kw.Value.kerrWeightM[j]).Set("peakLocalIntensityRel", kw.Value.peakLocal[j]);
                 z0 += d;
             }
             var o = new JsonObject().Set("wavelengthM", l).Set("pol", pol).Set("reflectance", sol.Reflectance).Set("transmittance", sol.Transmittance)

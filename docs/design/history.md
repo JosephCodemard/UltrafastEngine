@@ -1702,6 +1702,72 @@ of the quiet readings. Decisions: no automatic collection of sources from the ru
 works on the simulated trace only (the functions take arrays, but no CLI or Python entry takes a recorded trace yet); a feature's level is its highest reading.
 
 
+## Stage 126 -- WP K8b: per-mirror report and the Level 1 weight in the calculators  (2026-12-02, `dev/wp-k8b`, macOS arm64, Apple M3)
+
+K8a found that the one-factor Kerr weight of K7 and `field_map` is about 3x low for a mirror. K8b switches both to the K8a weight and adds the report.
+
+* `coatings.n2leff` (new `plugins/coatings/src/NonlinearCommands.cs`, Python `ultrafast_coatings.n2_leff`) returns n2 Leff at the carrier and on a wavelength axis,
+  per layer n2 Leff, the peak local intensity eta and the peak |E|^2, and with `carriers` the effective enhancement, path and Drude index of the operator.
+  It runs the core `CoatingNonlinearity.Weights`, so it is the number the `coating` operator uses. `field_map` gains `kerr_weight_m` and `peak_local_intensity_rel`.
+* Decision: `calc.coatings` layers carry `kerrWeightM` (no `integralIntensityM`); a field map without it raises (a matched stack, R < 1e-9, has no reflected
+  phase: `field_map` omits the keys, `n2leff` errors). Breaking, but unreleased; CHANGELOG says so.
+* `calc.coatings.mirror_report` / `ultrafast_coatings.mirror_report`: B of the bounce (on axis, pulse-averaged) next to the B of `pass_elements`, peak local
+  intensity of the most loaded layer, K-photon carriers (effective enhancement), Drude dn, absorbed fraction, damage margin (|E|^2 field enhancement), centroid
+  shift of the carriers' phase; the Kerr centroid shift is zero to first order (computed numerically as a check). The report is composed from the K7 functions
+  only, so "equal to the calculators" holds by construction and is tested against direct calls plus independent closed forms.
+* Independent derivation in the tests: a layer matched to the incident medium in front of a perfect conductor has eta = w = 4 sin^2(kx), so W = 16 int sin^4
+  (6 L for whole half waves) and n2 Leff(lambda) = 4 n2 [L - S(2k) - S(2kc) + (S(2(k-kc)) + S(2(k+kc)))/2]; both agree with the engine to 3e-6.
+* Known: the layer peaks are sampled (33 points per period), so the peak intensity and damage margin are good to 0.3 %. No C# test of the command itself
+  (the Python tests exercise it); the damage threshold stays an input.
+* Review (physics-reviewer subagent): no physics error. Fixed: `warnings` in `n2leff` when R < 1e-3 (weight ~ 1/|r|), carrier path / index / absorbed-energy closed-form tests (path L, n_eff = 2/7 n, eta_eff^3 = 20), `absorbedFraction` renamed `mpaEnergyFraction`, docs on the single damage threshold, the instantaneous Kerr centroid zero and the shared intensity of pass elements. Not done: no oblique / p / sech2 / n != 1 closed-form case for the report, no C# test that n2leff carriers equal the operator's.
+
+## Stage 127 -- WP ME1: closed-loop pulse-shaper optimisation  (2026-12-02, `dev/wp-me1`, macOS arm64)
+
+`ultrafast_ao.optimise_shaper` (new `plugins/ao/python/ultrafast_ao/shaping.py`) writes a mask into `spectralShaper` / `aopdf` elements (per pixel or control point, or GDD / TOD / FOD / delay about the carrier) and optional element scalars, runs the engine and reads one lab-style number (SHG integral of I^2, peak power, energy, spectrometer match, a callback) with optional reading noise. Algorithms: CMA-ES, a GA and a finite-difference gradient (SPGD above 16 genes) in the new `ultrafast.algorithms.evolution` (NumPy), and `pcgpa`, a model-based loop that measures a PG-FROG trace, retrieves the phase with the engine's PCGPA and subtracts it (PG, not SHG: no time-direction ambiguity; the retrieved phase has the engine's sign convention, checked against a programmed GDD of +-600 fs^2). Hardware limits: pixel count and pitch overrides, wrap and grey levels written into the element, amplitude range, damage limits as a penalty, polynomial bounds. Decisions: `spec` is a required keyword (the system has no pulse); the genome is the element dict, so the optimised system comes back ready to run; PCGPA keeps the best iterate because the FROG axis narrows as the pulse compresses and a late retrieval can be ill-conditioned; the FROG instrument takes its delay step from the simulation grid, so a long `grid.windowS` (needed for replica pulses of a pixelated mask) breaks PCGPA. Tests (`test_ao_shaper.py`, 14): aopdf recovers GDD 900 fs^2 / TOD 12000 fs^3 (0.5 % / 2 %), a 256-level pixel shaper 1 % / 3 %, a grating-pair separation matches Treacy to 1 % (measured 0.02 %). Open: a shaper with spatial chirp (T3), PCGPA with a long window (needs a rebinned trace), parallel evaluation of populations.
+
+## Stage 128 -- Session 3c: Windows PC, RTX 3060 Ti, and the plan for sessions 3d to 5  (2026-12-01, `dev/2026-11`, Windows 11)
+
+* Machine: Intel Core i7-12700F (20 threads), 16 GB, Windows 11 build 26300, GeForce RTX 3060 Ti (8 GB, WDDM, driver 610.88, CUDA 13.3), .NET 10.0.402, .NET Framework 4.8.10008.
+* Device checks: `ultrafast devices --selftest` passes on CUDA (cuFFT) and OpenCL (1e-16 to 1e-14); `GpuTests` 43 passed, 2 skipped (macOS-only and FP32-only-device cases) on both
+  back-ends, errors 1e-16 to 1e-13, including the new `_f32` kernels, the G7 spatial kernels and the G5 rate-equation kernels (so NVRTC compiles them). The one failure found was in a test
+  (fix-13): the busy-slot case of `GpuRateEquationTests` held only one back-end's slot; with CUDA and OpenCL on one card, `auto` moves on to the other, which is right.
+* net48 on the real .NET Framework: `--slow` 893 passed, 0 failed, 12 skipped. Python on Windows: 551 passed in the first run; the 30 failures and errors were one cause (fix-13): a NativeAOT
+  `ultrafast.dll` from an earlier build in `python/src/ultrafast/bin/native` is preferred to the hosted engine and has no fitting plugin. Against the hosted engine the same files give 222 passed
+  and one style-lint hit (the new roadmap lane name). Noted in `python/CLAUDE.md`.
+* G3: cuFFT single-precision plan (C2C) added to `GpuFft` / `CudaDevice`; `GpuFft` now makes sure the single-precision program exists. Measured: `mpc-argon` energy 1.2e-7 and spectrum
+  L1 9.6e-6 with it, 7e-9 and 9.4e-7 without (criteria 1e-6, 1e-4); the strongly driven radial SHG energy 9e-7 to 2.9e-6 (guard 3e-6); scalar N = 4096 0.042 s against 0.074 s. Decision: opt-in
+  (`ULTRAFAST_CUFFT_SINGLE=1`), the built-in kernels stay the default. The benchmarks ran on a shared desktop (the double baseline varied by a factor of 2 between repeats): repeat on an idle machine.
+* Benchmarks (`speed.md`): `tools/bench` has the cases `single`, `mixed` and `ensemble`; single, mixed and ensemble tables with machine, date and command; FullPanel 1920 x 1080: 3.75 s, 260 / 490 MB.
+* CI numbers: C# coverage 86.2 % lines, 73.0 % branches; Python 90.4 % lines (run of `c25253f`).
+* fix-12: user-visible text says 1.0.0. The owner decided the 1.0.0 scope on this day: the coatings plugin, the transform operators and the hybrid-MPC feature requests all go into 1.0.0
+  (roadmap 0.4, `notes/session4-wps.md`); alpha 3 is released from `dev/2026-11` after session 3c, session 4 builds alpha 4, session 5 the release. The owner's `mpc-hitran-perf` branch (a
+  second implementation of H1) was discarded; old roadmap sections and the reference-audit notes were removed.
+
+## Stage 129 -- WP MB4: ionisation in spatial envelope elements on the device  (2026-12-02, `dev/wp-mb4`, macOS arm64, Apple M3)
+
+* A spatial (radial / cartesian) bulk element with `ionization` used to fall back to the CPU (`DeviceResponses.Build` refused the
+  frequency-resolved plasma response). `SpatialEnvelopeProblem.DeviceSpec` now separates one `PlasmaResponse` (more than one stays on the
+  CPU) and hands its `PlasmaDeviceSpec` to `SpatialStepper`: `uf_sp_plasma_rate` (intensity |E|² and the rate of every channel at every
+  transverse point and sample), `uf_sp_plasma_scan` (one work-item per point: the density history of `PlasmaResponse.History`, the carrier
+  and Drude parts as `Run`), `uf_sp_plasma_dprod` + `uf_plasma_dadd` (the Drude term at every frequency after the self-steepening factor,
+  before the transverse transform and the UPPE factor), and the Drude term in the peak index change of `uf_sp_kerr`.
+* Decision: MPI and Keldysh are evaluated in closed form (`uf_ion_rate`, shared with the χ(2) plasma; new `PlasmaDeviceSpec.RateParameters`),
+  not from the 1-D path's ln W table, so the acceptance 1e-9 holds for glass: measured 1e-15 in the field with the same steps on PoCL
+  (Keldysh radial with avalanche; Keldysh vector + UPPE + recombination; MPI cartesian with a prepared plasma at the carrier; Keldysh with a
+  two-photon-absorption time response). PPT / ADK keep the table (argon 4e-5 in the field, 1.2e-3 in the peak density from one step more).
+  The 1-D envelope path still uses the table for every model (1e-4 parity for Keldysh): switching it to `RateParameters` is a small follow-up.
+* Precision: the plasma kernels are double only; `mixed` / `single` run the element in double with a note, an FP32-only device (Apple GPU
+  under `opencl` or `metal`) refuses it with the reason and the CPU runs it. Not ported to single.
+* Parity fix found on the way: the spatial device operator did not keep the drive off ω ≤ 0 bins (the CPU does since WP fix-8a); a positive
+  mask is now folded into its self-steepening factor (the transverse transform acts per frequency, so it commutes).
+* Published value: `IonizationTests.Keldysh_FusedSilica_AgainstThePublishedRatioToTheKdpRate`: Keldysh (9 eV, 0.635, 2.1e22 cm⁻³) over
+  σ₅ I⁵ (KDP, 1e-59) log-averaged over 10-200 TW/cm² = 64.7 against "about 70" in Rolle et al., arXiv:1405.4171 (fetched); m* and the
+  averaging are not printed there (sensitivities in the test reference).
+* Review (physics-reviewer subagent): no arithmetic error. Done: the user-response + plasma (accumulate) case, sensitivities of the published
+  test. Open: no test of the positive mask (needs a broadening case that reaches zero frequency on the device); the birth-phase deficit on
+  the device is only covered by argon PPT at 1e-4; a failed peak-density read in `Dispose` reports 0 without a note (as the 1-D path);
+  1e-9 parity measured on PoCL only.
+
 ## Stage XX -- WP K9: validation levels 2 and 3 of the nonlinear coating  (2026-12-02, `dev/wp-k9`, macOS arm64, Apple M3, 8 cores, machine shared with other agents)
 
 Level 1 (K8a) is first order and ignores the stack's response time; K9 adds two slower models to measure that, in the coatings plugin as JSON commands and
