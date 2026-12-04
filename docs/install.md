@@ -18,7 +18,7 @@ table says `./setup.sh`.
 | to **develop** the engine | [Developing](#developing-the-engine) | the same |
 | **release packages** for other computers | `./build.sh` ([Releasing](releasing.md)) | the same |
 
-Check what your machine has with `./setup.sh --doctor`.
+Check what your machine has with `./setup.sh --doctor`. Windows has its own page: [Installing on Windows](install-windows.md).
 
 !!! tip "For AI agents"
     1. `python3 build/setup.py --doctor` shows which tools are missing; install the .NET 10 SDK first if it is.

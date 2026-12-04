@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "hybrid-mpc",
+  // the calibrated input energy (6.5 uJ, section 3 of the README); run it on cell.ufs (with the plate) and on cell_empty.ufs (without)
+  "pulse": { "shape": "sech2", "centerWavelengthM": 1.03e-6, "durationFwhmS": 250e-15, "energyJ": 6.5e-6, "polarization": "x" },
+  "probes": [],
+  "instruments": [
+    { "kind": "spectrometer", "name": "spec", "resolutionM": 0.1e-9 },
+    { "kind": "compressor", "name": "residual" }
+  ]
+}

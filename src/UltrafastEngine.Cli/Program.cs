@@ -241,6 +241,7 @@ Docs: docs/index.md   Examples: docs/examples/";
                 res = Simulation.Run(sys, run, null, fp);
                 if (showProgress) Console.WriteLine();
             }
+            else if (run.Raw != null && PedestalDecomposition.Requested(run)) res = PedestalDecomposition.Run(sys, run, compiled.Registry, prog, default);
             else if (run.Raw != null && run.Raw.Has("coherence")) res = PartialCoherence.Run(sys, run, compiled.Registry, prog, default);
             else res = Executor.Execute(compiled, prog);
             if (showProgress) Console.WriteLine();

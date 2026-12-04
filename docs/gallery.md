@@ -68,6 +68,12 @@ A 0.4 mJ, 40 fs pulse at 800 nm focused (w0 = 100 µm) in the middle of 1 m of a
 
 ![Air at a focus: rotational Raman, ionisation and pulse retrieval: figure](examples/Nonlinear/filament/hero.png)
 
+### [Hybrid air-glass multipass cell](examples/Nonlinear/hybrid-air-glass-mpc/README.md)
+
+A 250 fs, 6.5 µJ pulse crosses a 12-pass Herriott cell in air (mirrors R = 1 m, spacing 0.5 m, waist 0.38 mm) with a 1 mm fused-silica plate at the waist: the plate more than doubles the B-integral (0.342 rad against 0.155 rad), shortens the compressed pulse from 249.8 fs to 235.6 fs and, through 12 coherent AR ghosts, puts a post-pulse of -32.4 dB at +9.75 ps behind it.
+
+![Hybrid air-glass multipass cell: figure](examples/Nonlinear/hybrid-air-glass-mpc/hero.png)
+
 ### [Mid-IR difference-frequency generation in MgO:PPLN](examples/Nonlinear/ppln-dfg/README.md)
 
 A 1064 nm pump (1 µJ, 1 ps) and a 1550 nm signal (10 nJ) generate 212 nJ of 3.39 µm idler in 5 mm of periodically poled MgO:LiNbO3 (type 0, d33, QPM period 30.6 µm), with 68 % of the pump depleted.

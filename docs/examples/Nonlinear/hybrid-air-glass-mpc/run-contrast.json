@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "hybrid-mpc-contrast",
+  "pulse": { "shape": "sech2", "centerWavelengthM": 1.03e-6, "durationFwhmS": 250e-15, "energyJ": 6.5e-6, "polarization": "x",
+             // the recorded TOCC trace (signal relative to its peak) as the input pedestal; its zeros (below the detector floor) become 1e-8
+             "pedestal": [ { "kind": "measured", "csv": "data/tocc.csv", "trace": "tocc", "toccKappa": 0.8, "excludeWithinS": 1.5e-12,
+                             "floor": { "mode": "value", "value": 1e-8 } } ] },
+  "grid": { "windowS": 150e-12 },       // the windows of the decomposition must lie on the grid
+  "probes": [],
+  "instruments": [
+    { "kind": "crossCorrelator", "name": "xc", "rangeS": [-70e-12, 70e-12], "points": 2801, "noise": false, "dynamicRangeDb": 110, "satellites": true }
+  ],
+  "analysis": { "pedestalDecomposition": {
+      "windowsS": [ { "name": "before", "fromS": -60e-12, "toS": -25e-12 }, { "name": "after", "fromS": 5e-12, "toS": 60e-12 } ],
+      "sources": [ "input", "ghosts", "raman", "nonlinear" ] } }
+}

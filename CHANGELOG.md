@@ -2,6 +2,11 @@
 
 ## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
 
+**Documentation: hybrid air-glass MPC example, pedestal guide, measured-data import, Windows install (2026-12-04, WP MF1)**
+- New example `docs/examples/Nonlinear/hybrid-air-glass-mpc` (CLI and Python tabs, synthetic data): mode matching with `calc.multipass`, spectra with and without a 1 mm fused-silica plate (B 0.342 against 0.155 rad), energy calibration with `pulse/energyScale` (6.52 uJ against the true 6.5 uJ), a TOCC trace as the input pedestal, the 12 coherent plate ghosts at -32.4 dB and the pedestal decomposition.
+- New pages `docs/diagnosing-a-pedestal.md` (sources by signature, TOCC artefacts, route from a trace to the sources), `docs/measured-data-import.md` (floors, zeros, `trace: "tocc"`: the file must hold the peak) and `docs/install-windows.md` (pip, `setup.bat`, NativeAOT with `vswhere`, GPU, Zemax); nav group "Guides" and `llms.txt`.
+- **Fixed**: `ultrafast run` did not run `analysis.pedestalDecomposition` (only the Python API and the C API did); the CLI now routes it as `Simulation.Run` does.
+
 **CI split into shards (2026-12-04, WP fix-14)**
 - C# test runner: `--shard i/n` (stable hash of `Class.Method`, exact partition) and `--list`; CI runs the coverage, Mono net48 slow and net10.0 slow suites as 5, 3 and 2 shards with 30 to 60 minute job limits, and merges the coverage with `dotnet-coverage merge`.
 - Fixed tests: `FittingBatchTests.WarmStart_ChangedData_IsNotServedFromTheCache` (changed data now differ in shape, not by a normalised-away factor) and `test_amplitude_genes_match_a_spectrum_within_the_range` (threshold from the physics of the 64 pixel band).

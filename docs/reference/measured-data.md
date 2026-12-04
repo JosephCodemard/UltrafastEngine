@@ -14,6 +14,8 @@ few hundred femtoseconds. Only the part both cover is compared, and the run says
 
 The keys are in [options: `pulseSpectrum`](options.md#pulsespectrum) and [`measured`](options.md#measured); the tables below give the ones you use most and the rules behind them.
 
+A checklist for bringing recordings in (floors, zeros, a TOCC trace to intensity) is [Importing measured data](../measured-data-import.md).
+
 Fitting parameters to the recordings (`"fit"`), fittable `transform` elements and backward propagation come from
 the [fitting plugin](../plugins/fitting.md), which uses these comparisons.
 
