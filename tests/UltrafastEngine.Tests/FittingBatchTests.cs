@@ -156,6 +156,23 @@ namespace UltrafastEngine.Tests
             Assert.True(k0 != WarmStartCache.Key(s, r, 1, dir), "document content");
         }
 
+        [Test(Category = "fitting")]
+        public void WarmStart_Key_ChangesWhenAFileIsRewrittenWithTheSameLengthAndTime()
+        {
+            var dir = NewDir(); var path = Path.Combine(dir, "d.csv");
+            var s = O("elements", A()); var r = O("pulse", O("energyJ", 1e-6, "file", "d.csv"));
+            File.WriteAllText(path, "1,2\n");
+            var stamp = File.GetLastWriteTimeUtc(path);
+            string k0 = WarmStartCache.Key(s, r, 1, dir);
+            for (int i = 0; i < 20; i++)
+            {
+                File.WriteAllText(path, i % 2 == 0 ? "1,3\n" : "1,2\n");
+                File.SetLastWriteTimeUtc(path, stamp);   // the worst case of a coarse clock: same length, same time
+                string k = WarmStartCache.Key(s, r, 1, dir);
+                Assert.True((k == k0) == (i % 2 == 1), "same length and time, different bytes: the key follows the content (round " + i + ")");
+            }
+        }
+
         // ------------------------------------------------------------------------------------------ device (PoCL / CUDA)
 
         [Test(Category = "gpu", Reference = "device batch equals sequential on the same device", Tolerance = "1e-9 relative")]

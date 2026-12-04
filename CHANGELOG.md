@@ -2,6 +2,9 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Fix (WP fix-16)**
+- The fitting warm-start key could ignore a data file rewritten with the same length inside the file-time resolution (Windows): the cached digest is now trusted only for files older than 3 s. New test `FittingBatchTests.WarmStart_Key_ChangesWhenAFileIsRewrittenWithTheSameLengthAndTime`.
+
 **Repository cleanup (2026-12-04, WP prune)**
 - Removed the internal work-package material (`docs/design/` coordinator, handoff, internal roadmap and notes; `build/wp/`) and `PROJECT_STATUS.md`; the verified status is in `docs/testing.md`, and `docs/design/history.md` is a short record per stage.
 
