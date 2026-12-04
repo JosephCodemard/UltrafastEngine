@@ -26,7 +26,11 @@ script adds to `PATH`); the document uses only packages of a basic TeX Live (no 
 | `references.bib` | the published results the tests and the replication folders use |
 | `figures/*.jpg` | the example overview figures (`docs/examples/*/*/hero.png`), downsampled |
 | `make_figures.py` | rebuilds `figures/` from the examples (needs Pillow); the files are committed, so the build does not |
+| `make_logo_pdf.py` | writes `figures/logo-large.pdf` (cover) and `logo-small.pdf` (page footer) from `assets/logo/make_logo.py`; `build.py` runs it when the generator is newer; the PDFs are committed |
 | `build.py`, `build.sh` | the build and its checks |
+
+The cover carries the large logo, page 2 the title, version, date, author and abstract; every later page has the section
+name in the header and the small logo with the page number in the footer (logo blue `#336eb0` rules).
 
 ## Rules for changes
 
