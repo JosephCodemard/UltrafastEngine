@@ -16,6 +16,9 @@
 //   coatings.gti                 {H, L, lambda0M, spacerM, topReflectance, backPairs = 16, spacer = "L" | "H", aoiDeg, pol}
 //   coatings.monte_carlo         {stack, wavelengthsM, aoiDeg, pol, thicknessErrorRel, thicknessErrorAbsM, indexErrorRel, indexErrorMode = "layer" | "material", n = 1000, seed = 1,
 //                                 percentiles = [5, 50, 95], fieldEnhancement = false, resonanceMinFs = 20, enhancementMin = 0.25} -> statistics, deltaMethod, resonances, maxDeviation
+// WP K10 (FitStack.cs): coatings.fit_stack {measured {wavelengthsM, reflectance, gddFs2, groupDelayFs}, instrument, family = "chirped" | "free", ...}
+//                                -> an ensemble of stacks that reproduce the measurement, each with gamma_c(lambda) = n2 Leff, field enhancement, damage-limiting layer;
+//                                   the spread of gamma_c and a gammaTable for the `coating` transform.
 // WP K9 (NonlinearValidationCommands.cs): coatings.nonlinear_tmm (Level 2), coatings.fdtd (Level 3), coatings.nonlinear_compare (Levels 1-3 on one request).
 using System;
 using System.Collections.Generic;
@@ -31,7 +34,7 @@ namespace UltrafastEngine.Plugins.Coatings
     {
         public static readonly string[] Names = { "coatings.response", "coatings.field_map", "coatings.n2leff", "coatings.penetration", "coatings.emulate_measurement", "coatings.causal_complete",
             "coatings.bragg", "coatings.chirped", "coatings.double_chirped", "coatings.gti", "coatings.monte_carlo",
-            "coatings.nonlinear_tmm", "coatings.fdtd", "coatings.nonlinear_compare" };
+            "coatings.nonlinear_tmm", "coatings.fdtd", "coatings.nonlinear_compare", "coatings.fit_stack" };
         private const double C = PhysicalConstants.SpeedOfLightMPerS;
 
         public static JsonObject Run(string name, JsonObject req)
@@ -49,6 +52,7 @@ namespace UltrafastEngine.Plugins.Coatings
                 case "coatings.double_chirped": return Design.Chirped(req, true);
                 case "coatings.gti": return Design.Gti(req);
                 case "coatings.monte_carlo": return Tolerances.MonteCarlo(req);
+                case "coatings.fit_stack": return FitStack.Run(req);
                 case "coatings.nonlinear_tmm":
                 case "coatings.fdtd":
                 case "coatings.nonlinear_compare": return NonlinearValidationCommands.Run(name, req);

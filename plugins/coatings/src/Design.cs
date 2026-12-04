@@ -123,14 +123,14 @@ namespace UltrafastEngine.Plugins.Coatings
         }
 
         // ---------------------------------------------------------------------------------------------------------------- chirped
-        private sealed class ChirpSpec
+        internal sealed class ChirpSpec
         {
             public double LStart, LEnd; public int Layers; public string Law; public double QuadFraction; public int Matching;
             public int ArLayers; public double[] ArQwot; public double CouplingStart = 0.5, CouplingEnd = 0.5, CouplingRampFraction = 1; public string CouplingProfile = "linear";
             public double Scale = 1;
         }
 
-        private static ChirpSpec ReadChirp(JsonObject req, bool dbl)
+        internal static ChirpSpec ReadChirp(JsonObject req, bool dbl)
         {
             var s = new ChirpSpec
             {
@@ -156,7 +156,7 @@ namespace UltrafastEngine.Plugins.Coatings
             return s;
         }
 
-        private static List<Seg> ChirpedSegments(DesignContext c, ChirpSpec s)
+        internal static List<Seg> ChirpedSegments(DesignContext c, ChirpSpec s)
         {
             int pairs = s.Layers / 2; bool odd = (s.Layers % 2) == 1;
             var segs = new List<Seg>();

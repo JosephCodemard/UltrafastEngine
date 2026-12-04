@@ -63,13 +63,17 @@ namespace UltrafastEngine.Plugins.Coatings
             return re.Select((v, i) => new Complex(v, im[i])).ToArray();
         }
 
-        public static MeasurementResult Emulate(Stack s, double thetaRad, bool p, double[] wavelengthsM, MeasurementSpec spec)
+        /// <summary>The fine uniform omega grid on which an instrument is emulated (shared by <see cref="Emulate"/> and the fast evaluator of <c>coatings.fit_stack</c>).</summary>
+        public sealed class Grid
+        {
+            public double[] Omega; public double Step, WMid, SlitW, SigmaW; public MeasurementSpec Spec; public double[] WavelengthsM;
+        }
+
+        public static Grid MakeGrid(double[] wavelengthsM, MeasurementSpec spec)
         {
             double lmin = wavelengthsM.Min(), lmax = wavelengthsM.Max();
-            double lc = 0.5 * (lmin + lmax);
             // fine uniform grid in omega (the interferometer works in omega); the spectrophotometer smoothing converts its slit width to omega at each point
             double wLo = 2 * Math.PI * C / lmax, wHi = 2 * Math.PI * C / lmin, wMid = 0.5 * (wLo + wHi);
-            double dlam = Math.Max(spec.ResolutionM, 1e-12);
             double sigmaW = spec.WindowS > 0 && !double.IsInfinity(spec.WindowS) ? 1.0 / (spec.WindowS / (2 * Math.Sqrt(2 * Math.Log(2)))) : 0;   // sigma_omega = 1 / sigma_t
             double slitW = spec.ResolutionM > 0 ? spec.ResolutionM * wMid * wMid / (2 * Math.PI * C) : 0;       // FWHM in omega
             double pad = 4 * Math.Max(sigmaW, slitW / 2.355) + 1e-30; pad = Math.Max(pad, 0) ;
@@ -80,29 +84,44 @@ namespace UltrafastEngine.Plugins.Coatings
             int n = (int)Math.Ceiling((wHi - wLo + 2 * pad) / step) + 1;
             if (n > 400000) throw new JsonException("emulate_measurement: the requested resolution needs " + n + " points; widen the wavelength range or the resolution.");
             double w0 = wLo - pad;
-            var w = new double[n]; var r = new Complex[n]; var R = new double[n]; var Tt = new double[n];
+            var w = new double[n];
+            for (int i = 0; i < n; i++) w[i] = w0 + i * step;
+            return new Grid { Omega = w, Step = step, WMid = wMid, SlitW = slitW, SigmaW = sigmaW, Spec = spec, WavelengthsM = wavelengthsM };
+        }
+
+        public static MeasurementResult Emulate(Stack s, double thetaRad, bool p, double[] wavelengthsM, MeasurementSpec spec)
+        {
+            var g = MakeGrid(wavelengthsM, spec); int n = g.Omega.Length;
+            var r = new Complex[n]; var R = new double[n]; var Tt = new double[n];
             for (int i = 0; i < n; i++)
             {
-                w[i] = w0 + i * step;
-                var sol = StackAnalysis.Solve(s, w[i], StackAnalysis.Xi(s, w[i], thetaRad), p);
+                double w = g.Omega[i];
+                var sol = StackAnalysis.Solve(s, w, StackAnalysis.Xi(s, w, thetaRad), p);
                 r[i] = sol.R; R[i] = sol.Reflectance; Tt[i] = sol.Transmittance;
             }
+            return Process(g, r, R, Tt);
+        }
+
+        /// <summary>What the instruments report from r, R and T on the grid (<paramref name="T"/> may be null: the transmittance is then not computed).</summary>
+        public static MeasurementResult Process(Grid g, Complex[] r, double[] R, double[] T)
+        {
+            var spec = g.Spec; double step = g.Step, slitW = g.SlitW, sigmaW = g.SigmaW; var w = g.Omega; var wavelengthsM = g.WavelengthsM;
             // ideal GD / GDD from the complex phase differences
             double[] gd0 = GdFrom(r, step), gdd0 = GddFrom(r, step);
             // spectrophotometer: Gaussian slit in omega (the slit is narrow compared with the band, so omega and lambda smoothing agree to second order)
             double[] Rm = spec.ResolutionM > 0 ? GaussianSmooth(R, slitW / step) : R;
-            double[] Tm = spec.ResolutionM > 0 ? GaussianSmooth(Tt, slitW / step) : Tt;
+            double[] Tm = T == null ? null : spec.ResolutionM > 0 ? GaussianSmooth(T, slitW / step) : T;
             // interferometer: complex r smoothed with the window kernel
             var rm = sigmaW > 0 ? GaussianSmooth(r, sigmaW * 2 * Math.Sqrt(2 * Math.Log(2)) / step) : r;
             double[] gd1 = GdFrom(rm, step), gdd1 = GddFrom(rm, step);
             if (spec.SmoothingM > 0)
             {
-                double fw = spec.SmoothingM * wMid * wMid / (2 * Math.PI * C) / step;
+                double fw = spec.SmoothingM * g.WMid * g.WMid / (2 * Math.PI * C) / step;
                 gd1 = GaussianSmooth(gd1, fw); gdd1 = GaussianSmooth(gdd1, fw);
             }
             var res = new MeasurementResult { WavelengthsM = wavelengthsM };
             double[] At(double[] y) => wavelengthsM.Select(l => Interp(w, y, 2 * Math.PI * C / l)).ToArray();
-            res.ReflectanceIdeal = At(R); res.ReflectanceMeasured = At(Rm); res.TransmittanceMeasured = At(Tm);
+            res.ReflectanceIdeal = At(R); res.ReflectanceMeasured = At(Rm); res.TransmittanceMeasured = Tm == null ? null : At(Tm);
             res.GdIdealS = At(gd0); res.GddIdealS2 = At(gdd0); res.GdMeasuredS = At(gd1); res.GddMeasuredS2 = At(gdd1);
             return res;
         }
