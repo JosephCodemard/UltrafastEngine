@@ -159,6 +159,7 @@ Mac (`GpuTests`, `ultrafast devices --selftest`). An ICD loader (`libOpenCL.dyli
 | `ULTRAFAST_DEVICE` | default device index |
 | `ULTRAFAST_CUDA_LIB_DIR` | folders searched first for NVRTC, cuFFT, cuBLAS (`;` / `:` separated) |
 | `ULTRAFAST_CUDA_NO_VENDOR=1` | ignore cuFFT and cuBLAS (use the built-in kernels; for comparisons) |
+| `ULTRAFAST_CUFFT_SINGLE=1` | CUDA: let `compute.precision` `mixed` and `single` use cuFFT's single-precision plan (C2C) instead of the built-in kernels. Off by default: about 1.5 to 2 times faster at N = 4096 on the RTX 3060 Ti, but 10 times less accurate (see [Speed](../reference/speed.md#mixed-precision-on-the-gpu)) |
 | `ULTRAFAST_OPENCL_LIBRARY` | the OpenCL library (or libraries, separated by `:` / `;`) to load instead of the search; their devices are listed in that order |
 | `OCL_ICD_VENDORS` | macOS: a further folder of `.icd` files whose vendor libraries are loaded (searched first) |
 | `ULTRAFAST_OPENCL_ALLOW_CPU=1` | let `auto` use OpenCL CPU devices |

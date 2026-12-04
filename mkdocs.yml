@@ -1,5 +1,5 @@
 site_name: UltrafastEngine
-site_description: Nonlinear ultrafast pulse propagation through complete optical systems
+site_description: "UltrafastEngine (ultrafast-engine): open-source simulation of nonlinear ultrafast pulse propagation through complete optical systems: crystals, fibres, amplifiers, multipass cells and gas cells, with a CLI, a Python package, GPU back-ends and Zemax OpticStudio export"
 site_url: https://josephcodemard.github.io/UltrafastEngine/
 repo_url: https://github.com/JosephCodemard/UltrafastEngine
 edit_uri: edit/main/docs/

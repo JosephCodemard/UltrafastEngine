@@ -1,3 +1,7 @@
+---
+description: "What UltrafastEngine can simulate, what it cannot, and the known limitations of version 1.0.0."
+---
+
 # Capabilities and limitations
 
 What UltrafastEngine models, how each part is validated, and what it does not do. Every option mentioned here is

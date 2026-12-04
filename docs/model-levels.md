@@ -1,3 +1,7 @@
+---
+description: "The model levels of UltrafastEngine, from the temporal envelope to Gaussian beam tracking and spatial fidelity: what each includes and when to use it."
+---
+
 # Model levels
 
 The same system file can be propagated at different levels of spatial fidelity. Each element chooses its level;

@@ -255,7 +255,12 @@ device):
 
 Single-precision FFTs make the error grow with the number of steps: the 20-pass cell reaches 7e-5 of the peak intensity,
 three orders above the operator-only emulation. The double-precision path uses cuFFT, the mixed path the built-in
-single-precision FFT. Since WP G1 (2026-11-28) the mixed path uses the kernels of the single-precision program (the intensity and index
+single-precision FFT. **cuFFT's single-precision plan (WP G3)** exists and is switched on with `ULTRAFAST_CUFFT_SINGLE=1`; it stays off by default.
+Measured on the RTX 3060 Ti (2026-12-01, `dotnet run -c Release --project tools/bench -- mixed`, alternating both variants twice, shared desktop): `mpc-argon` energy
+1.2e-7 and spectrum L1 9.6e-6 with the plan, 7e-9 and 9.4e-7 with the built-in kernels (both inside the criteria of 1e-6 and 1e-4); the strongly
+driven radial SHG of `SpatialReducedPrecision` (single) rises from 9e-7 to 2.9e-6 of energy (its guard is 3e-6); the scalar N = 4096 plate runs in 0.042 s against
+0.074 s, vector N = 4096 and N = 16384 are also faster in most repeats, the timings of both variants varied by a factor of 2 to 3 between repeats.
+The built-in kernels round their twiddles once from double, which is why they are the default. Since WP G1 (2026-11-28) the mixed path uses the kernels of the single-precision program (the intensity and index
 change of the B-integral are float as well). Measured again on 2026-12-01 (Machine: see "Device ensembles for studies"; accuracy
 `dotnet run -c Release --project tools/bench -- mixed`, rows `spm-plate` and `mpc-argon`: energy 2e-9 / 7e-9 to 9e-9, spectrum L1 1.4e-8 /
 1e-6, the same on CUDA and OpenCL).
