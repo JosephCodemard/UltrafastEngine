@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1058 tests** in 116 classes. **747** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1059 tests** in 116 classes. **747** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -44,7 +44,7 @@ Every C# test of the engine: **1058 tests** in 116 classes. **747** of them chec
 | [Fidelity switch](#fidelitytests) | `FidelityTests` | 6 | 0 |
 | [Cw sources, nonlinear absorbing boundary, Gerchberg-Saxton, near-field maps](#fieldtoolstests) | `FieldToolsTests` | 6 | 5 |
 | [Thin-film materials catalogue (K4)](#filmcataloguetests) | `FilmCatalogueTests` | 5 | 4 |
-| [Fitting plugin: batching and warm-start cache](#fittingbatchtests) | `FittingBatchTests` | 7 | 5 |
+| [Fitting plugin: batching and warm-start cache](#fittingbatchtests) | `FittingBatchTests` | 8 | 5 |
 | [Fitting plugin: conditions, dependence, surfaces](#fittingconditionstests) | `FittingConditionsTests` | 15 | 9 |
 | [Fitting plugin: diagnostics](#fittingdiagnosticstests) | `FittingDiagnosticsTests` | 6 | 6 |
 | [Fitting plugin: pulse energy scale](#fittingenergyscaletests) | `FittingEnergyScaleTests` | 4 | 3 |
@@ -793,6 +793,7 @@ Fitting plugin: batching and warm-start cache.
 | `Batch_OnADevice_ConditionsShareLaunches_AndEqualSequential` | device batch equals sequential on the same device | 1e-9 relative |
 | `WarmStart_Cache_IsBoundedAndLeastRecentlyUsed` | -- | -- |
 | `WarmStart_ChangedData_IsNotServedFromTheCache` | warm start equals cold | bit for bit |
+| `WarmStart_Key_ChangesWhenAFileIsRewrittenWithTheSameLengthAndTime` | -- | -- |
 | `WarmStart_Key_DependsOnContentAndDataFiles` | -- | -- |
 | `WarmStart_SecondFit_ReadsTheCacheAndEqualsTheColdFit` | warm start equals cold | bit for bit |
 
