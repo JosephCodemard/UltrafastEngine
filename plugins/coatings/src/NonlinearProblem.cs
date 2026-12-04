@@ -1,0 +1,333 @@
+// NonlinearProblem.cs -- the shared set-up of the nonlinear validation levels of the coatings plugin (work package K9): a stack with n2 per layer and
+// optional free carriers, a pulse on an envelope grid, the Level 1 prediction from the core weights, and the common read-outs (B at the peak, centroid shift).
+//
+// Main classes
+//   EnvelopeGrid    uniform time grid t_j = T0 + j dt with offsets Omega_k (FFT order); Spectrum(a) = sum_j a_j e^{i Omega t_j} dt, Time(S) its inverse.
+//   CarrierSpec     free carriers of one material: K-photon generation sigma_K rho_n I_loc^K (no depletion), Drude index (core PlasmaResponse), ionisation loss.
+//   NonlinearProblem  NonlinearProblem.FromJson(req, freeze, fdtdPointsPerWavelength): stack, carrier omega_c, n2 per layer, carriers, grid and incident envelope a(t)
+//                   (|a|^2 = incident intensity, W/m^2); Linear(a) applies r(omega); Level1() -> NonlinearOutput.
+//   NonlinearOutput the reflected envelope and the numbers every level reports; BAtPeak(nl, lin), CentroidShift(nl, lin).
+//
+// Conventions: E = Re{E0 a(t) e^{-i omega_c t}}, I = (1/2) n0 eps0 c |E0 a|^2 = |a|^2; exp(-i omega t) as the core ThinFilm; a positive d(phase)/d(omega) is a delay.
+// Docs: docs/plugins/coatings.md#validation-levels-2-and-3.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Linq;
+using System.Numerics;
+using UltrafastEngine.Materials;
+using UltrafastEngine.Numerics;
+using UltrafastEngine.Physics;
+using UltrafastEngine.Serialization;
+
+namespace UltrafastEngine.Plugins.Coatings
+{
+    /// <summary>A uniform envelope time grid with the continuous-transform convention S(Omega) = int a(t) e^{i Omega t} dt.</summary>
+    public sealed class EnvelopeGrid
+    {
+        public int N { get; }
+        public double Dt { get; }
+        public double T0 { get; }
+        public double[] T { get; }
+        /// <summary>Frequency offsets from the carrier (rad/s), FFT order.</summary>
+        public double[] Omega { get; }
+
+        public EnvelopeGrid(int n, double dt)
+        {
+            N = n; Dt = dt; T0 = -(n / 2) * dt;
+            T = new double[n]; Omega = new double[n];
+            for (int j = 0; j < n; j++) { T[j] = T0 + j * dt; Omega[j] = 2 * Math.PI * (j < n / 2 ? j : j - n) / (n * dt); }
+        }
+
+        public Complex[] Spectrum(Complex[] a)
+        {
+            var x = ComplexFft.Inverse(a);
+            for (int k = 0; k < N; k++) x[k] *= N * Dt * Complex.Exp(Complex.ImaginaryOne * Omega[k] * T0);
+            return x;
+        }
+
+        public Complex[] Time(Complex[] s)
+        {
+            var y = new Complex[N];
+            for (int k = 0; k < N; k++) y[k] = s[k] * Complex.Exp(-Complex.ImaginaryOne * Omega[k] * T0);
+            y = ComplexFft.Forward(y);
+            for (int j = 0; j < N; j++) y[j] /= N * Dt;
+            return y;
+        }
+    }
+
+    /// <summary>Free carriers in the layers of one material: d rho / dt = sigma_K rho_n I_loc^K (no depletion, no recombination), Drude index of the
+    /// core <see cref="PlasmaResponse"/> (effective mass, collision time), and the K-photon energy taken from the field.</summary>
+    public sealed class CarrierSpec
+    {
+        public string Material;
+        public bool[] Layer;
+        public int K;
+        public double SigmaK, NeutralDensityM3, EffectiveMass = 1, CollisionTimeS = double.PositiveInfinity;
+        public PlasmaResponse Plasma;
+        /// <summary>Generation rate (1/(m^3 s)) at local intensity i (W/m^2).</summary>
+        public double Rate(double i) => SigmaK * NeutralDensityM3 * Math.Pow(Math.Max(0, i), K);
+        /// <summary>Imaginary index of the ionisation loss at local intensity i: K hbar omega sigma_K rho_n i^(K-1) / (2 k0).</summary>
+        public double IonisationIm(double i, double omegaC) => K * PlasmaResponse.RateConstants.HbarJS * omegaC * SigmaK * NeutralDensityM3 * Math.Pow(Math.Max(0, i), K - 1) / (2 * omegaC / PhysicalConstants.SpeedOfLightMPerS);
+    }
+
+    /// <summary>The reflected envelope of one level and its numbers.</summary>
+    public sealed class NonlinearOutput
+    {
+        public string Level;
+        public Complex[] Reflected;
+        /// <summary>The linear reflection the nonlinear phase is measured against: the transfer matrix (Levels 1, 2) or the linear run of the same
+        /// FDTD lattice (Level 3, so that the discretisation error of the linear reflection does not enter B).</summary>
+        public Complex[] Reference;
+        public double Seconds;
+        public double AbsorbedFraction = double.NaN;
+        public Dictionary<string, double> Values = new Dictionary<string, double>();
+    }
+
+    public sealed class NonlinearProblem
+    {
+        public const double C = PhysicalConstants.SpeedOfLightMPerS;
+        public Stack Stack;
+        public double OmegaC, ThetaRad;
+        public bool IsP;
+        public double[] N2;
+        public CarrierSpec Carriers;
+        public EnvelopeGrid Grid;
+        /// <summary>Incident envelope at the top surface, |a|^2 in W/m^2.</summary>
+        public Complex[] Incident;
+        public double PeakIntensityWM2, DurationFwhmS;
+        /// <summary>FDTD lattice: time step = optical period / points per wavelength; envelope step = Q time steps.</summary>
+        public int PointsPerWavelength, Q;
+        public List<string> Notes = new List<string>();
+        public List<string> Warnings = new List<string>();
+
+        public double LambdaC => 2 * Math.PI * C / OmegaC;
+
+        /// <summary>
+        /// Reads {stack, wavelengthM, aoiDeg = 0, pol = "s", n2M2PerW: {name: value}, carriers: {material, order, sigmaK, neutralDensityM3, effectiveMass = 1,
+        /// collisionTimeS = inf}, pulse: {shape = "gaussian" | "sech2", durationFwhmFs, peakIntensityWM2, gddFs2 = 0}, grid: {windowFs, points}, pointsPerWavelength = 96}.
+        /// With <paramref name="freeze"/> every material becomes a constant index at the carrier (what the FDTD uses), so all levels see the same stack.
+        /// </summary>
+        public static NonlinearProblem FromJson(JsonObject req, bool freeze)
+        {
+            var p = new NonlinearProblem();
+            p.Stack = Stack.FromJson(req.GetObject("stack"));
+            double lam = req.GetRequiredDouble("wavelengthM", "nonlinear coating request");
+            if (!(lam > 0)) throw new JsonException("wavelengthM must be > 0 (the carrier wavelength, m).");
+            p.OmegaC = 2 * Math.PI * C / lam;
+            p.ThetaRad = req.GetDouble("aoiDeg", 0) * Math.PI / 180;
+            string pol = req.GetString("pol", "s").ToLowerInvariant();
+            if (pol != "s" && pol != "p") throw new JsonException("pol must be \"s\" or \"p\" for the nonlinear levels.");
+            p.IsP = pol == "p";
+            if (freeze)
+            {
+                Material F(Material m, string what)
+                {
+                    var nc = ThinFilm.ComplexIndex(m, p.OmegaC);
+                    if (Math.Abs(nc.Imaginary) > 1e-12) throw new JsonException("the FDTD takes lossless layers: " + what + " (" + m.Name + ") has k = " + nc.Imaginary.ToString("G3", CultureInfo.InvariantCulture) + " at the carrier.");
+                    var c = Stack.Constant(nc.Real, 0, m.Name); c.N2 = m.N2; return c;
+                }
+                bool disp = false;
+                var cache = new Dictionary<Material, Material>();
+                Material G(Material m, string what) { if (!cache.TryGetValue(m, out var c)) { c = F(m, what); cache[m] = c; if (!(m.Index is ConstantIndex)) disp = true; } return c; }
+                p.Stack = new Stack
+                {
+                    Incident = G(p.Stack.Incident, "the incident medium"), Substrate = G(p.Stack.Substrate, "the substrate"), LayerNames = p.Stack.LayerNames,
+                    Layers = p.Stack.Layers.Select((l, i) => new FilmLayer { Material = G(l.Material, "layer " + i), ThicknessM = l.ThicknessM }).ToList()
+                };
+                if (disp) p.Notes.Add("materials are taken at their carrier index (no dispersion inside the layers), the same stack for every level");
+            }
+            p.N2 = LayerN2(p.Stack, req.GetObject("n2M2PerW"), p.Notes);
+            var c0 = req.GetObject("carriers");
+            if (c0 != null) p.Carriers = ReadCarriers(c0, p.Stack);
+            p.PointsPerWavelength = req.GetInt("pointsPerWavelength", 96);
+            if (p.PointsPerWavelength < 16) throw new JsonException("pointsPerWavelength must be >= 16.");
+            p.BuildPulse(req.GetObject("pulse") ?? throw new JsonException("the request needs \"pulse\": {durationFwhmFs, peakIntensityWM2, shape, gddFs2}."), req.GetObject("grid"));
+            return p;
+        }
+
+        private static double[] LayerN2(Stack s, JsonObject map, List<string> notes)
+        {
+            var n2 = new double[s.Layers.Count]; var unset = new List<string>();
+            for (int l = 0; l < n2.Length; l++)
+            {
+                string name = s.LayerNames[l], mat = s.Layers[l].Material.Name;
+                if (map != null && map.Has(name)) n2[l] = map.GetDouble(name, 0);
+                else if (map != null && mat != null && map.Has(mat)) n2[l] = map.GetDouble(mat, 0);
+                else { n2[l] = s.Layers[l].Material.N2; if (n2[l] == 0 && !unset.Contains(mat ?? name)) unset.Add(mat ?? name); }
+            }
+            if (unset.Count > 0) notes.Add("n2 = 0 for " + string.Join(", ", unset) + " (no n2M2PerW entry and catalogue n2 0)");
+            return n2;
+        }
+
+        private static CarrierSpec ReadCarriers(JsonObject c, Stack s)
+        {
+            string m = c.GetString("material", null) ?? throw new JsonException("carriers needs \"material\" (the layers, by material or layer name, where the carriers are made).");
+            var cs = new CarrierSpec
+            {
+                Material = m,
+                Layer = Enumerable.Range(0, s.Layers.Count).Select(l => string.Equals(s.Layers[l].Material.Name, m, StringComparison.OrdinalIgnoreCase) || string.Equals(s.LayerNames[l], m, StringComparison.OrdinalIgnoreCase)).ToArray(),
+                SigmaK = c.GetRequiredDouble("sigmaK", "carriers"), NeutralDensityM3 = c.GetRequiredDouble("neutralDensityM3", "carriers"),
+                EffectiveMass = c.GetDouble("effectiveMass", 1), CollisionTimeS = c.GetDouble("collisionTimeS", double.PositiveInfinity)
+            };
+            if (!cs.Layer.Any(x => x)) throw new JsonException("carriers: no layer of the stack is made of \"" + m + "\".");
+            double k = c.GetRequiredDouble("order", "carriers"); cs.K = (int)Math.Round(k);
+            if (cs.K < 1 || Math.Abs(k - cs.K) > 1e-9) throw new JsonException("carriers.order must be a whole number >= 1.");
+            if (cs.SigmaK < 0 || !(cs.NeutralDensityM3 > 0) || !(cs.EffectiveMass > 0) || !(cs.CollisionTimeS > 0)) throw new JsonException("carriers: sigmaK >= 0, neutralDensityM3 > 0, effectiveMass > 0 and collisionTimeS > 0 are required.");
+            cs.Plasma = new PlasmaResponse { DrudeMassRatio = cs.EffectiveMass, CollisionTimeS = cs.CollisionTimeS, Absorption = true };
+            return cs;
+        }
+
+        /// <summary>Linear complex reflection of the stack at absolute frequency w (angle and polarisation of the problem).</summary>
+        public Complex R(double w)
+        {
+            if (!(w > 0)) return Complex.Zero;
+            var r = ThinFilm.Evaluate(w, ThetaRad, ThinFilm.ComplexIndex(Stack.Incident, w), ThinFilm.ComplexIndex(Stack.Substrate, w), Stack.Layers);
+            return IsP ? r.Rp : r.Rs;
+        }
+
+        public double GroupDelayS(double w) { double h = 1e-5 * w; return (R(w + h) / R(w - h)).Phase / (2 * h); }
+
+        private void BuildPulse(JsonObject pulse, JsonObject grid)
+        {
+            DurationFwhmS = pulse.GetRequiredDouble("durationFwhmFs", "pulse") * 1e-15;
+            PeakIntensityWM2 = pulse.GetRequiredDouble("peakIntensityWM2", "pulse");
+            double gdd = pulse.GetDouble("gddFs2", 0) * 1e-30;
+            string shape = pulse.GetString("shape", "gaussian").ToLowerInvariant();
+            if (!(DurationFwhmS > 0) || !(PeakIntensityWM2 >= 0)) throw new JsonException("pulse: durationFwhmFs > 0 and peakIntensityWM2 >= 0 are required.");
+            if (shape != "gaussian" && shape != "sech2") throw new JsonException("pulse.shape must be \"gaussian\" or \"sech2\".");
+            // lattice: FDTD step = period / ppw; envelope step = Q FDTD steps, at least 0.9 optical period (the envelope band stays inside 0.55 omega_c)
+            double period = 2 * Math.PI / OmegaC, dtF = period / PointsPerWavelength;
+            double dtWant = Math.Max(DurationFwhmS / 20, 0.9 * period);
+            Q = Math.Max(1, (int)Math.Round(dtWant / dtF));
+            double dt = Q * dtF;
+            if (DurationFwhmS / dt < 4) Warnings.Add("the pulse (" + (DurationFwhmS * 1e15).ToString("G3", CultureInfo.InvariantCulture) + " fs) has fewer than 4 envelope samples per FWHM: it is too short for the envelope grid (one sample per optical period)");
+            double stretch = Math.Sqrt(1 + Math.Pow(4 * Math.Log(2) * gdd / (DurationFwhmS * DurationFwhmS), 2));
+            // the stack's largest group delay over the band of the transform-limited pulse (TL spectrum above 1e-3 of its peak): the window holds the ring-down
+            double bw = shape == "gaussian" ? 4 * Math.Log(2) / DurationFwhmS / 2 * Math.Sqrt(Math.Log(1e3) / Math.Log(2)) : 2 * Math.PI * 0.315 / DurationFwhmS / 2 * 4;
+            double gd = 0;
+            for (int i = -20; i <= 20; i++) { double w = OmegaC + bw * i / 20.0; if (w > 0) gd = Math.Max(gd, Math.Abs(GroupDelayS(w))); }
+            double window = grid != null && grid.Has("windowFs") ? grid.GetDouble("windowFs", 0) * 1e-15 : 12 * DurationFwhmS * stretch + 8 * gd;
+            int n = grid != null && grid.Has("points") ? grid.GetInt("points", 0) : 0;
+            if (n <= 0) { n = 64; while (n * dt < window) n *= 2; }
+            if (n < 16 || n % 2 != 0) throw new JsonException("grid.points must be even and >= 16 (the FDTD lattice is aligned on the grid's centre).");
+            Grid = new EnvelopeGrid(n, dt);
+            var a = new Complex[n];
+            for (int j = 0; j < n; j++)
+            {
+                double t = Grid.T[j];
+                a[j] = shape == "gaussian" ? Math.Exp(-2 * Math.Log(2) * t * t / (DurationFwhmS * DurationFwhmS)) : 1 / Math.Cosh(t / (DurationFwhmS / 1.7627471740390860));
+            }
+            if (gdd != 0)
+            {
+                var s = Grid.Spectrum(a);
+                for (int k = 0; k < n; k++) s[k] *= Complex.Exp(Complex.ImaginaryOne * 0.5 * gdd * Grid.Omega[k] * Grid.Omega[k]);
+                a = Grid.Time(s);
+            }
+            double pk = a.Max(z => z.Magnitude * z.Magnitude);
+            double scale = Math.Sqrt(PeakIntensityWM2 / pk);
+            Incident = a.Select(z => z * scale).ToArray();
+            double edge = 0, tot = 0;
+            for (int j = 0; j < n; j++) { double v = Incident[j].Magnitude * Incident[j].Magnitude; tot += v; if (j < n / 20 || j >= n - n / 20) edge += v; }
+            if (tot > 0 && edge / tot > 1e-6) Warnings.Add("the incident pulse reaches the edges of the window (" + (edge / tot).ToString("G2", CultureInfo.InvariantCulture) + " of the energy in the outer 5 %): widen grid.windowFs");
+        }
+
+        /// <summary>The linear reflection of an envelope: Time(r(omega_c + Omega) Spectrum(a)).</summary>
+        public Complex[] Linear(Complex[] a)
+        {
+            var s = Grid.Spectrum(a);
+            for (int k = 0; k < s.Length; k++) s[k] *= R(OmegaC + Grid.Omega[k]);
+            return Grid.Time(s);
+        }
+
+        private Complex[] _linOut;
+        public Complex[] LinearOutput => _linOut ?? (_linOut = Linear(Incident));
+
+        /// <summary>Spectral intensity |S(Omega)|^2 of the incident envelope (FFT order).</summary>
+        public double[] IncidentSpectrum() => Grid.Spectrum(Incident).Select(z => z.Magnitude * z.Magnitude).ToArray();
+
+        /// <summary>
+        /// Level 1 (the K8a model, carrier weights of the core <see cref="CoatingNonlinearity"/>): the envelope is multiplied by
+        /// exp(i k_c n2Leff(omega_c) I(t)) exp(i k_c (dn_D(rho_1(t)) int eta^K w dz)) exp(-X(t) / 2), then reflected linearly; rho_1 = sigma_K rho_n int I^K dt is the
+        /// density at the incident intensity, dn_D the core Drude index, X = K hbar omega_c sigma_K rho_n I^(K-1) int eta^K dz / cos(theta0) the K-photon loss.
+        /// The spectral weight n2Leff(omega) / n2Leff(omega_c) and self-steepening of the K8a operator are not applied here (the C# tests run the operator itself).
+        /// The K-photon loss is taken from the incident field before r(omega) (reflected fraction R (1 - X) instead of R - X): exact for R near 1, as Level 1 assumes.
+        /// </summary>
+        public NonlinearOutput Level1()
+        {
+            var sw = Stopwatch.StartNew();
+            var cl = Carriers?.Layer; int K = Carriers?.K ?? 1;
+            var nw = CoatingNonlinearity.Weights(Stack.Incident, Stack.Substrate, Stack.Layers, N2, ThetaRad, IsP, OmegaC, new[] { OmegaC }, cl, K);
+            double kc = OmegaC / C, cos0 = Math.Cos(ThetaRad);
+            var a = Incident; var b = new Complex[a.Length];
+            double rho1 = 0, iPrev = 0, rhoMax = 0;
+            double nCar = Carriers != null ? Stack.Layers[Array.IndexOf(cl, true)].Material.IndexAt(OmegaC) : 1;
+            for (int j = 0; j < a.Length; j++)
+            {
+                double I = a[j].Magnitude * a[j].Magnitude;
+                Complex phase = kc * nw.N2LeffAtCarrier * I;
+                double loss = 0;
+                if (Carriers != null)
+                {
+                    if (j > 0) rho1 += 0.5 * (Carriers.Rate(iPrev) + Carriers.Rate(I)) * Grid.Dt;
+                    var d = Carriers.Plasma.Drude(rho1, OmegaC, nCar);
+                    phase += kc * new Complex(d.Re, d.Im) * nw.CarrierEtaKPathM;
+                    loss = K * PlasmaResponse.RateConstants.HbarJS * OmegaC * Carriers.SigmaK * Carriers.NeutralDensityM3 * Math.Pow(I, K - 1) * nw.CarrierEtaKIntegralM / cos0;
+                    rhoMax = Math.Max(rhoMax, rho1);
+                }
+                iPrev = I;
+                b[j] = a[j] * Complex.Exp(Complex.ImaginaryOne * phase) * Math.Exp(-0.5 * loss);
+            }
+            var o = new NonlinearOutput { Level = "level1", Reflected = Linear(b) };
+            o.Values["n2LeffM3PerW"] = nw.N2LeffAtCarrier;
+            o.Values["bReportedRad"] = kc * nw.N2LeffAtCarrier * PeakIntensityWM2;
+            o.Values["peakEnhancement"] = nw.LayerPeakEnhancement.Max();
+            if (Carriers != null)
+            {
+                o.Values["meanCarrierDensityM3"] = rhoMax * nw.CarrierEtaKIntegralM / nw.CarrierThicknessM;
+                o.Values["carrierEtaKIntegralM"] = nw.CarrierEtaKIntegralM;
+                o.Values["carrierEtaKPathM"] = nw.CarrierEtaKPathM;
+            }
+            o.Seconds = sw.Elapsed.TotalSeconds;
+            Finish(o);
+            return o;
+        }
+
+        /// <summary>B, centroid shift and reflected fraction of an output against its linear reference (<see cref="NonlinearOutput.Reference"/>, default
+        /// the transfer-matrix reflection).</summary>
+        public void Finish(NonlinearOutput o)
+        {
+            var lin = o.Reference ?? (o.Reference = LinearOutput);
+            o.Values["bRad"] = BAtPeak(o.Reflected, lin);
+            o.Values["centroidShiftRadPerS"] = Centroid(o.Reflected) - Centroid(lin);
+            double ein = Incident.Sum(z => z.Magnitude * z.Magnitude), eo = o.Reflected.Sum(z => z.Magnitude * z.Magnitude), el = lin.Sum(z => z.Magnitude * z.Magnitude);
+            o.Values["reflectedFraction"] = eo / ein;
+            o.Values["linearReflectedFraction"] = el / ein;
+        }
+
+        /// <summary>arg(nl / lin) at the peak of |lin|^2: the nonlinear phase at the peak of the reflected pulse.</summary>
+        public static double BAtPeak(Complex[] nl, Complex[] lin)
+        {
+            int jp = 0; for (int j = 1; j < lin.Length; j++) if (lin[j].Magnitude > lin[jp].Magnitude) jp = j;
+            return (nl[jp] / lin[jp]).Phase;
+        }
+
+        /// <summary>Nonlinear phase arg(nl / lin) where |lin|^2 exceeds 1e-3 of its peak (0 elsewhere), unwrapped from the peak.</summary>
+        public static double[] PhaseCurve(Complex[] nl, Complex[] lin)
+        {
+            double pk = lin.Max(z => z.Magnitude * z.Magnitude);
+            var ph = new double[lin.Length];
+            for (int j = 0; j < lin.Length; j++) ph[j] = lin[j].Magnitude * lin[j].Magnitude > 1e-3 * pk ? (nl[j] / lin[j]).Phase : 0;
+            return ph;
+        }
+
+        /// <summary>Spectral centroid offset (rad/s) of an envelope.</summary>
+        public double Centroid(Complex[] a)
+        {
+            var s = Grid.Spectrum(a); double num = 0, den = 0;
+            for (int k = 0; k < s.Length; k++) { double v = s[k].Magnitude * s[k].Magnitude; num += v * Grid.Omega[k]; den += v; }
+            return den > 0 ? num / den : 0;
+        }
+    }
+}

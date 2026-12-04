@@ -81,3 +81,29 @@ def test_monte_carlo_returns_statistics_in_documented_units():
     ratio = r["group_delay_fs"]["std"] / r["delta_method"]["group_delay_std_fs"]
     assert np.all(np.abs(ratio - 1) < 0.2)
     assert "field_enhancement" in r["resonances"]
+
+
+def _mirror20():
+    return co.stack([co.layer(n=2.1, qwot=1, name="H") if i % 2 == 0 else co.layer(n=1.45, qwot=1, name="L") for i in range(20)],
+                    incident={"n": 1.0}, substrate={"n": 1.45}, design_wavelength_m=1.0e-6)
+
+
+def test_nonlinear_levels_agree_on_a_twenty_layer_mirror():
+    """K9: Level 1 (K8a weights), Level 2 (quasi-static nonlinear TMM) and Level 3 (1-D FDTD) give the same B at low intensity (C# CoatingValidationTests
+    holds the full acceptance)."""
+    n2 = {"H": 7e-19, "L": 2.5e-20}
+    c = co.nonlinear_compare(_mirror20(), 1.03e-6, 300.0, 3e15, n2_m2_per_w=n2, points_per_wavelength=64)
+    b = c["b_rad"]
+    assert abs(b["level1"] / b["level3"] - 1) < 0.05 and abs(b["level2"] / b["level3"] - 1) < 0.05
+    assert c["quasi_static_ratio"] < 0.2
+    assert c["level3"]["reflected_intensity_w_m2"].shape == c["time_fs"].shape
+    t = co.nonlinear_tmm(_mirror20(), 1.03e-6, 300.0, 3e15, n2_m2_per_w=n2)
+    assert abs(t["b_rad"] / t["level1"]["b_rad"] - 1) < 0.02
+
+
+def test_fdtd_linear_check_and_energy_balance():
+    f = co.fdtd(_mirror20(), 1.03e-6, 20.0, 1e9, points_per_wavelength=96, linear_check=True, kerr=False)
+    assert f["linear_check"]["max_abs_error"] < 2e-3
+    assert abs(f["energy_balance"]) < 1e-8
+    with pytest.raises(Exception):
+        co.fdtd(co.stack([co.layer(n=2.1, thickness_m=2e-9)], incident={"n": 1.0}, substrate={"n": 1.45}), 1.03e-6, 100.0, 1e15, points_per_wavelength=48)

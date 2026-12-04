@@ -3,8 +3,9 @@
 The `coatings` plugin analyses a dielectric multilayer (a mirror, an anti-reflection coat, a chirped or Gires-Tournois
 mirror) before it is used in a propagation. It reads a stack, computes the complex reflection and transmission, the
 group delay and its derivatives, the field inside every layer, the stored energy, and what a spectrophotometer or a
-white-light interferometer would report. Design generators, manufacturing tolerances, calculators and the Level 1 nonlinear coating (the `coating`
-operator of a `transform` element) are described below.
+white-light interferometer would report. Design generators, manufacturing tolerances, calculators, the Level 1 nonlinear coating (the `coating`
+operator of a `transform` element) and the two slower levels that validate it (a quasi-static nonlinear transfer matrix and a 1-D nonlinear FDTD) are
+described below.
 
 The plugin is compiled into the NativeAOT library (`UF_WITH_COATINGS`) and ships as a plugin folder for the hosted
 engine. Its functions are JSON commands (`coatings.*`) reached from the CLI, the C API (`uf_command`) and Python
@@ -214,7 +215,104 @@ nonlinear phase builds up (the linear reflection is applied after it); the stand
 frequency; exact for s light, while for p light the isotropic Kerr index is taken as n2 |E|^2 although Ex and Ez of a standing wave are out of phase; one carrier
 material per operator; one polarisation (a pulse with a y component is an error); the spectrum inside the high-reflection band (out of band the weight grows like
 1 / |r| and the nonlinear change of |r| is not modelled: the operator warns when more than 1e-3 of the energy sits where n2 Leff exceeds 3 times its carrier
-value). Work package K9 checks Level 1 against a quasi-static nonlinear transfer matrix and a 1-D FDTD.
+value). How good these assumptions are is measured against Levels 2 and 3 in the next section.
+
+## Validation levels 2 and 3
+
+Level 1 is first order in the index change and ignores the time the stack needs to respond. Two slower models check it. Both are JSON commands of this
+plugin and Python functions of `ultrafast_coatings`; they are validation tools, not elements of a propagation.
+
+| command (Python) | what it solves | cost (Apple M3, 20-layer mirror, 300 fs) |
+|---|---|---|
+| `coatings.nonlinear_tmm` (`nonlinear_tmm`) | Level 2: quasi-static nonlinear transfer matrix | 0.1-0.3 s |
+| `coatings.fdtd` (`fdtd`) | Level 3: 1-D carrier-resolved FDTD of the stack | 0.8 s (2.1 s for the Gires-Tournois mirror below): a nonlinear and a linear run of the lattice |
+| `coatings.nonlinear_compare` (`nonlinear_compare`) | Levels 1, 2 and 3 on one pulse, B of each and their ratios | the sum |
+
+```python
+c = co.nonlinear_compare(stack, 1.03e-6, 300.0, 3e15, n2_m2_per_w={"H": 7e-19, "L": 2.5e-20},
+                         carriers={"material": "H", "order": 3, "sigmaK": 2e-38, "neutralDensityM3": 2e28, "effectiveMass": 0.5})
+c["b_rad"]                      # level1_reported, level1, level2, level3
+c["level1_over_level3"], c["quasi_static_ratio"]
+```
+
+**Request.** `stack`, `wavelengthM` (carrier), `n2M2PerW` (by layer or material name; otherwise the catalogue n2), `carriers` (`material`, `order`,
+`sigmaK` in (m^2/W)^K / s per neutral, `neutralDensityM3`, `effectiveMass` = 1, `collisionTimeS` = none), `pulse` (`shape` `gaussian` or `sech2`,
+`durationFwhmFs`, `peakIntensityWM2` incident, `gddFs2`), `grid` (`windowFs`, `points`; by default 12 pulse widths plus 8 times the largest group delay of the
+stack over the pulse band, one sample per optical period or finer; `points` must be even), `pointsPerWavelength` (FDTD, default 96). `coatings.fdtd` and `coatings.nonlinear_compare` take
+every material at its carrier index (the same stack for every level; a note says so when a material is dispersive); `coatings.nonlinear_tmm` keeps the
+dispersion unless `nondispersive` is true.
+
+**Read-outs.** All levels give the reflected envelope at the top surface on the same time grid (`reflectedIntensityWM2`, `nonlinearPhaseRad`), `bRad` = the
+phase of the nonlinear over the linear reflected field at the peak of the linear one, `centroidShiftRadPerS` (spectral centroid against the linear reflection),
+`reflectedFraction` and the carrier densities. Level 1 here is the carrier-weight form, exp(i k_c n2Leff(omega_c) I(t)) times the carrier phase
+k_c dn_D(rho_1(t)) integral eta^K w dz and the K-photon loss (taken from the incident field, so the reflected fraction is R (1 - X), not R - X: right for
+R near 1, as Level 1 assumes), then r(omega); its `bReportedRad` is the operator's `kerrBRad`. The operator itself also has the spectral
+weight and self-steepening (the tests run it).
+
+### Level 2: quasi-static nonlinear transfer matrix
+
+At every time sample t each layer is cut into sublayers (`slicesPerWavelength`, default 64 per optical wavelength) with the complex index
+
+N(z, t, omega) = N_layer(omega) + n2 I(t) eta(z, t) + (rho(z, t) / n) D(omega) + i K hbar omega_c sigma_K rho_n (eta I)^(K-1) / (2 k_c),
+
+eta = (n / n0) |E(z, omega_c)|^2 the local intensity over the incident intensity, recomputed from the nonlinear stack until it settles (`selfConsistent`,
+default true; false keeps the linear pattern), rho = integral sigma_K rho_n (eta I)^K dt the density of each sublayer (no depletion or recombination), D(omega) the
+Drude index per unit density of the core plasma model (frequency-resolved, with the collision time), and the last term the K-photon loss (its absorbed power
+2 k_c Im(n) eta I equals K hbar omega_c sigma_K rho_n (eta I)^K). The reflection r(omega; t) is recomputed at every frequency of the pulse band and
+
+a_out(t) = (1 / (N dt)) sum_k r(omega_k; t) S_k exp(-i Omega_k t),  S = spectrum of the incident envelope,
+
+a time-varying transfer function: exact for a static stack, quasi-static otherwise. It holds while the stack follows the pulse, so the reply gives
+`quasiStaticRatio` = |group delay at the carrier| / pulse FWHM and warns above 0.2. Level 2 keeps what Level 1 drops (the field pattern changes with the
+index, the Drude index at every frequency, absorption in the pattern) and adds nothing for a slow stack.
+
+### Level 3: 1-D nonlinear FDTD
+
+A Yee scheme at normal incidence for E_x, H_y with
+
+dD/dt = -dH/dz - J - J_ion,  D = eps0 (n^2 E + chi3 E^3),  chi3 = (4/3) n^2 eps0 c n2,
+
+so that dn = n2 I with I = (1/2) n eps0 c |E0|^2 (the instantaneous chi3 also makes a third harmonic; it leaves the envelope band). Free carriers: a Drude
+current dJ/dt = -J / tau_c + eps0 omega_p^2 E with omega_p^2 = rho omega_c^2 / rho_c(omega_c) (the core critical density with the effective mass), generation
+d rho / dt = sigma_K rho_n I_loc^K with I_loc = n eps0 c <E^2> averaged over the last optical period, and the ionisation loss current J_ion =
+K hbar omega_c sigma_K rho_n I_loc^(K-1) n eps0 c E, whose mean power is K hbar omega_c d rho / dt.
+
+The lattice is built for accuracy. c dt = lambda_c / `pointsPerWavelength`. Cells of the incident medium and the substrate are c dt / n long (Courant number
+1): there a wave moves exactly one cell per step, so the total-field / scattered-field source and the first-order Mur boundaries are exact. A layer of
+optical thickness n d gets floor(0.95 n d / (c dt)) cells (Courant number up to 0.95; at exactly 1 a Kerr run grew without bound after about 1e5 steps), and
+every interface sits on an E node with the thickness-weighted mean of n^2, chi3 and the carrier fraction of its two half cells. A layer thinner than one
+cell is an error that names the `pointsPerWavelength` needed. The optical period is a whole number of steps and the envelope step a whole number of periods,
+so the reflected field is demodulated exactly onto the envelope grid of the other levels. B is measured against the linear run of the same lattice (two runs),
+so the discretisation error of the linear reflection does not enter it; `linearRunPhaseErrorRad` reports that error. `linearCheck` returns the complex r of
+the FDTD next to the transfer matrix. The energy balance (reflected + transmitted fluence + integral J . E, over the incident fluence, minus 1) is
+`energyBalance`. Limits: normal incidence, one polarisation, nondispersive lossless layers (the carrier index), no depletion of the neutrals.
+
+### What the levels show
+
+On a 20-layer mirror (quarter-waves of n 2.1 and 1.45 at 1000 nm, used at 1030 nm, group delay 2.7 fs) and a Gires-Tournois mirror (top reflector R = 0.3,
+an L spacer of three half-waves, 10 back pairs; group delay 33 fs), 300 fs Gaussian pulses, `CoatingValidationTests`:
+
+| case | B Level 1 | Level 2 / Level 3 | Level 1 / Level 3 | K8a operator / Level 3 |
+|---|---|---|---|---|
+| 20 layers, I = 3e15 W/m^2 | 3.46e-3 rad | 1.002 | 1.008 | 1.009 |
+| 20 layers, I = 3e16 W/m^2 | 3.46e-2 rad | 1.023 | 1.082 | |
+| GTI, I = 2e14 W/m^2 | 3.60e-3 rad | 0.962 | 0.972 | 0.993 |
+| GTI, I = 2e15 W/m^2 | 3.60e-2 rad | 0.967 | 0.936 | |
+| GTI, 60 fs (ratio 0.55, flagged) | 3.27e-3 rad | 0.475 | 0.974 | |
+
+* At first order (B of a few mrad per bounce) Level 1 and the operator agree with the FDTD to 1-3 %.
+* The departure grows with the index change: the field pattern moves with the index (Levels 2 and 3 agree on it). Here it was 8 % at 3e16 W/m^2, where
+  n2 I in the H layers reaches 2e-2. For a strongly driven mirror, take the relative error of the Level 1 B to be about 2 B (B in rad), and run
+  `nonlinear_compare` for the mirror in question.
+* Level 2 fails when the stack is slow (60 fs on the GTI: half the FDTD's B). It applies the instantaneous index to every frequency at once. Level 1
+  does better there: it builds the phase and then applies the dispersion of the stack. Both remain approximations at that ratio.
+* Free carriers (K = 3 in the H layers, 200 fs, `Carriers_DensityEnergyAndBlueShift_AgreeWithTheAnalyticValues`): the mean density of all three levels is within 0.3 % of
+  sigma_K rho_n I0^K T sqrt(pi / (4 K ln 2)) integral eta^K dz / L_H. The FDTD's K-photon energy is within 2 % of K hbar omega_c rho L_H. The Drude blue shift is within 1 %
+  of k_c |dn_D / rho| P sigma_K rho_n I0^K / sqrt(K + 1), with P = integral eta^K w dz. The carrier phase at the peak of Level 1 is within 3 % and that of Level 2 within 8 % of the FDTD (the read-out depends on when each level applies rho(t) against
+  the stack delay: Level 2 at the output time, Level 1 before r(omega), the FDTD with a lag of half a period; the blue shift does not, and all three are within 1.2 % there), and the
+  absorbed energy of Level 1 within 1e-5 of it.
+* The FDTD's linear reflection converges at second order: |r_FDTD - r_TMM| = 2e-4 (20 layers) and 6e-4 (GTI) at 192 cells per wavelength. A bare surface is exact to 1e-13. R + T = 1 to 1e-9 (the ring-down beyond the window); a Kerr run keeps the energy to 5e-9 at
+  B = 3.5e-3 rad and 4e-7 at 3.5e-2 rad.
 
 ## Limits
 
@@ -256,3 +354,13 @@ The Level 1 nonlinear coating has its tests in `CoatingNonlinearTests` and `GpuT
 | energy | a lossless reflection conserves the energy for any n2 Leff(omega) | 1e-9 |
 | CPU and GPU | the same field, density and B on OpenCL (PoCL) | 1e-9 |
 | speed | 46-pass 1-D cell with Kerr and carriers on every mirror | under 30 s |
+
+Levels 2 and 3 (work package K9) have their tests in `CoatingValidationTests` (summary in [What the levels show](#what-the-levels-show)):
+
+| item | reference | tolerance |
+|---|---|---|
+| FDTD, linear | complex r of the transfer matrix (bare surface, one layer, 20 layers, GTI) on the probe band; second-order convergence; R + T = 1 | 1e-3 at 192 cells per wavelength; 1e-8 |
+| Level 1 against Level 3 | B at the peak of the reflected pulse, 20 layers and GTI, two intensities; the K8a operator itself; phase odd in n2 | 10 %; 10 %; 2 % even part |
+| Level 2 | against Level 3 (quasi-static range); equal to Level 1 at low intensity; the quasi-static flag on a 60 fs pulse on the GTI | 5 %; 2e-3; flag |
+| free carriers | closed-form K-photon density and energy of a Gaussian pulse; Drude blue shift; carrier phase and absorption across the levels | 1 %, 2 %, 3 %, 10 %, 1e-4 |
+| energy | FDTD reflected + transmitted + J . E against the incident fluence, Kerr and carriers | 1e-5 |
