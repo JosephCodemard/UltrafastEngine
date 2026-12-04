@@ -175,7 +175,7 @@ namespace UltrafastEngine.Plugins.Fitting
                     var raw = new double[o.Grid.N];
                     for (int i = 0; i < raw.Length; i++) { var q = o.Ax[i] * System.Numerics.Complex.Conjugate(i0.Ax[i]); raw[i] = Math.Atan2(q.Imaginary, q.Real); }
                     var d = DispersionMath.FromUnwrappedPhase(o.Grid.OmegaAbsolute, PhaseUnwrap.Unwrap(raw), o.Grid.CarrierIndex);
-                    return AtNm == AtNm || HasBand ? GddAt(o, d) : d.GddAtCarrierS2 * 1e30;
+                    return !double.IsNaN(AtNm) || HasBand ? GddAt(o, d) : d.GddAtCarrierS2 * 1e30;
                 }
             }
             var ax = o.TemporalAx(); var ay = o.TemporalAy(); var inten = new double[ax.Length];
