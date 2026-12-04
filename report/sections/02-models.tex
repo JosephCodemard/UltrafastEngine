@@ -1,0 +1,93 @@
+\section{Model hierarchy and conventions}\label{sec:models}
+
+\subsection{Four levels of spatial fidelity}
+
+The same system file can be propagated at different levels of spatial fidelity. Each element chooses its level;
+nothing in the file has to change to move between them. Table~\ref{tab:levels} lists the levels.
+
+\begin{table}[H]
+\centering\tabsize
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.4cm}@{}}
+\toprule
+level & field & spatial physics & use for \\
+\midrule
+\textbf{Temporal} (default) & $A(\omega)$ in both polarisations, or the real field $e(t)$ & the beam enters through its effective area $\Aeff(z)$, which follows the element's beam model or the tracked Gaussian beam & stretchers, compressors, plates, multi-pass cells, fibres, amplifiers \\
+\textbf{Gaussian tracking} & complex beam parameters $q_x,q_y$ through every element & focusing by lenses and curved, off-axis, astigmatic mirrors sets the intensity in later nonlinear elements, crystals, cameras and fluence checks & free-space systems whose beam stays Gaussian \\
+\textbf{Full field} & $E(r,\omega)$ or $E(x,y,\omega)$ on a radial or cartesian grid, per element & diffraction, self-focusing and Kerr lensing, spatial depletion and walk-off, spatial gain and thermal lensing, aberrations, vector fields, $M^2$ & systems where the transverse profile changes \\
+\textbf{UPPE} & full field with the unidirectional coupling $n\omega/(c k_z)$ per plane wave & non-paraxial focusing, filamentation with ionisation and plasma & tight focusing and collapse \\
+\bottomrule
+\end{tabularx}
+\caption{The model levels. The first two share the temporal field; the last two carry a transverse profile.}
+\label{tab:levels}
+\end{table}
+
+The temporal level includes dispersion to all orders, losses with exact energy accounting, Jones polarisation, Kerr,
+Raman and self-steepening with full vector coupling, user time responses, ionisation, beam-size variation along each
+element (for example focusing inside a multi-pass-cell pass), carrier-resolved propagation, fluence and
+laser-induced-damage checks, and every instrument. It does not include anything that changes the transverse profile:
+self-focusing, Kerr lensing, diffraction by apertures, or the effect of aberrations on the focus. For every nonlinear
+element the engine reports the ratio of peak power to the critical power for self-focusing and warns above 0.3; giving
+the element a transverse model removes the limit. With a tracked Gaussian beam the engine also follows spatio-temporal
+couplings of gratings, prisms and tilted plates (angular dispersion, spatial chirp, pulse-front tilt) with ray-pulse
+matrices \citep{kostenbauder1990}.
+
+\subsection{The pulse and the co-moving frame}
+
+The pulse is a two-component complex spectral envelope on a uniform grid around the carrier $\omega_0$. Each
+element's carrier phase and carrier group delay are removed before it is applied, that is, the pulse propagates in a
+frame moving with the group velocity at the carrier. Otherwise a system many metres long, with tens of nanoseconds of
+delay, would never fit an FFT window. The removed delay is not lost: the engine accumulates it as the arrival time of
+each element. Time-domain models receive both the co-moving time $t$ and the laboratory time
+$t_\mathrm{lab}=t+t_\mathrm{arrival}(z)$, so that effects fixed in the laboratory (a pump pulse, a modulated medium, a
+plasma that outlives the pulse) are expressed naturally.
+
+\subsection{Compile and execute}
+
+The engine first \emph{compiles} the system and the run specification into an execution plan.
+\begin{enumerate}
+\item Materials, coatings and overrides are resolved and their provenance recorded.
+\item Each element becomes \emph{linear terms} (dispersion, Fresnel or coating, clip, scatter, absorption, filter,
+  polarisation optics, \dots) and, where the medium is nonlinear and a beam size is known, a \emph{nonlinear segment}.
+\item The time and frequency grid is sized from the pulse, the largest group-delay spread anywhere in the system and
+  the expected nonlinear broadening. The grid centre is put on a bin of the frequency lattice, and the input pulse is
+  built at the requested carrier itself.
+\end{enumerate}
+It then \emph{executes}: linear terms are applied exactly, each with its own energy accounting; nonlinear segments are
+integrated in the interaction picture with the element's full linear operator; diagnostics are recorded after every
+element; instruments read the pulse where they are placed.
+
+\subsection{Energy accounting}
+
+Every linear term carries a \emph{mechanism} tag (dispersion, absorption, Fresnel, coating, clip, scatter, grating,
+filter, polarisation, transmission, ghost, custom) and the energy each removes is booked to it. Inside nonlinear
+segments the change is booked as absorption, Raman plus numerical, or numerical. Gain, pump light, harmonics out of
+band and by-products of crystals have their own entries. The sum of the loss budget equals the input minus the output
+energy exactly.
+
+\subsection{Grids}
+
+\code{grid.auto}, the default, sizes the window to hold the pulse after every element (a stretcher followed by a
+compressor needs the stretched length even though the total spread is near zero) and the time step to resolve the
+spectrum with a margin of 1.3 for linear systems and $\max(3,1+B)$ with nonlinear elements. Delayed responses add their
+memory, the time after which less than $10^{-4}$ of the integral of $|h(t)|$ remains, to the window. A run reports the
+fraction of energy at the window edges, which warns about wrap-around. Weak light that arrives long after the pulse
+(ghosts, substrate echoes, coating-ripple pedestals, delayed scatter) would force a window of nanoseconds on the
+nonlinear grid. With \code{grid.tail} the engine keeps a second, longer, linear grid with the same time step next to
+the main one: linear elements act on the sum exactly, nonlinear elements act on the main grid only, and energy is
+conserved across the split.
+
+\subsection{Branched systems}
+
+A system is sequential or branched. In a branched system each element says where its light goes. Elements have named
+ports: most have \code{in} and \code{out}; splitters have two inputs and two outputs; a crystal adds one output port per
+generated wave. Light that arrives at the same element by different paths adds in amplitude. For this each path keeps a
+ledger of the carrier phase and carrier group delay that the co-moving frame removed, so interferometers (Mach--Zehnder,
+Michelson, f-2f) and cavities meet with the right relative phase and time. A link back to an earlier element makes a
+loop (ring-down or steady state).
+
+\subsection{Carrier-resolved mode and measured data}
+
+In carrier-resolved mode the element propagates the real field on a finer grid reaching a chosen harmonic of the
+carrier, so third-harmonic generation, broadband $\chi^{(2)}$ and optical-cycle effects emerge without envelope
+approximations (Section~\ref{sec:carrier}). A measured spectrum can be the input pulse, and any instrument can be
+compared with a recording on the recording's own axis, linearly or in dB.

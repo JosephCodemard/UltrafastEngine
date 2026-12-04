@@ -1,0 +1,250 @@
+\section{Physics}\label{sec:physics}
+
+This section gives the equations the engine solves, in the notation of the documentation. Each subsection ends with the
+reference values the test suite compares against; Section~\ref{sec:validation} collects them.
+
+\subsection{Envelope equation, Kerr effect and self-steepening}
+
+For each nonlinear element the engine integrates, in the co-moving frame,
+\begin{equation}
+\frac{\partial A}{\partial z}=L(\omega)A+N(A,z),
+\end{equation}
+where $L$ is the element's complete linear operator per unit length (dispersion to all orders and attenuation, from
+traced data or from the material model) and, for the $x$ component,
+\begin{equation}
+N_x=\ii k_0\Big[(\Delta n_x+\Delta n_\mathrm{user})A_x+n_2\frac{1-f_R}{3}\,\frac{A_y^2A_x^*}{\Aeff}
+ +n_2f_R\,\frac{(h_b\circledast\mathrm{Re}(A_xA_y^*))A_y}{\Aeff}\Big]\Big(1+\frac{\Omega}{\omega_0}\Big),
+\end{equation}
+\begin{equation}
+\Delta n_x=n_2\big[(1-f_R)(I_x+\tfrac23I_y)+f_R\,(h_a\circledast I+h_b\circledast I_x)\big],\qquad I=\frac{|A|^2}{\Aeff(z)},
+\end{equation}
+and the same for $y$ with $x$ and $y$ exchanged. Here $k_0=\omega_0/c$, $\Omega=\omega-\omega_0$, $\circledast$ is the
+causal convolution in time and $\Aeff(z)$ follows the element's beam model, so that focusing inside a multi-pass-cell
+pass is integrated. The terms are Kerr self- and cross-phase modulation with the coherent term of an isotropic
+$\chi^{(3)}$, the delayed response with its isotropic ($h_a$) and anisotropic ($h_b$) parts, self-steepening (the factor
+$1+\Omega/\omega_0$), and user responses $\Delta n_\mathrm{user}(t,t_\mathrm{lab},z,I,\dots)$. With
+$\gamma=n_2\omega_0/(c\Aeff)$ this is the generalised nonlinear Schr\"odinger equation of Agrawal \citep{agrawal2019} and
+Dudley, Genty and Coen \citep{dudley2006}. A purely $x$-polarised pulse in an isotropic medium propagates $A_x$ only,
+which halves the cost.
+
+\paragraph{Steppers.} The default stepper is the embedded fourth(third)-order interaction-picture Runge--Kutta scheme
+ERK4(3)-IP of Balac and Mah\'e \citep{balac2013}: the fourth-order solution and an embedded third-order one share all
+stages, and their relative difference controls the step (default local tolerance $10^{-6}$), so steps grow where little
+happens and shrink near foci. The fixed-step alternative is the classic RK4IP \citep{hult2007}. Both limit the change of
+the effective area per step. Adaptive and fixed steppers agree to $10^{-4}$ in relative $L^2$ norm, with fewer steps.
+
+\paragraph{Reference values.} SPM broadening of a Gaussian against Agrawal's eq.~4.1.15 agrees to $10^{-6}$ in phase and
+1\,\% in width; a fundamental soliton keeps its peak power and width to 1\,\% over a soliton period; a callback or an
+expression that reproduces the Kerr response equals the built-in one to $10^{-9}$.
+
+\subsection{Raman response and nonlinear ellipse rotation}
+
+The delayed response $h_R(t)$ is a material property with Raman fraction $f_R$. Built-in models are: the damped
+oscillator of Blow and Wood \citep{blow1989} for silica ($\tau_1=12.2\unit{fs}$, $\tau_2=32\unit{fs}$, $f_R=0.18$), the
+oscillator plus boson peak of Lin and Agrawal \citep{lin2006} ($f_R=0.245$), the 13-mode model of Hollenbeck and Cantrell
+\citep{hollenbeck2002}, a user damped oscillator, a molecular-reorientation model for liquids such as CS$_2$, and any
+expression or callback. Every kernel is sampled on the time grid and normalised there to unit sum, so the delayed
+fraction is exactly $f_R$ whatever the step; on coarse grids the response is evaluated on a finer sub-grid and
+band-limited, so the Raman shift does not depend on the step.
+
+The Raman response of a glass is a tensor \citep{hellwarth1977},
+$R_{ijkl}(t)=h_a(t)\delta_{ij}\delta_{kl}+h_b(t)(\delta_{ik}\delta_{jl}+\delta_{il}\delta_{jk})/2$, with
+$h_R=h_a+h_b$ and the anisotropic share $b$ ($b=0.25$ for fused silica). The anisotropic part follows the orientation
+of the field and makes Raman contribute to \emph{nonlinear ellipse rotation} (NER). Table~\ref{tab:ner} gives the
+predictions that the tests check.
+
+\begin{table}[H]
+\centering\tabsize
+\begin{tabularx}{\textwidth}{@{}lXX@{}}
+\toprule
+quantity & electronic Kerr only & slow Raman response (pulse $\gg100\unit{fs}$) \\
+\midrule
+ellipse rotation, ellipse angle $\chi$ & $\theta=B\sin(2\chi)/3$ & $\theta=B\sin(2\chi)\,[(1-f_R)/3+f_Rb/2]$ \\
+circular / linear phase at equal intensity & $2/3$ & $(1-f_R)\,2/3+f_R(1-b/2)$ \\
+\bottomrule
+\end{tabularx}
+\caption{Nonlinear ellipse rotation and circular-light phase. $B$ is the B-integral of linear light of the same intensity.}
+\label{tab:ner}
+\end{table}
+
+For fused silica the Raman term $f_Rb/2=0.0225$ adds 8\,\% to the electronic rotation $(1-f_R)/3=0.273$, and circular
+light gets 3\,\% less phase than with an isotropic Raman response (0.704 against 0.727 of the linear phase). With Raman
+off, circular light at $1.5\times$ the energy of linear light has the same spectrum.
+
+\paragraph{NER filters.} A NER filter is a quarter-wave plate, a Kerr medium, a second plate and a polariser. In the
+circular basis the two components keep their power fractions $p_\pm$ and acquire the phases
+$\varphi_\pm=B(\tfrac23p_\pm+\tfrac43p_\mp)$; the transmission is then exact for every $B$,
+$T=|v_+\ee^{\ii\varphi_+}+v_-\ee^{\ii\varphi_-}|^2$, with $v_\pm$ the amplitudes each circular component leaves behind the
+second plate and the polariser. The energy efficiency is the energy-weighted average of $T$ over the pulse and beam
+profiles, with the low-$B$ series $\eta\approx t_0+t_1Bm_1+t_2B^2m_2$ and moments $m_k=1/\sqrt{k+1}$ for a Gaussian pulse
+and $2/3$, $8/15$ for sech$^2$. For a crossed setting $t_0=0$ and the filter works on the square of the intensity, which
+is why it improves contrast. The engine's maps of efficiency and contrast improvement against plate angles are checked
+against this closed form to 0.2\,\% at $B=0.15$ and 0.5\,\% at $B=1.1$ in the one-dimensional and radial models.
+
+\subsection{B-integral, critical power and Kerr lensing}
+
+The B-integral of an element is the integral over $z$ of the peak over the pulse of the effective nonlinear index
+change, weighted over the polarisation components,
+\begin{equation}
+\Delta n_\mathrm{eff}(t)=\frac{\mathrm{Im}\sum_cA_c^*N_c}{k_0\sum_c|A_c|^2},
+\end{equation}
+which contains every term of the $\chi^{(3)}$ polarisation, so circular light reports $2/3$ of the linear value. The
+reported \code{bIntegralRad} is the on-axis peak. Pulse-averaged and beam-averaged values are reported beside it: for an
+instantaneous Kerr index the pulse-averaged value is $B/\sqrt2$ for a Gaussian pulse and $2B/3$ for sech$^2$, and the
+beam average of a Gaussian cross-section halves it again. The critical power for self-focusing is
+\begin{equation}
+\Pcr=\frac{3.77\,\lambda^2}{8\pi n_0n_2}
+\end{equation}
+\citep{marburger1975}; Fibich and Gaeta quote 3.72 \citep{fibich2000}, 1.3\,\% lower. The engine uses 3.77 everywhere so
+the ratio is comparable between elements. A one-dimensional element has a fixed beam and does not feel its own Kerr
+lens; a thin Kerr plate acts as a lens of moment focal length $f=\pi w^4/(\sqrt2\,n_2P_0L)$, and a spatial model
+resolves the lensing itself.
+
+\paragraph{Cubic anisotropy and cross-polarised waves.} For a cubic crystal such as BaF$_2$ the anisotropy
+$\sigma=(\chi_{1111}-3\chi_{1122})/\chi_{1111}$ adds the term $\sigma\sum_au_a|u_a\!\cdot\!A|^2(u_a\!\cdot\!A)$ to the
+electronic Kerr index. A linearly polarised pulse then generates an orthogonal polarisation (XPW). In the $[001]$ cut,
+at input angle $\beta$ from $[100]$, the low-conversion XPW energy fraction of a Gaussian pulse is
+$(B\sigma\sin4\beta/4)^2/\sqrt3$, maximal at $22.5^\circ$; for a Gaussian beam on a transverse grid it is a third of that
+because $\int I^3\,\Dd A/\!\int I\,\Dd A=I_0^2/3$ \citep{minkovski2004,boyd2008}.
+
+\subsection{Carrier-resolved field model}\label{sec:carrier}
+
+When a time response declares \code{carrierResolved}, or \code{physics.fieldMode} is \code{carrier}, the element
+propagates the real field $e(t)=\sqrt2\,\mathrm{Re}[a(t)\ee^{-\ii\omega_0t}]$ on a finer grid reaching a chosen
+harmonic of the carrier:
+\begin{gather}
+\frac{\partial E(\omega)}{\partial z}=L(\omega)E+\ii\frac{\omega}{c}\mathcal F[\Delta n_\mathrm{re}\,e]-\frac{|\omega|}{c}\mathcal F[\Delta n_\mathrm{im}\,e],\\
+\Delta n=n_2\Big[(1-f_R)\tfrac23\frac{e^2}{\Aeff}+f_Rh_R\circledast I_\mathrm{env}\Big]+\Delta n_\mathrm{user}.
+\end{gather}
+The factor $2/3$ makes the cycle-averaged SPM identical to the envelope model; self-steepening and third-harmonic
+generation emerge from the field. In a dispersionless, phase-matched medium with self-steepening on, the undepleted
+third harmonic grows as $|A_3/A_1|=(1-f_R)k_0n_2I_0L$. Without dispersion and Raman the Kerr equation is
+$\partial_ze+\kappa e^2\partial_te=0$ with $\kappa=2n_2/(c\Aeff)$, whose simple-wave solution $e(z,t)=e_0(t-\kappa e^2z)$
+describes the carrier shock near $B\approx1/4$; for 10\,fs at 2\,\textmu m and $B=0.1$ the engine follows it to $5\times10^{-4}$
+of the nonlinear change. A time response $\{\mathrm{kind}=\chi2\}$ adds the broadband second-order polarisation
+$P=2\epsilon_0d_\mathrm{eff}E^2$, so second-harmonic, sum- and difference-frequency generation and optical rectification of
+any bandwidth come out of one field. For a pulse of about one cycle whose spectrum reaches zero frequency, the envelope
+solver switches to the positive-frequency equation and keeps the energy.
+
+\subsection{Dispersion, materials and linear optics}
+
+Linear elements are applied exactly in frequency space. The refractive index comes from Sellmeier, Cauchy, tabulated,
+expression or callback models, from the refractiveindex.info database (all formulas, with pressure and temperature
+scaling) and from birefringent crystal data. The engine propagates with absolute (vacuum-referenced) indices; catalogue
+glasses quoted relative to air are converted with the Ciddor air index \citep{ciddor1996}. The phase of an element of
+length $L$ is $k(\omega)L$ with no Taylor expansion, so group-delay dispersion, third- and higher-order terms follow from
+the index. A grating pair has the exact Treacy dispersion \citep{treacy1969}; for one pair at normal separation $g$ with
+groove period $d$ and diffraction angle $\beta$,
+\begin{equation}
+\mathrm{GDD}=-\frac{\lambda^3\,g}{2\pi c^2d^2\cos^3\beta}.
+\end{equation}
+Surfaces carry Fresnel coefficients with s and p phases; thin-film stacks use the transfer-matrix method; chirped
+mirrors carry GDD, TOD and FOD per bounce with optional GDD ripple. Plates and windows have two surfaces, bulk
+dispersion, absorption, nonlinearity and ghost replicas whose delay is $2n_gd/c$ and whose level is $R^2$; because the
+replicas are part of the field, nonlinear elements downstream act on them (a Kerr-generated pre-pulse scales as $B^2$).
+Polarisation optics use Jones calculus with s/p basis transport along folded paths. With the beam tracked, gratings,
+prisms and tilted interfaces add spatial and angular dispersion through the ray-pulse matrices
+$E'=AE+BF+E_\mathrm{el}$, $F'=CE+DF+F_\mathrm{el}$ \citep{kostenbauder1990}, and the elements apply the extra spectral
+phase that this costs.
+
+\subsection{Fibres}
+
+The \code{fiber} element takes Taylor coefficients $\beta_2,\beta_3,\dots$ or a dispersion curve $D(\lambda)$, a nonlinear
+coefficient $\gamma$ (constant or a function of $z$), a frequency-dependent effective area and a shock time, loss, gain
+(flat, spectral, or from rate equations), Raman response and one-photon-per-mode noise. It reports the soliton number
+$N=\sqrt{\gamma P_0T_0^2/|\beta_2|}$, the fission length and the dispersive-wave wavelength. A hollow capillary follows
+Marcatili and Schmeltzer \citep{marcatili1964}, with gas pressure and gradient-fill tapers. Raman self-frequency shift of
+a fundamental soliton follows Gordon \citep{gordon1986},
+$\Dd\Omega/\Dd z=-8T_R|\beta_2|/(15T_0^4)$, and the engine reproduces the $T_0^{-4}$ scaling. Against pyNLO \citep{pynlo}, a
+higher-order soliton ($N\approx2.4$) with Blow--Wood or Lin--Agrawal Raman agrees to 0.3\,\% (profile and spectrum,
+$L^1$ distance), and 0.5\,\% with 30\,m$^{-1}$ flat gain.
+
+\subsection{\texorpdfstring{$\chi^{(2)}$}{chi(2)} crystals}
+
+For three waves on their own carriers $\omega_j$ (snapped to the grid so that $\omega_3=\omega_1+\omega_2$ exactly) the
+engine integrates
+\begin{align}
+\partial_zA_1&=L_1A_1+\ii\omega_1\Gamma\,O\,A_3A_2^*\ee^{-\ii\phi},\\
+\partial_zA_2&=L_2A_2+\ii\omega_2\Gamma\,O\,A_3A_1^*\ee^{-\ii\phi},\\
+\partial_zA_3&=L_3A_3+\ii\omega_3\Gamma\,O\,A_1A_2\ee^{+\ii\phi},
+\end{align}
+with $\Gamma=d_\mathrm{eff}\sqrt{2/(\epsilon_0c^3n_1n_2n_3)}$, $\phi=\Delta k_0z-\Phi_\mathrm{QPM}(z)$ and $O$ the mode
+overlap. $L_j(\omega)=\ii[k_{z,j}(\omega)-k_{z,j}(\omega_j)-(\omega-\omega_j)/v_\mathrm{ref}]-\alpha_j(\omega)/2$ contains the
+exact dispersion of every field, so group-velocity mismatch, GVD and the frequency dependence of the phase mismatch
+(acceptance bandwidths) follow from $k_z(\omega)$. The equations conserve photon numbers exactly; the spectrally
+resolved Manley--Rowe residual is below $10^{-9}$ in the collinear OPA test. Cases include SHG, SFG, DFG, OPA and OPCPA,
+birefringent phase matching with walk-off, quasi-phase matching (averaged or domain-resolved, with chirped gratings) and
+non-collinear geometries with crossing beams and recorded output angles. A phase-matching calculator returns angles and
+periods; $\chi^{(3)}$ self- and cross-phase modulation of all fields is included.
+
+\subsection{Ionisation and plasma}
+
+Photo-ionisation rates are the Perelomov--Popov--Terent'ev rate for gases, cycle averaged, from multiphoton to tunnelling
+\citep{ppt1966}; the Ammosov--Delone--Krainov tunnel rate \citep{adk1986}; the Keldysh rate for dielectrics
+\citep{keldysh1965} in the form of Couairon and Mysyrowicz \citep{couairon2007}; and a multiphoton rate $\sigma_KI^K$.
+The Keldysh parameter is $\gamma=\omega\sqrt{2mI_p}/(eE)$. The electron density follows
+\begin{equation}
+\frac{\Dd\rho}{\Dd t}=\sum_sW_s(I)(\rho_s-\rho_{s,\mathrm{ionised}})+\frac{\sigma I}{U}\rho-\frac{\rho}{\tau_\mathrm{rec}}-\beta\rho^2,
+\end{equation}
+with the Drude index across the spectrum of the pulse,
+\begin{equation}
+\Delta n(\omega)=-\frac{\rho e^2}{2n_0\epsilon_0m_e\,\omega(\omega+\ii\nu)},\qquad\nu=1/\tau_c,
+\end{equation}
+applied frequency by frequency in the envelope, carrier-resolved and spatial models. The energy taken by ionisation,
+$\mathrm{Im}\,\Delta n\mathrel{+}=UW(\rho_n-\rho_\mathrm{ionised})/(2k_0I)$, is a loss at the carrier. Electrons born in
+the field also take a drift energy $2U_p\sin^2\varphi_0$ with $U_p=e^2E_0^2/(4m\omega_0^2)$ \citep{corkum1993}.
+The same physics applies in $\chi^{(2)}$ crystals, with one rate per field at its own carrier. In spatial models, with the
+UPPE coupling, the filament clamps: the focus is limited by the plasma, as in the UPPE-against-envelope test for paraxial
+beams.
+
+\paragraph{Reference values.} Electron density equals $\rho_n\!\int W\,\Dd t$ and the Drude filter of a prepared plasma
+agrees to $10^{-8}$ with 15\,rad of phase in the envelope, carrier-resolved and radial models. The drift energy matches
+Corkum's $fU_p$ to 3\,\% (argon, 2\,\textmu m, 30\,fs, $10^{14}\unit{W/cm^2}$). The Keldysh rate of fused silica (9\,eV,
+$m^*=0.635$, 800\,nm) is on average 64.7 times $\sigma_5I^5$ over 10--200\,TW/cm$^2$, against ``about 70'' in the
+literature \citep{rolle2014}, within 30\,\%.
+
+\subsection{Gain media and amplifiers}
+
+Gain media (Yb:YAG, Ti:sapphire, Nd:YAG, Yb:silica and user media) carry lifetime, doping, emission and absorption
+spectra, linked by the McCumber relation for quasi-three-level systems, and thermal constants. The crystal is cut into
+slices (default 24). In each slice the gain is $g(\omega)=\sigma_e(\omega)N_2-\sigma_a(\omega)(N_t-N_2)$, with the energy
+gain scaled to the Frantz--Nodvik value \citep{frantz1963}
+\begin{equation}
+G=\frac{F_\mathrm{sat}}{F}\ln\!\big(1+G_0(\ee^{F/F_\mathrm{sat}}-1)\big),
+\end{equation}
+which makes saturation exact for any slice thickness in the narrow-band limit and reduces to $\ee^{g\,\Dd z}$ for weak
+pulses. The inversion is depleted by one ion per net stimulated photon, so energy is conserved exactly. The spectrum is
+split into groups of bins in arrival order, so a chirped pulse sees time-ordered saturation: the leading colours see
+more gain, which reshapes and red-shifts the spectrum of a CPA amplifier. SPM with the host $n_2$ acts in sub-steps.
+Rate equations include pumping, steady state at the repetition rate (pulse train), amplified spontaneous emission,
+multipass and regenerative amplifiers, and a thermal lens (graded-index duct per slice; Innocenzi's focal length
+\citep{innocenzi1990} to 5\,\% for a small beam) with optional stress birefringence (Koechner's depolarisation
+\citep{koechner}). Mode-locked oscillators are modelled parametrically, with the Haus master equation, or as a full
+cavity with gain crystal, dispersion and a saturable absorber (SESAM, fast or Kerr-lens).
+
+\subsection{Beams, diffraction and spatial models}
+
+An element with a \code{transverse} model carries a profile $A(r,\omega)$ on a radial (Hankel) grid or
+$A(x,y,\omega)$ on a cartesian grid. In a spatial bulk element
+\begin{equation}
+\frac{\partial A}{\partial z}=\Big[L_{1\mathrm{D}}(\omega)+\ii\Big(\sqrt{k(\omega)^2-k_\perp^2}-k(\omega)\Big)\Big]A+N(A),
+\end{equation}
+so the diffraction term uses the material index at each frequency (chromatic diffraction) and is unitary: linear spatial
+propagation conserves energy to rounding. $N$ is the same Kerr, Raman, self-steepening and user physics as in one
+dimension, evaluated point by point. With the UPPE setting the paraxial drive $\ii\omega n_2IA/c$ is replaced by
+$\ii\omega^2P_\mathrm{NL}/(2\epsilon_0c^2k_z(\omega,k_\perp))$ for every plane-wave component. Beam sources include
+Gaussian, flat-top, Hermite--Gauss, Laguerre--Gauss, Bessel--Gauss, Airy and measured near fields; masks include axicons,
+zone plates, vortices, slits and files. Apertures use area-weighted edge cells and an absorbing boundary.
+
+\paragraph{Self-focusing.} Above the critical power a beam breaks up from its small-scale structure. For a ripple of
+wavenumber $K$ on a plane wave of intensity $I$, linearising gives $u(z)=u(0)\cosh(gz)$ with $g^2=q(2\Delta-q)$,
+$q=K^2/2k$ and $\Delta=k_0n_2I$ (Bespalov and Talanov \citep{bespalov1966}); the most unstable ripple grows as
+$\cosh B$. The beam second moment follows the virial law
+$w^2=w_0^2[1+(1-P/P_G)(z/z_R)^2]$ with $P_G=\lambda^2/(2\pi n_0n_2)$ \citep{vlasov1971}.
+
+\paragraph{Reference values.} Hankel quadrature is exact to $10^{-12}$; Gaussian $w(z)$ agrees to 0.5--1\,\% with
+$M^2=1.00$; the Kerr-lens radial solver follows the virial law to $10^{-4}$ and a fused-silica plate to 2\,\% (observed
+1.0\,\%); a round iris matches the Fresnel integral to 1\,\% of the peak; the first Airy ring sits at $0.61\lambda z/a$ to
+2\,\%; ripple growth follows $\cosh(gz)$ to 6\,\% (observed below 1\,\%). Non-diffracting and accelerating beams follow
+Durnin \citep{durnin1987} (Bessel--Gauss core, 2\,\%) and Siviloglou and Christodoulides \citep{siviloglou2007} (Airy
+lobe, 3\,\%).
