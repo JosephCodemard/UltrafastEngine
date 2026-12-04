@@ -9,6 +9,7 @@ import raman_shift as ex
 
 args = V.parser().parse_args()
 r = ex.run()
+V.use("paper")                         # plot style of this example
 th = V.series()
 tr = ex.raman_first_moment()
 d = r[ex.T0S[0]]
