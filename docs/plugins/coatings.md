@@ -11,7 +11,37 @@ described below.
 The plugin is compiled into the NativeAOT library (`UF_WITH_COATINGS`) and ships as a plugin folder for the hosted
 engine. Its functions are JSON commands (`coatings.*`) reached from the CLI, the C API (`uf_command`) and Python
 (`ultrafast.command`); the Python module `ultrafast_coatings` wraps them and returns NumPy arrays. Tests: `CoatingsTests`
-(C#), `test_coatings_plugin.py`.
+(C#), `test_coatings_plugin.py`. Worked examples: [below](#worked-examples).
+
+## What is in the plugin
+
+| need | where | work package |
+|---|---|---|
+| thin-film materials (Ta2O5, SiO2, ... with Sellmeier fits, n2 and a status for each value) | [Materials](../reference/materials.md#thin-film-materials) | K4 |
+| response, group delay, GDD, field map, stored energy, measurement emulation, causal completion | [Functions](#functions) | K4 |
+| a starting design (Bragg, chirped, double-chirped, Gires-Tournois), manufacturing tolerances | [Design generators](#design-generators), [Tolerances](#tolerances-monte-carlo-and-the-delta-method) | K5, K6 |
+| reverse engineering of a measured mirror, with the spread of gamma_c | [Reverse engineering](#reverse-engineering-an-ensemble-of-stacks) | K10 |
+| first design numbers: B against air, damage margin, carriers | [Calculators](#calculators), `n2_leff` and `mirror_report` in [Functions](#functions) | K7, K8b |
+| the nonlinear coating in a propagation (Level 1) | [Level 1 nonlinear coating](#level-1-nonlinear-coating) | K8a, K8b |
+| validation of Level 1 against a nonlinear transfer matrix (Level 2) and a 1-D FDTD (Level 3), `nonlinear_compare` | [Validation levels 2 and 3](#validation-levels-2-and-3) | K9 |
+
+A route through them for a new mirror: generate or fit a stack, look at its `response` and `field_map`, take gamma_c(lambda) from `n2_leff`, read the
+`mirror_report` for the B of the bounce next to the rest of the pass and the damage margin, check the pulse against the stack's group delay with
+`nonlinear_compare`, and only then put the `coating` operator into a multipass cell. Two assumptions run through all of it. The standing wave is
+that of the carrier. And the layers of a reverse-engineered mirror are not unique: the data fix gamma_c and its spread, not the thicknesses.
+
+## Worked examples
+
+Both are Python scripts in `docs/examples/Components/` with a README, a figure and the output they print (checked against fresh runs by `build/example_check.py`).
+
+* [A chirped mirror from design to nonlinear numbers](../examples/Components/chirped-mirror-nonlinear/README.md): a 60-layer double-chirped mirror, its GDD, the
+  field map at the carrier, gamma_c(lambda), the per-mirror report (0.011 rad per bounce for 40 uJ, 300 fs on a 0.7 mm beam, a quarter of the B of the 1.3 m of
+  air next to it) and the three levels. They agree to 2 % at 300 fs; at 30 fs, shorter than the stack's group delay, Level 1 is 1.86 times the FDTD and
+  `nonlinear_compare` flags the case. Run `nonlinear_compare` before trusting a Level 1 B for a pulse of a few tens of fs on a chirped mirror.
+* [Reverse engineering a mirror](../examples/Components/coatings-reverse-engineering/README.md): synthetic R and GDD of a hidden 36-layer mirror, an ensemble of
+  17 accepted stacks with 34 to 38 layers, gamma_c within 0.8 standard deviations of the hidden value over 840 to 1000 nm (relative spread 7 to 26 %) while the layers differ by 15 nm rms.
+
+Digitised vendor curves (reflectance and GDD of a chirped mirror, 800 to 1199 nm) are not in the repository yet; the reverse-engineering example runs on synthetic data, so the answer is known.
 
 ## The stack
 

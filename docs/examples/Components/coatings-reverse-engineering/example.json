@@ -1,0 +1,14 @@
+{
+  "title": "Reverse engineering a mirror: an ensemble of stacks and the spread of gamma_c",
+  "summary": "From a mirror's reflectance and GDD curves, `fit_stack` returns 17 stacks that all fit; their layers differ from the hidden mirror by 15 nm rms, yet the hidden gamma_c lies within 0.8 standard deviations of their mean at every wavelength from 840 to 1000 nm.",
+  "group": "Components",
+  "script": "reverse_engineer.py",
+  "plugins": [
+    "coatings"
+  ],
+  "figures": [
+    "hero.png"
+  ],
+  "wave": 2,
+  "python": true
+}

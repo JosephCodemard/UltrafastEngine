@@ -83,7 +83,7 @@ Start with docs/agents.md (how to drive the engine) and AGENTS.md (how to change
 - [Zemax OpticStudio](docs/plugins/zemax.md)
 - [GPU: CUDA and OpenCL back-ends, devices, self-test, setup per OS](docs/plugins/gpu.md)
 - [HITRAN: line-by-line absorption and dispersion of air (H2O, CO2, O2), data download](docs/plugins/hitran.md)
-- [Coatings: response, group delay and GDD, field map, stored energy, measurement emulation of multilayers](docs/plugins/coatings.md)
+- [Coatings: response, group delay and GDD, field map, stored energy, measurement emulation, design generators, reverse engineering, nonlinear levels 1-3, worked examples](docs/plugins/coatings.md)
 
 ## Testing, roadmap, agents
 - [Testing & validation](docs/testing.md)

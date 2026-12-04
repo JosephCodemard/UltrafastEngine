@@ -5,6 +5,10 @@
 **CI split into shards (2026-12-04, WP fix-14)**
 - C# test runner: `--shard i/n` (stable hash of `Class.Method`, exact partition) and `--list`; CI runs the coverage, Mono net48 slow and net10.0 slow suites as 5, 3 and 2 shards with 30 to 60 minute job limits, and merges the coverage with `dotnet-coverage merge`.
 - Fixed tests: `FittingBatchTests.WarmStart_ChangedData_IsNotServedFromTheCache` (changed data now differ in shape, not by a normalised-away factor) and `test_amplitude_genes_match_a_spectrum_within_the_range` (threshold from the physics of the 64 pixel band).
+**Coatings plugin: documentation and worked examples (2026-12-04, WP K11)**
+- `docs/plugins/coatings.md`: a map of the whole plugin (catalogue, calculators, design generators, `fit_stack`, nonlinear levels 1-3, `nonlinear_compare`, per-mirror report, `n2_leff`) and a route through it for a new mirror.
+- New examples `Components/chirped-mirror-nonlinear` (design, GDD, field map, gamma_c(lambda), per-mirror report, the three levels: 2 % agreement at 300 fs, Level 1 at 1.86 times the FDTD at 30 fs) and `Components/coatings-reverse-engineering` (synthetic data, 17 accepted stacks, gamma_c within 0.8 standard deviations), each with CLI and Python tabs; both run under `example_check.py`.
+
 **Reverse engineering of a coating (2026-12-04, WP K10)**
 - Coatings plugin: new command `coatings.fit_stack` (Python `ultrafast_coatings.fit_stack`): an ensemble of stacks (chirped family plus free-thickness refinement, or free thicknesses) fitted to measured R and GDD after the instrument model of `emulate_measurement`, by multistart and randomised maximum likelihood; each member with gamma_c(lambda) = n2 Leff, peak field enhancement, damage-limiting layer and penetration; the spread of gamma_c and a `gammaTable` for the `coating` transform. `Measurement.Emulate` is split into `MakeGrid` and `Process` (same results). Tests: `CoatingFitTests` (4), Python 1.
 

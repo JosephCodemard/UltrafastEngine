@@ -100,6 +100,8 @@ Coatings, polarisation, waveplates, beam tracking through curved optics.
 |---|---|---|---|---|
 | [polarization-coatings](Components/polarization-coatings/README.md) | 05 | CLI + Python | quarter-wave mirror at 45 deg, Brewster window, waveplate, polariser, polarimeters | `ultrafast run beamline.ufs run.json` |
 | [components](Components/components/README.md) | 23 | CLI + Python | Gaussian beam tracking through curved mirrors and a lens; thick waveplate, TFP, Faraday rotator, ND filter, wavefront error, GDD ripple | `ultrafast run components.ufs run.json` |
+| [chirped-mirror-nonlinear](Components/chirped-mirror-nonlinear/README.md) | new | Python | coatings plugin: a chirped mirror's response, field map, gamma_c(lambda), per-mirror report and the three validation levels | `python chirped_mirror.py` |
+| [coatings-reverse-engineering](Components/coatings-reverse-engineering/README.md) | new | Python | coatings plugin: an ensemble of stacks fitted to R and GDD, the spread of gamma_c, on synthetic data with a known answer | `python reverse_engineer.py` |
 
 ## DigitalTwin
 
