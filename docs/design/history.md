@@ -1830,3 +1830,16 @@ Windows cause for (a) is inferred from the code (no Windows machine here): confi
   rule is loose; a negative control added. Not done: data perturbation scaled by s when the family misfits; a synthetic test with index or model error.
 * Open: `CoatingsTests.EmulateMeasurement_*` takes about 97 s in the default suite (already before K10, a 60 nm slit on a 50 um plate); K11 uses
   `fit_stack` on the PC1611 curves.
+
+## Stage XX -- WP K11: coatings documentation and worked examples  (2026-12-04, `dev/wp-k11`, macOS arm64, Apple M3)
+
+`docs/plugins/coatings.md` already held the K4-K10 material; K11 added a map of the plugin (what lives where, per work package), a route through it for a new mirror and a
+"Worked examples" section, and two examples under `docs/examples/Components/` (README with CLI and Python tabs, `example.json`, figure). `chirped-mirror-nonlinear`: a 60-layer
+double-chirped mirror at normal incidence: R at least 0.9935 over 850-1000 nm, mean GDD -209 fs^2, peak local intensity 10.3 x the incident one in layer 4 (H), gamma_c 9.79e-24 m^3/W at 920 nm,
+B = 0.011 rad per bounce for 40 uJ, 300 fs, w = 0.7 mm against 0.042 rad for 1.3 m of air; Levels 1, 2, 3 agree to 2 % at 300 fs. At 30 fs and the same intensity (group delay 34 fs) Level 1 is 1.86 times the FDTD and
+Level 2 is a tenth of it; `nonlinear_compare` warns, the operator does not (finding, written into the example and the page). `coatings-reverse-engineering`: synthetic hidden mirror (36 layers, 4 % thickness errors,
+seed 7), 17 of 24 starts accepted, layers 34-38, hidden gamma_c within 0.8 std of the mean over 840-1000 nm, relative spread 7-26 % (wider than the 3-5 % of the unit test: different mirror and noise draw), layers 15 nm rms off.
+**Not done:** the digitised vendor curves (`PC1611-*.csv`, `TLGoldMirr-aoi45.csv`) were not copied into `docs/papers/`: the files are in `../Experiments/` (not `../Experiments/data/components/` as the brief says) and
+the permission system refused the copy, so the reverse-engineering example runs on synthetic data only and the page says the vendor curves are not in yet. Gotchas: the shell's `ultrafast` can be an editable install of the main checkout
+(no K10); run examples in a worktree with `PYTHONPATH=<worktree>/python/src`. FDTD (and so `nonlinear_compare`) is normal incidence only.
+

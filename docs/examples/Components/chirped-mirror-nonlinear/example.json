@@ -1,0 +1,14 @@
+{
+  "title": "A chirped mirror from design to nonlinear numbers",
+  "summary": "A 60-layer double-chirped mirror gives 0.011 rad of B per bounce for a 300 fs, 40 uJ pulse (a quarter of the B of 1.3 m of air next to it), and the three levels of the nonlinear coating agree to 2 % there but not for a 30 fs pulse.",
+  "group": "Components",
+  "script": "chirped_mirror.py",
+  "plugins": [
+    "coatings"
+  ],
+  "figures": [
+    "hero.png"
+  ],
+  "wave": 2,
+  "python": true
+}
