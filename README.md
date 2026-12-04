@@ -90,6 +90,7 @@ The documentation is at **<https://josephcodemard.github.io/UltrafastEngine/>**.
 | [Reference](docs/reference/system-file.md) | system file, run spec, every element and instrument, models and results |
 | [Plugins](docs/plugins/index.md) | fitting, gpu, hitran, ao and twin, plus zemax for OpticStudio export: [installing](docs/plugins/installing.md) and [writing your own](docs/reference/plugins.md) |
 | [Paper replications](docs/papers/README.md) | twelve published experiments reproduced, with a note on how well each agrees |
+| [Technical report (PDF)](UltrafastEngine.pdf) | 39 pages: the model hierarchy, the physics, validation against published results and benchmarks |
 | [For AI agents](docs/agents.md) | driving the engine from an agent: the MCP server (`ultrafast-mcp`) and [`AGENTS.md`](AGENTS.md) |
 | [Roadmap](ROADMAP.md) and [changelog](CHANGELOG.md) | what 1.0.0 contains, what comes next, and the history of changes |
 

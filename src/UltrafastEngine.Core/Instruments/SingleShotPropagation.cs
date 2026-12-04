@@ -1,5 +1,5 @@
 // SingleShotPropagation.cs -- the crystal of the single-shot cross-correlator propagated with the chi(2) stepper ("model": "propagated" of
-// instrument "singleShotCorrelator"; design note docs/design/notes/s1-single-shot-propagated.md).
+// instrument "singleShotCorrelator"; design: docs/design/architecture.md).
 //
 // What it does: the pulse under test (PT, carrier w_T) and the sampling pulse (S, w_S) cross inside the crystal at the angles a and b to the
 // signal direction z. Each camera column x (a line along z) is an independent 1-D three-wave sum-frequency problem (Chi2Problem, no

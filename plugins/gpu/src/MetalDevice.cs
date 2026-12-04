@@ -23,7 +23,7 @@
 //                                                           commit and wait, then copy through the shared buffer memory
 //   sealed class MetalBackend : GpuBackend                  "metal", priority 5 (below "opencl"); ULTRAFAST_METAL=0 disables it
 //
-// Docs: docs/plugins/gpu.md (Metal); design: docs/design/notes/g9-metal.md; tests: MetalTests.
+// Docs: docs/plugins/gpu.md (Metal); design: docs/design/architecture.md; tests: MetalTests.
 
 using System;
 using System.Collections.Generic;

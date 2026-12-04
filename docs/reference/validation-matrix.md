@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1056 tests** in 116 classes. **745** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1058 tests** in 116 classes. **747** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -29,7 +29,7 @@ Every C# test of the engine: **1056 tests** in 116 classes. **745** of them chec
 | [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
 | [Coatings: validation levels 2 and 3 of the nonlinear coating (K9)](#coatingvalidationtests) | `CoatingValidationTests` | 6 | 6 |
 | [Coatings plugin: linear analysis (K5)](#coatingstests) | `CoatingsTests` | 12 | 11 |
-| [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#componenttests) | `ComponentTests` | 25 | 19 |
+| [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#componenttests) | `ComponentTests` | 26 | 20 |
 | [CPU FFTs and compute back-ends](#computetests) | `ComputeTests` | 5 | 1 |
 | [Core sweep: element keys that override the material's must be read from the element itself](#coresweeptests) | `CoreSweepTests` | 5 | 5 |
 | [Crystal chains and phase-matching limits: SHG to THG, length against bandwidth](#crystalchaintests) | `CrystalChainTests` | 16 | 16 |
@@ -89,7 +89,7 @@ Every C# test of the engine: **1056 tests** in 116 classes. **745** of them chec
 | [Fitting plugin: nonlinear operators (kerr, freeCarriers)](#nonlinearoperatortests) | `NonlinearOperatorTests` | 6 | 5 |
 | [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 5 | 5 |
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 9 | 6 |
-| [Pedestal decomposition](#pedestaldecompositiontests) | `PedestalDecompositionTests` | 6 | 6 |
+| [Pedestal decomposition](#pedestaldecompositiontests) | `PedestalDecompositionTests` | 7 | 7 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
@@ -541,6 +541,7 @@ Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday ro
 | `Pedestal_Measured_ZerosWarnAndFloorValueWorks` | the engine warns when a measured pedestal trace has zeros; floor mode value keeps them at the stated level | 25 % (random field) |
 | `Pedestal_ReplicaPostPulseAndPrePulse` | -- | -- |
 | `Pedestal_ToccKappa_Analytic` | third-order cross-correlator factor kappa = int I^3 / (Imax int I^2): Gaussian sqrt(2/3), sech^2 4/5 | 1e-4 (quadrature) |
+| `Pedestal_ToccWithoutPeakRow_Warns` | a TOCC file is divided by its own largest value: without the main-peak row that value is a pedestal point, so the contrast is too strong by peak / that value; the engine says so (and refuses in ULTRAFAST_STRICT_OPTIONS=1), and stays silent when the peak row is present | exact (warning text, strict error) |
 | `Plate_GhostReplicaDelayAndIntensity` | ghost delay 2 n_g d / c, level R² | 0.2 %, 3 % |
 | `Plate_GhostTiltedOutOfTheBeamByAWedge` | -- | -- |
 | `ThickPolarizerAndLens_AddTheirGlassDispersion` | GDD of a glass path = beta2 L, beta2 = d^2 k / d omega^2 with k = n(omega) omega / c (finite differences of the Sellmeier index) | 1e-4 (finite differences) |
@@ -1511,6 +1512,7 @@ Pedestal decomposition.
 
 | test | reference | tolerance |
 |---|---|---|
+| `CliBranch_RunsFromFilesAndWritesTheDecomposition` | the `ultrafast run` branch for analysis.pedestalDecomposition (load files, Compiler.Compile, PedestalDecomposition.Run with the compiled registry, WriteAll): a 1e-3 pre-pulse 8 ps ahead of a Gaussian pulse in an empty system is recovered as 1e-3 of the pulse energy in a window around it and 0 in a window elsewhere; summary.json carries the instrument | 0.1 % (energy), exact (zero window) |
 | `Decomposition_FitsASyntheticMeasuredPedestalExactly` | a synthetic pedestal built as 0.5 x (input alone) + 2 x (ghosts alone) on the clean pulse is explained by NNLS scales 0.5 and 2 | 1e-6 relative |
 | `Decomposition_RecoversIndependentSatellitesAndReportsTheirProduct` | a pre-pulse of relative intensity 1e-3 carries 1e-3 of the pulse energy; the first ghost of a plate carries R^2 (R = ((n-1)/(n+1))^2) at 2 n_g d / c; two satellites in different windows add exactly, their product is the interaction in a third window | 0.1 % (pre-pulse), 3 % (ghost: normal-incidence Fresnel), 10 % (cross term) |
 | `LeaveOneOut_ReportsRemovedSharesOnly` | leave-one-out alone: the removed shares equal the analytic satellite energies, no interaction is reported and no fit is made | 0.1 % |

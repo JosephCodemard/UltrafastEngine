@@ -72,7 +72,7 @@
     },
     "bandgapEv": {
       "valueEv": 3.3,
-      "source": "indicative range 3.2-3.4 eV, indicative order from the work-package note of the 1.0.0 plan (docs/design/notes/session4-wps.md, section 2), 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read)",
+      "source": "indicative range 3.2-3.4 eV, indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read)",
       "status": "unverified",
       "uncertainty": "about 0.2 eV; depends on the film's structure (amorphous or crystalline) and on how the gap is defined (Tauc, absorption edge)"
     },

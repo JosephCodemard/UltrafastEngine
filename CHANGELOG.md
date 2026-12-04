@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (unreleased) -- published as the alphas 1.0.0a1 and 1.0.0a2; 1.0.0a3 next
+## 1.0.0 (2026-12-04)
 
 **Repository cleanup (2026-12-04, WP prune)**
 - Removed the internal work-package material (`docs/design/` coordinator, handoff, internal roadmap and notes; `build/wp/`) and `PROJECT_STATUS.md`; the verified status is in `docs/testing.md`, and `docs/design/history.md` is a short record per stage.

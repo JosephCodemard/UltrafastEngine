@@ -62,7 +62,7 @@
     },
     "bandgapEv": {
       "valueEv": 8.5,
-      "source": "indicative range 8-9 eV, indicative order from the work-package note of the 1.0.0 plan (docs/design/notes/session4-wps.md, section 2), 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read)",
+      "source": "indicative range 8-9 eV, indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read)",
       "status": "unverified",
       "uncertainty": "about 0.5 eV; depends on the film's structure (amorphous or crystalline) and on how the gap is defined (Tauc, absorption edge)"
     },
@@ -77,7 +77,7 @@
     },
     "n2Indicative": {
       "valueM2PerW": 2.5e-20,
-      "source": "indicative order from the work-package note of the 1.0.0 plan (docs/design/notes/session4-wps.md, section 2), 'to be checked against the literature'; no source was fetched; the bulk fused-silica value of the catalogue is 2.6e-20 m^2/W",
+      "source": "indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched; the bulk fused-silica value of the catalogue is 2.6e-20 m^2/W",
       "status": "unverified",
       "uncertainty": "order of magnitude; not used by the engine (`n2` stays 0, not set)"
     }
