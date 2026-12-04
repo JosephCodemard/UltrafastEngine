@@ -86,7 +86,7 @@ namespace UltrafastEngine.Tests
             Assert.Close(c0, c1, 1e-6, 0, "chi2 with and without a 250 fs group-delay offset");
         }
 
-        [Test(Category = "coatings", Reference = "WP K10 acceptance (synthetic): a double-chirped mirror with 4 % rms thickness errors, measured with a 2 nm slit, a 400 fs interferometer window and noise (R 0.002, GDD 10 fs^2); the chirped family plus free-thickness refinement (randomised maximum likelihood, Oliver et al. 1996) contains the hidden gamma_c = n2 Leff within the ensemble spread, although no member has the hidden layers", Tolerance = "at 840-1000 nm: true gamma_c within 2 std of the ensemble mean everywhere and within [min, max] of the members at 80 % of the wavelengths (few members: the range is a noisy estimate); relative std < 10 %; passes for seeds 1-8 at 24 starts (16 starts failed one seed in six)")]
+        [Test(Category = "coatings", Reference = "WP K10 acceptance (synthetic): a double-chirped mirror with 4 % rms thickness errors, measured with a 2 nm slit, a 400 fs interferometer window and noise (R 0.002, GDD 10 fs^2); the chirped family plus free-thickness refinement (randomised maximum likelihood, Oliver et al. 1996) contains the hidden gamma_c = n2 Leff within the ensemble spread, although no member has the hidden layers", Tolerance = "at 840-1000 nm: true gamma_c within 2 std of the ensemble mean everywhere and within [min, max] of the members at 80 % of the wavelengths (few members: the range is a noisy estimate); relative std < 10 %; the gamma_c of a carrier 60 nm away outside 2 std at half the wavelengths or more (negative control); passes for seeds 1-8 at 24 starts (16 starts failed one seed in six)")]
         public void SyntheticChirpedMirror_GammaRecoveredWithinTheEnsembleSpread_LayersNot()
         {
             var hidden = HiddenStack();
@@ -134,6 +134,10 @@ namespace UltrafastEngine.Tests
                 Assert.True(rms > 1e-9, "member " + m.GetInt("start", -1) + " has the hidden layers (rms " + rms + " m)");
                 Assert.True(m.Has("damageLimitingLayer") && m.Has("penetration") && m.GetDouble("peakFieldEnhancement", 0) > 0, "member report");
             }
+            // negative control: the hidden mirror's gamma_c for another carrier (60 nm away) is not within the spread
+            var other = Run("coatings.n2leff", "stack", hidden, "wavelengthM", 0.86e-6, "wavelengthsM", wl, "n2M2PerW", N2).GetDoubleArray("n2LeffM3PerW");
+            int outside = Enumerable.Range(0, wl.Length).Count(i => wl[i] >= 0.84e-6 && Math.Abs(other[i] - mean[i]) > 2 * sd[i]);
+            Assert.True(outside >= inBand / 2, "a wrong carrier falls outside the spread at " + outside + " of " + inBand + " wavelengths");
             Assert.True(counts.Count >= 2, "the accepted members differ in layer count: several stacks reproduce the measurement");
         }
 

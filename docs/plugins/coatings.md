@@ -144,7 +144,7 @@ finds stacks that reproduce them and returns the nonlinear numbers of each: gamm
 [Level 1 coating](#level-1-nonlinear-coating), the peak field enhancement and the damage-limiting layer.
 
 **The inverse problem is not unique.** Many layer sequences give the same R and GDD within the noise and the resolution of the instruments.
-The fit therefore returns an ensemble. Read gamma_c and its spread; do not read the thicknesses as the vendor's design. In the synthetic test below,
+The fit therefore returns an ensemble. Read gamma_c and its spread; do not read the thicknesses as the vendor's design. In one run of the synthetic test below,
 the six accepted members have 35 to 38 layers, while the hidden mirror has 36 with random errors. Their gamma_c still agrees with the hidden one within the
 spread (3-5 % rms).
 
@@ -171,12 +171,15 @@ The result is compared with the data:
 
 **Ensemble.** Each of the `starts` (default 24) is an independent start; the run is deterministic in `seed`. With `rml` (default), the free-thickness problem
 of each member is randomised maximum likelihood (Oliver, He and Reynolds 1996; Bardsley et al., SIAM J. Sci. Comput. 36, A1895, 2014). Its prior mean
-and its data are perturbed by draws of their own sigmas, so the members sample the stacks that the data allow instead of all converging on one optimum. A
-member is accepted when its χ² (original data, no prior) satisfies
+and its data are perturbed by draws of their own sigmas, so the members spread over the stacks that the data allow instead of all converging on one optimum.
+The prior mean is each member's own chirped design, fitted to the same data, so the ensemble is a heuristic spread, not exact posterior samples: read its
+std as an estimate, and the 5 / 95 % points as rough with a few members. The data are perturbed with the stated sigmas even when the family cannot reach them
+(s^2 > 1), so the spread is then too small. A member is accepted when its χ² (original data, no prior) satisfies
 
 χ² <= χ²_min + s^2 Delta,  s^2 = max(1, χ²_min / (N - p)),  Delta = p + 3 sqrt(2 p)   (`ensemble_delta_chi2` overrides Delta),
 
-where N is the number of data points and p the number of free parameters (layers, or 5 without refinement). For a linear Gaussian problem, posterior
+where N is the number of data points and p the number of free parameters (the mean layer count, or 5 without refinement; plus 1 for the profiled group-delay
+offset). The prior lowers the effective number of parameters, so the rule is on the loose side. For a linear Gaussian problem, posterior
 samples have χ² - χ²_min distributed as χ² with p degrees of freedom: Delta is its mean plus three standard deviations. s^2 scales the threshold
 when the family cannot reach the noise. A warning says so when the best reduced χ² exceeds 4, and another when fewer than three members pass.
 
@@ -189,7 +192,9 @@ when the family cannot reach the noise. A warning says so when the best reduced 
   the damage-limiting layers with their member counts.
 * `gamma_table`: the ensemble median as {wavelengthsNm, n2LeffM3PerW}, the `gammaTable` of the `coating` operator.
 
-The carrier (`carrier_wavelength_m`, default the band centre) sets the standing-wave pattern of the Kerr index, as in the operator; n2 per layer comes from
+The carrier (`carrier_wavelength_m`, default the band centre, with a warning) sets the standing-wave pattern of the Kerr index, as in the operator. The
+operator reads the table at the run's carrier but keeps the pattern of the fit's carrier: give the laser's carrier here. Outside the measured band gamma_c is not
+constrained (warning); n2 per layer comes from
 `n2_m2_per_w` (by layer name `H` / `L` or material name), else from the catalogue (`unset_n2` names the materials with n2 = 0).
 
 **Damage-limiting layer.** It is the layer with the largest peak local intensity eta = (n / n0) |E|^2 at the carrier, divided by `relative_threshold[material]`
@@ -200,10 +205,12 @@ when given. The catalogue's damage thresholds are unverified (WP K4), so none is
 
 * The hidden mirror is a double-chirped mirror with 36 layers (Bragg wavelengths 780-1060 nm) and 4 % rms random thickness errors.
 * It is measured at 820-1000 nm with a 2 nm slit, a 400 fs interferometer window and noise (R 0.002, GDD 10 fs^2).
-* It is fitted with the chirped family, 34-38 layers and 24 starts; the fit takes about 3 s.
-* At 840-1000 nm the hidden gamma_c lies within two standard deviations of the ensemble mean at every wavelength, for seeds 1-8. The relative spread is
-  below 10 % (3-5 %).
-* No accepted member has the hidden layers.
+* It is fitted with the chirped family, 34-38 layers and 24 starts; the fit took about 3 s on an Apple M3.
+* At 840-1000 nm the hidden gamma_c lies within two standard deviations of the ensemble mean at every wavelength (asserted for seed 1; seeds 1-8 were checked
+  by hand when the test was written, 16 starts failed one seed in six). The relative spread is below 10 % (asserted; 3-5 % in that run).
+* No accepted member has the hidden layers, and the members differ in layer count.
+* Negative control: the gamma_c of the same hidden mirror for a carrier 60 nm away lies outside the ensemble spread.
+* Limits of the test: the hidden mirror uses the same chirp law, materials and n2 as the fit, so there is no index or model error.
 
 ```python
 import numpy as np, ultrafast_coatings as co

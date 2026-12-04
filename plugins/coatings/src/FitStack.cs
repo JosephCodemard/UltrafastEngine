@@ -17,8 +17,9 @@
 // free-thickness stage, the manufacturability prior ((d - d_prior) / (thicknessPriorRel d_ref))^2. Stage 1 (family "chirped"): the chirp law of the K6
 // generator (Bragg wavelength at the first and last pair, quadratic fraction, H share of the period at both ends) for a layer count drawn from the range,
 // by a bounded Levenberg-Marquardt from a random start. Stage 2 (refine): every thickness free, from the stage-1 design. Ensemble: one member per start;
-// with rml (randomised maximum likelihood, Oliver et al. 1996; Bardsley et al., SIAM J. Sci. Comput. 36, A1895, 2014) the stage-2 problem of each member
-// has its prior mean and its data perturbed by draws of their own sigmas, so the members sample the set of stacks the data allow, not one optimum.
+// with rml (after randomised maximum likelihood, Oliver et al. 1996; Bardsley et al., SIAM J. Sci. Comput. 36, A1895, 2014) the stage-2 problem of each member
+// has its prior mean and its data perturbed by draws of their own sigmas, so the members spread over the stacks the data allow instead of one optimum. The
+// prior mean is each member's own stage-1 design (fitted to the same data), so this is a heuristic spread, not exact posterior samples.
 // A member is accepted when chi2 (original data, no prior) <= chi2_min + s^2 Delta, s^2 = max(1, chi2_min / (N - p)) (the usual rescaling when the model
 // cannot reach the noise) and Delta = p + 3 sqrt(2 p) (p free parameters: for a linear Gaussian problem posterior samples have chi2 - chi2_min ~ chi2_p).
 // The quantity of interest is gamma_c and its spread, not the layers: the inverse problem is not unique.
@@ -117,6 +118,7 @@ namespace UltrafastEngine.Plugins.Coatings
                     double h = 1e-4 * scale[a]; var xp = (double[])x.Clone();
                     if (xp[a] + h > hi[a]) h = -h;
                     xp[a] += h; var rp = res(xp);
+                    if (rp.Length != m) continue;                                             // a failed probe: no derivative in this direction
                     for (int k = 0; k < m; k++) J[k, a] = (rp[k] - r[k]) / h * scale[a];    // derivative in scaled units
                 }
                 var JtJ = new double[n, n]; var g = new double[n];
@@ -135,7 +137,7 @@ namespace UltrafastEngine.Plugins.Coatings
                     var xt = new double[n];
                     for (int a = 0; a < n; a++) xt[a] = Math.Max(lo[a], Math.Min(hi[a], x[a] + dlt[a] * scale[a]));
                     var rt = res(xt); double ct = Sum2(rt);
-                    if (ct < cost)
+                    if (ct < cost && (rt.Length == r.Length || cost >= 1e11))     // a candidate of another length is a failed evaluation, unless the start itself failed
                     {
                         double rel = (cost - ct) / Math.Max(1e-300, cost);
                         x = xt; r = rt; cost = ct; lambda = Math.Max(1e-9, lambda / 3); improved = true;
@@ -326,7 +328,9 @@ namespace UltrafastEngine.Plugins.Coatings
             Parallel.For(0, starts, k => members[k] = RunStart(k));
 
             // acceptance
-            int pFree = refine ? (int)Math.Round(members.Average(m => m.LayerCount)) : 5;
+            var finite = members.Where(m => m.Chi2 < 1e11).ToList();
+            if (finite.Count == 0) throw new JsonException("coatings.fit_stack: no start gave a valid stack (every candidate failed); widen bounds or check the materials and aoiDeg.");
+            int pFree = (refine ? (int)Math.Round(finite.Average(m => m.LayerCount)) : 5) + (data.Gd != null ? 1 : 0);   // + the profiled group-delay offset
             int N = data.Count;
             double chiMin = members.Min(m => m.Chi2);
             double s2 = Math.Max(1, chiMin / Math.Max(1, N - pFree));
@@ -351,7 +355,7 @@ namespace UltrafastEngine.Plugins.Coatings
                 if (m.Chirp != null)
                 {
                     var cj = new JsonObject(); for (int i = 0; i < 5; i++) cj.Set(ChirpNames[i], m.Chirp[i]);
-                    o.Set("chirp", cj.Set("chi2", m.Chi2Stage1));
+                    o.Set("chirp", cj.Set("objective", m.Chi2Stage1));          // chi2 plus the thin-layer penalty, after stage 1
                 }
                 o.Set("model", new JsonObject().Set("reflectance", JsonValue.FromArray(m.RModel)).Set("gddFs2", JsonValue.FromArray(m.GddModel.Select(v => v * 1e30)))
                     .Set("groupDelayFs", JsonValue.FromArray(m.GdModel.Select(v => v * 1e15))));
@@ -387,6 +391,8 @@ namespace UltrafastEngine.Plugins.Coatings
                 }
                 memJson.Add(o);
             }
+            if (!req.Has("carrierWavelengthM")) warnings.Add("carrierWavelengthM not given: gamma_c and gammaTable use the standing-wave pattern of the band centre (" + (carrier * 1e9).ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " nm); the `coating` operator reads the table at the run's carrier, so give the laser's carrier");
+            if (outWl.Min() < lmin || outWl.Max() > lmax) warnings.Add("outputWavelengthsM extends beyond the measured band (" + (lmin * 1e9).ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + "-" + (lmax * 1e9).ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + " nm): gamma_c there is not constrained by the data");
             if (acc.Count < 3) warnings.Add("only " + acc.Count + " member(s) passed the acceptance rule: the spread is not meaningful; raise starts or ensembleDeltaChi2");
             if (chiMin / Math.Max(1, N - pFree) > 4) warnings.Add("the best reduced chi2 is " + (chiMin / Math.Max(1, N - pFree)).ToString("G3", System.Globalization.CultureInfo.InvariantCulture)
                 + ": the family does not describe the data to the stated sigmas (the threshold was scaled by s^2); try more layers, matching pairs or the free family");
