@@ -1,6 +1,6 @@
 # Continuous integration: every platform is compiled with dotnet; the full test suites run on Linux (x64, and arm64 as the stand-in
 # for Apple silicon: GitHub's macOS runner configuration is not available to this repository), the C# and Python tests also on
-# Windows. macOS is verified on the owner's machine (see PROJECT_STATUS.md). GPU tests need an OpenCL / CUDA device and are skipped here.
+# Windows. macOS is verified on the owner's machine (see docs/testing.md). GPU tests need an OpenCL / CUDA device and are skipped here.
 # OpticStudio cannot run in CI: the Zemax binding is built against its stubs and checked by hand on Windows.
 #
 # Run time (WP fix-14, 2026-12): the C# suites run as shards (`--shard i/n`, a stable hash of Class.Method, see tests/UltrafastEngine.Tests/CLAUDE.md),

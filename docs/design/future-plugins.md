@@ -1,8 +1,8 @@
 # Future plugins and larger core updates (not scheduled)
 
 Internal page ([folder index](README.md)). Designs that are worked out but not scheduled. Each section says whether it is a **separate plugin**
-or a **core update**. Sizes are focused agent-days (S ≈ 1, M ≈ 2-3, L ≈ 4-6, XL ≥ 7). Decisions referred to are in [decisions.md](decisions.md);
-scheduled work is in [roadmap-internal.md](roadmap-internal.md).
+or a **core update**. Sizes are focused agent-days (S ≈ 1, M ≈ 2-3, L ≈ 4-6, XL ≥ 7). Decisions referred to are in [decisions.md](decisions.md).
+The work scheduled for 1.0.0 is in [history.md](history.md).
 
 | design | class | first tier worth building |
 |---|---|---|
@@ -79,7 +79,7 @@ hardware (custom PPLN / PPKTP masks can be ordered).
 
 ### E2. Coating / dielectric design (`plugins/coatingdesign`) -- feasibility: high, most useful to the MPC work
 
-**Scheduled for 1.0.0 (2026-12-01), under the name `plugins/coatings`: WPs K4-K11 of [roadmap-internal.md](roadmap-internal.md) 0.4, with the owner's requirements in [notes/session4-wps.md](notes/session4-wps.md) section 2. The tiers below are the design reference; needle optimisation (tier 2) is not part of the scheduled WPs.**
+**Built for 1.0.0 (2026-12-01 to 12-04) as `plugins/coatings` (history stages 102 to 133); the owner's requirements of that work are summarised in [decisions.md](decisions.md). The tiers below are the design reference; needle optimisation (tier 2) was not part of the built scope.**
 
 The core already has an Abelès TMM with complex indices, s/p and angle, so this is mostly design and optimisation.
 
@@ -136,7 +136,7 @@ One working branch per item (`dev/...`), merged to `main` after `/verify` and a 
 
 ## Moved from the roadmap (2026-12-01)
 
-Rows that were open in `roadmap-internal.md` when its old sections were removed, each with the reason it is not scheduled for 1.0.0.
+Rows that were open in the old internal roadmap when its sections were removed, each with the reason it is not scheduled for 1.0.0.
 
 | item | why not now |
 |---|---|

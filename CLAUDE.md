@@ -66,8 +66,8 @@ after a code change.
 | plugins (fitting, zemax, gpu) | `plugins/CLAUDE.md` |
 | speed: CPU FFT providers, compute back-ends, GPU | `docs/reference/speed.md`, `docs/plugins/gpu.md`; tests `ComputeTests`, `GpuTests` |
 | tests | `tests/UltrafastEngine.Tests/CLAUDE.md` |
-| status / what is verified | `PROJECT_STATUS.md`; history in `CHANGELOG.md` (top section only) |
-| current plan, owner decisions | `docs/design/README.md` (internal; index): `roadmap-internal.md` (open items), `decisions.md`, `limitations.md`, `future-plugins.md` (parked designs), `history.md` (what was built; end every session there), `HANDOFF.md` and `coordinator.md` (the coordinator session that runs the work packages) (work on `dev/*` branches; merge to `main` after `/verify` + green CI) |
+| status / what is verified | `docs/testing.md` (Verified status); history in `CHANGELOG.md` (top section only) |
+| owner decisions, open limitations, parked designs | `docs/design/README.md` (internal index): `decisions.md`, `limitations.md`, `future-plugins.md` (parked designs), `architecture.md`, `history.md` (what was built; end every session there) (work on `dev/*` branches; merge to `main` after `/verify` + green CI) |
 | paper replications | `docs/papers/` (`docs/papers/CLAUDE.md`): published headline results reproduced, plots + commentary |
 | component checks with plots | `tests/components/` (`tests/components/CLAUDE.md`): one script per component family, HTML gallery |
 
@@ -78,5 +78,5 @@ after a code change.
    pass after `build_engine.py`; pyNLO cross-checks still pass if propagation changed.
 3. Generated files regenerated (`/regen`) if any option, element, instrument or Python builder changed.
 4. Docs: reference page section, `CHANGELOG.md` (top section, "1.0.0 (unreleased)"), `docs/testing.md` row for new tests,
-   `PROJECT_STATUS.md` counts; example READMEs re-checked if their numbers change (`/example-check`).
+   the counts in `docs/testing.md` (Verified status); example READMEs re-checked if their numbers change (`/example-check`).
 5. `mkdocs build --strict` with 0 warnings; examples run with `ULTRAFAST_STRICT_OPTIONS=1`.

@@ -15,7 +15,7 @@ Rules (the word before the colon in a report line ``file:line: rule: ...``):
 
 Only prose is checked: fenced code blocks (except the units rule), inline code, HTML tags and comments, link targets and bare URLs are
 removed first. A line holding ``<!-- style: ignore -->`` is skipped. Not scanned: ``docs/style.md`` (it quotes the bad forms), the generated
-files ``reference/options.md``, ``python-api.md``, ``validation-matrix.md``, ``materials-catalogue.md`` and ``design/notes/``.
+files ``reference/options.md``, ``python-api.md``, ``validation-matrix.md`` and ``materials-catalogue.md``.
 Table cells whose "not" entry has a qualifier the linter cannot judge ("(as a noun)", "(the unit)", "(for an element)") are skipped.
 
 The baseline ``build/style_lint_baseline.txt`` holds today's hits, one per line (``path<TAB>rule<TAB>match<TAB>line hash``), so a hit
@@ -37,7 +37,7 @@ DOCS = REPO / "docs"
 STYLE = DOCS / "style.md"
 BASELINE = Path(__file__).resolve().parent / "style_lint_baseline.txt"
 GENERATED = {"reference/options.md", "reference/python-api.md", "reference/validation-matrix.md", "reference/materials-catalogue.md"}
-SKIP_PREFIXES = ("design/notes/",)
+SKIP_PREFIXES = ()
 SKIP_FILES = {"style.md"}
 IGNORE_MARK = "<!-- style: ignore -->"
 

@@ -61,7 +61,7 @@ namespace UltrafastEngine.Tests
         [Test(Category = "transform", Reference = "B = k0 n2Leff P_peak / A with the physical intensity: linear in the pulse energy; the phase at the peak equals B (no self-steepening)", Tolerance = "1e-9 (ratio), 1e-6 (phase)")]
         public void Kerr_BIntegral_IsLinearInPulseEnergy()
         {
-            double n2L = 7e-19 * 3e-6;   // a Ta2O5 estimate: n2 7e-19 m^2/W over a few um (docs/design/notes/session4-wps.md)
+            double n2L = 7e-19 * 3e-6;   // a Ta2O5 estimate: n2 7e-19 m^2/W over a few um (a Ta2O5 estimate in the coatings requirement note, carried as unverified in the catalogue)
             var sys = Sys(Tr("m", O("kind", "kerr", "n2LeffM3PerW", n2L, "selfSteepening", false)).Set("beam", O("kind", "constant", "radiusM", 0.68e-3)));
             double area = Math.PI * 0.68e-3 * 0.68e-3 / 2;
             double[] bs = new double[2];

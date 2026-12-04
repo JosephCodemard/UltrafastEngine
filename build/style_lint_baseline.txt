@@ -5,7 +5,6 @@ capabilities.md	term	multi-pass cell	0d8473f6
 capabilities.md	term	n₂	3ffe00ed
 design/history.md	spelling	toward	ad5c5e83
 design/history.md	term	3D	efa6effa
-design/roadmap-internal.md	term	run file	e3bb105f
 examples/AdaptiveOptics/aberrated-high-power/README.md	term	n₂	81220b15
 examples/Branched/pump-probe/README.md	spelling	polarizer	dac4bbc4
 examples/Diagnostics/instrument-tour/README.md	filler	clearly	1c69443a

@@ -217,7 +217,7 @@ when the device is first used. Measured on an Apple M3 (`MetalTests`): on the G1
 same GPU and gives the same result bit for bit, except BBO SHG, where they differ by 8e-9 in energy (either differs from double
 by 7e-8).
 Under `"auto"` the `opencl` back-end (priority 10) is tried before `metal` (priority 5), so Metal is used when it is named or when
-OpenCL is missing. Design and decisions: `docs/design/notes/g9-metal.md`.
+OpenCL is missing. Design rationale: the internal architecture notes (`docs/design/architecture.md`, section "Design rationale of two back-ends and instruments").
 
 ## Instrument read-outs
 
