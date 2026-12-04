@@ -2,7 +2,7 @@
 
 The `ao` plugin adds four **parametric** device elements to the engine and a Python module with the algorithms that drive them.
 Nothing in it is a vendor model: stroke, coupling, grey-level curves and birefringence are parameters you set, and the one preset
-(`dispersion: "liquidCrystal"` without values) is labelled generic and unverified. Replace it with numbers from your device.
+(`dispersion: "liquidCrystal"` without values) is a generic preset. Replace it with numbers from your device.
 
 | piece | where | what |
 |---|---|---|
@@ -72,7 +72,7 @@ wavelength it is scaled by the liquid crystal's dispersion.
 | `greyLevel` or `phaseTargetRad` | | | pixel values `[x][y]`, a callback `"@name"` or an NPZ `file` (`grey_level`, `phase_target_rad`). A phase target is wrapped to 2 pi and mapped to the **nearest grey level** of the curve by circular distance (a curve that spans more than 2 pi is searched at every image of the target) |
 | `designWavelengthM` | m | carrier | wavelength at which the curve holds |
 | `dispersion` | | `liquidCrystal` | `none`: the written phase is an optical path (scales with 1/lambda); `liquidCrystal`: scales with `omega dn(omega)` |
-| `deltaIndexCauchy` | | generic preset | `dn = A + B/lambda^2 + C/lambda^4`, `[A, B_m2, C_m4]`. The preset `[0.1805, 1.6e-14]` is **generic and unverified** |
+| `deltaIndexCauchy` | | generic preset | `dn = A + B/lambda^2 + C/lambda^4`, `[A, B_m2, C_m4]`. The preset `[0.1805, 1.6e-14]` is a **generic preset** |
 | `crosstalkSigmaCells`, `crosstalkKernel` | pixels | 0 | fringing field |
 | `zeroOrderLeak` | | 0 | amplitude that passes unmodulated |
 

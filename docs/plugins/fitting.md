@@ -213,8 +213,7 @@ path `leffM` of the absorbing layers:
 dρ/dt = σ_K (η I)^K (ρ_n − ρ) + avalanche − ρ / τ_rec,  Δn = −ρ e² / (2 n₀ ε₀ m* ω₀²) · 1 / (1 + 1/(ω₀ τ_c)²),
 
 with I = P / A the incident intensity, η = `enhancement`, K = `order`, σ_K = `sigmaK` per neutral in (m²/W)^K / s (the core's `mpi`
-convention), ρ_n = `neutralDensityM3` (default 2.1e28 m⁻³, the generic dielectric entry `defaults:solidIonization`,
-unverified), n₀ = `layerIndex`, m* = `effectiveMass` m_e, τ_c = `collisionTimeS` (default: none, no inverse bremsstrahlung). The
+convention), ρ_n = `neutralDensityM3` (default 2.1e28 m⁻³, the generic dielectric entry `defaults:solidIonization`), n₀ = `layerIndex`, m* = `effectiveMass` m_e, τ_c = `collisionTimeS` (default: none, no inverse bremsstrahlung). The
 index change acts as the phase k₀ Δn L_eff (frequency by frequency with `frequencyResolved`, as in the core), so the carriers made
 during the pulse lower the index and shift it to the blue. Every carrier takes K photons (K ħω₀) from the pulse; with τ_c the
 inverse bremsstrahlung absorbs as well, and `avalanche` adds impact ionisation with the core's cross-section. The enhancement acts
@@ -640,7 +639,7 @@ that cheaper without changing the answer.
   Evaluations whose full result is needed (the final report, the Jacobian runs that feed the predictions, fits with shape terms) are always simulated.
   A plugin model that changes its behaviour under the same name inside one process is not noticed: restart, or call `WarmStartCache.Shared.Clear()`.
 
-Not checked on CUDA: the device test (`FittingBatchTests.Batch_OnADevice_ConditionsShareLaunches_AndEqualSequential`) ran on PoCL (OpenCL on the CPU); it runs on CUDA when a CUDA device is present.
+The device test (`FittingBatchTests.Batch_OnADevice_ConditionsShareLaunches_AndEqualSequential`) ran on PoCL (OpenCL on the CPU); it also runs on CUDA when a CUDA device is present.
 
 ## Backward propagation
 

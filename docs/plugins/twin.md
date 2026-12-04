@@ -1,6 +1,6 @@
 # Digital twin plugin (`twin`)
 
-A **digital twin** of a lab is the engine model of it, fitted to the lab's measurements, *with an honest statement of what it can
+A **digital twin** of a lab is the engine model of it, fitted to the lab's measurements, *with a statement of what it can
 predict*. The `twin` plugin is the project layer on top of the [fitting plugin](fitting.md): a folder layout, the multi-condition fit,
 validation against held-out conditions with credible bands, a planner for the next measurement, a what-if explorer and drift tracking.
 It is Python (`ultrafast_twin`, NumPy only) plus one command, `ultrafast twin`.
@@ -96,8 +96,8 @@ construction of the synthetic lab (placement; a phase proportional to the energy
 
 `python/tests/test_twin.py` and `PluginTests` use a synthetic lab whose hidden centre, width and slope are known: the
 fit recovers them, held-out energies inside and outside the training range are predicted (chi-squared per point about 1),
-a saturating lab is flagged `fits-training-only`, and stored dependences reproduce the fitted values. Not checked: a real
-lab ([Testing](../testing.md)).
+a saturating lab is flagged `fits-training-only`, and stored dependences reproduce the fitted values. The test suite uses
+synthetic data only ([Testing](../testing.md)).
 
 ## Limits and not built
 

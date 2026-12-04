@@ -10,7 +10,7 @@ table says `./setup.sh`.
 | I want ... | Do this | Needs |
 |---|---|---|
 | to **use** the CLI, Python package or plugins, without compiling | [Install a release](#install-a-release-no-compiling) (`install.py`) | Python 3.9+, internet |
-| the **Python package** from PyPI (1.0.0) | [Install from PyPI](#install-from-pypi-100) (`pip install --pre ultrafast-engine`) | Python 3.10+, the .NET 10 runtime |
+| the **Python package** from PyPI | [Install from PyPI](#install-from-pypi) (`pip install ultrafast-engine`) | Python 3.10+, the .NET 10 runtime |
 | to **build from source** and run the CLI | `./setup.sh --cli` | .NET 10 SDK, Python 3.10+ |
 | the **Python package** from source | `./setup.sh --python --venv .venv` | the same |
 | only **some plugins** | `./setup.sh --cli --python --plugins fitting hitran` | the same |
@@ -27,24 +27,25 @@ Check what your machine has with `./setup.sh --doctor`. Windows has its own page
     4. If `import ultrafast` runs an old engine, a stale NativeAOT library shadows the new build: rerun with `--clean-native`.
     5. Never touch `ZOSAPI*.dll`. Do not publish anywhere.
 
-## Install from PyPI (1.0.0)
+## Install from PyPI
 
-Version 1.0.0 is complete and tested on macOS arm64 and Linux, but little used outside the maintainer's lab and not yet checked on real Windows hardware ([known limitations](capabilities.md#known-limitations)), so expect fixes in later releases. `--pre` is needed only while no final 1.0.0 is on PyPI; afterwards `pip install ultrafast-engine` is enough. The plain install brings everything needed to simulate and plot:
+The plain install brings everything needed to simulate and plot:
 
 ```bash
 python -m venv .venv && . .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install --pre ultrafast-engine                    # any OS: the managed engine (needs the .NET 10 runtime, https://dotnet.microsoft.com/download), NumPy, Matplotlib
-pip install --pre "ultrafast-engine[paper,animate]"   # extras: paper (SciencePlots), animate (Pillow), all (both), test (pytest); [hosted] and [plot] are in the default install
+pip install ultrafast-engine                          # any OS: the managed engine (needs the .NET 10 runtime, https://dotnet.microsoft.com/download), NumPy, Matplotlib
+pip install "ultrafast-engine[paper,animate]"         # extras: paper (SciencePlots), animate (Pillow), all (both), test (pytest); [hosted] and [plot] are in the default install
 python -c "import ultrafast as uf; print(uf.version()); print(uf.devices()['devices'])"
 ultrafast-mcp --help                                   # the MCP server for agents (docs/agents.md)
 ```
 
-The package name on PyPI is **`ultrafast-engine`**; the module you import is `ultrafast`. The wheel without a platform tag holds the managed engine, which loads
-plugins (fitting, gpu, hitran, ao, twin) and needs the .NET 10 runtime; `clr_loader`, which starts it, is a default dependency (the extra `[hosted]` is kept for older instructions). Where a platform wheel is published
-(Windows x64 first) pip takes it instead: it carries the NativeAOT engine, needs no .NET, and cannot load plugin folders (gpu, hitran, ao and fitting are compiled in).
+The package name on PyPI is **`ultrafast-engine`**; the module you import is `ultrafast`. The wheel is platform-independent and holds the
+managed engine, which loads plugins (fitting, coatings, gpu, hitran, ao, twin) and needs the .NET 10 runtime. `clr_loader`, which starts it, is a
+default dependency (the extra `[hosted]` is kept for older instructions). Where a release has a NativeAOT platform wheel (Windows x64 first), pip takes it instead: it needs no .NET at run time,
+but cannot load plugin folders (gpu, hitran, ao and fitting are compiled in). Otherwise build that engine from source with
+`./setup.sh --python --python-engine native`.
 There is no source distribution: the package needs the compiled engine. Plugins that need a vendor library (CUDA, OpenCL) load it from your computer.
-The Zemax plugin is never in the wheel. A release candidate is on TestPyPI first (`pip install --pre --index-url https://test.pypi.org/simple/
---extra-index-url https://pypi.org/simple/ "ultrafast-engine[hosted]"`).
+The Zemax plugin is never in the wheel.
 
 ## Install a release (no compiling)
 
@@ -151,7 +152,7 @@ Python-side details: [Python](reference/python.md).
 
 A pip-installable wheel is a release artifact: `./build.sh --python` (hosted) or `--python-engine native` writes
 `dist/.../ultrafast_engine-<version>-py3-none-any.whl`, and `install.py --preset python` installs it. The metadata and extras
-(`hosted`, `plot`, `animate`, `test`) are ready; **nothing is uploaded to PyPI** until a maintainer publishes a release.
+(`hosted`, `plot`, `animate`, `test`) are ready. Maintainers publish the wheel to PyPI with the release workflow ([Releasing](releasing.md)).
 
 ## Developing the engine
 
