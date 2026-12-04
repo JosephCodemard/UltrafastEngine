@@ -29,3 +29,21 @@ states only the shape of the system and the invariants a change must keep, so th
 * GPU results match the CPU to 1e-9 relative L2 (double precision) or to energy 1e-6 / spectrum 1e-4 (mixed precision); a device run that
   fell back to the CPU must not pass a parity test.
 * Generated files are never edited by hand; tests check they are current.
+
+## Design rationale of two back-ends and instruments
+
+* **Metal back-end (`plugins/gpu`, `MetalDevice.cs`).** No binding library: the Objective-C runtime, Foundation and Metal.framework are
+  loaded at run time, and each message goes through `objc_msgSend` cast to a typed function pointer (never variadic, because arm64 passes
+  variadic arguments on the stack; no struct return, so `objc_msgSend_stret` is never needed). The Metal program is the single-precision
+  kernel source translated at run time (`MetalSource.cs`), so a kernel added to the single program reaches Metal unchanged; nothing is copied.
+  Arithmetic must match OpenCL: `mathMode = safe`, precise functions and `#pragma METAL fp contract(off)`. Without the pragma the SPM plate's
+  energy error was 1.6e-9 against OpenCL's 1.7e-11, because safe mode still fuses `a * b + c`. Metal is FP32-only and ranks below OpenCL
+  (priority 5 against 10), so OpenCL stays first on a Mac. The acceptance test asserts equal steps and a bounded difference from OpenCL, not
+  bit equality, which an OS update could break without an engine error. Not ported (double-only kernels): spatial elements in double,
+  rotational Raman, user responses, ionisation, cubic anisotropy, `mixed`, study ensembles and vendor FFTs.
+* **Single-shot correlator with the crystal propagated (`Instruments/SingleShotPropagation.cs`).** The instrument stays an instrument, not a
+  system element: it reads the beam at a location and its output is a camera trace. The default `analytic` model (a rectangle of the crystal
+  depth) is kept, so existing runs and the `ma-2018` checks are unchanged. The propagated model solves each camera column as a three-wave
+  sum-frequency problem with fixed-step RK4IP. Two choices are deliberate: fixed steps, because an adaptive error relative to the whole state
+  would not control the small signal; and the obliquity factor 1 / sqrt(cos a cos b) on the coupling, because the fields carry the flux
+  through the z plane (without it the absolute signal was 8 to 14 % low at 30 to 40 degrees).

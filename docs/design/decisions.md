@@ -54,7 +54,7 @@ Internal page ([folder index](README.md)). Decisions still in force, merged from
 | E17a | 11-29 | `v1.0.0a1` and `v1.0.0a2` are published; the owner releases **`v1.0.0a3`** from `main` next. Files keep `1.0.0`; the final `1.0.0` follows after Windows (GPU, net48, OpticStudio) is verified. | decision of 2026-11-29 |
 | E18 | 11-25 | FP32-only devices are supported (supersedes P3): integrated GPUs and Apple silicon through a full single-precision mode on OpenCL first (`OpenCL.framework` is present on arm64 macOS), a native Metal back-end later. Every reduced-precision run warns; runs needing more than 70 dB of dynamic range stay refused. | the owner wants laptops and integrated graphics to run the engine; the FP32 study shows energy, spectrum and shape pass |
 | E19 | 11-25 | The Zemax plugin's ZOS-API connection is our own C# (net48) code; ZOSPy (MIT) may be read as a guide, is never shipped or required, and closely ported logic carries attribution. | no third-party Python dependency in the plugin; the ZOS-API DLLs stay the user's |
-| E20 | 11-25 | The push to 1.0.0 includes the public roadmap's Next items 1, 2, 4, 5, 7 and the Later items waveguides and gain, XPW, Zemax depth and the single-shot cross-correlator, as the work packages of `roadmap-internal.md` section 0 (one fresh Claude instance per WP). Live agent-eval scoring is run by the owner, not by the WPs. | the owner wants these in v1; small WPs keep each instance's context small |
+| E20 | 11-25 | The push to 1.0.0 includes the public roadmap's Next items 1, 2, 4, 5, 7 and the Later items waveguides and gain, XPW, Zemax depth and the single-shot cross-correlator, as work packages (one fresh agent per package; all closed, see [history.md](history.md) stages 102 to 135). Live agent-eval scoring is run by the owner, not by the WPs. | the owner wants these in v1; small WPs keep each instance's context small |
 | E21 | 12-04 | `coatings.fit_stack` (WP K10) uses its own bounded Levenberg-Marquardt with multistart and randomised maximum likelihood, not the fitting plugin's CMA-ES / MCMC: no plugin references another (the coatings folder must load without `fitting`), and every evaluation is a 1-ms transfer matrix, so a local optimiser per member is enough. Ensemble acceptance: χ² <= χ²_min + s^2 (p + 3 sqrt(2 p)). | plugin independence; the posterior-sample χ² distribution of a linear Gaussian problem |
 
 ## Plotting
@@ -63,3 +63,23 @@ Internal page ([folder index](README.md)). Decisions still in force, merged from
 |---|---|---|---|
 | V1 | 11-17 | Two built-in styles: `ultrafast` (brand: logo palette, default) and `paper` (publication: serif, inward ticks, column widths). `science` uses SciencePlots when it is installed (optional `paper` extra), otherwise `paper`. No SciencePlots code or assets are copied. | paper figures without a hard dependency |
 | V2 | 11-17 | Schematics are drawn by deterministic code from `summary.graph` (same system, same picture), not by hand. | reproducible figures |
+
+## Design rationale: coatings and the hybrid multipass-cell study
+
+These rules came from the owner's two requirement documents for the hybrid multipass-cell (MPC) study. They still govern the coatings plugin
+(`plugins/coatings`), the transform operators and the study's features (the work is done; the record is in [history.md](history.md), stages 102
+to 135).
+
+* **Physics hypothesis.** A 46-pass air cell with chirped dielectric mirrors shifted its spectrum to about 974 nm at high power, and a
+  plain air model could not reproduce that. The working hypothesis is an intensity-dependent effect inside the coatings: Kerr in the
+  high-index layers weighted by the field of a chirped stack, a resonant field enhancement, or multiphoton free carriers in the high-index
+  layers. A plain Kerr estimate gave about 2e-3 rad per bounce, probably too weak alone, so the enhancement and the carriers had to be
+  quantifiable. The coating operator (`coating`, Level 1) is first order; Levels 2 and 3 check it against slower models.
+* **Reverse engineering is not unique.** `coatings.fit_stack` returns an ensemble of stacks. The quantity of interest is the nonlinear
+  coefficient gamma_c and its spread, not the layers. The docs say so.
+* **Constants come from fetched, cited sources, or they are `unverified`.** The indicative values of the study's requirement note (n2 of the
+  films, band gaps, damage thresholds) are carried only as `unverified` estimates, each marked so in the catalogue. Agents never read the
+  owner's `../Experiments/` folder; only its recorded data files may be copied into `docs/papers/`, and the digitised vendor curves of the
+  reverse-engineering example were copied later into `docs/papers/vendor-mirror-curves` (see history stage 133).
+* **Gas and coating physics stay in the core.** The coatings plugin reuses the core transfer matrix and the core nonlinear weights. It does not
+  reference the fitting plugin (decision E21), so each plugin loads alone.
