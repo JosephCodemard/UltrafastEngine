@@ -1810,3 +1810,23 @@ compares chi^2 with a 1e-6 relative margin. (b) `test_amplitude_genes_...`: the 
 centre (ratio 8 at best) and the edge pixels barely change the cost, so "max > 10 min" could never be required (min 0.06 to 0.2 by platform); now max > 3 min and the maximum near the band centre.
 Windows cause for (a) is inferred from the code (no Windows machine here): confirm on the next CI run.
 
+
+## Stage 132 -- WP K10: reverse engineering of a coating, an ensemble of stacks with the spread of gamma_c  (2026-12-04, `dev/wp-k10`, macOS arm64, Apple M3)
+
+* New command `coatings.fit_stack` (`plugins/coatings/src/FitStack.cs`; Python `ultrafast_coatings.fit_stack`): measured R(lambda), GDD and / or group delay
+  are compared with a candidate stack after the instrument model of `emulate_measurement` (`Measurement.Emulate` split into `MakeGrid` and `Process`, same
+  results), the group-delay offset profiled out. Families `chirped` (the K6 double-chirped law, 5 parameters, layer count drawn from a range, then free-thickness
+  refinement with a 5 % manufacturability prior) and `free`; a soft penalty under 10 nm. Ensemble: 24 starts by default, a bounded Levenberg-Marquardt per
+  member, randomised maximum likelihood (prior mean and data perturbed); acceptance χ² <= χ²_min + s^2 (p + 3 sqrt(2 p)). Each member: stack, model curves,
+  gamma_c = n2 Leff (core `CoatingNonlinearity.Weights`, the K8a definition), peak enhancement, damage-limiting layer, penetration; the spread and a median
+  `gammaTable` for the `coating` operator. A fast Abeles evaluator (indices precomputed on the grid) makes one evaluation about 1 ms; the synthetic fit takes 3 s.
+* Decision E21: no reference to the fitting plugin (a plugin must load alone); own LM rather than its CMA-ES / MCMC.
+* Tests `CoatingFitTests` (4) and one Python test. Synthetic acceptance: double-chirped mirror with 4 % rms thickness errors, 2 nm slit, 400 fs window, noise;
+  hidden gamma_c within 2 std of the ensemble mean at 840-1000 nm (seeds 1-8 at 24 starts; 16 starts failed one seed in six), spread 3-5 %, members with
+  35-38 layers against the hidden 36; a carrier 60 nm away falls outside the spread.
+* Physics review (subagent): FastStack, units, refactor and gamma_c found correct. Fixed: a failed first evaluation could make `BoundedLm` read past an array
+  (length mismatch now a failed probe); p counts the profiled offset and only valid members; warnings for a default carrier and for output outside the measured
+  band; the chirp-stage number renamed `objective`; docs say the RML ensemble is a heuristic spread (the prior mean is each member's own stage-1 fit) and the
+  rule is loose; a negative control added. Not done: data perturbation scaled by s when the family misfits; a synthetic test with index or model error.
+* Open: `CoatingsTests.EmulateMeasurement_*` takes about 97 s in the default suite (already before K10, a 60 nm slit on a 50 um plate); K11 uses
+  `fit_stack` on the PC1611 curves.
