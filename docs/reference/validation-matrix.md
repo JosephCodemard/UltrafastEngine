@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1051 tests** in 115 classes. **741** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1055 tests** in 116 classes. **745** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -24,6 +24,7 @@ Every C# test of the engine: **1051 tests** in 115 classes. **741** of them chec
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#chi2tests) | `Chi2Tests` | 16 | 8 |
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
 | [Coatings plugin: design generators and tolerances (K6)](#coatingdesigntests) | `CoatingDesignTests` | 8 | 8 |
+| [Coatings plugin: reverse engineering of a stack (K10)](#coatingfittests) | `CoatingFitTests` | 4 | 4 |
 | [Coatings: Level 1 nonlinear coating (K8a)](#coatingnonlineartests) | `CoatingNonlinearTests` | 6 | 6 |
 | [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
 | [Coatings: validation levels 2 and 3 of the nonlinear coating (K9)](#coatingvalidationtests) | `CoatingValidationTests` | 6 | 6 |
@@ -442,6 +443,17 @@ Coatings plugin: design generators and tolerances (K6).
 | `GiresTournoisGenerator_WithAHighIndexSpacer_ReachesTheTarget` | Single-layer Airy formula for the top reflector with an H spacer: air \| L (d) \| infinite H; reflectance falls with d from the bare-surface value, so the target is reached on the falling branch | 1e-12 |
 | `MonteCarlo_PeakFinder_AndDeterminism` | Analytic peak: a Gaussian bump of height h on a flat baseline has prominence h and FWHM 2 sqrt(2 ln 2) sigma; a Monte Carlo is deterministic in its seed and has zero spread without errors | 1e-3 (width), exact (rest) |
 | `MonteCarlo_SmallErrors_HaveTheDeltaMethodVariance` | Delta method: Var Q = sum_p (dQ/dp)^2 sigma_p^2 for small independent Gaussian errors; the Monte Carlo variance of R, group delay and GDD must agree with it | 4 % on the standard deviation (n = 16000: statistical error 0.6 %) |
+
+## CoatingFitTests
+
+Coatings plugin: reverse engineering of a stack (K10).
+
+| test | reference | tolerance |
+|---|---|---|
+| `FastReflection_EqualsTheCoreTransferMatrix` | Abeles characteristic matrices (Macleod, Thin-Film Optical Filters, ch. 2): the fit's reflection with indices precomputed on the grid is the core ThinFilmFields.Solve | 1e-12 (absolute, complex r) |
+| `FitStack_Determinism_AndInputChecks` | Input checks and determinism | exact |
+| `FreeFamily_OwnData_ZeroChi2_OwnGamma_AndGroupDelayOffsetIgnored` | Consistency: data emulated from a stack and fitted with that stack as the start (no noise, no prior draws) give chi2 = 0 and the stack's own n2 Leff (coatings.n2leff); the white-light interferometer reports the group delay up to a constant, which the fit profiles out | chi2 < 1e-12; n2 Leff 1e-12 relative; chi2 with a 250 fs offset equal to 1e-6 (rounding of the offset, carried through three LM steps) |
+| `SyntheticChirpedMirror_GammaRecoveredWithinTheEnsembleSpread_LayersNot` | WP K10 acceptance (synthetic): a double-chirped mirror with 4 % rms thickness errors, measured with a 2 nm slit, a 400 fs interferometer window and noise (R 0.002, GDD 10 fs^2); the chirped family plus free-thickness refinement (randomised maximum likelihood, Oliver et al. 1996) contains the hidden gamma_c = n2 Leff within the ensemble spread, although no member has the hidden layers | at 840-1000 nm: true gamma_c within 2 std of the ensemble mean everywhere and within [min, max] of the members at 80 % of the wavelengths (few members: the range is a noisy estimate); relative std < 10 %; the gamma_c of a carrier 60 nm away outside 2 std at half the wavelengths or more (negative control); passes for seeds 1-8 at 24 starts (16 starts failed one seed in six) |
 
 ## CoatingNonlinearTests
 
