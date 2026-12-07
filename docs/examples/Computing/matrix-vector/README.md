@@ -2,7 +2,7 @@
 
 y = A x by light: one lens is the DFT matrix and a 4f system is a circulant matrix, and the camera's |y|² agrees with |A x|² from numpy to a relative l2 error below 0.02 (lens) and 0.005 (4f).
 
-**The story.** y = A x with A a fixed matrix and x a vector of N complex numbers written on N pixels (amplitude and phase). Two matrices are
+y = A x with A a fixed matrix and x a vector of N complex numbers written on N pixels (amplitude and phase). Two matrices are
 built from existing elements: **A = the DFT matrix**, done by one lens and a gap of its focal length, and **A = a circulant matrix**
 (a convolution), done by a 4f system whose filter is the FFT of the matrix's first column. The camera sees |y|², compared with
 `|A @ x|²`.
@@ -14,10 +14,14 @@ built from existing elements: **A = the DFT matrix**, done by one lens and a gap
 *The animation feeds x = cos(2π m j / N) for m = 0 … 20: the output of the lens is two lines that move out from the centre, the
 rows of the DFT matrix at work.*
 
-**Layout** (`matrix_vector.py`): N = 128 pixels of 20 µm at 800 nm on a grid of 4 rows (the field is constant along y, so the system is one-dimensional);
+## What it models
+
+In `matrix_vector.py`: N = 128 pixels of 20 µm at 800 nm on a grid of 4 rows (the field is constant along y, so the system is one-dimensional);
 lens f = N dx² / λ = 64 mm. The vector has random amplitudes and phases on 60 % of the pixels. The circulant matrix smooths with a Gaussian of 3 pixels (rms). About 1 s.
 
-**Run it** in the example folder. The CLI tab runs the script (checks included); the Python tab is its core with the two systems written out with the
+## Run it
+
+Run it in the example folder. The CLI tab runs the script (checks included); the Python tab is its core with the two systems written out with the
 builders. Both print the same lines.
 
 === "CLI"
@@ -87,9 +91,13 @@ builders. Both print the same lines.
 
 To draw the figures: `python make_figures.py` (optional).
 
-**What it shows.** The lens is the DFT matrix to about 0.9 % in |y|² (a random vector with sharp pixel edges); the 4f circulant matrix
+## What you get
+
+The lens is the DFT matrix to about 0.9 % in |y|² (a random vector with sharp pixel edges); the 4f circulant matrix
 to about 0.3 % (the printed values are bounds, 2 % and 0.5 %). Each product is N² = 16 384 multiply-accumulates done in one pass of light.
 
-**Limits.** A general matrix needs the anamorphic layout (cylindrical lenses and a mask, Goodman's vector-matrix
+## Limits
+
+A general matrix needs the anamorphic layout (cylindrical lenses and a mask, Goodman's vector-matrix
 multiplier). The engine's `lens` has one focal length for both axes, so a general A is not buildable with today's elements; the two
 matrices above are the ones a round-lens system gives. Phase is not read: a camera records intensity only.

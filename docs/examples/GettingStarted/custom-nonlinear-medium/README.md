@@ -2,7 +2,7 @@
 
 A 10 mm doped-glass rod whose index is an expression of position, time, intensity and fluence gives B = 0.418 rad and a 351 um beam after 200 mm; the same medium written as a Python function agrees exactly, and an n2 gradient across the rod steers the beam by +3.4 um.
 
-**The story.** A material the catalogue does not have (a doped glass, a plasma, a driven crystal) needs a response that depends on where, when and how
+A material the catalogue does not have (a doped glass, a plasma, a driven crystal) needs a response that depends on where, when and how
 intense the light is. The engine takes it as a time response: an expression in the system file, or a Python function that receives the position
 (`x`, `y`, `r`, `theta`, `z`), the co-moving and lab time, the intensity and the running fluence, and returns the index change Delta n(t). The
 built-in Kerr effect is switched off (`"replaceKerr": true`) and the response below replaces it:
@@ -22,11 +22,15 @@ The rod also has a static GRIN profile (`indexProfile`) and a lossy cladding (`a
 
 ![hero](hero.png)
 
-**Layout** (`medium.ufs`, `run.json`, `custom_medium.py`): 10 mm of fused silica on a radial grid of 64 points over 1.2 mm radius, Gaussian beam of
+## What it models
+
+In `medium.ufs`, `run.json`, `custom_medium.py`: 10 mm of fused silica on a radial grid of 64 points over 1.2 mm radius, Gaussian beam of
 w0 = 0.25 mm, then 0.2 m of air; a 200 fs, 5 uJ pulse at 1030 nm. The Python script adds a cartesian grid (32 x 32 points) for the gradient
 across the rod. About 3 s.
 
-**Run it** in the example folder. The CLI tab runs the expression in the system file. The Python tab runs the same file, then the same
+## Run it
+
+Run it in the example folder. The CLI tab runs the expression in the system file. The Python tab runs the same file, then the same
 medium as a Python function, then a medium that is not axisymmetric.
 
 === "CLI"
@@ -108,12 +112,16 @@ cartesian grid, no Kerr effect       B = 0.000 rad, spectrum FWHM 7.81 nm, beam 
 Python: n2 (1 + x / 0.5 mm)          B = 0.368 rad, spectrum FWHM 7.83 nm, beam after 200 mm 361 x 361 um, centroid x = +3.4 um
 ```
 
-**What it shows.** The expression and the Python function give the same B-integral, spectrum and beam (every printed digit agrees), so the
+## What you get
+
+The expression and the Python function give the same B-integral, spectrum and beam (every printed digit agrees), so the
 expression language and the callback are two spellings of one model. The first line has a centroid of zero by symmetry. An n2 that grows
 across the rod tilts the nonlinear phase front and steers the beam towards +x by 3.4 um after 200 mm; the control run with the Kerr term
 removed stays at zero and shows that the steering comes from it. A Python response is called for every grid point at every step, with
 `ctx.x`, `ctx.y`, `ctx.r`, `ctx.theta`, `ctx.z`, `ctx.t`, `ctx.t_lab` and `ctx.intensity` ([Python reference](../../../reference/python.md)).
 
-**Limits.** A Python response is slower than an expression on large cartesian grids. The expression uses the variables listed above and the
+## Limits
+
+A Python response is slower than an expression on large cartesian grids. The expression uses the variables listed above and the
 parameters under `params`; anything else needs the callback. The response is a scalar index change Delta n(t) of the main field; it does not couple the polarisation components. The 32 x 32 grid of the gradient case is coarse: a finer one moves the last digit of the centroid shift. Related: [your own n(t, I) in
 Python](../custom-index-python/README.md), [a user element](../user-element/README.md).

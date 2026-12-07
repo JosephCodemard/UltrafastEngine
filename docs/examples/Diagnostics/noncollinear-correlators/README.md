@@ -2,13 +2,17 @@
 
 A background-free autocorrelator with beams crossing at 3° in thin BBO reads 85.1 fs on a one-dimensional model and 89.9 fs on a Cartesian grid, which adds the geometric smearing of 29.1 fs; a crossed third-harmonic stage leaves its three colours at 0°, 3° and 2°.
 
-**The story.** Two Branched systems in Python. The first is a background-free autocorrelator: a splitter, a delay, and both arms crossing at 3° in thin BBO. Non-collinear SHG takes two beams, so it is `sfg` with one colour on both. The second makes the third harmonic with the second harmonic arriving 3° off, and the tilt of its arm sets the geometry. The references are √2 τ and the analytic smearing of crossing beams.
+Two Branched systems in Python. The first is a background-free autocorrelator: a splitter, a delay, and both arms crossing at 3° in thin BBO. Non-collinear SHG takes two beams, so it is `sfg` with one colour on both. The second makes the third harmonic with the second harmonic arriving 3° off, and the tilt of its arm sets the geometry. The references are √2 τ and the analytic smearing of crossing beams.
 
 ![Autocorrelation traces of the 1-D model and of a Cartesian grid](correlators.png)
 
-**Layout** (`correlators.py`): Autocorrelator: 1030 nm, 60 fs, 1 nJ, 20 µm of type I BBO, beam radius 200 µm, external crossing angle 3°, 61 delays over ±300 fs; the Cartesian grid has 64 × 1 points over 1.6 mm. Third harmonic: 100 fs, 1 µJ, 50 µm of BBO for each stage, second-harmonic arm tilted by 3°. About 10 s.
+## What it models
 
-**Run it** in the example folder. The CLI tab runs the example's script, which also draws `correlators.png`; the Python tab is its builder core (no plotting), with the same output.
+In `correlators.py`: Autocorrelator: 1030 nm, 60 fs, 1 nJ, 20 µm of type I BBO, beam radius 200 µm, external crossing angle 3°, 61 delays over ±300 fs; the Cartesian grid has 64 × 1 points over 1.6 mm. Third harmonic: 100 fs, 1 µJ, 50 µm of BBO for each stage, second-harmonic arm tilted by 3°. About 10 s.
+
+## Run it
+
+Run it in the example folder. The CLI tab runs the example's script, which also draws `correlators.png`; the Python tab is its builder core (no plotting), with the same output.
 
 === "CLI"
 
@@ -83,6 +87,10 @@ A background-free autocorrelator with beams crossing at 3° in thin BBO reads 85
     leaving at 0.00 deg (1030 nm), 3.00 deg (515 nm), 2.00 deg (343 nm)
     ```
 
-**What it shows.** Crossing beams meet at a different time at each point across the beam, which broadens the trace by the geometric smearing. The 1-D model has one point across the beam, so it gives the ideal width and warns when the smearing matters. A Cartesian grid carries the pulse-front tilt and gives the broadened width. `ny = 1` here keeps one transverse axis, which is enough for the shape of the trace but not for its energy. The third harmonic leaves at ω₃ sin t₃ = ω₁ sin t₁ + ω₂ sin t₂, so it is separated from both inputs. That is why a real correlator crosses them. The angles are in the crystal's `values`.
+## What you get
 
-**Limits.** No detector, noise or crystal walk-off beyond what the crystal model carries. See [Crystals](../../../reference/crystals.md#non-collinear-sum-frequency).
+Crossing beams meet at a different time at each point across the beam, which broadens the trace by the geometric smearing. The 1-D model has one point across the beam, so it gives the ideal width and warns when the smearing matters. A Cartesian grid carries the pulse-front tilt and gives the broadened width. `ny = 1` here keeps one transverse axis, which is enough for the shape of the trace but not for its energy. The third harmonic leaves at ω₃ sin t₃ = ω₁ sin t₁ + ω₂ sin t₂, so it is separated from both inputs. That is why a real correlator crosses them. The angles are in the crystal's `values`.
+
+## Limits
+
+No detector, noise or crystal walk-off beyond what the crystal model carries. See [Crystals](../../../reference/crystals.md#non-collinear-sum-frequency).

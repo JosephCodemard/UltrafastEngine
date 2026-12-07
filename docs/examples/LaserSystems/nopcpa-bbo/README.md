@@ -2,7 +2,7 @@
 
 A 15 fs, 50 nJ seed at 800 nm, stretched to about 0.6 ps, is amplified in 2 mm of BBO at the magic non-collinear angle (2.56°) pumped by the 515 nm second harmonic of the SHG example: it leaves with 43.7 µJ (gain 874, a 224 nm phase-matching bandwidth) and compresses to 24.0 fs, at its transform limit.
 
-**The story.** Non-collinear optical parametric chirped-pulse amplification (OPCPA). A chirped seed and a pump of matching duration
+Non-collinear optical parametric chirped-pulse amplification (OPCPA). A chirped seed and a pump of matching duration
 meet in BBO. At the "magic" angle between pump and signal the idler's group velocity projected on the signal direction equals the signal's,
 which gives the broad gain bandwidth that makes few-cycle OPCPA possible. The pump is the 515 nm output of
 [the SHG example](../shg-lbo/README.md), read from its saved results (`"from": "../shg-lbo/results"`), so it has the exact temporal and
@@ -14,13 +14,17 @@ spectral shape that the SHG produced. **Run the SHG example first** (the first c
 *Left to right: the signal spectrum before and after the stage, the low-gain phase-matching curve against signal wavelength, and the
 output energy against the pump-signal delay. `python plot.py` draws the figure from `results/`.*
 
-**Layout** (`nopcpa.ufs`, `run.json`): `nopa` (`crystal` BBO, `lengthM` = 2e-3, `opa` type I with `noncollinearDeg` "magic", `cut` auto,
+## What it models
+
+In `nopcpa.ufs`, `run.json`: `nopa` (`crystal` BBO, `lengthM` = 2e-3, `opa` type I with `noncollinearDeg` "magic", `cut` auto,
 Gaussian `beam` of `w0M` = 0.55e-3, `aux` pump from the SHG results with `radiusM` = 0.6e-3 and `delayS` auto, `output` signal, `record` idler
 and pump), then 0.2 m of air. Pulse: Gaussian, `centerWavelengthM` = 800e-9, `durationFwhmS` = 15e-15 with `chirp` GDD 3000 fs² (stretched to
 about 0.6 ps to match the pump), `energyJ` = 50e-9, `repRateHz` = 1e3; `selfSteepening` on. Instruments: `conversion`, a `delayScan` from -1 ps to
 1 ps (21 points), `gain_bandwidth` (a `phaseMatchingCurve` over 300 nm), a spectrometer, the ideal compressor and the pulse summary. About 2 s.
 
-**Run it** in the example folder. The two tabs run the same simulation and print the same key numbers. Both first run the SHG example:
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and print the same key numbers. Both first run the SHG example:
 the pump is read from `../shg-lbo/results`.
 
 === "CLI"
@@ -75,7 +79,7 @@ the pump is read from `../shg-lbo/results`.
       magic angle 2.56 deg, signal cut 22.0 deg, gain bandwidth 224 nm, best delay -0.1 ps, compressed 24.0 fs
     ```
 
-**What it shows.**
+## What you get
 
 * **Set-up.** `"process": "opa"`, main beam = the signal (the run's pulse), aux beam = the pump. The idler is generated.
   `"noncollinearDeg": "magic"` solves for the pump-signal angle at which the idler's group velocity projected on the signal direction
@@ -96,6 +100,8 @@ the pump is read from `../shg-lbo/results`.
 No SHG results? Replace the aux `"from"` with a pulse:
 `"pulse": {"shape": "gaussian", "centerWavelengthM": 515e-9, "durationFwhmS": 0.8e-12, "energyJ": 200e-6}`.
 
-**Limits.** The 1-D model treats the beams through an overlap of Gaussian modes. For spatial gain narrowing, walk-off and the pump's
+## Limits
+
+The 1-D model treats the beams through an overlap of Gaussian modes. For spatial gain narrowing, walk-off and the pump's
 spatial depletion add `"transverse": {"model": "radial"}` (fast) or `{"model": "cartesian"}` (needed for walk-off and the non-collinear
 geometry; slower) to the crystal. See [the NOPA in a Branched system](../noncollinear-opa/README.md) for the angle taken from a pump arm.

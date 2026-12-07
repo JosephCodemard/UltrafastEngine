@@ -2,7 +2,7 @@
 
 A 2 ps, 100 µJ pulse at 10 kHz crosses a 4 mm Yb:YAG rod end-pumped by 60 W: the heat load writes a thermal lens of f = 0.54 m into the wavefront, and the beam 0.4 m behind the rod has shrunk from 471 µm to 319 µm.
 
-**The story.** The rod is modelled on a radial grid, so every transverse point has its own inversion and the gain and depletion follow
+The rod is modelled on a radial grid, so every transverse point has its own inversion and the gain and depletion follow
 the pump and beam profiles. The heat load (quantum defect × absorbed pump) gives ΔT(r, z) and Δn = dn/dT·ΔT, applied as a
 position-dependent index ([position-dependent properties](../../../reference/spatial-properties.md)); the parabolic part of it is the thermal
 lens, f_th. The beam diffracts inside the rod and then travels 0.4 m in free space. A weak pump (5 W) shows the same rod with almost no
@@ -15,14 +15,18 @@ with (a parabola: the thermal lens), the beam 0.4 m behind the rod, and the Zern
 Noll 4). At 60 W the lens converges the beam, so the peak fluence 0.4 m behind the rod is higher than in it (colour bars); at 5 W the
 lens is 10 times weaker. `python make_figures.py` runs the commands below and redraws it.*
 
-**Layout** (`rod.ufs`, `run.json`, `run-lowpump.json`): `gain` Yb:YAG with `lengthM` = 4e-3 and `slices` = 12; `pump` `cw`, `powerW` = 60,
+## What it models
+
+In `rod.ufs`, `run.json`, `run-lowpump.json`: `gain` Yb:YAG with `lengthM` = 4e-3 and `slices` = 12; `pump` `cw`, `powerW` = 60,
 `wavelengthM` = 940e-9, `radiusM` = 0.6e-3, `profile` superGaussian of `order` 4, `passes` 2 (double pass); Gaussian `beam` with
 `w0M` = 0.5e-3; `transverse` radial with 48 points; `thermalLens` with `rodRadiusM` = 2e-3. Then a `gap` of `lengthM` = 0.4 (96 points,
 `radiusM` = 2.5e-3). Pulse: Gaussian, `centerWavelengthM` = 1.03e-6, `durationFwhmS` = 2e-12, `energyJ` = 1e-4, `repRateHz` = 10e3.
 Instruments: near-field cameras in the rod and 0.4 m behind it, a wavefront sensor, a far-field camera (`imaging` far plane,
 `focalLengthM` = 0.5) and a power meter. `run-lowpump.json` is the same run with a 5 W pump set by an override. Each run takes under 1 s.
 
-**Run it** in the example folder. The two tabs run the same two simulations and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same two simulations and print the same key numbers.
 
 === "CLI"
 
@@ -87,7 +91,7 @@ Instruments: near-field cameras in the rod and 0.4 m behind it, a wavefront sens
 python make_figures.py          # optional: hero.png (runs the CLI commands above first)
 ```
 
-**What it shows.**
+## What you get
 
 | | 60 W pump | 5 W pump |
 |---|---|---|
@@ -104,7 +108,9 @@ python make_figures.py          # optional: hero.png (runs the CLI commands abov
 * **Strehl ratio:** the far-field camera's 0.41 at 60 W is computed against a flat-phase beam, so it includes the defocus of the thermal
   lens as well as its aberration (0.99 at 5 W).
 
-**Limits.** The Yb:YAG catalogue values (doping, lifetime, cross sections, thermal data) are approximate or unverified, and the run
+## Limits
+
+The Yb:YAG catalogue values (doping, lifetime, cross sections, thermal data) are approximate or unverified, and the run
 prints that; the numbers above show the size of the effects, not a calibrated rod. The thermal lens is the heat-conduction model of
 the rod (`thermalLens`, no stress birefringence). See [position-dependent index](../position-dependent-index/README.md) for the same
 mechanism with a prescribed profile.

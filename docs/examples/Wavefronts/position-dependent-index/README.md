@@ -2,7 +2,7 @@
 
 A 5 mm fused-silica rod with a parabolic index profile is a thin lens of f = 0.2 m, and the engine focuses a 0.5 mm beam to 132 µm, within 1 % of the thin-lens 131 µm, whether the profile is an expression, a table or a Python function.
 
-**The story.** `indexProfile`, `absorptionProfile` and `n2Scale` make any material property a function of position (x, y, z, r, θ).
+`indexProfile`, `absorptionProfile` and `n2Scale` make any material property a function of position (x, y, z, r, θ).
 Combined with time responses, that gives n(t, r, θ, z, I); see the
 [position-dependent properties reference](../../../reference/spatial-properties.md). Here a 5 mm rod with Δn(r) = −½ n0 g² r² is a
 gradient-index lens with f = 1 / (n0 g² L) = 0.2 m, so a collimated Gaussian beam of 0.5 mm waist radius focuses to
@@ -13,13 +13,17 @@ along z), and each focus is checked against that thin-lens formula.
 
 *The overview figure of this example's run (`python make_figures.py` redraws it; the file is `hero.png`).*
 
-**Layout** (`grin.ufs`, `run.json`, `grin_variants.py`): `bulk` FusedSilica with `lengthM` = 5e-3, `nonlinear` false, a Gaussian `beam`
+## What it models
+
+In `grin.ufs`, `run.json`, `grin_variants.py`: `bulk` FusedSilica with `lengthM` = 5e-3, `nonlinear` false, a Gaussian `beam`
 (`w0M` = 0.5e-3), a radial `transverse` model (96 points, `radiusM` = 2e-3) and an `indexProfile` expression `-0.5 * n0 * g2 * r^2`
 (n0 = 1.45, g2 = 689.655 m⁻²); then a `gap` of vacuum with `lengthM` = 0.2 (128 points, `radiusM` = 2e-3). Pulse: Gaussian,
 `centerWavelengthM` = 1.03e-6, `durationFwhmS` = 300e-15, `energyJ` = 1e-9 (linear: no nonlinear effect). Instruments: a wavefront sensor
 after the rod and a camera at the focus. One run takes about 2 s; the script (four runs) about 10 s.
 
-**Run it** in the example folder. The two tabs run the same simulation and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and print the same key numbers.
 
 === "CLI"
 
@@ -76,7 +80,7 @@ thin-lens prediction: w(f) = 131.1 um at f = 200 mm
 tapered x (1 - z/L): focus expected at 2f = 400 mm with w = 262.3 um: w = 263.7 um
 ```
 
-**What it shows.**
+## What you get
 
 * **Focus:** 132.3 µm against the thin-lens 131.1 µm. The 1 % difference is the rod's own thickness and diffraction.
 * **Three ways, one result:** the expression, the table (`"kind": "table"` over r) and the Python function (`"@grin"`, passed as
@@ -85,6 +89,8 @@ tapered x (1 - z/L): focus expected at 2f = 400 mm with w = 262.3 um: w = 263.7 
   focus is 263.7 µm (expected 262.3 µm). It depends on z, so the engine evaluates it at every step along the rod.
 * **Other elements:** the same keys work on gain elements (where the thermal lens is added to them) and on crystals.
 
-**Limits.** Without a `transverse` model, absorption and n2 scaling are averaged over the beam and an index profile has no effect.
+## Limits
+
+Without a `transverse` model, absorption and n2 scaling are averaged over the beam and an index profile has no effect.
 The rod is thin, so the lens is the thin-lens limit; a thick GRIN rod would also have to be checked against its ray matrix. For a
 gain element with a thermal lens built from the same keys see [spatial gain and thermal lens](../spatial-gain-thermal-lens/README.md).

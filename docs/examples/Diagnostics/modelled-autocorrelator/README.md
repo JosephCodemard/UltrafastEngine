@@ -2,13 +2,17 @@
 
 A splitter, a delay stage and a BBO crystal built as a Branched system read the autocorrelation width of a pulse to 0.1 % for a thin crystal (141.6 fs against the ideal 141.4 fs for 100 fs) and about 5 % too long for 15 fs in 1 mm of BBO (22.2 fs against 21.2 fs).
 
-**The story.** The `autocorrelator` instrument is an ideal calculation on the field. Here is the apparatus, written with the Python API: a splitter, a delay stage, and a BBO crystal summing the two beams, with the sum-frequency energy recorded against delay. The comparison shows how far the real device can be trusted. The reference is the ideal instrument and the Gaussian result √2 τ.
+The `autocorrelator` instrument is an ideal calculation on the field. Here is the apparatus, written with the Python API: a splitter, a delay stage, and a BBO crystal summing the two beams, with the sum-frequency energy recorded against delay. The comparison shows how far the real device can be trusted. The reference is the ideal instrument and the Gaussian result √2 τ.
 
 ![Modelled traces against the ideal instrument](autocorrelator.png)
 
-**Layout** (`autocorrelator.py`): 100 fs, 30 fs and 15 fs pulses at 1030 nm, 1 nJ; BBO of 20 µm, 1 mm and 1 mm, type I, beam radius 100 µm. The crystal's second input comes from the `stage` arm (`b.aux_beam("b", from_port=True)`, [Branched systems](../../../reference/branches.md#crystals)). The beams are collinear, because crossing angles are not modelled here (see [Beams crossing in a crystal](../noncollinear-correlators/README.md)). `uf.study` scans the delay, 81 points per pulse (steps of 0.15 τ), and reuses every element upstream of the stage. About 5 s.
+## What it models
 
-**Run it** in the example folder. The CLI tab runs the example's script, which also draws `autocorrelator.png`; the Python tab is its builder core (no plotting), with the same output.
+In `autocorrelator.py`: 100 fs, 30 fs and 15 fs pulses at 1030 nm, 1 nJ; BBO of 20 µm, 1 mm and 1 mm, type I, beam radius 100 µm. The crystal's second input comes from the `stage` arm (`b.aux_beam("b", from_port=True)`, [Branched systems](../../../reference/branches.md#crystals)). The beams are collinear, because crossing angles are not modelled here (see [Beams crossing in a crystal](../noncollinear-correlators/README.md)). `uf.study` scans the delay, 81 points per pulse (steps of 0.15 τ), and reuses every element upstream of the stage. About 5 s.
+
+## Run it
+
+Run it in the example folder. The CLI tab runs the example's script, which also draws `autocorrelator.png`; the Python tab is its builder core (no plotting), with the same output.
 
 === "CLI"
 
@@ -76,6 +80,10 @@ A splitter, a delay stage and a BBO crystal built as a Branched system read the 
      15 fs   1000 um     22.2      21.2      21.2
     ```
 
-**What it shows.** The columns are the pulse, the crystal, then the model, the instrument and the ideal √2 τ, in fs. For a thin crystal the model agrees with the instrument to 0.1 %. For a 15 fs pulse in 1 mm of BBO it reads about 5 % long: the expected effect of the crystal's limited phase-matching bandwidth and group-velocity mismatch, which the ideal instrument leaves out. The last digit depends on the scan's sampling, so three digits are quoted.
+## What you get
 
-**Limits.** The beams are collinear, there is no detector response and no noise. Related: [Instruments built from elements](../modelled-instruments/README.md), [Crystals](../../../reference/crystals.md).
+The columns are the pulse, the crystal, then the model, the instrument and the ideal √2 τ, in fs. For a thin crystal the model agrees with the instrument to 0.1 %. For a 15 fs pulse in 1 mm of BBO it reads about 5 % long: the expected effect of the crystal's limited phase-matching bandwidth and group-velocity mismatch, which the ideal instrument leaves out. The last digit depends on the scan's sampling, so three digits are quoted.
+
+## Limits
+
+The beams are collinear, there is no detector response and no noise. Related: [Instruments built from elements](../modelled-instruments/README.md), [Crystals](../../../reference/crystals.md).

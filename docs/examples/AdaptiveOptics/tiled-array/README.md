@@ -2,7 +2,7 @@
 
 Seven and 61 coherent beams combine to N times the peak; piston and delay errors cost what theory says, and SPGD locks the phases.
 
-**The story.** Instead of one big beam, combine many small ones: seven (or 61) fibre or amplifier channels on a hexagonal lattice,
+Instead of one big beam, combine many small ones: seven (or 61) fibre or amplifier channels on a hexagonal lattice,
 each with its own phase. In phase they add coherently and the central peak is **N times** that of a single beam at the same total
 power. Phase errors cost `|Σ exp(iφ)|² / N²`; delay errors cost the overlap of the pulse envelopes; and a feedback loop (SPGD) can
 lock the phases using nothing but the on-axis power. All of it runs through the engine's coherent tile source.
@@ -11,11 +11,15 @@ lock the phases using nothing but the on-axis power. All of it runs through the 
 
 ![SPGD locking seven beams](animation.gif)
 
-**Layout** (`tiled_array.py`): `ultrafast_ao.tiled_array` builds the core tile source (hex lattice, 3 mm pitch, 0.5 mm tile radius,
+## What it models
+
+In `tiled_array.py`: `ultrafast_ao.tiled_array` builds the core tile source (hex lattice, 3 mm pitch, 0.5 mm tile radius,
 800 nm, 30 fs pulses where time matters) → lens f = 0.5 m → focal-plane camera. The reference for every ratio is an engine run of
 the same array with all pistons and delays zero.
 
-**Run it** in the example folder. The CLI tab runs the example's script (which also checks its results); the Python tab is its core, with the same output.
+## Run it
+
+Run it in the example folder. The CLI tab runs the example's script (which also checks its results); the Python tab is its core, with the same output.
 
 === "CLI"
 
@@ -153,7 +157,7 @@ the same array with all pistons and delays zero.
     checks passed
     ```
 
-**What it shows.**
+## What you get
 
 * In phase, 7 tiles give 7.00 times and 61 tiles 61.0 times the peak of one tile (the 61-tile array needs a longer lens, 1.5 m,
   so that its focal spot spans more than one pixel of the window).
@@ -170,5 +174,7 @@ the same array with all pistons and delays zero.
   (`test_tiled_array_identical_tiles_reach_the_axis_alike_only_when_the_lens_is_resolved`). A NumPy model of the sampled field does not reproduce the engine's weights in the aliased case, which
   is why the cause is stated as the under-sampled lens (the symptom, equal tiles reaching the axis unequally, is measured) and not decomposed further.
 
-**Limits.** Tiles are identical Gaussians of one radius: no fibre mode-field profile, no coupling between cores, no per-channel
+## Limits
+
+Tiles are identical Gaussians of one radius: no fibre mode-field profile, no coupling between cores, no per-channel
 dispersion or nonlinearity beyond a delay. The engine normalises the total power.

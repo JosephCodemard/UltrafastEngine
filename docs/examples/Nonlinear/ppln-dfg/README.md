@@ -2,7 +2,7 @@
 
 A 1064 nm pump (1 µJ, 1 ps) and a 1550 nm signal (10 nJ) generate 212 nJ of 3.39 µm idler in 5 mm of periodically poled MgO:LiNbO3 (type 0, d33, QPM period 30.6 µm), with 68 % of the pump depleted.
 
-**The story.** Difference-frequency generation turns a strong near-infrared pump and a weak signal into a mid-infrared idler: the photon
+Difference-frequency generation turns a strong near-infrared pump and a weak signal into a mid-infrared idler: the photon
 energies satisfy 1/λ_idler = 1/λ_pump − 1/λ_signal, which gives 3.39 µm for 1064 nm and 1550 nm. Quasi-phase-matching (QPM) in a poled
 crystal compensates the phase mismatch with a grating of period 2π/Δk; the engine solves the period for the nominal wavelengths. The
 crystal element follows **one main beam**: `"output": "idler"` makes the mid-IR the main beam from here on, and the signal and pump are
@@ -13,13 +13,17 @@ agree to about 0.1 %.
 
 *The overview figure of this example's run (`python make_figures.py` redraws it; the file is `hero.png`).*
 
-**Layout** (`dfg.ufs`, `run.json`): one `crystal` element, `MgO:LiNbO3`, `temperatureC` = 24.5, `lengthM` = 5e-3, `interaction` `dfg` with
+## What it models
+
+In `dfg.ufs`, `run.json`: one `crystal` element, `MgO:LiNbO3`, `temperatureC` = 24.5, `lengthM` = 5e-3, `interaction` `dfg` with
 `qpm` model `averaged`, Gaussian `beam` of `w0M` = 100e-6, an `aux` pump (Gaussian, `centerWavelengthM` = 1.064e-6, `durationFwhmS` =
 1e-12, `energyJ` = 1e-6), `mainRole` signal, `output` idler, `record` signal and pump, `spectralMargin` = 5. Pulse (the signal): Gaussian,
 `centerWavelengthM` = 1.55e-6, `durationFwhmS` = 1e-12, `energyJ` = 10e-9. Instruments: `conversion`, two `phaseMatchingCurve` (`period_tuning`
 with `rangeM` = 0.4e-6, `temperature_tuning` with `rangeK` = 200), a spectrometer and the pulse summary. About 0.2 s.
 
-**Run it** in the example folder. The two tabs run the same simulation and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and print the same key numbers.
 
 === "CLI"
 
@@ -71,7 +75,7 @@ with `rangeM` = 0.4e-6, `temperature_tuning` with `rangeK` = 200), a spectromete
       acceptance: period 0.17 um, temperature 52 K (FWHM)
     ```
 
-**What it shows.**
+## What you get
 
 * The QPM period is solved for the nominal wavelengths (30.6 µm at 24.5 °C) unless `"periodM"` is given. `"model": "averaged"`
   (default) uses deff × 2/π with the grating phase; `"domains"` flips the sign of d domain by domain (the integrator lands on every
@@ -97,6 +101,8 @@ For the default case (0.5 µJ pump, 3 mm) idler, signal and pump energies agree 
 (`pynlo_comparison.png`); `compare_pynlo.py 2e-6 5e-3` (signal gain about 50, 35 % pump depletion) agrees to 0.1-0.5 %. The automated
 version is `python/tests/test_pynlo_dfg.py`.
 
-**Limits.** The beams are Gaussian overlaps of three modes (a plane-wave estimate is `"overlap": "planeWave"`): no transverse
+## Limits
+
+The beams are Gaussian overlaps of three modes (a plane-wave estimate is `"overlap": "planeWave"`): no transverse
 resolution, no thermal effects, no photorefractive damage. The pump is an auxiliary beam of the crystal, not a second input of the
 system. Related: [SHG in LBO](../../LaserSystems/shg-lbo/README.md), [Crystals](../../../reference/crystals.md).

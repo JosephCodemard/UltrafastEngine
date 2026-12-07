@@ -2,7 +2,7 @@
 
 An N = 1 soliton keeps its shape and an N = 3 soliton breathes and returns after exactly one soliton period z0 = (pi/2) L_D.
 
-**The story.** In anomalous dispersion the Kerr nonlinearity and the dispersion can cancel. A pulse with soliton number
+In anomalous dispersion the Kerr nonlinearity and the dispersion can cancel. A pulse with soliton number
 N = √(γ P₀ T₀² / |β₂|) = 1 keeps its shape for ever. An N = 3 pulse does not: it is compressed, splits, recombines and **returns to its
 input shape after exactly one soliton period z₀ = (π/2) L_D**, with L_D = T₀² / |β₂|. This is the textbook test of a
 nonlinear-Schrödinger solver, and a good picture of what the fibre element does.
@@ -11,11 +11,15 @@ nonlinear-Schrödinger solver, and a good picture of what the fibre element does
 
 ![an N = 3 soliton over two periods](animation.gif)
 
-**Layout** (`solitons.py`): the `fiber` element with β₂ = -20 ps²/km, γ = 1.3 /(W km), no loss, Raman and self-steepening off
+## What it models
+
+In `solitons.py`: the `fiber` element with β₂ = -20 ps²/km, γ = 1.3 /(W km), no loss, Raman and self-steepening off
 (so that the textbook equation holds); sech pulse T₀ = 100 fs (FWHM 176 fs) at 1550 nm, L_D = 0.50 m, z₀ = 0.785 m. The fibre is run at 90 lengths
 from 0 to 2 z₀ for each N and the pictures are the output pulse after each length.
 
-**Run it** in the example folder. The CLI tab runs the script (it also checks the numbers); the Python tab is its plot-free core: it follows the N = 3 soliton over two periods and
+## Run it
+
+Run it in the example folder. The CLI tab runs the script (it also checks the numbers); the Python tab is its plot-free core: it follows the N = 3 soliton over two periods and
 prints the same lines (the N = 1 line is left out).
 
 === "CLI"
@@ -82,11 +86,15 @@ To redraw the figures (optional):
 python make_figures.py          # optional: hero.png, animation.gif
 ```
 
-**What it shows.** N = 1: peak power and width stay within 0.04 % of the input over two periods (the residual is the solver's
+## What you get
+
+N = 1: peak power and width stay within 0.04 % of the input over two periods (the residual is the solver's
 tolerance: the wiggle in the top-right panel is 3 parts in 10⁴). N = 3: the peak power rises to 6.2 times the input
 at 0.76 z₀, and the pulse is back to its input peak within 0.5 % at z₀ and at 2 z₀ (1.00 times; the third digit moves with the solver's tolerance): the period is z₀ = (π/2) L_D to the
 grid step (0.018 m). The spectrum (middle column) breathes in step with the pulse.
 
-**Limits.** Higher-order dispersion, Raman and self-steepening are off, as in the textbook equation. With them on, a higher-order
+## Limits
+
+Higher-order dispersion, Raman and self-steepening are off, as in the textbook equation. With them on, a higher-order
 soliton fissions instead of returning: see [Raman soliton shift](../raman-soliton-shift/README.md) and the PCF
 [supercontinuum](../../Nonlinear/supercontinuum/README.md).

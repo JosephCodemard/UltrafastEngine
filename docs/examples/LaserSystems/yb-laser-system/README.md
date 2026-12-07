@@ -2,7 +2,7 @@
 
 A SESAM mode-locked Yb:YAG oscillator (1.08 W, 871 fs) feeds a grating stretcher, an 8-pass Yb:YAG amplifier at 10 kHz and a compressor, and the system delivers 198 µJ in 1.08 ps, at the transform limit of the amplified spectrum.
 
-**The story.** The whole chain of a Yb CPA laser in one system file, from the oscillator to the compressed pulse. The oscillator is
+The whole chain of a Yb CPA laser in one system file, from the oscillator to the compressed pulse. The oscillator is
 a cavity model with a real 2 mm Yb:YAG crystal, so its power, pulse duration and stability follow from the gain, the dispersion and the
 SESAM. The checks are internal: the oscillator pulse must match the soliton area theorem (871 fs against 873 fs), and the compressor must
 restore the transform-limited pulse of the narrowed spectrum (Strehl 0.99997).
@@ -11,7 +11,9 @@ restore the transform-limited pulse of the narrowed spectrum (Strehl 0.99997).
 
 *The overview figure of this example's run (`python make_figures.py` redraws it; the file is `hero.png`).*
 
-**Layout** (`system.ufs`, `run.json`):
+## What it models
+
+In `system.ufs`, `run.json`: 
 
 1. **Oscillator** (`oscillator`, `model` cavity). A real 2 mm Yb:YAG crystal (8 W at 969 nm, double pass) in a
    cavity with 12 bounces on −1500 fs² chirped mirrors, a SESAM (1 % modulation depth, 50 µJ/cm², 1 ps) and a
@@ -25,7 +27,9 @@ restore the transform-limited pulse of the narrowed spectrum (Strehl 0.99997).
 Pulse in `run.json`: sech², `centerWavelengthM` = 1.03e-6, `durationFwhmS` = 600e-15, `energyJ` = 1e-12; it sets the grid and seeds the
 oscillator. About 6 s.
 
-**Run it** in the example folder. The two tabs run the same simulation and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and print the same key numbers.
 
 === "CLI"
 
@@ -83,7 +87,7 @@ oscillator. About 6 s.
       compressed 198 uJ, 1.08 ps, Strehl 0.99997
     ```
 
-**What it shows.**
+## What you get
 
 | stage | result |
 |---|---|
@@ -95,7 +99,9 @@ oscillator. About 6 s.
 The oscillator iterates on a 4096-point part of the system's 32768-point window (`gridPoints`), so the long
 stretcher does not slow it down. Its output is embedded exactly into the full window.
 
-**Limits.** The stages are linked by their pulses only: the oscillator, the picker and the amplifier share no transverse beam, and the
+## Limits
+
+The stages are linked by their pulses only: the oscillator, the picker and the amplifier share no transverse beam, and the
 pulse picker is the change of repetition rate (no picker loss). The thermal lens of the amplifier is reported, not applied. The Yb:YAG
 catalogue values are approximate (listed in `unverifiedInputs`). See [Kerr-lens oscillator](../ti-sapphire-klm-haus/README.md) for a
 second oscillator model.

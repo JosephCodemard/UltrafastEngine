@@ -2,7 +2,7 @@
 
 Each element of the `ao` plugin does one simple thing here (a poked actuator, a blazed grating, a programmed double pulse, a programmed chirp) and the result is compared with the number a textbook gives.
 
-**The story.** Does each device do what its parameters say? Four small systems answer with an analytic reference each. A deformable
+Does each device do what its parameters say? Four small systems answer with an analytic reference each. A deformable
 mirror with one actuator moved 100 nm should show a wavefront of about 2 x 100 nm / 1030 nm = 0.194 waves at the actuator, falling to
 the neighbour coupling (0.15) one pitch away. A blazed grating of 8 pixels on an SLM in front of a lens puts the spot at
 λ f / period from the axis. A spectral shaper programmed with the transfer function of two pulses makes two pulses. An AOPDF with
@@ -10,7 +10,9 @@ the neighbour coupling (0.15) one pitch away. A blazed grating of 8 pixels on an
 
 ![hero](hero.png)
 
-**Layout** (`ao_components.py`; all devices are `ultrafast_ao` builders, the numbers are in the script):
+## What it models
+
+In `ao_components.py`; all devices are `ultrafast_ao` builders, the numbers are in the script: 
 
 | element | what is set | what to expect |
 |---|---|---|
@@ -24,7 +26,9 @@ chirped duration within 2 % of the Gaussian formula; for the deformable mirror a
 between 5 and 25 % of the peak. The mirror's own influence function (1 at the actuator, exactly the coupling at one pitch) is checked to
 1e-12 in `AoDeviceTests`; the sensor reading below is a looser end-to-end check (a wavefront with its piston removed: see the first bullet under "What it shows"). About 1 s.
 
-**Run it** in the example folder. The CLI tab runs the example's script (which also checks its results); the Python tab is its core, with the same output.
+## Run it
+
+Run it in the example folder. The CLI tab runs the example's script (which also checks its results); the Python tab is its core, with the same output.
 
 === "CLI"
 
@@ -160,7 +164,7 @@ between 5 and 25 % of the peak. The mirror's own influence function (1 at the ac
     checks passed
     ```
 
-**What it shows.**
+## What you get
 
 * The SLM, the shaper and the AOPDF agree with their formulas to the printed precision.
 * **The deformable mirror's sensor reading is 3 % below 2 x poke** (0.188 against 0.194 waves), and the cause is understood: it is not an
@@ -180,6 +184,8 @@ between 5 and 25 % of the peak. The mirror's own influence function (1 at the ac
   (the comb of [temporal-shaping](../temporal-shaping/README.md)); give the AOPDF a `todFs3` and a `windowS`; close the loop on the mirror
   with [dm-correction](../dm-correction/README.md).
 
-**Limits.** Generic devices without vendor data: no actuator stroke limit, no SLM crosstalk and no AOPDF replica are set here (the
+## Limits
+
+Generic devices without vendor data: no actuator stroke limit, no SLM crosstalk and no AOPDF replica are set here (the
 parameters exist; see the [ao plugin page](../../../plugins/ao.md)). The deformable-mirror reading is the open point above. Nothing here is
 compared with a published measurement; the references are the analytic formulas.

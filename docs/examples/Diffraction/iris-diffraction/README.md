@@ -2,7 +2,7 @@
 
 Four beams (Gaussian, round flat-top, uniform, square flat-top) pass a 1 mm iris and are imaged at Fresnel numbers 3, 2 and 1 and in the far zone; every pattern agrees with the Fresnel diffraction integral to 1.3 % of its peak or better.
 
-**The story.** Four beams pass a 1 mm iris and are imaged at four distances. The beams are a Gaussian (w = 2 mm), a round flat-top (super-Gaussian of order
+Four beams pass a 1 mm iris and are imaged at four distances. The beams are a Gaussian (w = 2 mm), a round flat-top (super-Gaussian of order
 10, w = 1.5 mm), a uniform beam (a hard-edged tophat of radius 3 mm, a plane wave as far as the iris is concerned) and a square
 flat-top (half-width 1.5 mm). The round beams pass a round iris of radius a = 1 mm; the square beam passes a 2 x 2 mm square aperture. The
 distances are where the Fresnel number N = a² / (λ z) of the opening is 3, 2 and 1, and the far zone at 5 m (N = 0.19). `compare.py`
@@ -13,7 +13,9 @@ checks every pattern against the Fresnel diffraction integral, which it evaluate
 
 ![Camera images at the four planes](diffraction-images.png)
 
-**Layout** (`gaussian.ufs`, `flattop.ufs`, `tophat.ufs`, `square.ufs`, `run.json`; `iris.py`): each system is a zero-length `gap` that sets the beam
+## What it models
+
+In `gaussian.ufs`, `flattop.ufs`, `tophat.ufs`, `square.ufs`, `run.json`; `iris.py`: each system is a zero-length `gap` that sets the beam
 (`transverse.initialProfile`), the `aperture`, and free-space gaps to the four planes (`n3`, `n2`, `n1`, `far`: z = 0.3236, 0.4854,
 0.9709 and 5.0 m). Every element has the same grid, so the profile is handed on unchanged. Pulse: Gaussian, `centerWavelengthM` = 1030e-9,
 `durationFwhmS` = 1e-12 (narrowband: the Fresnel number varies by 0.15 % over its spectrum), `energyJ` = 1e-3. Instruments: a beam profile
@@ -34,7 +36,9 @@ and a camera image (201 pixels) at every plane. About 3 to 5 s per beam.
 * **Linear gaps propagate only the profile** at its stored frequencies (`representation` in `summary.json` says so), so each run takes
   a few seconds.
 
-**Run it** in the example folder. The two tabs run the same four simulations and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same four simulations and print the same key numbers.
 
 === "CLI"
 
@@ -139,7 +143,7 @@ python iris.py               # about 12 s
 
 The engine's transmission is below the analytic value by at most 0.0013 (0.1 % of the incident energy, the edge cells) and the axis fluence agrees to 0.5 %.
 
-**What it shows.**
+## What you get
 
 * **Fresnel zones.** For the uniform beam the axis is bright, 4 x the incident fluence, at odd N (4 x 35.4 = 141.5 J/m²) and dark at
   N = 2: the iris then holds exactly two Fresnel zones, whose waves cancel on the axis (Born & Wolf, Principles of Optics, 8.8). The flat-top
@@ -153,7 +157,9 @@ The engine's transmission is below the analytic value by at most 0.0013 (0.1 % o
 * **The far zone** is the Fraunhofer pattern: the Airy disc of the round iris, first dark ring at 0.61 λz/a = 3.14 mm, and the sinc² of the
   square, first zero at λz/2a = 2.58 mm along x.
 
-**Limits.** The model is scalar and paraxial, so it holds for openings much larger than the wavelength and angles of a few mrad. The
+## Limits
+
+The model is scalar and paraxial, so it holds for openings much larger than the wavelength and angles of a few mrad. The
 grid sets the accuracy: the square case, with 21 samples across the half-width, is 1.3 % off the integral and the round ones 0.6 % or
 better. Related: [Structured beams](../structured-beams/README.md), [transverse reference](../../../reference/transverse.md).
 

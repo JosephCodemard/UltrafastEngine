@@ -2,16 +2,20 @@
 
 Every instrument kind is used once along one beam line: a 30 fs, 50 nJ pulse at 800 nm crosses a Kerr plate, air, chirped mirrors, a waveplate, a polariser and a parametric amplifier, and the readings agree with the numbers worked out by hand (an 8:1 interferometric autocorrelation, a Kerr-lens radius of curvature of 20.8 m, a 70-fold gain to 3.5 µJ).
 
-**The story.** A beam line has a point at which each instrument reads it. The run spec names those points (`"at"`) and the engine fills in one reading per instrument, with its units, in `summary.json` and `result.npz`. This example puts every kind once on one line, so that it works as a catalogue of what each instrument returns for a known beam. Each number below can be derived from the input pulse and the elements ([Instruments](../../../reference/instruments.md)).
+A beam line has a point at which each instrument reads it. The run spec names those points (`"at"`) and the engine fills in one reading per instrument, with its units, in `summary.json` and `result.npz`. This example puts every kind once on one line, so that it works as a catalogue of what each instrument returns for a known beam. Each number below can be derived from the input pulse and the elements ([Instruments](../../../reference/instruments.md)).
 
 ![A tour of every instrument](hero.png)
 
 *The overview figure of this example's run (`python make_figures.py` redraws it; the file is `hero.png`).*
 
-**Layout** (`tour.ufs`, `run.json`): a 30 fs, 50 nJ pulse at 800 nm, pre-chirped with 300 fs², polarised along x, on a grid of 8 ps. The line has
+## What it models
+
+In `tour.ufs`, `run.json`: a 30 fs, 50 nJ pulse at 800 nm, pre-chirped with 300 fs², polarised along x, on a grid of 8 ps. The line has
 a 3 mm fused-silica plate on a radial grid (SPM, weak Kerr lens), 30 cm of air, chirped mirrors, a quarter-wave plate at 15° and a polariser, then a non-collinear OPA in BBO pumped by a 515 nm, 40 µJ pulse. About 2 s.
 
-**Run it** in the example folder. The two tabs run the same simulation; the Python tab prints the CLI line and the key readings of the table below.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation; the Python tab prints the CLI line and the key readings of the table below.
 
 === "CLI"
 
@@ -105,7 +109,9 @@ a 3 mm fused-silica plate on a radial grid (SPM, weak Kerr lens), 30 cm of air, 
     OPA: 3.49 uJ, idler 1.91 uJ, phase matching 226 nm, optimum delay -50 fs
     ```
 
-**What it shows.** Each kind of instrument at its point of the line:
+## What you get
+
+Each kind of instrument at its point of the line:
 
 | where | instruments (kind) | what they show here |
 |---|---|---|
@@ -125,4 +131,6 @@ a 3 mm fused-silica plate on a radial grid (SPM, weak Kerr lens), 30 cm of air, 
 | `spectrum_ff_fibre` | far field after the air (f = 0.1 m lens), 25 µm fibre, NA 0.22 | 7.4 % | centroid 799.80 nm, 0.4 nm bluer than the whole beam (800.22 nm): the focal spot is smaller at shorter wavelengths, so a fibre couples the blue better |
 | `ac_nf_slit` | near field after the plate, 30 µm slit | 11.9 % | AC FWHM 68 fs |
 
-**Limits.** The beam line is idealised (a weak, smooth Kerr lens; no noise on the instruments unless asked). The OPA run warns that crossing beams have a geometric smearing of 66 fs which the 1-D model does not include. The Kerr-plate example is [SPM in a fused-silica plate](../../GettingStarted/spm-plate/README.md); the [Instruments](../../../reference/instruments.md) page lists every parameter.
+## Limits
+
+The beam line is idealised (a weak, smooth Kerr lens; no noise on the instruments unless asked). The OPA run warns that crossing beams have a geometric smearing of 66 fs which the 1-D model does not include. The Kerr-plate example is [SPM in a fused-silica plate](../../GettingStarted/spm-plate/README.md); the [Instruments](../../../reference/instruments.md) page lists every parameter.

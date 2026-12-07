@@ -2,7 +2,7 @@
 
 A 4 µJ, 300 fs pulse at 1030 nm (about 3 times the critical power) crosses 10 mm of fused silica with a 100 µm collimated beam; the Kerr lens shrinks the beam to 97.4 µm against 102.5 µm without it, the wavefront curves to R = -70 mm and the pulse on axis is 234 fs against 327 fs in the wings.
 
-**The story.** The plate has a radial (Hankel) transverse model, so diffraction, the radially varying Kerr phase and the coupling between
+The plate has a radial (Hankel) transverse model, so diffraction, the radially varying Kerr phase and the coupling between
 space and time are all resolved. The Kerr effect acts as a weak positive lens, because the centre of the beam has the highest intensity
 and so the highest index. The transverse profile travels with the beam: the free-space steps (also radial) carry it exactly and show the
 Kerr focus and the divergence after it. The check is the linear run at 1 nJ: its beam radii (102.5 µm after the plate and 183.4 µm after
@@ -19,13 +19,17 @@ function of radius and time, a quantity no single camera measures: the pulse is 
 in the wings, because the Kerr phase follows the local intensity. The right panel compares the beam at 1 nJ (grey, no Kerr effect) and
 at 4 µJ (red).*
 
-**Layout** (`kerr.ufs`, `run.json`, `run-linear.json`): a `bulk` plate of fused silica (`lengthM` = 10e-3, Gaussian `beam` with `w0M` = 100e-6,
+## What it models
+
+In `kerr.ufs`, `run.json`, `run-linear.json`: a `bulk` plate of fused silica (`lengthM` = 10e-3, Gaussian `beam` with `w0M` = 100e-6,
 `transverse` radial with 96 points over `radiusM` = 0.45e-3), then four `gap` elements of vacuum, 10 mm each (radial, 224 points over
 1.0e-3). Pulse: Gaussian, `centerWavelengthM` = 1.03e-6, `durationFwhmS` = 300e-15, `energyJ` = 4e-6 (1e-9 in `run-linear.json`).
 Physics: `selfSteepening` and `raman` on. Instruments: beam profiles, near-field and far-field cameras, a wavefront sensor, a virtual
 space-time map, spectrometers and autocorrelators with a `sampling` block, and the pulse summary. About 3 s for both runs.
 
-**Run it** in the example folder. The two tabs run the same two simulations and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same two simulations and print the same key numbers.
 
 === "CLI"
 
@@ -122,7 +126,9 @@ space-time map, spectrometers and autocorrelators with a `sampling` block, and t
 Spatial runs gain most from a GPU: `ultrafast run kerr.ufs run.json --backend auto` puts the radial elements on the device when one is
 found ([GPU](../../../plugins/gpu.md)).
 
-**What it shows.** Beam radius (1/e², second moment, energy-weighted over the spectrum) after each element:
+## What you get
+
+Beam radius (1/e², second moment, energy-weighted over the spectrum) after each element:
 
 | element | linear (1 nJ) | 4 µJ |
 |---|---|---|
@@ -171,6 +177,8 @@ from 300 fs to 199 fs (`pulseSummary`). `energyBudget`: free-space propagation i
 solver error in the plate, 1e-5 of the input). The engine warns if more than 0.01 % of the energy sits near the edge of a transverse
 grid; enlarge `radiusM` (keeping the point spacing) if it does.
 
-**Limits.** The radial model is rotationally symmetric: no astigmatism, no walk-off, no filament plasma, and one carrier. The same plate
+## Limits
+
+The radial model is rotationally symmetric: no astigmatism, no walk-off, no filament plasma, and one carrier. The same plate
 without `"transverse"` runs in 1-D (much faster) and warns that the peak power is above the critical power: this example is what that
 warning points to. Related: [Small-scale self-focusing](../small-scale-self-focusing/README.md), [transverse reference](../../../reference/transverse.md).

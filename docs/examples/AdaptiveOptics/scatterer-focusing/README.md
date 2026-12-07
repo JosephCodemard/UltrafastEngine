@@ -2,7 +2,7 @@
 
 Wavefront shaping measures a scatterer's transmission matrix from intensities alone and turns speckle into a focus about 47 times brighter.
 
-**The story.** Behind a diffuser a laser beam is a random speckle pattern. But the diffuser is linear: the field at every output
+Behind a diffuser a laser beam is a random speckle pattern. But the diffuser is linear: the field at every output
 pixel is a weighted sum of the fields from the input pixels, `E_m = Σ_k t_mk E_k`. A phase-only device in front of it with 64
 segments can measure the transmission matrix `t_mk` using only intensities (phase stepping, four measurements per segment, no
 reference arm), and then set each segment's phase to minus the phase of `t_mk`: all 64 contributions arrive in phase at output pixel
@@ -13,10 +13,14 @@ engine `modulator` with a random phase per pixel; the algorithm treats the engin
 
 ![the focus moves across the output pixels](animation.gif)
 
-**Layout** (`scatterer.py`): Gaussian beam (0.9 mm) → 64-segment phase-only device (8 x 8 grid cells per segment, a `modulator`) →
+## What it models
+
+In `scatterer.py`: Gaussian beam (0.9 mm) → 64-segment phase-only device (8 x 8 grid cells per segment, a `modulator`) →
 random-phase diffuser (64 x 64 pixels of 20 µm) → 100 mm of free space → camera. Output pixels: a 4 x 4 lattice near the centre.
 
-**Run it** in the example folder. The CLI tab runs the example's script (which also checks its results); the Python tab is its core, with the same output.
+## Run it
+
+Run it in the example folder. The CLI tab runs the example's script (which also checks its results); the Python tab is its core, with the same output.
 
 === "CLI"
 
@@ -125,11 +129,15 @@ random-phase diffuser (64 x 64 pixels of 20 µm) → 100 mm of free space → ca
     checks passed
     ```
 
-**What it shows.** 254 engine runs measure the transmission phases of 16 output pixels (`4 (N - 1) + 2`). Focusing on each pixel
+## What you get
+
+254 engine runs measure the transmission phases of 16 output pixels (`4 (N - 1) + 2`). Focusing on each pixel
 then makes it 47 times brighter than the mean speckle, with a spread of 40-61 across pixels; the expectation for a Rayleigh
 transmission matrix and this Gaussian beam is 50, close to `(π/4)(N - 1) + 1 = 50.5` for equal amplitudes. The speckle of a random
 input follows `exp(-I)` (right-hand panel).
 
-**Limits.** The enhancement is a statistic of a random diffuser: the example prints its mean over 16 pixels and its range. The
+## Limits
+
+The enhancement is a statistic of a random diffuser: the example prints its mean over 16 pixels and its range. The
 diffuser is a thin phase screen with no depth, and the engine is noiseless, so a real experiment gets less (noise, drift, the
 finite number of grey levels).

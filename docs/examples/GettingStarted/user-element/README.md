@@ -2,7 +2,7 @@
 
 A Python callback registered as a user element pre-compensates 25 mm of SF11 plus 1 m of air (GDD 4711 fs^2, TOD 3111 fs^3): the 25 fs pulse that leaves the glass at 523 fs leaves it at 25.1 fs, and an added 40 nm window costs 22 % of the energy.
 
-**The story.** `{"type": "user", "callback": "@dazzler", "params": {...}}` hands the main beam's spectrum to a function you register and
+`{"type": "user", "callback": "@dazzler", "params": {...}}` hands the main beam's spectrum to a function you register and
 continues with the spectrum it returns. The function also gets the frequency axis, the carrier, the time axis and the element's `params`, so one
 callback serves many elements. Here it is a programmable shaper in the style of an acousto-optic dispersive filter ("Dazzler"): it applies the
 spectral phase -(GDD/2) W^2 - (TOD/6) W^3 (W = omega - omega0) and an optional super-Gaussian amplitude window. The script first measures the
@@ -13,10 +13,14 @@ with the opposite phase. The pulse should come out at its transform limit; that 
 
 *The shaper's effect on the pulse (`python dazzler.py` also draws `dazzler.png`; `make_figures.py` copies the figure to `hero.png`).*
 
-**Layout** (`dazzler.py`): a 25 fs, 1 nJ pulse at 800 nm; the shaper, 25 mm of SF11, 1 m of air. Three runs: no shaper, the shaper with the
+## What it models
+
+In `dazzler.py`: a 25 fs, 1 nJ pulse at 800 nm; the shaper, 25 mm of SF11, 1 m of air. Three runs: no shaper, the shaper with the
 measured GDD and TOD, and the same with a 40 nm window. About 1 s.
 
-**Run it** in the example folder. The example has no system file (the callback is the point), so the CLI tab runs the script, which also draws
+## Run it
+
+Run it in the example folder. The example has no system file (the callback is the point), so the CLI tab runs the script, which also draws
 the figure; the Python tab is its plot-free core and prints the same four lines.
 
 === "CLI"
@@ -76,12 +80,16 @@ the figure; the Python tab is its plot-free core and prints the same four lines.
     shaper + 40 nm window : FWHM   46.2 fs (TL  46.2 fs), energy 0.775 nJ
     ```
 
-**What it shows.** The glass stretches the 25 fs pulse to 523 fs (the printed digits beyond three depend on the time grid). With the shaper's
+## What you get
+
+The glass stretches the 25 fs pulse to 523 fs (the printed digits beyond three depend on the time grid). With the shaper's
 phase the pulse leaves the glass at 25.1 fs against a transform limit of 25 fs: GDD and TOD cancel and the energy is unchanged (1.000 nJ). The
 40 nm window narrows the spectrum, so the transform limit and the pulse rise to 46.2 fs, and the energy that the window removes (0.775 nJ left)
 is booked as "user" in the element's energy budget. The same callback works from C# (`registry.RegisterCallback("dazzler", (ElementCallback)(ctx => ...))`)
 and from C / C++ (`uf_run_set_element_callback`); see [active elements](../../../reference/active-elements.md).
 
-**Limits.** The shaper acts on the main beam's spectrum only: it is a spectral filter, not a spatial one, and it does not model the finite
+## Limits
+
+The shaper acts on the main beam's spectrum only: it is a spectral filter, not a spatial one, and it does not model the finite
 resolution or diffraction efficiency of a real acousto-optic filter. The dispersion is cancelled to third order; the fourth and higher
 orders of the glass remain, and the shaper does not cancel them. Related: [your own n(t, I) in Python](../custom-index-python/README.md).

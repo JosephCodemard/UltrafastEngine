@@ -2,7 +2,7 @@
 
 ultrafast.calc answers pulse, beam, nonlinear and crystal design questions in one call each; its B-integral for 5 mm of fused silica matches a full engine run to three digits.
 
-**The story.** Before a simulation, a design needs numbers: how short can this pulse be, which lens turns this waist into that one, how close to
+Before a simulation, a design needs numbers: how short can this pulse be, which lens turns this waist into that one, how close to
 self-focusing is this beam, which angle phase-matches this crystal. `ultrafast.calc` answers each in one call, in SI units with the unit in the
 keyword (`wavelength_m`, `duration_s`, `n2_m2_per_w`). `calc.beam` and `calc.nonlinear` need only NumPy; `calc.crystal` and the measured-pulse
 functions call the engine. The last step checks one answer, the B-integral, against a full engine run of the same plate: the calculator is the
@@ -11,10 +11,14 @@ the same Gaussian.
 
 ![hero](hero.png)
 
-**Layout** (`calculators.py`): a 1030 nm pulse of 100 fs (sech²) and 1 µJ; a 0.2 mm to 0.5 mm waist change with a lens of f = 0.5 m; 5 mm of fused
+## What it models
+
+In `calculators.py`: a 1030 nm pulse of 100 fs (sech²) and 1 µJ; a 0.2 mm to 0.5 mm waist change with a lens of f = 0.5 m; 5 mm of fused
 silica (n2 = 2.6e-20 m²/W, the engine's catalogue value, about 30 % uncertain; n0 = 1.45) at a beam radius of 0.5 mm; BBO of 1 mm. About 3 s.
 
-**Run it** in the example folder. The calculators are a Python API, so the CLI tab runs the script (it also draws the figure) and the
+## Run it
+
+Run it in the example folder. The calculators are a Python API, so the CLI tab runs the script (it also draws the figure) and the
 Python tab is its plot-free core with the same seven lines.
 
 === "CLI"
@@ -85,7 +89,7 @@ Python tab is its plot-free core with the same seven lines.
     engine B-integral 0.0178 rad, calculator 0.0178 rad, ratio 1.00
     ```
 
-**What it shows.**
+## What you get
 
 1. **Pulse.** `calc.tbp("sech2")` is 0.3148 (Diels and Rudolph, table 2.1); a 100 fs sech² pulse has 3.15 THz of bandwidth.
    `calc.pulse.analyze` of a 100 fs pulse that has 20 nm at 1030 nm says it carries 1.28 times the bandwidth its duration needs, which a
@@ -98,6 +102,8 @@ Python tab is its plot-free core with the same seven lines.
 5. **Check against the engine.** The calculator's peak B equals the engine's `totals.bIntegralRad`. The engine reports the peak, the pulse-averaged
    and the beam-averaged B-integral side by side.
 
-**Limits.** The estimates assume a constant beam radius, no dispersion and the instantaneous Kerr effect; they are the first number, not the last. A
+## Limits
+
+The estimates assume a constant beam radius, no dispersion and the instantaneous Kerr effect; they are the first number, not the last. A
 focus, a long plate, a chirped pulse or a plasma needs a run. See the [calculator reference](../../../reference/calculators.md), the
 [pulse calculator](../../../reference/pulse-calculator.md) and [crystals](../../../reference/crystals.md#phase-matching-calculator).

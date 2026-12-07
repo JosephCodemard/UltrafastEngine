@@ -2,7 +2,7 @@
 
 A phase-only SLM with 256 grey levels delivers a target with amplitude and phase (a vortex, a pi-step): the overlap with the target is 0.997 and 0.984 with a Bolduc hologram and 1.000 with a double-phase hologram, against 0.809 and 0.689 when only the phase is written.
 
-**The story.** A liquid-crystal SLM changes the phase of the light and nothing else, yet a lab often needs a field with a prescribed amplitude *and*
+A liquid-crystal SLM changes the phase of the light and nothing else, yet a lab often needs a field with a prescribed amplitude *and*
 phase: a vortex beam, a mode with a sign change, a corrected wavefront with a shaped profile. Two encodings carry the amplitude on a phase-only device.
 **Double phase** writes A e^{i phi} = (e^{i(phi + a)} + e^{i(phi - a)}) / 2 with a = arccos A, one phase on each half of a checkerboard; a low-pass
 filter in the Fourier plane averages the neighbours and keeps the field, and the checkerboard goes to the corner of the plane. **Bolduc** (Bolduc et al.,
@@ -19,13 +19,17 @@ more than 0.99 for double phase and 0.97 for Bolduc, and checks the phase-only v
 
 ![hero](hero.png)
 
-**Layout** (`complex_field.py`): Gaussian beam (1.4 mm radius, 800 nm, cw) on an `slm` of 256 x 256 pixels of 20 um with 256 linear grey levels, shifted by half a pixel
+## What it models
+
+In `complex_field.py`: Gaussian beam (1.4 mm radius, 800 nm, cw) on an `slm` of 256 x 256 pixels of 20 um with 256 linear grey levels, shifted by half a pixel
 so that pixel centres lie on the grid points (as in [slm-beam-shaping](../slm-beam-shaping/README.md)), then a 4f relay of two lenses f = N dx^2 / lambda = 128 mm
 (so the Fourier-plane pixels are 20 um) with an `aperture` in the Fourier plane: a window of radius 0.35 N / 8 = 11.2 pixels centred on the Bolduc first order
 (32 pixels from the axis), or of 24 pixels on the axis for double phase. The relay inverts the beam, so the matched filter is built from the target turned by 180 degrees.
 Targets: Laguerre-Gauss LG(0, 1) with radius 0.7 mm (a phase singularity) and Hermite-Gauss HG(1, 0), whose phase jumps by pi across x = 0. About 3 s.
 
-**Run it** in the example folder. The CLI tab runs the example's script, which also checks its results; the Python tab is its core (without the checks and the
+## Run it
+
+Run it in the example folder. The CLI tab runs the example's script, which also checks its results; the Python tab is its core (without the checks and the
 figure), with the same table.
 
 === "CLI"
@@ -165,7 +169,7 @@ figure), with the same table.
     pi-step  phase only       0.689    0.687
     ```
 
-**What it shows.**
+## What you get
 
 * **Amplitude and phase through a phase-only device.** With the amplitude encoded, the field the engine delivers overlaps the target by 0.997 (vortex, Bolduc),
   0.984 (pi-step, Bolduc) and 1.000 (both, double phase). Writing the phase of the target alone, the amplitude left to the Gaussian illumination, gives 0.809
@@ -175,7 +179,9 @@ figure), with the same table.
   and 0.016 missing from 1 for Bolduc is the encoding (A and phi vary over one period: the pi-step's amplitude has a kink at x = 0), not the engine, the 256 grey levels or the matched
   filter. Double phase has no carrier and averages two neighbouring pixels, which is exact for a field this smooth.
 
-**Limits.** The overlap is a number for one pair of fields at one wavelength. The SLM is modelled with 256 linear grey levels, no cross-talk and no fill-factor loss
+## Limits
+
+The overlap is a number for one pair of fields at one wavelength. The SLM is modelled with 256 linear grey levels, no cross-talk and no fill-factor loss
 (`crosstalkSigmaCells` and `fillFactor` of the [modulator](../../../reference/modulator.md) add them). A real panel's zero-order leak (`zeroOrderLeak`) lands on the axis:
 the Bolduc iris, 32 pixels off axis, rejects it, but double phase has no carrier to separate it. The example uses the pixel-exact `modulator` element. A `mask` of kind `file` once
 lost 16 % of the field's energy with the 8-pixel carrier phase wrapped to (-pi, pi] (and gave an overlap 10 % low): the cause was the interpolation of the wrapped phase across its

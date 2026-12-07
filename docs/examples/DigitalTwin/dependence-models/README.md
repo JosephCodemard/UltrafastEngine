@@ -2,7 +2,7 @@
 
 Five models of a saturating energy law are fitted to the same five training energies and judged only on two energies they were not fitted to: only the Chebyshev series passes both (chi² per point 1 and 1.1), and the validation report flags every other model.
 
-**The story.** A twin that learns how a lab changes with pulse energy needs a model of that law. The lab's nonlinear phase saturates,
+A twin that learns how a lab changes with pulse energy needs a model of that law. The lab's nonlinear phase saturates,
 b = 3 E / (1 + E / 2.5 µJ) rad (hidden in the synthetic lab, `ultrafast_twin.synthetic`). The twin is trained on five energies (0.4 to 2.0 µJ).
 Which model of b(E) predicts 1.4 µJ (inside the training range) and 3.0 µJ (outside it)? The reference is the hidden law: a model passes a held-out
 condition when the validation report calls it `ok` (chi² per point near 1, at least 80 % of the data inside the 2σ band; the rules are in
@@ -10,7 +10,9 @@ condition when the validation report calls it `ok` (chi² per point near 1, at l
 
 ![hero](hero.png)
 
-**Layout** (`compare.py`): the saturating lab (`ultrafast_twin.init(folder, "synthetic-lab-saturating")`); the dependence of the parameter `kerr.bRad` on the
+## What it models
+
+In `compare.py`: the saturating lab (`ultrafast_twin.init(folder, "synthetic-lab-saturating")`); the dependence of the parameter `kerr.bRad` on the
 condition variable `energyJ` is replaced, the twin is fitted, and the validation report (`twin.validate`) runs with 12 draws from the fit covariance.
 The filter (centre, width) is fitted in every case; only the energy law changes:
 
@@ -22,7 +24,9 @@ The filter (centre, width) is fitted in every case; only the energy law changes:
 | network (H=2) | `network`, 2 tanh units, `monotone: increasing`, `output: positive` | 7 |
 | network (H=3) | the same with 3 units | 10 |
 
-**Run it** in the example folder. The CLI tab runs the example's script (which asserts the outcome of every row); the Python tab is its core, with the
+## Run it
+
+Run it in the example folder. The CLI tab runs the example's script (which asserts the outcome of every row); the Python tab is its core, with the
 same table (`params` counts the filter's two parameters as well). The chi² values are quoted to three digits: the network fits end in local minima that
 move with the platform.
 
@@ -92,7 +96,7 @@ move with the platform.
     network (H=3)     12      5.78 flagged              101 flagged     fits-training-only
     ```
 
-**What it shows.**
+## What you get
 
 * **The physics-shaped guess fails first.** A phase proportional to the energy cannot follow the saturation; both held-out energies are flagged.
 * **A low-order polynomial interpolates and does not extrapolate:** the quadratic passes at 1.4 µJ and is flagged at 3.0 µJ (chi² 11.8).
@@ -107,7 +111,9 @@ Things to try:
 * Change `SATURATION_UJ` in the same file to move the bend inside or outside the training range.
 * Fit smooth surfaces over a condition for several numbers at once: [fitting plugin, smooth surfaces](../../../plugins/fitting.md#smooth-surfaces).
 
-**Limits.** The lab is synthetic, the noise Gaussian and the filter model exact; real data would add model error that no dependence can absorb.
+## Limits
+
+The lab is synthetic, the noise Gaussian and the filter model exact; real data would add model error that no dependence can absorb.
 There is **no spline dependence** in the plugin: splines act on spectral phase and amplitude (`knots`, with smoothness and causality constraints), not on a condition
 variable; the Chebyshev series is the smooth-series representative here. One synthetic dataset and one seed: the ranking of the quadratic and the H=2 network at
 3.0 µJ is not a statement about all laws, and the Chebyshev success is specific to a degree that matches the bend. The table demonstrates the validation workflow; it

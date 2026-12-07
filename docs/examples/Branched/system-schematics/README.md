@@ -2,7 +2,7 @@
 
 ultrafast.plotting draws a Mach-Zehnder and a resonator with a loop as deterministic schematics in four plot styles: default, dark, paper and science.
 
-**The story.** A branched system is a graph: beam splitters send light into arms, arms rejoin, a loop feeds a mirror back on itself. A line of boxes
+A branched system is a graph: beam splitters send light into arms, arms rejoin, a loop feeds a mirror back on itself. A line of boxes
 cannot show that, so `up.system(result)` lays the graph out in layers, routes every link in orthogonal channels, draws loops as a dashed arc inside a
 labelled region, and writes the energy that leaves at each port. The layout is code, not a hand drawing, so the same system always gives the same picture. This example runs two small systems whose answers are known (the [interferometers](../interferometers/README.md) example checks their
 physics) and draws them in every style.
@@ -15,10 +15,14 @@ physics) and draws them in every style.
 
 `paper` and `science` are close (both serif, inward ticks, no grid); `paper` uses a line style per series, `science` its own colours.
 
-**Layout** (`schematics.py`): a Mach-Zehnder (`bs1`, arms `armA` / `armB` with 0 and 300 fs delay, `bs2`) run with a 100 fs, 1 nJ pulse at 1030 nm, and a
+## What it models
+
+In `schematics.py`: a Mach-Zehnder (`bs1`, arms `armA` / `armB` with 0 and 300 fs delay, `bs2`) run with a 100 fs, 1 nJ pulse at 1030 nm, and a
 ring-down etalon (two 80 % mirrors 10 mm apart joined by a loop) run with a cw source. About 5 s.
 
-**Run it** in the example folder. The CLI tab runs the example's script (all four styles, the compact figures and `hero.png`); the Python tab is its core for the three styles that need no extra package. The `science` style needs SciencePlots (`pip install ultrafast-engine[paper]`); without it the script prints `style science not available (SciencePlots missing): skipped` instead of the `science` line and `hero.png` shows three rows. The committed `hero.png` was drawn with SciencePlots installed.
+## Run it
+
+Run it in the example folder. The CLI tab runs the example's script (all four styles, the compact figures and `hero.png`); the Python tab is its core for the three styles that need no extra package. The `science` style needs SciencePlots (`pip install ultrafast-engine[paper]`); without it the script prints `style science not available (SciencePlots missing): skipped` instead of the `science` line and `hero.png` shows three rows. The committed `hero.png` was drawn with SciencePlots installed.
 
 === "CLI"
 
@@ -87,7 +91,7 @@ ring-down etalon (two 80 % mirrors 10 mm apart joined by a loop) run with a cw s
     layout deterministic: True  nodes: 4
     ```
 
-**What it shows.**
+## What you get
 
 * **Choosing a style.** `up.use_style("paper")` stays in force; `with up.use_style("ultrafast-dark"):` holds only inside the block;
   `ULTRAFAST_PLOT_STYLE=paper` and `ultrafast-plot --style paper` do the same from the environment and the command line. `up.current_style()` says what is in force.
@@ -103,5 +107,7 @@ ring-down etalon (two 80 % mirrors 10 mm apart joined by a loop) run with a cw s
 
 * **Determinism.** `layout_graph(summary)` returns the same positions every time (the last output line); the tests keep golden layouts.
 
-**Limits.** The schematic shows the topology and the energy at each port, not the geometry of the beams. A sequential system keeps the beam line with glyphs
+## Limits
+
+The schematic shows the topology and the energy at each port, not the geometry of the beams. A sequential system keeps the beam line with glyphs
 per element. See [plotting](../../../reference/plotting.md) for every function, the palette checks and the animation and 3-D spectrogram figures.

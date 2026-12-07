@@ -2,7 +2,7 @@
 
 The benchmark of Dudley, Genty and Coen (Rev. Mod. Phys. 78, 1135 (2006), Fig. 3): a 50 fs, 10 kW sech pulse at 835 nm breaks up into solitons in 15 cm of photonic-crystal fibre (soliton number 8.65), the spectrum spans 510 to 1261 nm at -40 dB and the mean coherence over six noise realisations is 0.97.
 
-**The story.** A short pulse launched close to the zero-dispersion wavelength of a photonic-crystal fibre (PCF) first compresses by
+A short pulse launched close to the zero-dispersion wavelength of a photonic-crystal fibre (PCF) first compresses by
 higher-order soliton compression and then splits (soliton fission) into several fundamental solitons; Raman scattering shifts them to
 the red, and each ejects a dispersive wave on the blue side. The standard benchmark of fibre supercontinuum codes is Fig. 3 of Dudley
 et al.: soliton number N = 8.65, dispersion length L_D = 6.8 cm, nonlinear length L_NL = 0.9 mm, fission length about 8 mm and a
@@ -17,7 +17,9 @@ and then breaks up after about 8 mm into several short solitons. The spectrum (l
 predicted 652 nm resonance and the Raman-shifted fundamental soliton on the red side; in time, that soliton has slowed down and arrives
 about 2.9 ps after the others, because red light travels slower in this fibre.*
 
-**Layout** (`pcf.ufs`, `run.json`, `run-noise.json`, `coherence.json`): one `fiber` element, `lengthM` = 0.15, `gamma` = 0.11,
+## What it models
+
+In `pcf.ufs`, `run.json`, `run-noise.json`, `coherence.json`: one `fiber` element, `lengthM` = 0.15, `gamma` = 0.11,
 `shockTimeS` = 0.56e-15, `raman` silica (Blow-Wood, fR = 0.18), `referenceWavelengthM` = 835e-9 and `betasPsKm` from beta2 = -11.83 ps²/km to beta10 (zero
 dispersion near 780 nm). Pulse: sech², `centerWavelengthM` = 835e-9, `durationFwhmS` = 50e-15, `peakPowerW` = 10e3. Grid: explicit, `n` =
 16384 over `windowS` = 12.5e-12 (`run-noise.json`: `n` = 8192), `stepper` `tolerance` 1e-6. Instruments: a spectrometer (400 to 1400 nm,
@@ -26,7 +28,9 @@ dispersion near 780 nm). Pulse: sech², `centerWavelengthM` = 835e-9, `durationF
 With an NVIDIA or OpenCL GPU, add `--backend auto` (or `"compute": {"backend": "auto"}`): the fibre runs on the device with the same
 result ([GPU](../../../plugins/gpu.md)). Installing FFTW (Windows / Linux) speeds up the CPU run.
 
-**Run it** in the example folder. The two tabs run the same simulations and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulations and print the same key numbers.
 
 === "CLI"
 
@@ -95,7 +99,7 @@ result ([GPU](../../../plugins/gpu.md)). Installing FFTW (Windows / Linux) speed
       150 fs pump: mean coherence 0.24
     ```
 
-**What it shows.**
+## What you get
 
 * The output peak power (about 3.8 kW) is not quoted to four digits: at B = 111 rad it differs by 0.2 % between Linux and
   macOS builds (floating-point order in the FFTs), which the example check would flag; the other numbers agree to the digits shown.
@@ -115,7 +119,9 @@ result ([GPU](../../../plugins/gpu.md)). Installing FFTW (Windows / Linux) speed
 The explicit grid (16384 points over 12.5 ps) resolves the full spectrum; the edges of the output spectrum are 60 dB below its peak
 (check `edgeEnergyFraction`, 2.5e-6 of the energy here).
 
-**Limits.** The model is the generalised nonlinear Schrödinger equation of a single mode: no higher-order modes, no fibre loss, the
+## Limits
+
+The model is the generalised nonlinear Schrödinger equation of a single mode: no higher-order modes, no fibre loss, the
 dispersion of the effective area only through the shock time (an `effectiveArea` table is the alternative:
 [fibres](../../../reference/fibers.md#frequency-dependent-effective-area)), and the Raman response is the Blow-Wood form. The noise is one photon per mode
 with a fixed seed. Related: [Raman self-frequency shift](../../Fibres/raman-soliton-shift/README.md), [fibres](../../../reference/fibers.md).

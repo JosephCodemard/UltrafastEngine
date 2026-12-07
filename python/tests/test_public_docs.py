@@ -141,8 +141,9 @@ def test_lint_finds_each_kind_of_problem(tmp_path):
             (d / "example.json").write_text(json.dumps(m), encoding="utf-8")
         return example_lint.lint_folder(d)
 
-    assert any("**Limits.**" in p for p in broken(readme.replace("**Limits.**", "Limits:")))
-    swapped = readme.replace("**Layout**", "**TMP**").replace("**What it shows.**", "**Layout**").replace("**TMP**", "**What it shows.**")
+    assert any("## Limits" in p for p in broken(readme.replace("## Limits", "Limits:")))
+    assert any("form label" in p for p in broken(readme.replace("\n## What it models\n", "\n**The story.** Text.\n## What it models\n", 1)))
+    swapped = readme.replace("## What it models", "## TMP").replace("## What you get", "## What it models").replace("## TMP", "## What you get")
     assert any("out of order" in p for p in broken(swapped))
     assert any("must start with" in p for p in broken("# Another title\n" + readme.split("\n", 1)[1]))
     assert any("summary" in p for p in broken(readme.replace(meta["summary"], "Something else.")))
@@ -174,7 +175,7 @@ def test_lint_requires_the_python_tab_when_example_json_says_python(tmp_path):
 
     assert any("no snippet" in p for p in problems(readme.replace("<!-- snippet -->", "")))
     assert any('=== "Python"' in p for p in problems(readme.replace('=== "Python"', '=== "Py"')))
-    assert any("**Run it**" in p for p in problems(readme.replace("**Run it**", "Run it")))
+    assert any("## Run it" in p for p in problems(readme.replace("## Run it", "Run it")))
     assert any("must be followed" in p for p in problems(readme.replace("<!-- snippet -->", "<!-- snippet -->\n    text")))
     (ok / "README.md").write_text(readme, encoding="utf-8")
     meta = json.loads((ok / "example.json").read_text(encoding="utf-8"))
@@ -185,8 +186,9 @@ def test_lint_requires_the_python_tab_when_example_json_says_python(tmp_path):
 
 def test_template_exists_and_is_excluded_from_the_site():
     tpl = (REPO / "docs" / "examples" / "_template.md").read_text(encoding="utf-8")
-    for label in example_lint.LABELS:
-        assert label in tpl
+    for head in example_lint.HEADINGS:
+        assert "\n" + head + "\n" in tpl
+    assert not example_lint.FORBIDDEN.search(tpl)
     assert "examples/_template.md" in (REPO / "mkdocs.yml").read_text(encoding="utf-8")
 
 

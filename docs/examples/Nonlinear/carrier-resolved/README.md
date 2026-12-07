@@ -2,7 +2,7 @@
 
 A 60 fs, 0.1 µJ pulse at 800 nm crosses 0.2 mm of fused silica whose index is modulated at 60 THz; the engine propagates the real optical field instead of the envelope, and the modulation puts sidebands about 46 dB below the peak near 691 nm and 951 nm.
 
-**The story.** Some media change their index on the scale of the optical cycle: a pump-driven phonon, a time-varying metamaterial, an
+Some media change their index on the scale of the optical cycle: a pump-driven phonon, a time-varying metamaterial, an
 electro-optic crystal driven at terahertz rates. The envelope model cannot follow such a response, because it removes the carrier.
 The time response in `fast-index.ufs` is written in **lab time** (`t_lab`) and oscillates at 60 THz (period 16.7 fs). Because it declares
 `"carrierResolved": true`, the engine propagates this element with the real optical field e(t) (`summary.json` →
@@ -14,12 +14,16 @@ check is physical: a sinusoidal index modulation at frequency f_m puts sidebands
 
 *The overview figure of this example's run (`python make_figures.py` redraws it; the file is `hero.png`).*
 
-**Layout** (`fast-index.ufs`, `run.json`): one `bulk` element of fused silica (with `n2` = 2.6e-20 m²/W), `lengthM` = 0.2e-3, a constant beam
+## What it models
+
+In `fast-index.ufs`, `run.json`: one `bulk` element of fused silica (with `n2` = 2.6e-20 m²/W), `lengthM` = 0.2e-3, a constant beam
 of `radiusM` = 200e-6, and a `timeResponse` expression `dn cos(2 pi fm t_lab) exp(-(t_lab / tau)^2)` with `dn` = 2e-3, `fm` = 60e12 and
 `tau` = 400e-15. Pulse: Gaussian, `centerWavelengthM` = 800e-9, `durationFwhmS` = 60e-15, `energyJ` = 1e-7. Physics: `fieldMode` auto,
 `fieldHarmonic` 3. Grid: `minSpanFraction` 0.5. Instrument: a spectrometer (`resolutionM` = 0.5e-9, in dB). About 0.5 s.
 
-**Run it** in the example folder. The two tabs run the same simulation and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and print the same key numbers.
 
 === "CLI"
 
@@ -69,7 +73,7 @@ of `radiusM` = 200e-6, and a `timeResponse` expression `dn cos(2 pi fm t_lab) ex
       red sideband: 951 nm, -48 dB
     ```
 
-**What it shows.**
+## What you get
 
 * **Representation.** `elements[0].solver.representation` is "carrier-resolved field (8192 points, x8)": the nonlinear polarisation is
   computed from e(t) itself, so third-harmonic generation and self-steepening come out automatically. The energy generated outside the
@@ -81,7 +85,9 @@ of `radiusM` = 200e-6, and a `timeResponse` expression `dn cos(2 pi fm t_lab) ex
 * **Window.** `fieldHarmonic` sets how far the real-field grid extends (3 = up to the third harmonic); `grid.minSpanFraction` widens the
   envelope grid so the sidebands stay in band when the result is mapped back.
 
-**Limits.** The modulation is a prescribed function of lab time: there is no feedback on the medium, so no energy bookkeeping for the
+## Limits
+
+The modulation is a prescribed function of lab time: there is no feedback on the medium, so no energy bookkeeping for the
 driver. The beam is constant (1-D). Use `"fieldMode": "carrier"` to force the real-field model everywhere and `"envelope"` to forbid it;
 the real-field model is slower (8 times the points here). See [Nonlinear physics](../../../reference/nonlinear.md) and the time responses
 in [Materials](../../../reference/materials.md).

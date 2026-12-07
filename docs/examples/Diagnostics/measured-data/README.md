@@ -2,7 +2,7 @@
 
 A few-cycle line is compared with four recordings (rms errors 0.9 to 4.7 % with our first guesses), its three uncertain numbers are fitted to all of them at once (chi² 9346 to 1611; chirp 464 ± 9 fs² against a true 450 fs²), and the fit predicts what instruments with no data would read, with error bars.
 
-**The story.** You have a few-cycle line in the lab and some recorded diagnostics. This example shows how to:
+You have a few-cycle line in the lab and some recorded diagnostics. This example shows how to:
 
 ![21 -- Measured data: compare, calibrate, predict](hero.png)
 
@@ -16,9 +16,13 @@ The line (`line.ufs`): a chirped 25 fs, 800 nm pulse is focused to 40 µm into a
 weak Kerr lens, radial grid), then recompressed by a compressor modelled as pure GDD. Three numbers are uncertain:
 the input chirp, the pulse energy and the compressor GDD. Our first guesses are 300 fs², 120 nJ and −300 fs².
 
-**Layout** (`line.ufs`, `run-compare.json`, `run-fit.json`): a 25 fs, 800 nm pulse (first guesses: 300 fs² of chirp, 120 nJ), a 3 ps grid, the plate and a compressor of -300 fs² (first guess); four instruments with recorded data in `data/`. The compare run takes under a second; the fit takes about 10 s (25 runs).
+## What it models
 
-**Run it** in the example folder. The two tabs run the same compare and fit; the Python tab also prints the predictions of section 3.
+In `line.ufs`, `run-compare.json`, `run-fit.json`: a 25 fs, 800 nm pulse (first guesses: 300 fs² of chirp, 120 nJ), a 3 ps grid, the plate and a compressor of -300 fs² (first guess); four instruments with recorded data in `data/`. The compare run takes under a second; the fit takes about 10 s (25 runs).
+
+## Run it
+
+Run it in the example folder. The two tabs run the same compare and fit; the Python tab also prints the predictions of section 3.
 
 === "CLI"
 
@@ -246,7 +250,9 @@ The error bars are 1σ from the linearised parameter covariance. Every predictio
 
 The plots show these as ±1σ bands on the simulated curves (`<instrument>_simulated_sigma` in `result.npz`).
 
-**What it shows.** The three steps above, with the numbers of one run. Things to try:
+## What you get
+
+The three steps above, with the numbers of one run. Things to try:
 
 * Delete `power_out`: the energy is then fixed only by the SPM, through its correlation with the chirp. Watch how
   its σ changes.
@@ -260,4 +266,6 @@ The plots show these as ±1σ bands on the simulated curves (`<instrument>_simul
 See [Measured data](../../../reference/measured-data.md) for every comparison option, [the fitting plugin](../../../plugins/fitting.md) for the fit, and
 [the tutorial](../../../tutorials/04-measured-data.md) for a step-by-step walkthrough with your own data.
 
-**Limits.** The fit is a local linearised estimate: the error bars assume the parameters are close to the optimum and the model is right (a wrong instrument model biases the result, as the third item above shows). The recordings are synthetic, made by `make_data.py` from the same model. Related: [Instruments](../../../reference/instruments.md), [the tutorial](../../../tutorials/04-measured-data.md).
+## Limits
+
+The fit is a local linearised estimate: the error bars assume the parameters are close to the optimum and the model is right (a wrong instrument model biases the result, as the third item above shows). The recordings are synthetic, made by `make_data.py` from the same model. Related: [Instruments](../../../reference/instruments.md), [the tutorial](../../../tutorials/04-measured-data.md).

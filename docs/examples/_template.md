@@ -2,17 +2,21 @@
 
 One paragraph that says what the example shows, with its main number (this paragraph is "summary" in example.json, word for word).
 
-**The story.** What physical situation is modelled and why it matters, in plain English. Say which published result or analytic formula the run
+What physical situation is modelled and why it matters, in plain English. Say which published result or analytic formula the run
 is checked against.
 
 ![hero](hero.png)
 
 ![what the animation shows](animation.gif)
 
-**Layout** (`script_name.py`): the system and run parameters that matter (elements, lengths, energies, wavelengths, physics switches), in SI units
+## What it models
+
+In `script_name.py`: the system and run parameters that matter (elements, lengths, energies, wavelengths, physics switches), in SI units
 with the unit in the name. Say how long the script takes.
 
-**Run it** in the example folder. The two tabs run the same simulation and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and print the same key numbers.
 
 === "CLI"
 
@@ -59,9 +63,13 @@ the output of the script, as printed (the numbers quoted here must match a fresh
 checks passed
 ```
 
-**What it shows.** Each number of the output explained against its reference (formula, paper, other example), with the agreement.
+## What you get
 
-**Limits.** What the model leaves out and what would change if it were included. Link to the related examples and reference pages.
+Each number of the output explained against its reference (formula, paper, other example), with the agreement.
+
+## Limits
+
+What the model leaves out and what would change if it were included. Link to the related examples and reference pages.
 
 <!--
 Files in the folder: README.md (this structure), example.json, the script, make_figures.py (optional), hero.png, animation.gif (optional).
@@ -75,5 +83,7 @@ folder: `import ultrafast as uf`, the builders of `ultrafast.build` for what you
 example's own .ufs; it prints the CLI's key numbers in the CLI's format (G4: `:.4G`, B-integral G3: `:.3G`, transmission `:.2f} %`).
 python/tests/test_readme_snippets.py runs every snippet at quick fidelity with ULTRAFAST_STRICT_OPTIONS=1; build/example_check.py runs
 them at full fidelity and checks the quoted output. A README without a CLI equivalent keeps the two tabs: CLI = the script command.
+Tell the story in plain text: the paragraph after the summary has no label (no "The story.", "Setup:", "Result:"); the four headings
+(What it models, Run it, What you get, Limits) are for navigation only and the linter requires them in this order.
 Check: python build/example_lint.py. The linter checks structure and metadata only; it does not run the example.
 -->

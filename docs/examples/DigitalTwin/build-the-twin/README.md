@@ -2,7 +2,7 @@
 
 A digital twin fitted to spectra at five pulse energies recovers the hidden filter and nonlinear phase, predicts two held-out energies with credible bands, and flags a twin that only fits its training data.
 
-**The story.** A lab has a spectral filter and a Kerr-like element, read by a spectrometer. The written description says the filter is
+A lab has a spectral filter and a Kerr-like element, read by a spectrometer. The written description says the filter is
 centred at 1030 nm, 12 nm wide, and that the nonlinear phase is 2 rad/µJ. The lab is in fact 1033.0 nm, 8.5 nm and 3.0 rad/µJ
 (hidden in a data generator: `ultrafast_twin.synthetic`). The **digital twin** fits the engine model to spectra measured at **five pulse
 energies at once**, with one set of shared parameters, so each parameter is constrained by all the data. Then it predicts two
@@ -15,11 +15,15 @@ whether the twin can be trusted. A second lab, whose phase saturates at high ene
 
 *The animation scrubs the twin from 0.2 to 3.4 µJ with its 2σ band; dots are the measurements within 0.12 µJ.*
 
-**Layout** (`build_twin.py`): `ultrafast_twin.init` writes a project (`twin.json`, `system.ufs`, `data/*.csv`); `project.fit()` runs
+## What it models
+
+In `build_twin.py`: `ultrafast_twin.init` writes a project (`twin.json`, `system.ufs`, `data/*.csv`); `project.fit()` runs
 the fitting plugin's multi-condition fit: parameters `filter.fwhmNm`, `filter.centerNm` and a proportional dependence
 `kerr.bRad = slope x energy`; `twin.validate()` simulates every condition with 12 draws from the fit covariance.
 
-**Run it** in the example folder. The CLI tab runs the example's script (which also checks its results); the Python tab is its core, with the same
+## Run it
+
+Run it in the example folder. The CLI tab runs the example's script (which also checks its results); the Python tab is its core, with the same
 numbers. The same workflow from the command line is `ultrafast twin init lab`, `ultrafast twin fit lab`, `ultrafast twin validate lab`
 (set `ULTRAFAST_PYTHON` to a Python that has NumPy and the `ultrafast` package).
 
@@ -94,11 +98,15 @@ numbers. The same workflow from the command line is `ultrafast twin init lab`, `
     saturating lab verdict: fits-training-only
     ```
 
-**What it shows.** The fit recovers the hidden centre, width and slope within their stated uncertainty (centre 1033.008 ± 0.006 nm,
+## What you get
+
+The fit recovers the hidden centre, width and slope within their stated uncertainty (centre 1033.008 ± 0.006 nm,
 width 8.497 ± 0.010 nm, slope 2.9998 ± 0.0020 rad/µJ). The held-out energies are predicted at the noise level (chi² per point 0.98 and 0.90, 95 % of the points inside
 the 2σ band; the band is calibrated). The saturating lab is the acceptance case: the twin still fits poorly even its training data (chi² 2 to 15 per point) and its prediction of the held-out
 energies is off by chi² 12 and 180 per point; the report flags it `fits-training-only`. A twin that did not hold out data would
 have called it a decent fit.
 
-**Limits.** The lab is synthetic: the noise is Gaussian and the model is the right one. The validation rules (flag above 3 x the
+## Limits
+
+The lab is synthetic: the noise is Gaussian and the model is the right one. The validation rules (flag above 3 x the
 training chi² or below 80 % coverage) are stated in `ultrafast_twin/validate.py`, not tuned.

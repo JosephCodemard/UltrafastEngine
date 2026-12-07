@@ -2,7 +2,7 @@
 
 A 1 ps, 400 µJ pulse at 1030 nm is frequency doubled in 2 mm of LBO (type I, XY plane) with 52.5 % energy conversion (210.1 µJ at 515 nm in 808.5 fs) and a 0.985° angular acceptance; the radial model across the beam gives 47.4 %.
 
-**The story.** The pump line for [the non-collinear OPCPA](../nopcpa-bbo/README.md). The crystal element follows **one main beam**: it
+The pump line for [the non-collinear OPCPA](../nopcpa-bbo/README.md). The crystal element follows **one main beam**: it
 enters as the 1030 nm fundamental and leaves as the 515 nm second harmonic (`"output": "sh"`). The unconverted fundamental is not lost:
 `"record": ["fundamental"]` keeps it as a by-product. The 1-D model uses an overlap of Gaussian modes, which is exact at low conversion and
 an estimate at high conversion; the radial (Hankel) run computes the conversion point by point across the beam and shows the
@@ -13,13 +13,17 @@ difference (52.5 % against 47.4 %). Energy closes to 3e-8 of the input (`energyB
 *Left: the pulses before and after the crystal. Right: the efficiency of the same crystal as it is tilted away from the phase-matching
 angle. `python plot.py` draws this figure from `results/`.*
 
-**Layout** (`shg.ufs`, `run.json`, `run-radial.json`): `shg` (`crystal` LBO, `lengthM` = 2e-3, type I `shg` with `cut` auto, Gaussian
+## What it models
+
+In `shg.ufs`, `run.json`, `run-radial.json`: `shg` (`crystal` LBO, `lengthM` = 2e-3, type I `shg` with `cut` auto, Gaussian
 `beam` of `w0M` = 1.3e-3, `output` sh, `record` fundamental), then 5 cm of air (`gap`). Pulse: Gaussian, `centerWavelengthM` = 1.03e-6,
 `durationFwhmS` = 1e-12, `energyJ` = 400e-6, `repRateHz` = 1e3; `selfSteepening` on. Instruments: `conversion`, two `phaseMatchingCurve`
 (angle `rangeDeg` = 1.0 and wavelength `rangeM` = 20e-9), a spectrometer and the pulse summary. `run-radial.json` has
 `transverse` radial with 48 points and a `beamProfile` instead of the curves. The two runs take under 1 s.
 
-**Run it** in the example folder. The two tabs run the same two simulations and print the same key numbers. The run in `results/` is
+## Run it
+
+Run it in the example folder. The two tabs run the same two simulations and print the same key numbers. The run in `results/` is
 the input of [the OPCPA example](../nopcpa-bbo/README.md).
 
 === "CLI"
@@ -89,7 +93,9 @@ the input of [the OPCPA example](../nopcpa-bbo/README.md).
       second harmonic beam radius 1.01 mm, M2 = 1.003
     ```
 
-**What it shows.** What to look at in `results/summary.json`:
+## What you get
+
+What to look at in `results/summary.json`:
 
 * `elements[0].values` - `phiDeg` (the cut found by `"cut": "auto"`: 13.8 deg), `deffPmPerV` (0.82 pm/V),
   `conversionEfficiency` (~52 %), `energy_sh_J`, `energy_fundamental_J`.
@@ -114,7 +120,9 @@ wings. The right panel is the efficiency of the same crystal as it is tilted awa
 it falls to half of its maximum at +-0.49 deg, which is the 0.985 deg FWHM angular acceptance reported by
 `phaseMatchingCurve_shg`. This tells you how accurately the crystal has to be aligned.
 
-**Limits.** The 1-D run uses a Gaussian-mode overlap, exact at low conversion and an estimate at 52 %; the radial run resolves the
+## Limits
+
+The 1-D run uses a Gaussian-mode overlap, exact at low conversion and an estimate at 52 %; the radial run resolves the
 beam profile but keeps one transverse model per crystal. For what each crystal model includes (walk-off, absorption, acceptance) see
 the [crystal reference](../../../reference/crystals.md).
 

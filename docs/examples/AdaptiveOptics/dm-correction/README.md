@@ -2,7 +2,7 @@
 
 A 10 x 10 deformable mirror, calibrated and run in a closed loop, restores the focus of a beam with defocus, astigmatism and coma (Strehl 0.32 to about 0.9).
 
-**The story.** A laser beam picks up defocus, astigmatism and coma on its way to the experiment (0.30, 0.20 and 0.15 waves rms) and
+A laser beam picks up defocus, astigmatism and coma on its way to the experiment (0.30, 0.20 and 0.15 waves rms) and
 its focus is smeared out: the focal peak is 0.32 of the diffraction limit (the Strehl ratio). A 10 x 10 actuator deformable mirror
 (`ao` plugin), a wavefront sensor and a few lines of control restore it. The example measures the aberration, **calibrates** the
 mirror by poking every actuator (the interaction matrix), **corrects** in one shot, and **closes the loop** with an integrator.
@@ -17,11 +17,15 @@ The Zernike decomposition of the same wavefront before and after (`ultrafast.plo
 
 ![Zernike decomposition](zernike.png)
 
-**Layout** (`dm_correction.py`): Gaussian source (1 mm radius, 1030 nm) → aberration screen (a `modulator`) → `deformableMirror`
+## What it models
+
+In `dm_correction.py`: Gaussian source (1 mm radius, 1030 nm) → aberration screen (a `modulator`) → `deformableMirror`
 (10 x 10, 0.4 mm pitch, Gaussian influence with 15 % coupling) → [`wavefrontSensor` instrument, 16 lenslets] → lens (f = 0.5 m) →
 camera (`beamProfile`). Each measurement is one engine run (about 0.1 s). `ultrafast_ao.DmBench` builds this bench.
 
-**Run it** in the example folder. The CLI tab runs the example's script (which also checks its results); the Python tab is its core, with the same output.
+## Run it
+
+Run it in the example folder. The CLI tab runs the example's script (which also checks its results); the Python tab is its core, with the same output.
 
 === "CLI"
 
@@ -109,7 +113,9 @@ camera (`beamProfile`). Each measurement is one engine run (about 0.1 s). `ultra
     checks passed
     ```
 
-**What it shows.** The one-shot zonal correction (command = minus the control matrix times the slopes) takes the Strehl ratio from
+## What you get
+
+The one-shot zonal correction (command = minus the control matrix times the slopes) takes the Strehl ratio from
 0.32 to about 0.9; fitting Zernike modes and commanding exactly those gives about 0.97, because the mirror then does not chase the noise of
 the lenslet array. The closed loop is an integrator: each step removes the fraction `gain` of the remaining error, so the slope rms
 falls by `1 - gain = 0.30` per step (measured 0.30, the dashed line in the figure). The loop settles at about 0.9, the zonal limit:
@@ -118,6 +124,8 @@ the mirror has 10 x 10 actuators and cannot make the finest part of the wavefron
 The noise-driven numbers (zonal and loop Strehl, slope rms) differ in the second digit between macOS and Linux, so they are quoted
 as bounds or to one digit.
 
-**Limits.** The device is idealised (no hysteresis or creep; see [the plugin page](../../../plugins/ao.md)). The sensor is the engine's
+## Limits
+
+The device is idealised (no hysteresis or creep; see [the plugin page](../../../plugins/ao.md)). The sensor is the engine's
 ideal zonal `wavefrontSensor`; the physical lenslet model is `ultrafast.algorithms.control.shack_hartmann`. Strehl is the ratio of the
 focal peak fluences of the aberrated and the unaberrated beam, refined between pixels.

@@ -2,7 +2,7 @@
 
 A 250 fs, 4 µJ pulse at 1030 nm crosses 6.35 mm of fused silica with a B-integral of 0.667 rad; self-phase modulation broadens the spectrum so that an ideal compressor shortens the pulse to 189 fs, close to its 184 fs transform limit.
 
-**The story.** The smallest complete example: an AR-coated plate with the beam focused to its centre. The Kerr effect adds a phase
+The smallest complete example: an AR-coated plate with the beam focused to its centre. The Kerr effect adds a phase
 proportional to the instantaneous power, φ_NL(t) = γ P(t) L (self-phase modulation), which creates new frequencies without changing
 the pulse envelope. The peak of that phase is the B-integral, B = (2π/λ) n2 ∫ I dz, which the engine integrates along the focus. The
 plate (6.35 mm) is much shorter than the Rayleigh range in the silica (π w0² n / (M² λ) ≈ 58 mm), so the hand estimate
@@ -10,13 +10,17 @@ B ≈ (2π/λ) n2 I_peak L with the waist intensity (15.0 MW peak power, I_peak 
 
 ![Spectrum and pulse before and after the plate](spm-plate.png)
 
-**Layout** (`plate.ufs`, `run.json`): `interface` (Air to FusedSilica, coating `AR1030` with `R` = 0.002), `bulk` FusedSilica with
+## What it models
+
+In `plate.ufs`, `run.json`: `interface` (Air to FusedSilica, coating `AR1030` with `R` = 0.002), `bulk` FusedSilica with
 `lengthM` = 6.35e-3 and a Gaussian `beam` (`w0M` = 120e-6 at `zWaistM` = 3.175e-3, the plate centre, `m2` = 1.1), the back interface, and
 0.5 m of air. Pulse: Gaussian, `centerWavelengthM` = 1.03e-6, `durationFwhmS` = 250e-15, `energyJ` = 4e-6, `repRateHz` = 100e3.
 Physics: `selfSteepening` and `raman` on; adaptive stepper with `tolerance` 1e-6. Instruments: spectrometer (`resolutionM` = 0.1e-9),
 autocorrelator, ideal compressor, pulse summary. About 1 s.
 
-**Run it** in the example folder. The two tabs run the same simulation and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and print the same key numbers.
 
 === "CLI"
 
@@ -64,7 +68,7 @@ autocorrelator, ideal compressor, pulse summary. About 1 s.
     ideal compressor: 189 fs, peak 18.4 MW, GDD -6074 fs^2
     ```
 
-**What it shows.**
+## What you get
 
 * **B-integral** 0.667 rad (`results/summary.json` → `totals.bIntegralRad`, and `elements[1]` for the plate): the plate alone, as the
   interfaces and the air add nothing at this intensity. `criticalPowerRatio` there is 3.55: see **Limits**.
@@ -81,7 +85,9 @@ autocorrelator, ideal compressor, pulse summary. About 1 s.
 "overrides": [ { "target": "material:FusedSilica", "property": "n2", "value": 2.2e-20 } ]
 ```
 
-**Limits.** The peak power is 3.55 times the critical power for self-focusing in silica, and the engine warns because the plate is
+## Limits
+
+The peak power is 3.55 times the critical power for self-focusing in silica, and the engine warns because the plate is
 simulated in 1-D: Kerr lensing would shrink the beam inside the plate and raise the B-integral. Add `"transverse": {"model": "radial"}`
 to the plate to resolve diffraction and Kerr lensing (see [spatial Kerr](../../Nonlinear/spatial-kerr/README.md) and the
 [transverse reference](../../../reference/transverse.md)). The n2 of the catalogue is about 30 % uncertain (the run notes say so).

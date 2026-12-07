@@ -2,7 +2,7 @@
 
 A transform element (residual dispersion, gain narrowing, post-pulse, ASE pedestal) is fitted to a spectrum, a d-scan, a cross-correlator trace and a power reading (chi² 93 000 to 4158; GDD 818 ± 35 fs² against a true 800 fs²), then the fitted line is run on a new seed and the measured output field is propagated back to the seed (105 fs and 0.998 mJ against 100 fs and 1 mJ).
 
-**The story.** A CPA line on paper: a stretcher (+100 000 fs², −300 000 fs³) and a compressor that undoes it exactly. In the lab the compressed
+A CPA line on paper: a stretcher (+100 000 fs², −300 000 fs³) and a compressor that undoes it exactly. In the lab the compressed
 pulse is 157 fs instead of 100 fs, the spectrum is narrower, and the contrast trace shows a post-pulse and a pedestal. The recordings are synthetic:
 `make_data.py` made them from the same line with hidden true values and added noise, so every fitted number can be checked against the answer. The example:
 
@@ -14,7 +14,9 @@ pulse is 157 fs instead of 100 fs, the spectrum is narrower, and the contrast tr
 2. **reuses** the fitted line on a different seed pulse (`run-new-input.json`);
 3. **propagates backward** the measured output field to find the seed (`run-backward.json`).
 
-**Layout** (`line.ufs`, `run-fit.json`, `run-new-input.json`, `run-backward.json`): a 100 fs, 1030 nm, 1 mJ Gaussian seed on a 40 ps grid of 16384 points
+## What it models
+
+In `line.ufs`, `run-fit.json`, `run-new-input.json`, `run-backward.json`: a 100 fs, 1030 nm, 1 mJ Gaussian seed on a 40 ps grid of 16384 points
 through a stretcher, the transform `lab` and a compressor. The fit takes about 3 s (54 runs); the other runs under a second.
 
 ```jsonc
@@ -45,7 +47,9 @@ automatically. The levels are in dB because contrast features span decades. The 
 | `power.json` | power meter | 2 % uncertainty |
 | `output_field.csv` | the output field (spectrum and phase, as a d-scan retrieval gives it) | for the backward run |
 
-**Run it** in the example folder. The two tabs run the same three steps (fit, new seed, backward) and print the same numbers; the CLI tab prints
+## Run it
+
+Run it in the example folder. The two tabs run the same three steps (fit, new seed, backward) and print the same numbers; the CLI tab prints
 more lines (every instrument's rms error), the Python tab pins `fidelity="full"` because quick fidelity drops instruments. Later runs read
 `results-fit/fitted-system.ufs`, the fit's output: `line.ufs` with plain numbers in place of the fit objects.
 
@@ -138,7 +142,9 @@ more lines (every instrument's rms error), the Python tab pins `fidelity="full"`
       reconstructed seed: 105.3 fs, 0.9982 mJ
     ```
 
-**What it shows.** Quote the fitted values with their uncertainty: a fit that lands within its error bar of a value is noise at the last digit, and the
+## What you get
+
+Quote the fitted values with their uncertainty: a fit that lands within its error bar of a value is noise at the last digit, and the
 digits below are the ones that do not move between runs.
 
 | | true | fitted |
@@ -179,6 +185,8 @@ note), then the stretcher. The reconstructed seed is 105 fs and 0.998 mJ (true: 
 the spectral wings the seed had, and no measurement downstream can bring them back. The seed is written to `results-backward/reconstructed-pulse.json`,
 ready to use as the `pulse` of another run.
 
-**Limits.** The error bars are linearised around the optimum and assume the model is right; the recordings are synthetic, made by `make_data.py` from
+## Limits
+
+The error bars are linearised around the optimum and assume the model is right; the recordings are synthetic, made by `make_data.py` from
 the same line. The ASE pedestal is a model (a fixed seed and duration), so its level is a contrast, not a spectrum. Related: [Fitting plugin](../../../plugins/fitting.md)
 (every option), [measured data](../../Diagnostics/measured-data/README.md).

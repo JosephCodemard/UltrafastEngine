@@ -2,13 +2,17 @@
 
 A 250 fs, 6.5 µJ pulse crosses a 12-pass Herriott cell in air (mirrors R = 1 m, spacing 0.5 m, waist 0.38 mm) with a 1 mm fused-silica plate at the waist: the plate more than doubles the B-integral (0.342 rad against 0.155 rad), shortens the compressed pulse from 249.8 fs to 235.6 fs and, through 12 coherent AR ghosts, puts a post-pulse of -32.4 dB at +9.75 ps behind it.
 
-**The story.** A hybrid multipass cell (MPC) takes its nonlinearity from a thin glass plate and from the air of the cell. The plate gives the spectral broadening; it also gives the pedestal, because each pass makes a ghost (the part reflected twice inside the plate) 2 n_g d / c = 9.75 ps behind the pulse. This example follows the whole workflow of such a cell with synthetic data only: mode matching (`ultrafast.calc.multipass`), spectra with and without the plate, the calibration of the input energy against a recorded output spectrum and power, a contrast measurement with a third-order cross-correlator (TOCC), and the decomposition of the pedestal into its sources. Checks: the 12 identical ghosts add in amplitude, so the post-pulse is 12² R² (R = 0.002 per face) = -32.4 dB; the fit recovers the true input energy (6.5 µJ) to 0.3 %; the input pedestal energy in the first window equals the integral of the recorded trace to 6 %.
+A hybrid multipass cell (MPC) takes its nonlinearity from a thin glass plate and from the air of the cell. The plate gives the spectral broadening; it also gives the pedestal, because each pass makes a ghost (the part reflected twice inside the plate) 2 n_g d / c = 9.75 ps behind the pulse. This example follows the whole workflow of such a cell with synthetic data only: mode matching (`ultrafast.calc.multipass`), spectra with and without the plate, the calibration of the input energy against a recorded output spectrum and power, a contrast measurement with a third-order cross-correlator (TOCC), and the decomposition of the pedestal into its sources. Checks: the 12 identical ghosts add in amplitude, so the post-pulse is 12² R² (R = 0.002 per face) = -32.4 dB; the fit recovers the true input energy (6.5 µJ) to 0.3 %; the input pedestal energy in the first window equals the integral of the recorded trace to 6 %.
 
 ![Spectra with and without the plate, the cross-correlator trace and the sources of the pedestal](hero.png)
 
-**Layout** (`make_mpc.py`, `cell.ufs`, `cell_empty.ufs`, `run.json`, `run-fit.json`, `run-contrast.json`, `hybrid_mpc.py`): 12 passes (`reentrant_separation(R, 12, 2)` = 0.5 m, so the spot pattern closes after 12 passes), each pass an `Air` `bulk` of 0.2495 m, the `plate` (1 mm fused silica, AR coating R = 0.002 per face, `ghosts` on), a second air `bulk`, and a mirror (R = 0.9995, -50 fs² per bounce). Every element carries its Gaussian beam (`w0M` = 0.377 mm, M² = 1, waist at the cell centre). Pulse: sech², 1030 nm, 250 fs, 6.5 µJ. The system is written by `make_mpc.py` with the Python builders. The recordings in `data/` are synthetic and written by `make_data.py`: an output spectrum with a 0.6 % floor and 1 % noise, a power-meter value and a TOCC trace with zeros below its floor. The true input energy is 6.5 µJ; the fit starts from 5 µJ. About 25 s in all.
+## What it models
 
-**Run it** in the example folder. The CLI tab runs the files; the Python tab is the whole workflow in one script.
+In `make_mpc.py`, `cell.ufs`, `cell_empty.ufs`, `run.json`, `run-fit.json`, `run-contrast.json`, `hybrid_mpc.py`: 12 passes (`reentrant_separation(R, 12, 2)` = 0.5 m, so the spot pattern closes after 12 passes), each pass an `Air` `bulk` of 0.2495 m, the `plate` (1 mm fused silica, AR coating R = 0.002 per face, `ghosts` on), a second air `bulk`, and a mirror (R = 0.9995, -50 fs² per bounce). Every element carries its Gaussian beam (`w0M` = 0.377 mm, M² = 1, waist at the cell centre). Pulse: sech², 1030 nm, 250 fs, 6.5 µJ. The system is written by `make_mpc.py` with the Python builders. The recordings in `data/` are synthetic and written by `make_data.py`: an output spectrum with a 0.6 % floor and 1 % noise, a power-meter value and a TOCC trace with zeros below its floor. The true input energy is 6.5 µJ; the fit starts from 5 µJ. About 25 s in all.
+
+## Run it
+
+Run it in the example folder. The CLI tab runs the files; the Python tab is the whole workflow in one script.
 
 === "CLI"
 
@@ -123,7 +127,7 @@ A 250 fs, 6.5 µJ pulse crosses a 12-pass Herriott cell in air (mirrors R = 1 m,
       window after  5.73E-04 of the output: input 4.42E-09, ghosts 5.73E-04, raman -1.66E-06, nonlinear -2.86E-06
     ```
 
-**What it shows.**
+## What you get
 
 * **Mode matching.** `eigenmode` gives the mode of the empty cell (stability parameter -0.5, waist 0.377 mm at the centre, 0.435 mm on the mirrors) and `reentrance` confirms that 12 passes at order 2 close exactly. The plate must not move the cell towards its stability edge: the Kerr lens of the plate (`kerr_focal_length_m`, second-moment definition) is 53 m at 6.5 µJ, far above the limit L/4 = 0.125 m ([Calculators](../../../reference/calculators.md#multipass-cell-toolkit-calccell-pure-python)).
 * **With and without the plate.** The plate adds 0.19 rad of B (0.342 against 0.155 rad, the air alone) and costs 4.8 % of the energy (24 AR faces at 0.2 %, `energyTransmission` 94.83 % against 99.44 %). The output spectrum is 1 % narrower at half maximum but its wings are wider: the transform limit of the output falls from 249.5 fs to 234.4 fs, and the ideal compressor reaches 235.6 fs. The engine warns that the plate carries 5.4 times the critical power for self-focusing. In a 1-D model that is a conservative rule; the Kerr lens of 53 m says the beam is not changed by the plate, so the run is valid (the run keeps the warning, `strictValidity` is off).
@@ -139,4 +143,6 @@ A 250 fs, 6.5 µJ pulse crosses a 12-pass Herriott cell in air (mirrors R = 1 m,
 * A pulse shaper behind the cell: `ultrafast_ao.optimise_shaper` ([Adaptive optics](../../../plugins/ao.md)).
 * Your own recordings instead of `data/`: [Importing measured data](../../../reference/measured-data-import.md).
 
-**Limits.** The model is 1-D with a fixed Gaussian beam per pass: the Kerr lens of the plate and the matching of the beam to the cell are not computed by the run (the cell design is; see `cellMode` in [Components](../../../reference/components.md#multipass-cell-mode-cellmode) for the self-consistent mode). All passes use the same beam, so beam breathing between the mirrors is the one of the empty cell. The air is nonlinear (Kerr and delayed rotational Raman) with catalogue values marked approximate; the run reports them. Related: [Argon multipass cell](../mpc-argon/README.md), [Delayed light](../../Diagnostics/delayed-light/README.md), [Delayed light reference](../../../reference/delayed-light.md).
+## Limits
+
+The model is 1-D with a fixed Gaussian beam per pass: the Kerr lens of the plate and the matching of the beam to the cell are not computed by the run (the cell design is; see `cellMode` in [Components](../../../reference/components.md#multipass-cell-mode-cellmode) for the self-consistent mode). All passes use the same beam, so beam breathing between the mirrors is the one of the empty cell. The air is nonlinear (Kerr and delayed rotational Raman) with catalogue values marked approximate; the run reports them. Related: [Argon multipass cell](../mpc-argon/README.md), [Delayed light](../../Diagnostics/delayed-light/README.md), [Delayed light reference](../../../reference/delayed-light.md).

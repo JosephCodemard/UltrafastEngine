@@ -2,7 +2,7 @@
 
 Ten 3 mm fused-silica plates rotate the polarisation ellipse of a digitised 1030 nm pulse (ellipticity 0.3, 3 µJ, B = 1.39 rad) by 10.23 deg, within 2 % of the analytic 10.07 deg; a simulated OSA trace after the plates agrees with the recording to 0.43 % rms.
 
-**The story.** Elliptically polarised light rotates its ellipse in a Kerr medium (nonlinear ellipse rotation, NER). This example sends a
+Elliptically polarised light rotates its ellipse in a Kerr medium (nonlinear ellipse rotation, NER). This example sends a
 measured -- digitised -- 1030 nm spectrum with ellipticity 0.3 through ten 3 mm fused-silica plates and compares the rotation with
 the analytic result, θ(t) = B(t) sin 2χ [(1 − fR)/3 + fR b/2] (electronic Kerr only: B sin 2χ / 3), averaged over the pulse as the
 polarimeter does. It also shows what the engine does with a digitised spectrum (sorting, merging, background removal) and how a
@@ -14,14 +14,18 @@ recording after the plates is compared. The physics is in
 *Left: the raw digitised file (grey dots), the cleaned input (dashed) and the output after ten plates (solid). Right: the simulated
 spectrum, blurred to the OSA's resolution, on the recording. `python plot.py` draws this figure from `results/`.*
 
-**Layout** (`plates.ufs`, `run.json`, `data/`): ten `bulk` elements of fused silica (`lengthM` = 3e-3, constant `beam` of
+## What it models
+
+In `plates.ufs`, `run.json`, `data/`: ten `bulk` elements of fused silica (`lengthM` = 3e-3, constant `beam` of
 `radiusM` = 150e-6, AR ghosts with `frontReflectance` = `backReflectance` = 0.002). Pulse: a measured spectrum
 (`data/spectrum_digitised.csv`, `background` auto, `threshold` 0.002), `energyJ` = 3e-6, polarisation `angleDeg` = 0 and
 `ellipticity` = 0.3. Physics: `selfSteepening` off. Instruments: a polarimeter at the input and one at the end, and a spectrometer
 `osa` (1010 to 1050 nm, step 0.1 nm) compared with `data/spectrum_osa.csv` (`resolutionM` = 0.5e-9). The run takes about 1 s; `ner.py`
 (four runs) a few seconds.
 
-**Run it** in the example folder. The two tabs run the same simulation and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and print the same key numbers.
 
 === "CLI"
 
@@ -102,7 +106,7 @@ isotropic, b = 0                             9.45       9.31
 off (electronic Kerr only)                  11.53      11.34
 ```
 
-**What it shows.**
+## What you get
 
 * **The digitised spectrum.** `data/spectrum_digitised.csv` is what a digitiser hands over: 950 to 1110 nm, a flat floor of 0.66 % of the
   peak, 29 rows out of wavelength order, one repeated wavelength and a little noise. The three "Measured spectrum" lines above are what
@@ -127,6 +131,8 @@ off (electronic Kerr only)                  11.53      11.34
   itself, this agreement tests the Kerr and dispersion model, not the input. `ultrafast-plot results` draws the comparison in
   `measurements.png`.
 
-**Limits.** A constant beam (plane-wave NER): no Kerr lensing and no spatial effects; the analytic formula assumes a Gaussian pulse
+## Limits
+
+A constant beam (plane-wave NER): no Kerr lensing and no spatial effects; the analytic formula assumes a Gaussian pulse
 shape and ignores dispersion. The digitised input has no phase (flat phase assumed). Related: [spatial Kerr](../spatial-kerr/README.md),
 [Measured data](../../../reference/measured-data.md).

@@ -2,7 +2,7 @@
 
 A 300 fs, 5 mJ pulse through a stretcher, an uncoated window and a Kerr medium: the window's ghost (relative intensity 1.1e-3, 29 ps after the main pulse) becomes a pre-pulse at -30.6 dB after compression (post-pulse -26.6 dB), and the pre-pulse worsens by 20 dB per decade of energy above 1 mJ.
 
-**The story.** Stretcher → uncoated window (its ghost is a post-pulse) → Kerr medium → compressor. The Kerr medium turns the
+Stretcher → uncoated window (its ghost is a post-pulse) → Kerr medium → compressor. The Kerr medium turns the
 ghost into a pre-pulse after compression: the ghost passes through the medium with the main pulse and picks up a nonlinear phase, so the
 compressor moves it ahead of the main pulse. A third-order cross-correlator measures both. The check is the scaling: the pre-pulse
 intensity grows as B², that is 20 dB per decade of energy. Walk-through: [Tutorial 5](../../../tutorials/05-contrast.md).
@@ -12,14 +12,18 @@ intensity grows as B², that is 20 dB per decade of energy. Walk-through: [Tutor
 *Left: what a third-order cross-correlator records after the compressor. Right: the pre-pulse contrast against pulse energy.
 `python plot.py` draws the figure from `results/` and `study-results/`.*
 
-**Layout** (`chain.ufs`, `run.json`, `study.json`): `stretcher` and `compressor` (`dispersion`, `gddFs2` = ±5.0e6), `window` (`plate`,
+## What it models
+
+In `chain.ufs`, `run.json`, `study.json`: `stretcher` and `compressor` (`dispersion`, `gddFs2` = ±5.0e6), `window` (`plate`,
 FusedSilica, `thicknessM` = 3e-3, `ghosts` of 1 order: R² about 1.1e-3, 29 ps after the main pulse), `rod` (`bulk` YAG,
 `lengthM` = 0.02, `nonlinear`, constant beam of `radiusM` = 0.5e-3, standing in for the amplifier). Pulse: Gaussian,
 `centerWavelengthM` = 1.03e-6, `durationFwhmS` = 300e-15, `energyJ` = 5e-3, with an exponential `pedestal` of `level` 1e-6. Instruments: a
 third-order `crossCorrelator` (±60 ps, `dynamicRangeDb` 100, probes at ±29 ps), `contrast` and the pulse summary. `study.json` scans
 `pulse/energyJ` from 0.1 mJ to 10 mJ in 9 log steps. The run takes under 1 s and the study about 3 s.
 
-**Run it** in the example folder. The two tabs run the same simulation and study and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and study and print the same key numbers.
 
 === "CLI"
 
@@ -87,7 +91,7 @@ third-order `crossCorrelator` (±60 ps, `dynamicRangeDb` 100, probes at ±29 ps)
       10.000 mJ: B = 3.784 rad, pre-pulse -24.3 dB, post-pulse -23.0 dB, FWHM 1066 fs
     ```
 
-**What it shows.**
+## What you get
 
 Where the numbers are:
 
@@ -108,7 +112,9 @@ energies the curve flattens onto the correlator's own artefact floor at about -5
 New features used: plate ghosts, `pulse.pedestal`, the `crossCorrelator` instrument, parameter studies, and the
 planner's B estimate after the stretcher.
 
-**Limits.** The rod is a 1-D Kerr medium with a constant beam: at 5 mJ its peak power is 70 times the critical power for self-focusing, so
+## Limits
+
+The rod is a 1-D Kerr medium with a constant beam: at 5 mJ its peak power is 70 times the critical power for self-focusing, so
 the engine warns that Kerr lensing is not modelled and the B-integral and the pre-pulse level are upper estimates for a real beam. The ghost
 is a single plate echo, not a full multiple-reflection train. See [Tutorial 5](../../../tutorials/05-contrast.md) and the
 [instruments reference](../../../reference/instruments.md).

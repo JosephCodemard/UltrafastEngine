@@ -202,13 +202,27 @@ What the model leaves out, what the engine warns about, and what to use instead 
 
 The template is `docs/examples/_template.md` (in the repository; not a site page); `build/example_lint.py` checks its structure and
 `example.json`. Sections in order: title (= `title` in `example.json`), one summary paragraph with the main number
-(= `summary`, word for word), **The story.** (the physics and the reference it is checked against), `hero.png` (and
-optionally `animation.gif`), **Layout** (the parameters that matter, in SI with the key names; run time), the commands,
-the script's output as printed (it must match a fresh run: `/example-check`), **What it shows.** (each number against its
-reference), **Limits.** (what is left out; links). Model: [Raman self-frequency shift](../examples/Fibres/raman-soliton-shift/README.md).
+(= `summary`, word for word), the story in plain paragraphs (the physics and the reference it is checked against), `hero.png` (and
+optionally `animation.gif`), then four plain headings in this order: `## What it models` (the parameters that matter, in SI with the
+key names; run time), `## Run it` (the commands, and the script's output as printed: it must match a fresh run, `/example-check`),
+`## What you get` (each number against its reference), `## Limits` (what is left out; links). Model:
+[Raman self-frequency shift](../examples/Fibres/raman-soliton-shift/README.md).
 
-**Run it** (examples with `"python": true` in `example.json`; all examples once every example has a tab) sits between **Layout**
-and **What it shows.**: two content tabs that run the same simulation and print the same key numbers. Model:
+**Tell the story; no form labels.** The text after the title reads as a short narrative, not as a filled-in form. No line starts with
+a bold label such as "The story.", "Layout", "Setup:" or "Result:"; `build/example_lint.py` rejects them. Headings are for
+navigation only. Before and after, from the Raman and the spm-plate READMEs:
+
+```markdown
+Before:  **The story.** A short soliton is so broad in frequency that its blue edge can pump its red edge through Raman scattering. ...
+After:   A short soliton is so broad in frequency that its blue edge can pump its red edge through Raman scattering. ...
+
+Before:  **What it shows.** The log-log slope of the shift rate against T0 is -4.3 (Gordon: -4): the scaling is reproduced. ...
+After:   ## What you get
+         The log-log slope of the shift rate against T0 is -4.3 (Gordon: -4): the scaling is reproduced. ...
+```
+
+The `## Run it` section (examples with `"python": true` in `example.json`; all examples once every example has a tab) holds
+two content tabs that run the same simulation and print the same key numbers. Model:
 [SPM in a fused-silica plate](../examples/GettingStarted/spm-plate/README.md).
 
 ````markdown

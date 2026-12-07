@@ -2,7 +2,7 @@
 
 A phase-only SLM with 256 grey levels turns a Gaussian beam into a smiley, a square, a ring and a spot array (Gerchberg-Saxton holograms), up to a full 1920 x 1080 panel.
 
-**The story.** A spatial light modulator writes only phase, yet the focus of a lens behind it can be any pattern. The
+A spatial light modulator writes only phase, yet the focus of a lens behind it can be any pattern. The
 Gerchberg-Saxton algorithm finds the phase: iterate between the SLM plane (a known Gaussian beam, free phase) and the focal plane
 (the wanted amplitude, free phase). Here the hologram is quantised to **256 grey levels (8 bit)** *inside* the loop, written to the
 `slm` element, and the engine propagates the beam through the lens. A smiley face, a square, a ring and a 3 x 3 spot array
@@ -14,14 +14,18 @@ Gerchberg-Saxton algorithm finds the phase: iterate between the SLM plane (a kno
 
 *The far field after 1, 2, 3, ... 60 iterations, with the amplitude error beside it.*
 
-**Layout** (`slm_shaping.py`): Gaussian beam (1.4 mm radius, 800 nm) → `slm` (256 x 256 pixels of 20 µm, 256 linear grey levels) →
+## What it models
+
+In `slm_shaping.py`: Gaussian beam (1.4 mm radius, 800 nm) → `slm` (256 x 256 pixels of 20 µm, 256 linear grey levels) →
 lens f = N dx² / λ = 128 mm → camera. With this focal length the engine's focal-plane pixels are exactly the FFT bins of the
 hologram, so the design and the engine result share one lattice. The panel is shifted by half a pixel (`offset_x_m`, `offset_y_m` = -pitch/2) so that its pixel
 centres lie on the engine's grid points: the grid has a sample on the axis, an even panel has a pixel *edge* there, and without the shift every grid cell would average two
 pixels. The reference in the output is an exact NumPy propagation of the same sampled field: Gaussian x quantised hologram x thin lens, angular spectrum over f
 (`exact_prediction`).
 
-**Run it** in the example folder. The CLI tab runs the example's script (which also checks its results); the Python tab is its core, with the same output.
+## Run it
+
+Run it in the example folder. The CLI tab runs the example's script (which also checks its results); the Python tab is its core, with the same output.
 
 === "CLI"
 
@@ -219,7 +223,9 @@ pixels. The reference in the output is an exact NumPy propagation of the same sa
     checks passed
     ```
 
-**What it shows.** 90-91 % of the light lands on the pixels of the smiley, the square and the ring (the GS design predicts 87-89 %). The sharper the target, the more
+## What you get
+
+90-91 % of the light lands on the pixels of the smiley, the square and the ring (the GS design predicts 87-89 %). The sharper the target, the more
 light a GS hologram leaves elsewhere: the weighted-GS spot array puts 41 % of the light into the nine spots.
 
 **What was checked, and a finding.** The numbers after "against the exact propagation" are the relative L2 distance between the engine's focal fluence and the exact
@@ -242,6 +248,8 @@ Quantisation: `quantisation.png` compares the GS error with an ideal phase, 256 
 
 ![full panel](full-panel.png)
 
-**Limits.** Patterns stay inside the inner half of the focal window: the periodic FFT of a pixelated hologram repeats the pattern
+## Limits
+
+Patterns stay inside the inner half of the focal window: the periodic FFT of a pixelated hologram repeats the pattern
 at the diffraction orders and the engine's absorbing edge removes what the FFT would wrap round. The default SLM birefringence
 preset is generic and unverified; this example runs at a single wavelength so it does not enter.

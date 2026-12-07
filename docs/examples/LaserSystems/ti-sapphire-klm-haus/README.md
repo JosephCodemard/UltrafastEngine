@@ -2,7 +2,7 @@
 
 A Haus master-equation model of an 80 MHz Kerr-lens mode-locked Ti:sapphire laser starts from quantum noise and settles after 5925 round trips into a single 74.1 fs soliton of 825 pJ, 4 % above the 71.3 fs of the soliton area theorem.
 
-**The story.** The master-equation model of a Kerr-lens mode-locked (KLM) Ti:sapphire laser at 80 MHz
+The master-equation model of a Kerr-lens mode-locked (KLM) Ti:sapphire laser at 80 MHz
 ([oscillator reference](../../../reference/oscillators.md)). The laser starts from one photon per mode of noise. Each round trip applies:
 
 * saturated gain with a 100 nm bandwidth;
@@ -17,13 +17,17 @@ The check is the soliton area theorem: with GDD and SPM balanced, the pulse dura
 
 *`ultrafast-plot results` draws the start-up figure (`results/plots/oscillator.png`).*
 
-**Layout** (`laser.ufs`, `run.json`): an `oscillator` (`model` haus, `repRateHz` = 80e6, `outputCoupler` = 0.05, gain `smallSignalGain` =
+## What it models
+
+In `laser.ufs`, `run.json`: an `oscillator` (`model` haus, `repRateHz` = 80e6, `outputCoupler` = 0.05, gain `smallSignalGain` =
 1.5, `saturationEnergyJ` = 5e-9, `bandwidthM` = 100e-9, `lossPerRoundTrip` = 0.02, `gddFs2` = -500, `spmRadPerW` = 1.5e-6, `kerrLens`
 absorber with `modulationDepth` = 0.03 and `kappaPerW` = 3e-8, `start` noise, at most 8000 round trips), then 3 mm of fused silica and a
 chirped-mirror pair outside the laser. The pulse in `run.json` only sets the grid (4096 points, 8 ps window); the oscillator starts from
 noise. Instruments: spectrometer, autocorrelator and power meter at the laser, the ideal compressor at the end. About 2 s.
 
-**Run it** in the example folder. The two tabs run the same simulation and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and print the same key numbers.
 
 === "CLI"
 
@@ -76,7 +80,7 @@ noise. Instruments: spectrometer, autocorrelator and power meter at the laser, t
       soliton area theorem 71.3 fs (ratio 1.04), B per round trip 0.30 rad
     ```
 
-**What it shows.**
+## What you get
 
 | | |
 |---|---|
@@ -98,7 +102,9 @@ area theorem predicts from the GDD, the SPM strength and the pulse energy.
 `kappaPerW` (stronger mode-locking), or `"saturationEnergyJ": 20e-9` (more energy than one soliton can carry:
 the laser becomes unstable or multi-pulses).
 
-**Limits.** The Haus model is a lumped master equation: one round trip is a fixed sequence of gain, loss, dispersion and SPM on a 1-D
+## Limits
+
+The Haus model is a lumped master equation: one round trip is a fixed sequence of gain, loss, dispersion and SPM on a 1-D
 pulse, with no transverse mode, no cavity alignment and no gain dynamics within a round trip (see the
 [oscillator reference](../../../reference/oscillators.md)). The Kerr-lens modulation is a fast saturable absorber with the stated
 `kappaPerW`, not a computed mode-size change. A SESAM oscillator in a full system is in [Yb laser system](../yb-laser-system/README.md).

@@ -2,7 +2,7 @@
 
 A compressor written grating by grating (1200 lines/mm, 45°): the spatial chirp opens to 28.3 mm per 100 nm after the first pair and closes to zero after the second, and the total GDD of -1.547 ps² equals Treacy's formula for two pairs.
 
-**The story.** A compressor on the command line. Each `grating` and slant path is its own element, so the beam tracker follows the
+A compressor on the command line. Each `grating` and slant path is its own element, so the beam tracker follows the
 spatial chirp through the line ([Components](../../../reference/components.md)). The second pair is the mirror image of the first, so the
 spatial chirp opens and closes exactly. The check is Treacy's formula, GDD = -λ³ g / (2π c² d² cos³β) for one pair at the normal
 separation g = L cosβ, with two pairs in the line. The 100 fs, 1 µJ pulse enters as a Gaussian beam of waist 2 mm.
@@ -11,11 +11,15 @@ separation g = L cosβ, with two pairs in the line. The 100 fs, 1 µJ pulse ente
 
 *The overview figure of this example's run (`python make_figures.py` redraws it; the file is `hero.png`).*
 
-**Layout** (`compressor.ufs`, `run.json`): `g1` (`grating`, `linesPerMm` = 1200, `aoiDeg` = -45, order 1), the slant path `a` (`gap`,
+## What it models
+
+In `compressor.ufs`, `run.json`: `g1` (`grating`, `linesPerMm` = 1200, `aoiDeg` = -45, order 1), the slant path `a` (`gap`,
 0.2 m), `g2` (`aoiDeg` = 31.930705, order -1), `mid` (0.05 m), `g3` (`aoiDeg` = 45), `b` (0.2 m) and `g4` (`aoiDeg` = -31.930705). Pulse:
 Gaussian, `centerWavelengthM` = 1030e-9, `durationFwhmS` = 100e-15, `energyJ` = 1e-6; `inputBeam` Gaussian, `w0M` = 2e-3. Under 1 s.
 
-**Run it** in the example folder. The two tabs run the same simulation and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and print the same key numbers.
 
 === "CLI"
 
@@ -76,12 +80,16 @@ Gaussian, `centerWavelengthM` = 1030e-9, `durationFwhmS` = 100e-15, `energyJ` = 
     Treacy, two pairs  -1547449 fs2
     ```
 
-**What it shows.** The pulse leaves the line stretched to 42.85 ps: the compressor is run alone, so it stretches an unchirped 100 fs pulse
+## What you get
+
+The pulse leaves the line stretched to 42.85 ps: the compressor is run alone, so it stretches an unchirped 100 fs pulse
 (a negative GDD of -1.55 ps² acts on it like a positive one). The second pair is the mirror image of the first, so the spatial chirp opens
 (28.3 mm per 100 nm after `a`) and closes (0.000 mm after `b`), and the total GDD is that of two single passes: -1547449 fs² against
 -1547449 fs² from Treacy, equal to the six digits printed. The GDD changes sign inside a pair because a slant path adds its own
 dispersion before the second grating removes more.
 
-**Limits.** The tracker carries the spatial chirp as a first-order beam property: the beam is not resolved on a transverse grid, so
+## Limits
+
+The tracker carries the spatial chirp as a first-order beam property: the beam is not resolved on a transverse grid, so
 beam clipping and grating aperture are not modelled. The grating efficiency is not set here (T = 100 %). See [Components](../../../reference/components.md)
 and the [stretcher and compressor](../stretcher-compressor/README.md) example for the analytic pair.

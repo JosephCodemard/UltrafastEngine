@@ -2,7 +2,7 @@
 
 A 30 fs, 2 nJ oscillator pulse at 800 nm is stretched, amplified in an auto-ejected 11-round-trip Ti:sapphire regen pumped by 10 mJ at 532 nm to 1.81 mJ (gain 9 × 10⁵) and recompressed to 41.1 fs, against a 34.3 fs transform limit.
 
-**The story.** The classic 1 kHz CPA front end. The pulse is stretched by an ideal stretcher (GDD 1.5 ps², TOD), amplified in a regen
+The classic 1 kHz CPA front end. The pulse is stretched by an ideal stretcher (GDD 1.5 ps², TOD), amplified in a regen
 pumped by a Q-switched, frequency-doubled laser (10 mJ at 532 nm, double pass, 200 ns before injection), ejected automatically at the
 energy maximum and recompressed. The regen solves the rate equations of the crystal between and during the round trips; the checks are
 internal: the extracted energy must follow from the stored energy, and the compressor (tuned with the `compressor` instrument) must give
@@ -12,14 +12,18 @@ back a pulse close to the transform limit of the narrowed spectrum.
 
 *`ultrafast-plot results` draws this figure (`results/plots/gain.png`).*
 
-**Layout** (`regen.ufs`, `run.json`): an ideal `dispersion` stretcher (`gddS2` = 1.5e-24, `todS3` = 1e-39), the `regen` amplifier
+## What it models
+
+In `regen.ufs`, `run.json`: an ideal `dispersion` stretcher (`gddS2` = 1.5e-24, `todS3` = 1e-39), the `regen` amplifier
 (`geometry` regenerative, `roundTrips` auto, 2 passes per round trip, Ti:sapphire of `lengthM` = 12e-3, `slices` 16, `modeRadiusM` =
 0.45e-3, pulsed pump of `energyJ` = 10e-3 at 532 nm, `radiusM` = 0.5e-3, double pass, `delayS` = 200e-9; cavity loss 6 % per round trip
 and 40 mm of fused silica per round trip as the Pockels cell and polariser), and an ideal `dispersion` compressor (GDD and TOD
 tuned). Pulse: Gaussian, `centerWavelengthM` = 800e-9, `durationFwhmS` = 30e-15, `energyJ` = 2e-9, `repRateHz` = 1000. The grid needs 512k points
 (30 fs bandwidth stretched to hundreds of ps), so the run takes about 7 s.
 
-**Run it** in the example folder. The two tabs run the same simulation and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and print the same key numbers.
 
 === "CLI"
 
@@ -72,7 +76,7 @@ tuned). Pulse: Gaussian, `centerWavelengthM` = 800e-9, `durationFwhmS` = 30e-15,
       spectrum 31.4 nm -> 28.6 nm, centroid 800.2 -> 802.9 nm
     ```
 
-**What it shows.**
+## What you get
 
 | quantity | value |
 |---|---|
@@ -97,7 +101,9 @@ trips of sapphire and silica (≈ 30 000 fs²) leave a 2.4 ps pulse. `el_regen_e
 from 2 nJ. The pulse train is only 4 pulses long: at 1 kHz, the 3.2 µs upper-state lifetime forgets each pulse
 before the next one.
 
-**Limits.** The oscillator is an ideal pulse, the stretcher and compressor are ideal dispersion elements (no grating loss, no spatial
+## Limits
+
+The oscillator is an ideal pulse, the stretcher and compressor are ideal dispersion elements (no grating loss, no spatial
 chirp), and the cavity is a lumped round trip (loss and fused-silica path), not a ray trace. The thermal lens is reported and not applied
 in the 1-D amplifier. The Ti:sapphire cross sections are catalogue values; the run lists the approximate ones in `unverifiedInputs`.
 See [Yb multipass CPA](../yb-multipass-cpa/README.md) for a multipass amplifier and the [gain reference](../../../reference/gain.md).

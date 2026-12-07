@@ -2,13 +2,17 @@
 
 From a mirror's reflectance and GDD curves, `fit_stack` returns 17 stacks that all fit; their layers differ from the hidden mirror by 15 nm rms, yet the hidden gamma_c lies within 0.8 standard deviations of their mean at every wavelength from 840 to 1000 nm.
 
-**The story.** A vendor sends R(lambda) and a GDD curve, never the layers, and the nonlinear behaviour of a coating (gamma_c = n2 Leff) depends on the layers. Many layer sequences reproduce the same two curves within the noise and the resolution of the instruments, so the inverse problem has no single answer. `coatings.fit_stack` does not pretend otherwise: it fits an ensemble of stacks and reports the quantity that matters, gamma_c(lambda) and its spread. This example uses synthetic data so the answer is known: a hidden 36-layer double-chirped mirror with 4 % rms random thickness errors is measured with an emulated spectrophotometer (2 nm slit) and white-light interferometer (400 fs window), with noise, and then fitted without knowing its layers. See [Reverse engineering](../../../plugins/coatings.md#reverse-engineering-an-ensemble-of-stacks) for the objective, the acceptance rule and its limits.
+A vendor sends R(lambda) and a GDD curve, never the layers, and the nonlinear behaviour of a coating (gamma_c = n2 Leff) depends on the layers. Many layer sequences reproduce the same two curves within the noise and the resolution of the instruments, so the inverse problem has no single answer. `coatings.fit_stack` does not pretend otherwise: it fits an ensemble of stacks and reports the quantity that matters, gamma_c(lambda) and its spread. This example uses synthetic data so the answer is known: a hidden 36-layer double-chirped mirror with 4 % rms random thickness errors is measured with an emulated spectrophotometer (2 nm slit) and white-light interferometer (400 fs window), with noise, and then fitted without knowing its layers. See [Reverse engineering](../../../plugins/coatings.md#reverse-engineering-an-ensemble-of-stacks) for the objective, the acceptance rule and its limits.
 
 ![hero](hero.png)
 
-**Layout** (`reverse_engineer.py`): hidden mirror: `double_chirped` 36 layers, Bragg wavelengths 780 to 1060 nm, thicknesses scaled by random factors (4 % rms, seed 7). Measured at 820 to 1000 nm in 91 points, noise 0.002 in R and 10 fs^2 in GDD. Fit: chirped family, 34 to 38 layers, 24 starts, seed 1, carrier 920 nm, n2 6.2e-19 (H) and 2.5e-20 m^2/W (L). About 4 s on four cores.
+## What it models
 
-**Run it** in the example folder. The coatings plugin is a Python API, so the CLI tab runs the script, which also draws the figure; the Python tab is its plot-free core.
+In `reverse_engineer.py`: hidden mirror: `double_chirped` 36 layers, Bragg wavelengths 780 to 1060 nm, thicknesses scaled by random factors (4 % rms, seed 7). Measured at 820 to 1000 nm in 91 points, noise 0.002 in R and 10 fs^2 in GDD. Fit: chirped family, 34 to 38 layers, 24 starts, seed 1, carrier 920 nm, n2 6.2e-19 (H) and 2.5e-20 m^2/W (L). About 4 s on four cores.
+
+## Run it
+
+Run it in the example folder. The coatings plugin is a Python API, so the CLI tab runs the script, which also draws the figure; the Python tab is its plot-free core.
 
 === "CLI"
 
@@ -79,10 +83,12 @@ From a mirror's reflectance and GDD curves, `fit_stack` returns 17 stacks that a
         print("best member has %d layers, the hidden mirror %d: the layers cannot be compared one by one" % (len(acc[0]["stack"]["layers"]), len(hidden["layers"])))
     ```
 
-**What it shows.**
+## What you get
 
 1. **The ensemble.** 17 of the 24 starts are accepted (chi-squared of 145 at best against the threshold 205, for 182 data points); their layer counts are 34 to 38, and the hidden mirror has 36. The layers are not recovered: the best member differs from them by 15 nm rms (the layers are 28 to 237 nm thick).
 2. **gamma_c is recovered.** At the carrier the hidden gamma_c is 5.94e-24 m^3/W and the ensemble gives 6.78e-24 +- 1.3e-24; over 840 to 1000 nm the hidden curve stays within 0.8 standard deviations of the mean (the dashed line in the figure is inside the shaded band). The relative spread is 7 to 26 % depending on the wavelength: it is the honest uncertainty of what the two curves say about the nonlinearity. The peak field enhancement is 9.43 +- 0.56.
 3. **The layers are not the answer.** The fit to R and GDD is good for every accepted member (middle panel: the members' GDD curves lie on top of each other) while the stacks differ. Report gamma_c with its spread, not a layer table.
 
-**Limits.** The hidden mirror uses the same chirp law, materials and n2 as the fit, so there is no index or model error: with a real mirror the ensemble is narrower than the truth (see the [plugin page](../../../plugins/coatings.md#reverse-engineering-an-ensemble-of-stacks)). The ensemble is a heuristic spread (multistart plus randomised maximum likelihood), not exact posterior samples; the 5 and 95 % points are rough with 17 members. Outside the measured band gamma_c is not constrained. One noise seed is shown; `CoatingFitTests` checks the recovery for a fixed seed and the plugin page says how many were checked.
+## Limits
+
+The hidden mirror uses the same chirp law, materials and n2 as the fit, so there is no index or model error: with a real mirror the ensemble is narrower than the truth (see the [plugin page](../../../plugins/coatings.md#reverse-engineering-an-ensemble-of-stacks)). The ensemble is a heuristic spread (multistart plus randomised maximum likelihood), not exact posterior samples; the 5 and 95 % points are rough with 17 members. Outside the measured band gamma_c is not constrained. One noise seed is shown; `CoatingFitTests` checks the recovery for a fixed seed and the plugin page says how many were checked.

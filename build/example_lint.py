@@ -9,10 +9,12 @@ For each converted folder the linter checks:
 * ``example.json`` is JSON with the keys ``title``, ``summary``, ``group``, ``script``, ``plugins`` (list), ``figures`` (list), ``wave`` (int);
   ``group`` is the parent folder; ``script`` and every figure exist in the folder;
 * the README starts with ``# <title>`` (the same text), the next paragraph is the ``summary``;
-* the README has the bold labels ``**The story.**``, ``**Layout**``, ``**What it shows.**`` and ``**Limits.**`` in this order;
+* the README tells the story in plain narrative: the paragraph after the summary has no label, and no line starts with a bold form
+  label (``**The story.**``, ``**Layout**``, ``**Run it**``, ``**What it shows.**``, ``**Limits.**``, ``Story:``);
+* it has the headings ``## What it models``, ``## Run it``, ``## What you get`` and ``## Limits`` in this order;
 * it has a ``bash`` block that runs the script, and every relative link and image of the README exists;
 * with ``"python": true`` in ``example.json`` (optional key, default false; set it when the README gets its Python tab, WP D1): the
-  bold label ``**Run it**`` between ``**Layout**`` and ``**What it shows.**``, a content tab ``=== "CLI"`` followed by a tab
+  a content tab ``=== "CLI"`` followed by a tab
   ``=== "Python"``, and in the Python tab at least one snippet (a ```python fence directly after the line ``<!-- snippet -->``;
   ``build/readme_snippets.py``). ``python/tests/test_readme_snippets.py`` runs the snippets.
 
@@ -33,8 +35,9 @@ REPO = Path(__file__).resolve().parents[1]
 EXAMPLES = REPO / "docs" / "examples"
 KEYS = {"title": str, "summary": str, "group": str, "script": str, "plugins": list, "figures": list, "wave": int}
 OPTIONAL = {"python": bool}
-LABELS = ["**The story.**", "**Layout**", "**What it shows.**", "**Limits.**"]
-PYTHON_LABELS = ["**The story.**", "**Layout**", "**Run it**", "**What it shows.**", "**Limits.**"]
+HEADINGS = ["## What it models", "## Run it", "## What you get", "## Limits"]
+# Form labels that are not allowed any more (the text tells the story; headings give the navigation).
+FORBIDDEN = re.compile(r"^(\*\*(The story|Story|Layout|Run it|Setup|Result|What it shows|What to look at|Limits)\b[^*]*\*\*|Story:)", re.M)
 _LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)\)")
 
 
@@ -78,13 +81,16 @@ def lint_folder(folder: Path) -> List[str]:
     if not paras or paras[0] != meta["summary"].strip():
         out.append("%s: the first paragraph of the README must be the summary of example.json" % rel)
     python = meta.get("python") is True
+    for m in FORBIDDEN.finditer(text):
+        out.append("%s: line %d starts with the form label %s: tell the story in plain text (docs/examples/_template.md)"
+                   % (rel, text.count("\n", 0, m.start()) + 1, m.group(0)))
     pos = -1
-    for lab in PYTHON_LABELS if python else LABELS:
-        i = text.find("\n" + lab)
+    for head in HEADINGS:
+        i = text.find("\n" + head + "\n")
         if i < 0:
-            out.append("%s: README lacks the label %s" % (rel, lab))
+            out.append("%s: README lacks the heading '%s'" % (rel, head))
         elif i < pos:
-            out.append("%s: label %s is out of order (template: %s)" % (rel, lab, ", ".join(PYTHON_LABELS if python else LABELS)))
+            out.append("%s: heading '%s' is out of order (template: %s)" % (rel, head, ", ".join(HEADINGS)))
         else:
             pos = i
     blocks = re.findall(r"```bash\n(.*?)```", text, re.S)

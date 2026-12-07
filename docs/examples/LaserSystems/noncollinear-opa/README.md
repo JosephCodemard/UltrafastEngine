@@ -2,7 +2,7 @@
 
 A 1030 nm pulse is doubled in BBO, the 515 nm pump reaches a second BBO crystal through an arm tilted by 4° (2.42° inside the crystal, BBO's magic angle) and amplifies an 800 nm, 10 nJ seed to 14.1 µJ, with an idler of 7.8 µJ leaving at 11.3° and a Manley-Rowe residual of -2e-8.
 
-**The story.** A NOPA in a Branched system. A 1030 nm, 300 fs, 60 µJ pulse is doubled in BBO. The second harmonic goes to an arm tilted by
+A NOPA in a Branched system. A 1030 nm, 300 fs, 60 µJ pulse is doubled in BBO. The second harmonic goes to an arm tilted by
 4° and pumps a second BBO crystal. The 800 nm seed is a virtual input on that crystal's `signal` port. The crystal takes the crossing angle
 from the arm's tilt, so no angle is typed into the crystal. The checks are the conservation laws: the idler leaves with the transverse
 momentum the pump has left, k_i sin β = k_p sin α (balance 0), and the photon numbers add up (the Manley-Rowe residual is -2e-8).
@@ -11,13 +11,17 @@ momentum the pump has left, k_i sin β = k_p sin α (balance 0), and the photon 
 
 *The overview figure of this example's run (`python make_figures.py` redraws it; the file is `hero.png`).*
 
-**Layout** (`nopa.ufs`, `run.json`): `shg` (`crystal` BBO, `lengthM` = 1e-3, `cut` auto, type I second harmonic, Gaussian beam of
+## What it models
+
+In `nopa.ufs`, `run.json`: `shg` (`crystal` BBO, `lengthM` = 1e-3, `cut` auto, type I second harmonic, Gaussian beam of
 `w0M` = 400e-6), the `arm` (`delay` with `tiltXRad` = 0.06981317, 4°), and `nopa` (BBO, `lengthM` = 2e-3, `cut` auto, `opa` type I,
 `mainRole` pump, the seed on the `signal` port: Gaussian, `centerWavelengthM` = 800e-9, `durationFwhmS` = 100e-15, `energyJ` = 10e-9,
 `delayS` auto; the idler and the pump leave on virtual ports). Pulse: Gaussian, `centerWavelengthM` = 1030e-9, `durationFwhmS` = 300e-15,
 `energyJ` = 60e-6. Under 1 s.
 
-**Run it** in the example folder. The two tabs run the same simulation and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and print the same key numbers.
 
 === "CLI"
 
@@ -73,7 +77,9 @@ momentum the pump has left, k_i sin β = k_p sin α (balance 0), and the photon 
     signal 14.12 uJ from a 10 nJ seed; idler 7.81 uJ; Manley-Rowe residual -2e-08
     ```
 
-**What it shows.** The crystal's face is normal to the seed, which enters along the lab axis. The pump arm's tilt is therefore the pump's
+## What you get
+
+The crystal's face is normal to the seed, which enters along the lab axis. The pump arm's tilt is therefore the pump's
 external angle. Inside the crystal the pump refracts to 2.42°, close to BBO's broadband "magic" angle for 515 nm pumping (about 2.4° to
 2.55°). `cut: "auto"` solves the phase matching for that geometry (cut 21.96°).
 
@@ -82,6 +88,8 @@ The idler takes the transverse momentum of the pump, k_i sin β = k_p sin α. It
 
 The seed's `"delayS": "auto"` centres it on the pump inside the crystal, whatever group delay the pump picked up in the first crystal.
 
-**Limits.** This is the 1-D model with Gaussian overlap. The coupling falls as the pump and the seed part along the crystal. The geometric
+## Limits
+
+This is the 1-D model with Gaussian overlap. The coupling falls as the pump and the seed part along the crystal. The geometric
 smearing across the beams is reported as `geometricSmearingS` (77 fs here) but is not propagated; a Cartesian grid carries it. The gain is
 saturated here, and depletion is uniform across the beam in 1-D. See [Crystals](../../../reference/crystals.md#non-collinear-opa-and-dfg).

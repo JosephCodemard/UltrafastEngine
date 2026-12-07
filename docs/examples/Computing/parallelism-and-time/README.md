@@ -2,7 +2,7 @@
 
 The same Gaussian blur on N x N pixels for N from 64 to 1024, done by the engine, by numpy FFTs and by the time light needs (4 f / c, 0.43 ns to 6.83 ns): a direct digital convolution costs N⁴ multiply-accumulates, and the engine's wall time is the cost of simulating the light, not the physical time.
 
-**The story.** The same Gaussian blur on N x N pixels (pitch 20 µm; the aperture and the focal length f = N dx² / λ grow with N), done three ways:
+The same Gaussian blur on N x N pixels (pitch 20 µm; the aperture and the focal length f = N dx² / λ grow with N), done three ways:
 by the engine, by numpy (two FFTs and a product: the digital way), and "optically" (the light crosses 4 f once, plus an assumed
 sensor exposure). The comparison is about how the cost of each scales with N; the numbers of the second table are machine dependent
 and are not quoted as results.
@@ -11,10 +11,14 @@ and are not quoted as results.
 
 ![animation](animation.gif)
 
-**Layout** (`scaling.py`): the 4f blur of [optical-convolution](../optical-convolution/README.md) with N = 64, 128, 256, 512 and 1024 (800 nm, rms 40 µm, a disc and a bar as the scene);
+## What it models
+
+In `scaling.py`: the 4f blur of [optical-convolution](../optical-convolution/README.md) with N = 64, 128, 256, 512 and 1024 (800 nm, rms 40 µm, a disc and a bar as the scene);
 the sensor exposure is assumed to be 1 µs. The whole example takes a few seconds; the largest engine run (N = 1024) about 2 s.
 
-**Run it** in the example folder. The CLI tab runs the script (`--max 256` for a quicker run); the Python tab times one size, N = 256, with the
+## Run it
+
+Run it in the example folder. The CLI tab runs the script (`--max 256` for a quicker run); the Python tab times one size, N = 256, with the
 builders and prints its row of the first table.
 
 === "CLI"
@@ -82,7 +86,7 @@ To draw the figures: `python make_figures.py` (optional).
 The second table of the script (wall times) is machine dependent and is printed but not quoted here. On the machine that wrote this README it read
 (seconds; N = 64 … 1024): engine 0.02, 0.07, 0.2, 0.4, 1.6; digital FFT 0.00004, 0.00016, 0.0008, 0.0035, 0.021; optical about 10⁻⁶.
 
-**What it shows.**
+## What you get
 
 * *Digital cost* of the convolution: a direct sum is N⁴ multiply-accumulates; with FFTs it is of order N² log N, and the measured FFT time
   grows with a log-log slope of about 1.1 against the pixel count.
@@ -93,6 +97,8 @@ The second table of the script (wall times) is machine dependent and is printed 
 
 The agreement of the engine with numpy is printed per N: the relative l2 error is at most 1.3 x 10⁻³ (printed as a bound, never below 10⁻³).
 
-**Limits.** The optical time is a model, not a measurement. A real processor also pays for loading the scene and the filter (an SLM refreshes in
+## Limits
+
+The optical time is a model, not a measurement. A real processor also pays for loading the scene and the filter (an SLM refreshes in
 milliseconds) and for reading the result; those, not the transit, set its speed. The wall times and slopes depend on the machine, the number of threads and the FFT provider, so
 only their order is stated.
