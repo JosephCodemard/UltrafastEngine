@@ -153,25 +153,27 @@ namespace UltrafastEngine.Plugins.Coatings
             for (int l = 0; l < n2.Length; l++)
             {
                 string name = s.LayerNames[l], mat = s.Layers[l].Material.Name;
-                if (map != null && map.Has(name)) n2[l] = map.GetDouble(name, 0);
-                else if (map != null && mat != null && map.Has(mat)) n2[l] = map.GetDouble(mat, 0);
+                string key = map == null ? null : FilmLayerSelector.FindKey(s.LayerNames, MaterialNames(s), l, map.Keys);
+                if (key != null) n2[l] = map.GetDouble(key, 0);
                 else { n2[l] = s.Layers[l].Material.N2; if (n2[l] == 0 && !unset.Contains(mat ?? name)) unset.Add(mat ?? name); }
             }
             if (unset.Count > 0) notes.Add("n2 = 0 for " + string.Join(", ", unset) + " (no n2M2PerW entry and catalogue n2 0)");
             return n2;
         }
 
+        internal static List<string> MaterialNames(Stack s) => s.Layers.Select(x => x.Material.Name).ToList();
+
         private static CarrierSpec ReadCarriers(JsonObject c, Stack s)
         {
-            string m = c.GetString("material", null) ?? throw new JsonException("carriers needs \"material\" (the layers, by material or layer name, where the carriers are made).");
+            if (!c.Has("material")) throw new JsonException("carriers needs \"material\" (the layers where the carriers are made: a layer name, a material name or catalogue alias, or a layer index). " + FilmLayerSelector.Describe(s.LayerNames, MaterialNames(s)) + ".");
+            string m = c["material"].Kind == JsonKind.String ? c["material"].AsString() : c["material"].ToString();
             var cs = new CarrierSpec
             {
                 Material = m,
-                Layer = Enumerable.Range(0, s.Layers.Count).Select(l => string.Equals(s.Layers[l].Material.Name, m, StringComparison.OrdinalIgnoreCase) || string.Equals(s.LayerNames[l], m, StringComparison.OrdinalIgnoreCase)).ToArray(),
+                Layer = FilmLayerSelector.Select(s.LayerNames, MaterialNames(s), c["material"], "carriers", "\"material\""),
                 SigmaK = c.GetRequiredDouble("sigmaK", "carriers"), NeutralDensityM3 = c.GetRequiredDouble("neutralDensityM3", "carriers"),
                 EffectiveMass = c.GetDouble("effectiveMass", 1), CollisionTimeS = c.GetDouble("collisionTimeS", double.PositiveInfinity)
             };
-            if (!cs.Layer.Any(x => x)) throw new JsonException("carriers: no layer of the stack is made of \"" + m + "\".");
             double k = c.GetRequiredDouble("order", "carriers"); cs.K = (int)Math.Round(k);
             if (cs.K < 1 || Math.Abs(k - cs.K) > 1e-9) throw new JsonException("carriers.order must be a whole number >= 1.");
             if (cs.SigmaK < 0 || !(cs.NeutralDensityM3 > 0) || !(cs.EffectiveMass > 0) || !(cs.CollisionTimeS > 0)) throw new JsonException("carriers: sigmaK >= 0, neutralDensityM3 > 0, effectiveMass > 0 and collisionTimeS > 0 are required.");

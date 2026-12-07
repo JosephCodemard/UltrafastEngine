@@ -68,7 +68,7 @@ jobs:
           python build/sync_roadmap.py --check
       - name: Tests that need no engine
         run: |
-          python -m pytest -q python/tests/test_wp3.py python/tests/test_mcp.py
+          python -m pytest -q python/tests/test_public_docs.py python/tests/test_mcp.py
           python -m pytest -q python/tests/test_release.py -k zosapi
         env: { PYTHONDONTWRITEBYTECODE: "1" }
 

@@ -9,19 +9,19 @@ operator of a `transform` element) and the two slower levels that validate it (a
 described below.
 
 The plugin is compiled into the NativeAOT library (`UF_WITH_COATINGS`) and ships as a plugin folder for the hosted
-engine. Its functions are JSON commands (`coatings.*`) reached from the CLI, the C API (`uf_command`) and Python
+engine. Its functions are JSON commands (`coatings.*`) reached from the CLI (`ultrafast command <name> request.json`, see [below](#from-the-command-line)), the C API (`uf_command`) and Python
 (`ultrafast.command`); the Python module `ultrafast_coatings` wraps them and returns NumPy arrays. Tests: `CoatingsTests`
 (C#), `test_coatings_plugin.py`. Worked examples: [below](#worked-examples).
 
 ## What is in the plugin
 
-| need | where | work package |
+| need | where |
 |---|---|---|
-| thin-film materials (Ta2O5, SiO2, ... with Sellmeier fits, n2 and a status for each value) | [Materials](../reference/materials.md#thin-film-materials) | K4 |
-| response, group delay, GDD, field map, stored energy, measurement emulation, causal completion | [Functions](#functions) | K4 |
-| a starting design (Bragg, chirped, double-chirped, Gires-Tournois), manufacturing tolerances | [Design generators](#design-generators), [Tolerances](#tolerances-monte-carlo-and-the-delta-method) | K5, K6 |
-| reverse engineering of a measured mirror, with the spread of gamma_c | [Reverse engineering](#reverse-engineering-an-ensemble-of-stacks) | K10 |
-| first design numbers: B against air, damage margin, carriers | [Calculators](#calculators), `n2_leff` and `mirror_report` in [Functions](#functions) | K7, K8b |
+| thin-film materials (Ta2O5, SiO2, ... with Sellmeier fits, n2 and a status for each value) | [Materials](../reference/materials.md#thin-film-materials) |
+| response, group delay, GDD, field map, stored energy, measurement emulation, causal completion | [Functions](#functions) |
+| a starting design (Bragg, chirped, double-chirped, Gires-Tournois), manufacturing tolerances | [Design generators](#design-generators), [Tolerances](#tolerances-monte-carlo-and-the-delta-method) |
+| reverse engineering of a measured mirror, with the spread of gamma_c | [Reverse engineering](#reverse-engineering-an-ensemble-of-stacks) |
+| first design numbers: B against air, damage margin, carriers | [Calculators](#calculators), `n2_leff` and `mirror_report` in [Functions](#functions) |
 | the nonlinear coating in a propagation (Level 1) | [Level 1 nonlinear coating](#level-1-nonlinear-coating) | K8a, K8b |
 | validation of Level 1 against a nonlinear transfer matrix (Level 2) and a 1-D FDTD (Level 3), `nonlinear_compare` | [Validation levels 2 and 3](#validation-levels-2-and-3) | K9 |
 
@@ -110,6 +110,33 @@ not be fitted.
 phi(omega) = -(2 omega / pi) PV integral from 0 to infinity of ln|r(omega')| / (omega'^2 - omega^2) d omega'. Assumptions: |r| = 1
 outside the table; no zeros of r in the upper half plane. A real coating can add a non-minimum-phase part (a pure delay, an all-pass
 phase) that no reflectance table can reveal, so treat the result as the part of the phase that the magnitude forces.
+
+## From the command line
+
+`ultrafast command <name> <request.json>` runs any of these commands and prints the JSON reply ([CLI reference](../reference/cli.md#json-commands)).
+With `stack.json` holding `{"stack": {"kind": "quarterWave", "design": "(HL)^10 H", "H": "Ta2O5_film", "L": "SiO2_film", "designWavelengthM": 1.03e-6}, "wavelengthsM": [1.0e-6, 1.03e-6, 1.06e-6]}`:
+
+```bash
+ultrafast command coatings.response stack.json
+```
+
+```text
+{
+  "wavelengthsM": [1E-06, 1.03E-06, 1.06E-06],
+  "s": {
+    "reflectance": [0.9985818754311051, 0.9988515308267445, 0.9985884884491364],
+    ...
+    "groupDelayFs": [2.9644708472705035, 2.8228155574174387, 2.9596858525536427],
+    "gddFs2": [5.579216312119065, -0.10804554131044636, -5.451515061219962],
+    ...
+  },
+  "p": { ... },
+  "spPhaseRad": [0, 0, 0]
+}
+```
+
+(abridged: the reply also holds `transmittance`, `absorptance`, `rRe`, `rIm`, `tRe`, `tIm`, `phaseRad` and `todFs3` for each polarisation.)
+`ultrafast command --list` names every command.
 
 ## Design generators
 
@@ -284,9 +311,7 @@ local intensity over the incident intensity at the carrier omega_c. The stack th
 n2 Leff(omega) = sum over layers of n2 integral eta(z, omega_c) w(z, omega) dz   (m^3/W),
 
 evaluated in closed form per layer at every frequency of the grid (`CoatingNonlinearity` in the core, `Physics/ThinFilmFields.cs`). Note the two field factors:
-the local intensity and the weight of the reflected wave. Since WP K8b the calculators of K7 (`b_coating_vs_air`)
-and `field_map` (`kerr_weight_m`) use the same weight; the single factor (integral of n2 |E|^2 dz) of earlier versions underestimated the coating's B for a
-mirror (a factor of 3 for a layer in front of a perfect mirror) and is gone. A stack that reflects nothing (r = 0) has no Level 1 weight.
+the local intensity and the weight of the reflected wave. The calculators (`b_coating_vs_air`) and `field_map` (`kerr_weight_m`) use the same weight. The single factor (integral of n2 |E|^2 dz) is not used: it is about 3 times too low for a layer in front of a perfect mirror. A stack that reflects nothing (r = 0) has no Level 1 weight.
 
 The pulse sees
 
@@ -296,9 +321,9 @@ over one reflection, with the omega factor (self-steepening) unless `selfSteepen
 n2 Leff(omega) I(t) omega / c at each frequency to first order in the variation of n2 Leff over the pulse band and conserves the pulse energy exactly; weighting
 only the output of the drive, i F^-1[gamma(omega) F[|A|^2 A]], changed the energy by 1.3e-2 per bounce for a 30 fs pulse on a chirped stack. It runs as a
 dispersionless core segment (n2 = n2 Leff(omega_c) / 1 um over 1 um) on the run's compute back-end; the frequency dependence is a spectral weight of the core's
-envelope problem (`NonlinearMedium.SpectralWeight`), mirrored on the GPU (one polarisation; two polarisations or a Raman response fall back to the CPU with a note).
+envelope problem (`NonlinearMedium.SpectralWeight`), mirrored on the GPU for one polarisation (two polarisations or a Raman response fall back to the CPU with a note).
 
-**Free carriers.** `carriers` names the material (or layer name) of the absorbing layers and takes the keys of the [freeCarriers](fitting.md#nonlinear-operators)
+**Free carriers.** `carriers` names the absorbing layers: a layer name (`H`), a material name (`Ta2O5_film`), a catalogue alias of the material or a layer index (from 0, or a list of them); the same rule addresses the keys of `n2M2PerW`, and an unknown name is an error that lists the valid layer and material names. `carriers` also takes the keys of the [freeCarriers](fitting.md#nonlinear-operators)
 operator (`order`, `sigmaK`, `neutralDensityM3`, `effectiveMass`, `recombinationS`, `collisionTimeS`, `avalanche`, `absorption`, `frequencyResolved`). Without
 depletion the density in a layer is rho_1 eta(z)^K, rho_1 the density at the incident intensity. The operator runs the K3 carrier segment with
 
@@ -331,9 +356,49 @@ the stepper but was not run here.
 **Assumptions of Level 1.** First order in the index change (the field pattern does not change during the pulse); no dispersion inside the stack while the
 nonlinear phase builds up (the linear reflection is applied after it); the standing-wave pattern of the carrier frequency sets the local intensity at every
 frequency; exact for s light, while for p light the isotropic Kerr index is taken as n2 |E|^2 although Ex and Ez of a standing wave are out of phase; one carrier
-material per operator; one polarisation (a pulse with a y component is an error); the spectrum inside the high-reflection band (out of band the weight grows like
+material per operator; two polarisations only at near-normal incidence (|`aoiDeg`| <= 5, see below); the spectrum inside the high-reflection band (out of band the weight grows like
 1 / |r| and the nonlinear change of |r| is not modelled: the operator warns when more than 1e-3 of the energy sits where n2 Leff exceeds 3 times its carrier
 value). How good these assumptions are is measured against Levels 2 and 3 in the next section.
+
+### Two polarisations (NER with a coating)
+
+A pulse with both components (Ex, Ey) runs through the `coating` operator at near-normal incidence, so the coating's Kerr effect combines with nonlinear
+ellipse rotation (NER), cross-phase modulation and elliptical or circular light. At 0 degrees s and p are the same wave, so one n2 Leff(omega) acts on both
+components through the core's vector Kerr term for an isotropic medium (the films have no cubic anisotropy):
+
+dA = (i omega / c) (G M + M G) / 2 A / A_eff,  M A_x = (|Ax|^2 + 2/3 |Ay|^2) Ax + 1/3 Ay^2 Ax*  (y: swap x and y),
+
+the same cross-phase (2/3) and coherent (1/3) factors as a core `bulk` element. M is a Hermitian 2x2 matrix at each time (n2 [I - (S3 / 3) sigma_y] / A_eff,
+S3 = 2 Im(Ax* Ay)), so the form keeps the energy of both components exactly. The linear part is diag(r_x, r_y) with x = `polarization` (`s` by default) and y the
+other one; at 0 degrees r_s = r_p and it is the Jones matrix r 1 of a core `mirror` with the same stack. Free carriers are made by the total intensity
+|Ax|^2 + |Ay|^2. The reported B follows the core: circular light has 2/3 of the B of linear light at the same power.
+
+* `aoiDeg` = 0: exact within Level 1.
+* 0 < |`aoiDeg`| <= 5: the run goes on with the n2 Leff of `polarization` for both components and warns with the s-p difference of n2 Leff and of r at
+  the carrier, computed from the stack.
+* |`aoiDeg`| > 5 with a y component: an error. Use a single polarisation (a polariser before the mirror, or light polarised along x) or reduce the angle.
+  Oblique incidence with two polarisations (an s-p Jones coating with its own n2 Leff for each) is planned.
+* GPU: two polarisations with the spectral weight run on the CPU with a note; one polarisation stays on the device.
+
+Four bounces off the 12-pair quarter-wave mirror of the tests (H: n = 2.1, n2 = 7e-19 m^2/W; L: n = 1.45, n2 = 2.5e-20 m^2/W; substrate 1.45; n2 Leff at the
+carrier 1.548e-25 m^3/W) with a 1 ps pulse at 1030 nm whose ellipse sits at 45 degrees with tan chi = tan 0.25 (ellipticity 0.255):
+
+```jsonc
+// system: one transform per bounce
+{ "id": "m0", "type": "transform",
+  "operators": [ { "kind": "coating", "aoiDeg": 0, "areaM2": 1e-8, "selfSteepening": false,
+                   "n2M2PerW": { "H": 7e-19, "L": 2.5e-20 },
+                   "stack": { "incident": { "n": 1.0 }, "substrate": { "n": 1.45 }, "designWavelengthM": 1030e-9,
+                              "layers": [ { "n": 2.1, "name": "H", "qwot": 1 }, { "n": 1.45, "name": "L", "qwot": 1 }, "... 25 layers, H first and last ..." ] } } ] },
+{ "id": "m1", "sameAs": "m0" }, { "id": "m2", "sameAs": "m0" }, { "id": "m3", "sameAs": "m0" }
+// run: "pulse": { "shape": "gaussian", "centerWavelengthM": 1030e-9, "durationFwhmS": 1e-12, "peakPowerW": 5.293e9,
+//                 "polarization": { "angleDeg": 45, "ellipticity": 0.2553 } }
+```
+
+The peak power 5.293 GW on 1e-8 m^2 gives B = 0.5 rad per bounce for linear light (B_lin = 2.0 rad in all); the ellipse turns by 0.3195 rad at the pulse peak; the
+isotropic-Kerr result B_lin sin(2 chi) / 3 is 0.3195 rad (agreement 1e-4). The reported B is 1.846 rad = (1 - sin^2(2 chi) / 3) B_lin. Circular light keeps its
+state to 1e-9, and at 1.5 times the power its spectrum equals that of linear light to 1e-6. The r of the stack is a common factor of both components at 0
+degrees and does not turn the ellipse. Tests: `CoatingTwoPolarisationTests`.
 
 ## Validation levels 2 and 3
 
@@ -460,7 +525,7 @@ Each analytic item has its own test in `CoatingsTests`:
 | Monte Carlo | delta-method standard deviation of R, GD, GDD (layer and material index errors), Gaussian peak prominence and FWHM, seed determinism | 4 %, 1e-3 |
 | causal completion | phase of H = (w0^2 - w^2 - i w ga)/(w0^2 - w^2 - i w gb) from |H| | 3e-4 rad |
 
-Reverse engineering (work package K10) has its tests in `CoatingFitTests`:
+Reverse engineering has its tests in `CoatingFitTests`:
 
 | item | reference | tolerance |
 |---|---|---|
@@ -482,7 +547,7 @@ The Level 1 nonlinear coating has its tests in `CoatingNonlinearTests` and `GpuT
 | CPU and GPU | the same field, density and B on OpenCL (PoCL) | 1e-9 |
 | speed | 46-pass 1-D cell with Kerr and carriers on every mirror | under 30 s |
 
-Levels 2 and 3 (work package K9) have their tests in `CoatingValidationTests` (summary in [What the levels show](#what-the-levels-show)):
+Levels 2 and 3 have their tests in `CoatingValidationTests` (summary in [What the levels show](#what-the-levels-show)):
 
 | item | reference | tolerance |
 |---|---|---|

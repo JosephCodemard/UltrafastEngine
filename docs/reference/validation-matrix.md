@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1059 tests** in 116 classes. **747** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1069 tests** in 118 classes. **757** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -25,8 +25,10 @@ Every C# test of the engine: **1059 tests** in 116 classes. **747** of them chec
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
 | [Coatings plugin: design generators and tolerances (K6)](#coatingdesigntests) | `CoatingDesignTests` | 8 | 8 |
 | [Coatings plugin: reverse engineering of a stack (K10)](#coatingfittests) | `CoatingFitTests` | 4 | 4 |
-| [Coatings: Level 1 nonlinear coating (K8a)](#coatingnonlineartests) | `CoatingNonlinearTests` | 6 | 6 |
+| [Coatings: addressing layers by name, material, alias or index; ultrafast command](#coatinglayerselectiontests) | `CoatingLayerSelectionTests` | 3 | 3 |
+| [Coatings: Level 1 nonlinear coating (K8a)](#coatingnonlineartests) | `CoatingNonlinearTests` | 7 | 7 |
 | [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
+| [Coatings: Level 1 nonlinear coating with two polarisations (B1)](#coatingtwopolarisationtests) | `CoatingTwoPolarisationTests` | 6 | 6 |
 | [Coatings: validation levels 2 and 3 of the nonlinear coating (K9)](#coatingvalidationtests) | `CoatingValidationTests` | 6 | 6 |
 | [Coatings plugin: linear analysis (K5)](#coatingstests) | `CoatingsTests` | 12 | 11 |
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#componenttests) | `ComponentTests` | 26 | 20 |
@@ -455,6 +457,16 @@ Coatings plugin: reverse engineering of a stack (K10).
 | `FreeFamily_OwnData_ZeroChi2_OwnGamma_AndGroupDelayOffsetIgnored` | Consistency: data emulated from a stack and fitted with that stack as the start (no noise, no prior draws) give chi2 = 0 and the stack's own n2 Leff (coatings.n2leff); the white-light interferometer reports the group delay up to a constant, which the fit profiles out | chi2 < 1e-12; n2 Leff 1e-12 relative; chi2 with a 250 fs offset equal to 1e-6 (rounding of the offset, carried through three LM steps) |
 | `SyntheticChirpedMirror_GammaRecoveredWithinTheEnsembleSpread_LayersNot` | WP K10 acceptance (synthetic): a double-chirped mirror with 4 % rms thickness errors, measured with a 2 nm slit, a 400 fs interferometer window and noise (R 0.002, GDD 10 fs^2); the chirped family plus free-thickness refinement (randomised maximum likelihood, Oliver et al. 1996) contains the hidden gamma_c = n2 Leff within the ensemble spread, although no member has the hidden layers | at 840-1000 nm: true gamma_c within 2 std of the ensemble mean everywhere and within [min, max] of the members at 80 % of the wavelengths (few members: the range is a noisy estimate); relative std < 10 %; the gamma_c of a carrier 60 nm away outside 2 std at half the wavelengths or more (negative control); passes for seeds 1-8 at 24 starts (16 starts failed one seed in six) |
 
+## CoatingLayerSelectionTests
+
+Coatings: addressing layers by name, material, alias or index; ultrafast command.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Carriers_AndN2_AreAddressedByLayerName_Material_Alias_AndIndex_WithIdenticalNumbers` | consistency: the H layers of a chirped Ta2O5 / SiO2 mirror addressed as layer name 'H', material 'Ta2O5', catalogue alias 'TA2O5_FILM' or by the list of their indices select the same layers | identical (0) |
+| `CommandCli_RunsAPluginCommand_FromAFileAndFromStandardInput_AndListsNames` | ultrafast command: the CLI runs the JSON commands of Commands.Execute, plugin commands included | identical numbers |
+| `UnknownLayerName_ListsTheValidLayerAndMaterialNames` | usability: a name that matches no layer is an error that says where, and lists the layer names and material names | exact text |
+
 ## CoatingNonlinearTests
 
 Coatings: Level 1 nonlinear coating (K8a).
@@ -462,6 +474,7 @@ Coatings: Level 1 nonlinear coating (K8a).
 | test | reference | tolerance |
 |---|---|---|
 | `Carriers_FromAStack_FollowTheKPhotonRate` | K-photon generation (Couairon & Mysyrowicz, Phys. Rep. 441, 47 (2007), eq. 6, no depletion): rho = sigma_K rho_n int (eta I)^K dt for a flat-top (super-Gaussian, order 10) pulse; the stack route counts the carriers with int eta^K dz over the H layers (direct quadrature of the field here), so the mean density over the H layers and the absorbed energy K hbar omega0 A sigma_K rho_n int int (eta I)^K dz dt are exact | 3e-3 (the density is sampled before each time step; depletion about 1e-3) |
+| `CoatingOperator_AddressesLayersByNameMaterialAndIndex` | consistency: the coating operator's carriers.material and n2M2PerW accept the layer name, the material name, a list of layer indices (FilmLayerSelector); an unknown name is an error that lists the valid names | identical (0) |
 | `KerrWeight_ConservesTheEnergy` | energy: a lossless total reflector conserves the pulse energy; the weighted Kerr term in the Hermitian form (G M + M G) / 2 does so for any n2 Leff(omega), including a 30 fs pulse whose spectrum reaches the edges of a chirped stack (B = 0.26 rad); weighting only the output of the drive changed the energy by 1.3e-2 per bounce here | 1e-9 |
 | `LevelOneWeight_EqualsTheSlicedTransferMatrix` | brute force: the change of arg r of a sliced transfer matrix (400 sublayers per layer, dn = n2 I eta(z) per sublayer) equals (omega / c) I n2Leff(omega) of the first-order Level 1 weight, at the carrier and 3 % off it, for a quarter-wave stack, a chirped stack and a layer on a near-perfect conductor; s at 0 and 30 degrees, p at 30 degrees | 2e-4 relative (measured 5e-5 for the 1.2 um layer, below 1e-6 for the stacks: midpoint slicing) |
 | `StackRoute_EqualsTheTableRoute_AndTheKerrTableStepper` | the stack route and the table route are the same operator: n2 Leff(lambda) of the stack as a gammaTable on the grid frequencies with the carrier numbers as table inputs gives the same field; and the spectral-weight segment equals the independent CPU RK4 stepper of the K3 kerr with the same gammaTable | 1e-6 (table spline against the exact weights); 2e-5 (kerr table stepper, as K3) |
@@ -485,6 +498,19 @@ Fitting plugin: coating operators and hold.
 | `Resonance_GroupDelayIntegral_IsTheAnalyticLorentzian` | Lorentzian group delay 2g/(x^2+g^2): integral 4 atan(W/g), peak 2/g, phase winding 2 pi | 1e-9 |
 | `Resonance_ImpulseResponse_IsZeroBeforeZeroAndTheAnalyticExponentialAfter` | a causal response is analytic in the upper half plane: the Lorentzian all-pass (x - ig)/(x + ig) has h(t) = -2g exp(-g t) for t > 0 and nothing before | 1e-3 of the peak (band-limited sum) |
 | `Resonance_WithReflectanceDip_StaysCausal` | Lorentz oscillator + all-pass: Kramers-Kronig consistent amplitude and phase | 1e-3 of the peak |
+
+## CoatingTwoPolarisationTests
+
+Coatings: Level 1 nonlinear coating with two polarisations (B1).
+
+| test | reference | tolerance |
+|---|---|---|
+| `CoatingNer_RotationIsBsin2chiOverThree_CircularIsTwoThirds` | nonlinear ellipse rotation for an isotropic instantaneous chi(3) at the pulse peak: theta = B_lin sin(2 chi) / 3 (Maker, Terhune & Savage, PRL 12, 507 (1964)); four bounces off a 12-pair quarter-wave stack with its linear r at normal incidence (r_s = r_p: a common factor that does not turn the ellipse); circular light keeps its state and at 1.5 times the power has the spectrum of linear light (2/3 of the linear index; Boyd, Nonlinear Optics, sec. 4.2) | 1 % (rotation, as NerTests: the weight varies by 1e-4 over the band); 1e-9 (circular state); 1e-6 (circular / linear spectrum) |
+| `FlatCoating_TwoPolarisations_EqualsACoreBulkElement` | a core bulk element (constant index, constant beam, Raman off) with n2 L = N n2 Leff is N bounces of a flat n2 Leff: the same isotropic vector Kerr term (XPM 2/3, coherent 1/3) and B, in both components; linear light at 45 deg and an ellipse (chi = 0.25) at 45 deg, with and without self-steepening | 1e-8 of the peak field (measured 1.5e-12), B 1e-9 (1e-5 with self-steepening: the core integrates the B of the changing pulse) |
+| `KerrWeight_TwoPolarisations_ConservesTheEnergy` | energy: the Hermitian weighted vector Kerr term (G M + M G) / 2, M the Hermitian 2x2 isotropic-Kerr matrix, conserves the energy of both components for any n2 Leff(omega): a 30 fs ellipse at the edges of a chirped stack | 1e-9 |
+| `LinearPart_AtNormalIncidence_IsTheCoreMirrorJonesMatrix` | thin-film theory: at normal incidence eta_p = n / cos 0 = eta_s, so r_s = r_p exactly; a core mirror (InterfaceTerm, J = B^T diag(r_s, r_p) B in the transported basis) then has J = r 1 for any basis rotation, the operator's linear part | 1e-12 |
+| `OnePolarisation_IsUnchangedByTheTwoPolarisationPath` | regression: a single-polarisation run (12-pair stack at 2 deg, Kerr + 4-photon carriers + linear r, self-steepening, two bounces) gives the numbers the code gave before WP B1 (stored 2026-12-07) | 1e-10 relative |
+| `TwoPolarisations_ObliqueIsAnError_NearNormalWarns` | contract: a pulse with x and y at aoiDeg = 30 is an error that says what is unsupported and the fix; at 3 deg it runs and warns with the s-p difference of n2 Leff and r at the carrier from the stack | message text |
 
 ## CoatingValidationTests
 

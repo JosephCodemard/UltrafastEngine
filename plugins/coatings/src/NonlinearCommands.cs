@@ -31,8 +31,8 @@ namespace UltrafastEngine.Plugins.Coatings
             for (int l = 0; l < n2.Length; l++)
             {
                 string name = s.LayerNames[l], mat = s.Layers[l].Material.Name;
-                if (map != null && map.Has(name)) n2[l] = map.GetDouble(name, 0);
-                else if (map != null && mat != null && map.Has(mat)) n2[l] = map.GetDouble(mat, 0);
+                string key = map == null ? null : FilmLayerSelector.FindKey(s.LayerNames, NonlinearProblem.MaterialNames(s), l, map.Keys);
+                if (key != null) n2[l] = map.GetDouble(key, 0);
                 else { n2[l] = s.Layers[l].Material.N2; if (n2[l] == 0 && !unset.Contains(mat ?? name)) unset.Add(mat ?? name); }
             }
             return n2;
@@ -54,12 +54,11 @@ namespace UltrafastEngine.Plugins.Coatings
             var car = req.GetObject("carriers");
             if (car != null)
             {
-                cmat = car.GetString("material", null) ?? throw new JsonException("coatings.n2leff: carriers needs \"material\" (a layer or material name).");
+                if (!car.Has("material")) throw new JsonException("coatings.n2leff: carriers needs \"material\" (a layer name, a material name or catalogue alias, or a layer index). " + FilmLayerSelector.Describe(stack.LayerNames, NonlinearProblem.MaterialNames(stack)) + ".");
+                cmat = car["material"].Kind == JsonKind.String ? car["material"].AsString() : car["material"].ToString();
                 order = car.GetInt("order", 0);
                 if (order < 1) throw new JsonException("coatings.n2leff: carriers.order must be a whole number >= 1 (photons per carrier).");
-                cl = Enumerable.Range(0, stack.Layers.Count).Select(l => string.Equals(stack.Layers[l].Material.Name, cmat, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(stack.LayerNames[l], cmat, StringComparison.OrdinalIgnoreCase)).ToArray();
-                if (!cl.Any(x => x)) throw new JsonException("coatings.n2leff: no layer is made of \"" + cmat + "\"; layers: " + string.Join(", ", stack.LayerNames.Distinct()));
+                cl = FilmLayerSelector.Select(stack.LayerNames, NonlinearProblem.MaterialNames(stack), car["material"], "coatings.n2leff", "carriers.material");
             }
             var sc = ThinFilmFields.Solve(stack.Incident, stack.Substrate, stack.Layers, wc, stack.Incident.IndexAt(wc) * Math.Sin(th), pol == "p");
             if (sc.Reflectance < 1e-9)

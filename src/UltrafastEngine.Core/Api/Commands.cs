@@ -44,6 +44,15 @@ namespace UltrafastEngine
             }
         }
 
+        private static readonly string[] CoreNames = { "study", "retrieve", "memory", "cellMode", "materials.list", "materials.show", "materials.import", "devices", "compute.default" };
+
+        /// <summary>Every command name <see cref="Execute"/> accepts: the built-in ones and those the installed plugins registered (loads the plugins).</summary>
+        public static IReadOnlyList<string> Names()
+        {
+            Plugins.PluginManager.EnsureLoaded();
+            return CoreNames.Concat(PluginHandlers.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase)).ToArray();
+        }
+
         /// <summary>JSON commands added by plugins (<c>PluginContext.RegisterJsonCommand</c>), e.g. the coatings plugin's "coatings.response".</summary>
         internal static readonly Dictionary<string, Func<JsonObject, string, JsonObject>> PluginHandlers =
             new Dictionary<string, Func<JsonObject, string, JsonObject>>(StringComparer.OrdinalIgnoreCase);

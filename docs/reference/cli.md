@@ -17,8 +17,23 @@ environment variables. Exit codes and the default output folder are at the end.
 | `ultrafast study <study.json> [-o dir] [--parallel n] [--backend name]` | a parameter scan (grid, random, LHS, Sobol), an optimisation or a sensitivity study ([studies](studies.md)) |
 | `ultrafast validate <system.ufs> [run.json] [--graph [--mermaid]]` | checks the files without propagating: errors, warnings, the memory estimate ([memory](memory.md)); `--graph` prints the element graph of a [Branched](branches.md) system (`--mermaid`: as a Mermaid diagram) |
 | `ultrafast describe <system.ufs>` | lists the elements and what the engine will do with each (terms, nonlinear segments, provenance) |
+| `ultrafast command <name> [request.json \| -] [-o out.json]` | runs a JSON command, the one `uf_command` and Python's `ultrafast.command` run, including the commands of installed plugins (`coatings.response`, `hitran.fid`, ...); prints the JSON reply (see [JSON commands](#json-commands)) |
 | `ultrafast template <run.json>` | writes a commented starter run spec |
 | `ultrafast retrieve <pcgpa\|epie\|dscan\|gerchbergSaxton> <trace> [--kind ...] [--fundamental spectrum.csv] [--material M] [--instrument name] [--iterations n] [-o dir]` | pulse retrieval from a FROG or d-scan trace, or from a results folder's instrument ([retrieval](retrieval.md)) |
+
+## JSON commands
+
+`ultrafast command <name> [request.json | -] [-o out.json]` sends one request to the engine's JSON command dispatcher and prints the reply as indented
+JSON. The request is the file's object (`-` reads standard input; no file sends an empty request); `"command"` is set from `<name>`, and a file that names a
+different command is an error. Relative paths in the request are read from the request file's folder. `ultrafast command --list` prints every available
+name: the built-in ones (`study`, `retrieve`, `materials.list`, `devices`, ...) and those of the installed [plugins](../plugins/coatings.md)
+(the registry holds names only, so there are no descriptions; the plugin pages describe each command). Exit codes: 0 done, 1 usage, 2 an error in the
+request (the message says what and where).
+
+```bash
+ultrafast command --list
+ultrafast command coatings.response stack.json -o response.json
+```
 
 ## Calculators
 

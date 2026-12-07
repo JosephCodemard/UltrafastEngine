@@ -183,6 +183,27 @@ namespace UltrafastEngine.Tests
             "layers", new JsonArray(Enumerable.Range(0, 25).Select(i => (JsonValue)(i % 2 == 0 ? O("n", 2.1, "name", "H", "qwot", 1.0) : O("n", 1.45, "name", "L", "qwot", 1.0))).ToArray()));
         private static JsonObject QwN2() => O("H", 7e-19, "L", 2.5e-20);
 
+        [Test(Category = "transform", Reference = "consistency: the coating operator's carriers.material and n2M2PerW accept the layer name, the material name, a list of layer indices (FilmLayerSelector); an unknown name is an error that lists the valid names", Tolerance = "identical (0)")]
+        public void CoatingOperator_AddressesLayersByNameMaterialAndIndex()
+        {
+            var flat = O("shape", "superGaussian", "order", 10, "centerWavelengthM", Lam, "durationFwhmS", 300e-15, "peakPowerW", 2e6);
+            var fs = FilmStack.FromJson(QwStack(), n => throw new Exception(n));
+            var hIdx = new JsonArray(fs.LayerNames.Select((n, i) => (n, i)).Where(x => x.n == "H").Select(x => (JsonValue)x.i));
+            string hMat = fs.Layers[fs.LayerNames.IndexOf("H")].Material.Name;
+            double Peak(JsonValue material, JsonObject n2)
+            {
+                var op = O("kind", "coating", "stack", QwStack(), "n2M2PerW", n2, "linear", false, "areaM2", Area,
+                    "carriers", O("material", material, "order", 3, "sigmaK", 1e-37, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "frequencyResolved", false));
+                return Go(Sys(Tr("m", op)), Run(flat, false, 2048, 5e-12)).Records[0].Values["peakCarrierDensityM3"];
+            }
+            double byName = Peak("H", O("H", 1e-19, "L", 0.0));
+            Assert.True(byName > 1e20, "carriers were made");
+            Assert.Close(byName, Peak(hMat, O(hMat, 1e-19, "L", 0.0)), 0, 0, "by material name");
+            Assert.Close(byName, Peak(hIdx, O("H", 1e-19, "L", 0.0)), 0, 0, "by layer indices");
+            try { Peak("Nb2O5", O("H", 1e-19)); Assert.True(false, "an unknown carriers.material must be an error"); }
+            catch (Exception ex) when (!(ex is AssertionException)) { Assert.True(ex.Message.Contains("no layer matches \"Nb2O5\"") && ex.Message.Contains("layer names: H, L"), "error text: " + ex.Message); }
+        }
+
         [Test(Category = "transform", Reference = "K-photon generation (Couairon & Mysyrowicz, Phys. Rep. 441, 47 (2007), eq. 6, no depletion): rho = sigma_K rho_n int (eta I)^K dt for a flat-top (super-Gaussian, order 10) pulse; the stack route counts the carriers with int eta^K dz over the H layers (direct quadrature of the field here), so the mean density over the H layers and the absorbed energy K hbar omega0 A sigma_K rho_n int int (eta I)^K dz dt are exact", Tolerance = "3e-3 (the density is sampled before each time step; depletion about 1e-3)")]
         public void Carriers_FromAStack_FollowTheKPhotonRate()
         {

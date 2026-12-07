@@ -59,6 +59,9 @@ namespace UltrafastEngine.Cli
         kind is read from summary.json there; a bare trace needs --kind unless it is symmetric in the delay = SHG);
         writes retrieved_spectrum.csv (usable as a run-spec pulse). --reference: the measured gate pulse of an XFROG trace (CSV of
         wavelength, intensity, phase in rad). multiFrog: several traces that share pulses, from a spec file (docs/reference/retrieval.md).
+  ultrafast command <name> [request.json | -] [-o out.json] | --list
+        Run a JSON command (what uf_command and Python's ultrafast.command run), including the commands of installed plugins
+        (coatings.response, hitran.fid, ...); prints the JSON reply. --list: the available names (docs/reference/cli.md).
   ultrafast materials list | show <name|page> | import <page.yml> [--name <name>]
         Built-in materials, gases and bundled refractiveindex.info pages; add a page to the user library.
 Docs: docs/index.md   Examples: docs/examples/";
@@ -87,6 +90,7 @@ Docs: docs/index.md   Examples: docs/examples/";
                     case "agent": return AgentCommand.Run(args.Skip(1).ToArray(), Console.Out, Console.Error);
                     case "devices": return DevicesCommand(args.Skip(1).ToArray());
                     case "retrieve": return RetrieveCommand(args.Skip(1).ToArray());
+                    case "command": return Api.CommandCli.Run(args.Skip(1).ToArray(), Console.In, Console.Out, Console.Error);
                     case "materials": return MaterialsCommand(args.Skip(1).ToArray());
                     case "reference":
                     {

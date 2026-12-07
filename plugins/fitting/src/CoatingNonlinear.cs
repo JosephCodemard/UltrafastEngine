@@ -4,7 +4,9 @@
 //                          dependent coefficient n2 Leff(omega) of the core CoatingNonlinearity (from a stack) or of a table (gammaTable), as a thin core
 //                          segment on the run's compute back-end (the GPU when it takes it: the coefficient is a spectral weight of the rate); then, with a
 //                          stack and "linear" (default), the stack's reflection r(omega) as a linear operator after it (CoatingStackOperator).
-//   CoatingStackOperator   the linear reflection r(omega) of the stack at the angle and polarisation (a linear term: grid planner, cache, backward).
+//   CoatingStackOperator   the linear reflection of the stack at the angle: diag(r_x, r_y), x = "polarization" (a linear term: grid planner, cache, backward).
+//   Two polarisations (WP B1): a pulse with x and y runs at |aoiDeg| <= 5 (warning above 0) with the core vector Kerr term weighted by n2 Leff(omega) of
+//   "polarization" for both components; above 5 deg it is an error (oblique s-p Jones coating: planned).
 //   CoatingSolution        what the stack gives on one frequency grid (n2 Leff(omega), carrier enhancement, paths): cached per compile and grid, so the
 //                          46 copies of a multipass mirror solve the stack once.
 //
@@ -98,8 +100,8 @@ namespace UltrafastEngine.Plugins.Fitting
             for (int l = 0; l < n2.Length; l++)
             {
                 string name = s.LayerNames[l], mat = s.Layers[l].Material.Name;
-                if (map != null && map.Has(name)) n2[l] = FitValues.Num(map, name, 0);
-                else if (map != null && mat != null && map.Has(mat)) n2[l] = FitValues.Num(map, mat, 0);
+                string key = map == null ? null : FilmLayerSelector.FindKey(s.LayerNames, s.Layers.Select(x => x.Material.Name).ToList(), l, map.Keys);
+                if (key != null) n2[l] = FitValues.Num(map, key, 0);
                 else { n2[l] = s.Layers[l].Material.N2; if (n2[l] == 0 && !unset.Contains(mat ?? name)) unset.Add(mat ?? name); }
             }
             return n2;
@@ -141,9 +143,8 @@ namespace UltrafastEngine.Plugins.Fitting
             bool[] cl = null; int K = 1;
             if (c != null)
             {
-                string m = c.GetString("material", null) ?? throw new JsonException("transform coating: \"carriers\" needs \"material\" (the layers, by material or layer name, where the carriers are made)");
-                cl = Enumerable.Range(0, s.Layers.Count).Select(l => string.Equals(s.Layers[l].Material.Name, m, StringComparison.OrdinalIgnoreCase) || string.Equals(s.LayerNames[l], m, StringComparison.OrdinalIgnoreCase)).ToArray();
-                if (!cl.Any(x => x)) throw new JsonException("transform coating: no layer of the stack is made of \"" + m + "\" (carriers.material); layers: " + string.Join(", ", s.LayerNames.Distinct()));
+                if (!c.Has("material")) throw new JsonException("transform coating: \"carriers\" needs \"material\" (the layers where the carriers are made: a layer name, a material name or catalogue alias, or a layer index). " + FilmLayerSelector.Describe(s.LayerNames, s.Layers.Select(x => x.Material.Name).ToList()) + ".");
+                cl = FilmLayerSelector.Select(s.LayerNames, s.Layers.Select(x => x.Material.Name).ToList(), c["material"], "transform coating", "carriers.material");
                 K = CarrierOrder(c);
             }
             var nw = CoatingNonlinearity.Weights(s.Incident, s.Substrate, s.Layers, n2, ThetaRad, IsP, wc, g.OmegaAbsolute, cl, K);
@@ -238,8 +239,7 @@ namespace UltrafastEngine.Plugins.Fitting
         private PulseField Run(PulseField p, ActiveContext ctx, double sign, bool kerrOnly = false)
         {
             var tc = Context;
-            if (p.Ay.Any(z => z != Complex.Zero))
-                throw new Models.ModelException("transform '" + tc.ElementId + "' operator #" + Index + " (coating): the Level 1 coating takes one polarisation (its n2 Leff and r are those of \"polarization\"); the pulse has a y component -- put a polariser before it or model the light as linearly polarised");
+            if (p.Ay.Any(z => z != Complex.Zero)) CheckTwoPolarisations(p, tc, sign > 0);
             double area = BeamArea.For(this, p, out string src);
             var sol = Solve(p);
             var sw = Stopwatch.StartNew();
@@ -247,7 +247,7 @@ namespace UltrafastEngine.Plugins.Fitting
             double b = 0;
             if (sol.N2LeffCarrier != 0)
             {
-                b = ThinLayer.PeakB(p, sol.N2LeffCarrier, area);
+                b = p.Ay.Any(z => z != Complex.Zero) ? PeakBVector(p, sol.N2LeffCarrier, area) : ThinLayer.PeakB(p, sol.N2LeffCarrier, area);
                 q = ThinLayer.Run(q, KerrMedium(sol, p.Grid, sign, SelfSteepening), area, ThinLayer.KerrOnlyLengthM, ctx, tc.ElementId, tc, Index, "coating Kerr", sw);
             }
             else if (sol.N2Leff.Any(x => x != 0))
@@ -277,6 +277,53 @@ namespace UltrafastEngine.Plugins.Fitting
             if (tc.Values.TryGetValue("peakCarrierDensityM3", out var rho) && sol.CarrierEnhancement > 0)
                 tc.AddValue("peakLayerCarrierDensityM3", rho * Math.Pow(sol.CarrierPeakEnhancement / sol.CarrierEnhancement, CarrierOrder(Carriers)));
             return q;
+        }
+
+        /// <summary>B of a pulse with two components in the core's convention (WP B1): k0 n2 Leff max_t dn_eff / A, dn_eff = Re(sum_c A_c* M A_c) / P over the
+        /// samples above 1e-6 of the peak power, with the isotropic Kerr term M A_x = (|Ax|^2 + 2/3 |Ay|^2) Ax + 1/3 Ay^2 Ax*: linear light gives P (as
+        /// <see cref="ThinLayer.PeakB"/>), circular light 2/3 P.</summary>
+        internal static double PeakBVector(PulseField p, double n2L, double areaM2)
+        {
+            var ax = p.TemporalAx(); var ay = p.TemporalAy();
+            double pmax = 0, peak = 0;
+            for (int i = 0; i < ax.Length; i++) pmax = Math.Max(pmax, ax[i].Magnitude * ax[i].Magnitude + ay[i].Magnitude * ay[i].Magnitude);
+            for (int i = 0; i < ax.Length; i++)
+            {
+                double x2 = ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary, y2 = ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary, pw = x2 + y2;
+                if (!(pw >= 1e-6 * pmax) || pw <= 0) continue;
+                var cxy = Complex.Conjugate(ax[i]) * ay[i];
+                double dn = (x2 * x2 + y2 * y2 + 4.0 / 3.0 * x2 * y2 + 2.0 / 3.0 * (cxy * cxy).Real) / pw;
+                peak = Math.Max(peak, dn);
+            }
+            return p.Grid.ReportOmega / Numerics.PhysicalConstants.SpeedOfLightMPerS * n2L * peak / areaM2;
+        }
+
+        /// <summary>Largest angle of incidence (deg) at which a pulse with both components is accepted: s and p are degenerate at 0 deg and close to it.</summary>
+        public const double MaxTwoPolarisationAoiDeg = 5;
+
+        /// <summary>A pulse with x and y components (WP B1): accepted at |aoiDeg| &lt;= 5, where one n2 Leff(omega) (that of <c>polarization</c>) acts on both
+        /// components through the core vector Kerr term and the linear part is diag(r_x, r_y); above 5 deg an error. Between 0 and 5 deg a warning states the
+        /// s-p difference of n2 Leff and of r at the carrier, from the stack.</summary>
+        private void CheckTwoPolarisations(PulseField p, TransformContext tc, bool forward)
+        {
+            double aoi = Num("aoiDeg", 0);
+            string where = "transform '" + tc.ElementId + "' operator #" + Index + " (coating)";
+            if (Math.Abs(aoi) > MaxTwoPolarisationAoiDeg)
+                throw new Models.ModelException(string.Format(CultureInfo.InvariantCulture,
+                    "{0}: the pulse has both polarisation components (x and y) and aoiDeg = {1:G4}; the Level 1 coating takes two polarisations only at near-normal incidence (|aoiDeg| <= {2:G2}), where s and p see the same n2 Leff and r. "
+                    + "Use a single polarisation (a polariser before the mirror, or a linearly polarised pulse along x = \"polarization\") or reduce the angle to {2:G2} deg or less. Oblique incidence with two polarisations (an s-p Jones coating) is planned.",
+                    where, aoi, MaxTwoPolarisationAoiDeg));
+            if (aoi == 0 || !forward || !HasStack) return;
+            var s = Stack(); var n2 = LayerN2(s, out _);
+            double wc = p.Grid.ReportOmega;
+            double gs = CoatingNonlinearity.Weights(s.Incident, s.Substrate, s.Layers, n2, ThetaRad, false, wc, new[] { wc }).N2LeffAtCarrier;
+            double gp = CoatingNonlinearity.Weights(s.Incident, s.Substrate, s.Layers, n2, ThetaRad, true, wc, new[] { wc }).N2LeffAtCarrier;
+            var r = ThinFilm.Evaluate(wc, ThetaRad, ThinFilm.ComplexIndex(s.Incident, wc), ThinFilm.ComplexIndex(s.Substrate, wc), s.Layers);
+            double dg = gs != 0 ? (gp - gs) / gs : 0, dr = r.Rs.Magnitude > 0 ? (r.Rp - r.Rs).Magnitude / r.Rs.Magnitude : 0;
+            tc.Warnings.Add(string.Format(CultureInfo.InvariantCulture,
+                "{0}: two polarisations at aoiDeg = {1:G4}: both components use the n2 Leff of \"{2}\" (the s-p difference at the carrier is {3:G3} relative: n2 Leff s = {4:G4}, p = {5:G4} m^3/W) and r is diag(r_x, r_y) with x = {2}; |r_p - r_s| / |r_s| = {6:G3} at the carrier. "
+                + "The approximation is good when these numbers are small; use aoiDeg = 0 or a single polarisation for an exact model.",
+                where, aoi, IsP ? "p" : "s", dg, gs, gp, dr));
         }
 
         /// <summary>The K3 <c>freeCarriers</c> spec of the carrier layers: the user's carrier keys with enhancement, leffM and layerIndex from the stack.</summary>
@@ -310,11 +357,24 @@ namespace UltrafastEngine.Plugins.Fitting
             return _c.IsP ? r.Rp : r.Rs;
         }
 
+        /// <summary>The coefficient of the other polarisation (y: p when <c>polarization</c> is s, and s when it is p).</summary>
+        public Complex ROther(double omega)
+        {
+            var s = S;
+            var r = ThinFilm.Evaluate(omega, _c.ThetaRad, ThinFilm.ComplexIndex(s.Incident, omega), ThinFilm.ComplexIndex(s.Substrate, omega), s.Layers);
+            return _c.IsP ? r.Rs : r.Rp;
+        }
+
+        /// <summary>diag(r_x, r_y), x = <c>polarization</c>, y the other one (WP B1). At normal incidence r_s = r_p exactly (the TMM's eta_p = n / cos theta
+        /// equals eta_s = n cos theta), so the transfer is the scalar r, the Jones matrix a core mirror (<c>InterfaceTerm</c>, B^T diag(r_s, r_p) B) has there.</summary>
         public override JonesSpectrum Transfer(OmegaAxis axis)
         {
             var h = new Complex[axis.N];
             for (int i = 0; i < h.Length; i++) h[i] = axis.Omega[i] > 0 ? R(axis.Omega[i]) : Complex.Zero;
-            return JonesSpectrum.Scalar(h);
+            if (_c.ThetaRad == 0) return JonesSpectrum.Scalar(h);
+            var hy = new Complex[axis.N];
+            for (int i = 0; i < hy.Length; i++) hy[i] = axis.Omega[i] > 0 ? ROther(axis.Omega[i]) : Complex.Zero;
+            return JonesSpectrum.Diagonal(h, hy);
         }
 
         /// <summary>d arg r / d omega by a central difference (step 1e-5 of omega).</summary>

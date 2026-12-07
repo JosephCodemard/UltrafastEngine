@@ -191,9 +191,12 @@ def test_template_exists_and_is_excluded_from_the_site():
 
 
 # --------------------------------------------------------------- public roadmap
-def test_public_roadmap_has_three_blocks_and_the_root_copy_is_in_sync():
+def test_public_roadmap_has_one_block_per_version_and_the_root_copy_is_in_sync():
     text = (REPO / "docs" / "roadmap.md").read_text(encoding="utf-8")
-    assert [l for l in text.splitlines() if l.startswith("## ")] == ["## In 1.0.0", "## Next", "## Later"]
+    heads = [l for l in text.splitlines() if l.startswith("## ")]
+    assert heads[:4] == ["## Version 1.0.0 (current)", "## Version 1.1.0: coatingsML",
+                         "## Version 1.2.0: graphical user interface", "## Version 1.3.0: full fibre support"]
+    assert heads[4].startswith("## Also planned")
     assert sync_roadmap.main(["--check"]) == 0
     assert "](docs/capabilities.md)" in (REPO / "ROADMAP.md").read_text(encoding="utf-8")
 

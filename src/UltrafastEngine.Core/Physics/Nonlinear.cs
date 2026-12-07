@@ -246,7 +246,10 @@ namespace UltrafastEngine.Physics
             _areaW = AreaWeights(medium.AreaRatio, grid.OmegaAbsolute);
             _nonPositive = NonPositiveIndices(grid.OmegaAbsolute);
             _specW = SpectralWeights(medium, grid.OmegaAbsolute);
-            if (_specW != null && !scalar) throw new InvalidOperationException("a spectral weight of the Kerr term (a coating path) takes one polarisation: its coherent two-polarisation term would not be Hermitian");
+            // two polarisations (WP B1): the isotropic instantaneous Kerr term is multiplication by a Hermitian 2x2 matrix in time, so (G M + M G) / 2 stays
+            // Hermitian; a Raman or cubic term would need its own weighted form
+            if (_specW != null && !scalar && (medium.EffectiveRamanFraction > 0 || medium.HasCubicAnisotropy))
+                throw new InvalidOperationException("a spectral weight of the Kerr term (a coating path) with two polarisations takes the isotropic instantaneous Kerr response only (no Raman, no cubic anisotropy)");
         }
 
         /// <summary>The spectral weight g(omega) per bin (0 at omega &lt;= 0), or null without one; rejects a medium the weight would be ambiguous for.</summary>
@@ -594,7 +597,7 @@ namespace UltrafastEngine.Physics
             double peak = PeakIndexChange(ax, ay, nx, ny, _k0, out double meanDn);
             LastMeanToPeak = peak > 0 ? meanDn / peak : 0;
             Complex[] hx = null, hy = null;
-            if (_specW != null) (hx, hy) = WeightedHalf(state, ax, ay, dnX, dnY, nx, ny);
+            if (_specW != null) (hx, hy) = _scalar ? WeightedHalf(state, ax, ay, dnX, dnY, nx, ny) : WeightedHalfVector(state, ax, ay, ix, iy, aeff, nx, ny);
             SpectralTransform.TimeToFreqInPlace(nx);
             if (!_scalar) SpectralTransform.TimeToFreqInPlace(ny);
             if (_specW != null)
@@ -642,6 +645,34 @@ namespace UltrafastEngine.Physics
             var hx = Half(0, ax, dnX, nx);
             var hy = _scalar ? null : Half(n, ay, dnY, ny);
             return (hx, hy);
+        }
+
+        /// <summary>
+        /// WP B1, the Hermitian weighted Kerr term (G M + M G) / 2 with two polarisations (isotropic instantaneous Kerr, no Raman, no cubic term): the whole
+        /// time-domain rate i k0 M A in <paramref name="nx"/>, <paramref name="ny"/> is halved in place (the caller transforms it and multiplies by g), and the
+        /// returned spectra are (1/2) F[i k0 M F^-1[g A]]. M is the Hermitian matrix n2 [I 1 - (S3 / 3) sigma_y] / A_eff, I = |Ax|^2 + |Ay|^2,
+        /// S3 = 2 Im(Ax* Ay): M A = n2 [(|Ax|^2 + 2/3 |Ay|^2) Ax + 1/3 Ay^2 Ax*] / A_eff, the core vector Kerr term (in the circular basis M is diagonal,
+        /// n2 (2/3)(|A+-|^2 + 2 |A-+|^2) / A_eff; Boyd, Nonlinear Optics, sec. 4.2). g is the same for both components, so the energy is conserved exactly.
+        /// <paramref name="ix"/>, <paramref name="iy"/> are the intensities |A|^2 / <paramref name="aeff"/>.
+        /// </summary>
+        private (Complex[] hx, Complex[] hy) WeightedHalfVector(Complex[] state, Complex[] ax, Complex[] ay, double[] ix, double[] iy, double aeff, Complex[] nx, Complex[] ny)
+        {
+            int n = _g.N;
+            var bx = new Complex[n]; var by = new Complex[n];
+            for (int i = 0; i < n; i++) { bx[i] = _specW[i] * state[i]; by[i] = _specW[i] * state[n + i]; }
+            SpectralTransform.FreqToTimeInPlace(bx); SpectralTransform.FreqToTimeInPlace(by);
+            for (int i = 0; i < n; i++)
+            {
+                nx[i] *= 0.5; ny[i] *= 0.5;
+                double it = ix[i] + iy[i];
+                double s3 = 2 * (Complex.Conjugate(ax[i]) * ay[i]).Imaginary / (3 * aeff);   // S3 / (3 A_eff)
+                double k = _m.ReplaceKerr ? 0 : 0.5 * _k0 * _m.N2;
+                var x = bx[i]; var y = by[i];
+                bx[i] = Complex.ImaginaryOne * k * (it * x + Complex.ImaginaryOne * s3 * y);
+                by[i] = Complex.ImaginaryOne * k * (it * y - Complex.ImaginaryOne * s3 * x);
+            }
+            SpectralTransform.TimeToFreqInPlace(bx); SpectralTransform.TimeToFreqInPlace(by);
+            return (bx, by);
         }
 
         /// <summary>The cubic-anisotropy term of the Kerr response: dA_x,y += i k0 n2 sigma electronic sum_a u_a,x|y |u_a.A|^2 (u_a.A) / A_eff, with u_a the

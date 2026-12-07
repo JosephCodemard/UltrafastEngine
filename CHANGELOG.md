@@ -2,6 +2,13 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Coatings: two polarisations in the Level 1 `coating` operator (MPC item 1, WP B1)**
+- The fitting plugin's `coating` operator takes a pulse with both components (Ex, Ey) at near-normal incidence, so coating nonlinearity combines with nonlinear ellipse rotation, XPM and elliptical or circular light. One n2 Leff(omega) acts on both components through the core's isotropic vector Kerr term in the energy-conserving Hermitian form (G M + M G) / 2 (`EnvelopeProblem`: a spectral weight now takes two polarisations, without Raman or cubic anisotropy); the linear part is diag(r_x, r_y), r 1 at 0 degrees as a core mirror. 0 < |aoiDeg| <= 5 warns with the s-p difference of n2 Leff and r from the stack; above 5 degrees a y component is an error that names the fix. The reported B of two components follows the core (circular light 2/3). GPU: two polarisations with the spectral weight run on the CPU with a note. A single-polarisation run is unchanged (pinned to 1e-10). New tests `CoatingTwoPolarisationTests` (6). Docs: `docs/plugins/coatings.md#two-polarisations-ner-with-a-coating`.
+
+**Coatings: addressing layers, and `ultrafast command` (MPC item 5)**
+- `carriers.material` and the keys of `n2M2PerW` (coatings plugin: `coatings.n2leff`, `coatings.nonlinear_*`; fitting plugin: the `coating` operator) accept a layer name, a material name, a catalogue alias of the material, or a layer index (a number or a list, from 0), through one core helper (`Physics/FilmLayerSelector.cs`). An unknown name is an error that lists the valid layer and material names. New tests `CoatingLayerSelectionTests` (3) and `CoatingNonlinearTests.CoatingOperator_AddressesLayersByNameMaterialAndIndex`.
+- New CLI verb `ultrafast command <name> [request.json | -] [-o out.json]` and `ultrafast command --list`: runs any JSON command (`uf_command` / `ultrafast.command` dispatcher), plugin commands such as `coatings.response` included. Docs: `docs/reference/cli.md#json-commands`, `docs/plugins/coatings.md#from-the-command-line`.
+
 **Fix (WP fix-16)**
 - The fitting warm-start key could ignore a data file rewritten with the same length inside the file-time resolution (Windows): the cached digest is now trusted only for files older than 3 s. New test `FittingBatchTests.WarmStart_Key_ChangesWhenAFileIsRewrittenWithTheSameLengthAndTime`.
 
