@@ -138,7 +138,12 @@ the same way ([Plugin system](reference/plugins.md)).
 
 ## Limitations
 
-**Optical layout**
+Each item says what happens, where, and what to do about it. By area: [optical layout](#optical-layout),
+[physics](#physics), [numerics and models](#numerics-and-models), [data](#data), [software](#software), then the
+[known limitations of version 1.0.0](#known-limitations) (platforms and hardware, example numbers, physics limits).
+The [roadmap](roadmap.md) says which are planned to close.
+
+### Optical layout
 
 * No ray tracing. Geometry enters through element parameters or through ray-traced data you supply (traced group delay, angles); prism pairs and Martinez stretchers need traced group delay.
 * [Branched systems](reference/branches.md): mode overlap of meeting beams assumes simple Gaussian beams at one plane and
@@ -149,7 +154,7 @@ the same way ([Plugin system](reference/plugins.md)).
   propagated; in a Branched system each is an output port that can be routed on.
 * Partial coherence is one run per coherent mode, with no coupling between modes in nonlinear elements.
 
-**Physics**
+### Physics
 
 * Beam tracking handles simple astigmatism (principal axes x and y). The tracked beam stays Gaussian: a thermal lens is
   applied as a graded-index duct per slice, the parabola that fits it best over the beam (its aberration and gain narrowing need a spatial
@@ -169,28 +174,32 @@ the same way ([Plugin system](reference/plugins.md)).
 * ASE in amplifiers is one-dimensional, in the signal polarisation, and covers the simulated time window only.
 * The Drude plasma index is applied frequency by frequency in all three models (envelope, carrier-resolved, spatial) as the first-order expansion in the density; a density that changes within an optical cycle is resolved in the ionisation rate, not in the Drude response.
 
-**Numerics and models**
+### Numerics and models
 
+* The Kerr-lens beam of a `kerrLens` element is carried to later 1-D elements, not to active elements (crystals, gain, spatial elements), couplings or an element with its own `beam`; they keep their compile-time beam. Use `transverse: radial` where the beam must follow the Kerr lens.
+* A lens has dispersion only when it has `thicknessM`; its glass is a uniform slab (a note warns when a lens has a material but no thickness). Set `thicknessM` to the centre thickness.
+* Domain-resolved QPM at the default stepper tolerance (1e-6) is about 4e-4 from the converged field in a 1 mm PPLN crystal; set `stepper.tolerance` to 1e-8 for quantitative work. Fixed steps (`rk4ip`) ignore domain walls and warn.
+* Mixed and single precision are refused above 70 dB of instrument dynamic range (FP32 fills the contrast floor below about -85 dB); the run uses double precision with a note. Use `compute.precision: "double"` for contrast curves below that floor.
 * A pulse of about one optical cycle broadened by SPM until its spectrum reaches zero frequency (for example 10 fs at 2 µm, B = 3) is propagated with the positive-frequency equation: the nonlinear drive stops at zero frequency and the energy is kept. The third harmonic and the coupling to the conjugate field are left out, so the shape there depends on how the light near zero frequency is modelled (the projection alone moves the power profile by 6 % of the peak against the envelope formula); the engine warns (`zeroFrequency`); the spatial models do the same. The carrier-resolved model (`physics.fieldMode: "carrier"`) keeps them; give the medium its dispersion there, because in a dispersionless medium the full field forms a carrier shock near B = 1/4.
 * The transverse profile of a spatial element is stored at `spectralSamples` frequencies (default 48) on lattice bins. A snapped and an unsnapped lattice put them at different places relative to the pulse, so a long nonlinear cell can differ at the per-cent level between the two (0.4 % in B for the 36-bounce Schulte cell); with every bin stored they agree to 1e-7. Converge `spectralSamples` (and the stepper tolerance) before you quote 1e-3.
 * A continuous-wave source is one frequency-grid line. The engine shifts the lattice so that a bin sits exactly on the requested carrier; writing `snapCarrier: true` restores the snapped lattice that carrier-resolved models need. A pulse is built at the requested carrier as an offset of the snapped lattice.
 * The grid planner adds the memory of Raman and orientational delayed responses to the window; a generic `timeResponse` or a gas rotational revival is not planned for, so give a window that holds them.
-* A round aperture ignores `decenterXM` on a one-dimensional beam (a rectangular aperture does not). The tracked-beam overlap of crossing beams in a non-collinear crystal is a Gaussian-overlap estimate (a 2° crossing at 64 / 150 µm radii costs about half of the collinear gain); use a transverse model when it matters.
-* The cubic Kerr anisotropy (cross-polarised waves) runs in 1-D envelope propagation only: spatial (`transverse`) and carrier-resolved fields throw, and GPU back-ends do not take it.
+* The 1-D crystal coupling takes one beam radius, at the middle of the crystal. For a beam that diverges inside the crystal the z-averaged overlap differs (2.9 % less gain for a 40 µm seed with its waist at the entrance face, Rayleigh range 5.5 mm, 5 mm crystal); put the waist at mid-crystal (`zWaistM`) or use a transverse model. The tracked-beam overlap of crossing beams in a non-collinear crystal is a Gaussian-overlap estimate (a 2° crossing at 64 / 150 µm radii costs about half of the collinear gain); use a transverse model when it matters.
+* The cubic Kerr anisotropy (cross-polarised waves) runs in the 1-D envelope and spatial models, on the CPU and (double precision) the GPU, and in the carrier-resolved model with Kerr and Raman only (a time response or a rotational response with σ ≠ 0 in carrier mode is a compile error). Single and mixed precision and study ensembles do not take it: the run uses double precision or the CPU with a note. Where `σ` exceeds 2 the critical-power ratio can come out at or below zero without a message; check `peakPowerOverCritical` there.
 * `singleShotCorrelator` maps position to delay and applies the crossing geometry's window and resolution; with `model: "propagated"` it propagates the crossed beams through the crystal (conversion efficiency, depletion, walk-off along the depth) with flat-top beams across the overlap (no beam envelope). Air scatter, stripe filters, reflection spikes and fibre-array readout are not modelled.
 * `cellMode` handles round beams and peak power; it is a command and Python function, not an element option.
 * Built-in values that are not checked against the original sources: CS2 n2, orientational fraction and time constants; BaF2 n2 and σ.
 
-**Data**
+### Data
 
 * Nonlinear coefficients, Raman dephasing times, gain cross sections and ionisation parameters are literature values
   with typical spreads of 10–30 %; override them for quantitative work. The built-in TGG index and the MgO:LN
   temperature coefficient are approximate; BiBO has no built-in d tensor.
 * No fibre database: give the fibre's dispersion and γ.
 
-**Software**
+### Software
 
-* The Python package is on PyPI (`pip install ultrafast-engine`): a platform-independent wheel that runs the managed engine and needs
+* The Python package is `ultrafast-engine` (`pip install ultrafast-engine`; pre-releases of version 1.0.0 are on PyPI, and the final 1.0.0 is published only on the project owner's go-ahead): a platform-independent wheel that runs the managed engine and needs
   the .NET 10 runtime. A NativeAOT build (no .NET at run time, no plugin folders) is a platform wheel of the release where one is published, and otherwise comes from source (`--python-engine native`). There is no NuGet package.
 * GPU back-ends (`gpu` plugin: CUDA, OpenCL) run 1-D envelope and spatial envelope propagation (with the rotational Raman
   of gases and `expression` / two-photon / extra-Kerr time responses); response callbacks, position-dependent properties, carrier-resolved fields, spatial χ(2) models, amplifiers and ionisation in spatial elements run on the CPU (1-D χ(2) crystals and ionisation in 1-D envelope elements run on the device). Apple GPUs
@@ -198,12 +207,12 @@ the same way ([Plugin system](reference/plugins.md)).
 
 ## Known limitations
 
-What is open in 1.0.0, each with what to do about it. The
-[roadmap](roadmap.md) says when these are planned to close.
+What is open in version 1.0.0, each with what to do about it. The
+[roadmap](roadmap.md) says which are planned to close.
 
 **Platforms and hardware outside the routine test runs**
 
-* **Platforms.** The test suite runs in CI on Linux. The maintainer also runs it by hand on macOS arm64 (no macOS runner is available to
+* **Platforms.** The test suite runs in CI on Linux. It is also run by hand on macOS arm64 (no macOS runner is available to
   the repository) and on Windows 11, where the `net48` build runs on the .NET Framework 4.8 and the CUDA and OpenCL tests run on an
   NVIDIA RTX 3060 Ti. AMD and Intel OpenCL devices and data-centre NVIDIA cards are not covered. Check a GPU run against the CPU
   (`compute` back-end off) when the device is new to you.
@@ -224,14 +233,13 @@ What is open in 1.0.0, each with what to do about it. The
 
 **Physics limits**
 
-* **Memory estimate.** The estimate counts the state of a nonlinear spatial element as 10 arrays, a planning figure, not the peak; the real figure can be several times higher and, for some nonlinear spatial elements, up to ten times
-  (the garbage collector releases large arrays late). Size large spatial runs by hand as well ([Memory](reference/memory.md)).
+* **Memory estimate.** The estimate counts what a run holds (the state of a nonlinear spatial element as 10 arrays); it is a planning figure. In the tests the memory a finished run retains lies between 0.1 and 1 times the estimate, but the peak during a run can be several times higher and, for some nonlinear spatial elements, up to ten times
+  (the garbage collector releases large arrays late). Size large spatial runs by hand as well, and set `compute.memoryLimitBytes` ([Memory](reference/memory.md)).
 * **Carrier-resolved Raman.** The delayed (Raman) index follows the cycle-averaged intensity, so the 2 omega0 part of the squared field does not drive it. For an 8 µm
   carrier in silica that part is about 3 % of the delayed response. The error is smaller for shorter carrier wavelengths; accept the 3 % or use the envelope model when the Raman part must be exact.
 * **`selfSteepening: false` in the carrier-resolved model.** Every frequency is driven with the prefactor omega0/c, so harmonics come out a third of their
   physical size (the engine notes it on the element when 3 omega0 is in the band). Leave self-steepening on when harmonics matter ([Nonlinear](reference/nonlinear.md)).
-* **Spatial model at zero frequency.** The spatial (transverse) model blocks light at omega <= 0 and does not warn when a spectrum reaches there (about one optical
-  cycle, strong broadening). Check the energy balance of such runs; the envelope model keeps the energy ([Nonlinear](reference/nonlinear.md)).
-* **Carrier-resolved ionisation.** On the default `physics.fieldHarmonic` of 3 the drift energy of tunnelling electrons is booked about twice too large (7 % at
-  12 samples per cycle, 2 % at 24). Raise `fieldHarmonic` or use a finer time step when the drift energy matters ([Ionisation](reference/ionization.md)).
+* **Spatial model at zero frequency.** The spatial (transverse) model keeps its drive off omega <= 0 as the 1-D model does, and raises the `zeroFrequency` flag when a spectrum reaches there (about one optical
+  cycle, strong broadening). The GPU spatial kernel has no such mask yet: run those cases on the CPU, or use `physics.fieldMode: "carrier"` ([Nonlinear](reference/nonlinear.md)).
+* **Carrier-resolved ionisation.** Electrons born at the field crests keep an excess of drift energy of about 110 / S² (S samples per cycle; 25 % at 21 samples). The run warns below 33 samples per cycle for argon-like cases; at lower field or higher ionisation potential the 10 % point lies at more samples and no warning is given. Raise `physics.fieldHarmonic` to 12 or more where the plasma's energy loss matters ([Ionisation](reference/ionization.md)).
 * **Two-trace multiFrog retrieval.** A reference SHG trace plus one XFROG trace can end in a wrong-direction minimum with the default start. Set `initialPhaseSpreadRad` (default 0.1) wide, run several `seed`s, or add the SHG-FROG of the test pulse ([Retrieval](reference/retrieval.md)).

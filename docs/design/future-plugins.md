@@ -7,9 +7,11 @@ The work scheduled for 1.0.0 is in [history.md](history.md).
 | design | class | first tier worth building |
 |---|---|---|
 | C. Fibres: A_eff(ω), tapers, saturated rate-equation gain, multimode tiers | core update | C1 A_eff(ω) (M) |
-| D. Fitting estimators and operators (low-rank, learned, ensemble Kalman, Bayesian optimisation, spatio-temporal operators, backward through gain, autodiff) | plugin `fitting` | D2 Bayesian optimisation (M) |
+| D. Fitting estimators and operators (low-rank, learned, ensemble Kalman, spatio-temporal operators, backward through gain, autodiff; Bayesian optimisation is done) | plugin `fitting` | D2 ensemble Kalman (M) |
 | E1. Crystal design | separate plugin `crystaldesign` | tiers 1 and 2 |
-| E2. Coating / dielectric design | separate plugin `coatingdesign` | tier 1 analysis (M), most useful to multipass cells |
+| E2. Coating / dielectric design | built as `plugins/coatings` in 1.0.0; machine-learning inverse design is v1.1.0 `coatingsML` (public roadmap): a stand-alone project first, merged into the coatings plugin only if it beats the built-in design and `fit_stack` on the same targets | see E2 |
+| G. Graphical user interface (v1.2.0) | separate front end over the CLI / run-spec interface | hides system files and run specs; reads and writes the same files |
+| H. Full fibre support (v1.3.0) | core update | C multimode tiers T0 to T2, then z-dependent dispersion in one element and a fibre database |
 | F. Repetition and Pockels cells | core update | a `pockelsCell` element and a pulse picker |
 | Hollow-capillary (Marcatili) gas waveguide | core update | needs C1 |
 | Ray-based ASE for bulk crystals and disks, parasitic lasing | separate plugin | builds on `Gain/AseModel.cs` |
