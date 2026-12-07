@@ -1,4 +1,4 @@
-"""Lint the docs prose against docs/style.md (WP B2). The word list, the banned filler and the term list are read from the
+"""Lint the docs prose against docs/contributing/style.md (WP B2). The word list, the banned filler and the term list are read from the
 tables in that file, never copied here.
 
     python build/style_lint.py                  # scan docs/**/*.md; exit 1 on any hit not in the baseline
@@ -14,7 +14,7 @@ Rules (the word before the colon in a report line ``file:line: rule: ...``):
 * ``units``    a JSON code block whose numeric value sits under a key without a unit suffix (see ``UNIT_SUFFIXES``, ``UNIT_EXCEPTIONS``).
 
 Only prose is checked: fenced code blocks (except the units rule), inline code, HTML tags and comments, link targets and bare URLs are
-removed first. A line holding ``<!-- style: ignore -->`` is skipped. Not scanned: ``docs/style.md`` (it quotes the bad forms), the generated
+removed first. A line holding ``<!-- style: ignore -->`` is skipped. Not scanned: ``docs/contributing/style.md`` (it quotes the bad forms), the generated
 files ``reference/options.md``, ``python-api.md``, ``validation-matrix.md`` and ``materials-catalogue.md``.
 Table cells whose "not" entry has a qualifier the linter cannot judge ("(as a noun)", "(the unit)", "(for an element)") are skipped.
 
@@ -34,11 +34,11 @@ from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 REPO = Path(__file__).resolve().parents[1]
 DOCS = REPO / "docs"
-STYLE = DOCS / "style.md"
+STYLE = DOCS / "contributing" / "style.md"
 BASELINE = Path(__file__).resolve().parent / "style_lint_baseline.txt"
 GENERATED = {"reference/options.md", "reference/python-api.md", "reference/validation-matrix.md", "reference/materials-catalogue.md"}
 SKIP_PREFIXES = ()
-SKIP_FILES = {"style.md"}
+SKIP_FILES = {"contributing/style.md"}
 IGNORE_MARK = "<!-- style: ignore -->"
 
 # Suffixes that carry a unit (SI, plus the declared exceptions in fs^n) at the end of a JSON key.
@@ -84,7 +84,7 @@ def _section_rows(md: str, heading: str) -> List[List[str]]:
     lines = md.splitlines()
     start = next((i for i, l in enumerate(lines) if l.startswith("#") and l.lstrip("# ").strip().startswith(heading)), None)
     if start is None:
-        raise ValueError("docs/style.md has no heading '%s'" % heading)
+        raise ValueError("docs/contributing/style.md has no heading '%s'" % heading)
     rows: List[List[str]] = []
     in_table = False
     for l in lines[start + 1:]:
@@ -146,7 +146,7 @@ def _compile(word: str, flags: int) -> "re.Pattern[str]":
 
 
 def load_rules(style: Path = STYLE) -> List[Tuple[str, "re.Pattern[str]", str]]:
-    """(rule, compiled pattern, hint) from the three tables of docs/style.md."""
+    """(rule, compiled pattern, hint) from the three tables of docs/contributing/style.md."""
     md = style.read_text(encoding="utf-8")
     rules: List[Tuple[str, "re.Pattern[str]", str]] = []
     seen = set()
@@ -255,7 +255,7 @@ def doc_files(paths: Sequence[str] = ()) -> List[Path]:
             rel = f.resolve().relative_to(DOCS).as_posix()
         except ValueError:
             rel = f.name
-        if rel in GENERATED or rel in SKIP_FILES or rel.startswith(SKIP_PREFIXES):
+        if rel in GENERATED or rel in SKIP_FILES or rel.startswith(SKIP_PREFIXES) or f.name.endswith(".internal.md"):   # internal notes are git-ignored
             continue
         out.append(f)
     return out
@@ -295,7 +295,7 @@ def new_hits(hits: Sequence[Hit], baseline: "Counter[Tuple[str, ...]]") -> List[
 
 
 def write_baseline(hits: Sequence[Hit], path: Path = BASELINE) -> None:
-    head = ("# Hits of build/style_lint.py that exist today (docs/style.md, WP B2): path, rule, match, hash of the line.\n"
+    head = ("# Hits of build/style_lint.py that exist today (docs/contributing/style.md, WP B2): path, rule, match, hash of the line.\n"
             "# Do not add to this file by hand: fix the prose, then run `python build/style_lint.py --update-baseline`.\n")
     path.write_text(head + "".join("\t".join(k) + "\n" for k in sorted(h.key() for h in hits)), encoding="utf-8")
 
@@ -317,7 +317,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     for h in sorted(bad, key=lambda h: (h.path, h.line)):
         print(h.report())
     if bad:
-        print("style_lint: %d new hit(s) (%d in the baseline). Fix them, or add `%s` to a line that must keep its wording; see docs/style.md."
+        print("style_lint: %d new hit(s) (%d in the baseline). Fix them, or add `%s` to a line that must keep its wording; see docs/contributing/style.md."
               % (len(bad), len(hits) - len(bad), IGNORE_MARK))
         return 1
     print("style_lint: ok (%d hits, all in the baseline)" % len(hits))

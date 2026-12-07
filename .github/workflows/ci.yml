@@ -1,17 +1,24 @@
-# Continuous integration: every platform is compiled with dotnet; the full test suites run on Linux (x64, and arm64 as the stand-in
-# for Apple silicon: GitHub's macOS runner configuration is not available to this repository), the C# and Python tests also on
-# Windows. macOS is verified on the owner's machine (see docs/testing.md). GPU tests need an OpenCL / CUDA device and are skipped here.
-# OpticStudio cannot run in CI: the Zemax binding is built against its stubs and checked by hand on Windows.
+# Continuous integration. Three tiers:
+#   * push to main or dev/**: the FAST tier (jobs `fast-*`, `docs-lint`, `compile-platforms`): everything compiles for net10.0 and net48, the not-slow
+#     C# tests (3 shards), the Python tests without the slow and cross-check ones, mypy, the docs lint and `mkdocs build --strict`. Minutes, not an hour.
+#   * pull request to main: the FULL tier on top: the slow C# tests (net10.0 and net48 on Mono, sharded), Windows and arm64, the Python suite with
+#     pyNLO, coverage, component scripts, paper replications, every example and tutorial. The PR cannot merge until it is green.
+#   * a tag `v*` on main: release.yml builds the packages and publishes; docs.yml deploys the site (tags only).
+# Linux x64 runs everything; the C# and Python tests also run on Linux arm64 (the stand-in for Apple silicon: GitHub's macOS runner is not
+# available to this repository) and Windows. macOS is verified on the owner's machine (see docs/contributing/testing.md). GPU tests need an
+# OpenCL / CUDA device (PoCL stands in on Linux). OpticStudio cannot run in CI: the Zemax binding is built against its stubs and checked by hand.
 #
-# Run time (WP fix-14, 2026-12): the C# suites run as shards (`--shard i/n`, a stable hash of Class.Method, see tests/UltrafastEngine.Tests/CLAUDE.md),
-# each job in about 30 to 40 minutes; every job has a timeout near twice its expected time so a hang is caught early. The coverage of the shards
-# is merged by `dotnet-coverage merge` in the job `coverage`, the Python coverage runs in its own job in parallel.
+# Shards: the C# suites run as shards (`--shard i/n`, a stable hash of Class.Method, see tests/UltrafastEngine.Tests/CLAUDE.md); every job has a
+# timeout near twice its expected time so a hang is caught early. The coverage of the shards is merged by `dotnet-coverage merge` in the job
+# `coverage`; the Python coverage runs in its own job in parallel.
 name: CI
 
 on:
   push:
     branches: [main, "dev/**"]
   pull_request:
+    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -22,8 +29,76 @@ env:
   DOTNET_NOLOGO: "1"
 
 jobs:
+
+  fast-csharp:
+    name: Fast tier, C# build (net10.0, net48) and tests not slow (shard ${{ matrix.shard }}/3)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Install Mono (net48 reference assemblies)
+        run: sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update && sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y mono-complete
+      - name: Build everything (net10.0 and net48, 0 errors)
+        run: dotnet build UltrafastEngine.sln -c Release
+      - name: C# tests, .NET 10, not the slow ones (shard ${{ matrix.shard }} of 3)
+        run: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --shard ${{ matrix.shard }}/3
+
+  fast-python:
+    name: Fast tier, Python (mypy, tests without the slow and cross-check ones)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install the package
+        run: pip install -e "python[hosted,plot,test]"
+      - name: Type check
+        working-directory: python
+        run: pip install mypy && python -m mypy
+      - name: Build the engine for Python
+        run: python python/tools/build_engine.py
+      - name: Python tests (not slow, no pyNLO or LightPipes)
+        working-directory: python
+        run: python -m pytest -q tests -x -k "not pynlo and not lightpipes"
+
+  docs-lint:
+    name: Fast tier, lints and docs build (0 warnings)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install mkdocs
+        run: pip install mkdocs pymdown-extensions
+      - name: Example structure, style lint, roadmap and skills in sync, version places agree
+        run: |
+          python build/example_lint.py
+          python build/style_lint.py
+          python build/sync_skills.py --check
+          python build/sync_roadmap.py --check
+          python build/check_version.py
+      - name: Docs, 0 warnings
+        run: python -m mkdocs build --strict
   build-and-test:
     name: Build (net10.0, net48) and C# tests, .NET 10 including slow (shard ${{ matrix.shard }}/2)
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     strategy:
@@ -52,6 +127,7 @@ jobs:
   tests-net48-mono:
     # Separate job (2026-12-01): net10.0 and net48 slow suites in one job exceeded the 90-minute limit. Sharded 2026-12-04 (WP fix-14): 72 min became about 3 x 25.
     name: C# tests, .NET Framework 4.8 build on Mono, including slow (shard ${{ matrix.shard }}/3)
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -74,6 +150,7 @@ jobs:
 
   tests-macos-windows:
     name: C# and Python tests on ${{ matrix.os }}
+    if: github.event_name != 'push'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -119,6 +196,7 @@ jobs:
 
   python:
     name: Python tests (hosted engine, pyNLO)
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -146,6 +224,7 @@ jobs:
     # The not-slow C# tests took 102 minutes in one job under dotnet-coverage (instrumentation makes them about 3 times slower); five shards
     # take about 25 each. Each shard writes its own cobertura file; the job `coverage` merges them.
     name: Coverage, C# shard ${{ matrix.shard }}/5 (dotnet-coverage, not the slow tests)
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -175,6 +254,7 @@ jobs:
 
   coverage-python:
     name: Coverage, Python (pytest-cov, not the pyNLO and LightPipes cross-checks)
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -201,7 +281,7 @@ jobs:
   coverage:
     name: Coverage summary (merge of the C# shards and the Python report; reports only, no threshold)
     needs: [coverage-csharp, coverage-python]
-    if: always() && (needs.coverage-csharp.result != 'cancelled') && (needs.coverage-python.result != 'cancelled')
+    if: github.event_name != 'push' && always() && (needs.coverage-csharp.result != 'cancelled') && (needs.coverage-python.result != 'cancelled')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -236,6 +316,7 @@ jobs:
 
   components:
     name: Component test scripts (numbers only)
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -260,6 +341,7 @@ jobs:
 
   papers:
     name: Paper replications (fast tier)
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -287,6 +369,7 @@ jobs:
 
   docs-and-examples:
     name: Docs and example check
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

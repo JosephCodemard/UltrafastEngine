@@ -54,3 +54,5 @@ tests/components/report/
 docs/papers/*.pdf
 docs/papers/**/*.pdf
 docs/examples/**/figures/
+graphify-out/
+*.internal.md

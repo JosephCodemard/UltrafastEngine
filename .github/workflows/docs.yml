@@ -1,14 +1,17 @@
-# Documentation site: builds the MkDocs site with --strict (0 warnings required) on every pull request and publishes it to
-# GitHub Pages when main changes. One-time setup in the repository: Settings -> Pages -> Source: "GitHub Actions".
-# The site is https://josephcodemard.github.io/UltrafastEngine/ (site_url in mkdocs.yml).
+# Documentation site. Pull requests to main: build with --strict (0 warnings required), nothing is published. A tag `v*`: the same build, then
+# the versioned site is published with mike to the branch `gh-pages` (one folder per release, `latest` alias, a version list in versions.json that
+# the version selector in overrides/main.html reads). Branch pushes publish nothing (the fast tier of ci.yml builds the docs with --strict).
+# One-time setup in the repository: Settings -> Pages -> Source: "Deploy from a branch" -> gh-pages / (root). The site is
+# https://josephcodemard.github.io/UltrafastEngine/ (site_url in mkdocs.yml). Pre-release tags (v1.0.0rc1, v1.0.0a3) are published
+# under their own version but do not move `latest`.
 name: Docs
 
 on:
-  push:
+  pull_request:
     branches: [main]
     paths: ["docs/**", "overrides/**", "mkdocs.yml", ".github/workflows/docs.yml"]
-  pull_request:
-    paths: ["docs/**", "overrides/**", "mkdocs.yml", ".github/workflows/docs.yml"]
+  push:
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -16,41 +19,52 @@ permissions:
 
 concurrency:
   group: pages-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
-    name: Build the site (strict)
+    name: Build the site (0 warnings)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install MkDocs
-        run: pip install mkdocs pymdown-extensions
+        run: pip install mkdocs pymdown-extensions mike
       - name: Build (any warning fails the job)
         run: mkdocs build --strict
-      - uses: actions/configure-pages@v5
-        if: github.event_name != 'pull_request'
-      - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'pull_request'
-        with:
-          path: site
 
-  deploy:
-    name: Publish to GitHub Pages
-    if: github.event_name != 'pull_request'
+  publish:
+    name: Publish this version (mike)
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      contents: write
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Refuse a tag that is not on main
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::The tag $GITHUB_REF_NAME is not on main: the site is published from main only."; exit 1; }
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install MkDocs and mike
+        run: pip install mkdocs pymdown-extensions mike
+      - name: Publish
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          v="${GITHUB_REF_NAME#v}"
+          if [[ ! "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            mike deploy --push "$v"
+          else
+            mike deploy --push --update-aliases "$v" latest
+            mike set-default --push latest
+          fi
