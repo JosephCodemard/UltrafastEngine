@@ -76,6 +76,31 @@ A preset is shorthand for `--include`; you can combine them. A second run adds t
 `--uninstall` removes exactly the files it wrote. The full component list and the release layout are in [Releasing](contributing/releasing.md).
 The Python wheel is installed from the downloaded file, never from PyPI (its dependencies, `numpy`, are).
 
+## Install with the scripts
+
+`install.sh` (macOS and Linux, arm64 and x64) and `install.bat` (Windows, x64 and arm64) install the `ultrafast` program and the plugins
+you choose from a release. They need no Python and no .NET. Each archive is checked against `SHA256SUMS` before anything is written; a
+mismatch stops the installation. An archive that holds an absolute path, `..`, a link or a ZOS-API file is refused.
+
+```bash
+curl -fsSL https://github.com/JosephCodemard/UltrafastEngine/releases/latest/download/install.sh | sh -s -- --plugins coatings hitran
+sh install.sh --list                                  # plugins of the release, and which are installed
+sh install.sh --all --prefix "$HOME/uf"               # every plugin, into another folder
+sh install.sh --version 1.0.0 --plugins fitting       # a given release; a second run adds, a new version upgrades
+sh install.sh --base-url ./release-1.0.0 --plugins coatings    # offline: a folder holding components.tsv, SHA256SUMS and the archives
+sh install.sh --uninstall --plugins hitran            # remove one plugin; without --plugins, everything the script installed
+```
+
+```bat
+install.bat --plugins coatings hitran
+install.bat --uninstall
+```
+
+The default prefix is `~/.ultrafast/engine` (Windows: `%LOCALAPPDATA%\UltrafastEngine`). The program is `<prefix>/bin/ultrafast`, the plugins are in
+`<prefix>/bin/plugins/<id>`, and `~/.local/bin/ultrafast` links to the program (Windows: `<prefix>\bin` is added to your user PATH);
+`--no-path` skips this. Every installed file is listed in `<prefix>/.ultrafast-install.txt`, which `--uninstall` reads; a file you changed
+is kept unless you add `-y`. On a Mac running a shell under Rosetta the script picks the arm64 build. pip packages are never touched.
+
 ## Build from source
 
 You need the **.NET 10 SDK** (`dotnet --version` starts with `10.`) and **Python 3.10+**. On Windows, Visual Studio 2026 with the
