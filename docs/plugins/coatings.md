@@ -286,6 +286,33 @@ The fitter is a bounded Levenberg-Marquardt inside the plugin. A plugin does not
 `ultrafast.calc.coatings` (pure Python) turns the field map into the first design numbers: B of a bounce against air, damage margin, carrier
 density and blue shift. See [Calculators](../reference/calculators.md#coatings-calccoatings).
 
+### Design calculators in the plugin
+
+Pure-Python functions in `ultrafast_coatings` (module `analysis`), built on `response` and `field_map`; they return NumPy arrays and need the
+built engine. Worked numbers are for `m = co.quarter_wave("(HL)^12 H", design_wavelength_m=1.03e-6)` (Ta2O5 / SiO2 films on fused silica)
+unless stated.
+
+| function | what it gives | worked example (real output) |
+|---|---|---|
+| `admittance_locus(stack, wavelength_m, aoi_deg, pol)` | Macleod admittance Y = C / B traced layer by layer from the substrate; `interface_admittance`, `locus`, `r` | the 25-layer mirror ends at Y = 1.43e4 (real) from eta_s = 1.4504, R = 0.99972 (equal to `response`) |
+| `phase_thickness_table(stack, wavelength_m, aoi_deg, pol)` | per layer n, k, thickness, `qwot`, `delta_rad` = 2 pi N t cos(theta) / lambda, 2 x 2 matrix, total matrix | at 45 degrees (s) the first two layers have qwot 0.940 (Ta2O5, 124.4 nm) and 0.874 (SiO2, 177.2 nm), delta 1.476 and 1.372 rad |
+| `ellipsometry(stack, wavelengths_m, aoi_deg, time_convention)` | psi, Delta (degrees) of rho = r_p / r_s | bare fused silica: psi = 0.645 degrees at 55 degrees (Brewster 55.4), Delta = 180 degrees below and 0 above (psi = 0.934 at 56 degrees) |
+| `angle_wavelength_map(stack, wavelengths_m, aoi_degs, quantities, pol)` | arrays (angles, wavelengths) of R, T, A, GD, GDD, TOD for s, p or avg | at 1030 nm, s: R = 0.99972 / 0.99979 / 0.99973, GD = 2.82 / 2.61 / 2.49 fs, GDD = -0.11 / -3.13 / -11.7 fs^2 at 0 / 20 / 40 degrees |
+| `band_average(...)`, `bandwidth_above(stack, threshold, wavelengths_m, ...)` | weighted mean over a band (trapezoid, optional spectral weights); width and edges of the band around a centre where R > x | mean R over 950-1110 nm = 0.99934; the R > 0.99 band is 937.1 to 1142.2 nm, 205.1 nm wide |
+| `cone_average(stack, wavelengths_m, aoi_deg, half_angle_deg, pol, n_angles, weight)` | R, GD, GDD averaged over a cone of rays (`uniform` in solid angle or `gaussian`, 1/e^2 half angle) | 45 degrees, 3 degrees half angle: R = 0.99958 (centre 0.99959), GD = 2.600 fs (2.593), GDD = -17.09 fs^2 (-16.87) |
+| `layer_loss_budget(stack, wavelength_m, aoi_deg, pol)` | absorbed fraction per layer from the field map, share, closure against the `response` absorptance | layers n = 2.0 + 0.002i, SiO2, Ta2O5 at 40 degrees: 2.802e-3 in the lossy layer, none in the others, total 2.802e-3, closure -1.7e-16 |
+| `lidt_ranking(stack, wavelength_m, aoi_deg, pol, pulse_s, ...)` | layers ranked by the incident fluence at which they would reach a band-gap-scaled threshold | (HL)^4 H at 1030 nm, 100 fs: the first Ta2O5 layer limits (peak local intensity 1.86), the third follows at 2.03 times the limit, the first SiO2 layer at 3.05 |
+
+Conventions. The admittance functions use the core's: exp(-i omega t), N = n + i k, eta = N cos(theta) (s) or N / cos(theta) (p), r = (eta0 - Y) /
+(eta0 + Y). Catalogue indices are interpolated from the tabulated values and a catalogue layer has k = 0 there (give `layer(n=, k=)` for an absorbing
+layer); the absorbed fractions of the loss budget come from the engine and do include k. `ellipsometry` uses the ellipsometry sign of r_p (rho = -1
+at normal incidence), opposite to the engine's r_p = r_s there; `time_convention="exp(+iwt)"` conjugates rho. The cone average assumes the s and p
+labels of the central ray for every ray (skew-ray mixing neglected). The LIDT ranking uses F_th = c Eg^p (tau / tau_ref)^0.3 (Mero et al. 2005,
+Phys. Rev. B 71, 115109) with a linear band-gap law (p = 1) and an arbitrary scale c: **it is a ranking tool, not a damage prediction**. The
+catalogue has no band gaps for films, so `BANDGAP_EV_UNVERIFIED` holds typical literature values (flagged `"table (unverified)"` in the result); give
+`bandgap_ev={"Ta2O5": 3.8}` or measured `damage_fluence_j_cm2` to replace them, and a layer without either is listed under `unranked`.
+Substrate and back-side (incoherent) analysis need a change of `coatings.response` in C# and are not available yet.
+
 ## Level 1 nonlinear coating
 
 The `coating` operator of a [transform element](fitting.md#operators) (fitting plugin) puts the Kerr effect and the free carriers of a stack's layers into a

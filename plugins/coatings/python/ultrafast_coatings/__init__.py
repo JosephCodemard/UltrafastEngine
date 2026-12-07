@@ -16,6 +16,8 @@ Design generators (each returns a :class:`Design` with an ordinary ``stack`` tha
 numbers evaluated by the core): :func:`bragg`, :func:`chirped`, :func:`double_chirped` (``pair=True`` adds a complementary ``partner``), :func:`gti`.
 :func:`monte_carlo` draws manufacturing errors (thickness, index) and returns statistics of R, group delay and GDD, the group-delay resonances and
 the delta-method standard deviation.
+Calculators (work package B13, module ``analysis``): :func:`admittance_locus`, :func:`phase_thickness_table`, :func:`ellipsometry`, :func:`angle_wavelength_map`,
+:func:`band_average`, :func:`bandwidth_above`, :func:`cone_average`, :func:`layer_loss_budget`, :func:`lidt_ranking`.
 Reverse engineering (work package K10): :func:`fit_stack` fits a measured R(lambda) and GDD with an ensemble of stacks and returns the spread of
 gamma_c(lambda) = n2 Leff, the peak field enhancement and the damage-limiting layer (the layers themselves are not unique).
 Nonlinear validation levels (work package K9): :func:`nonlinear_tmm` (Level 2, quasi-static nonlinear transfer matrix), :func:`fdtd` (Level 3, 1-D
@@ -430,3 +432,10 @@ def nonlinear_compare(stack: StackSpec, wavelength_m: float, duration_fwhm_fs: f
     return _nonlinear("coatings.nonlinear_compare", stack, wavelength_m, duration_fwhm_fs, peak_intensity_w_m2, n2_m2_per_w=n2_m2_per_w,
                       carriers=carriers, shape=shape, gdd_fs2=gdd_fs2, aoi_deg=0.0, pol="s", window_fs=window_fs, points=points,
                       points_per_wavelength=points_per_wavelength, extra={"slicesPerWavelength": slices_per_wavelength})
+
+
+from .analysis import (admittance_locus, phase_thickness_table, ellipsometry, angle_wavelength_map, band_average,  # noqa: E402
+                       bandwidth_above, cone_average, layer_loss_budget, lidt_ranking)
+
+__all__ += ["admittance_locus", "phase_thickness_table", "ellipsometry", "angle_wavelength_map", "band_average", "bandwidth_above",
+            "cone_average", "layer_loss_budget", "lidt_ranking"]
