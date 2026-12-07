@@ -81,7 +81,206 @@ Paths are under `src/UltrafastEngine.Core/` unless stated. Line counts change; u
 | `Measured/` | `Measurements.cs`: comparison of instruments with recorded data |
 | `Retrieval/` | FROG, d-scan, Gerchberg-Saxton |
 | `Numerics/` | FFTs, SIMD kernels, interpolation, constants |
-| `Plugins/` | how `plugins/` (fitting, zemax, gpu, hitran, coatings) connect |
+| `Plugins/` | how `plugins/` (ao, coatings, fitting, gpu, hitran, twin, zemax) connect: `Plugins/Plugins.cs` |
+
+## Core: the other files, by folder
+
+The sections above describe the main flow. These tables name the remaining files of `src/UltrafastEngine.Core/`, so that every source file has an entry.
+
+### Api, Cli and Native
+
+| file | what it does |
+|---|---|
+| `Api/Commands.cs` | `Commands.Execute`: the JSON-in, JSON-out commands shared by the CLI, the C API (`uf_command`) and Python: `study`, `retrieve`, `memory`, `cellMode`, `materials.*`, `devices`, `compute.default`, and every command a plugin registers |
+| `Api/CommandCli.cs` | `CommandCli.Run`: the `ultrafast command <name> [request.json \| -] [-o out.json]` verb and `ultrafast command --list`; calls `Commands.Execute` |
+| `Api/RetrieveCli.cs` | `RetrieveCli.Run`: the `ultrafast retrieve <method> <trace>` verb |
+| `src/UltrafastEngine.Cli/AgentCommand.cs` | `ultrafast agent list`, `install`, `mcp-config`: installs the agent skills embedded from `python/src/ultrafast/agents/pack` |
+| `src/UltrafastEngine.Native/Exports.cs` | the C API entry points declared in `include/ultrafast.h`; callbacks from the host into the engine |
+
+### Schema, Serialization, Specs, Models
+
+| file | what it does |
+|---|---|
+| `Schema/Options.cs` | `ParamType`, `ParamSpec`, `ComponentSpec`, `OptionRegistry`: how a key, an element or an instrument is declared |
+| `Schema/BuiltInOptions.cs`, `BuiltInElements.cs`, `BuiltInInstruments.cs` | the declarations of every built-in element, instrument, model and spec section (`BuiltInOptions` is a partial class); the single source of the schemas, the unknown-key check and the reference |
+| `Schema/Validator.cs` | unknown keys with a "did you mean" suggestion, wrong JSON types and deprecated keys, as warnings |
+| `Schema/SchemaGenerator.cs`, `ReferenceGenerator.cs` | the JSON Schemas (`ultrafast schema`) and the options reference (`ultrafast reference`), both generated from the registry |
+| `Schema/Migrations.cs` | upgrades of old system files and run specs; `ultrafast migrate` rewrites a file |
+| `Serialization/Json.cs` | the JSON reader and writer with comments (`JsonValue`, `JsonObject`, `JsonArray`) |
+| `Serialization/Npz.cs` | named float64 arrays and the `.npz` writer and reader |
+| `Specs/RunSpec.cs` | `RunSpec`: grid, outputs, compute, studies and every other section of a `run.json` |
+| `Models/Interfaces.cs` | the extension points: `IRefractiveIndex`, `IAttenuation`, `ITimeDomainResponse`, `IDispersiveResponse`, `ISpectralFilter` and the others |
+| `Models/ModelSpec.cs`, `ModelRegistry.cs` | where a model value came from (system data, system override, run override) and the creation of model instances, with user callbacks |
+| `Models/Expression.cs` | compiled, vectorised math expressions such as `n2*I + 1e-4*sin(...)` |
+| `Models/SpatialFields.cs` | a scalar that varies with position in an element, `f(x, y, z)` |
+| `Physics/ModelImplementations.cs` | the built-in models behind those interfaces: expression and callback responses, two-photon absorption, extra Kerr terms, table and expression filters |
+| `Physics/Interfaces.cs` | surface coatings: `ICoating` (power-normalised s and p amplitudes), `ThinFilm` (the multilayer matrix), `CoatingFactory` (builds a coating from a system's `coatings` or an inline object), `InterfaceTerm` (the Jones term of a surface) |
+| `Physics/JonesSpectrum.cs` | the uniform angular-frequency axis on which linear terms are evaluated |
+| `Physics/KerrLens.cs` | self-focusing of the Gaussian beam of a 1-D element (`kerrLens`) |
+| `Physics/FilmLayerSelector.cs` | how a layer of a thin-film stack is named (by name, material, alias or index), shared by the coatings plugin and the fitting plugin's `coating` operator |
+
+### Pulses and results
+
+| file | what it does |
+|---|---|
+| `Pulses/PulseSpec.cs` | the input pulse as the run spec describes it |
+| `Pulses/PulseField.cs` | the pulse as a two-component complex spectral envelope on a grid |
+| `Pulses/FrequencyGrid.cs` | the single time and frequency axis shared by one run |
+| `Pulses/GridResampler.cs` | moving pulses between related grids (padding, cropping, resampling) |
+| `Pulses/JonesVector.cs` | the lab-frame Jones vector of an input polarisation |
+| `Pulses/DispersionMath.cs` | group delay, GDD and TOD from a spectral phase |
+| `Pulses/PedestalTrace.cs` | conditioning of a recorded contrast trace before it becomes a measured pedestal |
+| `Results/RunResult.cs` | everything a run produced: pulses, element records, instruments, provenance, warnings; `SummaryJson` |
+| `Results/PulseMetrics.cs` | scalar characteristics of a pulse (duration, bandwidth, energy, ...) |
+| `Plugins/Plugins.cs` | `IPlugin`, `PluginContext`, `PluginManager` (discovery in `ULTRAFAST_PLUGIN_PATH`, next to the core, then `~/.ultrafast/plugins`), and the plugin interfaces: run modes, instrument hooks, result extensions, reporters, CLI commands |
+
+### Engine
+
+| file | what it does |
+|---|---|
+| `Engine/CompilerFiberTaper.cs` | the `taper` block of a fibre: core radius and gas pressure that change along z |
+| `Engine/CompilerModulator.cs` | compiles the `modulator` element into a `ModulatorElement` |
+| `Engine/MemoryEstimate.cs` | how much managed memory a run will hold, worked out from the compiled run before it starts |
+| `Engine/ZSnapshots.cs` | field snapshots along z inside a nonlinear element (`outputs.zSnapshots`) |
+| `Transverse/TileSource.cs` | the coherent tile source: an input beam made of N sub-beams (a tiled-aperture array) |
+
+### Physics, crystals, gain, lasers, materials
+
+| file | what it does |
+|---|---|
+| `Crystals/Crystal.cs` | crystal index models (`RiiFormulaIndex` in the refractiveindex.info convention, `LithiumNiobateIndex`) and `CrystalModel` with its tensors |
+| `Crystals/PhaseMatching.cs` | three-wave geometry in a crystal: roles of the waves, phase matching |
+| `Crystals/CrystalElement.cs` | the chi(2) crystal element acting on the main beam |
+| `Crystals/Chi2Problem.cs` | coupled-wave chi(2) propagation of two or three fields on one grid, 1-D or spatial, with chi(3) terms and photo-ionisation |
+| `Gain/GainMedium.cs` | a laser gain medium: cross sections, lifetime, doping, host, thermal data |
+| `Gain/GainCrystal.cs` | the pumped gain crystal: pump kinds, N2 per slice and cell, `PumpCw`, `Decay`, the pulse pass |
+| `Gain/GainElements.cs` | `GainElement` and `AmplifierElement` (the active elements), `GainRun` (pulse trains, pumping between pulses) and their configuration |
+| `Gain/FiberRateEquations.cs` | saturated rate-equation gain of a doped fibre with forward and backward ASE |
+| `Lasers/Absorbers.cs` | saturable absorbers acting on the main beam in the time domain |
+| `Materials/Material.cs` | `Material`: index, n2, Raman, damage threshold and the quantities used |
+| `Materials/MaterialLibrary.cs` | the built-in materials and the resolver for material definitions and overrides |
+| `Materials/IndexModels.cs` | helpers shared by the index models |
+| `Materials/RamanModels.cs` | the Raman response models (Lin and Agrawal fused silica, Blow-Wood, tables) |
+| `Materials/Gases.cs` | the built-in gases, read from the catalogue |
+| `Materials/RefractiveIndexInfo.cs` | reader for the refractiveindex.info page format |
+| `Retrieval/Retrieval.cs`, `MultiTraceRetrieval.cs`, `PhaseRetrieval.cs` | the retrieval trace and its methods; retrieval of several traces that share unknown pulses; Gerchberg-Saxton wavefront retrieval |
+
+### Instruments
+
+| file | what it does |
+|---|---|
+| `Instruments/CrossCorrelator.cs` | the third-order cross-correlator, the high-dynamic-range contrast diagnostic |
+| `Instruments/ToccAnalysis.cs` | analysis of a cross-correlator trace: gate response, noise floor, satellite finder with ghost flags |
+| `Instruments/SingleShotDetection.cs` | the non-ideal parts of the single-shot correlator: face reflections, stripe filter, scatter, fibre-array detection |
+| `Instruments/SingleShotPropagation.cs` | the crystal of the single-shot correlator propagated with the chi(2) stepper |
+| `Instruments/VirtualInstruments.cs` | instruments no real device offers: the complete complex field, absolute phase, joint time-frequency distributions |
+
+### Numerics
+
+| file | what it does |
+|---|---|
+| `Numerics/ComplexFft.cs` | `IFft`, the `Fft` entry point and the radix-2 transform for power-of-two lengths |
+| `Numerics/StockhamFft.cs` | the managed power-of-two FFT (radix-4 Stockham autosort) |
+| `Numerics/MixedRadixFft.cs` | any length: mixed radix for smooth lengths, Bluestein otherwise |
+| `Numerics/NativeFft.cs` | `FftProviders`: the providers (`managed`, `fftw`, `accelerate`) and their selection (`compute.fft`, `ULTRAFAST_FFT`) |
+| `Numerics/ComputeBackend.cs` | `IComputeBackend`, `CpuBackend`, `AutoBackend`, `ComputeBackends` (registry, default, overrides), `IDeviceBackend` |
+| `Numerics/ComplexKernels.cs` | element-wise complex kernels on SIMD vectors |
+| `Numerics/ArrayOps.cs`, `Convolution.cs`, `Interpolation.cs`, `PhaseUnwrap.cs` | array helpers, FFT convolution, interpolation, phase unwrapping |
+| `Numerics/ParallelismSettings.cs` | how much CPU parallelism the solvers may use |
+| `Numerics/PhysicalConstants.cs` | SI constants |
+
+## Plugins
+
+Each folder under `plugins/` holds a `plugin.json` (id, entry class, `requires`), `src/` (C#), often `python/` and a README. The core finds a plugin through `PluginManager`.
+
+### fitting (`plugins/fitting/src`)
+
+| file | what it does |
+|---|---|
+| `FittingPlugin.cs` | registers the `transform` element, the `fit` and `backward` run modes, the result extension, the reporter and the fitting spec keys |
+| `Fitting.cs` | `FitParameter` (a path into the files), `FitCondition`, `FitReport`, `Fitter` (the fit run) |
+| `Estimators.cs` | the problem an estimator solves (sum of squared residuals over a box); Levenberg-Marquardt, CMA-ES, ensemble MCMC and the others |
+| `BayesianOptimisation.cs` | the `bayesian` estimator: a Gaussian-process surrogate with expected improvement |
+| `WarmStartCache.cs` | content-keyed cache of fit evaluations |
+| `FitCollector.cs`, `FitValues.cs` | finds the parameters marked for fitting in a system file; numbers that may be plain or fit objects |
+| `Dependence.cs` | how a fitted number depends on the operating condition (constant, linear, polynomial, power, Chebyshev, network) |
+| `Diagnostics.cs` | profile-likelihood intervals and per-condition spectral metrics |
+| `ShapeMetrics.cs` | shape metrics as cost terms and constraints |
+| `Backward.cs` | backward propagation: the run's pulse is a field measured downstream and the engine undoes the elements |
+| `TransformElement.cs` | the frame-referenced transfer of a run of linear operators, shared by `sameAs` copies |
+| `TransformOperators.cs` | the operator base class and the registry of operator kinds |
+| `CoatingOperators.cs` | linear operators for coatings (`resonance`, `gdSpline`, `coatingTable`) and the `hold` constraint |
+| `NonlinearOperators.cs` | nonlinear operators with physical intensity (`kerr`, `freeCarriers`) |
+| `CoatingNonlinear.cs` | the Level 1 `coating` operator: Kerr effect and free carriers of a stack at the physical intensity, with the stack's reflection |
+
+### coatings (`plugins/coatings/src`)
+
+| file | what it does |
+|---|---|
+| `CoatingsPlugin.cs` | registers the `coatings.*` JSON commands |
+| `CoatingsCommands.cs` | the JSON face: request in, reply out |
+| `StackAnalysis.cs` | linear analysis of a multilayer: reflectance, transmittance, phase, GDD, field maps |
+| `Design.cs` | design generators: Bragg, chirped and double-chirped mirrors, Gires-Tournois mirror |
+| `Tolerances.cs` | manufacturing tolerances by Monte Carlo and by the delta method |
+| `Measurement.cs` | what instruments would report for a coating, and the minimum-phase completion of a reflectance table |
+| `FitStack.cs` | reverse engineering of a multilayer from reflectance and GDD, as an ensemble of stacks |
+| `NonlinearProblem.cs` | shared set-up of the nonlinear validation levels and the Level 1 read-out |
+| `QuasiStaticTmm.cs` | Level 2: the quasi-static sliced transfer matrix (`SlicedTmm`) |
+| `Fdtd1D.cs` | Level 3: one-dimensional FDTD |
+| `NonlinearCommands.cs`, `NonlinearValidationCommands.cs` | the `coatings.nonlinear_*` commands of the validation levels |
+
+### gpu (`plugins/gpu/src`)
+
+| file | what it does |
+|---|---|
+| `GpuPlugin.cs` | registers the `cuda`, `opencl` and `metal` back-ends |
+| `GpuBackend.cs`, `GpuBackend.Rate.cs` | shared logic of the device back-ends: discovery, contexts, streams, what runs where; rate-equation jobs |
+| `GpuDevice.cs`, `GpuMemory.cs` | the error type of a GPU runtime; the device-memory decisions as pure functions |
+| `CudaDevice.cs`, `OpenClDevice.cs`, `MetalDevice.cs` | the CUDA driver API with NVRTC, OpenCL 1.2, and Metal (single precision) |
+| `MetalSource.cs` | the Metal Shading Language program generated from the one kernel source |
+| `NativeLib.cs` | loads a vendor library at run time (nothing is linked) |
+| `Kernels.cs`, `RateKernels.cs`, `UserResponseKernel.cs` | the kernel sources; the rate-equation kernels; the kernel generated per problem for user and extra responses |
+| `EnvelopeStepper.cs`, `SpatialStepper.cs`, `Chi2Stepper.cs`, `EnsembleStepper.cs` | the interaction-picture steppers on a device: 1-D envelope, spatial, chi(2), and an ensemble of study points |
+| `GpuSelfTest.cs` | the standard problems of `ultrafast devices --selftest` |
+
+### ao, hitran, twin, zemax
+
+| file | what it does |
+|---|---|
+| `plugins/ao/src/AoPlugin.cs` | registers `deformableMirror`, `slm`, `spectralShaper`, `aopdf` |
+| `plugins/ao/src/Devices.cs` | the transverse devices, which compile into the core `modulator` |
+| `plugins/ao/src/TemporalShapers.cs` | programmable spectral phase and amplitude devices (linear terms) |
+| `plugins/ao/src/AoMath.cs` | small helpers shared by the ao elements |
+| `plugins/hitran/src/HitranPlugin.cs` | the `hitran` index and attenuation model kind and the `hitran.fid` command |
+| `plugins/hitran/src/HitranLines.cs`, `GasLines.cs` | one transition of a line list; the lines of one species and its state in the air |
+| `plugins/hitran/src/HitranCache.cs` | the prepared line set and the caches that let identical air paths share one line sum |
+| `plugins/hitran/src/Faddeeva.cs` | the Faddeeva function, the complex Voigt line shape |
+| `plugins/hitran/src/FidDiagnostics.cs` | free-induction-decay and line-response diagnostics (`hitran.fid`) |
+| `plugins/twin/src/TwinPlugin.cs` | registers `ultrafast twin ...`; the work is in the Python package `ultrafast_twin` |
+| `plugins/zemax/src/UltrafastEngine.Zemax.Sampling/` | the part without ZOS-API (portable, tested with a fake): `ZemaxPlugin.cs` (the `zemax-build`, `zemax-replay`, `zemax-demo` commands), `Sampler.cs` and `ZemaxSample.cs` (what is read from OpticStudio), `IOpticStudio.cs` (the view of OpticStudio the sampler needs), `SystemBuilder.cs` (sample to system file), `Paraxial.cs`, `GaussianBeamProfile.cs`, `DispersionStage.cs`, `CrystalSurfaces.cs`, `ExportConfig.cs` (LDE rows to media), `ExtensionPlan.cs` (where the extension reads and writes), `ZosConnectionCore.cs` (connection steps and checks), `FakeOpticStudio.cs` and `Recording.cs` (a stand-in and record / replay) |
+| `plugins/zemax/src/UltrafastEngine.Zemax/` | the Windows binding (net48) over ZOS-API: `ZosConnection.cs`, `ZosOpticStudio.cs` with `ZosSystemAccess.cs` and `ZosAnalyses.cs` (one partial class), `ZosExtension.cs` (the menu extension and its installer) |
+| `plugins/zemax/tools/ZosApiStubs/Stubs.cs` | compile-time stubs of the ZOS-API types for builds without OpticStudio (not the Ansys DLLs) |
+| `tools/bench/Program.cs` | the benchmark program and its golden numbers (`golden-osx-arm64.txt`) |
+
+## Python modules
+
+| module | what it does |
+|---|---|
+| `ultrafast/_native.py` | finds and loads the engine library |
+| `ultrafast/components/` | `optics.py`, `media.py`, `polarisation.py`, `crystals.py`, `fibres.py`, `amplifiers.py`, `splitters.py`: the builders by kind |
+| `ultrafast/laser.py`, `materials.py`, `measured.py`, `plugins.py` | oscillator builders; the material library; recorded data and comparisons; installed plugins and their Python parts |
+| `ultrafast/plot.py`, `diagram.py`, `cells.py`, `crystal.py` | old import paths kept for compatibility (`plot` plots a results folder; the others forward to `plotting.diagrams`, `calc.cell`, `calc.crystal`) |
+| `ultrafast/calc/coatings.py`, `multipass.py` | coating first numbers; the multipass cell toolkit (pure Python) |
+| `ultrafast/algorithms/` | `zernike.py`, `control.py` (wavefront sensing and control), `holography.py`, `evolution.py` (CMA-ES, genetic algorithm), `sensorless.py`, `optimisation.py` and `retrieval.py` (re-exports of the engine's studies and retrievers) |
+| `ultrafast/plotting/` | `data.py` (saved results), `run_figures.py`, `time_domain.py`, `spectral.py`, `spatial.py`, `instrument_panels.py`, `pedestal.py`, plus the modules named above |
+| `ultrafast/agents/` | the agent pack and the command that installs it |
+| `ultrafast/mcp/prompts.py`, `__main__.py` | the MCP prompts; `python -m ultrafast.mcp` |
+| `python/tools/` | `gen_types.py` (types from the schema), `gen_api_docs.py`, `build_engine.py`, `get_pynlo.py`, `make_plotting_docs.py` |
+| `plugins/ao/python/ultrafast_ao/` | `build.py` (builders), `devices.py` (NumPy twins of the device models), `benches.py` (closed-loop benches), `shaping.py` (pulse-shaper optimisation), `tiled.py` (tiled array) |
+| `plugins/coatings/python/ultrafast_coatings/` | the coatings commands from Python |
+| `plugins/fitting/python/ultrafast_fitting/` | `build.py` (transform and operator builders), `figures.py` (the calibration report) |
+| `plugins/hitran/python/ultrafast_hitran/` | `build.py` (air with lines), `download.py` (line lists through the HITRAN API), `fid.py`, `__main__.py` |
+| `plugins/twin/python/ultrafast_twin/` | the digital twin: `project.py` (a project on disk and its fit), `twin.py` (predict with bands), `paths.py`, `dependence.py`, `validate.py`, `design.py` (which measurement teaches most), `goals.py`, `synthetic.py` (a synthetic lab), `track.py` (drift tracking), `__main__.py` (`ultrafast twin`) |
 
 ## Tests
 

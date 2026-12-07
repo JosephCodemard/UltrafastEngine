@@ -4,9 +4,36 @@
 
 `Simulation.Run(system, run)`:
 
-1. `Compiler.Compile` gives a `CompiledRun`.
-2. `Executor.Execute` gives a `RunResult`.
-3. The CLI or Python writes `summary.json`, `result.npz` and CSVs.
+1. If the run spec has a top-level key that a plugin run mode claims (`fit`, `backward` of the fitting plugin), that mode runs instead (`IRunMode.Run`). Without the plugin, those two keys are an error that names the plugin.
+2. `analysis.pedestalDecomposition` repeats the run with each pedestal source off and alone (`PedestalDecomposition.Run`); a `coherence` section runs the coherent modes one by one (`PartialCoherence.Run`).
+3. Otherwise `Compiler.Compile` gives a `CompiledRun` and `Executor.Execute` gives a `RunResult`.
+4. The CLI or Python writes `summary.json`, `result.npz` and CSVs (`RunResult.WriteAll`).
+
+`Simulation.Validate` compiles with a probe pulse and does not propagate. The memory a run will hold is worked out at the end of the compile (`MemoryEstimate.Of`) and is also the `memory` command.
+
+## The front ends
+
+Three front ends reach the same entry points. The CLI (`src/UltrafastEngine.Cli/Program.cs`) has one verb per task: `run`, `validate`, `describe`, `study`, `retrieve`, `schema`, `reference`, `migrate`, `materials`, `devices`, `plugins`, `agent`, `crystal`, `pulse`, `command` and the verbs that plugins add (`twin`, `zemax-build`, ...). The C API (`src/UltrafastEngine.Native/Exports.cs`) exports the same calls, and Python (`ultrafast.core`) calls the C API.
+
+The JSON commands are one dispatcher, `Commands.Execute`. A request is `{"command": "<name>", ...}`. It reaches the commands of the core (`study`, `retrieve`, `memory`, `cellMode`, `materials.*`, `devices`, `compute.default`) and, after `PluginManager.EnsureLoaded`, every command a plugin registered with `RegisterJsonCommand` (`coatings.response`, `hitran.fid`, ...). The C API calls it as `uf_command`, Python as `ultrafast.command`, and the CLI as
+
+```text
+ultrafast command <name> [request.json | -] [-o out.json]
+ultrafast command --list
+```
+
+`CommandCli.Run` reads the request from a file or from standard input, sets `command` to the name, runs `Commands.Execute` and prints the reply as JSON. Relative paths inside the request are read from the request file's folder. The exit code is 0 for success, 1 for a usage error and 2 for an error in the command.
+
+## Plugin loading
+
+`PluginManager.EnsureLoaded` runs once, the first time anything asks for a plugin capability (an element type, a run mode, a compute back-end, a command). `ULTRAFAST_NO_PLUGINS=1` skips it.
+
+1. It walks the search paths in order: `ULTRAFAST_PLUGIN_PATH`, a `plugins` folder next to the core assembly, then `~/.ultrafast/plugins` (`ULTRAFAST_HOME` changes the last one).
+2. Each sub-folder with a `plugin.json` is loaded: the manifest names the entry class, which implements `IPlugin`.
+3. The plugin's `Register(PluginContext)` registers what it provides: elements (`RegisterElement`), instruments, models, run modes, instrument hooks, result extensions, reporters, CLI commands (`RegisterCommand`), JSON commands (`RegisterJsonCommand`), compute back-ends (`RegisterBackend`) and extra spec keys. A failure is recorded on the plugin and shown by `ultrafast plugins list`; the engine runs on without it.
+4. A registered element type is compiled by the plugin's `ElementCompiler`, with the same `CompilerServices` as a core element. Its declared keys join `OptionRegistry`, so validation, schemas and the reference include them.
+
+The plugins in `plugins/` are `ao` (deformable mirror, SLM and pulse shapers), `coatings` (JSON commands for multilayers), `fitting` (the `transform` element and the `fit` and `backward` modes), `gpu` (back-ends), `hitran` (a line-by-line air model), `twin` (the `twin` verb) and `zemax` (commands that turn OpticStudio samples into system files).
 
 ## Compile
 
@@ -85,11 +112,50 @@ With a tail, `Executor.SplitNarrow` divides a solver's background through `Linea
 
 ## Grids
 
-`GridPlanner.Plan` sizes the time window for the pulse, the dispersion it will meet and satellites (`Compiler.SatelliteRoom`). An element that changes the carrier asks for a new grid through `ActiveContext.DownstreamGrid`.
+`BuildGridAndPulse` (last step of the compile) builds the grid after every element is compiled, because the window depends on them. For a pulse it:
+
+1. Takes the first-guess window and time step from the pulse (`PulseSpec`), then asks `GridPlanner.Plan` for the real ones. The plan needs the window to hold the pulse spread by each element's group delay across the spectrum, the extra room for satellites (`Compiler.SatelliteRoom`), the memory of the media (`GridPlanner.MediumMemoryS`, such as a Raman kernel) and the time step that resolves the spectrum with a margin for nonlinear broadening.
+2. Keeps what the user wrote when the grid is explicit (`grid.n`, `grid.windowS`), and warns when that is too small; `grid.maxN` limits what the planner may choose.
+3. With `grid.tail`, leaves satellites to the long tail grid of the `TailLedger` and sizes the main window for the pulse only.
+4. Warns where light would wrap around the window (`grid.strict` makes that an error), snaps the carrier to the frequency lattice if asked, and builds the input pulse on the grid.
+
+A continuous-wave input is one spectral line: the window only sets its energy. An element that changes the carrier asks for a new grid through `ActiveContext.DownstreamGrid`, and `GridResampler` moves the pulse onto it.
+
+## Compute back-ends
+
+`Executor.Execute` resolves the run's back-end once: `ComputeBackends.Resolve` takes the command-line override, then `compute.backend` in the run spec, then the host's default (`ULTRAFAST_BACKEND`, `uf_set_default_backend`, `compute.default`), then `cpu`. It sets the back-end, the device and the other compute settings for the thread, and the FFT provider (`compute.fft`, `FftProviders`), and puts them back when the run ends.
+
+The back-end acts at one place. `Steppers.Propagate` hands a nonlinear segment's `IPropagationProblem` to the back-end if it `Supports` the problem; otherwise it runs the managed CPU steppers. `cpu` is the managed steppers. `cpu-fp32` is the same operators in single precision. `auto` picks, per element, the highest-priority device back-end that takes the problem and falls back to the CPU. An explicit device back-end that cannot take the problem is an error where a memory limit is the cause, and a note and a CPU run otherwise. The device back-ends (`cuda`, `opencl`, `metal`) come from the gpu plugin, which also offers jobs for ensembles of study points, batched instrument transforms and rate-equation gain.
+
+## Coatings
+
+A coating enters a run in three ways, from the simplest to the most detailed.
+
+1. **A surface coating in the system file.** A mirror, plate or surface names a `coating` (an inline object, or a name from the file's `coatings` section). `Compiler` builds an `ICoating` with `CoatingFactory` and puts it in an `InterfaceTerm`, a linear Jones term with the amplitudes of s and p. The coating's group delay and reflectance are in the linear terms and the energy book.
+2. **A nonlinear coating in a `transform` element** (fitting plugin). The `coating` operator of `TransformElement` takes a stack, finds the field in every layer with `ThinFilmFields.Solve` (core), and applies the Kerr effect and free carriers of the layers at the physical intensity as a thin nonlinear segment on the run's compute back-end (`CoatingNonlinearity.Weights` gives the frequency-dependent coefficient). With a stack it then applies the stack's reflection as a linear operator. At normal incidence it handles both polarisations; a carried transverse profile gets one Kerr phase for the whole beam and is marked not exact.
+3. **Analysis and validation of a stack outside a run** (coatings plugin). The `coatings.*` JSON commands answer questions about a stack: response, field maps, penetration, design, tolerances, a fit of a stack to measurements, and the nonlinear validation levels 2 (a quasi-static sliced transfer matrix) and 3 (1-D FDTD) that check the coating operator's level 1.
 
 ## Studies
 
-`Studies` compile a variant per point. In a Sequential system, when only later elements change, `Executor.ExecuteFrom` reuses the earlier ones (prefix cache). In a Branched system the nominal run fills a `GraphCache`, keyed by a hash of everything feeding each element, and each point replays what matches. `arrayOutputs` keep instrument arrays per point.
+A study (`study` verb or command, `Studies.Run`) has a mode (`scan`, `optimize`, `sensitivity`) and, for a scan, a sampling (`grid`, `random`, `lhs`, `sobol`). It compiles a variant per point.
+
+* The grid is frozen to the union over the ends of the parameter ranges, so that every point is on the same grid.
+* In a Sequential system, when only later elements change, `Executor.ExecuteFrom` reuses the earlier ones (prefix cache).
+* In a Branched system the nominal run fills a `GraphCache`, keyed by a hash of everything feeding each element, and each point replays what matches.
+* Instruments that no output reads are skipped. `arrayOutputs` keep instrument arrays per point.
+* When the device back-end has an ensemble stepper, the points run as one device ensemble (`EnsembleGate`); otherwise on the CPU in parallel.
+* `optimize` runs Nelder-Mead over the scaled parameters; `sensitivity` gives local or Sobol indices. Estimators with data (Levenberg-Marquardt, CMA-ES, ensemble MCMC, Bayesian) are in the fitting plugin's `fit` mode, which runs the same executor for each evaluation.
+
+## Instruments
+
+After the elements have run, `Executor.MeasureInstruments` goes through the run's instruments. For each:
+
+1. `InstrumentDevice.ResolveDetector` and the pulse recorded at the `at` location (`end` by default).
+2. `InstrumentFactory.Create` builds the instrument from its `kind`. With a delayed-light tail, instruments that are linear in the field read the main field plus the tail, and nonlinear ones read the main field only, with a note.
+3. `sampling`, a filter, then `inst.Measure`; then the axis and the detector model (noise, quantisation) of the read-out.
+4. A `measured` block compares the reading with the recorded data (`Measurements.Compare`), and each plugin hook whose keys the spec uses post-processes it (`IInstrumentHook`).
+
+Instruments read a recorded pulse and do not feed anything back into the element path. The instrument kinds are registered in `InstrumentFactory`, and plugins add kinds with `RegisterInstrument`.
 
 ## Adding things
 
