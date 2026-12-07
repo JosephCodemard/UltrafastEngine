@@ -119,6 +119,7 @@ namespace UltrafastEngine.Transverse
         public double[] Kx { get; }
         private readonly double[] _t;      // M x M orthogonal matrix, row-major
         private readonly double[] _scale;  // R / |J1(j_m)|
+        private readonly double[] _axis;   // u(0) = sum_b _axis[b] F_b: 2 / (|J1(j_b)| S R), the inverse transform at r = 0
 
         /// <summary>The M x M orthogonal transform matrix (row-major): ToK = T (scale x data), ToSpace = (T data) / scale.
         /// Exposed for device back-ends.</summary>
@@ -144,6 +145,8 @@ namespace UltrafastEngine.Transverse
                 Weights[m] = 4 * Math.PI * radiusM * radiusM / (S * S * j1[m] * j1[m]);
                 _scale[m] = radiusM / j1[m];
             }
+            _axis = new double[M];
+            for (int m = 0; m < M; m++) _axis[m] = 2.0 / (j1[m] * S * radiusM);
             _t = Matrices.GetOrAdd(M, _ =>
             {
                 var t = new double[M * M];
@@ -227,6 +230,20 @@ namespace UltrafastEngine.Transverse
 
         public void ToK(Complex[] data, int n) => Apply(data, n, true);
         public void ToSpace(Complex[] data, int n) => Apply(data, n, false);
+
+        /// <summary>The field on the axis (r = 0, not a grid point) of sample i of space data with n samples per point: the Hankel
+        /// coefficients F = T (scale u), then u(0) = sum_b 2 F_b / (|J1(j_b)| S R) (J0(0) = 1 in the inverse transform).</summary>
+        public Complex OnAxis(Complex[] data, int n, int i)
+        {
+            Complex u0 = 0;
+            for (int b = 0; b < M; b++)
+            {
+                Complex fb = 0; int row = b * M;
+                for (int a = 0; a < M; a++) fb += _t[row + a] * _scale[a] * data[a * n + i];
+                u0 += _axis[b] * fb;
+            }
+            return u0;
+        }
         public string Describe() => string.Format(System.Globalization.CultureInfo.InvariantCulture, "radial (Hankel), {0} points to r = {1:G4} mm", M, Extent * 1e3);
     }
 

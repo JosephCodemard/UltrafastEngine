@@ -1535,6 +1535,15 @@ namespace UltrafastEngine.Engine
             // curved mirror / focal length: acts on a carried transverse profile (spatial elements downstream)
             double roc = Num(c, e, "radiusOfCurvatureM", double.NaN);
             double fl = Num(c, e, "focalLengthM", double.IsNaN(roc) ? double.NaN : (mode == "reflect" ? roc / 2 : double.NaN));
+            // a curved refracting surface: phase -(n_after - n_before) k0 r^2 / (2 R) on the profile, i.e. a lens of focal length n_before R / (n_after - n_before)
+            // in the medium before (SurfaceOpticsElement's phase is k_medium r^2 / 2f), chromatic through n_after(omega) - n_before(omega); the tracker applies
+            // the same power (n_after - n_before) / R at the carrier
+            Material lensMat = null;
+            if (mode == "refract" && double.IsNaN(fl) && !double.IsNaN(roc) && roc != 0)
+            {
+                double dn = after.IndexAt(c.Omega0) - before.IndexAt(c.Omega0);
+                if (Math.Abs(dn) > 1e-12) { fl = before.IndexAt(c.Omega0) * roc / dn; lensMat = after; }
+            }
             bool tx = Optics.BeamState.TangentialIsX(Angle(c, e, "planeOfIncidence", Math.PI / 2), out _);
             double fx = double.PositiveInfinity, fy = double.PositiveInfinity;
             if (!double.IsNaN(fl) && fl != 0)
@@ -1550,7 +1559,7 @@ namespace UltrafastEngine.Engine
             double sf = mode == "reflect" ? 2 * Math.Cos(aoi0) : Math.Abs(after.IndexAt(c.Omega0) - before.IndexAt(c.Omega0));
             var surfAb = AberrationFrom(c, e, sf);
             if (!double.IsInfinity(fx) || !double.IsInfinity(fy) || surfAb != null)
-                ce.Active = new Optics.SurfaceOpticsElement(mode == "reflect" ? "curved mirror" : "surface", fx, fy, null, before, c.Omega0, surfAb);
+                ce.Active = new Optics.SurfaceOpticsElement(mode == "reflect" ? "curved mirror" : "surface", fx, fy, lensMat, before, c.Omega0, surfAb);
         }
 
         private static void AddClip(Ctx c, SystemElement e, CompiledElement ce)

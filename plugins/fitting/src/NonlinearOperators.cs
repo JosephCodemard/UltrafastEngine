@@ -42,24 +42,19 @@ namespace UltrafastEngine.Plugins.Fitting
             var b = op.Context.Beam ?? new BeamArea();
             if (b.ElementAreaM2 > 0) { source = "the element's beam"; return b.ElementAreaM2; }
             double ap = ProfileArea(p);
-            if (ap > 0) { source = "the carried transverse profile (intensity-weighted effective area)"; return ap; }
+            if (ap > 0) { source = "the carried transverse profile (peak-intensity area: integral of I dA over the peak intensity)"; return ap; }
             if (b.FallbackAreaM2 > 0) { source = b.FallbackSource; return b.FallbackAreaM2; }
             throw new Models.ModelException("transform '" + op.Context.ElementId + "' operator #" + op.Index + " (" + op.Kind + ") needs the beam size to turn power into intensity: give \"areaM2\" or \"beamRadiusM\" on the operator, a \"beam\" on the element, an inputBeam, or switch on beam tracking");
         }
 
-        /// <summary>Effective area (sum w |u|^2)^2 / sum w |u|^4 of the carried profile at its main frequency sample, 0 without a profile.</summary>
+        /// <summary>Effective area of the carried profile at its main frequency sample in the engine's peak-intensity convention
+        /// (peak intensity = P / A, pi w^2 / 2 for a Gaussian, as every beam model; <see cref="Transverse.TransverseProfile.PeakIntensityAreaM2"/>),
+        /// so the reported B is the on-axis peak B; 0 without a profile.</summary>
         public static double ProfileArea(PulseField p)
         {
             var pr = p?.Profile;
             if (pr == null || pr.Basis == null || pr.Data == null) return 0;
-            int nf = pr.Omega.Length, f = pr.MainSample, M = pr.Basis.M;
-            double s2 = 0, s4 = 0;
-            for (int m = 0; m < M; m++)
-            {
-                var v = pr.Data[m * nf + f]; double i2 = v.Real * v.Real + v.Imaginary * v.Imaginary, w = pr.Basis.Weights[m];
-                s2 += w * i2; s4 += w * i2 * i2;
-            }
-            return s4 > 0 ? s2 * s2 / s4 : 0;
+            return pr.PeakIntensityAreaM2();
         }
     }
 

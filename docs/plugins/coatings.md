@@ -323,6 +323,11 @@ only the output of the drive, i F^-1[gamma(omega) F[|A|^2 A]], changed the energ
 dispersionless core segment (n2 = n2 Leff(omega_c) / 1 um over 1 um) on the run's compute back-end; the frequency dependence is a spectral weight of the core's
 envelope problem (`NonlinearMedium.SpectralWeight`), mirrored on the GPU for one polarisation (two polarisations or a Raman response fall back to the CPU with a note).
 
+**Beam area and a carried profile.** A_eff follows the [transform's beam area](fitting.md#nonlinear-operators) (peak intensity = power / A_eff, πw²/2 for a
+Gaussian), so the reported B is the on-axis peak B. Level 1 applies this one Kerr phase (and one carrier density) to the whole beam. In a radial or cartesian run
+the coating Kerr lens and the radial variation of B are therefore not applied to the carried transverse profile: the operator marks the profile as not exact, with
+a note, and the next spatial element rescales it, as after a 1-D element with a length.
+
 **Free carriers.** `carriers` names the absorbing layers: a layer name (`H`), a material name (`Ta2O5_film`), a catalogue alias of the material or a layer index (from 0, or a list of them); the same rule addresses the keys of `n2M2PerW`, and an unknown name is an error that lists the valid layer and material names. `carriers` also takes the keys of the [freeCarriers](fitting.md#nonlinear-operators)
 operator (`order`, `sigmaK`, `neutralDensityM3`, `effectiveMass`, `recombinationS`, `collisionTimeS`, `avalanche`, `absorption`, `frequencyResolved`). Without
 depletion the density in a layer is rho_1 eta(z)^K, rho_1 the density at the incident intensity. The operator runs the K3 carrier segment with

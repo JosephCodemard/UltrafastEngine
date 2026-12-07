@@ -186,10 +186,12 @@ with a GDD column and `delay`, but not the implicit phase of `spectralAmplitude`
 ```
 
 **Beam area.** In order of precedence: the operator's `areaM2` (or `beamRadiusM`, area πw²/2), the element's `beam` (any
-[beam model](../reference/models.md#beam), at the element), the effective area (Σ|u|²)² / Σ|u|⁴ of a carried transverse
-profile, the tracked Gaussian beam, `inputBeam`. Without any of them the run stops with an error that names these keys. The
-element note gives the area and its source. Radial and cartesian models use one effective area for the whole beam; the
-intensity per radial sample is not modelled (the 1-D intensity is the peak intensity of a Gaussian beam of that area).
+[beam model](../reference/models.md#beam), at the element), the area of a carried transverse profile, the tracked Gaussian
+beam, `inputBeam`. Without any of them the run stops with an error that names these keys. All of them follow one convention,
+the beam models' one: peak intensity = power / area. For a carried profile the area is ∫|u|² dA / max |u|² (πw²/2 for a
+Gaussian of 1/e² radius w; on a radial grid the peak includes the value on the axis), so the reported B is the on-axis peak B,
+the same as with `beamRadiusM`. The element note gives the area and its source. Radial and cartesian models use one area for
+the whole beam: the intensity per transverse point is not modelled, so the operators add no Kerr lens to the profile.
 
 **`kerr`.** The generalised NLSE term over one thin path, without dispersion inside it,
 

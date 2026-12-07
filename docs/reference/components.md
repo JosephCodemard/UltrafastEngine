@@ -41,7 +41,8 @@ An astigmatic or elliptical input beam gives the axes separately: `w0xM` / `w0yM
 
 The q parameters are kept in reduced form q/n (vacuum-equivalent distances), so the ABCD law needs no index
 bookkeeping: a length L in a medium of index n adds L/n, a thin lens subtracts 1/f, a mirror in a medium of index n
-subtracts 2n/R. A tilted flat interface magnifies the tangential axis by cos θ₂ / cos θ₁; a grating with `linesPerMm`
+subtracts 2n/R, a refracting `interface` with `radiusOfCurvatureM` subtracts (n_after − n_before)/R. A carried transverse profile gets the
+same power: the phase −(n_after(ω) − n_before(ω)) (ω/c) r²/(2R) at each stored frequency. A tilted flat interface magnifies the tangential axis by cos θ₂ / cos θ₁; a grating with `linesPerMm`
 by cos θ_out / cos θ_in. Grating pairs, crystals, gain media and plates are crossed with their own length and index
 (the crystal and gain compilers report the index they use). The thermal lens of a pumped `gain` element is applied to
 the tracked beam ([Gain: thermal lens](gain.md#thermal-lens)).

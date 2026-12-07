@@ -7,6 +7,7 @@
 //   CoatingStackOperator   the linear reflection of the stack at the angle: diag(r_x, r_y), x = "polarization" (a linear term: grid planner, cache, backward).
 //   Two polarisations (WP B1): a pulse with x and y runs at |aoiDeg| <= 5 (warning above 0) with the core vector Kerr term weighted by n2 Leff(omega) of
 //   "polarization" for both components; above 5 deg it is an error (oblique s-p Jones coating: planned).
+//   Carried profile (WP S0): one Kerr phase for the whole beam, so a carried transverse profile leaves marked not exact with a note (no coating Kerr lens).
 //   CoatingSolution        what the stack gives on one frequency grid (n2 Leff(omega), carrier enhancement, paths): cached per compile and grid, so the
 //                          46 copies of a multipass mirror solve the stack once.
 //
@@ -270,13 +271,25 @@ namespace UltrafastEngine.Plugins.Fitting
                 tc.AddValue("coatingN2LeffM3PerW", sol.N2LeffCarrier);
                 tc.AddValue("coatingPeakEnhancement", sol.PeakEnhancement);
             }
-            if (kerrOnly || Carriers == null) return q;
+            if (kerrOnly || Carriers == null) return ProfileNotExact(q, tc, sign);
             var fc = (FreeCarriersOperator)TransformOperators.Create(CarrierSpec(sol, area), Index, tc);
             q = ThinLayer.RunFreeCarriers(q, ctx, null, fc);
             // the density in the most loaded carrier layer (no depletion: rho scales as eta^K)
             if (tc.Values.TryGetValue("peakCarrierDensityM3", out var rho) && sol.CarrierEnhancement > 0)
                 tc.AddValue("peakLayerCarrierDensityM3", rho * Math.Pow(sol.CarrierPeakEnhancement / sol.CarrierEnhancement, CarrierOrder(Carriers)));
-            return q;
+            return ProfileNotExact(q, tc, sign);
+        }
+
+        /// <summary>Level 1 applies one Kerr phase (and one carrier density) to the whole beam: a carried transverse profile does not get the
+        /// coating Kerr lens nor the radial B. Until the spatial thin screen exists, the profile leaves marked not exact (the next spatial element
+        /// rescales it, as after a 1-D element with length) with a note.</summary>
+        private static PulseField ProfileNotExact(PulseField q, TransformContext tc, double sign)
+        {
+            if (sign <= 0 || q.Profile == null || !q.Profile.Exact) return q;
+            var r = q.WithSpectrum(q.Ax, q.Ay);
+            r.Profile = q.Profile.Clone(); r.Profile.Exact = false;
+            tc.Notes.Add("coating (Level 1): one Kerr phase for the whole beam at the on-axis peak intensity; the coating Kerr lens and the radial variation of B are not applied to the carried transverse profile from '" + r.Profile.Origin + "', which is marked not exact (the next spatial element rescales it)");
+            return r;
         }
 
         /// <summary>B of a pulse with two components in the core's convention (WP B1): k0 n2 Leff max_t dn_eff / A, dn_eff = Re(sum_c A_c* M A_c) / P over the

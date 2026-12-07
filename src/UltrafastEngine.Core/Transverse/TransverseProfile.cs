@@ -208,6 +208,29 @@ namespace UltrafastEngine.Transverse
             return (2 * Math.Sqrt(Math.Max(0, sx / s0 - cx * cx)), 2 * Math.Sqrt(Math.Max(0, sy / s0 - cy * cy)));
         }
 
+        /// <summary>
+        /// Effective area (m^2) of the profile at stored frequency <paramref name="sample"/> (default: the main sample) in the engine's
+        /// convention, the same as every beam model (<see cref="Models.IBeamModel.EffectiveArea"/>): peak intensity = power / area, i.e.
+        /// A = sum_m Weights[m] |u_m|^2 / max |u|^2, pi w^2 / 2 for a Gaussian of 1/e^2 radius w. The peak of a radial profile includes
+        /// its value on the axis (r = 0 is not a grid point), evaluated exactly from the Hankel coefficients. 0 when empty.
+        /// </summary>
+        public double PeakIntensityAreaM2(int sample = -1)
+        {
+            int nf = Omega.Length, f = sample < 0 ? MainSample : sample, M = Basis.M;
+            double s2 = 0, peak = 0;
+            for (int m = 0; m < M; m++)
+            {
+                var v = Data[m * nf + f]; double i2 = v.Real * v.Real + v.Imaginary * v.Imaginary;
+                s2 += Basis.Weights[m] * i2; peak = Math.Max(peak, i2);
+            }
+            if (Basis is RadialBasis rb)
+            {
+                var u0 = rb.OnAxis(Data, nf, f);
+                peak = Math.Max(peak, u0.Real * u0.Real + u0.Imaginary * u0.Imaginary);
+            }
+            return peak > 0 ? s2 / peak : 0;
+        }
+
         public string Describe()
         {
             var (wx, wy) = SecondMomentRadius();

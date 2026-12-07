@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1075 tests** in 118 classes. **763** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1078 tests** in 119 classes. **766** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -14,6 +14,7 @@ Every C# test of the engine: **1075 tests** in 118 classes. **763** of them chec
 | [Photo-ionisation and plasma](#birthphasetests) | `BirthPhaseTests` | 7 | 7 |
 | [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 13 | 9 |
 | [Branched systems: ports, graph compiler, interference, loops](#branchingtests) | `BranchingTests` | 19 | 8 |
+| [Carried transverse profile through thin elements (area convention, curved interface, coating)](#carriedprofiletests) | `CarriedProfileTests` | 3 | 3 |
 | [Grids: the co-moving frame and the carrier](#carrierframetests) | `CarrierFrameTests` | 5 | 5 |
 | [Carrier-resolved XPW: the vector real-field model with cubic chi(3) anisotropy against the envelope model](#carrierxpwtests) | `CarrierXpwTests` | 7 | 7 |
 | [Material catalogue: values pinned, provenance, user catalogues](#cataloguesnapshottests) | `CatalogueSnapshotTests` | 1 | 1 |
@@ -294,6 +295,16 @@ Branched systems: ports, graph compiler, interference, loops.
 | `TwoSourcesOnOnePort_AreAnError_NamingThePort` | -- | -- |
 | `UnusedPorts_RaiseAlerts_AndBecomeVirtual_UnlessDeclared` | -- | -- |
 | `Validate_PrintsTheGraph` | -- | -- |
+
+## CarriedProfileTests
+
+Carried transverse profile through thin elements (area convention, curved interface, coating).
+
+| test | reference | tolerance |
+|---|---|---|
+| `CoatingOperator_MarksTheCarriedProfile_NotExact_WithANote` | definition: the Level 1 coating operator applies one Kerr phase to the whole beam (no coating Kerr lens), so the carried profile leaves marked not exact, with a note on the element | -- |
+| `KerrOperator_WithACarriedGaussianProfile_GivesTheOnAxisPeakB_AsWithTheBeamRadius` | peak intensity of a Gaussian beam I0 = 2 P / (pi w^2) (Siegman, Lasers, ch. 17), so the on-axis B of a thin Kerr layer is k0 n2 L P / (pi w^2 / 2); the same as with beamRadiusM (the beam models' convention) | 1e-4 relative (radial: on-axis value from the Hankel coefficients; cartesian: the grid point on the axis) |
+| `RefractingInterface_WithARadius_CurvesTheCarriedProfileLikeTheTrackedBeam` | paraxial refracting surface (reduced ABCD [[1, 0], [-(n2 - n1) / R, 1]], Siegman, Lasers, ch. 15): a flat wavefront leaves with radius R_w = -n2 R / (n2 - n1); the carried profile's quadratic phase n2 k0 r^2 / (2 R_w) equals the tracked beam's curvature | 1e-6 relative (exact quadratic phase; least-squares fit inside the 1/e^2 radius) |
 
 ## CarrierFrameTests
 
