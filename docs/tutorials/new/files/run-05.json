@@ -1,0 +1,15 @@
+{
+  // Tutorial 5: the pulse after the argon cell of bench-01.ufs, seen by four instruments. The autocorrelator and the
+  // pulse summary read the intensity; the FROG trace keeps the phase; the d-scan adds an ideal GDD and reads the SHG.
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "bench-05",
+  "pulse": { "shape": "sech2", "centerWavelengthM": 1.03e-6, "durationFwhmS": 220e-15,
+             "energyJ": 200e-6, "repRateHz": 10e3, "polarization": "x" },
+  "instruments": [
+    { "kind": "autocorrelator", "name": "ac" },
+    { "kind": "frog", "name": "frog", "type": "shg", "points": 256 },
+    { "kind": "dscan", "name": "dscan", "gddRangeS2": [-20000e-30, 20000e-30], "steps": 41 },
+    { "kind": "pulseSummary", "name": "pulse" }
+  ]
+}
