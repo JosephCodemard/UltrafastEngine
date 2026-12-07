@@ -376,6 +376,84 @@
       },
       "additionalProperties": false
     },
+    "elementCopy": {
+      "type": "object",
+      "description": "A copy of another element (sameAs): sets only what belongs to one instance.",
+      "required": ["id", "sameAs"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique id of this copy."
+        },
+        "label": {
+          "type": "string",
+          "description": "Display name"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "false skips the element Default: true."
+        },
+        "next": {
+          "description": "Branched systems: where the light goes. A target (\"bs:1\", {\"id\": \"bs\", \"port\": 1}, \"end\", \"virtual\"), or an object of targets by output port (docs/reference/branches.md)"
+        },
+        "inputs": {
+          "description": "Virtual input beams by input port: the keys of an aux beam, with phaseRad and coherentWith, or {\"virtual\": true} for an input left empty on purpose (docs/reference/branches.md)"
+        },
+        "loop": {
+          "description": "Branched systems: on the element where light enters a loop: kind (\"ringDown\", \"steadyState\"), maxRoundTrips, tolerance (docs/reference/branches.md)"
+        },
+        "surfaces": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "[first, last] source surfaces (OpticStudio rows), informational"
+        },
+        "aoiDeg": {
+          "$ref": "#/definitions/_any"
+        },
+        "aoiRad": {
+          "$ref": "#/definitions/_any"
+        },
+        "tiltXRad": {
+          "$ref": "#/definitions/_any"
+        },
+        "side": {
+          "$ref": "#/definitions/_any"
+        },
+        "output": {
+          "$ref": "#/definitions/_any"
+        },
+        "sameAs": {
+          "type": "string",
+          "description": "Id of the element this one is a copy of: same type and same physical numbers (docs/reference/system-file.md, Identical elements)."
+        },
+        "type": {
+          "type": "string",
+          "description": "Optional; if given it must be the source's type."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "obj.betweenPasses": {
       "type": "object",
       "description": "Losses and dispersion between passes / per round trip.",
@@ -14029,7 +14107,7 @@
     },
     "element": {
       "type": "object",
-      "required": ["id", "type"],
+      "required": ["id"],
       "properties": {
         "id": {
           "type": "string",
@@ -14041,567 +14119,576 @@
           "description": "Element type."
         }
       },
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["amplifier"]
-              }
+      "if": {
+        "required": ["sameAs"]
+      },
+      "then": {
+        "$ref": "#/definitions/elementCopy"
+      },
+      "else": {
+        "required": ["type"],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["amplifier"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.amplifier"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.amplifier"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["aopdf"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["aopdf"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.aopdf"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.aopdf"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["aperture"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["aperture"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.aperture"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.aperture"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["beamSplitter"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["beamSplitter"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.beamSplitter"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.beamSplitter"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["bulk", "medium"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["bulk", "medium"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.bulk"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.bulk"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["chirpedMirror"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["chirpedMirror"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.chirpedMirror"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.chirpedMirror"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["crystal"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["crystal"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.crystal"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.crystal"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["custom"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["custom"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.custom"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.custom"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["deformableMirror"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["deformableMirror"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.deformableMirror"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.deformableMirror"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["delay"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["delay"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.delay"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.delay"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["dichroic"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["dichroic"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.dichroic"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.dichroic"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["dispersion"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["dispersion"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.dispersion"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.dispersion"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["faradayRotator", "faraday"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["faradayRotator", "faraday"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.faradayRotator"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.faradayRotator"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["fiber", "fibre", "waveguide"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["fiber", "fibre", "waveguide"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.fiber"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.fiber"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["filter"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["filter"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.filter"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.filter"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["gain"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["gain"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.gain"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.gain"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["gap"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["gap"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.gap"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.gap"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["grating"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["grating"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.grating"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.grating"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["gratingPair"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["gratingPair"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.gratingPair"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.gratingPair"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["interface", "surface"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["interface", "surface"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.interface"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.interface"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["leakMirror"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["leakMirror"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.leakMirror"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.leakMirror"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["lens"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["lens"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.lens"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.lens"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["mask"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["mask"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.mask"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.mask"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["measuredField"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["measuredField"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.measuredField"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.measuredField"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["mirror"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["mirror"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.mirror"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.mirror"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["modulator"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["modulator"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.modulator"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.modulator"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["ndFilter"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["ndFilter"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.ndFilter"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.ndFilter"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["oscillator"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["oscillator"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.oscillator"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.oscillator"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["plate", "window"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["plate", "window"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.plate"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.plate"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["polarizer"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["polarizer"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.polarizer"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.polarizer"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["polarizingSplitter"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["polarizingSplitter"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.polarizingSplitter"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.polarizingSplitter"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["prism"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["prism"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.prism"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.prism"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["probe", "marker"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["probe", "marker"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.probe"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.probe"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["resonator"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["resonator"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.resonator"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.resonator"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["rotator"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["rotator"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.rotator"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.rotator"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["saturableAbsorber", "sesam"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["saturableAbsorber", "sesam"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.saturableAbsorber"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.saturableAbsorber"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["slm"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["slm"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.slm"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.slm"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["spectralShaper"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["spectralShaper"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.spectralShaper"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.spectralShaper"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["thinFilmPolarizer", "tfp"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["thinFilmPolarizer", "tfp"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.thinFilmPolarizer"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.thinFilmPolarizer"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["transform"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["transform"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.transform"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.transform"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["user"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["user"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.user"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.user"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["wavefront", "aberration"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["wavefront", "aberration"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
+            "then": {
+              "$ref": "#/definitions/element.wavefront"
+            }
           },
-          "then": {
-            "$ref": "#/definitions/element.wavefront"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["waveplate"]
-              }
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["waveplate"]
+                }
+              },
+              "required": ["type"]
             },
-            "required": ["type"]
-          },
-          "then": {
-            "$ref": "#/definitions/element.waveplate"
+            "then": {
+              "$ref": "#/definitions/element.waveplate"
+            }
           }
-        }
-      ]
+        ]
+      }
     }
   }
 }

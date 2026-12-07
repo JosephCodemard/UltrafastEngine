@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1082 tests** in 120 classes. **770** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1083 tests** in 120 classes. **770** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -106,7 +106,7 @@ Every C# test of the engine: **1082 tests** in 120 classes. **770** of them chec
 | [Pulse retrieval (FROG, d-scan)](#retrievaltests) | `RetrievalTests` | 3 | 3 |
 | [Regressions from the review: M^2, second moments, packets at ports, steady-state loops](#reviewregressiontests) | `ReviewRegressionTests` | 8 | 8 |
 | [Identical elements (sameAs) with transverse models](#sameastests) | `SameAsTests` | 1 | 1 |
-| [Schemas, validation and migrations](#schematests) | `SchemaTests` | 9 | 1 |
+| [Schemas, validation and migrations](#schematests) | `SchemaTests` | 10 | 1 |
 | [Single-shot time-to-space cross-correlator (window, resolution, position to delay)](#singleshotcorrelatortests) | `SingleShotCorrelatorTests` | 8 | 8 |
 | [Single-shot correlator: face reflections, stripe filter, air scatter, fibre array](#singleshotdetectiontests) | `SingleShotDetectionTests` | 6 | 6 |
 | [Single-shot time-to-space cross-correlator: crossed beams propagated through the crystal](#singleshotpropagationtests) | `SingleShotPropagationTests` | 5 | 5 |
@@ -1748,6 +1748,7 @@ Schemas, validation and migrations.
 | `CommittedSchemasAndReference_AreUpToDate` | -- | -- |
 | `ExamplesUseOnlyDeclaredOptions` | -- | -- |
 | `Migration_V1Cameras_BecomeTheUnifiedCamera` | -- | -- |
+| `SameAsCopy_HasItsOwnClosedSchemaBranch` | -- | -- |
 | `Schemas_AreGeneratedForEveryElementAndInstrument` | -- | -- |
 | `StudyCommand_WrongKey_IsAnErrorUnderStrictOptions` | -- | -- |
 | `StudyKeys_AreCheckedAgainstTheStudySpec` | -- | -- |

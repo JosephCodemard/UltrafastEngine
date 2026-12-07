@@ -156,7 +156,7 @@ def generate() -> str:
     base_elem = defs.get("element", {}).get("properties", {})
     blocks = []
     for d in sorted(defs):
-        if d in ("_any", "element"):
+        if d in ("_any", "element", "elementCopy"):   # elementCopy: the sameAs branch, a plain dict in Python
             continue
         sch = defs[d]
         if d.startswith("element."):

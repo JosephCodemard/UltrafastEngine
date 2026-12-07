@@ -99,10 +99,11 @@ namespace UltrafastEngine.Schema
         {
             var specs = In("element").ToList();
             var types = specs.SelectMany(s => new[] { s.Name }.Concat(s.Aliases)).Distinct().OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
-            var el = new JsonObject().Set("type", "object").Set("required", JsonValue.FromArray(new[] { "id", "type" }))
+            var el = new JsonObject().Set("type", "object").Set("required", JsonValue.FromArray(new[] { "id" }))
                 .Set("properties", new JsonObject()
                     .Set("id", new JsonObject().Set("type", "string").Set("description", "Unique id (instruments, overrides and probes refer to it)."))
                     .Set("type", new JsonObject().Set("type", "string").Set("enum", JsonValue.FromArray(types)).Set("description", "Element type.")));
+            defs.Set("elementCopy", CopyDefinition(defs));
             var all = new JsonArray();
             foreach (var s in specs)
             {
@@ -113,8 +114,32 @@ namespace UltrafastEngine.Schema
                     .Set("if", new JsonObject().Set("properties", new JsonObject().Set("type", new JsonObject().Set("enum", JsonValue.FromArray(names)))).Set("required", JsonValue.FromArray(new[] { "type" })))
                     .Set("then", new JsonObject().Set("$ref", "#/definitions/" + defName)));
             }
-            el.Set("allOf", all);
+            // An element with "sameAs" is a copy (Systems/SameAsResolver.cs): only the per-instance keys are valid. Any other element
+            // is written in full and needs its type.
+            el.Set("if", new JsonObject().Set("required", JsonValue.FromArray(new[] { "sameAs" })))
+              .Set("then", new JsonObject().Set("$ref", "#/definitions/elementCopy"))
+              .Set("else", new JsonObject().Set("required", JsonValue.FromArray(new[] { "type" })).Set("allOf", all));
             return el;
+        }
+
+        /// <summary>The schema of a copy ({ "id", "sameAs", ... }): the id, the source, an optional repeated type and the keys of
+        /// <see cref="UltrafastEngine.Systems.SameAsResolver.InstanceKeys"/>; anything else is rejected.</summary>
+        private static JsonObject CopyDefinition(JsonObject defs)
+        {
+            var props = new JsonObject();
+            foreach (var c in CommonOf("elementCommon"))
+                foreach (var p in c.AllParams())
+                    if (UltrafastEngine.Systems.SameAsResolver.InstanceKeys.Contains(p.Name)) props.Set(p.Name, Param(p, defs));
+            foreach (var k in UltrafastEngine.Systems.SameAsResolver.InstanceKeys)
+                if (!props.Has(k)) props.Set(k, new JsonObject().Set("$ref", "#/definitions/_any"));
+            if (!defs.Has("_any")) defs.Set("_any", new JsonObject());
+            props.Set("id", new JsonObject().Set("type", "string").Set("description", "Unique id of this copy."));
+            props.Set("sameAs", new JsonObject().Set("type", "string").Set("description", "Id of the element this one is a copy of: same type and same physical numbers (docs/reference/system-file.md, Identical elements)."));
+            props.Set("type", new JsonObject().Set("type", "string").Set("description", "Optional; if given it must be the source's type."));
+            foreach (var u in new[] { "comment", "description", "notes" }) props.Set(u, new JsonObject().Set("description", "Free text."));
+            return new JsonObject().Set("type", "object").Set("description", "A copy of another element (sameAs): sets only what belongs to one instance.")
+                .Set("required", JsonValue.FromArray(new[] { "id", "sameAs" })).Set("properties", props)
+                .Set("patternProperties", new JsonObject().Set("^_", new JsonObject())).Set("additionalProperties", false);
         }
 
         private static JsonObject InstrumentDefinition(JsonObject defs)

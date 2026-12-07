@@ -65,6 +65,16 @@ def test_schema_catches_typos_and_wrong_types():
     assert not list(r.iter_errors(good_run))
 
 
+def test_same_as_copy_is_valid_and_typos_on_a_copy_are_rejected():
+    v = _validator("ultrafast-system")
+    full = {"id": "p1", "type": "bulk", "material": "FusedSilica", "lengthM": 1e-3}
+    ok = {"format": "ultrafast-system", "elements": [full, {"id": "p2", "sameAs": "p1", "label": "pass 2", "aoiDeg": 5}, {"id": "p3", "type": "bulk", "sameAs": "p1"}]}
+    assert not list(v.iter_errors(ok))
+    for bad_copy in ({"id": "p2", "sameAs": "p1", "lenghtM": 1}, {"id": "p2", "sameAs": "p1", "lengthM": 2e-3}, {"id": "p2", "sameAs": "p1", "enabled": "yes"}):
+        assert list(v.iter_errors({"format": "ultrafast-system", "elements": [full, bad_copy]})), bad_copy
+    assert list(v.iter_errors({"format": "ultrafast-system", "elements": [{"id": "x", "material": "FusedSilica"}]}))  # no type, no sameAs
+
+
 def test_generated_types_and_api_docs_are_current():
     """python/src/ultrafast/types.py and docs/reference/python-api.md match their generators."""
     import subprocess, sys as _sys
