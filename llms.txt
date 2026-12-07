@@ -19,6 +19,7 @@ Start with docs/contributing/agents.md (how to drive the engine) and AGENTS.md (
 - [4. Your own measured data](docs/tutorials/04-measured-data.md)
 - [5. Contrast of an amplifier chain](docs/tutorials/05-contrast.md)
 - [6. Diffraction by an iris](docs/tutorials/06-diffraction.md)
+- [Tutorial files](docs/tutorials/files/README.md): the system files and run specs the tutorials use
 
 ## Examples and concepts
 - [Importing measured data](docs/reference/measured-data-import.md): floors, zeros, spectra, TOCC trace to intensity, checks after the import

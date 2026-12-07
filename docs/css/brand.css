@@ -36,3 +36,9 @@ a:hover { color: var(--uf-orange); }
 .tabbed-set > input:nth-child(5):checked ~ .tabbed-labels > :nth-child(5),
 .tabbed-set > input:nth-child(6):checked ~ .tabbed-labels > :nth-child(6) { color: var(--uf-navy); border-bottom-color: var(--uf-orange); }
 .tabbed-set > input:focus-visible ~ .tabbed-labels { outline: 1px dotted var(--uf-blue); }
+
+/* version selector (overrides/main.html): small, under the logo in the sidebar header */
+.uf-version { margin: 0.5em 0.8em 0.2em; color: #fcfcfb; font-size: 85%; }
+.uf-version[hidden] { display: none; }
+.uf-version label { margin-right: 0.4em; }
+.uf-version select { max-width: 70%; padding: 2px 4px; color: #222c3b; background: #fcfcfb; border: 1px solid var(--uf-orange); border-radius: 3px; }
