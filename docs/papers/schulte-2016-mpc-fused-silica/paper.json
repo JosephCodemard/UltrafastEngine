@@ -3,7 +3,7 @@
   "citation": "J. Schulte, T. Sartorius, J. Weitenberg, A. Vernaleken, P. Russbueldt, \"Nonlinear pulse compression in a multi-pass cell\", Opt. Lett. 41(19), 4511-4514 (2016)",
   "doi": "10.1364/OL.41.004511",
   "openAccess": false,
-  "fullTextRead": "Yes, all 4 pages as text (pypdf; the Read tool could not render page images because pdftoppm is missing). Figures were NOT seen: every number below comes from the running text. The file on disk is Schulte et al. 2016, not 'Weitenberg et al. 2017' (Weitenberg is the third author).",
+  "scope": "All 4 pages are used as text. Figures are not used for any number; every number below comes from the running text. The paper is Schulte et al. 2016 (Weitenberg is a co-author).",
   "topic": "spectral broadening of 850 fs Yb:YAG pulses in a Herriott cell whose fused-silica mirror substrates are the Kerr medium, then a chirped-mirror compressor",
   "referenceNumbers": [
     {"key": "inputPulse", "value": "850 fs FWHM, 1.6 nm bandwidth, 10 MHz, up to 530 W (53 uJ)", "where": "p. 2 (abstract, text)", "status": "verified in text"},
@@ -14,7 +14,7 @@
     {"key": "bw354", "value": "13.4 nm at 350 W (Fig. 4a caption: 354 W), outer-peak half-maximum definition", "where": "p. 3", "status": "verified in text"},
     {"key": "bw446", "value": "16.1 nm at 446 W; 8.4-fold and 10-fold of 1.6 nm", "where": "p. 3", "status": "verified in text"},
     {"key": "tl", "value": "transform-limited 160 fs (354 W) and 140 fs (446 W)", "where": "p. 3", "status": "verified in text"},
-    {"key": "compressor", "value": "3 reflections of a dispersive mirror, nominal GDD (-10000 ...) fs2 each, 15 nm bandwidth", "where": "p. 3", "status": "UNVERIFIED digits (garbled); used as the range -54000 ... -21000 fs2 total, soft check"},
+    {"key": "compressor", "value": "3 reflections of a dispersive mirror, nominal GDD (-10000 ...) fs2 each, 15 nm bandwidth", "where": "p. 3", "status": "digits garbled in the source; used as the range -54000 ... -21000 fs2 total, soft check"},
     {"key": "compression375", "value": "optimum at 375 W, 13.5 nm; AC FWHM 200 fs; < 170 fs inferred; ~75 % of the energy in the main peak; ~160 MW", "where": "p. 4, Fig. 5a", "status": "verified in text"}
   ],
   "assumptions": [

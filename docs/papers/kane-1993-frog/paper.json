@@ -4,7 +4,7 @@
   "doi": "10.1109/3.199311",
   "openAccess": false,
   "fullTextRead": true,
-  "readability": "PDF text layer extracted (pypdf; the Read tool's PDF renderer was unavailable: pdftoppm not installed). All text, equations in words and the appendices were read; the figures could NOT be viewed, so no number is taken from a graph. Eq. (5)-(7) coefficients come from the text layer (some OCR damage: the first coefficient is printed as 'U').",
+  "scope": "Text, equations and appendices A-C are used; the figures are not used for any number. The coefficients of Eqs. (5)-(7) are as printed.",
   "topic": "FROG: self-diffraction FROG trace, instantaneous-frequency laws (Appendix C), SHG ambiguity (Appendix B), 200 fs chirped pulse",
   "referenceNumbers": [
     {"key": "pulseLengthChirped", "value": "~200 fs, compressible to ~100 fs", "where": "p. 574, experiment", "status": "read"},
@@ -18,7 +18,7 @@
     {"key": "appC_SD", "value": "Omega(tau) = a tau  =>  w(t) = (3/4) a t", "where": "Appendix C, p. 577", "status": "read"},
     {"key": "appC_PG", "value": "Omega(tau) = a tau  =>  w(t) = (3/2) a t", "where": "Appendix C, p. 577", "status": "read"},
     {"key": "appB_SHG", "value": "SHG-FROG trace symmetric in tau (Eq. B2): direction of time ambiguous", "where": "Appendix B, p. 577", "status": "read"},
-    {"key": "Q", "value": "Q = 1 (weak SPM, Fig. 3) and Q = 8 (strong SPM, Fig. 4)", "where": "captions Figs. 3-4", "status": "definition of Q not found in the text; read here as the peak SPM phase (assumption, UNVERIFIED)"}
+    {"key": "Q", "value": "Q = 1 (weak SPM, Fig. 3) and Q = 8 (strong SPM, Fig. 4)", "where": "captions Figs. 3-4", "status": "definition of Q not given in the text; read here as the peak SPM phase (assumption)"}
   ],
   "assumptions": [
     "Chirped test pulse: Gaussian, 100 fs transform limit, GDD chosen to give exactly 200 fs (6247 fs^2); 620 nm.",

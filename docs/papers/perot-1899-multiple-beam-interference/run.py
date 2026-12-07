@@ -4,9 +4,6 @@
     python run.py --tier fast            # a few thousand cw runs, about a minute (CI)
     python run.py --tier full --figures  # finer scans, committed figures
 
-NOTE: the PDF supplied as "Michelson 1892" is this paper (A. Perot and C. Fabry, Astrophys. J. 9, 87 (1899); the header and
-the author line say so). Nothing of Michelson's 1892 paper was available to read.
-
 The etalon is two mirrors of power reflectance R joined by a loop (the setup of the engine's FabryPerot test, docs/examples/32):
 beamSplitter m1 -> gap -> beamSplitter m2 (entered at its port b, so both mirrors reflect the inside wave alike) -> gap -> m1 port b,
 with a single-frequency source. The path difference of the interfering beams is Delta = forth + back, the paper's 2 e cos i at

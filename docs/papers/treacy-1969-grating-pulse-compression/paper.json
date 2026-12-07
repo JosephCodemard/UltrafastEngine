@@ -4,7 +4,7 @@
   "doi": "10.1109/JQE.1969.1076303",
   "openAccess": false,
   "fullTextRead": true,
-  "readMethod": "Read tool PDF mode failed (poppler missing). Read through macOS PDFKit: the PDF has a text layer (5 pages, licensed IEEE copy, never copied into the repository) whose equations are garbled; every formula and number below was read from page images at 1.6x and, for eq. (17), 4x. The PDF and its figures are not in the repository.",
+  "scope": "The printed equations were checked on the page images (1.6x; eq. (17) at 4x). The PDF is not copied into the repository.",
   "topic": "linear optics: grating-pair dispersion and pulse compression",
   "referenceNumbers": [
     {"key": "gratings", "value": "1200 lines/mm, lambda = 1.06 um, gamma = 60 degrees, first order", "where": "p. 456 (example below eq. (5))", "status": "read"},
@@ -14,7 +14,7 @@
     {"key": "eq5", "value": "delta_lambda tau = b (lambda/d) d_lambda / (c d [1 - (lambda/d - sin gamma)^2])", "where": "p. 456, eq. (5a)", "status": "read"},
     {"key": "eq7_8", "value": "tau_0 = b (1 + cos theta) / c;  1/mu = 4 pi^2 c b / (omega^3 d^2 [1 - (2 pi c/(omega d) - sin gamma)^2])", "where": "p. 456, eqs. (7), (8)", "status": "read"},
     {"key": "eq14", "value": "output = (mu/2pi)^(1/2) integral A exp(i psi) exp(i (mu/2)(t - t')^2) dt  (Fresnel transform)", "where": "p. 456, eq. (14), p. 457 eq. (15)", "status": "read"},
-    {"key": "angularDispersion", "value": "about 2e-2 rad per 100 A (resolving-power remark)", "where": "p. 457", "status": "read (the exponent was read from the 1.6x image; moderately sure)"},
+    {"key": "angularDispersion", "value": "about 2e-2 rad per 100 A (resolving-power remark)", "where": "p. 457", "status": "read from the 1.6x image (the exponent is moderately sure)"},
     {"key": "eq17", "value": "sigma = (2 omega_0 mu)^-1 (1 + (lambda/d) sin gamma + sin^2 gamma), cubic coefficient of phi(omega)", "where": "p. 457, eq. (17)", "status": "read at 4x"},
     {"key": "cubicToQuadratic", "value": "maximum ratio of cubic to quadratic phase of order twice the fractional bandwidth", "where": "p. 458", "status": "read"}
   ],

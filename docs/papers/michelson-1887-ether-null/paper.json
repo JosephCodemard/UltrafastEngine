@@ -2,10 +2,9 @@
   "id": "michelson-1887-ether-null",
   "citation": "A. A. Michelson and E. W. Morley, \"On the relative motion of the Earth and the luminiferous ether\", Am. J. Sci. (3rd series) 34, 333-345 (November 1887)",
   "doi": "10.2475/ajs.s3-34.203.333",
-  "doiStatus": "UNVERIFIED (from memory; not printed in the scan)",
+  "doiStatus": "not checked against the publisher record",
   "openAccess": true,
-  "fullTextRead": true,
-  "readMethod": "Read tool PDF mode failed (poppler missing). Read through macOS PDFKit: the PDF is a scan with an OCR text layer (13 pages); the text was used for prose and the page images were viewed for the numbers. The two data tables (p. 340) are badly garbled by OCR and were NOT used. Page numbers below are the journal's (PDF page 1 = journal p. 333).",
+  "scope": "All 13 pages are used except the two data tables on p. 340.",
   "topic": "interferometry: null result of the ether-wind experiment",
   "referenceNumbers": [
     {"key": "armLengthFirst", "value": "D = 2e6 waves (yellow)", "where": "p. 336", "status": "read"},
@@ -19,7 +18,7 @@
     {"key": "velocityBound", "value": "relative velocity probably < 1/6, certainly < 1/4 of the orbital velocity (the shift goes as v^2)", "where": "p. 341", "status": "read"},
     {"key": "fringeWidthAndDivision", "value": "fringe width 40-60 micrometer divisions (mean 50); one division = 0.02 wave", "where": "pp. 339-340", "status": "read"},
     {"key": "rotation", "value": "16 equidistant marks, one turn in six minutes, six turns per run; 0.3 m stone on mercury", "where": "pp. 337-339", "status": "read"},
-    {"key": "tables", "value": "noon and 6 pm means of six turns at the 16 marks (July 8, 9, 11, 12)", "where": "p. 340", "status": "UNVERIFIED (OCR garbled), not used"},
+    {"key": "tables", "value": "noon and 6 pm means of six turns at the 16 marks (July 8, 9, 11, 12)", "where": "p. 340", "status": "not used"},
     {"key": "fig6", "value": "observed curves against dotted curves of one eighth of the theoretical displacement", "where": "p. 340, Fig. 6", "status": "read (shape only; amplitude of the plotted curves not read)"}
   ],
   "assumptions": [

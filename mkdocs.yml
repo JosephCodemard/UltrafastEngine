@@ -5,8 +5,10 @@ repo_url: https://github.com/JosephCodemard/UltrafastEngine
 edit_uri: edit/main/docs/
 docs_dir: docs
 # CLAUDE.md files are instructions for Claude Code, not pages of the site
+# *.internal.md are owner notes (gitignored), never published
 exclude_docs: |
   CLAUDE.md
+  *.internal.md
   design/
   examples/_template.md
 theme:
@@ -29,8 +31,7 @@ nav:
       - 5. Contrast of an amplifier chain: tutorials/05-contrast.md
       - 6. Diffraction by an iris: tutorials/06-diffraction.md
   - Guides:
-      - Diagnosing a temporal pedestal: diagnosing-a-pedestal.md
-      - Importing measured data: measured-data-import.md
+      - Importing measured data: reference/measured-data-import.md
       - Installing on Windows: install-windows.md
   - Examples: examples/README.md
   - Gallery: gallery.md
@@ -40,7 +41,7 @@ nav:
       - Overview: architecture/index.md
       - Code map: architecture/code-map.md
       - Key processes: architecture/processes.md
-  - Model levels: model-levels.md
+  - Model levels: reference/model-levels.md
   - Reference:
       - System file: reference/system-file.md
       - Run spec: reference/run-spec.md
@@ -94,21 +95,22 @@ nav:
       - HITRAN (gas lines in air): plugins/hitran.md
       - Coatings (multilayer analysis): plugins/coatings.md
   - Testing & validation:
-      - Overview: testing.md
-      - Component verification (scripts and plots): component-tests.md
       - Validation matrix (generated): reference/validation-matrix.md
       - Paper replications: papers/README.md
   - Roadmap: roadmap.md
-  - For AI agents: agents.md
-  - Claude Code: claude-code.md
-  - Style guide: style.md
-  - Releasing (build.sh): releasing.md
+  - Contributing:
+      - For AI agents: contributing/agents.md
+      - Claude Code: contributing/claude-code.md
+      - Testing: contributing/testing.md
+      - Component verification (scripts and plots): contributing/component-tests.md
+      - Style guide: contributing/style.md
+      - Releasing (build.sh): contributing/releasing.md
 markdown_extensions:
   - admonition
   - tables
   - toc:
       permalink: true
-  # content tabs ("=== "CLI"" / "=== "Python"" in the example READMEs, docs/style.md); superfences lets code blocks sit inside a tab.
+  # content tabs ("=== "CLI"" / "=== "Python"" in the example READMEs, docs/contributing/style.md); superfences lets code blocks sit inside a tab.
   # pip install mkdocs pymdown-extensions. The tab CSS for the readthedocs theme is in css/brand.css.
   - pymdownx.highlight:
       use_pygments: false          # keep <code class="language-x"> for the theme's highlight.js, as before

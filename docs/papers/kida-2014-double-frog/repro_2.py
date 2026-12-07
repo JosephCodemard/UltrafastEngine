@@ -6,7 +6,7 @@ G = 0, yet all six seeds stop in a wrong-direction solution (both GDD negative; 
 SHG trace). Raising the iterations from 600 to 3000 changes nothing (stagnation, not slow convergence). So the two-trace subset has a deep
 local minimum in the wrong-direction basin that multiFrog's random start falls into 6 of 6 times, whereas the paper says the twin appears at random.
 With the third trace (the SHG of the test pulse) the same six starts all find the truth (docs/papers/kida-2014-double-frog/run.py, tests
-MultiTraceRetrievalTests). Cause and remedy (WP P12): the near-flat default start (random phase 0.1 rad) is trapped; the option initialPhaseSpreadRad=30
+MultiTraceRetrievalTests). Cause and remedy: the near-flat default start (random phase 0.1 rad) is trapped; the option initialPhaseSpreadRad=30
 reaches the truth for about 11 of 24 seeds (documented in docs/reference/retrieval.md, test DoubleFrog_TwoTraces_NeedsWideStartsAndSeveralSeeds). Run: python repro_2.py
 """
 import numpy as np, ultrafast as uf

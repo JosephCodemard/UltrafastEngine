@@ -1,8 +1,7 @@
 # Liu 2013 -- pulse cleaner by nonlinear ellipse rotation in liquid CS2
 
-**PDF readable?** Yes (3 pages). Read through the text layer (PyMuPDF; the Read tool's PDF mode needs `pdftoppm`, which is not
-installed) and rendered images; Eq. (1) and "n2 = (3 +- 0.6)e-19 m2/W" were confirmed on rendered crops. Figure values are read off
-plots. Nothing is copied from the paper.
+**Scope.** The paper is 3 pages. Eq. (1) and the value n2 = (3 +- 0.6)e-19 m2/W are used as printed. Figure values are read off
+the plots. Nothing is copied from the paper.
 
 ## What the paper does
 Linear light -> quarter-wave plate (QWP1, angle alpha) -> CS2 cell -> QWP2 (axis perpendicular) -> crossed polarizer. Intense light
@@ -13,7 +12,7 @@ above 60 % at alpha about 34 deg; contrast improved by four orders for polariser
 ## Engine set-up (`run.py`, `paper.json`)
 Engine elements `waveplate` - `bulk` - `waveplate` - `polarizer`. Paper-model runs: a user material with the
 Kedenburg 2012 index formula (external; not from the paper) and the paper's n2 = 3e-19 m2/W as an instantaneous Kerr effect, no
-delayed response, which is what Eq. (1) assumes. **New (2026-11): the built-in material `CS2`** has the same index, the electronic
+delayed response, which is what Eq. (1) assumes. The built-in material `CS2` has the same index, the electronic
 n2 = 3e-19 m2/W and a delayed `orientational` part (total n2 3e-18, 90 % delayed, 0.2 / 1.6 ps, `anisotropicFraction` 1.5; all UNVERIFIED typical values).
 Section 4 of `run.py` repeats the 70 fs experiment with it as a sensitivity study (40 ps window, 32768 points, no grid warning up to 900 GW/cm2). 1-D plane wave. B is the B-integral of linear light at the same peak intensity; the engine's reported B follows the
 pulse inside the cell, so it is calibrated on a 10 um cell and scaled (checked against a numpy split-step to 1e-3).
@@ -57,8 +56,6 @@ The same experiment with the built-in CS2 (orange) and with the instantaneous us
 maximum 0.85 exceeds the 0.71 limit of Eq. (1) (likely because the delayed index flattens the rotation across the pulse; not separated), and the optimum moves up to about 560 GW/cm2. This is a
 sensitivity result with unverified response values, not a statement about the paper's cell; the width problem below is not cured (171 fs).
 
-All numbers above the built-in rows are unchanged from the previous engine (Jones check 0.005, Eq. (1) mapping 0.002, literal 0.68, contrast gains, optimum alpha 31 deg
-in the fast tier, 393 GW/cm2, 0.66, widths 158 / 70 fs, split-step 1e-3): the carrier and grid changes did not move this paper.
 
 ## What does not reproduce
 * **Cleaned pulse width.** With CS2's own dispersion the engine's cleaned pulse is 158 fs (input 70 fs), not ~60 fs. Debugging: the
@@ -68,12 +65,12 @@ in the fast tier, 393 GW/cm2, 0.66, widths 158 / 70 fs, split-step 1e-3): the ca
   paper's pulse chirp are not modelled. Not an engine bug.
 * **Intensity optimum** is 23 % above 320 GW/cm2, inside the paper's n2 uncertainty (+-20 %), and depends on the unstated beam
   definition. The 30 % measured transmission includes optics losses and is not compared.
-* **Delayed response of CS2: fixed.** Old `repro_1.py` (deleted): `anisotropicFraction` on `expression` delayed responses was silently ignored and values above 1 were
-  rejected. Now `T` of the chain changes with it (b = 0 / 1 / 1.5: 0.073 / 0.416 / 0.543, hard check) and 1.5 is accepted, so the built-in CS2 exists. Its response values are unverified.
+* **Delayed response.** `anisotropicFraction` acts on the delayed response: `T` of the chain changes with it (b = 0 / 1 / 1.5: 0.073 / 0.416 / 0.543,
+  hard check), and the built-in CS2 uses it. Its response values are not checked against a source.
 * The experiment has P/Pcr ~ 4e5 (6 mJ, 70 fs); self-focusing is outside a 1-D model. The implied beam area at 320 GW/cm2 is 0.25 cm2.
 
 ## Run
-`python run.py --tier fast` (~3.5 min, was 12 s: the built-in CS2 sweep uses a 32768-point grid) or `--tier full --figures`; `python3 build/paper_check.py liu-2013-ner-cs2-pulse-cleaner`: 14 checks, 13 pass, 1 soft-fail (the cleaned width).
+`python run.py --tier fast` (~3.5 min: the built-in CS2 sweep uses a 32768-point grid) or `--tier full --figures`; `python3 build/paper_check.py liu-2013-ner-cs2-pulse-cleaner`: 14 checks, 13 pass, 1 soft-fail (the cleaned width).
 
 ## How well the science matched
 | quantity | paper | ours | verdict | most likely reason |
@@ -85,8 +82,8 @@ in the fast tier, 393 GW/cm2, 0.66, widths 158 / 70 fs, split-step 1e-3): the ca
 | optimum alpha, experiment case | 32.5 deg (34 theory) | 31 (fast), 32.5 (full) deg | agrees | |
 | optimum intensity | about 320 GW/cm2 (Fig. 4b) | 393 (327-491 for n2 +-20 %) | partly | paper does not say which plane/definition of intensity (assumption); n2 uncertainty; instantaneous Kerr only |
 | transmissivity at optimum | 30 % measured | 0.66 | not comparable | optics losses, polariser, beam profile not given (assumption) |
-| cleaned pulse width | about 60 fs from 70 | 62 fs without dispersion (0.89 x); 158 fs with CS2's GDD (171 fs with built-in CS2) | does not | paper does not state chirp, cell material/length details or beam; 1-D engine (engine limitation: focused beam, B = 15 rad with 436 fs2 of GDD not modelled spatially); Kedenburg GDD UNVERIFIED |
-| contrast 3 orders, 60 fs, spectrum and beam profile (Fig. 5-6) | measured | not comparable / not compared | UNVERIFIED reading | needs scatter, ER and plate data; the spatial part needs the radial model with the unknown beam |
+| cleaned pulse width | about 60 fs from 70 | 62 fs without dispersion (0.89 x); 158 fs with CS2's GDD (171 fs with built-in CS2) | does not | paper does not state chirp, cell material/length details or beam; 1-D engine (engine limitation: focused beam, B = 15 rad with 436 fs2 of GDD not modelled spatially); Kedenburg GDD not cross-checked |
+| contrast 3 orders, 60 fs, spectrum and beam profile (Fig. 5-6) | measured | not comparable / not compared | not compared (figure only) | needs scatter, ER and plate data; the spatial part needs the radial model with the unknown beam |
 | delayed orientational response of CS2 | not treated | built-in CS2 moves the optimum 397 -> 560 GW/cm2 and raises max T 0.66 -> 0.85 | sensitivity only | response values UNVERIFIED |
 
 Overall: the paper's theory (Eq. 1, Eq. 2, the angle and phase optimum, the contrast gain) is reproduced quantitatively once the convention is derived, and the optimum angle

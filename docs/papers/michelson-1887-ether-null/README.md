@@ -1,8 +1,7 @@
 # Michelson and Morley (1887): the null result of the ether-wind interferometer
 
-**Reading status.** The Read tool's PDF mode failed (poppler is missing), so the scan was read through macOS PDFKit: an OCR text
-layer plus page images viewed directly. The prose and formulas were read in full (13 pages, journal pp. 333-345). The two data
-tables on p. 340 are garbled by the OCR and are **not used** (UNVERIFIED). Page numbers are the journal's.
+**Scope.** The paper is 13 pages, journal pp. 333-345; the prose, formulas and figures are used. The two data tables on p. 340 are
+**not used**. Page numbers are the journal's.
 
 ## What the paper does
 
@@ -48,7 +47,7 @@ Gaussian pulse for the white-light case). At each azimuth the readout scans arm 
 | velocity bound from 0.02 / 0.01 fringe | < 1/4, < 1/6 of v_orbit (p. 341) | 0.224, 0.158 (from the engine's 0.4-fringe scale) |
 | no ether, table turns | no displacement | 0 (built in) |
 | narrow-line fringes | (1 - cos)/2 with period lambda | error 1.4e-9 |
-| white-light fringes | only near zero path (p. 339) | follow the Gaussian visibility envelope to 2.3e-5 (the reference phase uses the carrier the pulse is built at, `outputGrid.reportOmega0`, since the 2026-11 grid fix; with the old lattice carrier it would read 3.6e-4); coherence length (V = 1/e) about 1.07 um for 150 nm |
+| white-light fringes | only near zero path (p. 339) | follow the Gaussian visibility envelope to 2.3e-5 (the reference phase uses the carrier the pulse is built at, `outputGrid.reportOmega0`; with the grid's lattice carrier it would read 3.6e-4); coherence length (V = 1/e) about 1.07 um for 150 nm |
 
 Most rows are **circular by construction**: the engine is given the paper's path difference and returns it as a fringe shift.
 What they test is the engine's interferometer: fringe period, fringe phase against delay at a 22 m arm length (phase of
@@ -71,14 +70,14 @@ uses to find the central fringe. Dashed: the analytic envelope.
 ## What does not reproduce / what is left
 
 * Nothing disagrees. Nothing can: the experiment's physics (the null) is not in the engine.
-* Not done: the p. 340 tables and Fig. 6 (data and the one-eighth-theory curves), UNVERIFIED because the OCR is unusable; the
-  paper's supplementary proposals (reflection from moving mirrors, p. 342) are not simulated.
+* Not done: the p. 340 tables and Fig. 6 (data and the one-eighth-theory curves) are not compared, so the measured values are not
+  tested here; the paper's supplementary proposals (reflection from moving mirrors, p. 342) are not simulated.
 
 ## How well the science matched
 
-Re-run after the 2026-11 engine fixes: all ten checks pass; the one number that moved is the white-light envelope error (3.6e-4 if the old lattice carrier is
-used for the reference phase, 2.3e-5 now), because pulses are built at the requested carrier and `run.py` now reads `reportOmega0`. This is a
-change in how the test reads the carrier, not a physics change.
+All ten checks pass. The white-light envelope error depends on the carrier used for the reference phase: the pulse is built at the
+requested carrier and `run.py` reads it from `reportOmega0` (2.3e-5; 3.6e-4 with the grid's lattice carrier). This changes how the
+test reads the carrier, not the physics.
 
 | quantity | paper | ours | verdict | most likely reason |
 |---|---|---|---|---|
@@ -87,7 +86,7 @@ change in how the test reads the carrier, not a physics change.
 | shift at v/4, v/6 | 1/16; 0.0111 | 0.0625; 0.0111 | agrees (arithmetic) | same |
 | observed displacement | less than about 0.01 fringe (p. 340) | no ether: 0 | agrees trivially | engine limitation: no ether, no moving frame, so the null is built in and cannot be tested |
 | velocity bounds | < 1/6 probable, < 1/4 certain (p. 341) | 0.158, 0.224 | agrees (arithmetic) | |
-| the 16 readings and the p. 340 tables, Fig. 6 | data and curves | not compared | not tested | UNVERIFIED reading: the OCR of the tables was unusable (digits garbled) and no numbers were taken |
+| the 16 readings and the p. 340 tables, Fig. 6 | data and curves | not compared | not tested | the tables are not used (no numbers taken from them) |
 | white-light central fringe (p. 339) | fringes only near zero path | Gaussian envelope, coherence length 1.07 um for 150 nm | agrees | the paper gives no bandwidth: the 150 nm is our assumption |
 
 **Overall judgement.** The engine reproduces the instrument (fringe period, visibility, sensitivity to 0.01 fringe, phase stability at a 22 m arm length)

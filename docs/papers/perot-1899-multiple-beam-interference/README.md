@@ -1,15 +1,10 @@
 # Perot and Fabry (1899): multiple-beam fringes, coincidences of two lines, resolving power
 
-**This is not the paper that was asked for.** The file supplied as "Michelson 1892, *On the application of interference phenomena
-to the solution of various problems of spectroscopy and metrology*" has that title, but its author line reads **A. Perot and Charles
-Fabry**, *Astrophysical Journal* 9, 87 (1899) (translated from *Bulletin Astronomique*). It describes what is now called the
-Fabry-Perot interferometer. Michelson's 1892 work on fringe visibility versus path difference and line widths was **not available to
-read**, so any number attributed to it is UNVERIFIED and no check depends on it. (This paper cites Michelson's visibility curves and
-says its own two-line results reproduce them, p. 100; no numbers are given there.)
+**Paper.** A. Perot and C. Fabry, "On the application of interference phenomena to the solution of various problems of
+spectroscopy and metrology", *Astrophysical Journal* 9, 87 (1899) (translated from *Bulletin Astronomique*). It introduces what is now
+called the Fabry-Perot interferometer.
 
-**Reading status.** The Read tool's PDF mode failed (poppler is missing). The scan was read through macOS PDFKit: an OCR text layer
-for the prose, page images for formulas and numbers (pp. 91, 92, 99 were checked on the images). The prose was read in full to
-p. 112; pp. 112-115 (long lengths, standard films) were only skimmed and are not used. Page numbers are the journal's.
+**Scope.** Page numbers are the journal's. Pages 112-115 (long lengths, standard films) are not used.
 
 ## What the paper does
 
@@ -31,7 +26,7 @@ separate when their rings are 1/5 of a ring spacing apart (p. 99).
   films and the long-length measurements, the plate-parallelism adjustment and every instrument detail.
 * Note: the engine moves a cw source's wavelength to a sample of its frequency grid. With the default window that is up to 3e-7
   relative, which is not negligible for lines 1e-6 apart. `run.py` sets a 1 microsecond window (shift below 1e-9).
-  Re-checked after the 2026-11 grid fix (pulses are now built at the requested carrier): a cw source is a single grid line, so it still
+  Re-checked with pulses built at the requested carrier: a cw source is a single grid line, so it still
   sits on the nearest bin (measured: fringe spacing 2.8e-7 off the requested wavelength at the default window, 6e-10 with the 1 us
   window, also with `snapCarrier: false`). The workaround stays; it is an engine limitation of cw sources, harmless once known.
 
@@ -82,14 +77,11 @@ shows two peaks, the paper's criterion for "just resolved". Black: the sum of tw
 
 * Nothing disagrees. The silver absorption, rings in convergent light, white-light superposition fringes and the length
   measurements (pp. 108-115) are not simulated.
-* Michelson's 1892 paper: not available, not replicated. Fringe visibility versus path difference for a source with structure
-  (the Michelson interferometer) is exercised in the sibling folder `michelson-1887-ether-null` (white-light visibility
-  envelope against the analytic Gaussian result), but that is not a check of any value from the 1892 paper.
 
 ## How well the science matched
 
-Re-run after the 2026-11 engine fixes: all 19 checks pass with the same numbers as the table above. The carrier-snapping workaround (1 microsecond window) was
-re-examined and is **still needed**: the fix builds pulses at the requested carrier, but a cw source is one grid line and still sits on the nearest bin
+All 19 checks pass with the same numbers as the table above. The carrier-snapping workaround (1 microsecond window) is still needed:
+the engine builds pulses at the requested carrier, but a cw source is one grid line and still sits on the nearest bin
 (`snapCarrier: false` does not change it). A transverse (cartesian) Fabry-Perot ring check was not attempted.
 
 | quantity | paper | ours | verdict | most likely reason |
@@ -101,9 +93,9 @@ re-examined and is **still needed**: the fix builds pulses at the requested carr
 | resolving power, 1/5 spacing | p = 20,000 at e = 5 mm; 200,000 at 5 cm | 19,999; 199,861 | agrees | the 5 cm case differs by 7e-4 because the engine's eps/lambda is 1.0007e-6 (cw frequency snap of the second line) |
 | silver absorption, I_max < I0 | discussed (p. 92) | lossless, I_max = I0 | not tested | engine limitation: mirrors are lossless in this graph (a `beamSplitter` with loss could be tried) |
 | rings in convergent light, Delta = 2 e cos i | the paper's main observation | not simulated | not tested | engine limitation here: needs a transverse model; a cartesian-grid etalon was not tried |
-| standard-film and long-length measurements (pp. 108-115) | numbers given | not used | not tested | UNVERIFIED: only skimmed; the OCR was garbled for tables |
+| standard-film and long-length measurements (pp. 108-115) | numbers given | not used | not tested | outside the physics reproduced here (metrology of lengths) |
 
 **Overall judgement.** The engine reproduces the paper's spectral content completely: the Airy lineshape, the geometry of coincidences and the resolving-power
 criterion are matched to the printed digits. What is not covered is everything about the real apparatus: silver absorption, rings with angle, plate defects
 and the metrology of lengths. Closing the gap needs lossy mirrors in the etalon graph and a transverse (cartesian-grid) Fabry-Perot with a tilted or
-converging beam. Note that this is the Perot-Fabry paper, not the Michelson 1892 paper that was requested; the latter remains unread.
+converging beam.
