@@ -371,13 +371,20 @@ dA = (i omega / c) (G M + M G) / 2 A / A_eff,  M A_x = (|Ax|^2 + 2/3 |Ay|^2) Ax 
 the same cross-phase (2/3) and coherent (1/3) factors as a core `bulk` element. M is a Hermitian 2x2 matrix at each time (n2 [I - (S3 / 3) sigma_y] / A_eff,
 S3 = 2 Im(Ax* Ay)), so the form keeps the energy of both components exactly. The linear part is diag(r_x, r_y) with x = `polarization` (`s` by default) and y the
 other one; at 0 degrees r_s = r_p and it is the Jones matrix r 1 of a core `mirror` with the same stack. Free carriers are made by the total intensity
-|Ax|^2 + |Ay|^2. The reported B follows the core: circular light has 2/3 of the B of linear light at the same power.
+|Ax|^2 + |Ay|^2 (a 45-degree linear pulse makes the carriers of the x-polarised pulse with the same total power, to 1e-9). The sense of the nonlinear ellipse rotation is that of the
+field's own turning: with E = Re{A exp(-i omega t)} the ellipse turns by B S3 / (3 P) (S3 = 2 Im(Ax* Ay)), from x towards y when S3 > 0; in the circular basis a+- = (Ax -+ i Ay) / sqrt 2 the
+component with the larger power gets the smaller phase, (2/3)(p+- + 2 p-+). With self-steepening and a non-flat n2 Leff(omega) the photon number sum |A|^2 / omega is conserved (to 1e-13), the energy changes by 3e-4 in the
+30 fs test; without it the energy is conserved to 1e-14. The reported B follows the core: circular light has 2/3 of the B of linear light at the same power.
 
 * `aoiDeg` = 0: exact within Level 1.
 * 0 < |`aoiDeg`| <= 5: the run goes on with the n2 Leff of `polarization` for both components and warns with the s-p difference of n2 Leff and of r at
-  the carrier, computed from the stack.
+  the carrier, computed from the stack (for the 12-pair quarter-wave test stack at 1030 nm: |r_p - r_s| / |r_s| = 2.2e-7, 8.4e-6, 6.3e-5 at 1, 3, 5 degrees; n2 Leff
+  p / s - 1 = 5e-4, 4.3e-3, 1.2e-2; tested against `coatings.response` and `coatings.n2leff`). The stack is solved and the warning stated once per
+  run for all identical copies of the operator (a 46-bounce mirror warns once).
 * |`aoiDeg`| > 5 with a y component: an error. Use a single polarisation (a polariser before the mirror, or light polarised along x) or reduce the angle.
   Oblique incidence with two polarisations (an s-p Jones coating with its own n2 Leff for each) is planned.
+* Against a core `bulk` plate 12 m or 24 m long (glass) the coating differs by 7e-7 or 1.4e-6 of the field, independent of the stepper tolerance: it is the arithmetic of the plate's
+  linear phase of 1e8 to 2e8 rad (a delay of the output of about 1e-18 s), not the Kerr term; with a short plate the two agree to 1e-12.
 * GPU: two polarisations with the spectral weight run on the CPU with a note; one polarisation stays on the device.
 
 Four bounces off the 12-pair quarter-wave mirror of the tests (H: n = 2.1, n2 = 7e-19 m^2/W; L: n = 1.45, n2 = 2.5e-20 m^2/W; substrate 1.45; n2 Leff at the

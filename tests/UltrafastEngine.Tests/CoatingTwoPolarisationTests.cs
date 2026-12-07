@@ -9,6 +9,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Text.RegularExpressions;
+using UltrafastEngine.Engine;
 using UltrafastEngine.Materials;
 using UltrafastEngine.Physics;
 using UltrafastEngine.Plugins.Fitting;
@@ -87,7 +89,7 @@ namespace UltrafastEngine.Tests
         public void FlatCoating_TwoPolarisations_EqualsACoreBulkElement()
         {
             const int N = 3; const double n2Leff = 2e-19, L = 10e-6, fwhm = 200e-15;
-            // a short plate (n2 = N n2Leff / L): a long one carries a linear phase n omega L / c of 1e8 rad whose rounding costs about 2e-6 of the field
+            // a short plate (n2 = N n2Leff / L): a 12 m or 24 m plate carries a linear phase n omega L / c of 1e8 to 2e8 rad whose arithmetic costs 7e-7 to 1.4e-6 of the field, independent of the stepper tolerance (LongBulkPlate_DifferenceDoesNotFollowTheStepperTolerance)
             double n2 = N * n2Leff / L, p0 = 1.5 * Area / (W(Lam) / C * N * n2Leff);   // B = 1.5 rad in all
             var mats = O("glass", FlatMaterial(n2));
             foreach (bool ss in new[] { false, true })
@@ -135,14 +137,24 @@ namespace UltrafastEngine.Tests
             var xo = Go1(Pulse(fwhm, p0));
             Assert.Less(MaxRelDiff(lin.Output.Ax.Select(z => z * Math.Sqrt(2)).ToArray(), xo.Output.Ax, xo.Output.Ax.Max(z => z.Magnitude)), 1e-9, "45 deg x = one-polarisation run / sqrt 2");
             Assert.Less(MaxRelDiff(lin.Output.Ay, lin.Output.Ax, xo.Output.Ax.Max(z => z.Magnitude)), 1e-9, "45 deg: y = x");
-            foreach (double chi in new[] { 0.1, 0.25 })
+            // SIGNED rotation. Convention of the engine: E = Re{A exp(-i w t)}, A = Ax x + Ay y, and the Kerr term dA/dz = +i k0 M A (SPM +i gamma |A|^2 A).
+            // Circular basis e+ = (x + i y) / sqrt 2 (Ay = +i Ax: Ex = cos wt, Ey = sin wt, the field turns from x to y), a+- = (Ax -+ i Ay) / sqrt 2. M is diagonal there,
+            // M a+- = (2/3)(|a+-|^2 + 2 |a-+|^2) a+- / A_eff (Boyd, Nonlinear Optics, 4.2), so a+- gain phases phi+- = B (2/3)(p+- + 2 p-+), p+- = |a+-|^2 / P, and
+            // phi+ - phi- = -(2/3) B (p+ - p-). The ellipse azimuth psi (major axis from x towards y) is (arg a- - arg a+) / 2 (for a+ = a-: Ay / Ax = -tan((alpha+ - alpha-) / 2)
+            // = tan psi), hence  d psi = (phi- - phi+) / 2 = (B / 3)(p+ - p-) = (B / 3) S3 / P,  S3 = 2 Im(Ax* Ay)  (|a+|^2 - |a-|^2 = S3 once expanded).
+            // So the ellipse turns from x towards y when Im(Ax* Ay) > 0 (the sense of the field's own turning), by B S3 / (3 P): the sign is that of the input's S3 at the peak
+            // (computed below from the input samples, not from the pulse's ellipticity convention). With sin 2chi = S3 / P of docs/reference/nonlinear.md this is B sin(2chi) / 3.
+            foreach (double chi in new[] { 0.1, 0.25, -0.25 })
             {
                 var r = Go1(Pulse(fwhm, p0, 45, chi));
                 var ix = r.Input.TemporalAx(); var iy = r.Input.TemporalAy(); var ox = r.Output.TemporalAx(); var oy = r.Output.TemporalAy();
                 int k = PeakIndex(ix, iy);
                 double rot = Azimuth(ox[k], oy[k]) - Azimuth(ix[k], iy[k]);
-                Console.WriteLine("    chi " + chi + ": rotation " + rot.ToString("F5") + " rad, analytic " + (bl * Math.Sin(2 * chi) / 3).ToString("F5") + ", B " + B(r).ToString("F4"));
-                Assert.Close(bl * Math.Sin(2 * chi) / 3, Math.Abs(rot), 0.01, 0, "theta = B sin(2 chi) / 3 at chi = " + chi);
+                double s3 = 2 * (Complex.Conjugate(ix[k]) * iy[k]).Imaginary / (ix[k].Magnitude * ix[k].Magnitude + iy[k].Magnitude * iy[k].Magnitude);
+                Console.WriteLine("    chi " + chi + ": rotation " + rot.ToString("F5") + " rad, analytic (signed, from S3 of the input) " + (bl * s3 / 3).ToString("F5") + ", B " + B(r).ToString("F4"));
+                Assert.Greater(Math.Abs(s3), 0.09, "an elliptical input (chi = " + chi + ")");
+                Assert.Close(bl * s3 / 3, rot, 0.01, 0, "signed theta = B S3 / (3 P) at chi = " + chi);
+                Assert.Close(Math.Abs(bl * Math.Sin(2 * chi) / 3), Math.Abs(rot), 0.01, 0, "|theta| = B |sin(2 chi)| / 3 at chi = " + chi);
                 Assert.Close(1 - Math.Pow(Math.Sin(2 * chi), 2) / 3, B(r) / bl, 1e-3, 0, "B of the ellipse = 1 - sin^2(2 chi) / 3 of linear light (chi = " + chi + ")");
             }
             // circular light: the state is kept (|Ax| = |Ay|, phase difference pi / 2 at every sample above 1e-3 of the peak)
@@ -224,6 +236,144 @@ namespace UltrafastEngine.Tests
                     Assert.Less(j.Xy == null ? 0 : j.Xy[i].Magnitude, 1e-12, "no x-y coupling at " + rotDeg + " deg");
                 }
             }
+        }
+
+        // ------------------------------------------------------------------ (1b) which circular component gets 2/3 and which 4/3, not using the core
+
+        [Test(Category = "ner", Reference = "Boyd, Nonlinear Optics, 3rd ed., sec. 4.2: in the circular basis A+- sees (2/3)(|A+-|^2 + 2 |A-+|^2): for unequal amplitudes the weaker component gets the larger phase; the circular components are computed here from the output samples (a+- = (Ax -+ i Ay) / sqrt 2, e+ = (x + i y) / sqrt 2, E = Re{A exp(-i w t)}), not through the engine's sigma_y term", Tolerance = "1e-6 rad on phases of 0.5 to 1.5 rad (flat n2 Leff, SPM exact, measured 1e-9)")]
+        public void CircularComponents_WithUnequalAmplitudes_GetTwoThirdsAndFourThirds()
+        {
+            const int N = 3; const double n2Leff = 2e-19, fwhm = 200e-15;
+            double p0 = 1.5 * Area / (W(Lam) / C * N * n2Leff);
+            var mats = O("glass", FlatMaterial(0.0));
+            foreach (double chi in new[] { 0.3, -0.3 })
+            {
+                var ops = Enumerable.Range(0, N).Select(_ => O("kind", "coating", "gammaTable", O("wavelengthsNm", new[] { 1030.0 }, "n2LeffM3PerW", new[] { n2Leff }), "areaM2", Area, "selfSteepening", false));
+                var r = Go(SysM(mats, Tr("m", ops)), Run(Pulse(fwhm, p0, 45, chi), false, 4096, 6e-12));
+                var ix = r.Input.TemporalAx(); var iy = r.Input.TemporalAy(); var ox = r.Output.TemporalAx(); var oy = r.Output.TemporalAy();
+                double pkp = Enumerable.Range(0, ix.Length).Max(i => ix[i].Magnitude * ix[i].Magnitude + iy[i].Magnitude * iy[i].Magnitude);
+                int checkedSamples = 0;
+                for (int i = 0; i < ix.Length; i++)
+                {
+                    double pw = ix[i].Magnitude * ix[i].Magnitude + iy[i].Magnitude * iy[i].Magnitude;
+                    if (pw < 0.1 * pkp || i % 17 != 0) continue;
+                    var ap = (ix[i] - Complex.ImaginaryOne * iy[i]) / Math.Sqrt(2); var am = (ix[i] + Complex.ImaginaryOne * iy[i]) / Math.Sqrt(2);
+                    var op = (ox[i] - Complex.ImaginaryOne * oy[i]) / Math.Sqrt(2); var om = (ox[i] + Complex.ImaginaryOne * oy[i]) / Math.Sqrt(2);
+                    double pp = ap.Magnitude * ap.Magnitude / pw, pm = am.Magnitude * am.Magnitude / pw;
+                    double unit = W(Lam) / C * N * n2Leff * pw / Area;   // the phase of linear light of this power
+                    Assert.Close(unit * 2.0 / 3.0 * (pp + 2 * pm), (op / ap).Phase, 0, 1e-6, "phase of a+ (chi " + chi + ")");
+                    Assert.Close(unit * 2.0 / 3.0 * (pm + 2 * pp), (om / am).Phase, 0, 1e-6, "phase of a- (chi " + chi + ")");
+                    if (checkedSamples++ == 0) Assert.Greater(Math.Abs(pp - pm), 0.4, "unequal circular amplitudes (p+ " + pp.ToString("F3") + ", p- " + pm.ToString("F3") + ")");
+                }
+                Assert.Greater(checkedSamples, 5, "samples checked");
+            }
+        }
+
+        // ------------------------------------------------------------------ (2b) the long bulk plate
+
+        [Test(Category = "transform", Reference = "VERIFIED 2026-12-07: the 1e-6 difference to a LONG core bulk plate (12 m, 24 m of n = 1.45) is the arithmetic of the plate's huge linear phase, not the Kerr term or the stepper: at 24 m the field differs by 1.52e-6 (tolerance 1e-6), 1.39e-6 (1e-8), 1.40e-6 (1e-10); at 12 m 8.8e-7, 7.0e-7, 7.0e-7; the floor follows n L (n = 1 at 24 m: 7.4e-7; 10 um: 1.2e-12) and is a phase ramp in time of 9.2e-6 rad/ps at 24 m (4.6e-6 at 12 m, linear in L; a common phase of 1e-7 rad only): a delay of the output of about 1e-18 s in a 116 ns frame, i.e. rounding of the carrier / group-delay terms (2e8 rad) of the bulk element's frame. No core change", Tolerance = "3e-6 at 12 m (floor 7e-7, equal for tolerance 1e-8 and 1e-10 to 1 %)")]
+        public void LongBulkPlate_DifferenceDoesNotFollowTheStepperTolerance()
+        {
+            const int N = 3; const double n2Leff = 2e-19, L = 12.0, fwhm = 200e-15;
+            double n2 = N * n2Leff / L, p0 = 1.5 * Area / (W(Lam) / C * N * n2Leff);
+            var mats = O("glass", FlatMaterial(n2));
+            var diff = new List<double>();
+            foreach (double tol in new[] { 1e-8, 1e-10 })
+            {
+                var ops = Enumerable.Range(0, N).Select(_ => O("kind", "coating", "gammaTable", O("wavelengthsNm", new[] { 1030.0 }, "n2LeffM3PerW", new[] { n2Leff }), "areaM2", Area, "selfSteepening", false));
+                RunSpec Rs() => Spec(Pulse(fwhm, p0, 45, 0.25), O("grid", O("auto", false, "n", 4096, "windowS", 6e-12), "physics", O("selfSteepening", false, "raman", false), "stepper", O("tolerance", tol)));
+                var rc = Go(SysM(mats, Tr("m", ops)), Rs());
+                var rb = Go(SysM(mats, O("id", "plate", "type", "bulk", "material", "glass", "lengthM", L, "beam", O("kind", "constant", "areaM2", Area))), Rs());
+                diff.Add(MaxRelDiff(rc.Output.Ax, rb.Output.Ax, PeakMag(rb.Output)));
+                Console.WriteLine("    12 m, tolerance " + tol.ToString("E0") + ": field difference " + diff.Last().ToString("E2"));
+            }
+            Assert.Less(diff[1], 3e-6, "difference at 12 m");
+            Assert.Greater(diff[1], 1e-7, "the floor of the long plate is there (this test documents it)");
+            Assert.Close(diff[1], diff[0], 0.05, 0, "the same difference at stepper tolerance 1e-8 and 1e-10: it is not the stepper");
+        }
+
+        // ------------------------------------------------------------------ (3) limits
+        private static JsonObject Cmd(string cmd, params object[] kv) { var req = O(kv); req.Set("command", cmd); return Commands.Execute(req); }
+        private static double Parse(string text, string pattern) => double.Parse(Regex.Match(text, pattern).Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+
+        [Test(Category = "transform", Reference = "thin-film theory (r_s, r_p of the stack, and n2 Leff s and p) from the coatings plugin commands coatings.response and coatings.n2leff, independent of the operator's own call: at aoiDeg 1, 3 and 5 the operator's linear part diag(r_s, r_p) has |r_p - r_s| / |r_s| = the plugin's value = the number the warning prints; n2 Leff s, p of the warning = coatings.n2leff", Tolerance = "1e-9 (r), 5e-4 (n2 Leff, 4 printed digits), 5e-3 (the warning's 3-digit |r_p - r_s| / |r_s|)")]
+        public void NearNormalIncidence_SpDifferenceIsSmall_AndTheWarningPrintsTheStackNumbers()
+        {
+            foreach (double aoi in new[] { 1.0, 3.0, 5.0 })
+            {
+                var op = O("kind", "coating", "stack", QwStack(), "n2M2PerW", QwN2(), "aoiDeg", aoi, "areaM2", Area);
+                var c = (CoatingOperator)TransformOperators.Create(op, 0, new TransformContext { ElementId = "m", Omega0 = W(Lam) });
+                var h = new CoatingStackOperator(c).Transfer(new OmegaAxis(new[] { 0.99 * W(Lam), W(Lam), 1.01 * W(Lam) }, 1));
+                Assert.True(!h.IsScalar, "an angle: diag(r_x, r_y)");
+                double dr = (h.Yy[1] - h.Xx[1]).Magnitude / h.Xx[1].Magnitude;
+                // independent: the coatings plugin's reflectance and phase of s and p
+                var rs = Cmd("coatings.response", "stack", QwStack(), "wavelengthsM", new[] { Lam }, "aoiDeg", aoi, "pol", "both");
+                Complex Rr(string pol) { var o = rs.GetObject(pol); return Complex.FromPolarCoordinates(Math.Sqrt(o.GetDoubleArray("reflectance")[0]), o.GetDoubleArray("phaseRad")[0]); }
+                double drPlugin = (Rr("p") - Rr("s")).Magnitude / Rr("s").Magnitude;
+                var ns = Cmd("coatings.n2leff", "stack", QwStack(), "wavelengthM", Lam, "aoiDeg", aoi, "pol", "s", "n2M2PerW", QwN2()).GetDouble("n2LeffAtCarrierM3PerW", 0);
+                var np = Cmd("coatings.n2leff", "stack", QwStack(), "wavelengthM", Lam, "aoiDeg", aoi, "pol", "p", "n2M2PerW", QwN2()).GetDouble("n2LeffAtCarrierM3PerW", 0);
+                var r = Go(Sys(Tr("m", new[] { op })), Run(Pulse(100e-15, 1e8, 45, 0), false, 1024, 3e-12));
+                var w = r.Warnings.First(x => x.Contains("two polarisations at aoiDeg"));
+                double wdr = Parse(w, @"\|r_p - r_s\| / \|r_s\| = ([0-9.eE+-]+) at"), wns = Parse(w, @"n2 Leff s = ([0-9.eE+-]+),"), wnp = Parse(w, @"p = ([0-9.eE+-]+) m\^3/W\)");
+                Console.WriteLine("    aoi " + aoi + ": |r_p - r_s| / |r_s| " + dr.ToString("E3") + " (plugin " + drPlugin.ToString("E3") + ", warning " + wdr.ToString("G3") + "); n2 Leff s " + ns.ToString("G5") + " p " + np.ToString("G5") + " (warning " + wns.ToString("G4") + ", " + wnp.ToString("G4") + ")");
+                Assert.Close(drPlugin, dr, 1e-9, 1e-12, "operator's linear part vs coatings.response at " + aoi + " deg");
+                Assert.Close(dr, wdr, 5e-3, 0, "the warning's r difference at " + aoi + " deg");
+                Assert.Close(ns, wns, 5e-4, 0, "the warning's n2 Leff s at " + aoi + " deg");
+                Assert.Close(np, wnp, 5e-4, 0, "the warning's n2 Leff p at " + aoi + " deg");
+                Assert.Greater(dr, 0, "s and p differ off normal");
+                Assert.Less(dr, 2e-4, "small at <= 5 deg (this stack: 6.3e-5 at 5 deg)");
+            }
+        }
+
+        [Test(Category = "transform", Reference = "free carriers follow the total intensity |Ax|^2 + |Ay|^2 (no polarisation dependence of the ionisation): a 45-degree linear pulse through the 4-photon coating gives the carrier density, energy and field of the x-polarised run with the same total peak power (Kerr phase and Drude phase are the same functions of the total power for linear light)", Tolerance = "1e-9 (carrier density, energy)")]
+        public void FreeCarriers_TwoPolarisations_FollowTheTotalIntensity()
+        {
+            JsonObject Op() => O("kind", "coating", "stack", QwStack(), "n2M2PerW", QwN2(), "areaM2", Area,
+                "carriers", O("material", "H", "order", 4, "sigmaK", 1e-62, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15));
+            foreach (bool ss in new[] { false, true })
+            {
+                var one = Go(Sys(Tr("m", new[] { Op(), Op() })), Run(Pulse(60e-15, 3e9), ss, 2048, 4e-12));
+                var two = Go(Sys(Tr("m", new[] { Op(), Op() })), Run(Pulse(60e-15, 3e9, 45, 0), ss, 2048, 4e-12));
+                double rho1 = one.Records[0].Values["peakCarrierDensityM3"], rho2 = two.Records[0].Values["peakCarrierDensityM3"];
+                double fd = MaxRelDiff(two.Output.Ax.Select(z => z * Math.Sqrt(2)).ToArray(), one.Output.Ax, PeakMag(one.Output));
+                Console.WriteLine("    ss " + ss + ": carrier density " + rho1.ToString("E6") + " / " + rho2.ToString("E6") + ", energy " + one.Output.TotalEnergyJ().ToString("E9") + " / " + two.Output.TotalEnergyJ().ToString("E9") + ", field difference " + fd.ToString("E2"));
+                Assert.Greater(rho1, 1e20, "carriers are made");
+                Assert.Close(rho1, rho2, 1e-9, 0, "peak carrier density, ss " + ss);
+                Assert.Close(one.Output.TotalEnergyJ(), two.Output.TotalEnergyJ(), 1e-9, 0, "output energy, ss " + ss);
+                Assert.Less(fd, 1e-8, "45 deg x = one-polarisation run / sqrt 2, ss " + ss);
+            }
+        }
+
+        [Test(Category = "transform", Reference = "self-steepening with a non-flat n2 Leff(omega) and two polarisations: the Hermitian weighted term with the steepening factor w / w0 conserves the photon number sum |A|^2 / w (the core's invariant with self-steepening), while the energy changes by the first order in the bandwidth over w0; without self-steepening the energy is conserved", Tolerance = "photon number 1e-9; energy drift reported (about the fractional bandwidth times B)")]
+        public void SelfSteepening_NonFlatWeight_TwoPolarisations_ConservesThePhotonNumber()
+        {
+            double drift(bool ss, out double photon, out double bRad)
+            {
+                var op = O("kind", "coating", "stack", GpuTests.ChirpedStack(), "n2M2PerW", O("H", 7e-19, "L", 2.5e-20), "linear", false, "areaM2", Area, "selfSteepening", ss);
+                var r = Go(Sys(Tr("m", new[] { op })), Run(Pulse(30e-15, 1.5e9, 30, 0.3), ss, 4096, 2e-12));
+                double N(PulseField f) { double n = 0; var om = f.Grid.OmegaAbsolute; for (int i = 0; i < om.Length; i++) if (om[i] > 0) n += (f.Ax[i].Magnitude * f.Ax[i].Magnitude + f.Ay[i].Magnitude * f.Ay[i].Magnitude) / om[i]; return n; }
+                photon = Math.Abs(N(r.Output) / N(r.Input) - 1); bRad = r.Records[0].BIntegralRad;
+                return Math.Abs(r.Output.TotalEnergyJ() / r.Input.TotalEnergyJ() - 1);
+            }
+            double eOff = drift(false, out double pOff, out _), eOn = drift(true, out double pOn, out double b);
+            Console.WriteLine("    without self-steepening: energy drift " + eOff.ToString("E2") + ", photon-number drift " + pOff.ToString("E2") + "; with: energy " + eOn.ToString("E2") + ", photon number " + pOn.ToString("E2") + ", B " + b.ToString("F3"));
+            Assert.Greater(b, 0.15, "a real Kerr phase");
+            Assert.Less(eOff, 1e-9, "energy conserved without self-steepening");
+            Assert.Less(pOn, 1e-9, "photon number conserved with self-steepening");
+            Assert.Greater(eOn, 1e-5, "with self-steepening the energy is not the invariant (the test distinguishes the two)");
+        }
+
+        [Test(Category = "transform", Reference = "engine behaviour: the s-p check of a mirror's two-polarisation operator is solved once per compile and warns once, however many identical copies there are (a 20-bounce multipass mirror at 2 deg)", Tolerance = "exact counts")]
+        public void TwentyCopies_AtTwoDegrees_SolveTheSpCheckOnceAndWarnOnce()
+        {
+            JsonObject Op() => O("kind", "coating", "stack", QwStack(), "n2M2PerW", QwN2(), "aoiDeg", 2.0, "areaM2", Area);
+            long before = CoatingOperator.AoiSolveCount;
+            var r = Go(Sys(Enumerable.Range(0, 20).Select(i => Tr("m" + i, new[] { Op() })).ToArray()), Run(Pulse(100e-15, 1e8, 45, 0), false, 1024, 3e-12));
+            int n = r.Warnings.Count(x => x.Contains("two polarisations at aoiDeg = 2"));
+            Console.WriteLine("    warnings " + n + ", s-p solves " + (CoatingOperator.AoiSolveCount - before));
+            Assert.Equal(1, n);
+            Assert.Equal(1L, CoatingOperator.AoiSolveCount - before);
+            Assert.Greater(r.Output.Ay.Max(z => z.Magnitude), 0, "y passed through all 20 copies");
         }
     }
 }

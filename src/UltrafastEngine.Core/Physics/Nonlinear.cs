@@ -566,7 +566,7 @@ namespace UltrafastEngine.Physics
                 else ConvolveInPlace(it, _ramanKernelFreq, _g.DTime, w.C, w.Ram);
             }
             var nx = w.Nx; var ny = _scalar ? null : w.Ny;
-            double[] dnX = _specW != null ? new double[n] : null, dnY = _specW != null && !_scalar ? new double[n] : null;
+            double[] dnX = _specW != null && _scalar ? new double[n] : null, dnY = null;   // the weighted scalar form needs dn per bin; the vector form (WeightedHalfVector) rebuilds M from the fields
             bool cubic = kerr && _m.HasCubicAnisotropy && !_scalar;
             double elec = (1 - fR) * (1 - (_m.HasCubicAnisotropy ? _m.KerrAnisotropy : 0.0));   // isotropic share of the electronic Kerr response
             double cc = kerr ? _m.N2 * elec / (3.0 * aeff) : 0.0;

@@ -314,16 +314,37 @@ namespace UltrafastEngine.Plugins.Fitting
                     + "Use a single polarisation (a polariser before the mirror, or a linearly polarised pulse along x = \"polarization\") or reduce the angle to {2:G2} deg or less. Oblique incidence with two polarisations (an s-p Jones coating) is planned.",
                     where, aoi, MaxTwoPolarisationAoiDeg));
             if (aoi == 0 || !forward || !HasStack) return;
+            // the s and p numbers are solved once per compile and grid (a 46-bounce mirror has 46 copies of this operator) and warned about once
+            string key = Spec.ToString() + "#" + Fingerprint(p.Grid);
+            Dictionary<string, AoiNumbers> d = Context?.CompileKey != null ? PerCompileAoi.GetOrCreateValue(Context.CompileKey) : null;
+            AoiNumbers a = null;
+            if (d != null) lock (d) { if (d.TryGetValue(key, out a)) { if (a.Warned) return; a.Warned = true; } }
+            if (a == null)
+            {
+                a = SolveAoi(p.Grid.ReportOmega);
+                if (d != null) lock (d) { if (d.TryGetValue(key, out var raced)) { if (raced.Warned) return; a = raced; } a.Warned = true; d[key] = a; }
+            }
+            tc.Warnings.Add(string.Format(CultureInfo.InvariantCulture,
+                "{0}: two polarisations at aoiDeg = {1:G4}: both components use the n2 Leff of \"{2}\" (the s-p difference at the carrier is {3:G3} relative: n2 Leff s = {4:G4}, p = {5:G4} m^3/W) and r is diag(r_x, r_y) with x = {2}; |r_p - r_s| / |r_s| = {6:G3} at the carrier. "
+                + "The approximation is good when these numbers are small; use aoiDeg = 0 or a single polarisation for an exact model. (Stated once for all identical copies of this operator in the run.)",
+                where, aoi, IsP ? "p" : "s", a.Gp != 0 && a.Gs != 0 ? (a.Gp - a.Gs) / a.Gs : 0, a.Gs, a.Gp, a.Dr));
+        }
+
+        /// <summary>n2 Leff and r of s and p at the carrier of this operator's stack and angle (the numbers of the two-polarisation warning).</summary>
+        private sealed class AoiNumbers { public double Gs, Gp, Dr; public bool Warned; }
+        private static readonly ConditionalWeakTable<object, Dictionary<string, AoiNumbers>> PerCompileAoi = new ConditionalWeakTable<object, Dictionary<string, AoiNumbers>>();
+
+        /// <summary>Number of s-p solves of the two-polarisation check (cache misses); tests: 20 identical copies solve once.</summary>
+        public static long AoiSolveCount;
+
+        private AoiNumbers SolveAoi(double wc)
+        {
+            System.Threading.Interlocked.Increment(ref AoiSolveCount);
             var s = Stack(); var n2 = LayerN2(s, out _);
-            double wc = p.Grid.ReportOmega;
             double gs = CoatingNonlinearity.Weights(s.Incident, s.Substrate, s.Layers, n2, ThetaRad, false, wc, new[] { wc }).N2LeffAtCarrier;
             double gp = CoatingNonlinearity.Weights(s.Incident, s.Substrate, s.Layers, n2, ThetaRad, true, wc, new[] { wc }).N2LeffAtCarrier;
             var r = ThinFilm.Evaluate(wc, ThetaRad, ThinFilm.ComplexIndex(s.Incident, wc), ThinFilm.ComplexIndex(s.Substrate, wc), s.Layers);
-            double dg = gs != 0 ? (gp - gs) / gs : 0, dr = r.Rs.Magnitude > 0 ? (r.Rp - r.Rs).Magnitude / r.Rs.Magnitude : 0;
-            tc.Warnings.Add(string.Format(CultureInfo.InvariantCulture,
-                "{0}: two polarisations at aoiDeg = {1:G4}: both components use the n2 Leff of \"{2}\" (the s-p difference at the carrier is {3:G3} relative: n2 Leff s = {4:G4}, p = {5:G4} m^3/W) and r is diag(r_x, r_y) with x = {2}; |r_p - r_s| / |r_s| = {6:G3} at the carrier. "
-                + "The approximation is good when these numbers are small; use aoiDeg = 0 or a single polarisation for an exact model.",
-                where, aoi, IsP ? "p" : "s", dg, gs, gp, dr));
+            return new AoiNumbers { Gs = gs, Gp = gp, Dr = r.Rs.Magnitude > 0 ? (r.Rp - r.Rs).Magnitude / r.Rs.Magnitude : 0 };
         }
 
         /// <summary>The K3 <c>freeCarriers</c> spec of the carrier layers: the user's carrier keys with enhancement, leffM and layerIndex from the stack.</summary>
