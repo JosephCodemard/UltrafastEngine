@@ -172,6 +172,7 @@ The [roadmap](roadmap.md) says which are planned to close.
   is checked against the closed form of the integrated rate equations; no measured fibre amplifier is in the test suite.
 * The carrier-resolved field mode is scalar (one polarisation; a y component is propagated linearly with a warning).
 * ASE in amplifiers is one-dimensional, in the signal polarisation, and covers the simulated time window only.
+* The Level 1 nonlinear coating (the fitting plugin's `coating` operator) assumes the stack answers at once. On a chirped or Gires-Tournois mirror with pulses of a few tens of fs it over-estimates the free-carrier density, the blue shift and the Kerr phase (about 3, 3 and 1.9 times for 30 fs on a double-chirped mirror). It reports chi = |group delay at the carrier| / transform-limited FWHM and warns above 0.06; check such mirrors with `coatings.nonlinear_compare` ([Where Level 1 holds](plugins/coatings.md#where-level-1-holds)).
 * The Drude plasma index is applied frequency by frequency in all three models (envelope, carrier-resolved, spatial) as the first-order expansion in the density; a density that changes within an optical cycle is resolved in the ionisation rate, not in the Drude response.
 
 ### Numerics and models

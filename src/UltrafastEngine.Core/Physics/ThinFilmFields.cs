@@ -8,6 +8,8 @@
 //   LayerField           E(y) = p e^{i beta y} + q e^{-i beta y} for B and C of one layer; Integral(wB, wC, power), ProductIntegral(other, ...), At(y).
 //   CoatingNonlinearity  static: Weights(...) -> NonlinearWeights: the Kerr path n2Leff(omega) = sum_l n2_l int eta(z, omega_c) w(z, omega) dz, the
 //                        local intensity enhancement eta and the K-photon integrals of the carrier layers (docs/plugins/coatings.md#level-1-nonlinear-coating).
+//   CoatingTimeScale     where Level 1 holds: chi = |GD(omega_c)| / tau_TL, LevelOneChiLimit (0.06, fitted from the experiment of tests/CoatingStackTimeExperiment.cs),
+//                        LevelOneWarning(where, gd, tauTL) (docs/plugins/coatings.md#where-level-1-holds).
 //
 // Conventions (as ThinFilm in Interfaces.cs): exp(-i omega t); r = (eta0 B - C)/(eta0 B + C); r_s = r_p at normal incidence; fields relative to an
 // incident field of unit vector amplitude, so |E|^2 is the field enhancement. xi = n0 sin(theta0) is the invariant.
@@ -354,6 +356,42 @@ namespace UltrafastEngine.Physics
             double aN4 = Complex.Abs(N); aN4 = aN4 * aN4 * aN4 * aN4;
             if (p) { lf.EofB = 1; lf.EofC = xi2 / aN4; lf.HofB = 0; lf.HofC = 1; }
             else { lf.EofB = 1; lf.EofC = 0; lf.HofB = xi2; lf.HofC = 1; }
+        }
+    }
+
+    /// <summary>
+    /// Where Level 1 of a nonlinear coating holds: chi = |GD(omega_c)| / tau_TL, the stack's group delay at the carrier over the transform-limited FWHM of
+    /// the pulse. Level 1 takes the local field as E(z, omega_c) A(t) (the standing wave of the carrier, a stack that answers at once); in a stack whose
+    /// group delay is not small against the pulse (chirped mirror, Gires-Tournois) each spectral slice turns at its own depth and is delayed, the internal
+    /// pulse is stretched and Level 1 over-estimates the multiphoton generation (by 1 / Q, Q = int int I_loc^K dz dt / (int eta^K dz int I^K dt) of the linear
+    /// time-resolved field) and mis-states the Kerr phase and the free-carrier frequency shift. Measured against the 1-D FDTD on a 20-layer quarter-wave
+    /// mirror, a 60-layer double-chirped mirror and a Gires-Tournois mirror, 20-600 fs (CoatingStackTimeTests): the density, the Kerr B and the
+    /// blue shift of Level 1 are within 10 % of the FDTD when chi is below <see cref="LevelOneChiLimit"/> on all three stacks. Of the candidates
+    /// (|GD| / tau, the group-delay spread over the band / tau, |GDD| / tau^2) |GD| / tau brings the three stacks closest together; it does not collapse
+    /// them onto one curve (10 % is reached at chi 0.06-0.08 on the quarter-wave mirror, 0.1 on the Gires-Tournois mirror, about 0.3 on the
+    /// double-chirped mirror). The experiment and its tables: tests CoatingStackTimeExperiment.cs.
+    /// </summary>
+    public static class CoatingTimeScale
+    {
+        /// <summary>chi above which Level 1 is expected to deviate from the FDTD by more than 10 % (density, Kerr B or blue shift) on at least one of the
+        /// measured stacks.</summary>
+        public const double LevelOneChiLimit = 0.06;
+
+        /// <summary>chi = |group delay at the carrier| / transform-limited FWHM.</summary>
+        public static double Chi(double groupDelayS, double transformLimitedFwhmS) => transformLimitedFwhmS > 0 ? Math.Abs(groupDelayS) / transformLimitedFwhmS : double.NaN;
+
+        /// <summary>The warning for chi above the limit (null below it); <paramref name="where"/> names the operator or command.</summary>
+        public static string LevelOneWarning(string where, double groupDelayS, double transformLimitedFwhmS)
+        {
+            double chi = Chi(groupDelayS, transformLimitedFwhmS);
+            if (!(chi > LevelOneChiLimit)) return null;
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "{0}: the stack's group delay at the carrier ({1:G3} fs) is {2:G2} of the pulse's transform-limited FWHM ({3:G3} fs), above {4:G2}: the stack does not "
+                + "answer at once, and Level 1 (carrier standing wave) is expected to deviate by more than 10 % in the free-carrier density, the blue shift and the Kerr B "
+                + "(measured on a double-chirped mirror at 30 fs, chi 1.1: density 3.0 times, blue shift 2.9 times, B 1.9 times the 1-D FDTD's). The limit is set by "
+                + "the measured stack that departs first (a quarter-wave mirror at 30 fs); a double-chirped mirror stayed within 10 % up to chi of about 0.3. Check the "
+                + "mirror with coatings.nonlinear_compare (Level 3) at this pulse duration",
+                where, Math.Abs(groupDelayS) * 1e15, chi, transformLimitedFwhmS * 1e15, LevelOneChiLimit);
         }
     }
 

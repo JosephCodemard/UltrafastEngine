@@ -5,11 +5,13 @@
 //   coatings.fdtd               Level 3 {as above at aoiDeg 0, pointsPerWavelength = 96, kerr = true, includeCarriers = true, linearCheck = false} -> the same read-outs,
 //                               the energy balance, and with linearCheck r(omega) of the FDTD against the transfer matrix
 //   coatings.nonlinear_compare  Levels 1, 2 and 3 on one request (materials at their carrier index) -> B and centroid shift per level, the ratios, run times
+// Every reply has levelOneChi = |GD(omega_c)| / tau_TL and levelOneChiLimit (core CoatingTimeScale), and a warning when chi is above the limit (WP B3).
 // Request keys: see NonlinearProblem.FromJson. Docs: docs/plugins/coatings.md#validation-levels-2-and-3.
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using UltrafastEngine.Physics;
 using UltrafastEngine.Serialization;
 
 namespace UltrafastEngine.Plugins.Coatings
@@ -50,7 +52,15 @@ namespace UltrafastEngine.Plugins.Coatings
                 .Set("incidentIntensityWM2", JsonValue.FromArray(Intensity(pr.Incident)))
                 .Set("linearIntensityWM2", JsonValue.FromArray(Intensity(pr.LinearOutput)))
                 .Set("peakIntensityWM2", pr.PeakIntensityWM2).Set("durationFwhmFs", pr.DurationFwhmS * 1e15)
-                .Set("groupDelayFs", pr.GroupDelayS(pr.OmegaC) * 1e15);
+                .Set("groupDelayFs", pr.GroupDelayS(pr.OmegaC) * 1e15)
+                .Set("levelOneChi", CoatingTimeScale.Chi(pr.GroupDelayS(pr.OmegaC), pr.DurationFwhmS)).Set("levelOneChiLimit", CoatingTimeScale.LevelOneChiLimit);
+        }
+
+        /// <summary>The Level 1 validity warning (chi = |GD(omega_c)| / tau_TL above the limit), added to the request's warnings.</summary>
+        private static void StackTime(NonlinearProblem pr, string command)
+        {
+            var w = CoatingTimeScale.LevelOneWarning(command + " (Level 1)", pr.GroupDelayS(pr.OmegaC), pr.DurationFwhmS);
+            if (w != null) pr.Warnings.Add(w);
         }
 
         private static JsonObject Tail(JsonObject o, NonlinearProblem pr)
@@ -68,6 +78,7 @@ namespace UltrafastEngine.Plugins.Coatings
             var o = Common(pr);
             foreach (var kv in Level(pr, l2, true)) o.Set(kv.Key, kv.Value);
             o.Set("level1", Level(pr, l1, false));
+            StackTime(pr, "coatings.nonlinear_tmm");
             return Tail(o, pr);
         }
 
@@ -86,6 +97,7 @@ namespace UltrafastEngine.Plugins.Coatings
             var l3 = Fdtd1D.Run(pr, req.GetBool("kerr", true), req.GetBool("includeCarriers", true));
             foreach (var kv in Level(pr, l3, true)) o.Set(kv.Key, kv.Value);
             o.Set("level1", Level(pr, pr.Level1(), false));
+            StackTime(pr, "coatings.fdtd");
             return Tail(o, pr);
         }
 
@@ -101,6 +113,7 @@ namespace UltrafastEngine.Plugins.Coatings
             o.Set("bRad", new JsonObject().Set("level1Reported", l1.Values["bReportedRad"]).Set("level1", l1.Values["bRad"]).Set("level2", l2.Values["bRad"]).Set("level3", b3));
             o.Set("level1OverLevel3", l1.Values["bRad"] / b3).Set("level2OverLevel3", l2.Values["bRad"] / b3);
             o.Set("quasiStaticRatio", l2.Values["quasiStaticRatio"]);
+            StackTime(pr, "coatings.nonlinear_compare");
             return Tail(o, pr);
         }
     }

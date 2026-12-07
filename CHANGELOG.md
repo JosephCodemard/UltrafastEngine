@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Coatings: where the Level 1 nonlinear coating holds (MPC item 3, WP B3)**
+- Measured against the 1-D FDTD on a 20-layer quarter-wave mirror, a 60-layer double-chirped mirror and a Gires-Tournois mirror, 20 to 600 fs: when the stack's group delay is not small against the pulse, Level 1 (carrier standing wave, a stack that answers at once) over-estimates the free-carrier density by 1 / Q (Q from the linear time-resolved internal field; 3.0 times the FDTD for K = 3 and 5.1 times for K = 4 at 30 fs on the double-chirped mirror), the blue shift (2.9 times) and the Kerr B (1.85 times); on the Gires-Tournois mirror below about 100 fs it gives a blue shift where the FDTD gives a red shift. The earlier statement that Level 1 agrees with the FDTD to about 1 % held for the quarter-wave mirror (group delay 2.7 fs) at 200 fs only; the docs now say so.
+- New: the `coating` operator reports `coatingChi` = |group delay at the carrier| / transform-limited FWHM on every bounce and warns above 0.06 (once per run for identical copies); `coatings.nonlinear_tmm`, `coatings.fdtd` and `coatings.nonlinear_compare` return `levelOneChi` and `levelOneChiLimit` and warn the same way (core `CoatingTimeScale`). The limit comes from the stack that departs first (the quarter-wave mirror's blue shift is 16 % low at 30 fs); a double-chirped mirror stays within 10 % up to chi of about 0.3, so the warning can fire where that mirror is still good (300 fs in the chirped-mirror example).
+- New tests `CoatingStackTimeTests` (3, and the slow harness `Item3Experiment_WritesTheTables` that runs the whole experiment). Docs: `docs/plugins/coatings.md#where-level-1-holds`, the chirped-mirror example, capabilities.
+
 **Installer scripts**
 - New `install.sh` and `install.bat`: install the CLI and chosen plugins (`--plugins`, `--all`, `--list`, `--version`, `--prefix`, `--base-url`, `--uninstall`, `--no-path`) with SHA-256 checks and no Python. `build/make_release_index.py` writes the `SHA256SUMS` and `components.tsv` they read. Tests: `python/tests/test_install_scripts.py`. Docs: `docs/install.md#install-with-the-scripts`.
 

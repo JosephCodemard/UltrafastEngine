@@ -7,6 +7,8 @@
 //   CoatingStackOperator   the linear reflection of the stack at the angle: diag(r_x, r_y), x = "polarization" (a linear term: grid planner, cache, backward).
 //   Two polarisations (WP B1): a pulse with x and y runs at |aoiDeg| <= 5 (warning above 0) with the core vector Kerr term weighted by n2 Leff(omega) of
 //   "polarization" for both components; above 5 deg it is an error (oblique s-p Jones coating: planned).
+//   Stack time (WP B3): chi = |GD(omega_c)| / tau_TL of the pulse on the stack (core CoatingTimeScale) is reported as coatingChi on every bounce; above
+//   CoatingTimeScale.LevelOneChiLimit a warning (once per run for identical copies): Level 1 is then expected to deviate by more than 10 % from the FDTD.
 //   Carried profile (WP S0): one Kerr phase for the whole beam, so a carried transverse profile leaves marked not exact with a note (no coating Kerr lens).
 //   CoatingSolution        what the stack gives on one frequency grid (n2 Leff(omega), carrier enhancement, paths): cached per compile and grid, so the
 //                          46 copies of a multipass mirror solve the stack once.
@@ -38,6 +40,8 @@ namespace UltrafastEngine.Plugins.Fitting
         /// at first order; NaN without carriers.</summary>
         public double CarrierEnhancement = double.NaN, CarrierPathM = double.NaN, CarrierIndex = double.NaN, CarrierPeakEnhancement = double.NaN;
         public double PeakEnhancement, Reflectance;
+        /// <summary>Group delay of the stack's reflection at the carrier (s; NaN for a gammaTable): the numerator of chi (<see cref="CoatingTimeScale"/>).</summary>
+        public double GroupDelayCarrierS = double.NaN;
         public int Invalid;
         public double SolveS;
         public string Source;
@@ -169,6 +173,13 @@ namespace UltrafastEngine.Plugins.Fitting
                 sol.CarrierIndex = s.Layers[first].Material.IndexAt(wc) * nw.CarrierEtaKIntegralM / (cos0 * nw.CarrierEtaKPathM);
                 sol.CarrierPeakEnhancement = nw.CarrierPeakEnhancement;
             }
+            {
+                // the group delay of r at the carrier (d arg r / d omega, central difference): the Level 1 validity variable chi = |GD| / tau_TL
+                double h = 1e-5 * wc;
+                Complex R(double w) { var e = ThinFilm.Evaluate(w, ThetaRad, ThinFilm.ComplexIndex(s.Incident, w), ThinFilm.ComplexIndex(s.Substrate, w), s.Layers); return IsP ? e.Rp : e.Rs; }
+                var ra = R(wc + h); var rb = R(wc - h);
+                if (ra != Complex.Zero && rb != Complex.Zero) sol.GroupDelayCarrierS = (ra / rb).Phase / (2 * h);
+            }
             sol.SolveS = sw.Elapsed.TotalSeconds;
             return sol;
         }
@@ -265,6 +276,7 @@ namespace UltrafastEngine.Plugins.Fitting
                     tc.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "transform '{0}' operator #{1} (coating): {2:G2} of the pulse energy is at frequencies where n2 Leff exceeds 3 times its carrier value (band edges, out-of-band resonances of the stack); Level 1 is a first-order, high-reflectance model and is not reliable there -- check the spectrum against the stop band", tc.ElementId, Index, off / tot));
             }
             if (sol.Invalid > 0) tc.Warnings.Add("transform '" + tc.ElementId + "' operator #" + Index + " (coating): the stack has no finite field at " + sol.Invalid + " frequencies of the grid (material models outside their range); the Kerr weight is 0 there");
+            if (sign > 0 && !double.IsNaN(sol.GroupDelayCarrierS)) CheckStackTime(p, sol, tc);
             if (sign > 0)
             {
                 tc.AddValue("kerrBRad", b); tc.BIntegralRad += b;
@@ -278,6 +290,26 @@ namespace UltrafastEngine.Plugins.Fitting
             if (tc.Values.TryGetValue("peakCarrierDensityM3", out var rho) && sol.CarrierEnhancement > 0)
                 tc.AddValue("peakLayerCarrierDensityM3", rho * Math.Pow(sol.CarrierPeakEnhancement / sol.CarrierEnhancement, CarrierOrder(Carriers)));
             return ProfileNotExact(q, tc, sign);
+        }
+
+        private static readonly ConditionalWeakTable<object, HashSet<string>> PerCompileStackTime = new ConditionalWeakTable<object, HashSet<string>>();
+
+        /// <summary>The Level 1 validity variable chi = |GD(omega_c)| / tau_TL (<see cref="CoatingTimeScale"/>) of this pulse on this stack: reported as
+        /// <c>coatingChi</c> on every bounce; above <see cref="CoatingTimeScale.LevelOneChiLimit"/> a warning, once per run for the identical copies of the
+        /// operator (a 46-bounce mirror warns once, at the first bounce where chi is above the limit).</summary>
+        private void CheckStackTime(PulseField p, CoatingSolution sol, TransformContext tc)
+        {
+            double tl = UltrafastEngine.Results.PulseMetrics.Fwhm(p.Grid.Time, UltrafastEngine.Results.PulseMetrics.TransformLimitedPower(p));
+            double chi = CoatingTimeScale.Chi(sol.GroupDelayCarrierS, tl);
+            if (double.IsNaN(chi)) return;
+            tc.AddValue("coatingChi", chi);
+            tc.Notes.Add(string.Format(CultureInfo.InvariantCulture, "operator #{0} (coating): chi = |group delay at the carrier| / transform-limited FWHM = {1:G3} fs / {2:G3} fs = {3:G3} (Level 1 is within about 10 % of the 1-D FDTD below {4:G2})",
+                Index, Math.Abs(sol.GroupDelayCarrierS) * 1e15, tl * 1e15, chi, CoatingTimeScale.LevelOneChiLimit));
+            string w = CoatingTimeScale.LevelOneWarning("transform '" + tc.ElementId + "' operator #" + Index + " (coating)", sol.GroupDelayCarrierS, tl);
+            if (w == null) return;
+            var d = Context?.CompileKey != null ? PerCompileStackTime.GetOrCreateValue(Context.CompileKey) : null;
+            if (d != null) lock (d) { if (!d.Add(Spec.ToString())) return; }
+            tc.Warnings.Add(w + " (stated once for all identical copies of this operator in the run)");
         }
 
         /// <summary>Level 1 applies one Kerr phase (and one carrier density) to the whole beam: a carried transverse profile does not get the

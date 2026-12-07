@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1078 tests** in 119 classes. **766** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1082 tests** in 120 classes. **770** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -29,6 +29,7 @@ Every C# test of the engine: **1078 tests** in 119 classes. **766** of them chec
 | [Coatings: addressing layers by name, material, alias or index; ultrafast command](#coatinglayerselectiontests) | `CoatingLayerSelectionTests` | 3 | 3 |
 | [Coatings: Level 1 nonlinear coating (K8a)](#coatingnonlineartests) | `CoatingNonlinearTests` | 7 | 7 |
 | [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
+| [Coatings: Level 1 on slow stacks (stack group delay against the pulse)](#coatingstacktimetests) | `CoatingStackTimeTests` | 4 | 4 |
 | [Coatings: Level 1 nonlinear coating with two polarisations (B1)](#coatingtwopolarisationtests) | `CoatingTwoPolarisationTests` | 12 | 12 |
 | [Coatings: validation levels 2 and 3 of the nonlinear coating (K9)](#coatingvalidationtests) | `CoatingValidationTests` | 6 | 6 |
 | [Coatings plugin: linear analysis (K5)](#coatingstests) | `CoatingsTests` | 12 | 11 |
@@ -509,6 +510,17 @@ Fitting plugin: coating operators and hold.
 | `Resonance_GroupDelayIntegral_IsTheAnalyticLorentzian` | Lorentzian group delay 2g/(x^2+g^2): integral 4 atan(W/g), peak 2/g, phase winding 2 pi | 1e-9 |
 | `Resonance_ImpulseResponse_IsZeroBeforeZeroAndTheAnalyticExponentialAfter` | a causal response is analytic in the upper half plane: the Lorentzian all-pass (x - ig)/(x + ig) has h(t) = -2g exp(-g t) for t > 0 and nothing before | 1e-3 of the peak (band-limited sum) |
 | `Resonance_WithReflectanceDip_StaysCausal` | Lorentz oscillator + all-pass: Kramers-Kronig consistent amplitude and phase | 1e-3 of the peak |
+
+## CoatingStackTimeTests
+
+Coatings: Level 1 on slow stacks (stack group delay against the pulse).
+
+| test | reference | tolerance |
+|---|---|---|
+| `ChirpedMirrorAt30fs_LevelOneOverEstimatesTheCarriersByOneOverQ_TheQuarterWaveMirrorAt300fsDoesNot` | the 1-D FDTD on the 60-layer double-chirped mirror (group delay 34 fs at 920 nm), 30 fs transform-limited pulse, free carriers K = 3 in the H layers, Kerr off, first order in the density: the Level 1 density over the FDTD's equals 1 / Q, Q = int int I_loc^K dz dt / (int eta(z, omega_c)^K dz int I^K dt) of the linear time-resolved internal field (the cause: each spectral slice turns at its own depth and is delayed, so the local pulse is stretched); the time-resolved first-order reflection gives the FDTD's density and blue shift; on the 20-layer quarter-wave mirror (group delay 2.7 fs) at 300 fs Level 1 is the FDTD (the case behind the earlier 1 % statement) | L1/L3 density against 1 / Q: 3 % (measured 0.6 %); time-resolved first order: density 3 % (measured 0.6 %), blue shift 15 % (measured 10.5 % low: a short-pulse residual of 5-13 % at 20-30 fs on all three stacks, not identified); quarter-wave mirror at 300 fs: 2 % |
+| `Item3Experiment_WritesTheTables` (slow) | the Level 1 / Level 3 experiment on three stacks, 20-600 fs (tables written to the file named by ULTRAFAST_B3_NOTE; without it one point: the double-chirped mirror at 30 fs) | none: a harness that records numbers |
+| `LevelOneValidity_WarnsOnTheChirpedMirrorAt30fs_NotOnTheQuarterWaveMirrorAt50fs` | the validity variable chi = \|GD(omega_c)\| / tau_TL (core CoatingTimeScale) and its limit 0.06, fitted from the experiment: below it the Level 1 density, Kerr B and blue shift are within 10 % of the FDTD on all three stacks (the quarter-wave mirror sets it: 6.5 % at chi 0.053 (50 fs), 20 % in the blue shift at chi 0.089 (30 fs)); the `coating` operator reports coatingChi and warns once per run for identical copies; coatings.nonlinear_compare reports levelOneChi and warns | chi against the stack's group delay over the pulse FWHM: 3 % (the FWHM of the sampled transform-limited pulse); warnings present or absent |
+| `TimeResolvedFirstOrder_IsLevelOneInItsLimit_AndGivesTheFdtdKerrOnAChirpedMirror` | (1) identity: the first-order reflection of a time-varying index with the carrier standing wave E(z, omega_c) a(t), the carrier read-out r(omega) E(z, omega_c) / r(omega_c) and k = k_c is the first-order expansion of Level 1 (NonlinearProblem.Level1); (2) the same with the linear time-resolved field F^-1[S E(z, omega)] and the read-out E(z, omega) gives the Kerr B of the 1-D FDTD (an independent solution of Maxwell's equations) on the 60-layer double-chirped mirror at 30 and 80 fs, where Level 1 is 1.85 and 1.20 times the FDTD | (1) 1e-2 (measured 4e-4: exponential against first order); (2) 1e-2 (measured 1.4e-3 and 1.8e-3) |
 
 ## CoatingTwoPolarisationTests
 
