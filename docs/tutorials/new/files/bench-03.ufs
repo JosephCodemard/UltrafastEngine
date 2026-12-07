@@ -1,0 +1,13 @@
+{
+  // Tutorial 3: 1 m of fused silica (linear: nonlinear false), then a probe and an ideal dispersive compressor.
+  // Lengths in metres; gddFs2 in fs^2 (positive = normal dispersion, red first).
+  "$schema": "../../../../schemas/ufs.schema.json",
+  "format": "ultrafast-system",
+  "version": 2,
+  "name": "bench-03",
+  "elements": [
+    { "id": "glass", "type": "bulk", "material": "FusedSilica", "lengthM": 1.0, "nonlinear": false },
+    { "id": "stretched", "type": "probe" },
+    { "id": "compressor", "type": "dispersion", "gddFs2": -19000 }
+  ]
+}

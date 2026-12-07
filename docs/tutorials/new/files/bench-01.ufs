@@ -1,0 +1,15 @@
+{
+  // Tutorial 1: one pass through 0.55 m of argon at 2 bar, the cell of the Yb post-compression bench.
+  // The beam is a Gaussian with a 150 um waist at the centre of the cell.
+  "$schema": "../../../../schemas/ufs.schema.json",
+  "format": "ultrafast-system",
+  "version": 2,
+  "name": "bench-01",
+  "materials": {
+    "Ar2bar": { "gas": { "species": "Ar", "pressureBar": 2.0, "temperatureK": 293.15 } }
+  },
+  "elements": [
+    { "id": "cell", "type": "bulk", "material": "Ar2bar", "lengthM": 0.55,
+      "beam": { "kind": "gaussian", "w0M": 150e-6, "zWaistM": 0.275, "m2": 1.1 } }
+  ]
+}
