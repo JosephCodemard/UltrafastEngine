@@ -7,7 +7,7 @@ stage. Each physics stage ends with tests that pin the new physics to an analyti
 The version numbers below are the development ones: the internal 2.x numbering was retired before the first release (decision P1,
 [decisions.md](decisions.md)). Open items that still matter are in [limitations.md](limitations.md) and
 [future-plugins.md](future-plugins.md); the user-facing record is the [changelog](../../CHANGELOG.md) and the [roadmap](../roadmap.md).
-Test counts and verification status are in [testing.md](../testing.md#verified-status).
+Test counts and verification status are in [testing.md](../contributing/testing.md#verified-status).
 
 Stages in order: the core (Phases 0 to 2.5, Stage 1), the plugins and their depth (Stages 2 to 4), branched systems (Stages 5 and 6),
 adaptive optics and the digital twin (Stage 7), the road to 1.0.0 (Stages 8 to 16 and the release stages after them).
@@ -252,7 +252,7 @@ device B test tolerance went from 1e-8 to 1e-5, because one step change in an ad
 
 ## Stage 19 -- the style guide  (2026-11-25)
 
-`docs/style.md` records the house style of the best existing pages rather than a new voice. The word lists come from counting the docs
+`docs/contributing/style.md` records the house style of the best existing pages rather than a new voice. The word lists come from counting the docs
 prose: British -ise forms win every pair, and messages and comments stay ASCII while docs prose uses Unicode symbols.
 
 ## Stage 20 -- mypy as a CI gate  (2026-11-25)
@@ -281,7 +281,7 @@ picks a CPU OpenCL device.
 ## Stage 24 -- Python next to the CLI in the example READMEs  (2026-11-26)
 
 Example READMEs have a CLI tab and a Python tab (`pymdownx` tabs). `python/tests/test_readme_snippets.py` runs each snippet at quick
-fidelity, and `build/example_check.py` checks the quoted output at full fidelity. The convention is in `docs/style.md` ("Run it").
+fidelity, and `build/example_check.py` checks the quoted output at full fidelity. The convention is in `docs/contributing/style.md` ("Run it").
 
 ## Stage 25 -- coordinator session: work packages A to D, G0, P1 to P2, Z1 to Z2, AG, Q1  (2026-11-25 and 26)
 
@@ -306,7 +306,7 @@ The coordinator's procedure and scripts are no longer kept (they were removed wi
 
 ## Stage 26 -- the style linter  (2026-11-25)
 
-`build/style_lint.py` reads the banned-filler, spelling and term tables of `docs/style.md` (nothing is duplicated in code) and reports
+`build/style_lint.py` reads the banned-filler, spelling and term tables of `docs/contributing/style.md` (nothing is duplicated in code) and reports
 `file:line: rule` for each hit. A baseline file keeps today's hits; a hit moves with its line, and a new or edited line fails.
 
 ## Stage 27 -- reference pages: calculators, pulse calculator, plotting, MCP  (2026-11-25)
@@ -381,7 +381,7 @@ again on the Apple M3 with the command and date quoted. Physics review: no wrong
 ## Stage 40 -- consistency pass after the reference rewrites  (2026-11-26)
 
 Docs only. Every `page.md#anchor` link was checked (504 anchors, none broken). Main numbers were compared page by page and fixed where they
-disagreed (MCP tool count, system-file versions, the 1920 x 1080 panel at 2.2 s and 260 MB, README test counts). Decision: `docs/style.md`
+disagreed (MCP tool count, system-file versions, the 1920 x 1080 panel at 2.2 s and 260 MB, README test counts). Decision: `docs/contributing/style.md`
 gained "Numbers with one owner", the page that owns each repeated number.
 
 ## Stage 41 -- Diffraction examples to the template  (2026-11-26)
@@ -920,7 +920,7 @@ and a reverse-engineering example on synthetic data (`coatings-reverse-engineeri
 ## Stage 134 -- hybrid air-glass MPC example, pedestal guide, measured-data import, Windows install  (2026-12-04, `dev/wp-mf1`, Apple M3)
 
 Documentation and an example on the features of the MPC stages: a 12-pass air cell with a fused-silica plate, B of 0.342 rad with the plate
-against 0.155 rad without, and the output transform limit of 234 fs. Pages `diagnosing-a-pedestal.md`, `measured-data-import.md` and
+against 0.155 rad without, and the output transform limit of 234 fs. Pages `diagnosing-a-pedestal.md` (deleted later), `reference/measured-data-import.md` and
 `install-windows.md` (the Windows page is untested on Windows). Findings: `ultrafast run` ignored `analysis.pedestalDecomposition` (fixed); a
 TOCC trace without its peak row is normalised by its own largest value (warned in Stage 135); decomposition windows must lie on the grid.
 

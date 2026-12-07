@@ -133,10 +133,10 @@ A 250 fs, 6.5 µJ pulse crosses a 12-pass Herriott cell in air (mirrors R = 1 m,
 
 **Not run here.** The steps below need data or plugins a plain checkout does not have; each has its own page.
 
-* Water-vapour free-induction decay behind the pulse (HITRAN lines are downloaded by the user): [HITRAN plugin](../../../plugins/hitran.md#fid-and-line-response-diagnostics) and [Diagnosing a temporal pedestal](../../../diagnosing-a-pedestal.md).
+* Water-vapour free-induction decay behind the pulse (HITRAN lines are downloaded by the user): [HITRAN plugin](../../../plugins/hitran.md#fid-and-line-response-diagnostics).
 * A fitted transform of the cell with its GDD held, then reuse for other inputs: [fitting plugin](../../../plugins/fitting.md).
 * Wave-plate angle maps of a nonlinear-ellipse-rotation filter behind the cell: `uf.study.ner_map` ([Studies](../../../reference/studies.md#ready-made-studies)).
 * A pulse shaper behind the cell: `ultrafast_ao.optimise_shaper` ([Adaptive optics](../../../plugins/ao.md)).
-* Your own recordings instead of `data/`: [Importing measured data](../../../measured-data-import.md).
+* Your own recordings instead of `data/`: [Importing measured data](../../../reference/measured-data-import.md).
 
 **Limits.** The model is 1-D with a fixed Gaussian beam per pass: the Kerr lens of the plate and the matching of the beam to the cell are not computed by the run (the cell design is; see `cellMode` in [Components](../../../reference/components.md#multipass-cell-mode-cellmode) for the self-consistent mode). All passes use the same beam, so beam breathing between the mirrors is the one of the empty cell. The air is nonlinear (Kerr and delayed rotational Raman) with catalogue values marked approximate; the run reports them. Related: [Argon multipass cell](../mpc-argon/README.md), [Delayed light](../../Diagnostics/delayed-light/README.md), [Delayed light reference](../../../reference/delayed-light.md).

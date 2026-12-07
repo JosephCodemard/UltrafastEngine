@@ -34,9 +34,9 @@ name in the header and the small logo with the page number in the footer (logo b
 
 ## Rules for changes
 
-* Facts come from the documentation and the code: copy numbers from the reference pages, `docs/testing.md`,
+* Facts come from the documentation and the code: copy numbers from the reference pages, `docs/contributing/testing.md`,
   `docs/reference/speed.md` and the paper READMEs; every benchmark keeps its machine and date.
 * Figures are the repository's own example figures. Never add a licensed paper PDF or a figure from a paper.
 * Text is ASCII LaTeX (write `\"u`, not a Unicode letter, and transcribe equations by hand); keep to the style guide
-  (`docs/style.md`: British spelling, units in prose).
+  (`docs/contributing/style.md`: British spelling, units in prose).
 * Rebuild and commit `UltrafastEngine.pdf` after a change to the sources.

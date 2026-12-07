@@ -97,11 +97,11 @@ construction of the synthetic lab (placement; a phase proportional to the energy
 `python/tests/test_twin.py` and `PluginTests` use a synthetic lab whose hidden centre, width and slope are known: the
 fit recovers them, held-out energies inside and outside the training range are predicted (chi-squared per point about 1),
 a saturating lab is flagged `fits-training-only`, and stored dependences reproduce the fitted values. The test suite uses
-synthetic data only ([Testing](../testing.md)).
+synthetic data only ([Testing](../contributing/testing.md)).
 
 ## Limits and not built
 
-* The MCP server for agents is the core package's `ultrafast-mcp` ([agents](../agents.md)), not part of this plugin; `ultrafast_twin serve` starts it.
+* The MCP server for agents is the core package's `ultrafast-mcp` ([agents](../contributing/agents.md)), not part of this plugin; `ultrafast_twin serve` starts it.
   Its `fit` and `compare_to_measured` tools are not built yet.
 * The only project template is the synthetic spectral lab; a spatial (wavefront) template does not exist.
 * Gradients through the engine are finite differences (one run per parameter and condition); the network transform needed 1050 runs

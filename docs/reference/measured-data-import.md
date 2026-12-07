@@ -2,13 +2,13 @@
 
 This page is the checklist for bringing recordings into a run: what to clean before the engine sees them, what the engine cleans itself, and the
 three conversions that most often go wrong (the dark floor of a spectrum, the zeros of a trace, a third-order cross-correlator trace that is not yet an intensity).
-The keys and the rules behind them are in [Measured data](reference/measured-data.md) and the [run spec](reference/run-spec.md#pedestal); the worked example
-[Hybrid air-glass multipass cell](examples/Nonlinear/hybrid-air-glass-mpc/README.md) uses a spectrum, a power reading and a TOCC trace written by `make_data.py`.
+The keys and the rules behind them are in [Measured data](measured-data.md) and the [run spec](run-spec.md#pedestal); the worked example
+[Hybrid air-glass multipass cell](../examples/Nonlinear/hybrid-air-glass-mpc/README.md) uses a spectrum, a power reading and a TOCC trace written by `make_data.py`.
 
 ## Before you export
 
 * **Write the unit in the column name**: `wavelength_nm,counts`, `delay_ps,relativeIntensity`. The part after the last `_` is the unit
-  ([Units from column names](reference/measured-data.md#units-from-column-names)); without it the engine assumes SI, and a wavelength column with values above 1e-3 is read as nm with a note.
+  ([Units from column names](measured-data.md#units-from-column-names)); without it the engine assumes SI, and a wavelength column with values above 1e-3 is read as nm with a note.
 * **Keep the dark floor in the file.** Subtract it with `background`, not in the spreadsheet: the engine reports how much it removed.
 * **Keep the zeros.** A detector that reads 0 below its floor is information (a limit); say so with `floor` instead of deleting the rows.
 * **Record the instrument**: its resolution (`resolutionM`, `resolutionS`) and its range. A recording that stops at 1100 nm with light still there is a cut spectrum, not a narrow one.
@@ -35,7 +35,7 @@ A measured input spectrum is `pulse.spectrum`; a recorded output is `measured` o
 ## Traces with zeros and floors (contrast, cross-correlators)
 
 A contrast trace is interpolated in log intensity, so a zero, a negative value or a NaN cannot be used as it stands. A measured pedestal's `floor` says what to do
-([run spec: pedestal](reference/run-spec.md#pedestal)):
+([run spec: pedestal](run-spec.md#pedestal)):
 
 | `floor` | meaning |
 |---|---|
@@ -48,7 +48,7 @@ Choose `value` or `clip` near the detection limit of the correlator (its `dynami
 trace shows the pulse itself. Beyond the first and last point the pedestal is zero (`outside: "zero"`, the default) or the end value (`"hold"`).
 
 For a comparison on a decibel scale (an instrument's `measured` entry with `"scale": "log"`), `floorDb` and `sigmaDb` set the floor relative to the peak and the uncertainty of each point in dB
-([Options](reference/measured-data.md#options)). A column whose name ends in `_db`, or `"yUnit": "dB"`, is read as dB below the peak.
+([Options](measured-data.md#options)). A column whose name ends in `_db`, or `"yUnit": "dB"`, is read as dB below the peak.
 
 ## From a TOCC trace to an intensity
 
@@ -67,8 +67,8 @@ Two points decide whether the conversion is right.
   value is less than 100 times the median of the other rows it warns (`pedestal measured: trace "tocc" has no main-peak row ...`), and with `ULTRAFAST_STRICT_OPTIONS=1` it stops with that message.
   Keep the row at τ = 0, or normalise the file so that the peak reads 1 and the signal is S / S_max.
 * **κ belongs to the instrument and the pulse.** A response of the doubling crystal changes the gate width: the cross-correlator instrument reports `toccKappa` for its own gate
-  ([Instruments](reference/instruments.md#crosscorrelator)). For a recorded trace take κ from the pulse shape the correlator measured, or fit `instrument:NAME/response`
-  ([fitting plugin](plugins/fitting.md)).
+  ([Instruments](instruments.md#crosscorrelator)). For a recorded trace take κ from the pulse shape the correlator measured, or fit `instrument:NAME/response`
+  ([fitting plugin](../plugins/fitting.md)).
 
 A recorded `crossCorrelator` comparison (`measured` on the instrument) needs no conversion: the simulated instrument returns S(τ), and the comparison uses `"scale": "log"`.
 
@@ -82,6 +82,6 @@ A recorded `crossCorrelator` comparison (`measured` on the instrument) needs no 
 
 ## Limits
 
-* The import reads CSV, NPZ and JSON ([File formats](reference/measured-data.md#file-formats)); there is no reader for instrument-specific binary files. Export a CSV from the instrument's software.
-* A measured spectrum replaces the input shape and propagates forward only. To learn what the system does and reuse it, use `transform` elements ([fitting plugin](plugins/fitting.md)).
+* The import reads CSV, NPZ and JSON ([File formats](measured-data.md#file-formats)); there is no reader for instrument-specific binary files. Export a CSV from the instrument's software.
+* A measured spectrum replaces the input shape and propagates forward only. To learn what the system does and reuse it, use `transform` elements ([fitting plugin](../plugins/fitting.md)).
 * A measured pedestal is incoherent and random; fixed seeds make a run repeatable, not equal to the trace point by point.

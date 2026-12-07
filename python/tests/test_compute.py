@@ -1,6 +1,6 @@
 """Compute back-ends from Python: devices(), set_default_backend(), the compute() builder, and -- when a CUDA or
 OpenCL device with double precision is present (on a machine without a GPU: pip install pocl-binary-distribution,
-docs/testing.md) -- a run on the device that must match the CPU run to 1e-9."""
+docs/contributing/testing.md) -- a run on the device that must match the CPU run to 1e-9."""
 import numpy as np
 import pytest
 

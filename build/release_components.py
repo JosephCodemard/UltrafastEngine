@@ -12,7 +12,7 @@ Component names: ``cli`` ``python`` ``python-native`` ``cpp`` ``csharp`` ``zemax
 ``plugins.<id>``, ``schemas``, ``docs``, ``examples.<Group>`` + ``examples.shared``, ``media``, ``tests``, ``component-tests``,
 ``papers``, ``source``. A name selects its children (``examples`` = every group). Files of source components are repository-relative
 (``docs/examples/Branched/...``), the same tree as a git sparse checkout. Command line: ``python build/release_components.py merge OUT IN...``
-``... assemble PARTS OUT`` (the artifacts of the build jobs into one verified release folder) and ``... check-zosapi PATH...``. Guide: docs/releasing.md.
+``... assemble PARTS OUT`` (the artifacts of the build jobs into one verified release folder) and ``... check-zosapi PATH...``. Guide: docs/contributing/releasing.md.
 """
 from __future__ import annotations
 

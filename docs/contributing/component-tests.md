@@ -55,7 +55,7 @@ cross-correlation on a −100 dB flank).
 ## When a check fails
 
 Decide first whether the engine or the analytic expectation is wrong. The conventions that matter most are in
-[Concepts](concepts.md): elements use absolute indices (a plate does not remove the air it replaces), the envelope sits
+[Concepts](../concepts.md): elements use absolute indices (a plate does not remove the air it replaces), the envelope sits
 on a grid centred on the carrier snapped to the frequency step (the reported arrival time, GDD and TOD are those at the
 requested carrier, `grid.reportOmega0` in the summary, because the co-moving frame follows that carrier; a fit to the
 field gives the values at the grid centre, `grid.omega0`, so it includes TOD (ω_c − ω)), and pulse-averaged quantities (Stokes parameters of a chromatic waveplate, a pulse's SHG

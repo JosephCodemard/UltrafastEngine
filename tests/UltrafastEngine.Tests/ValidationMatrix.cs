@@ -35,7 +35,7 @@ namespace UltrafastEngine.Tests
             sb.AppendLine("<!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->");
             sb.AppendLine();
             sb.AppendLine(string.Format(CultureInfo.InvariantCulture,
-                "Every C# test of the engine: **{0} tests** in {1} classes. **{2}** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **{3}** are cross-checks between two parts of the engine (a reference starting with \"cross-\"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../testing.md); a test declares its reference with `[Test(Reference = \"...\", Tolerance = \"...\")]`.",
+                "Every C# test of the engine: **{0} tests** in {1} classes. **{2}** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **{3}** are cross-checks between two parts of the engine (a reference starting with \"cross-\"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = \"...\", Tolerance = \"...\")]`.",
                 total, tests.Count, external, internalChecks));
             sb.AppendLine();
             sb.AppendLine("| area | class | tests | with an external reference |");

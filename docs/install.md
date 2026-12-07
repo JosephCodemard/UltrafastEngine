@@ -16,7 +16,7 @@ table says `./setup.sh`.
 | only **some plugins** | `./setup.sh --cli --python --plugins fitting hitran` | the same |
 | the **C / C++ library** | `./setup.sh --cpp` | the same + a C toolchain (clang, gcc or MSVC) |
 | to **develop** the engine | [Developing](#developing-the-engine) | the same |
-| **release packages** for other computers | `./build.sh` ([Releasing](releasing.md)) | the same |
+| **release packages** for other computers | `./build.sh` ([Releasing](contributing/releasing.md)) | the same |
 
 Check what your machine has with `./setup.sh --doctor`. Windows has its own page: [Installing on Windows](install-windows.md).
 
@@ -36,7 +36,7 @@ python -m venv .venv && . .venv/bin/activate          # Windows: .venv\Scripts\a
 pip install ultrafast-engine                          # any OS: the managed engine (needs the .NET 10 runtime, https://dotnet.microsoft.com/download), NumPy, Matplotlib
 pip install "ultrafast-engine[paper,animate]"         # extras: paper (SciencePlots), animate (Pillow), all (both), test (pytest); [hosted] and [plot] are in the default install
 python -c "import ultrafast as uf; print(uf.version()); print(uf.devices()['devices'])"
-ultrafast-mcp --help                                   # the MCP server for agents (docs/agents.md)
+ultrafast-mcp --help                                   # the MCP server for agents (docs/contributing/agents.md)
 ```
 
 The package name on PyPI is **`ultrafast-engine`**; the module you import is `ultrafast`. The wheel is platform-independent and holds the
@@ -73,7 +73,7 @@ python install.py --uninstall --include examples                                
 | `full` | `cli`, `plugins`, `python`, `schemas`, `docs`, `examples` |
 
 A preset is shorthand for `--include`; you can combine them. A second run adds to the same folder, `--version X` upgrades it, and
-`--uninstall` removes exactly the files it wrote. The full component list and the release layout are in [Releasing](releasing.md).
+`--uninstall` removes exactly the files it wrote. The full component list and the release layout are in [Releasing](contributing/releasing.md).
 The Python wheel is installed from the downloaded file, never from PyPI (its dependencies, `numpy`, are).
 
 ## Build from source
@@ -152,7 +152,7 @@ Python-side details: [Python](reference/python.md).
 
 A pip-installable wheel is a release artifact: `./build.sh --python` (hosted) or `--python-engine native` writes
 `dist/.../ultrafast_engine-<version>-py3-none-any.whl`, and `install.py --preset python` installs it. The metadata and extras
-(`hosted`, `plot`, `animate`, `test`) are ready. Maintainers publish the wheel to PyPI with the release workflow ([Releasing](releasing.md)).
+(`hosted`, `plot`, `animate`, `test`) are ready. Maintainers publish the wheel to PyPI with the release workflow ([Releasing](contributing/releasing.md)).
 
 ## Developing the engine
 
@@ -165,7 +165,7 @@ python3 python/tools/build_engine.py                 # after ANY C# or plugin-Py
 python3 -m mkdocs build --strict
 ```
 
-More: [Testing](testing.md), [Releasing](releasing.md), `CONTRIBUTING.md`.
+More: [Testing](contributing/testing.md), [Releasing](contributing/releasing.md), `CONTRIBUTING.md`.
 
 ## Troubleshooting
 

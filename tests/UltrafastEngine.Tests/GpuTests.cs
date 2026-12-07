@@ -17,7 +17,7 @@ namespace UltrafastEngine.Tests
     /// The gpu plugin (plugins/gpu) against the CPU path. Reference: the CPU result of the same run -- the device runs
     /// the same interaction-picture schemes with the same arithmetic, so outputs must agree to rounding (1e-9 relative
     /// is required; ~1e-15 is typical). Needs an OpenCL device with double precision: on machines without a GPU, PoCL
-    /// (pip install pocl-binary-distribution; on macOS brew install pocl; docs/testing.md) provides one on the CPU; the
+    /// (pip install pocl-binary-distribution; on macOS brew install pocl; docs/contributing/testing.md) provides one on the CPU; the
     /// tests ask for backend "opencl" explicitly, so the CPU device is used (auto never picks it). Skipped when none is found.
     /// The CUDA back-end shares the kernels and the steppers; it is exercised by `ultrafast devices --selftest` on
     /// NVIDIA machines.

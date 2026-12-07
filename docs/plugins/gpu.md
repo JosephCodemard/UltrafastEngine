@@ -312,7 +312,7 @@ spatial models and the UPPE coupling; `GpuRateEquationTests` the rate-equation j
 crystal's pumping, ASE, decay and passes, 1-D and cartesian; a regenerative-amplifier scan) and their CPU fall-backs; `GpuMemoryTests` check the fit-in-memory decision and the CPU fall-back.
 Verified devices: CUDA and OpenCL on one RTX 3060 Ti, PoCL (CPU OpenCL, FP64) on macOS arm64 and in the Linux CI job, and the Apple M3
 GPU through OpenCL and Metal (single precision).
-The tests do not cover AMD or Intel OpenCL devices or data-centre cards. Without a double-precision device the tests skip. Details: [Testing](../testing.md).
+The tests do not cover AMD or Intel OpenCL devices or data-centre cards. Without a double-precision device the tests skip. Details: [Testing](../contributing/testing.md).
 
 ## How it works (for developers and AI agents)
 

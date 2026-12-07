@@ -14,4 +14,4 @@ Run the complete verification. Delegate the long runs to the `test-runner` subag
 5. Examples: every `docs/examples/*/run*.json` with `ULTRAFAST_STRICT_OPTIONS=1` and the right system file
    (see docs/CLAUDE.md for the pairings); `python3 docs/examples/Nonlinear/ner-measured-input/ner.py`.
 6. `python3 -m mkdocs build --strict` with 0 warnings.
-7. Report a table: step, result, time. Update the counts in `docs/testing.md` (Verified status) if they changed.
+7. Report a table: step, result, time. Update the counts in `docs/contributing/testing.md` (Verified status) if they changed.

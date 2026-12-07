@@ -730,7 +730,7 @@ Accessors: `fit_report`, `fitted_system`, `reconstructed_pulse`. Measured data i
 
 ## What is checked
 
-The tests (`FittingConditionsTests`, `FittingDiagnosticsTests`, `FittingShapeTests`, `FittingMemoryTests`, `FittingBatchTests`, the transform tests; rows in [Testing](../testing.md)) pin these against analytic answers:
+The tests (`FittingConditionsTests`, `FittingDiagnosticsTests`, `FittingShapeTests`, `FittingMemoryTests`, `FittingBatchTests`, the transform tests; rows in [Testing](../contributing/testing.md)) pin these against analytic answers:
 a transform's phase equals the same dispersion element; every operator inverts; a fit across conditions recovers shared
 parameters (1e-3) and predicts a held-out condition within the noise, or flags that it cannot; every dependence kind
 matches its formula (1e-12); a 28-evaluation fit keeps fewer than 5 full results alive; the profile interval of a linear problem equals the analytic one (1e-3), a nonquadratic cost gives its exact crossings, a bound cuts the interval and raises the flag; a chirp constrained to a pulse no shorter than 150 fs lands on the analytic GDD with the analytic multiplier, by the penalty method and by the augmented Lagrangian alike (5e-3). Not checked: fits to real

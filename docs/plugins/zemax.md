@@ -353,4 +353,4 @@ CI cannot run OpticStudio, so the binding is checked against a fake ZOS-API (`Fa
 a Treacy prism or grating pair sampled through the fake equals the analytic Treacy result, the argon multipass cell gives the
 right passes, mirrors, coating rules, waist and per-pass B-integral, a tilted slab gives the right angle of incidence and Fresnel
 losses, Zernike export recovers pure defocus and astigmatism, and the connection core picks the mode and reports a missing
-licence, version or installation correctly. The hardware checklist compares the numbers with OpticStudio's own results; it needs a Windows machine with OpticStudio ([Testing](../testing.md)).
+licence, version or installation correctly. The hardware checklist compares the numbers with OpticStudio's own results; it needs a Windows machine with OpticStudio ([Testing](../contributing/testing.md)).

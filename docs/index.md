@@ -75,7 +75,7 @@ Build a system in Python, run it and read the numbers: two 3 mm fused-silica pla
 | install and build | [Install and build](install.md), then [Getting started](getting-started.md) |
 | learn step by step | [Tutorials](tutorials/index.md) |
 | see what is modelled and what is not | [Capabilities and limitations](capabilities.md) |
-| understand the model and conventions | [Concepts](concepts.md), [Model levels](model-levels.md) |
+| understand the model and conventions | [Concepts](concepts.md), [Model levels](reference/model-levels.md) |
 | describe a system / a run | [System file](reference/system-file.md), [Run spec](reference/run-spec.md) |
 | change physics without code | [Models and overrides](reference/models.md) |
 | fibres and supercontinuum | [Fibres](reference/fibers.md) |
@@ -94,7 +94,7 @@ Build a system in Python, run it and read the numbers: two 3 mm fused-silica pla
 | install or check plugins | [Installing plugins](plugins/installing.md) |
 | scan, optimise, retrieve a pulse | [Studies](reference/studies.md), [Pulse retrieval](reference/retrieval.md) |
 | plug in my own function or element | [Extending](reference/extending.md), [Python](reference/python.md), [C API](reference/c-api.md) |
-| check the validation | [Testing and validation](testing.md), [paper replications](papers/README.md) |
+| check the validation | [Testing and validation](contributing/testing.md), [paper replications](papers/README.md) |
 | see what is planned | [Roadmap](roadmap.md) |
-| drive it from an AI agent | [For AI agents](agents.md) |
+| drive it from an AI agent | [For AI agents](contributing/agents.md) |
 | cite it, licence, contact | the [README](https://github.com/JosephCodemard/UltrafastEngine#citing): BibTeX, Apache-2.0 and NOTICE, jac318@bath.ac.uk |

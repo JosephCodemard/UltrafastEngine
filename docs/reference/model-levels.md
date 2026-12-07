@@ -10,9 +10,9 @@ nothing in the file has to change to move between them.
 | Level | Field | Spatial physics | Use for |
 |---|---|---|---|
 | **Temporal** (default) | A(ω) in both polarisations, or the real field e(t); the beam enters through its effective area A_eff(z) | the beam size follows the element's beam model or the tracked Gaussian beam | most systems: stretchers, compressors, plates, multipass cells, fibres, amplifiers |
-| **Gaussian tracking** | the complex beam parameters q_x, q_y followed through every element | focusing by lenses and curved (off-axis, astigmatic) mirrors sets the intensity in later nonlinear elements, crystals, cameras and fluence checks | free-space systems where the beam stays Gaussian ([Components](reference/components.md#gaussian-beam-tracking)) |
-| **Full field** | E(r, ω) or E(x, y, ω) on a radial or cartesian grid, per element (`"transverse"`) | diffraction, self-focusing and Kerr lensing, spatial depletion and walk-off in crystals, spatial gain and thermal lensing, aberrations, vector fields, M² | where the transverse profile changes ([Spatial models](reference/transverse.md)) |
-| **UPPE** | full field with the unidirectional coupling n ω / (c k_z) per plane wave (`"equation": "uppe"`) | non-paraxial focusing, filamentation with ionisation and plasma | tight focusing and collapse ([Ionisation](reference/ionization.md)) |
+| **Gaussian tracking** | the complex beam parameters q_x, q_y followed through every element | focusing by lenses and curved (off-axis, astigmatic) mirrors sets the intensity in later nonlinear elements, crystals, cameras and fluence checks | free-space systems where the beam stays Gaussian ([Components](components.md#gaussian-beam-tracking)) |
+| **Full field** | E(r, ω) or E(x, y, ω) on a radial or cartesian grid, per element (`"transverse"`) | diffraction, self-focusing and Kerr lensing, spatial depletion and walk-off in crystals, spatial gain and thermal lensing, aberrations, vector fields, M² | where the transverse profile changes ([Spatial models](transverse.md)) |
+| **UPPE** | full field with the unidirectional coupling n ω / (c k_z) per plane wave (`"equation": "uppe"`) | non-paraxial focusing, filamentation with ionisation and plasma | tight focusing and collapse ([Ionisation](ionization.md)) |
 
 ## What the temporal level does and does not include
 
@@ -27,5 +27,5 @@ where it matters. Wavefront errors on a 1-D beam are reported as an rms and a St
 
 With a Gaussian `inputBeam` the beam is tracked through the system (q parameters, thermal lenses of gain media), and
 so are the spatio-temporal couplings of gratings, prisms and tilted plates: angular dispersion, spatial chirp,
-pulse-front tilt and the dispersion they add (Kostenbauder matrices; [Components](reference/components.md#spatio-temporal-couplings)).
+pulse-front tilt and the dispersion they add (Kostenbauder matrices; [Components](components.md#spatio-temporal-couplings)).
 The tracked beam stays Gaussian; a carried cartesian profile takes the angular dispersion with `physics.spatioTemporal` = `"profile"`.

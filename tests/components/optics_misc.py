@@ -11,7 +11,7 @@ defocus as a lens), plate and bulk ghosts (delay and level), apertures (rectangu
 Carriers 515 nm, 1030 nm, 2 um where the element has a wavelength dependence; pulses of 1 ps (narrow band: the carrier
 value) and 10 fs / 100 fs (spectrum-weighted references); Sequential = Branched for a chain of these elements.
 
-Conventions that matter (docs/concepts.md, docs/component-tests.md): vacuum gaps and `medium="Vacuum"` lenses and mirrors
+Conventions that matter (docs/concepts.md, docs/contributing/component-tests.md): vacuum gaps and `medium="Vacuum"` lenses and mirrors
 where reduced and real q coincide; the engine snaps the carrier to the frequency grid (summary grid.omega0), reports GDD / TOD
 at the requested carrier (grid.reportOmega0); references that depend on the wavelength use the requested carrier unless the
 check says otherwise; pulse-averaged quantities are averaged over the engine's own input spectrum.

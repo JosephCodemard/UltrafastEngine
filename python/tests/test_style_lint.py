@@ -1,4 +1,4 @@
-"""WP B2: build/style_lint.py reads the tables of docs/style.md, is green on its baseline and fails on a new violation. No engine."""
+"""WP B2: build/style_lint.py reads the tables of docs/contributing/style.md, is green on its baseline and fails on a new violation. No engine."""
 import importlib
 import subprocess
 import sys

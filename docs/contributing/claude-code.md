@@ -23,7 +23,7 @@ Then ask in plain words, or use the project commands:
 | `/bug-report <text>` | reproduces a reported bug minimally, decides whether it is valid (and why), fixes it with a test |
 | `/release <build.sh options>` | builds release packages and smoke-tests them ([Releasing](releasing.md)) |
 | `/example-check [names]` | re-runs examples and updates the numbers quoted in their READMEs |
-| `/replicate <paper>` | reproduces a published paper's headline results into `docs/papers/` ([Papers](papers/README.md)) |
+| `/replicate <paper>` | reproduces a published paper's headline results into `docs/papers/` ([Papers](../papers/README.md)) |
 | `/lab <setup>` | models a real lab setup and compares it with the user's measurements |
 
 Typical requests: "add a `thermalLens` option to the gain element", "the B-integral of circular light looks too

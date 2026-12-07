@@ -2,7 +2,7 @@
 
 **This folder is for internal use: the people and agents developing UltrafastEngine. It is not user documentation.**
 It is excluded from the documentation site (`mkdocs.yml`, `exclude_docs`), and user pages do not link into it. What a user needs
-is in the rest of `docs/`: [capabilities and limitations](../capabilities.md), the [roadmap](../roadmap.md), the [testing page](../testing.md)
+is in the rest of `docs/`: [capabilities and limitations](../capabilities.md), the [roadmap](../roadmap.md), the [testing page](../contributing/testing.md)
 (with the verified status), and the reference pages.
 
 | file | holds | kept current by |

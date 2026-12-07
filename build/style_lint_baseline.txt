@@ -1,4 +1,4 @@
-# Hits of build/style_lint.py that exist today (docs/style.md, WP B2): path, rule, match, hash of the line.
+# Hits of build/style_lint.py that exist today (docs/contributing/style.md, WP B2): path, rule, match, hash of the line.
 # Do not add to this file by hand: fix the prose, then run `python build/style_lint.py --update-baseline`.
 architecture/code-map.md	term	multi-pass cell	8214e51d
 capabilities.md	term	multi-pass cell	0d8473f6
@@ -43,9 +43,9 @@ reference/python.md	spelling	polarizer	8be5db1f
 reference/speed.md	filler	very	63aeed34
 reference/transverse.md	filler	very	a16ea616
 reference/transverse.md	term	n₂	914ffba2
-releasing.md	spelling	artifact	4ca857e2
+contributing/releasing.md	spelling	artifact	4ca857e2
 roadmap.md	filler	very	85bbbe54
-testing.md	term	multi-pass cell	e702399f
+contributing/testing.md	term	multi-pass cell	e702399f
 tutorials/03-larger-systems.md	filler	note that	5e49e711
 tutorials/04-measured-data.md	filler	very	bb951cba
 tutorials/04-measured-data.md	term	run file	610e417e

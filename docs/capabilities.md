@@ -83,7 +83,7 @@ more) are listed in [Instruments](reference/instruments.md).
 | **Branched systems, cavities and coherence** | beam splitters, polarising splitters, dichroics, leaky mirrors, delays; interferometers (Mach-Zehnder, Michelson, f-2f) with the carrier phase and mode overlap of the meeting beams; graph loops (`ringDown`, `steadyState`); `resonator`: round-trip matrix, stability, eigenmode, Fox-Li mode and loss; Gaussian-Schell partial coherence as coherent modes; cw sources | Michelson dark port and fringe period λ/2, Mach-Zehnder fringes vs path difference, Fabry-Perot loop = Airy function, f-2f fringes vs CEP, Kogelnik & Li eigenmode, Fox-Li vs ABCD, N^(−3/2) loss, M² law |
 | **Analysis** | scans (grid, random, Latin hypercube, Sobol), Nelder–Mead optimisation, local and Sobol sensitivities with a frozen grid and prefix caching; FROG (PCGPA, ePIE; SHG, PG, SD, XFROG; multi-trace double FROG) and d-scan retrieval; the Kerr-matched mode of a multi-pass cell (`cellMode`); Gerchberg-Saxton wavefront retrieval; fits of transforms and parameters to measured data, backward propagation (fitting plugin) | B ∝ L scans, elasticities, Sobol indices; retrieval of chirped pulses (duration, GDD) |
 
-Test details: [Testing and validation](testing.md). Synthetic measurements with known answers to try the analysis
+Test details: [Testing and validation](contributing/testing.md). Synthetic measurements with known answers to try the analysis
 tools: [Assets](assets/README.md).
 
 ### Common questions

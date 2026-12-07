@@ -22,7 +22,7 @@ python3 tests/components/crystals.py   # one family
 | `components/_analytic.py` | independent references (Sellmeier, Ciddor air, Treacy, Fresnel, tilted plate); no engine import |
 | `run_all.py` | runs every family and writes `report/index.html` (git-ignored) |
 
-How to read the report, the conventions behind the checks and how to add one: [docs/component-tests.md](../docs/component-tests.md).
+How to read the report, the conventions behind the checks and how to add one: [docs/contributing/component-tests.md](../../docs/contributing/component-tests.md).
 The C# component sheet in `tests/UltrafastEngine.Tests/Components/` asserts the same numbers.
 
 <p align="center">

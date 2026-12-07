@@ -17,4 +17,4 @@ Load the `engine-physics` skill first. Then:
 5. Run: the targeted tests, `PropagationTests`, `NerTests`, `FiberTests`, then the full suite, then the pyNLO
    cross-checks (`python/tests/test_pynlo*.py`). Ask the `physics-reviewer` subagent to audit the diff.
 6. Document: `docs/reference/nonlinear.md` (or the relevant page) with the equation, defaults and validity;
-   CHANGELOG; `docs/testing.md` row; re-run examples whose numbers may change (`/example-check`).
+   CHANGELOG; `docs/contributing/testing.md` row; re-run examples whose numbers may change (`/example-check`).

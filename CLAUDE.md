@@ -2,7 +2,7 @@
 
 Project memory for Claude Code. Loaded at the start of every session; keep it short. Detail lives in the
 folder-level `CLAUDE.md` files (loaded only when you work in that folder), in the skills under `.claude/skills/`
-(loaded only when relevant) and in `docs/`. Guide for humans: [docs/claude-code.md](docs/claude-code.md).
+(loaded only when relevant) and in `docs/`. Guide for humans: [docs/contributing/claude-code.md](docs/contributing/claude-code.md).
 
 @AGENTS.md
 
@@ -16,7 +16,7 @@ folder-level `CLAUDE.md` files (loaded only when you work in that folder), in th
 * Must run on Apple silicon (arm64 macOS), Windows and Linux; .NET 10 and .NET Framework 4.8 (OpticStudio).
 * Physical accuracy first: a physics change needs an analytic or published reference value in a test.
 * Plain, precise English in docs and messages. SI units with the unit in the key name.
-* PyPI: releases are published by `release.yml` through PyPI trusted publishing (no token anywhere), **only on the owner's explicit go-ahead** (the owner creates tags and approves the protected `pypi` environment). Pushing branches to GitHub is allowed; tags / releases only when the owner asks. Decisions: `docs/design/decisions.md`; procedure: `docs/releasing.md`.
+* PyPI: releases are published by `release.yml` through PyPI trusted publishing (no token anywhere), **only on the owner's explicit go-ahead** (the owner creates tags and approves the protected `pypi` environment). Pushing branches to GitHub is allowed; tags / releases only when the owner asks. Decisions: `docs/design/decisions.md`; procedure: `docs/contributing/releasing.md`.
 * The owner's `../Experiments/` folder is off-limits (never read code from it or modify it); only its `data/` files
   may be copied into `docs/papers/`. Licensed paper PDFs and their figures never go into the repository.
 
@@ -31,7 +31,7 @@ python3 python/tools/build_engine.py        # after ANY C# or plugin-Python chan
 ./setup.sh --cli --python --venv .venv --check   # first-time source build for a user (build/setup.py --help; docs/install.md)
 cd python && PYNLO_SRC=$PWD/third_party/pynlo/src ULTRAFAST_SLOW=1 python3 -m pytest -q tests   # (get pyNLO: python3 tools/get_pynlo.py)
 python3 -m mkdocs build --strict            # docs: 0 warnings required
-./build.sh --help                           # release packages (docs/releasing.md)
+./build.sh --help                           # release packages (docs/contributing/releasing.md)
 ```
 
 Slash commands do the multi-step jobs: `/test`, `/regen`, `/verify`, `/physics-change`, `/new-option`,
@@ -61,12 +61,12 @@ after a code change.
 | an option / element / instrument | `Schema/BuiltIn*.cs` (declaration) → `Engine/Compiler*.cs` (compile) → `Physics/` or `Instruments/` |
 | measured data (input spectra, comparisons) | `Pulses/MeasuredSpectrumPreparation.cs`, `Measured/Measurements.cs`, `docs/reference/measured-data.md` |
 | grid sizing, satellites | `Engine/GridPlanner.cs`, `Compiler.SatelliteRoom` |
-| driving the engine (writing .ufs / run.json) | `docs/agents.md`; skill `run-simulations` |
+| driving the engine (writing .ufs / run.json) | `docs/contributing/agents.md`; skill `run-simulations` |
 | Python API | `python/CLAUDE.md` |
 | plugins (fitting, zemax, gpu) | `plugins/CLAUDE.md` |
 | speed: CPU FFT providers, compute back-ends, GPU | `docs/reference/speed.md`, `docs/plugins/gpu.md`; tests `ComputeTests`, `GpuTests` |
 | tests | `tests/UltrafastEngine.Tests/CLAUDE.md` |
-| status / what is verified | `docs/testing.md` (Verified status); history in `CHANGELOG.md` (top section only) |
+| status / what is verified | `docs/contributing/testing.md` (Verified status); history in `CHANGELOG.md` (top section only) |
 | owner decisions, open limitations, parked designs | `docs/design/README.md` (internal index): `decisions.md`, `limitations.md`, `future-plugins.md` (parked designs), `architecture.md`, `history.md` (what was built; end every session there) (work on `dev/*` branches; merge to `main` after `/verify` + green CI) |
 | paper replications | `docs/papers/` (`docs/papers/CLAUDE.md`): published headline results reproduced, plots + commentary |
 | component checks with plots | `tests/components/` (`tests/components/CLAUDE.md`): one script per component family, HTML gallery |
@@ -77,6 +77,6 @@ after a code change.
 2. New behaviour has a test (analytic or published reference for physics); the full C# suite passes; Python tests
    pass after `build_engine.py`; pyNLO cross-checks still pass if propagation changed.
 3. Generated files regenerated (`/regen`) if any option, element, instrument or Python builder changed.
-4. Docs: reference page section, `CHANGELOG.md` (top section, "1.0.0"), `docs/testing.md` row for new tests,
-   the counts in `docs/testing.md` (Verified status); example READMEs re-checked if their numbers change (`/example-check`).
+4. Docs: reference page section, `CHANGELOG.md` (top section, "1.0.0"), `docs/contributing/testing.md` row for new tests,
+   the counts in `docs/contributing/testing.md` (Verified status); example READMEs re-checked if their numbers change (`/example-check`).
 5. `mkdocs build --strict` with 0 warnings; examples run with `ULTRAFAST_STRICT_OPTIONS=1`.

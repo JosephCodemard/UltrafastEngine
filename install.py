@@ -17,7 +17,7 @@ dependencies come along; ``--exclude`` removes names), downloads only those asse
 and writes ``<dest>/.ultrafast-install.json`` listing every file it wrote with its hash. Uninstall removes exactly those files
 (a file you changed is left in place with a warning), so a second ``--include`` adds to an install and ``--version`` upgrades it.
 Python wheels are installed with ``pip install --find-links <dest>/python`` (never from PyPI; their dependencies are).
-The ZOS-API (Ansys) is never installed or removed. Guide: docs/releasing.md.
+The ZOS-API (Ansys) is never installed or removed. Guide: docs/contributing/releasing.md.
 
 Main functions: ``fetch_manifest``, ``resolve`` (names -> plan), ``install``, ``uninstall``, ``detect_platform``.
 """
@@ -570,7 +570,7 @@ def next_steps(dest: Path, include: list[str]) -> None:
 
 # ---------------------------------------------------------------------------------------------------- command line
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="install.py", description="Install or remove parts of an UltrafastEngine release (docs/releasing.md).",
+    ap = argparse.ArgumentParser(prog="install.py", description="Install or remove parts of an UltrafastEngine release (docs/contributing/releasing.md).",
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("\n\n")[0])
     ap.add_argument("--include", nargs="*", default=None, metavar="NAME", help="components: python tests examples.Branched ... 'all' = everything built for this platform except media")
     ap.add_argument("--preset", nargs="*", default=None, metavar="NAME",

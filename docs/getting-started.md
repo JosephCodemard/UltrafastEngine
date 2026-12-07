@@ -22,7 +22,7 @@ schemas/                             JSON Schemas of system files and run specs 
 build/                               shared MSBuild logic (plugin layout, Mono reference assemblies)
 artifacts/plugins                    installable plugin folders, laid out by every build
 tests/UltrafastEngine.Tests          test runner (console app, no NuGet packages)
-tests/components/                    component checks against analytic answers, with plots (docs/component-tests.md)
+tests/components/                    component checks against analytic answers, with plots (docs/contributing/component-tests.md)
 python/                              the `ultrafast-engine` Python package (+ tests incl. pyNLO cross-check)
 docs/                                this documentation (MkDocs: `mkdocs serve`)
 docs/examples/                       runnable examples (system files, run specs, Python, C++)

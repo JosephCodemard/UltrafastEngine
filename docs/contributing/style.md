@@ -2,7 +2,7 @@
 
 The one rule book for everything UltrafastEngine writes for people: documentation pages, example READMEs, tutorials, CLI and
 engine messages (warnings, errors), Python docstrings and code comments. It codifies what the best existing pages already do
-([Concepts](concepts.md), [Nonlinear physics](reference/nonlinear.md), [Tutorial 1](tutorials/01-first-run.md)). The word list
+([Concepts](../concepts.md), [Nonlinear physics](../reference/nonlinear.md), [Tutorial 1](../tutorials/01-first-run.md)). The word list
 and the term list below are tables in a fixed format so that a linter can read them.
 
 **Scope of the spelling and term rules.** They apply to prose. They do not apply to code: JSON keys, element types, option
@@ -112,7 +112,7 @@ common ones marked *free*.
 ## Units, numbers and symbols
 
 * **SI with the unit in the key** (`lengthM`, `energyJ`, `durationFwhmS`, `gddFs2` is the declared exception in fs²).
-  Wavelengths in metres in JSON: `1.03e-6`, not `1030`. See [Concepts: units](concepts.md#units).
+  Wavelengths in metres in JSON: `1.03e-6`, not `1030`. See [Concepts: units](../concepts.md#units).
 * **In prose, a number takes an SI prefix and its unit, with a space**: 40 fs, 200 nJ, 1.03 µm, 5 mm, 3 % (space before %).
   Good: "a 40 fs pulse at 800 nm". Bad: "a 40fs pulse at 0.8um", "a 4e-14 s pulse".
 * **Exponent notation** `1e-9` (as in JSON) for tolerances, ratios and unit-less values; superscripts (10⁻⁹) only inside
@@ -124,7 +124,7 @@ common ones marked *free*.
 * **Symbols in engine messages, docstrings and code comments:** ASCII only (`omega`, `chi(2)`, `um`, `fs^2`, `1/e^2`, `x`), so
   every console shows them. Today no engine message contains a non-ASCII character; keep it that way.
 * **Conventions are stated, not assumed:** physics sign convention E(t) = Re{A(t) exp(−iω0t)}, positive GDD puts red first,
-  radius is the 1/e² intensity radius, durations are intensity FWHM ([Concepts](concepts.md#the-pulse)).
+  radius is the 1/e² intensity radius, durations are intensity FWHM ([Concepts](../concepts.md#the-pulse)).
 * **Dashes:** prefer a colon or a full stop. Where a dash is needed, write ` -- ` (as in the titles of tutorials and examples).
 
 ### Numbers with one owner
@@ -134,19 +134,19 @@ copies. WP C3 (2026-11-26) checked the values below.
 
 | number | value | owner |
 |---|---|---|
-| MCP tools, prompts, resources | 16, 2, 4; `maxEvaluations` 100 in a `study` call (200 in a study file) | [MCP](reference/mcp.md) |
-| exit codes | 0, 1 (usage), 2 (file or model), 3 (`INVALID`, device self-test) | [Command line](reference/cli.md#exit-codes) |
-| file format versions | system 3 (Python builders write 2, or 3 for a branched system), run spec 2 | [Schemas](reference/schema.md#format-versions-and-migrations) |
-| stepper defaults | `tolerance` 1e-6, `maxPhasePerStepRad` 0.01, `maxAreaChangePerStep` 0.05 | [Run spec](reference/run-spec.md) |
-| grid defaults | `n` 4096, `satelliteLevel` 1e-8, `minSpanFraction` 0.1, `minPointsPerFwhm` 12; `edgeEnergyFraction` warns above 1e-3, aim for 1e-6 | [Run spec](reference/run-spec.md), [Results](reference/results.md) |
-| fidelity bundles | `standard` tolerance 1e-5, `quick` tolerance 1e-4 | [Fidelity](reference/fidelity.md) |
-| mixed precision | refused above 70 dB of dynamic range; energy 1e-6, spectrum L1 1e-4 | [Speed](reference/speed.md#mixed-precision-on-the-gpu) |
-| GPU = CPU in the tests | 1e-9; FFT providers 1e-12 | [GPU](plugins/gpu.md), [Speed](reference/speed.md) |
+| MCP tools, prompts, resources | 16, 2, 4; `maxEvaluations` 100 in a `study` call (200 in a study file) | [MCP](../reference/mcp.md) |
+| exit codes | 0, 1 (usage), 2 (file or model), 3 (`INVALID`, device self-test) | [Command line](../reference/cli.md#exit-codes) |
+| file format versions | system 3 (Python builders write 2, or 3 for a branched system), run spec 2 | [Schemas](../reference/schema.md#format-versions-and-migrations) |
+| stepper defaults | `tolerance` 1e-6, `maxPhasePerStepRad` 0.01, `maxAreaChangePerStep` 0.05 | [Run spec](../reference/run-spec.md) |
+| grid defaults | `n` 4096, `satelliteLevel` 1e-8, `minSpanFraction` 0.1, `minPointsPerFwhm` 12; `edgeEnergyFraction` warns above 1e-3, aim for 1e-6 | [Run spec](../reference/run-spec.md), [Results](../reference/results.md) |
+| fidelity bundles | `standard` tolerance 1e-5, `quick` tolerance 1e-4 | [Fidelity](../reference/fidelity.md) |
+| mixed precision | refused above 70 dB of dynamic range; energy 1e-6, spectrum L1 1e-4 | [Speed](../reference/speed.md#mixed-precision-on-the-gpu) |
+| GPU = CPU in the tests | 1e-9; FFT providers 1e-12 | [GPU](../plugins/gpu.md), [Speed](../reference/speed.md) |
 | pyNLO agreement | 0.3 % (0.5 % with gain), PPLN DFG 0.1-0.7 % (0.5 % at gain 50), branched 0.5 % | [Testing](testing.md) |
-| n2 of fused silica, fR | 2.6e-20 m²/W, 0.18; Air 8.5e-24 per bar (electronic) | [Materials](reference/materials.md) |
-| critical power | P_cr = 3.77 λ² / (8π n0 n2) | [Nonlinear](reference/nonlinear.md) |
-| pulse-averaged B estimate on a device ensemble | 8 to 15 % off with a delayed Raman response | [Nonlinear](reference/nonlinear.md#b-integral) |
-| timings and memory of a large panel (1920 × 1080, one frequency) | 2.2 s, 260 MB held (Apple M3) | [Speed](reference/speed.md#benchmarks) |
+| n2 of fused silica, fR | 2.6e-20 m²/W, 0.18; Air 8.5e-24 per bar (electronic) | [Materials](../reference/materials.md) |
+| critical power | P_cr = 3.77 λ² / (8π n0 n2) | [Nonlinear](../reference/nonlinear.md) |
+| pulse-averaged B estimate on a device ensemble | 8 to 15 % off with a delayed Raman response | [Nonlinear](../reference/nonlinear.md#b-integral) |
+| timings and memory of a large panel (1920 × 1080, one frequency) | 2.2 s, 260 MB held (Apple M3) | [Speed](../reference/speed.md#benchmarks) |
 | test counts | C# 1042 passing (`--slow`), Python 581 passing | [Testing](testing.md#verified-status) (dated runs); the README badges follow it |
 
 ## Warnings and errors
@@ -184,7 +184,7 @@ One paragraph: what it is, which element / option / instrument it belongs to, wh
 
 ## Keys
 The keys that matter, one line each, with the unit; the full list with defaults is generated:
-[options](options.md#elements). Never copy the defaults table by hand.
+[options](../options.md#elements). Never copy the defaults table by hand.
 
 ## Model
 The equations the engine solves, in plain text or Unicode, with every symbol and its unit defined and the
@@ -205,11 +205,11 @@ The template is `docs/examples/_template.md` (in the repository; not a site page
 (= `summary`, word for word), **The story.** (the physics and the reference it is checked against), `hero.png` (and
 optionally `animation.gif`), **Layout** (the parameters that matter, in SI with the key names; run time), the commands,
 the script's output as printed (it must match a fresh run: `/example-check`), **What it shows.** (each number against its
-reference), **Limits.** (what is left out; links). Model: [Raman self-frequency shift](examples/Fibres/raman-soliton-shift/README.md).
+reference), **Limits.** (what is left out; links). Model: [Raman self-frequency shift](../examples/Fibres/raman-soliton-shift/README.md).
 
 **Run it** (examples with `"python": true` in `example.json`; all examples once the D2 work packages are done) sits between **Layout**
 and **What it shows.**: two content tabs that run the same simulation and print the same key numbers. Model:
-[SPM in a fused-silica plate](examples/GettingStarted/spm-plate/README.md).
+[SPM in a fused-silica plate](../examples/GettingStarted/spm-plate/README.md).
 
 ````markdown
 === "CLI"
@@ -275,7 +275,7 @@ Where each number comes from and how to check it is right.
 ## N. Try
 Two or three changes to make, each with the effect to expect ("energyJ 400e-9: the B-integral doubles").
 
-Next: [Tutorial N+1 -- <title>](NN-<name>.md).
+Next: [Tutorial N+1 -- <title>](../NN-<name>.md).
 ```
 
 ## Running the linter
@@ -294,7 +294,7 @@ suffix (`"wavelength": 1030e-9` instead of `"wavelengthM"`); counts, ratios and 
 
 Hits that existed when the linter was added are in `build/style_lint_baseline.txt` (moving a line does not matter; changing it does).
 A new hit fails the `docs-and-examples` CI job. Fix the prose; if a line must keep its wording (a quoted title), end it with
-`<!-- style: ignore -->`. `docs/style.md` itself and the generated reference files are not scanned.
+`<!-- style: ignore -->`. `docs/contributing/style.md` itself and the generated reference files are not scanned.
 A test in `python/tests/test_style_lint.py` checks that a seeded violation fails.
 
 ## Checklist before a commit

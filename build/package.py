@@ -20,7 +20,7 @@ Needs the .NET 10 SDK and Python 3.9+ (which runs this script; nothing else: the
 Linux / macOS: clang). Cross-platform CLI / C# / hosted-Python packages can be built anywhere; RID-specific
 publishing downloads runtime packs from nuget.org on first use.
 
-Documentation: docs/releasing.md.
+Documentation: docs/contributing/releasing.md.
 """
 from __future__ import annotations
 
@@ -863,7 +863,7 @@ def build_release(a, builder: "Builder") -> Path:
 
 
 def parse(argv):
-    ap = argparse.ArgumentParser(prog="build", description="Compile and package UltrafastEngine release folders (docs/releasing.md).",
+    ap = argparse.ArgumentParser(prog="build", description="Compile and package UltrafastEngine release folders (docs/contributing/releasing.md).",
                                  formatter_class=argparse.RawDescriptionHelpFormatter,
                                  epilog="platforms: %s, portable, host (this machine)\naliases: %s" % (", ".join(RIDS), ", ".join("%s=%s" % kv for kv in ALIASES.items())))
     ap.add_argument("--cli", action="store_true", help="command-line program (default when no component is given)")
@@ -874,7 +874,7 @@ def parse(argv):
     ap.add_argument("--all", action="store_true", help="every component")
     ap.add_argument("--components", nargs="*", default=None, metavar="NAME",
                     help="release assets: one .tar.gz per component and platform + manifest.json + install.py in <out>/release-<version>/ "
-                         "(names: docs/releasing.md, e.g. cli python plugins examples.Branched media tests; 'all' = all but media). "
+                         "(names: docs/contributing/releasing.md, e.g. cli python plugins examples.Branched media tests; 'all' = all but media). "
                          "--cli --python --cpp --csharp --zemax --examples --docs add their component names")
     ap.add_argument("--exclude", nargs="*", default=None, metavar="NAME", help="with --components: names to leave out")
     ap.add_argument("--plugins", nargs="*", default=None, metavar="ID", help="plugins to include: fitting (alias transform), zemax, all, none (default: all)")
@@ -902,7 +902,7 @@ def parse(argv):
                                  ("examples", a.examples), ("docs", a.docs), ("all", a.all)) if on]
         a.components = list(a.components) + extra
         if not a.components:
-            ap.error("--components needs at least one name (see docs/releasing.md)")
+            ap.error("--components needs at least one name (see docs/contributing/releasing.md)")
     if a.all:
         a.cli = a.python = a.cpp = a.csharp = a.zemax = True
     if not (a.cli or a.python or a.cpp or a.csharp or a.zemax or a.release_mode):

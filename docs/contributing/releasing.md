@@ -1,6 +1,6 @@
 # Releasing: compiled packages, release assets and the installer
 
-Building for **this** machine from source is a different job: see [Install and build](install.md) (`setup.sh`). This page is for
+Building for **this** machine from source is a different job: see [Install and build](../install.md) (`setup.sh`). This page is for
 maintainers who package releases for other computers, and for `install.py`.
 
 `build.sh` (macOS / Linux) and `build.bat` (Windows) compile UltrafastEngine and lay out release folders you can

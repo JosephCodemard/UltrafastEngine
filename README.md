@@ -91,7 +91,7 @@ The documentation is at **<https://josephcodemard.github.io/UltrafastEngine/>**.
 | [Plugins](docs/plugins/index.md) | fitting, gpu, hitran, ao and twin, plus zemax for OpticStudio export: [installing](docs/plugins/installing.md) and [writing your own](docs/reference/plugins.md) |
 | [Paper replications](docs/papers/README.md) | twelve published experiments reproduced, with a note on how well each agrees |
 | [Technical report (PDF)](UltrafastEngine.pdf) | 39 pages: the model hierarchy, the physics, validation against published results and benchmarks |
-| [For AI agents](docs/agents.md) | driving the engine from an agent: the MCP server (`ultrafast-mcp`) and [`AGENTS.md`](AGENTS.md) |
+| [For AI agents](docs/contributing/agents.md) | driving the engine from an agent: the MCP server (`ultrafast-mcp`) and [`AGENTS.md`](AGENTS.md) |
 | [Roadmap](ROADMAP.md) and [changelog](CHANGELOG.md) | what 1.0.0 contains, what comes next, and the history of changes |
 
 <table width="100%">
@@ -119,9 +119,9 @@ See [Plugins](docs/plugins/index.md) and [Capabilities](docs/capabilities.md#plu
 
 ## Validation
 
-* **Component checks:** every component run alone against its analytic answer: [1695 checks](docs/component-tests.md), with plots.
+* **Component checks:** every component run alone against its analytic answer: [1695 checks](docs/contributing/component-tests.md), with plots.
 * **Unit and physics tests:** 1042 C# and 581 Python tests, pinned to analytic results, conservation laws and published values
-  ([testing](docs/testing.md)).
+  ([testing](docs/contributing/testing.md)).
 * **Cross-code agreement:** fibre propagation with Raman and gain within 0.5 % and difference-frequency generation in PPLN within 0.7 % of
   [pyNLO](https://github.com/pyNLO/PyNLO); diffraction against LightPipes; gas lines against HAPI.
 * **Published experiments:** [twelve papers replicated](docs/papers/README.md), from Michelson–Morley (1887) and Treacy's grating compressor (1969)
@@ -138,7 +138,7 @@ Then run the command line on an example: `artifacts/cli/*/ultrafast run docs/exa
 Other routes (a release install without compiling, the C API, selected plugins): [Install and build](docs/install.md).
 
 The repository layout, the test commands and the developer setup are in [Getting started](docs/getting-started.md) and
-[Testing](docs/testing.md).
+[Testing](docs/contributing/testing.md).
 
 ## Status
 

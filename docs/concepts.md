@@ -174,4 +174,4 @@ The `physics` object of the run spec switches model ingredients without editing 
 
 The table lists the main switches; the full list with defaults is in the [option reference](reference/options.md).
 
-**Where next.** Worked examples for every topic are listed in [Examples](examples/README.md) (65 folders in 13 groups); what each plugin checks is in its page under "What is checked" ([plugins](plugins/index.md)) and in [Testing](testing.md).
+**Where next.** Worked examples for every topic are listed in [Examples](examples/README.md) (65 folders in 13 groups); what each plugin checks is in its page under "What is checked" ([plugins](plugins/index.md)) and in [Testing](contributing/testing.md).
