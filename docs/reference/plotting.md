@@ -63,7 +63,7 @@ fold the extra series into one or split the figure.
 
 **Branched-system schematic.** `up.system(result)` draws a Branched system as a graph and a Sequential one as the beam line with
 glyphs. The layout is computed from `summary["graph"]` by `ultrafast.plotting.graph_layout.layout_graph`, so the same system always
-gives the same picture (decision V2).
+gives the same picture.
 
 ![Mach-Zehnder](../assets/plotting/graph-mzi-after.png) ![cavity](../assets/plotting/graph-cavity-after.png)
 

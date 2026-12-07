@@ -196,7 +196,7 @@ intensity per radial sample is not modelled (the 1-D intensity is the peak inten
 dA/dz = i (s(ω) / (c A)) (G M + M G) A / 2,  G = n2 L_eff(ω) in frequency, M = |A(t)|² in time,  z from 0 to 1,
 
 the Hermitian form of i F⁻¹[ γ(ω) F[ |A|² A ] ] with γ(ω) = s(ω) n2 L_eff(ω) / (c A): the same phase to first order in the variation of
-n2 L_eff over the pulse band, and the energy is conserved for any table (WP K8a). s = ω when `selfSteepening` is true (the shock term, as
+n2 L_eff over the pulse band, and the energy is conserved for any table. s = ω when `selfSteepening` is true (the shock term, as
 the core's bulk elements) and the carrier otherwise. For a coating, `n2LeffM3PerW` is ∫ n2(z) η(z) w(z) dz: the nonlinear index times the
 local intensity enhancement η and the weight w of the reflected wave (about |E|² each), see
 [Level 1 nonlinear coating](coatings.md#level-1-nonlinear-coating), whose `coating` operator computes it from a stack; a Ta₂O₅ estimate is

@@ -4,8 +4,7 @@ ultrafast.plotting draws a Mach-Zehnder and a resonator with a loop as determini
 
 **The story.** A branched system is a graph: beam splitters send light into arms, arms rejoin, a loop feeds a mirror back on itself. A line of boxes
 cannot show that, so `up.system(result)` lays the graph out in layers, routes every link in orthogonal channels, draws loops as a dashed arc inside a
-labelled region, and writes the energy that leaves at each port. The layout is code, not a hand drawing, so the same system always gives the same picture
-(decision V2). This example runs two small systems whose answers are known (the [interferometers](../interferometers/README.md) example checks their
+labelled region, and writes the energy that leaves at each port. The layout is code, not a hand drawing, so the same system always gives the same picture. This example runs two small systems whose answers are known (the [interferometers](../interferometers/README.md) example checks their
 physics) and draws them in every style.
 
 ![the Mach-Zehnder in each style](hero.png)

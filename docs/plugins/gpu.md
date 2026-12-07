@@ -59,13 +59,13 @@ CPU (`cuda: small problem (4096 samples < gpuMinPoints 8192); ran on the CPU`).
 | rotational (orientational) Raman of molecular gases (N2, O2, CO2, air, mixtures; `n2Scale`), 1-D and spatial: the causal response is a zero-padded linear convolution, done with the same kernel spectrum as the CPU | yes |
 | `timeResponse` models `expression`, `twoPhotonAbsorption` and `kerr` (any number, summed in order; every variable, including the running fluence `F`), 1-D and spatial: each element's responses are translated to C and compiled into a kernel of their own the first time they are seen (NVRTC or the OpenCL compiler), then cached per device | yes |
 | `ionization` (photo-ionisation, avalanche, recombination, Drude index at the carrier or at every frequency) in 1-D envelope elements: rates from a table of ln W / ln I (exact for MPI, 4e-6 in the ionised density for PPT / Keldysh), the density integrated in time order by one work-item ([ionisation](../reference/ionization.md)) | yes |
-| `ionization` in spatial (radial / cartesian) envelope (bulk) elements (WP MB4): the intensity at every transverse point, the MPI and Keldysh rates in closed form (the device equals the CPU to rounding) and PPT / ADK from the table, one density history per transverse point, the Drude index at the carrier or at every frequency; double precision only ([ionisation](../reference/ionization.md)) | yes |
+| `ionization` in spatial (radial / cartesian) envelope (bulk) elements: the intensity at every transverse point, the MPI and Keldysh rates in closed form (the device equals the CPU to rounding) and PPT / ADK from the table, one density history per transverse point, the Drude index at the carrier or at every frequency; double precision only ([ionisation](../reference/ionization.md)) | yes |
 | `timeResponse` callbacks (user code), position-dependent properties | CPU |
 | cubic Kerr anisotropy (XPW; [Nonlinear](../reference/nonlinear.md#cubic-anisotropy)), 1-D vector and spatial (radial, cartesian): the delta_ijkl term of the CPU is evaluated per sample in the Kerr kernel; double precision only (under `mixed` the element runs in double with a note; an FP32-only device refuses it, so it stays on the CPU with the reason); not in a study ensemble (such points run one by one on the device) | yes |
 | χ(2) crystals in the 1-D coupled-wave model: SHG, SFG / DFG / OPA (three waves), χ(3) SPM / XPM, self-steepening, averaged or domain-resolved QPM (the stepper lands on every domain wall, as on the CPU), crossing beams | yes |
 | `ionization` in 1-D χ(2) crystals: each field's MPI or Keldysh rate evaluated in closed form (no table, so the device equals the CPU to rounding), each field's density history by one work-item, the Drude index and the loss on every field at its own carrier; double precision only ([ionisation in χ(2) crystals](../reference/ionization.md#limits)) | yes |
-| χ(2) crystals in the spatial (radial / cartesian) models, with or without `ionization`: each field to space by the transverse transform, the 1-D coupled-wave operator at every transverse point with the local intensity (area 1), one density history per point and field (WP G7) | yes |
-| the rate equations of gain media (WP G5): the fibre `rateEquations` steady state (forward / backward pumps, two-way spectrally resolved ASE: the sweeps and Newton's marches), and in `gain` / `amplifier` elements the cw pumping interval with the inter-pulse ASE (`aseModel`), the decay with ASE and the energy-model passes of the pulse-train iteration; double precision only ([below](#rate-equation-gain)) | yes |
+| χ(2) crystals in the spatial (radial / cartesian) models, with or without `ionization`: each field to space by the transverse transform, the 1-D coupled-wave operator at every transverse point with the local intensity (area 1), one density history per point and field | yes |
+| the rate equations of gain media: the fibre `rateEquations` steady state (forward / backward pumps, two-way spectrally resolved ASE: the sweeps and Newton's marches), and in `gain` / `amplifier` elements the cw pumping interval with the inter-pulse ASE (`aseModel`), the decay with ASE and the energy-model passes of the pulse-train iteration; double precision only ([below](#rate-equation-gain)) | yes |
 | carrier-resolved field propagation; the full-model pass of `gain` / `amplifier` elements (field, SPM, time-ordered saturation, the random ASE seed) | CPU |
 
 The built-in GPU FFT needs power-of-two lengths (the grid planner always picks them); with cuFFT any even length
@@ -202,7 +202,7 @@ log must show `GpuTests` passing, not skipped) before relying on it. The Windows
 * 1-D envelope propagation: Kerr (scalar or vector, with the coherent coupling), Raman (scalar, or vector with the anisotropic part),
   self-steepening, dispersion, loss, z-dependent beam area; both steppers (ERK4(3)-IP and RK4IP);
 * 1-D χ(2) coupled waves without ionisation (SHG, SFG / DFG / OPA, χ(3) SPM / XPM, QPM);
-* spatial (radial, cartesian) envelope and χ(2) elements without the terms below (WP G7; `MetalTests.Metal_SpatialElements_*`: equal to
+* spatial (radial, cartesian) envelope and χ(2) elements without the terms below (`MetalTests.Metal_SpatialElements_*`: equal to
   OpenCL single precision on the same GPU bit for bit or within 6e-9 in energy, with the same steps).
 
 Not ported, because these kernels exist in double precision only (they stay on the CPU with the reason in the element notes):
@@ -244,7 +244,7 @@ need no new kernels: they reuse the batched FFT of the elements.
 ## Rate-equation gain
 
 The rate equations of gain media run on the device of the run's `compute` back-end (an explicit `cuda` or `opencl`, or the devices
-`auto` would pick), with the same algorithm as the CPU (WP G5):
+`auto` would pick), with the same algorithm as the CPU:
 
 * **Fibre `rateEquations`** ([fibres](../reference/fibers.md#rate-equation-gain)): each Gauss-Seidel sweep is one launch. One work group
   walks the slices in order. For each slice, every work item steps its channels exactly (pump, signal bins, ASE bins in both directions)
@@ -328,7 +328,7 @@ Source: `plugins/gpu/src/`.
 | `SpatialStepper.cs` | `DeviceTransverse` (the radial Hankel matrix product or the cartesian 2-D FFT, for any number of components, in either precision) and the spatial operator (mirrors `SpatialEnvelopeProblem.Nonlinear`), with the plasma term (kernels `uf_sp_plasma_rate`, `_scan`, `_dprod`: closed-form or tabulated rates, one density history per transverse point, the Drude term per frequency) |
 | `Chi2Stepper.cs` | the χ(2) coupled-wave operator, 1-D and spatial (mirrors `Chi2Problem.Nonlinear`; spatial: `DeviceTransverse` to space, the same pointwise kernels with area 1, and back), with the plasma term of `Chi2PlasmaDeviceSpec` (kernels `uf_chi2_plasma_rate`, `_scan`, `_add`: rates in closed form, density history per field and transverse point, Drude index and loss per carrier) |
 | `GpuBackend.cs` | `cuda` / `opencl` back-ends: discovery, device choice, `WhyNot(problem)`, slots, CPU fall-back on device errors |
-| `RateKernels.cs`, `GpuBackend.Rate.cs` | the rate-equation jobs of `Numerics/RateEquationDevice.cs` (WP G5): kernels `uf_fre_sweep`, `uf_fre_march` (fibre), `uf_gc_pump`, `uf_gc_fastpass` (gain crystal), appended to the double-precision program only; `TryRateJob` (device choice, FP64, auto threshold, memory, slots) and `HoldSlot` (tests). The core side packs the jobs in `Gain/FiberRateEquations.Device.cs` and `Gain/GainCrystal.Device.cs` |
+| `RateKernels.cs`, `GpuBackend.Rate.cs` | the rate-equation jobs of `Numerics/RateEquationDevice.cs`: kernels `uf_fre_sweep`, `uf_fre_march` (fibre), `uf_gc_pump`, `uf_gc_fastpass` (gain crystal), appended to the double-precision program only; `TryRateJob` (device choice, FP64, auto threshold, memory, slots) and `HoldSlot` (tests). The core side packs the jobs in `Gain/FiberRateEquations.Device.cs` and `Gain/GainCrystal.Device.cs` |
 | `MetalDevice.cs` | the `metal` back-end: the Objective-C runtime and Metal through typed `objc_msgSend` function pointers (no binding library), context (one pipeline per kernel), stream (one open command buffer, commit and wait on read / write) |
 | `MetalSource.cs` | generates the Metal Shading Language program from the single-precision program of `Kernels.cs` (platform macros, `#ifdef UF_SINGLE` resolved, kernel signatures rewritten with `[[buffer(i)]]` and one packed scalar block) |
 | `GpuSelfTest.cs` | standard problems, self-test and benchmark |
@@ -350,8 +350,7 @@ B-integral accounting: with the peak of the index change (`uf_peak`), the 1-D en
 (`uf_pmean`, read back in the same transfer) and accumulates `bIntegralPulseAveragedRad` exactly as the CPU steppers do
 (`DeviceStepper.ReportsMean`). A device stepper that does not (ensemble, spatial, χ(2)) leaves `StepStatistics.BIntegralPulseAveragedRad` at
 NaN, and the executor *estimates* it from the entry and exit pulse shapes ([nonlinear](../reference/nonlinear.md)); the estimate is 8-15 % off
-when Raman reshapes the pulse (the ensemble path, `EnsembleStepper` in `GpuBackend.cs`, does not accumulate the exact power-weighted mean). Until 2026-11-24 the
-default was 0, which the executor took as a measured value: GPU runs reported 0 pulse- and beam-averaged B
+when Raman reshapes the pulse (the ensemble path, `EnsembleStepper` in `GpuBackend.cs`, does not accumulate the exact power-weighted mean). Before 2026-11-24 GPU runs reported 0 for pulse- and beam-averaged B
 (`GpuTests.BIntegral_PulseAndBeamAveraged_OnTheDevice_MatchTheCpu`).
 
 Tests: `tests/UltrafastEngine.Tests/GpuTests.cs` compares every path with the CPU (1e-9 required). The tests ask for

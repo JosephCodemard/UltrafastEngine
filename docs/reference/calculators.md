@@ -19,7 +19,7 @@ typed dicts (`TypedDict`), so an editor completes the keys. The older keywords w
 `fundamental=`, `pump=`, `length=`, `wavelength=`, `mirror_radius=`, ...) are accepted with a `DeprecationWarning`. The old module
 paths `ultrafast.calc.tbp / limit / analyze / measure`, `ultrafast.crystal` and `ultrafast.cells` keep working.
 
-There is no separate "lite" package (decision E7): `beam`, `nonlinear` and `pulse.tbp` work in a plain `pip install ultrafast-engine`
+There is no separate "lite" package: `beam`, `nonlinear` and `pulse.tbp` work in a plain `pip install ultrafast-engine`
 without the engine library.
 
 | module | what | needs the engine |
@@ -71,7 +71,7 @@ film catalogue has a verified Kerr index only for `Ta2O5` and marks band gaps, d
 number raises `ValueError` that names it, never a default ([Thin-film materials](materials.md#thin-film-materials)). Per-layer inputs
 come from `ultrafast_coatings.field_map` through `layers_from_field_map(fm, n2_m2_per_w={material: n2})`, or as one number n2 Leff from
 `ultrafast_coatings.n2_leff` (the `coatings.n2leff` command). The Kerr weight is the Level 1 weight of the engine's `coating` operator
-(local intensity times the weight of the reflected wave); since WP K8b it is no longer the single factor `∫|E|² dz`, which is about 3 times too low for a mirror.
+(local intensity times the weight of the reflected wave); not the single factor `∫|E|² dz`, which is about 3 times too low for a mirror.
 
 | function | answers | formula |
 |---|---|---|

@@ -34,7 +34,7 @@ the fitting plugin only".
 
 | file | loaded | purpose |
 |---|---|---|
-| `CLAUDE.md` | every session | project memory: owner's rules, fast commands, token economy, where to look, definition of done; imports `AGENTS.md` |
+| `CLAUDE.md` | every session | project memory: rules, fast commands, token economy, where to look, definition of done; imports `AGENTS.md` |
 | `AGENTS.md` | (imported) | the tool-neutral version for any coding agent: build, rules, layout |
 | `src/UltrafastEngine.Core/CLAUDE.md` | when working in the engine | pipeline, folder map, how to add options / elements / models, physics invariants |
 | `tests/UltrafastEngine.Tests/CLAUDE.md` | when working on tests | test framework, helpers, filters, tolerance policy |

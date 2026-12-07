@@ -5,7 +5,7 @@ JSON type, SI unit, default and meaning. This page describes what the registry p
 versions and the renamed keys. From that single source the engine produces:
 
 * the **JSON Schemas** `schemas/ufs.schema.json`, `schemas/run.schema.json` and `schemas/study.schema.json`, for editor completion and checking;
-* the **unknown-key warnings** of every run (typos no longer go unnoticed);
+* the **unknown-key warnings** of every run (typos are reported);
 * the **[option reference](options.md)** (generated Markdown);
 * the Python TypedDicts (`ultrafast.types`), the Python API reference ([python-api.md](python-api.md)) and the
   [materials catalogue](materials-catalogue.md).

@@ -108,7 +108,7 @@ off (electronic Kerr only)                  11.53      11.34
   peak, 29 rows out of wavelength order, one repeated wavelength and a little noise. The three "Measured spectrum" lines above are what
   the engine did. Without `background` the run warns about the floor, and the floor spreads light over the whole 160 nm: the
   transform-limited FWHM of the input drops from 249 fs to 26 fs (a sharp spike on a weak background), and the reported B-integral
-  doubles (3.07 rad instead of 1.39). A repeated wavelength used to turn every result into NaN; it is now merged. See
+  doubles (3.07 rad instead of 1.39). Repeated wavelengths are merged. See
   [Measured data](../../../reference/measured-data.md#measured-input-spectra).
 * **The window.** Each plate has AR-coated faces (0.2 % per face), so each makes a ghost of 4e-6 about 29 ps behind the pulse. The window
   makes room for the satellites that reach `grid.satelliteLevel` (1e-8) -- the ten coincident single ghosts add up to 4e-4, double

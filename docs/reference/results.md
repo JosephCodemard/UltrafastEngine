@@ -75,7 +75,7 @@ One entry per element and check that crossed its threshold: `{code, elementId, v
 human warning in `warnings`, which names every element where it fired (a 46-pass cell gives one warning listing the passes, not only the first).
 `physics.strictValidity: true` or the environment variable `ULTRAFAST_STRICT_VALIDITY=1` turns any entry into an error after the run
 (`ValidityException`; the C# exception keeps the whole result). The zero-frequency check fires only when the output spectrum reaches the blocked
-bins at ω ≤ 0 (before 2026-11-17 any energy deficit, including the stepper's own error, was reported as reaching zero frequency).
+bins at ω ≤ 0 (results written before 2026-11-17 report any energy deficit, including the stepper's own error, as reaching zero frequency).
 
 ## Per-element records
 

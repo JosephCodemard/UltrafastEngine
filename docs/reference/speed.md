@@ -137,7 +137,7 @@ is 2 to 4 batched FFTs plus 3 to 5 element-wise kernels, so a step costs about 5
 | spatial radial (64-160 points × 1024-8192 samples) | 10^5-10^6 | GPU: the Hankel transform is one dense matrix product over all frequencies (cuBLAS DGEMM on CUDA) and the per-point FFTs are one batched transform |
 | spatial cartesian (64² ... 256² × 512-4096) | 10^6-10^8 | GPU: the largest gains, every transform is a batched FFT; device memory sets the limit (`ultrafast devices` shows it) |
 | parameter studies, fits, coherence trials | | each parallel run gets its own CUDA stream / OpenCL queue, so `"parallel": n` runs overlap on one device (`deviceSlots`) |
-| rate-equation gain (WP G5): fibre `rateEquations`, the pumping / ASE / pass updates of `gain` and `amplifier` elements | channels x slices | a 1-D amplifier (one cell, a few dozen ASE frequencies) is faster on the CPU, and `auto` keeps it there (below 8192 channel-slice steps). A gain is expected only with many parallel columns (Newton's Jacobian of a fibre: S marches of every channel in one launch; the ASE columns of spatial gain elements), because the sweep, the pumping interval and the pass run in one work group; not yet shown. Measured on PoCL (a CPU OpenCL device, so no speed-up is possible; macOS arm64, 2026-11-30, `GpuRateEquationTests`): a fibre with 80 ASE bins, 120 slices, 0.66 s CPU and 0.64 s PoCL; a counter-pumped fibre with 2 channels (99 Newton steps), 1.0 s CPU and 5.5 s PoCL (launch-bound). Not yet timed on a GPU |
+| rate-equation gain: fibre `rateEquations`, the pumping / ASE / pass updates of `gain` and `amplifier` elements | channels x slices | a 1-D amplifier (one cell, a few dozen ASE frequencies) is faster on the CPU, and `auto` keeps it there (below 8192 channel-slice steps). A gain is expected only with many parallel columns (Newton's Jacobian of a fibre: S marches of every channel in one launch; the ASE columns of spatial gain elements), because the sweep, the pumping interval and the pass run in one work group; not yet shown. Measured on PoCL (a CPU OpenCL device, so no speed-up is possible; macOS arm64, 2026-11-30, `GpuRateEquationTests`): a fibre with 80 ASE bins, 120 slices, 0.66 s CPU and 0.64 s PoCL; a counter-pumped fibre with 2 channels (99 Newton steps), 1.0 s CPU and 5.5 s PoCL (launch-bound). Not yet timed on a GPU |
 
 The speed-up depends on the GPU's double-precision throughput: data-centre GPUs (A100, H100, ...) run double precision at
 1/2 of single precision, consumer GPUs (GeForce) at 1/32 to 1/64. The engine computes in double precision unless
@@ -212,7 +212,7 @@ device). Devices that are unusable (no double precision) are skipped.
   the first usable device of the list.
 * Speed: the points of one device's part are fewer, so a device that already holds the whole ensemble in one launch gains nothing
   from a second one when launch latency is the limit; it helps with large grids and with devices of similar speed (the parts are
-  equal, so a slow device sets the pace). No timing is claimed here; the owner's CUDA run (WP G10) will add one.
+  equal, so a slow device sets the pace). No timing is claimed here.
 
 ### FP32 study (mixed precision)
 
@@ -255,13 +255,13 @@ device):
 
 Single-precision FFTs make the error grow with the number of steps: the 20-pass cell reaches 7e-5 of the peak intensity,
 three orders above the operator-only emulation. The double-precision path uses cuFFT, the mixed path the built-in
-single-precision FFT. **cuFFT's single-precision plan (WP G3)** exists and is switched on with `ULTRAFAST_CUFFT_SINGLE=1`; it stays off by default.
+single-precision FFT. **cuFFT's single-precision plan** exists and is switched on with `ULTRAFAST_CUFFT_SINGLE=1`; it stays off by default.
 Measured on the RTX 3060 Ti (2026-12-01, `dotnet run -c Release --project tools/bench -- mixed`, alternating both variants twice, shared desktop): `mpc-argon` energy
 1.2e-7 and spectrum L1 9.6e-6 with the plan, 7e-9 and 9.4e-7 with the built-in kernels (both inside the criteria of 1e-6 and 1e-4); the strongly
 driven radial SHG of `SpatialReducedPrecision` (single) rises from 9e-7 to 2.9e-6 of energy (its guard is 3e-6); the scalar N = 4096 plate runs in 0.042 s against
 0.074 s, vector N = 4096 and N = 16384 are also faster in most repeats, the timings of both variants varied by a factor of 2 to 3 between repeats.
-The built-in kernels round their twiddles once from double, which is why they are the default. Since WP G1 (2026-11-28) the mixed path uses the kernels of the single-precision program (the intensity and index
-change of the B-integral are float as well). Measured again on 2026-12-01 (Machine: see "Device ensembles for studies"; accuracy
+The built-in kernels round their twiddles once from double, which is why they are the default. The mixed path uses the kernels of the single-precision program (the intensity and index
+change of the B-integral are float as well). Measured on 2026-12-01 (Machine: see "Device ensembles for studies"; accuracy
 `dotnet run -c Release --project tools/bench -- mixed`, rows `spm-plate` and `mpc-argon`: energy 2e-9 / 7e-9 to 9e-9, spectrum L1 1.4e-8 /
 1e-6, the same on CUDA and OpenCL).
 
@@ -312,7 +312,7 @@ which asserts energy 1e-6, spectrum L1 1e-4 and the B-integral to 1e-3 on every 
 
 The errors are those of `mixed` on the same cases: what is left comes from the operator and its FFTs in FP32, not from the state.
 
-**Spatial elements** (WP G7, 2026-11-30, same machine; test `GpuTests.SpatialReducedPrecision_EnvelopeAndChi2_MeetTheFp32Criteria`,
+**Spatial elements** (2026-11-30, same machine; test `GpuTests.SpatialReducedPrecision_EnvelopeAndChi2_MeetTheFp32Criteria`,
 `dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll SpatialReducedPrecision`): energy and spectrum L1
 against the double-precision CPU run, range over the Apple GPU (single), PoCL (single) and PoCL (mixed); the B-integral agrees to 1e-4
 in every case:
@@ -350,7 +350,7 @@ These timings varied by up to a factor of 2 between two runs of the bench on the
 orders of magnitude: the Apple GPU gains from N = 16384 upwards and gains most for vector fields, and it does not gain at N = 4096.
 PoCL runs on the same CPU cores and is not a speed-up.
 
-**CUDA and OpenCL on the RTX 3060 Ti** (WP G10, 2026-12-01; Machine: see "Device ensembles for studies"), the same command, run on
+**CUDA and OpenCL on the RTX 3060 Ti** (2026-12-01; Machine: see "Device ensembles for studies"), the same command, run on
 the Windows machine: accuracy of `spm-plate` (energy 3e-11 CUDA, 2e-9 OpenCL; spectrum L1 1.6e-8) and `mpc-argon` (energy 1.3e-9 / 2.2e-9;
 spectrum L1 9e-7) agrees with the Apple and PoCL rows above. Wall time (median of 3 after a warm-up; speed-up over the CPU in double in brackets):
 
@@ -368,7 +368,7 @@ card's FP64 rate is 1/64 of its FP32 rate, yet the double-precision runs are at 
 by memory traffic and launches rather than by arithmetic (not profiled), so the gain from single precision on a consumer card is much smaller than the
 FP64 ratio.
 
-**Metal** (WP G9) on the same Apple GPU, the same bench on 2026-11-30 (macOS 27.2.1, .NET 10.0.402), with OpenCL on the same GPU in the same
+**Metal** on the same Apple GPU, the same bench on 2026-11-30 (macOS 27.2.1, .NET 10.0.402), with OpenCL on the same GPU in the same
 run. The accuracy rows equal OpenCL's to the last digit (`spm-plate` energy 1.7e-11, `mpc-argon` 4.6e-9):
 
 | problem | CPU, double | Apple GPU, OpenCL, single | Apple GPU, Metal, single |
@@ -425,9 +425,9 @@ the slow test `SpatialStreamingTests.FullPanel_1920x1080_SingleFrequency_RunsWit
 figures). The same test on 2026-12-01 on the Windows machine (Machine: see "Device ensembles for studies"): 3.75 s, 260 MB
 and 490 MB held; the 1920 × 1080 8-bit `slm` panel test `AoDeviceTests.Slm_FullPanel_1920x1080_8Bit_RunsWithinTheScaleBudget` took 5.2 s.
 
-**Gas lines (hitran plugin).** Real H2O and CO2 lines (202 412) on a 2 ns delayed-light grid: one line sum 3.2 s before, 0.66 s on
+**Gas lines (hitran plugin).** Real H2O and CO2 lines (202 412) on a 2 ns delayed-light grid: one line sum 3.2 s in the baseline, 0.66 s on
 8 threads, 0.002 s when the same air meets the same grid again (a process-wide cache). A cell of 20 gaps, each with its own air: 74-81 s
-before, 1.5 s after (Apple M3, 2026-11-30 / 2026-12-01). Table, command and what the cache keys on:
+in the baseline, 1.5 s now (Apple M3, 2026-11-30 / 2026-12-01). Table, command and what the cache keys on:
 [HITRAN plugin, Speed](../plugins/hitran.md#speed).
 
 **GPU** (RTX 3060 Ti): [Device ensembles for studies](#device-ensembles-for-studies) and
@@ -444,8 +444,8 @@ before, 1.5 s after (Apple M3, 2026-11-30 / 2026-12-01). Table, command and what
   10 ms including the compile; revisit if a loop over a much larger system shows the compile taking more than 30 % of a
   trial. **A fully streaming executor** (never holding all transverse frequency slices): the peak memory of a large pulse
   run is set by the .NET garbage collector, not the propagator (2.7 to 3.4 GB at 1920 × 1080 with 16 stored
-  frequencies, whatever the block size); revisit if a 4096 × 4096 pulse run is needed, and measure it first. Both
-  measurements are recorded in the development history (`docs/design/history.md`, internal); no test repeats them.
+  frequencies, whatever the block size); revisit if a 4096 × 4096 pulse run is needed, and measure it first. Neither
+  measurement is repeated by a test.
 * There is no linear fast path (one transfer function, no integration) and no CPU ensemble dimension: a linear element
   already costs one FFT pair, and the CPU has no launch latency to hide.
 * Practical advice: let the grid planner size the grid; `"stepper": {"tolerance": 1e-5}` is usually enough (that is what

@@ -130,7 +130,7 @@ common ones marked *free*.
 ### Numbers with one owner
 
 A number quoted on several pages has one page that owns it. Change it there first, then search for it (`grep -rn`) and fix the
-copies. WP C3 (2026-11-26) checked the values below.
+copies.
 
 | number | value | owner |
 |---|---|---|
@@ -207,7 +207,7 @@ optionally `animation.gif`), **Layout** (the parameters that matter, in SI with 
 the script's output as printed (it must match a fresh run: `/example-check`), **What it shows.** (each number against its
 reference), **Limits.** (what is left out; links). Model: [Raman self-frequency shift](../examples/Fibres/raman-soliton-shift/README.md).
 
-**Run it** (examples with `"python": true` in `example.json`; all examples once the D2 work packages are done) sits between **Layout**
+**Run it** (examples with `"python": true` in `example.json`; all examples once every example has a tab) sits between **Layout**
 and **What it shows.**: two content tabs that run the same simulation and print the same key numbers. Model:
 [SPM in a fused-silica plate](../examples/GettingStarted/spm-plate/README.md).
 

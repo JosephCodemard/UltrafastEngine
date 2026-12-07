@@ -39,7 +39,7 @@ connection: --interactive (default)          Interactive Extension -- in OpticSt
 
 ## Connecting to OpticStudio
 
-The connection is the plugin's own C# code (decision E19); ZOSPy (MIT) was read as a guide and is neither shipped
+The connection is the plugin's own C# code. ZOSPy (MIT) was read as a guide and is neither shipped
 nor needed. It runs these steps, in this order, and stops at the first failure with a message that says what to do
 (exit code 4; 1 for contradictory flags):
 
@@ -264,8 +264,8 @@ quotes. With `stages` in `export.json` the export fits the **traced group delay*
   `P = L cos(beta)`: GDD = lambda^3 P'' / (2 pi c^2) and TOD agree to 1e-4 and 1e-3 (at the carrier GDD = -4 L n'^2 lambda^3 / (2 pi c^2),
   -542 fs^2 for L = 500 mm at 800 nm). A fake Martinez stretcher (two gratings, two facing concave mirrors,
   `FakeOpticStudio("martinez", a)`) gives the Treacy pair of separation (a + b - 2 f) cos(theta_d): GDD to 1e-5, TOD to 1e-4, and no
-  dispersion at a = b = f. Tests `ZemaxTests.Stage_*`. The operand reads are the ones of the plain export; the owner's check is
-  `HARDWARE-CHECKLIST.md` step 4d.
+  dispersion at a = b = f. Tests `ZemaxTests.Stage_*`. The operand reads are the ones of the plain export; a check on a real OpticStudio is
+  step 4d of `HARDWARE-CHECKLIST.md`.
 
 ## Crystal surfaces
 

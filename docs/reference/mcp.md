@@ -1,6 +1,6 @@
 # MCP server and agent pack
 
-`ultrafast-mcp` is a local [Model Context Protocol](https://modelcontextprotocol.io) server for agents that cannot or should not run a shell (decision E8).
+`ultrafast-mcp` is a local [Model Context Protocol](https://modelcontextprotocol.io) server for agents that cannot or should not run a shell.
 It ships in the wheel (`pip install --pre ultrafast-engine`, version 1.0.0), needs no other package, speaks JSON-RPC 2.0 over stdio only (no network port) and is limited to
 one workspace folder. It speaks the stateless revision 2026-07-28 (`server/discover`, per-request `_meta`) and the handshake revisions
 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 (`initialize`), so current clients work. Use it when an agent drives the engine through tool calls.
@@ -161,7 +161,7 @@ instrument; read warnings and validity; compare then fit; plot and report; optim
 * `run_live.py --transcript FILE` runs nothing: it scores a saved transcript (the standard output of the agent's JSON mode). The format is detected, or given with `--agent`; the eval is
   the first dotted part of the file name (`quick-then-confirm.run1.jsonl`) or `--only ID`. Exit code 1 when a mandatory eval fails a checked criterion.
 
-How the owner runs a live score (each writes the transcripts it scored with `--out`):
+How to run a live score (each writes the transcripts it scored with `--out`):
 
 | agent | command | transcript format read |
 |---|---|---|

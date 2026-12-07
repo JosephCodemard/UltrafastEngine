@@ -225,10 +225,10 @@ light a GS hologram leaves elsewhere: the weighted-GS spot array puts 41 % of th
 **What was checked, and a finding.** The numbers after "against the exact propagation" are the relative L2 distance between the engine's focal fluence and the exact
 propagation of the same sampled field (both normalised to unit sum). With the engine's absorbing edge switched off the distance is **0.9-1.0 %** (a bound; its cause is not separated further). With the absorbing edge on, which is the engine's default, it is 12-14 %: the periodic
 grid wraps the diffraction orders of the pixelated hologram round the window, and the edge absorbs them, so the engine shows the isolated pattern and the periodic
-reference the pattern plus its replicas. The earlier version of this example compared with a plain FFT and reported a correlation of 0.98-0.99; the missing
-light had two causes found in this check: (1) the panel was half a pixel off the grid, so each grid cell averaged two pixels (an ideal blaze of P pixels per period then keeps only
-cos²(π/P) of its light in the engine: 0.854 at P = 8, 0.962 at P = 16, exactly the values measured before the fix; with the shift it keeps 1.0000), and (2) the
-absorbing edge. The engine now warns when the device pitch equals the grid step and the cell edges fall on grid points.
+reference the pattern plus its replicas. The missing
+light had two causes, found in this check: (1) the panel was half a pixel off the grid, so each grid cell averaged two pixels (an ideal blaze of P pixels per period then keeps only
+cos²(π/P) of its light in the engine: 0.854 at P = 8, 0.962 at P = 16, the cos² values exactly; with the shift it keeps 1.0000), and (2) the
+absorbing edge. The engine warns when the device pitch equals the grid step and the cell edges fall on grid points.
 
 Quantisation: `quantisation.png` compares the GS error with an ideal phase, 256 levels and 4 levels, and shows the far field of a
 4-level hologram next to the 256-level one through the engine. The S3 measurements found that quantisation inside the loop helps at

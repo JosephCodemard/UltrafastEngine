@@ -169,7 +169,7 @@ between 5 and 25 % of the peak. The mirror's own influence function (1 at the ac
   reads 0.190 waves; the far field of the map reads about -0.03 x 2 x poke for the same reason. The rest (0.188 against 0.190) is the
   sensor's pixel sampling. The neighbour one pitch away reads 0.029 waves, the coupling 0.15 times the piston-corrected peak.
   The mirror's surface is sampled on 5 cells per actuator (`samplesPerActuator`, the default): an odd number puts the actuator on a cell
-  centre. The earlier default of 4 put the actuator at 0.2 mm between cell centres (0.07 mm from the nearest), and the reading was 0.94 of
+  centre. With 4 cells per actuator the actuator would sit at 0.2 mm between cell centres (0.07 mm from the nearest), and the reading would be 0.94 of
   the peak, 6 % low whatever the sensor; the sensor itself needs a pixel finer than the bump (the bump is about 0.3 mm wide), hence 64
   lenslets here (with 16 the reading is 0.168 and depends on how the pixels fall on the actuator).
   `AoDeviceTests.WavefrontSensor_OfAPokedActuator_ReadsTwoPokeLessTheRemovedPiston` pins the piston formula to 0.5 % of 2 x poke and

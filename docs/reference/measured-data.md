@@ -310,8 +310,8 @@ uf.plot(res, "measurements")                    # measured vs simulated, residua
 
 The Python `b.measured(...)` has no named arguments for `value_weight`, `row_unit` or `col_unit`; pass `valueWeight=`, `rowUnit=`, `colUnit=` as extra keywords (they go through `**extra`).
 
-`ultrafast_fitting.measured` and `ultrafast_fitting.comparisons` (fitting plugin) are the same functions, kept for
-scripts written against earlier versions.
+`ultrafast_fitting.measured` and `ultrafast_fitting.comparisons` (fitting plugin) are the same functions, kept so that
+scripts that import them keep working.
 
 ## Validation
 

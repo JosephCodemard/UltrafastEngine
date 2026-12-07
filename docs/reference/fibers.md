@@ -359,8 +359,8 @@ reported lengths.
 * Not tested yet: the inversion profile N2(z) itself (the closed form fixes only ∫ N2 dz), distributed-gain SPM against
   B = γ P0 (e^{gL} − 1) / g, and convergence in ASE bins and slices.
 
-Not yet compared with a published measured Yb-fibre amplifier: no openly readable paper with the full parameter set was found
-during the work package (see the limits). The device version (WP G5) does not change this: it is checked only against the CPU solver.
+Not yet compared with a published measured Yb-fibre amplifier: no openly readable paper with the full parameter set is known
+(see the limits). The device version does not change this: it is checked only against the CPU solver.
 
 **On a GPU.** With a `cuda` or `opencl` back-end the sweeps and Newton's marches of the steady state run on the device, equal to the CPU to
 1e-9 (about 1e-13 measured on PoCL; `GpuRateEquationTests`). The element's notes say where they ran and why any ran on the CPU:

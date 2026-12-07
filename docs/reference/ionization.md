@@ -131,7 +131,7 @@ density history is integrated by one work-item, and the Drude index and the loss
 as on the CPU. With `compute.precision` `mixed` or `single` such a crystal runs in double (the note says so), and a
 single-precision-only device does not take it.
 
-**On a GPU in a spatial (radial or cartesian) bulk element** the plasma term runs on the device as well (WP MB4): the
+**On a GPU in a spatial (radial or cartesian) bulk element** the plasma term runs on the device as well: the
 intensity |E|² at every transverse point and time sample, the rate of every channel in parallel, one work-item per
 transverse point integrating that point's density along the pulse (as `PlasmaResponse.Run` does at each point on the
 CPU), and the Drude term at every frequency with one more batch of row FFTs. The MPI and Keldysh rates (glasses, crystals,
@@ -152,7 +152,7 @@ field samples per optical cycle (`fieldSamplesPerCycle` in the element's values)
 excess at S samples per cycle (fitted to the argon case: 25 % at S = 21) (`BirthPhaseTests.CarrierResolvedAdk_OnACoarseGrid_WarnsWithTheDriftEnergyExcess`). The
 envelope model with f and the carrier-resolved model then agree to 3 % in the energy per electron, also at a finite
 collision time (2 fs at 2 µm) and in air with its two channels (N2, O2); the spatial model books Ip + f U_p at each point
-of the beam (`BirthPhaseTests`, WP fix-8a).
+of the beam (`BirthPhaseTests`).
 
 ### In χ(2) crystals
 
@@ -215,7 +215,7 @@ focused; for paraxial beams it agrees with the envelope model.
   against the 1-D density (1 %).
 * `GpuTests.Plasma_IonisationDrudeAndAvalanche_MatchTheCpu`: the device plasma term against the CPU (1e-16 for MPI,
   4e-6 in the density for PPT and Keldysh).
-* `GpuTests.SpatialPlasma_IonisationInGlassAndGas_MatchesTheCpu` (WP MB4): spatial plates of fused silica (Keldysh with
+* `GpuTests.SpatialPlasma_IonisationInGlassAndGas_MatchesTheCpu`: spatial plates of fused silica (Keldysh with
   avalanche, radial; Keldysh with recombination, elliptical vector field and UPPE coupling; MPI with a prepared plasma and
   the Drude term at the carrier, cartesian) on the device against the CPU: field, energy, peak density and B-integral
   to 1e-9 with the same steps (measured 1e-15 on PoCL); an argon cell with PPT from the table to 1e-4 (measured 4e-5);

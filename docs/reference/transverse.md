@@ -247,8 +247,7 @@ Two settings keep long chains on large grids (a full 1920 × 1080 SLM panel, man
   prints these figures and asserts that `used` holds at least one profile less).
 
 Peak memory *during* a run is set by the .NET garbage collector, which returns large freed arrays late: on a 1920 × 1080
-grid with 16 stored frequencies the process peak stayed at 2.7-3.4 GB whatever the block size (measured once, recorded in
-the development history `docs/design/history.md`; no test repeats it), so `frequencyBlock` lowers the live set but not the
+grid with 16 stored frequencies the process peak stayed at 2.7-3.4 GB whatever the block size (measured once; no test repeats it), so `frequencyBlock` lowers the live set but not the
 reported peak.
 
 **One stored frequency** (`spectralSamples: 1`, the cw / narrow-band fast path) is the bin nearest the energy centroid of the spectrum, i.e.

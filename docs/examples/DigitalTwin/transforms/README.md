@@ -151,7 +151,7 @@ digits below are the ones that do not move between runs.
 | post-pulse | −46 dB | −45.9 ± 0.3 dB |
 | ASE pedestal | −88 dB | −88.0 ± 0.1 dB |
 
-Every value is within its error bar of the truth (the centre wavelength is 1.3 of its linearised sigma away, and 20 times smaller than the 0.2 nm resolution of the spectrometer). An earlier version of this page quoted a centre 0.03 nm above the truth: the recordings in `data/` had been written by an older engine and differed from what the present engine gives for the true line by 7e-4 in energy; `python make_data.py` rewrites them, and a fit to noise-free recordings made with the present engine returns the true centre wavelength to the printed 0.005 nm. `fit.png` shows the **influence map**:
+Every value is within its error bar of the truth (the centre wavelength is 1.3 of its linearised sigma away, and 20 times smaller than the 0.2 nm resolution of the spectrometer). The recordings in `data/` were written by an older engine and differ from what the present engine gives for the true line by 7e-4 in energy; `python make_data.py` rewrites them, and a fit to noise-free recordings made with the present engine returns the true centre wavelength to the printed 0.005 nm. `fit.png` shows the **influence map**:
 
 * the d-scan determines GDD (99 %) and TOD (77 %);
 * the cross-correlator determines the post-pulse and pedestal levels (98 to 100 %);

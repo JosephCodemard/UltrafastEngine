@@ -1,6 +1,6 @@
 # zemax plugin
 
-The OpticStudio (Zemax) integration. **Status: experimental.** It has never been run against a real OpticStudio since the engine's rewrite; only the
+The OpticStudio (Zemax) integration. **Status: experimental.** It has not been run against a real OpticStudio; only the
 fake-OpticStudio path is tested. Before using it, follow [HARDWARE-CHECKLIST.md](HARDWARE-CHECKLIST.md).
 
 
