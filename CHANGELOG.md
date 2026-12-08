@@ -2,6 +2,12 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Small fixes**
+- **Changed**: a cubic crystal with sigma above 2 can have a negative n2 along the pulse's polarisation (the beam defocuses): `criticalPowerRatio` / `peakPowerOverCritical` is 0 there, with a warning, where it used to be a negative number without a message.
+- **Changed**: the carrier-resolved solver with `physics.selfSteepening: false` and the third harmonic inside the grid now warns (it was a note on the element): the third harmonic is a third of its physical value.
+- **Fixed**: a circular aperture with a wavelength-dependent beam size (system `sampling.wavelengthsM`) ignored `decenterXM` / `decenterYM`; the transmission is now the same as for a single wavelength.
+- New tests `CubicKerr_NegativeN2Seen_HasNoCriticalPower_AndSaysSo`, `SmallFixesTests` (2).
+
 **Grid warning with `grid.auto: false`**
 - **Changed**: a manual time window between the pulse's bare spread and the planner's recommended window (spread plus a 25 % margin) now gets a recommendation ("Time window ... is below the recommended ...; check edge_energy_fraction") instead of "Grid looks too small ... expect wrap-around". A window below the bare spread, or a time step that is too coarse, keeps the old warning. New test `Planner_FixedWindow_BetweenTheSpreadAndTheMargin_IsARecommendationNotAWrapWarning`.
 

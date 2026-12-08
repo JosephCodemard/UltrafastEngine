@@ -497,7 +497,8 @@ namespace UltrafastEngine.Transverse
             if (Medium != null && Medium.IsActive && Medium.N2 > 0 && !Medium.ReplaceKerr)
             {
                 double lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / g.ReportOmega, n0 = Material.IndexAt(g.ReportOmega);
-                ctx.Record.Values["peakPowerOverCritical"] = PulseMetrics.TemporalPower(p).Max() / (PhysicalConstants.CriticalPowerFactor * lam * lam / (8 * Math.PI * n0 * Medium.SelfFocusingN2(p)));   // cubic crystals: n2 of the polarisation (WP fix-8a)
+                double n2Seen = Medium.SelfFocusingN2(p);   // cubic crystals: n2 of the polarisation (WP fix-8a); not positive: defocusing, no critical power
+                ctx.Record.Values["peakPowerOverCritical"] = n2Seen > 0 ? PulseMetrics.TemporalPower(p).Max() / (PhysicalConstants.CriticalPowerFactor * lam * lam / (8 * Math.PI * n0 * n2Seen)) : 0.0;
             }
             if (basis.Kind == "cartesian")
             {

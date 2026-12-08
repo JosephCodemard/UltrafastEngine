@@ -1588,7 +1588,8 @@ namespace UltrafastEngine.Engine
             var bxs = c.Sys.PerWavelength(e, "beamRadiusM");
             if (bxs != null && bxs.Value.Values.Length > 1)
             {
-                var t = bxs.Value.Values.Select(w => ap.PowerTransmission(w, w, 0, 0)).ToArray();
+                double dxM = Num(c, e, "decenterXM", 0), dyM = Num(c, e, "decenterYM", 0);
+                var t = bxs.Value.Values.Select(w => ap.PowerTransmission(w, w, dxM, dyM)).ToArray();
                 ce.Pre.Add(MakeLoss(bxs.Value.Omega, t, "clip", ap.Description + " (lambda-dependent beam size)"));
             }
             else

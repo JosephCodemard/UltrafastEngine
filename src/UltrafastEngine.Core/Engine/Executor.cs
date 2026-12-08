@@ -336,10 +336,20 @@ namespace UltrafastEngine.Engine
                 if (!seg.Medium.ReplaceKerr && seg.Medium.N2 > 0)
                 {
                     double lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / grid.ReportOmega, n0 = seg.Material.IndexAt(grid.ReportOmega);
-                    double pcr = PhysicalConstants.CriticalPowerFactor * lam * lam / (8 * Math.PI * n0 * seg.Medium.SelfFocusingN2(pulse));   // cubic crystals: n2 of the polarisation (WP fix-8a)
-                    rec.CriticalPowerRatio = PulseMetrics.TemporalPower(pulse).Max() / pcr;
-                    if (rec.CriticalPowerRatio > 0.3 && seg.KerrLens == null)
-                        res.Flag("criticalPower", el.Id, rec.CriticalPowerRatio, 0.3, string.Format(CultureInfo.InvariantCulture, "Element '{0}': peak power is {1:G3} x the critical power for self-focusing; spatial effects (Kerr lensing, filamentation) are not modelled in 1-D -- use \"transverse\": {{\"model\": \"radial\"}} on this element.", el.Id, rec.CriticalPowerRatio));
+                    double n2Seen = seg.Medium.SelfFocusingN2(pulse);   // cubic crystals: n2 of the polarisation (WP fix-8a)
+                    if (!(n2Seen > 0))
+                    {
+                        // sigma > 2 makes n2 [1 - (sigma / 2) sin^2 2 beta] negative along some directions: the beam defocuses, there is no critical power
+                        rec.CriticalPowerRatio = 0;
+                        res.Flag("defocusingPolarisation", el.Id, n2Seen, 0, string.Format(CultureInfo.InvariantCulture, "Element '{0}': the Kerr index n2 seen by this polarisation is {1:G3} m^2/W (not positive) in this cubic crystal: the pulse defocuses, so there is no critical power for self-focusing and criticalPowerRatio is reported as 0. Rotate the crystal or the polarisation if self-focusing matters.", el.Id, n2Seen));
+                    }
+                    else
+                    {
+                        double pcr = PhysicalConstants.CriticalPowerFactor * lam * lam / (8 * Math.PI * n0 * n2Seen);
+                        rec.CriticalPowerRatio = PulseMetrics.TemporalPower(pulse).Max() / pcr;
+                        if (rec.CriticalPowerRatio > 0.3 && seg.KerrLens == null)
+                            res.Flag("criticalPower", el.Id, rec.CriticalPowerRatio, 0.3, string.Format(CultureInfo.InvariantCulture, "Element '{0}': peak power is {1:G3} x the critical power for self-focusing; spatial effects (Kerr lensing, filamentation) are not modelled in 1-D -- use \"transverse\": {{\"model\": \"radial\"}} on this element.", el.Id, rec.CriticalPowerRatio));
+                    }
                 }
                 double lensPowerBefore = 0;
                 if (seg.KerrLens != null && seg.Beam is GaussianBeam gb0)
@@ -377,6 +387,8 @@ namespace UltrafastEngine.Engine
                     : PropagateEnvelope(cr, pulse, seg, AxisOf(grid), arrival, tauEl, el.Id, stats, prog, out lowFraction, out inputNonPositive, zs);
                 if (inputNonPositive > 0) AddLoss(rec, "spectrum at non-positive frequency", inputNonPositive);   // input light at omega <= 0 that the medium blocks (no index there)
                 if (seg.CarrierResolved) WarnCoarseBirthPhase(res, el.Id, seg, rec);
+                if (seg.CarrierResolved && !seg.Medium.EnableSelfSteepening && 3 * LowestLitOmega(pulseBefore) < pulseBefore.Grid.OmegaCenter + pulseBefore.Grid.N / 2 * pulseBefore.Grid.DOmega)
+                    res.Flag("harmonicDriveWithoutSteepening", el.Id, 1.0 / 3.0, 1.0, string.Format(CultureInfo.InvariantCulture, "Element '{0}': the carrier-resolved solver runs with selfSteepening off and the third harmonic lies inside the grid: every frequency is driven with the prefactor omega0 / c, so the third harmonic is a third of its physical value. Set physics.selfSteepening to true when harmonics matter.", el.Id));
                 // the field path books what leaves the band (harmonics, low frequencies, input at omega <= 0) itself: that is not numerical
                 // error (WP P11: it was booked twice, once by name and once again as 'numerical')
                 eBefore -= rec.LossJ.Values.Sum() - bookedBefore;

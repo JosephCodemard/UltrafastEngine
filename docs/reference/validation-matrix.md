@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1109 tests** in 122 classes. **796** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1112 tests** in 123 classes. **799** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **38** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -80,7 +80,7 @@ Every C# test of the engine: **1109 tests** in 122 classes. **796** of them chec
 | [Lens sampling warning](#lenssamplingtests) | `LensSamplingTests` | 1 | 1 |
 | [Component sheet: linear elements and splitters at 515 nm / 1030 nm / 2 um, 1 ps / 10 fs, Sequential = Branched](#linearcomponenttests) | `LinearComponentTests` | 5 | 4 |
 | [Loss budget and overrides](#lossandoverridetests) | `LossAndOverrideTests` | 4 | 1 |
-| [Materials and crystals: d_eff of explicit cuts, delayed-response split, CS2, cubic chi(3)](#materialscrystalstests) | `MaterialsCrystalsTests` | 15 | 15 |
+| [Materials and crystals: d_eff of explicit cuts, delayed-response split, CS2, cubic chi(3)](#materialscrystalstests) | `MaterialsCrystalsTests` | 16 | 16 |
 | [measuredField element: measured spectrum, phase and energy injected at any point](#measuredfieldtests) | `MeasuredFieldTests` | 10 | 5 |
 | [Measured input spectra, comparisons and satellite room](#measuredspectrumtests) | `MeasuredSpectrumTests` | 13 | 0 |
 | [Sampling apertures, measured data and fits](#measurementtests) | `MeasurementTests` | 13 | 2 |
@@ -112,6 +112,7 @@ Every C# test of the engine: **1109 tests** in 122 classes. **796** of them chec
 | [Single-shot time-to-space cross-correlator (window, resolution, position to delay)](#singleshotcorrelatortests) | `SingleShotCorrelatorTests` | 8 | 8 |
 | [Single-shot correlator: face reflections, stripe filter, air scatter, fibre array](#singleshotdetectiontests) | `SingleShotDetectionTests` | 6 | 6 |
 | [Single-shot time-to-space cross-correlator: crossed beams propagated through the crystal](#singleshotpropagationtests) | `SingleShotPropagationTests` | 5 | 5 |
+| [Small fixes: carrier-resolved warnings and aperture decentre](#smallfixestests) | `SmallFixesTests` | 2 | 2 |
 | [Small-scale self-focusing](#smallscaletests) | `SmallScaleTests` | 4 | 3 |
 | [Position-dependent properties of spatial elements](#spatialpropertytests) | `SpatialPropertyTests` | 4 | 2 |
 | [Large spatial runs: frequency streaming, profile retention, cylindrical lens, full-panel budget](#spatialstreamingtests) | `SpatialStreamingTests` | 7 | 7 |
@@ -1371,6 +1372,7 @@ Materials and crystals: d_eff of explicit cuts, delayed-response split, CS2, cub
 | `Cs2_Pulse_PeakPhase_FollowsTheRetardedOrientationalResponse_AndCircularSeesLessThanLinear` | B = k0 n2 I0 L; peak phase = B [(1-fR) + fR d] with d = int h(s) I(-s) ds / I0 (retarded response of a Gaussian pulse); circular: (1-fR) 2/3 + fR d/4 (electronic Kerr + purely orientational, Boyd Nonlinear Optics 3rd ed. sec. 4.4) | 0.5 % |
 | `Cs2_RefractiveIndex_AtSodiumD_MatchesKedenburgAndTheHandbook` | CS2 at 20 C, sodium D line: n = 1.6276 (Kedenburg et al. 2012; refractiveindex.info, CC0); CRC Handbook n_D(20 C) = 1.6319 for the liquid | 0.003 |
 | `CubicKerr_CriticalPowerRatio_UsesTheN2AlongThePolarisation` | cubic chi(3): critical power ~ 1 / n2_eff, n2_eff = n2 [1 - (sigma/2) sin^2(2 beta)] (Marburger, Prog. Quantum Electron. 4, 35 (1975) with the m3m index change) | 1e-6 |
+| `CubicKerr_NegativeN2Seen_HasNoCriticalPower_AndSaysSo` | cubic chi(3) with sigma > 2: n2_eff = n2 [1 - (sigma / 2) sin^2(2 beta)] is negative at 45 deg (1 - 1.25 = -0.25): the beam defocuses, so there is no critical power | ratio exactly 0 and one warning that names the cause; along [100] the ratio stays positive and no such warning |
 | `CubicKerr_RotatingCrystalAndInputTogether_ChangesNothing` | covariance: crystal azimuth and input angle rotate together | 1e-9 |
 | `CubicKerr_SpmIndex_DependsOnTheAngleToTheCubicAxis` | cubic chi(3): index change along beta from [100] is n2 [1 - (sigma/2) sin^2(2 beta)] | 0.3 % |
 | `CubicKerr_WithAScalarTransverseModel_IsRejected` | cubic anisotropy needs both polarisations: a scalar spatial model throws instead of dropping the XPW | exact |
@@ -1837,6 +1839,15 @@ Single-shot time-to-space cross-correlator: crossed beams propagated through the
 | `ThickCrystal_TraceWidthIsTheGeometricResolution_AndConvergesInSteps` (slow) | thick crystal: each column collects light from all depths, whose delay spans the walk L \|dz_T - dz_S\| / c, the geometric resolution of the analytic instrument (group indices; Ma et al. 2018 eq. (2) with dk_z/d omega); doubling the steps leaves the trace unchanged | 5 % (pixel 70 fs on a 1.9 ps rectangle); 1e-4 of the peak |
 | `ThinCrystal_PropagatedTraceEqualsTheCrossCorrelator` | thin crystal, no depletion: the sum-frequency signal of the propagated crossed beams is the third-order correlation integral I(t) \|E(t)^2\|^2(t - tau) dt of the analytic crossCorrelator (pulse with a pre-pulse at -500 fs: asymmetric, so a flipped delay fails) | 1e-6 of the peak |
 | `ThinCrystal_SignalFluenceFollowsTheUndepletedLaw` | undepleted plane-wave sum frequency of obliquely crossing beams: F_3 = (w_3 G L)^2 integral F_T(t) F_S(t) dt / (cos a cos b), G = d_eff sqrt(2 / (eps0 c^3 n_T n_S n_3)) (I = \|A\|^2 along each beam), F_j the power per overlap area, indices from the Sellmeier, written out in the test from the pulse | 1e-6 |
+
+## SmallFixesTests
+
+Small fixes: carrier-resolved warnings and aperture decentre.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CarrierResolved_WithoutSteepening_WarnsAboutTheHarmonicDrive` | carrier-resolved solver with selfSteepening false drives every frequency with omega0 / c, so a third harmonic that lies inside the grid is 1/3 of its physical value: the run says so (a warning, not only a note), and says nothing with selfSteepening true | one warning naming selfSteepening; none when it is on |
+| `RoundAperture_WavelengthDependentBranch_UsesTheDecentre` | round hard aperture on a Gaussian beam, decentred by d: T = 1 - Q1(2 d / w, 2 a / w) (Marcum Q); the wavelength-dependent branch of the clip must give the same transmission as the single-radius branch | 1e-9 between the branches; decentred T differs from centred T by more than 5 % |
 
 ## SmallScaleTests
 

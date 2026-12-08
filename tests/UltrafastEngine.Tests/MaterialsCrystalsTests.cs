@@ -255,6 +255,18 @@ namespace UltrafastEngine.Tests
             Assert.Close(1 - 0.5 * sigma * Math.Pow(Math.Sin(2 * 20 * Math.PI / 180), 2), Ratio(20.0) / r0, 1e-6, 0, "20 deg");
         }
 
+        [Test(Category = "physics", Reference = "cubic chi(3) with sigma > 2: n2_eff = n2 [1 - (sigma / 2) sin^2(2 beta)] is negative at 45 deg (1 - 1.25 = -0.25): the beam defocuses, so there is no critical power", Tolerance = "ratio exactly 0 and one warning that names the cause; along [100] the ratio stays positive and no such warning")]
+        public void CubicKerr_NegativeN2Seen_HasNoCriticalPower_AndSaysSo()
+        {
+            double e = EnergyForB(0.05);
+            var neg = Cubic(2.5, 45.0, e);
+            Assert.Equal(0.0, neg.Records[0].CriticalPowerRatio, "no critical power");
+            Assert.True(neg.Warnings.Any(w => w.Contains("not positive") && w.Contains("defocuses")), "warning: " + string.Join(" | ", neg.Warnings));
+            var pos = Cubic(2.5, 0.0, e);
+            Assert.True(pos.Records[0].CriticalPowerRatio > 0, "along [100] n2 is the bare value");
+            Assert.False(pos.Warnings.Any(w => w.Contains("defocuses")), "no warning along [100]");
+        }
+
         [Test(Category = "physics", Reference = "covariance: crystal azimuth and input angle rotate together", Tolerance = "1e-9")]
         public void CubicKerr_RotatingCrystalAndInputTogether_ChangesNothing()
         {
