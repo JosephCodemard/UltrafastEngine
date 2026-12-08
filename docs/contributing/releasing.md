@@ -106,46 +106,117 @@ Source components are built from `git ls-files`, so untracked files, results fol
 `ZOSAPI*` file (the tracked `ZosApiStubs` sources are ours and allowed), and the packager checks every archive and every wheel inside one again at the end.
 Built components reuse the steps of the single-folder packages above, so a platform-independent component is built once.
 
-### The release workflow
+### The pipeline: three workflows
 
-`.github/workflows/release.yml` runs on a `v*` tag (or by hand, which only builds and tests). Job `managed` builds everything that is plain files or pure .NET, and cross-publishes
-the CLI for win-x64, linux-x64, linux-arm64, osx-arm64 and osx-x64; job `native` builds `cpp` and `python-native` on Linux x64 / arm64 and Windows and runs the C example;
-job `publish` merges the manifests, runs the ZOS-API gate, installs a selection into a temporary folder (`cli`, `schemas`, `examples.Branched`), runs the CLI and an example
-in strict mode, uninstalls and checks the folder is empty, installs the wheel in a fresh virtual environment (`ultrafast.devices()`, the quickstart), and attaches the assets
-to a **draft** release. The NativeAOT components for macOS are built on a maintainer's Mac and added with `gh release upload`. Release tags are created by a maintainer only.
-The workflow has not run on GitHub yet (the tag-to-PyPI jobs are described in the next section). Rehearsed by hand on macOS: the asset build, the manifest merge, the ZOS-API gate, and the installer install / run / uninstall steps. Not yet run: the Windows and Linux NativeAOT builds, the CMake example, the wheel in a fresh environment, the upload.
+Three workflows in `.github/workflows/` do the work. A maintainer starts a release by pushing a tag; CI checks everything before.
 
-## Publishing to PyPI (maintainers)
+#### CI (`ci.yml`)
 
-`release.yml` publishes by **trusted publishing** (GitHub OIDC): no token or password exists anywhere. A release is started by a maintainer pushing a release tag. The upload jobs run in the GitHub environments `testpypi` and `pypi`, whose rules the repository administrator sets: deployment is allowed from tags `v*` only,
-and **required reviewers are recommended**: with them the upload waits in the GitHub Actions UI until a maintainer clicks *Review deployments*; without them a tag publishes at once. Check the environments
-(`gh api repos/<owner>/<repo>/environments/pypi`) before tagging: a PyPI version can never be uploaded again.
+| event | tier | jobs |
+|---|---|---|
+| push to `main` or `dev/**` | **fast** (minutes) | `fast-csharp` (build for net10.0 and net48, the C# tests that are not slow, 3 shards), `fast-python` (mypy, the Python tests without the slow and cross-check ones), `docs-lint` (lints and `mkdocs build --strict`), `compile-platforms` (the CLI published for linux-x64, linux-arm64, win-x64, osx-arm64, osx-x64) |
+| pull request to `main` | **full** | `compile-platforms`, `build-and-test` (build and all C# tests on .NET 10, including slow, 2 shards), `tests-net48-mono` (C# tests of the .NET Framework 4.8 build on Mono, 3 shards), `tests-macos-windows` (C# and Python tests on Linux arm64 and Windows), `python` (hosted engine with pyNLO), `coverage-csharp`, `coverage-python` and `coverage` (reports only, no threshold), `components` (component scripts), `papers` (paper replications), `docs-and-examples` (strict docs build; every example and tutorial rerun, quoted numbers checked) |
+| **Run workflow** (Actions, CI) | full | the same jobs as a pull request, on the branch you choose |
 
-* `version` (first job): `python build/check_version.py <tag>`: `python/pyproject.toml`, `ultrafast/__init__.py`, `Directory.Build.props`, `CITATION.cff`, the engine constant and
-  every plugin (`plugin.json`, C# constant) must carry the same `X.Y.Z`, and the tag must be `vX.Y.Z` (final), `vX.Y.ZaN` (alpha: the wheels are built as `X.Y.ZaN`, a pre-release that `pip` installs only with `--pre`) or `vX.Y.ZrcN` (release candidate;
-  the wheels are built as `X.Y.ZrcN`), through `UF_WHEEL_VERSION`, which also sets `ultrafast.__version__` in the wheel. The package name must be `ultrafast-engine`. Any mismatch stops the workflow before anything is built.
-* `light-tests`: `example_lint.py`, `sync_roadmap.py --check`, and the tests that need no engine (release, MCP, packaging).
-* `publish`: after the asset jobs, the wheels are taken from the assets, **checked with `twine check --strict`** and with the ZOS-API gate, and kept as the artifact `pypi-wheels`.
-  Wheels only, **no sdist**. Linux native wheels carry a `manylinux` tag but are built on the runner's glibc, so they are left out of the upload until they are built in a manylinux
-  container; Windows and macOS native wheels and the platform-independent wheel go up.
-* `testpypi`: a tag `vX.Y.ZrcN` uploads to TestPyPI (environment `testpypi`). `pypi`: a tag `vX.Y.Z` or `vX.Y.ZaN` uploads to PyPI (environment `pypi`).
-  **Every public release is version 1.0.0**: the files always carry `1.0.0`, so the same files build every alpha tag, the candidates and the final release. While only pre-release tags exist on PyPI, users install with `pip install --pre ultrafast-engine`.
+A new push to the same branch cancels the run in progress. **Green means every job of the full tier passed on the head commit of the pull request.**
+Merge only then. A push to `main` or `dev/**` shows only the fast tier: it is a quick check, not a release gate. GitHub's macOS runner is not
+available to this repository, so macOS is checked on a maintainer's Mac (see [Testing](testing.md)); OpticStudio cannot run in CI.
 
-**One-time setup and release steps for a maintainer:**
+#### Documentation (`docs.yml`)
 
-1. **Name:** confirm `ultrafast-engine` is yours on PyPI and TestPyPI (`ultrafast` is taken on TestPyPI, so it cannot be rehearsed there).
-2. **Trusted publishers**, on both [pypi.org](https://pypi.org/manage/account/publishing/) and [test.pypi.org](https://test.pypi.org/manage/account/publishing/) ("Add a new pending publisher"):
-   project `ultrafast-engine`, owner `JosephCodemard`, repository `UltrafastEngine`, workflow `release.yml`, environment `pypi` (PyPI) / `testpypi` (TestPyPI).
-3. **GitHub environments** (repository Settings, Environments): create `testpypi` and `pypi`, add yourself as a required reviewer, and restrict deployment to tags `v*`.
-4. **GitHub Pages** (Settings, Pages, Source: GitHub Actions) if the site should be deployed.
-5. Merge the development branch into `main` by pull request (green CI). Optionally rehearse on TestPyPI first: `git tag v1.0.0rc1 && git push origin v1.0.0rc1`.
-6. Approve the `testpypi` environment when the run asks. In a fresh virtual environment on Linux, Windows and macOS install the candidate
+* A pull request to `main` that changes `docs/`, `overrides/`, `mkdocs.yml` or the workflow builds the site with `mkdocs build --strict`.
+  Any warning fails the job. Nothing is published.
+* A tag `v*` builds the same site and then publishes it with `mike` to the branch `gh-pages`: one folder per version, and a version list
+  (`versions.json`) that the version selector in the site header reads. The tag must be on `main`; otherwise the job stops.
+  A final tag (`v1.0.0`) also sets the alias `latest`, which is the default version. A pre-release tag (`v1.0.0rc1`, `v1.0.0a3`) is published under its
+  own version and does not move `latest`.
+* Branch pushes publish nothing.
+* The site is `https://josephcodemard.github.io/UltrafastEngine/` (`site_url` in `mkdocs.yml`).
+
+First-time setup, once per repository (the branch `gh-pages` does not exist before):
+
+1. Actions, **Docs**, **Run workflow**, tick `publish_dev`. This creates `gh-pages` with the version `dev` (it does not set `latest`).
+2. Settings, Pages, Source **Deploy from a branch**, branch `gh-pages`, folder `/ (root)`.
+
+Run step 1 again at any time to publish the current branch as `dev`.
+
+#### Release (`release.yml`)
+
+It runs on a tag `v*`, and by hand (**Run workflow**), which builds and tests everything, publishes nothing and keeps the files as workflow
+artifacts. Use the manual run to try a build from a branch.
+
+| job | what it does |
+|---|---|
+| `version` | the tagged commit must be on `main` (a tag elsewhere stops the run); then `python build/check_version.py <tag>` (see below) |
+| `light-tests` | `example_lint.py`, `sync_roadmap.py --check` and the tests that need no engine (release, MCP, packaging) |
+| `managed` | everything that is plain files or pure .NET: the CLI for win-x64, linux-x64, linux-arm64, osx-arm64 and osx-x64 (cross-published, no macOS runner needed), wheels, schemas, docs, examples, source folders |
+| `native` | the NativeAOT components (`cpp`, `python-native`) on Linux x64, Linux arm64 and Windows x64; runs the C example |
+| `publish` | merges the manifests, runs the ZOS-API gate, installs a selection into a temporary folder and removes it again, installs the wheel in a fresh virtual environment (`ultrafast.devices()`, the quickstart), checks the wheels with `twine check --strict`, and on a tag attaches the assets to a **draft** GitHub release |
+| `testpypi` | tag `vX.Y.ZrcN`: uploads the wheels to TestPyPI, in the environment `testpypi` |
+| `pypi` | tag `vX.Y.Z` or `vX.Y.ZaN`: uploads the wheels to PyPI, in the environment `pypi` |
+
+**Tag forms.** `python/pyproject.toml`, `ultrafast/__init__.py`, `Directory.Build.props`, `CITATION.cff`, the engine constant and every plugin
+(`plugin.json`, C# constant) carry the same `X.Y.Z`; the tag must be `vX.Y.Z` (final), `vX.Y.ZaN` (alpha: the wheels are built as `X.Y.ZaN`, a
+pre-release that `pip` installs only with `--pre`) or `vX.Y.ZrcN` (release candidate, uploaded to TestPyPI only; the wheels are built as `X.Y.ZrcN`).
+`UF_WHEEL_VERSION` sets the wheel version and `ultrafast.__version__`, so the same files build every alpha, every candidate and the final release. The package name
+must be `ultrafast-engine`. Any mismatch stops the run before anything is built.
+
+**Trusted publishing.** The upload jobs use GitHub OIDC (trusted publishing). No token or password exists anywhere. The jobs run in the GitHub
+environments `testpypi` and `pypi`; the repository administrator allows deployment from tags `v*` only and should add required reviewers: then the
+upload waits until a maintainer clicks *Review deployments* in the Actions page; without reviewers a tag publishes at once. Check the
+environments (`gh api repos/<owner>/<repo>/environments/pypi`) before tagging: a PyPI version can never be uploaded again.
+
+Only wheels are published, **no sdist** (the package needs the compiled engine). Linux native wheels carry a `manylinux` tag but are built on the runner's
+glibc, so they are left out of the upload until they are built in a manylinux container; the Windows native wheel and the platform-independent wheel go up.
+NativeAOT components for macOS are not built by the workflow: build them on a Mac (checklist, step 7).
+
+## Releasing: the maintainer checklist
+
+One-time setup (once per repository):
+
+* **Name:** `ultrafast-engine` is yours on PyPI and TestPyPI (`ultrafast` is taken on TestPyPI, so it cannot be rehearsed there).
+* **Trusted publishers**, on both [pypi.org](https://pypi.org/manage/account/publishing/) and [test.pypi.org](https://test.pypi.org/manage/account/publishing/)
+  ("Add a new pending publisher"): project `ultrafast-engine`, owner `JosephCodemard`, repository `UltrafastEngine`, workflow `release.yml`,
+  environment `pypi` (PyPI) / `testpypi` (TestPyPI).
+* **GitHub environments** (Settings, Environments): create `testpypi` and `pypi`, add yourself as a required reviewer, restrict deployment to tags `v*`.
+* **Documentation site:** the two steps under Documentation above.
+
+For each release:
+
+1. **Merge to `main`.** Open a pull request from the development branch; merge it when the full tier of CI is green. Tag only the merge commit on `main`.
+2. **Check the version.** `python build/check_version.py` (without an argument it checks that every file agrees; with `vX.Y.Z` it also checks the tag form).
+   Bump the version in every place it lists, in one commit, before the pull request is merged.
+3. **Changelog.** The top section of `CHANGELOG.md` describes the release; for the final release set `date-released` in `CITATION.cff`.
+4. **Try it first (optional but recommended).** Actions, **Release**, **Run workflow** on the branch: it builds and smoke-tests everything and publishes nothing.
+   For a rehearsal on TestPyPI, tag `v1.0.0rc1` on `main` (`git tag v1.0.0rc1 && git push origin v1.0.0rc1`) and approve `testpypi`. In a fresh virtual environment on
+   Linux, Windows and macOS install the candidate
    (`pip install --pre --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ "ultrafast-engine[hosted]"`) and run the quickstart,
-   one strict example, `ultrafast devices` (`python -c "import ultrafast as uf; print(uf.devices())"`) and the MCP handshake (`ultrafast-mcp --workspace .` and one `tools/list`).
-7. Build the macOS NativeAOT wheel on your Mac (`./build.sh --components cpp python-native --platform osx-arm64`) and attach it with `gh release upload`.
-8. **Alpha:** tag the next alpha on `main` (for `a3`: `git tag v1.0.0a3 && git push origin v1.0.0a3`) and approve the `pypi` environment. Afterwards `pip install --pre ultrafast-engine` in a clean environment. Problems found in use are fixed in the next alpha (alphas are never re-uploaded).
-   **Final:** when the alphas have settled and the Windows checks (GPU back-ends, .NET Framework 4.8, OpticStudio) have run, set `date-released` in `CITATION.cff`, tag `v1.0.0`, approve the `pypi` environment; then `pip install "ultrafast-engine[hosted]"` works without `--pre`.
-9. A version cannot be re-uploaded to PyPI. If an upload is wrong, fix forward with the next version (a `rcN+1` on TestPyPI; the next alpha or `1.0.1` on PyPI).
+   one strict example, `python -c "import ultrafast as uf; print(uf.devices())"` and the MCP handshake (`ultrafast-mcp --workspace .` and one `tools/list`).
+5. **Tag on `main`.** Alpha: `git tag v1.0.0a3 && git push origin v1.0.0a3`. Final: `git tag v1.0.0 && git push origin v1.0.0`. Release tags are created by a maintainer only.
+   The tag starts `release.yml` and `docs.yml`. For a final release run the Windows checks (GPU back-ends, .NET Framework 4.8, OpticStudio) first.
+6. **Approve the `pypi` environment** when the run asks (Actions, the run, *Review deployments*). The wheels go to PyPI; the site for the tag goes to `gh-pages`.
+   A version cannot be uploaded twice: if an upload is wrong, fix forward with the next version (the next alpha or `1.0.1` on PyPI, the next `rcN` on TestPyPI).
+7. **macOS native assets, from a Mac** (NativeAOT does not cross-compile between operating systems):
+   `./build.sh --components cpp python-native --platform osx-arm64`, then attach the files of `dist/release-<version>/` that belong to them
+   with `gh release upload v1.0.0 <files>`. Check the archives with `python build/release_components.py check-zosapi dist/release-<version>`.
+8. **Verify the install on a clean machine**, in a fresh virtual environment or account, on Linux, Windows and macOS: `pip install ultrafast-engine[hosted]` (add
+   `--pre` for an alpha), `pipx install ultrafast-engine`, and `install.py` from the release (`python install.py --preset cli-plugins`). Run
+   `ultrafast plugins list`, the quickstart and one example with `ULTRAFAST_STRICT_OPTIONS=1`. The release does not yet attach `install.sh` / `install.bat`
+   with `components.tsv` and `SHA256SUMS` (written by `build/make_release_index.py`); attach them with `gh release upload` before you check the scripts
+   described in [Install and build](../install.md#install-with-the-scripts).
+9. **Publish the GitHub release.** The release created by the workflow is a draft: read its asset list, then publish it. For a pre-release tag, tick *pre-release*.
+   Then check the version selector on the site and that `latest` points to the final tag.
+
+## Installing plugins
+
+What a user does today (details: [Install and build](../install.md)):
+
+* **pip:** `pip install ultrafast-engine` brings the managed engine with the plugins `fitting`, `coatings`, `gpu`, `hitran`, `ao` and `twin`. There are no plugin
+  extras. The Zemax plugin is never in the wheel. A NativeAOT platform wheel cannot load plugin folders.
+* **Scripts:** `install.sh` / `install.bat` install the `ultrafast` program and the plugins you name (`--plugins coatings hitran`).
+* **`install.py`:** `python install.py --include cli plugins.hitran` (or `--preset cli-plugins`) installs components from a release; see above.
+* **A plugin folder or zip:** `ultrafast plugins install <folder or zip>` copies it to `~/.ultrafast/plugins`.
+* **Source:** `./setup.sh --cli --python --plugins fitting hitran`.
 
 ## Single-folder packages (`--cli --python ...`)
 
