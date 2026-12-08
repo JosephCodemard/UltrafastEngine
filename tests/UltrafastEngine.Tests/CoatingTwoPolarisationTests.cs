@@ -66,11 +66,11 @@ namespace UltrafastEngine.Tests
 
         // ------------------------------------------------------------------ (5) regression: one polarisation is unchanged
 
-        [Test(Category = "transform", Reference = "regression: a single-polarisation run (12-pair stack at 2 deg, Kerr + 4-photon carriers + linear r, self-steepening, two bounces) gives the numbers the code gave before WP B1 (stored 2026-12-07)", Tolerance = "1e-10 relative")]
+        [Test(Category = "transform", Reference = "regression: a single-polarisation run (12-pair stack at 2 deg, Kerr + 4-photon carriers + linear r, self-steepening, two bounces) gives the numbers the code gave before WP B1 (stored 2026-12-07; Level 1 carriers, the model of that code)", Tolerance = "1e-10 relative")]
         public void OnePolarisation_IsUnchangedByTheTwoPolarisationPath()
         {
             JsonObject Op() => O("kind", "coating", "stack", QwStack(), "n2M2PerW", QwN2(), "aoiDeg", 2.0, "areaM2", Area,
-                "carriers", O("material", "H", "order", 4, "sigmaK", 1e-62, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15));
+                "carriers", O("material", "H", "order", 4, "sigmaK", 1e-62, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15, "model", "level1"));
             var r = Go(Sys(Tr("m", new[] { Op(), Op() })), Run(Pulse(60e-15, 3e9), true, 2048, 4e-12));
             var a = r.Output.Ax; int n = a.Length;
             Assert.Close(0.00019150457755398714, r.Output.TotalEnergyJ(), 1e-10, 0, "output energy");

@@ -80,11 +80,34 @@ namespace UltrafastEngine.Tests
         }
     }
 
+    /// <summary>Where the Drude 1 / omega^2 of the free-carrier polarisation sits in the first-order reference (review point (a) of B3).</summary>
+    internal enum DrudeForm
+    {
+        /// <summary>The carrier's Drude index at every frequency: P = d eps(omega_c, rho(t)) e(t) (Level 1's).</summary>
+        Carrier,
+        /// <summary>Electrons born at rest (the FDTD's dJ/dt = eps0 omega_p^2(t) E): P(omega) = F[d eps(omega_c, rho) e](omega) (omega_c / omega)^2, the 1 / omega^2
+        /// at the output frequency.</summary>
+        BornAtRest,
+        /// <summary>J = rho(t) v(t), v = (e / m) int E dt (electrons that share the drift velocity of the others): P(omega) = (omega_c / omega)
+        /// F[d eps(omega_c, rho) F^-1[(omega_c / omega') S_e]](omega), one 1 / omega' of the input frequency inside the product, one 1 / omega of the output.</summary>
+        Drift
+    }
+
     internal sealed class BornOptions
     {
-        public bool TimeResolved = true, PerFrequencyReadout = true, OmegaFactor = true, Kerr, Carriers, FrequencyResolvedDrude;
+        public bool TimeResolved = true, PerFrequencyReadout = true, OmegaFactor = true, Kerr, Carriers;
+        public DrudeForm Drude = DrudeForm.Carrier;
+        /// <summary>The earlier switch: true is <see cref="DrudeForm.BornAtRest"/>.</summary>
+        public bool FrequencyResolvedDrude { get => Drude == DrudeForm.BornAtRest; set => Drude = value ? DrudeForm.BornAtRest : DrudeForm.Carrier; }
+        /// <summary>The K-photon loss as the FDTD's real current J_ion = alpha(t) E (P = J / (-i omega): weight omega_c / omega at the output frequency) instead of
+        /// an imaginary index at the carrier.</summary>
+        public bool IonisationCurrent;
         /// <summary>Generation from the trailing one-period average of the local intensity (what the FDTD does: a lag of half a period and a box filter).</summary>
         public bool PeriodAverage;
+        /// <summary>Sign of the half-period shift of <see cref="PeriodAverage"/>: +1 the trailing average (a delay of T / 2), -1 the leading one (review point (b)).</summary>
+        public double PeriodAverageSign = 1;
+        /// <summary>Products in time on an envelope grid this many times finer (spectral zero padding of the field): no aliasing of rho(t) e(t).</summary>
+        public int Upsample = 1;
     }
 
     internal sealed class BornResult
@@ -93,51 +116,69 @@ namespace UltrafastEngine.Tests
         public double MeanDensityM3 = double.NaN, IonisationFluenceJM2 = double.NaN, Q = double.NaN;
     }
 
-    /// <summary>First-order (Born) reflection of a time-varying index change inside a lossless stack at normal incidence (s): see the file header.</summary>
-    internal static class TimeResolvedFirstOrder
+    /// <summary>Gauss-Legendre depth samples of the nonlinear layers of a stack (6 points on panels no wider than 1/12 of the shortest standing-wave half
+    /// period at the top of the band).</summary>
+    internal static class DepthSamples
     {
-        private static readonly double[] GaussX = { -0.9324695142031521, -0.6612093864662645, -0.2386191860831969, 0.2386191860831969, 0.6612093864662645, 0.9324695142031521 };
-        private static readonly double[] GaussW = { 0.1713244923791704, 0.3607615730481386, 0.4679139345726910, 0.4679139345726910, 0.3607615730481386, 0.1713244923791704 };
+        public static readonly double[] GaussX = { -0.9324695142031521, -0.6612093864662645, -0.2386191860831969, 0.2386191860831969, 0.6612093864662645, 0.9324695142031521 };
+        public static readonly double[] GaussW = { 0.1713244923791704, 0.3607615730481386, 0.4679139345726910, 0.4679139345726910, 0.3607615730481386, 0.1713244923791704 };
 
-        public static BornResult Run(NonlinearProblem pr, BornOptions opt)
+        public static List<(int l, double y, double wgt)> For(NonlinearProblem pr, bool kerr, double wMax, int perHalfPeriod = 12)
         {
-            if (Math.Abs(pr.ThetaRad) > 1e-12 || pr.IsP) throw new ArgumentException("normal incidence, s");
-            var g = pr.Grid; int N = g.N; double wc = pr.OmegaC, C = NonlinearProblem.C;
-            var st = pr.Stack; double n0 = st.Incident.IndexAt(wc);
-            var a = pr.Incident; var S = g.Spectrum(a);
-            var sols = new PolSolution[N]; var r = new Complex[N];
-            Parallel.For(0, N, k => { double w = wc + g.Omega[k]; if (w > 0.2 * wc) { sols[k] = ThinFilmFields.Solve(st.Incident, st.Substrate, st.Layers, w, 0, false); r[k] = sols[k].R; } });
-            var sc = ThinFilmFields.Solve(st.Incident, st.Substrate, st.Layers, wc, 0, false); var rc = sc.R;
-            var car = pr.Carriers; int K = car?.K ?? 1;
-            double wMax = wc + g.Omega.Max();
+            var st = pr.Stack; double wc = pr.OmegaC, C = NonlinearProblem.C; var car = pr.Carriers;
             var samples = new List<(int l, double y, double wgt)>();
             for (int l = 0; l < st.Layers.Count; l++)
             {
-                bool kerrL = opt.Kerr && pr.N2[l] != 0, carL = car != null && car.Layer[l];
+                bool kerrL = kerr && pr.N2[l] != 0, carL = car != null && car.Layer[l];
                 if (!kerrL && !carL) continue;
                 double n = st.Layers[l].Material.IndexAt(wc), d = st.Layers[l].ThicknessM;
                 if (!(d > 0)) continue;
                 double half = Math.PI / (n * wMax / C);
-                int panels = Math.Max(1, (int)Math.Ceiling(d / (half / 12)));
+                int panels = Math.Max(1, (int)Math.Ceiling(d / (half / perHalfPeriod)));
                 double h = d / panels;
                 for (int p = 0; p < panels; p++)
                     for (int j = 0; j < 6; j++) samples.Add((l, p * h + 0.5 * h * (1 + GaussX[j]), 0.5 * h * GaussW[j]));
             }
-            double dt = g.Dt, hbar = PlasmaResponse.RateConstants.HbarJS;
+            return samples;
+        }
+    }
+
+    /// <summary>First-order (Born) reflection of a time-varying index change inside a lossless stack at normal incidence (s): see the file header.</summary>
+    internal static class TimeResolvedFirstOrder
+    {
+        public static BornResult Run(NonlinearProblem pr, BornOptions opt)
+        {
+            if (Math.Abs(pr.ThetaRad) > 1e-12 || pr.IsP) throw new ArgumentException("normal incidence, s");
+            var g = pr.Grid; int N = g.N; double wc = pr.OmegaC, C = NonlinearProblem.C;
+            int U = Math.Max(1, opt.Upsample);
+            var G = U == 1 ? g : new EnvelopeGrid(N * U, g.Dt / U); int NG = G.N;
+            var map = new int[N]; for (int k = 0; k < N; k++) map[k] = k < N / 2 ? k : NG - N + k;
+            Complex[] Embed(Func<int, Complex> f) { var x = new Complex[NG]; for (int k = 0; k < N; k++) x[map[k]] = f(k); return x; }
+            var st = pr.Stack; double n0 = st.Incident.IndexAt(wc);
+            var S = g.Spectrum(pr.Incident);
+            var a = U == 1 ? pr.Incident : G.Time(Embed(k => S[k]));
+            var sols = new PolSolution[N]; var r = new Complex[N];
+            Parallel.For(0, N, k => { double w = wc + g.Omega[k]; if (w > 0.2 * wc) { sols[k] = ThinFilmFields.Solve(st.Incident, st.Substrate, st.Layers, w, 0, false); r[k] = sols[k].R; } });
+            var sc = ThinFilmFields.Solve(st.Incident, st.Substrate, st.Layers, wc, 0, false); var rc = sc.R;
+            var car = pr.Carriers; int K = car?.K ?? 1;
+            var samples = DepthSamples.For(pr, opt.Kerr, wc + g.Omega.Max());
+            double dt = G.Dt, hbar = PlasmaResponse.RateConstants.HbarJS, T = 2 * Math.PI / wc;
             double IK = a.Sum(z => Math.Pow(z.Magnitude * z.Magnitude, K)) * dt;
+            // the Drift form's 1 / omega' of the input frequency (absolute frequency wc + Omega of the fine grid)
+            var inv = new double[NG]; for (int k = 0; k < NG; k++) { double w = wc + G.Omega[k]; inv[k] = w > 0.2 * wc ? wc / w : 0; }
             var dA = new Complex[N]; double qNum = 0, qDen = 0, rhoSum = 0, lenSum = 0; object gate = new object();
             Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(0, samples.Count), range =>
             {
                 var local = new Complex[N]; double lq = 0, ld = 0, lr = 0, ll = 0;
-                var Ek = new Complex[N]; var x = new Complex[N]; var eps = new Complex[N]; var epsD = new Complex[N];
+                var Ek = new Complex[N]; var x = new Complex[NG]; var eps = new Complex[NG]; var epsD = new Complex[NG]; var epsI = new Complex[NG];
                 for (int s = range.Item1; s < range.Item2; s++)
                 {
                     var (l, y, wgt) = samples[s];
                     double n = st.Layers[l].Material.IndexAt(wc), ratio = n / n0;
                     var Ec = sc.Layers[l].At(y).B;
                     for (int k = 0; k < N; k++) Ek[k] = sols[k] == null ? Complex.Zero : sols[k].Layers[l].At(y).B;
-                    for (int k = 0; k < N; k++) x[k] = S[k] * Ek[k];
-                    var eTR = g.Time(x);
+                    var xs = Embed(k => S[k] * Ek[k]);
+                    var eTR = G.Time(xs);
                     var e = opt.TimeResolved ? eTR : a.Select(z => z * Ec).ToArray();
                     bool carL = car != null && car.Layer[l], kerrL = opt.Kerr && pr.N2[l] != 0;
                     if (carL)
@@ -145,44 +186,55 @@ namespace UltrafastEngine.Tests
                         double num = 0; foreach (var z in eTR) num += Math.Pow(ratio * (z.Real * z.Real + z.Imaginary * z.Imaginary), K);
                         lq += wgt * num * dt; ld += wgt * Math.Pow(ratio * (Ec.Real * Ec.Real + Ec.Imaginary * Ec.Imaginary), K);
                     }
-                    Array.Clear(eps, 0, N); Array.Clear(epsD, 0, N);
+                    Array.Clear(eps, 0, NG); Array.Clear(epsD, 0, NG); Array.Clear(epsI, 0, NG);
                     bool any = false;
-                    if (kerrL) { any = true; for (int t = 0; t < N; t++) eps[t] += 2 * n * pr.N2[l] * ratio * (e[t].Real * e[t].Real + e[t].Imaginary * e[t].Imaginary); }
+                    if (kerrL) { any = true; for (int t = 0; t < NG; t++) eps[t] += 2 * n * pr.N2[l] * ratio * (e[t].Real * e[t].Real + e[t].Imaginary * e[t].Imaginary); }
                     if (carL && opt.Carriers)
                     {
                         any = true;
                         double rho = 0, iPrev = 0;
-                        var il = new double[N];
-                        for (int t = 0; t < N; t++) il[t] = ratio * (e[t].Real * e[t].Real + e[t].Imaginary * e[t].Imaginary);
+                        var il = new double[NG];
+                        for (int t = 0; t < NG; t++) il[t] = ratio * (e[t].Real * e[t].Real + e[t].Imaginary * e[t].Imaginary);
                         if (opt.PeriodAverage)
                         {
-                            double T = 2 * Math.PI / wc;
-                            var sp = g.Spectrum(il.Select(v => (Complex)v).ToArray());
-                            for (int k = 0; k < N; k++) { double u = g.Omega[k] * T / 2; sp[k] *= Complex.Exp(Complex.ImaginaryOne * u) * (Math.Abs(u) < 1e-12 ? 1 : Math.Sin(u) / u); }
-                            var back = g.Time(sp); for (int t = 0; t < N; t++) il[t] = Math.Max(0, back[t].Real);
+                            var sp = G.Spectrum(il.Select(v => (Complex)v).ToArray());
+                            for (int k = 0; k < NG; k++) { double u = G.Omega[k] * T / 2; sp[k] *= Complex.Exp(Complex.ImaginaryOne * opt.PeriodAverageSign * u) * (Math.Abs(u) < 1e-12 ? 1 : Math.Sin(u) / u); }
+                            var back = G.Time(sp); for (int t = 0; t < NG; t++) il[t] = Math.Max(0, back[t].Real);
                         }
-                        for (int t = 0; t < N; t++)
+                        for (int t = 0; t < NG; t++)
                         {
                             double I = il[t];
                             if (t > 0) rho += 0.5 * (car.Rate(iPrev) + car.Rate(I)) * dt;
                             iPrev = I;
                             var dr = car.Plasma.Drude(rho, wc, n);
                             var dEps = 2 * n * new Complex(dr.Re, dr.Im);
-                            if (opt.FrequencyResolvedDrude) epsD[t] = dEps; else eps[t] += dEps;
-                            eps[t] += 2 * n * Complex.ImaginaryOne * car.IonisationIm(I, wc);
+                            if (opt.Drude == DrudeForm.Carrier) eps[t] += dEps; else epsD[t] = dEps;
+                            var ion = 2 * n * Complex.ImaginaryOne * car.IonisationIm(I, wc);
+                            if (opt.IonisationCurrent) epsI[t] = ion; else eps[t] += ion;
                         }
                         lr += wgt * rho; ll += wgt;
                     }
                     if (!any) continue;
-                    for (int t = 0; t < N; t++) x[t] = eps[t] * e[t];
-                    var P = g.Spectrum(x);
-                    Complex[] PD = null;
-                    if (opt.FrequencyResolvedDrude) { for (int t = 0; t < N; t++) x[t] = epsD[t] * e[t]; PD = g.Spectrum(x); }
+                    for (int t = 0; t < NG; t++) x[t] = eps[t] * e[t];
+                    var P = G.Spectrum(x);
+                    Complex[] PD = null, PI = null;
+                    if (carL && opt.Carriers && opt.Drude == DrudeForm.BornAtRest) { for (int t = 0; t < NG; t++) x[t] = epsD[t] * e[t]; PD = G.Spectrum(x); }
+                    if (carL && opt.Carriers && opt.Drude == DrudeForm.Drift)
+                    {
+                        var se = opt.TimeResolved ? (Complex[])xs.Clone() : Embed(k => S[k] * Ec);
+                        for (int k = 0; k < NG; k++) se[k] *= inv[k];
+                        var v = G.Time(se);
+                        for (int t = 0; t < NG; t++) x[t] = epsD[t] * v[t]; PD = G.Spectrum(x);
+                    }
+                    if (carL && opt.Carriers && opt.IonisationCurrent) { for (int t = 0; t < NG; t++) x[t] = epsI[t] * e[t]; PI = G.Spectrum(x); }
                     for (int k = 0; k < N; k++)
                     {
                         if (sols[k] == null) continue;
+                        int kf = map[k];
                         double w = wc + g.Omega[k], kk = (opt.OmegaFactor ? w : wc) / C;
-                        var tot = P[k]; if (PD != null) tot += PD[k] * (wc / w) * (wc / w);
+                        var tot = P[kf];
+                        if (PD != null) tot += PD[kf] * (opt.Drude == DrudeForm.BornAtRest ? (wc / w) * (wc / w) : wc / w);
+                        if (PI != null) tot += PI[kf] * (wc / w);
                         var read = opt.PerFrequencyReadout ? Ek[k] : Ec * r[k] / rc;
                         local[k] += wgt * Complex.ImaginaryOne * kk / (2 * n0) * read * tot;
                     }
@@ -199,6 +251,96 @@ namespace UltrafastEngine.Tests
                 res.Q = qNum / (qDen * IK);
                 if (lenSum > 0) { res.MeanDensityM3 = rhoSum / lenSum; res.IonisationFluenceJM2 = K * hbar * wc * rhoSum; }
             }
+            return res;
+        }
+    }
+
+    /// <summary>
+    /// The first-order reflection with the FDTD's own carrier-resolved physics on the exact (continuous) linear internal field: the real field
+    /// E(z, t) = E0 Re[e(z, t) e^{-i omega_c t}] on a grid of <c>upsample</c> samples per envelope step, the generation from the trailing one-period average
+    /// of E^2 (a continuous box filter: the 2 omega_c ripple that survives when the envelope changes within a period is kept; <c>ripple</c> false filters the
+    /// envelope intensity instead), electrons born at rest (d^2 P / dt^2 = eps0 omega_p^2(t) E), the K-photon loss as the real current J_ion = alpha(t) E,
+    /// the Kerr polarisation chi3 E^3 (chi3 = (4/3) n^2 eps0 c n2); the polarisation is demodulated and read out with E(z, omega). What separates it from the
+    /// FDTD: the lattice (cells, Courant number, time step) and the second order.
+    /// </summary>
+    internal static class CarrierResolvedFirstOrder
+    {
+        public static BornResult Run(NonlinearProblem pr, bool kerr, bool carriers, int upsample = 16, bool ripple = true)
+        {
+            if (Math.Abs(pr.ThetaRad) > 1e-12 || pr.IsP) throw new ArgumentException("normal incidence, s");
+            var g = pr.Grid; int N = g.N; double wc = pr.OmegaC, C = NonlinearProblem.C, eps0 = PlasmaResponse.RateConstants.Eps0FPerM;
+            var G = new EnvelopeGrid(N * upsample, g.Dt / upsample); int NG = G.N;
+            var map = new int[N]; for (int k = 0; k < N; k++) map[k] = k < N / 2 ? k : NG - N + k;
+            var st = pr.Stack; double n0 = st.Incident.IndexAt(wc), E0 = Math.Sqrt(2 / (n0 * eps0 * C));
+            var S = g.Spectrum(pr.Incident);
+            var sols = new PolSolution[N]; var r = new Complex[N];
+            Parallel.For(0, N, k => { double w = wc + g.Omega[k]; if (w > 0.2 * wc) { sols[k] = ThinFilmFields.Solve(st.Incident, st.Substrate, st.Layers, w, 0, false); r[k] = sols[k].R; } });
+            var car = carriers ? pr.Carriers : null; int K = car?.K ?? 1;
+            var samples = DepthSamples.For(pr, kerr, wc + g.Omega.Max());
+            if (car == null) samples = samples.Where(sm => pr.N2[sm.l] != 0).ToList();
+            double dt = G.Dt, T = 2 * Math.PI / wc, hbar = PlasmaResponse.RateConstants.HbarJS;
+            double wp2PerRho = car != null ? wc * wc / car.Plasma.CriticalDensityM3(wc) : 0;
+            var ph = new Complex[NG]; for (int t = 0; t < NG; t++) ph[t] = Complex.Exp(-Complex.ImaginaryOne * wc * G.T[t]);
+            var box = new Complex[NG];
+            for (int k = 0; k < NG; k++) { double u = G.Omega[k] * T / 2; box[k] = Complex.Exp(Complex.ImaginaryOne * u) * (Math.Abs(u) < 1e-12 ? 1 : Math.Sin(u) / u); }
+            var dA = new Complex[N]; double rhoSum = 0, lenSum = 0; object gate = new object();
+            Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(0, samples.Count), range =>
+            {
+                var local = new Complex[N]; double lr = 0, ll = 0;
+                var Ek = new Complex[N]; var pol = new Complex[NG]; var jd = new Complex[NG]; var ji = new Complex[NG]; var er = new double[NG];
+                for (int s = range.Item1; s < range.Item2; s++)
+                {
+                    var (l, y, wgt) = samples[s];
+                    double n = st.Layers[l].Material.IndexAt(wc);
+                    bool carL = car != null && car.Layer[l], kerrL = kerr && pr.N2[l] != 0;
+                    if (!carL && !kerrL) continue;
+                    for (int k = 0; k < N; k++) Ek[k] = sols[k] == null ? Complex.Zero : sols[k].Layers[l].At(y).B;
+                    var xs = new Complex[NG]; for (int k = 0; k < N; k++) xs[map[k]] = S[k] * Ek[k];
+                    var e = G.Time(xs);
+                    for (int t = 0; t < NG; t++) er[t] = E0 * (e[t] * ph[t]).Real;
+                    Array.Clear(pol, 0, NG); Array.Clear(jd, 0, NG); Array.Clear(ji, 0, NG);
+                    if (kerrL) { double chi3 = 4.0 / 3.0 * n * n * eps0 * C * pr.N2[l]; for (int t = 0; t < NG; t++) pol[t] = chi3 * er[t] * er[t] * er[t]; }
+                    if (carL)
+                    {
+                        // I_loc = n eps0 c <E^2>_T (trailing one-period average)
+                        var sq = new Complex[NG];
+                        if (ripple) for (int t = 0; t < NG; t++) sq[t] = n * eps0 * C * er[t] * er[t];
+                        else for (int t = 0; t < NG; t++) sq[t] = n / n0 * (e[t].Real * e[t].Real + e[t].Imaginary * e[t].Imaginary);
+                        var sp = G.Spectrum(sq); for (int k = 0; k < NG; k++) sp[k] *= box[k];
+                        var il = G.Time(sp);
+                        double rho = 0, rPrev = 0;
+                        for (int t = 0; t < NG; t++)
+                        {
+                            double I = Math.Max(0, il[t].Real), rate = car.Rate(I);
+                            if (t > 0) rho += 0.5 * (rPrev + rate) * dt;
+                            rPrev = rate;
+                            jd[t] = wp2PerRho * rho * er[t];
+                            if (car.Plasma.Absorption && !double.IsInfinity(car.CollisionTimeS)) throw new NotSupportedException("collisions: not in the reference");
+                            ji[t] = car.K * hbar * wc * car.SigmaK * car.NeutralDensityM3 * Math.Pow(I, car.K - 1) * n * C * er[t];
+                        }
+                        lr += wgt * rho; ll += wgt;
+                    }
+                    // demodulate (x 2 / E0 e^{+i omega_c t}) and read out
+                    Complex[] Dm(Complex[] v) { var y2 = new Complex[NG]; for (int t = 0; t < NG; t++) y2[t] = v[t] * 2 / E0 * Complex.Conjugate(ph[t]); return G.Spectrum(y2); }
+                    var Pk = kerrL ? Dm(pol) : null; var Pd = carL ? Dm(jd) : null; var Pi = carL ? Dm(ji) : null;
+                    for (int k = 0; k < N; k++)
+                    {
+                        if (sols[k] == null) continue;
+                        int kf = map[k]; double w = wc + g.Omega[k];
+                        Complex tot = 0;
+                        if (Pk != null) tot += Pk[kf];
+                        if (Pd != null) tot += -Pd[kf] / (w * w) + Pi[kf] / (-Complex.ImaginaryOne * w);
+                        local[k] += wgt * Complex.ImaginaryOne * w / C / (2 * n0) * Ek[k] * tot;
+                    }
+                }
+                lock (gate) { for (int k = 0; k < N; k++) dA[k] += local[k]; rhoSum += lr; lenSum += ll; }
+            });
+            var outS = new Complex[N];
+            for (int k = 0; k < N; k++) outS[k] = r[k] * S[k] + dA[k];
+            var o = new NonlinearOutput { Level = "carrier-resolved first order", Reflected = g.Time(outS) };
+            pr.Finish(o);
+            var res = new BornResult { Output = o };
+            if (car != null && lenSum > 0) res.MeanDensityM3 = rhoSum / lenSum;
             return res;
         }
     }
@@ -245,10 +387,11 @@ namespace UltrafastEngine.Tests
             return 1e23 / (rho1PerSigma * nw.CarrierEtaKIntegralM / nw.CarrierThicknessM);
         }
 
-        public static JsonObject Carriers(double sigma, int K, bool? frequencyResolved = null)
+        public static JsonObject Carriers(double sigma, int K, bool? frequencyResolved = null, string model = null)
         {
             var c = O("material", "H", "order", K, "sigmaK", sigma, "neutralDensityM3", 2e28, "effectiveMass", 0.5);
             if (frequencyResolved.HasValue) c.Set("frequencyResolved", frequencyResolved.Value);
+            if (model != null) c.Set("model", model);
             return c;
         }
 
@@ -297,8 +440,8 @@ namespace UltrafastEngine.Tests
             else row.ShB0R0 = row.ShBG1R0 = row.ShBG0R1 = double.NaN;
             if (op)
             {
-                var (d, sh, ab) = Operator(s, frozen, pr, tauFs, gddFs2, null, Carriers(sigma, K, false));
-                var (_, shFr, _) = Operator(s, frozen, pr, tauFs, gddFs2, null, Carriers(sigma, K, true));
+                var (d, sh, ab) = Operator(s, frozen, pr, tauFs, gddFs2, null, Carriers(sigma, K, false, "level1"));
+                var (_, shFr, _) = Operator(s, frozen, pr, tauFs, gddFs2, null, Carriers(sigma, K, true, "level1"));
                 row.OpD = d; row.OpSh = sh; row.OpShFr = shFr; row.OpA = ab;
             }
             else row.OpD = row.OpSh = row.OpShFr = row.OpA = double.NaN;
@@ -498,4 +641,137 @@ namespace UltrafastEngine.Tests
             log("written " + path);
         }
     }
+    /// <summary>The B3b experiments on the open review points of B3 (docs/design/notes/b3b.internal.md): where the Drude 1 / omega sits, the ionisation
+    /// current, the envelope grid, the carrier-resolved first-order reference, the sign of the half-period lag, Kerr and carriers together.</summary>
+    internal static class B3bExperiment
+    {
+        private static string F(double v, string f = "F4") => double.IsNaN(v) ? "-" : v.ToString(f, CultureInfo.InvariantCulture);
+        public static int LPpw = 192;
+        public static double[] LTaus = { 20, 30, 50, 120, 300 };
+        public static string LStacks;
+
+        public static void Run(string path, Action<string> log, string parts)
+        {
+            var sb = new StringBuilder();
+            void W(string line) { sb.AppendLine(line); File.WriteAllText(path, sb.ToString()); }
+            bool Part(string p) => string.IsNullOrEmpty(parts) || parts.Contains(p);
+            int ppw = 192;
+            if (Part("a"))
+            {
+                W("## (a) Where the Drude 1 / omega sits, the ionisation current, the envelope grid: blue shift of the first-order references / FDTD (K = 1, 3; ppw " + ppw + ")");
+                W("");
+                W("Columns: Born with the carrier Drude (B3's), born at rest (1 / omega^2 at the output: the FDTD's J), drift (J = rho v: 1 / omega' inside, 1 / omega outside), "
+                  + "born at rest + ionisation as a real current (1 / omega), the same + trailing period average, the same on a 4x finer envelope grid; CR = carrier-resolved first order "
+                  + "(real field, continuous ring average, the FDTD's physics without its lattice), CR without the 2 omega_c ripple. Then density and carrier phase at the peak of CR / FDTD.");
+                W("");
+                W("| stack | K | tau fs | L3 shift rad/s | carrier | at rest | drift | rest + Jion | + period avg | + grid x4 | CR | CR no ripple | CR density | CR phase | at rest + Jion + avg phase |");
+                W("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+                foreach (var s in Item3Stack.All())
+                {
+                    var frozen = s.Frozen();
+                    foreach (int K in new[] { 1, 3 })
+                    {
+                        double sigma = Item3Experiment.CalibratedSigma(s, K);
+                        foreach (double tau in new[] { 20.0, 30.0, 50.0 })
+                        {
+                            if (K == 1 && tau == 50) continue;
+                            var pr = NonlinearProblem.FromJson(s.Request(tau, s.CarrierIntensityWM2, null, Item3Experiment.Carriers(sigma, K), ppw, 0, frozen), true);
+                            var l3 = Fdtd1D.Run(pr, false, true);
+                            double sh3 = l3.Values["centroidShiftRadPerS"], ph3 = l3.Values["bRad"], d3 = l3.Values["meanCarrierDensityM3"];
+                            double Sh(BornOptions o) => TimeResolvedFirstOrder.Run(pr, o).Output.Values["centroidShiftRadPerS"] / sh3;
+                            var full = new BornOptions { Carriers = true, Drude = DrudeForm.BornAtRest, IonisationCurrent = true, PeriodAverage = true };
+                            var fullRes = TimeResolvedFirstOrder.Run(pr, full);
+                            var cr = CarrierResolvedFirstOrder.Run(pr, false, true);
+                            var crn = CarrierResolvedFirstOrder.Run(pr, false, true, ripple: false);
+                            W($"| {s.Key} | {K} | {tau} | {F(sh3, "E3")} | {F(Sh(new BornOptions { Carriers = true }))} | {F(Sh(new BornOptions { Carriers = true, Drude = DrudeForm.BornAtRest }))} | {F(Sh(new BornOptions { Carriers = true, Drude = DrudeForm.Drift }))} | {F(Sh(new BornOptions { Carriers = true, Drude = DrudeForm.BornAtRest, IonisationCurrent = true }))} | {F(fullRes.Output.Values["centroidShiftRadPerS"] / sh3)} | {F(Sh(new BornOptions { Carriers = true, Drude = DrudeForm.BornAtRest, IonisationCurrent = true, PeriodAverage = true, Upsample = 4 }))} | {F(cr.Output.Values["centroidShiftRadPerS"] / sh3)} | {F(crn.Output.Values["centroidShiftRadPerS"] / sh3)} | {F(cr.MeanDensityM3 / d3)} | {F(cr.Output.Values["bRad"] / ph3)} | {F(fullRes.Output.Values["bRad"] / ph3)} |");
+                            log($"(a) {s.Key} K {K} tau {tau} done");
+                        }
+                    }
+                }
+            }
+            if (Part("b"))
+            {
+                W(""); W("## (b) Sign of the half-period lag: carrier phase at the peak / FDTD (born at rest, ionisation current), trailing (+) and leading (-) average, none; "
+                  + "the FDTD phase at the peak converges at first order in 1 / ppw, so it is extrapolated: phi_inf = 2 phi_384 - phi_192"); W("");
+                W("| stack | tau fs | FDTD 192 | FDTD 384 | FDTD extrapolated | no average | trailing (+T/2) | leading (-T/2) | CR |"); W("|---|---|---|---|---|---|---|---|---|");
+                foreach (var s in Item3Stack.All())
+                {
+                    var frozen = s.Frozen(); double sigma = Item3Experiment.CalibratedSigma(s, 3);
+                    foreach (double tau in new[] { 30.0, 120.0 })
+                    {
+                        var pr = NonlinearProblem.FromJson(s.Request(tau, s.CarrierIntensityWM2, null, Item3Experiment.Carriers(sigma, 3), 192, 0, frozen), true);
+                        var pr4 = NonlinearProblem.FromJson(s.Request(tau, s.CarrierIntensityWM2, null, Item3Experiment.Carriers(sigma, 3), 384, 0, frozen), true);
+                        double p192 = Fdtd1D.Run(pr, false, true).Values["bRad"], p384 = Fdtd1D.Run(pr4, false, true).Values["bRad"], ph3 = 2 * p384 - p192;
+                        double Ph(bool avg, double sg) => TimeResolvedFirstOrder.Run(pr, new BornOptions { Carriers = true, Drude = DrudeForm.BornAtRest, IonisationCurrent = true, PeriodAverage = avg, PeriodAverageSign = sg }).Output.Values["bRad"] / ph3;
+                        W($"| {s.Key} | {tau} | {F(p192, "E4")} | {F(p384, "E4")} | {F(ph3, "E4")} | {F(Ph(false, 1))} | {F(Ph(true, 1))} | {F(Ph(true, -1))} | {F(CarrierResolvedFirstOrder.Run(pr, false, true).Output.Values["bRad"] / ph3)} |");
+                        log($"(b) {s.Key} {tau}");
+                    }
+                }
+            }
+            if (Part("l"))
+            {
+                W(""); W("## Level 1.5 operator against the FDTD (K = 3, Kerr off; ppw " + LPpw + "): d = |op / L3 - 1|, and op / L3"); W("");
+                W("| stack | tau fs | Q | L1 op density | L1.5 op density | L1 op shift | L1.5 op shift | L1 op absorbed | L1.5 op absorbed | L1 op s | L1.5 op s |");
+                W("|---|---|---|---|---|---|---|---|---|---|---|");
+                foreach (var s in Item3Stack.All())
+                {
+                    if (LStacks != null && !LStacks.Contains(s.Key)) continue;
+                    var frozen = s.Frozen(); double sigma = Item3Experiment.CalibratedSigma(s, 3);
+                    foreach (double tau in LTaus)
+                    {
+                        var pr = NonlinearProblem.FromJson(s.Request(tau, s.CarrierIntensityWM2, null, Item3Experiment.Carriers(sigma, 3), LPpw, 0, frozen), true);
+                        var l3 = Fdtd1D.Run(pr, false, true);
+                        double d3 = l3.Values["meanCarrierDensityM3"], sh3 = l3.Values["centroidShiftRadPerS"], a3 = l3.AbsorbedFraction;
+                        var sw1 = System.Diagnostics.Stopwatch.StartNew();
+                        var o1 = Item3Experiment.Operator(s, frozen, pr, tau, 0, null, Item3Experiment.Carriers(sigma, 3, true, "level1")); double t1 = sw1.Elapsed.TotalSeconds;
+                        sw1.Restart();
+                        var o15 = Item3Experiment.Operator(s, frozen, pr, tau, 0, null, Item3Experiment.Carriers(sigma, 3, true, "level1.5")); double t15 = sw1.Elapsed.TotalSeconds;
+                        double q = TimeResolvedFirstOrder.Run(pr, new BornOptions { Carriers = true }).Q;
+                        W($"| {s.Key} | {tau} | {F(q)} | {F(o1.density / d3)} | {F(o15.density / d3)} | {F(o1.shift / sh3)} | {F(o15.shift / sh3)} | {F(o1.absorbed / a3)} | {F(o15.absorbed / a3)} | {F(t1, "F2")} | {F(t15, "F2")} |");
+                        log($"(l) {s.Key} {tau}: L1.5 density {o15.density / d3:F4} shift {o15.shift / sh3:F4} abs {o15.absorbed / a3:F4}");
+                    }
+                }
+            }
+            if (Part("g"))
+            {
+                W(""); W("## Group delay over the band: chi_c = |GD(omega_c)| / tau, chi_band = max |GD| over the intensity FWHM band / tau, x = Delta omega_FWHM / omega_c"); W("");
+                W("| stack | tau fs | chi_c | chi_band | chi_band(1/e^2) | x |"); W("|---|---|---|---|---|---|");
+                foreach (var s in Item3Stack.All())
+                {
+                    var pr0 = NonlinearProblem.FromJson(s.Request(300, s.CarrierIntensityWM2, null, null, 96, 0, s.Frozen()), true);
+                    foreach (double tau in Item3Experiment.Taus)
+                    {
+                        double dw = 4 * Math.Log(2) / (tau * 1e-15), m1 = 0, m2 = 0;
+                        for (int i = -100; i <= 100; i++) { double gd = Math.Abs(pr0.GroupDelayS(pr0.OmegaC + dw / 2 * i / 100.0)); m1 = Math.Max(m1, gd); gd = Math.Abs(pr0.GroupDelayS(pr0.OmegaC + dw / 2 * 1.699 * i / 100.0)); m2 = Math.Max(m2, gd); }
+                        W($"| {s.Key} | {tau} | {F(Math.Abs(pr0.GroupDelayS(pr0.OmegaC)) / (tau * 1e-15), "F3")} | {F(m1 / (tau * 1e-15), "F3")} | {F(m2 / (tau * 1e-15), "F3")} | {F(dw / pr0.OmegaC, "F4")} |");
+                    }
+                }
+            }
+            if (Part("e"))
+            {
+                W(""); W("## (e) Kerr and carriers together at 30 fs: centroid shifts (rad/s), FDTD and first order (born at rest, ionisation current, period average)"); W("");
+                W("| stack | I0 factor | L3 Kerr+car | L3 car | L3 Kerr | L3 sum - both | Born Kerr+car | Born car | Born Kerr | CR Kerr | Born/L3 both | (Born car + L3 Kerr)/L3 both |");
+                W("|---|---|---|---|---|---|---|---|---|---|---|---|");
+                foreach (var s in Item3Stack.All())
+                {
+                    var frozen = s.Frozen(); double sigma = Item3Experiment.CalibratedSigma(s, 3);
+                    foreach (double f in new[] { 0.5, 1.0 })
+                    {
+                        var c = Item3Experiment.Carriers(sigma * Math.Pow(1 / f, 3) , 3);
+                        var pr = NonlinearProblem.FromJson(s.Request(30, f * s.CarrierIntensityWM2, s.N2, c, ppw, 0, frozen), true);
+                        double both = Fdtd1D.Run(pr, true, true).Values["centroidShiftRadPerS"], car = Fdtd1D.Run(pr, false, true).Values["centroidShiftRadPerS"], ker = Fdtd1D.Run(pr, true, false).Values["centroidShiftRadPerS"];
+                        var o = new BornOptions { Carriers = true, Drude = DrudeForm.BornAtRest, IonisationCurrent = true, PeriodAverage = true };
+                        double bb = TimeResolvedFirstOrder.Run(pr, new BornOptions { Carriers = true, Kerr = true, Drude = DrudeForm.BornAtRest, IonisationCurrent = true, PeriodAverage = true }).Output.Values["centroidShiftRadPerS"];
+                        double bc = TimeResolvedFirstOrder.Run(pr, o).Output.Values["centroidShiftRadPerS"];
+                        double bk = TimeResolvedFirstOrder.Run(pr, new BornOptions { Kerr = true }).Output.Values["centroidShiftRadPerS"];
+                        double ck = CarrierResolvedFirstOrder.Run(pr, true, false).Output.Values["centroidShiftRadPerS"];
+                        W($"| {s.Key} | {f} | {F(both, "E3")} | {F(car, "E3")} | {F(ker, "E3")} | {F(car + ker - both, "E3")} | {F(bb, "E3")} | {F(bc, "E3")} | {F(bk, "E3")} | {F(ck, "E3")} | {F(bb / both)} | {F((bc + ker) / both)} |");
+                        log($"(e) {s.Key} {f}");
+                    }
+                }
+            }
+            log("written " + path);
+        }
+    }
 }
+

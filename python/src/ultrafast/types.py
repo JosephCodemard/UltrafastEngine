@@ -4607,7 +4607,7 @@ class Fitting_operator(TypedDict, total=False):
     linear: bool
     """coating: apply the stack's linear reflection r(omega) after the nonlinear part Default: true (with a stack)."""
     carriers: Dict[str, Any]
-    """coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS, avalanche, absorption, frequencyResolved; with a gammaTable also leffM, layerIndex, enhancement}"""
+    """coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS, avalanche, absorption, frequencyResolved, model ("level1.5": the time-resolved internal field, the default with a stack; "level1": the carrier standing wave); with a gammaTable (Level 1 only) also leffM, layerIndex, enhancement}"""
     enhancementTable: Union["Fitting_enhancementTable", str]
     """coating (with a gammaTable): layer intensity / incident intensity of the carrier layers against wavelength, {wavelengthsNm, enhancement}; read at the carrier"""
     transmission: Union[float, "Fitting_value"]

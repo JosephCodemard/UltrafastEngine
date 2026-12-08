@@ -7,8 +7,12 @@
 //   CoatingStackOperator   the linear reflection of the stack at the angle: diag(r_x, r_y), x = "polarization" (a linear term: grid planner, cache, backward).
 //   Two polarisations (WP B1): a pulse with x and y runs at |aoiDeg| <= 5 (warning above 0) with the core vector Kerr term weighted by n2 Leff(omega) of
 //   "polarization" for both components; above 5 deg it is an error (oblique s-p Jones coating: planned).
-//   Stack time (WP B3): chi = |GD(omega_c)| / tau_TL of the pulse on the stack (core CoatingTimeScale) is reported as coatingChi on every bounce; above
-//   CoatingTimeScale.LevelOneChiLimit a warning (once per run for identical copies): Level 1 is then expected to deviate by more than 10 % from the FDTD.
+//   Free carriers (WP B3b): carriers.model "level1.5" (default with a stack: core CoatingDepthFields + CoatingCarrierResponse, the carriers of each sample
+//   depth from the linear time-resolved internal field, read out per frequency; RunLevelOneAndAHalf) or "level1" (the K3 carrier segment with the
+//   carrier standing wave, as before).
+//   Stack time (WP B3, B3b): chi = max |GD| over the band / tau_TL and x = bandwidth / omega_c (core CoatingTimeScale), reported as coatingChi and
+//   coatingBandwidthRatio on every bounce; a warning when the Kerr part or the chosen carrier model is outside its measured range (once per run for
+//   identical copies and the same pulse duration).
 //   Carried profile (WP S0): one Kerr phase for the whole beam, so a carried transverse profile leaves marked not exact with a note (no coating Kerr lens).
 //   CoatingSolution        what the stack gives on one frequency grid (n2 Leff(omega), carrier enhancement, paths): cached per compile and grid, so the
 //                          46 copies of a multipass mirror solve the stack once.
@@ -40,8 +44,10 @@ namespace UltrafastEngine.Plugins.Fitting
         /// at first order; NaN without carriers.</summary>
         public double CarrierEnhancement = double.NaN, CarrierPathM = double.NaN, CarrierIndex = double.NaN, CarrierPeakEnhancement = double.NaN;
         public double PeakEnhancement, Reflectance;
-        /// <summary>Group delay of the stack's reflection at the carrier (s; NaN for a gammaTable): the numerator of chi (<see cref="CoatingTimeScale"/>).</summary>
+        /// <summary>Group delay of the stack's reflection at the carrier (s; NaN for a gammaTable), and as a function of the absolute frequency (null for a
+        /// gammaTable): chi takes its largest magnitude over the pulse's band (<see cref="CoatingTimeScale"/>).</summary>
         public double GroupDelayCarrierS = double.NaN;
+        public Func<double, double> GroupDelay;
         public int Invalid;
         public double SolveS;
         public string Source;
@@ -179,6 +185,7 @@ namespace UltrafastEngine.Plugins.Fitting
                 Complex R(double w) { var e = ThinFilm.Evaluate(w, ThetaRad, ThinFilm.ComplexIndex(s.Incident, w), ThinFilm.ComplexIndex(s.Substrate, w), s.Layers); return IsP ? e.Rp : e.Rs; }
                 var ra = R(wc + h); var rb = R(wc - h);
                 if (ra != Complex.Zero && rb != Complex.Zero) sol.GroupDelayCarrierS = (ra / rb).Phase / (2 * h);
+                sol.GroupDelay = w => { double hw = 1e-5 * w; var a = R(w + hw); var b = R(w - hw); return a != Complex.Zero && b != Complex.Zero ? (a / b).Phase / (2 * hw) : double.NaN; };
             }
             sol.SolveS = sw.Elapsed.TotalSeconds;
             return sol;
@@ -284,6 +291,7 @@ namespace UltrafastEngine.Plugins.Fitting
                 tc.AddValue("coatingPeakEnhancement", sol.PeakEnhancement);
             }
             if (kerrOnly || Carriers == null) return ProfileNotExact(q, tc, sign);
+            if (CarrierModel(tc) == "level1.5") return ProfileNotExact(RunLevelOneAndAHalf(q, sol, area, tc, ctx), tc, sign);
             var fc = (FreeCarriersOperator)TransformOperators.Create(CarrierSpec(sol, area), Index, tc);
             q = ThinLayer.RunFreeCarriers(q, ctx, null, fc);
             // the density in the most loaded carrier layer (no depletion: rho scales as eta^K)
@@ -292,24 +300,133 @@ namespace UltrafastEngine.Plugins.Fitting
             return ProfileNotExact(q, tc, sign);
         }
 
+        // ------------------------------------------------------------------ Level 1.5 free carriers
+
+        /// <summary>Default carrier model: Level 1.5 (validated against the 1-D FDTD on three stacks, docs/plugins/coatings.md#where-level-1-holds).</summary>
+        public const string DefaultCarrierModel = "level1.5";
+
+        /// <summary>Gauss-Legendre panels per standing-wave half period at the top of the band (6 depths per panel); 2 converges the density and the blue
+        /// shift to 1e-3 (CoatingLevelOneAndAHalfTests). Settable for the convergence test.</summary>
+        public static int DepthPanelsPerHalfPeriod = 2;
+
+        /// <summary>Tests: replace every bin's field by the carrier standing wave times r(omega) / r(omega_c) (<see cref="CoatingDepthFields.InstantaneousLimit"/>),
+        /// the limit in which Level 1.5 is Level 1.</summary>
+        public static bool InstantaneousFieldsForTests;
+
+        /// <summary><c>carriers.model</c>: "level1.5" (default, with a stack) or "level1"; a gammaTable has no stack, so it runs Level 1 (with a note).</summary>
+        internal string CarrierModel(TransformContext tc)
+        {
+            var c = Carriers;
+            string m = c?.GetString("model", null);
+            if (m == null) m = DefaultCarrierModel;
+            m = m.ToLowerInvariant();
+            if (m != "level1" && m != "level1.5") throw new JsonException("transform coating: carriers.model must be \"level1.5\" (time-resolved internal field, the default) or \"level1\" (carrier standing wave; got \"" + m + "\")");
+            if (m == "level1.5" && !HasStack)
+            {
+                if (c?.GetString("model", null) != null) throw new JsonException("transform coating: carriers.model \"level1.5\" needs a \"stack\" (the internal field); with a gammaTable use \"level1\"");
+                return "level1";
+            }
+            return m;
+        }
+
+        private static readonly ConditionalWeakTable<object, Dictionary<string, CoatingDepthFields>> PerCompileDepth = new ConditionalWeakTable<object, Dictionary<string, CoatingDepthFields>>();
+
+        /// <summary>Number of depth-field solutions (cache misses), for the tests.</summary>
+        public static long DepthSolveCount;
+
+        /// <summary>The fields of the carrier layers at their sample depths on the pulse's grid (cached per compile and grid, like <see cref="Solve"/>).</summary>
+        internal CoatingDepthFields DepthFields(FrequencyGrid g)
+        {
+            string key = Spec.ToString() + "#" + Fingerprint(g) + "#" + DepthPanelsPerHalfPeriod;
+            Dictionary<string, CoatingDepthFields> d = null;
+            if (Context?.CompileKey != null)
+            {
+                d = PerCompileDepth.GetOrCreateValue(Context.CompileKey);
+                lock (d) if (d.TryGetValue(key, out var hit)) return hit;
+            }
+            System.Threading.Interlocked.Increment(ref DepthSolveCount);
+            var s = Stack();
+            var cl = FilmLayerSelector.Select(s.LayerNames, s.Layers.Select(x => x.Material.Name).ToList(), Carriers["material"], "transform coating", "carriers.material");
+            var f = CoatingDepthFields.Solve(s.Incident, s.Substrate, s.Layers, ThetaRad, IsP, g.ReportOmega, g.OmegaAbsolute, cl, DepthPanelsPerHalfPeriod);
+            if (d != null) lock (d) { if (d.Count >= 8) d.Clear(); d[key] = f; }
+            return f;
+        }
+
+        /// <summary>Level 1.5 free carriers (core <see cref="CoatingCarrierResponse"/>): the carriers of each sample depth from the linear time-resolved internal
+        /// field, the local rate equations (depletion, avalanche at the local intensity, recombination), the Drude and ionisation read-out at every frequency
+        /// with that frequency's field. Replaces the K3 carrier segment of Level 1; the Kerr segment before it is Level 1's.</summary>
+        private PulseField RunLevelOneAndAHalf(PulseField q, CoatingSolution sol, double area, TransformContext tc, ActiveContext ctx)
+        {
+            var sw = Stopwatch.StartNew();
+            var f = DepthFields(q.Grid);
+            if (InstantaneousFieldsForTests) f = f.InstantaneousLimit();
+            var c = Carriers; int K = CarrierOrder(c);
+            double w0 = q.Grid.ReportOmega;
+            bool fr = c.GetBool("frequencyResolved", true);
+            PlasmaResponse PlasmaFor(double n)
+            {
+                var spec = CarrierSpec(sol, area); spec.Set("enhancement", 1.0); spec.Set("layerIndex", n);
+                return ((FreeCarriersOperator)TransformOperators.Create(spec, Index, tc)).Plasma(w0);
+            }
+            bool two = q.Ay.Any(z => z != Complex.Zero);
+            double e0 = q.TotalEnergyJ();
+            var res = CoatingCarrierResponse.Run(f, q.Ax, q.Grid.OmegaAbsolute, q.Grid.Time, area, PlasmaFor, fr, K, two ? q.Ay : null);
+            var outX = UltrafastEngine.Numerics.SpectralTransform.TimeToFreq(res.Temporal);
+            var outY = two ? UltrafastEngine.Numerics.SpectralTransform.TimeToFreq(res.TemporalY) : new Complex[q.Ax.Length];
+            var r = q.WithSpectrum(outX, outY);
+            double absorbed = e0 - r.TotalEnergyJ();
+            var rhoC = PlasmaFor(f.LayerIndex.Length > 0 ? f.LayerIndex[0] : 1).CriticalDensityM3(w0);
+            tc.AddValue("peakCarrierDensityM3", res.PeakMeanDensityM3);
+            tc.AddValue("peakLayerCarrierDensityM3", res.PeakLocalDensityM3);
+            tc.AddValue("criticalDensityFraction", res.PeakLocalDensityM3 / rhoC);
+            tc.AddValue("freeCarrierAbsorbedJ", absorbed, sum: true);
+            if (!double.IsNaN(res.Q)) tc.AddValue("coatingQ", res.Q);
+            tc.AddValue("coatingCarrierChange", res.FirstOrderSize);
+            tc.Notes.Add(string.Format(CultureInfo.InvariantCulture,
+                "operator #{0} (coating, free carriers Level 1.5): {1} depths in the carrier layers, the time-resolved internal field of each; peak density {2:G3} m^-3 (mean over the layers), {3:G3} m^-3 at the most loaded depth ({4:G3} of the critical density); Q = {5:G4}; absorbed {6:G3} J ({7:G3} of the pulse); carrier change {8:G3} of the field; {9:G3} s",
+                Index, f.Samples, res.PeakMeanDensityM3, res.PeakLocalDensityM3, res.PeakLocalDensityM3 / rhoC, res.Q, absorbed, e0 > 0 ? absorbed / e0 : 0, res.FirstOrderSize, sw.Elapsed.TotalSeconds));
+            if (res.FirstOrderSize > 0.1)
+                tc.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "transform '{0}' operator #{1} (coating): the free-carrier change is {2:G2} of the field on this reflection; Level 1.5 is first order in the time-resolved part (the exponential of Level 1 carries the higher orders where the change is a local phase and loss), so expect errors of order {2:G2} -- check the mirror with coatings.nonlinear_compare at this intensity", tc.ElementId, Index, res.FirstOrderSize));
+            if (res.WeakBins > 0)
+                tc.Notes.Add(string.Format(CultureInfo.InvariantCulture, "operator #{0} (coating): the carrier change was dropped at {1} frequencies where |r|^2 < 1e-6 (outside the reflection band)", Index, res.WeakBins));
+            if (res.PeakLocalDensityM3 >= FreeCarriersOperator.WarnDensityM3)
+            {
+                string msg = string.Format(CultureInfo.InvariantCulture, "Element '{0}': the free-carrier density in the coating reaches {1:G3} m^-3 at the most loaded depth ({2:G3} of the critical density); dielectric coatings damage with femtosecond pulses at 1e26-1e27 m^-3, and the first-order Drude model is no longer accurate there -- check the fluence and sigmaK.", tc.ElementId, res.PeakLocalDensityM3, res.PeakLocalDensityM3 / rhoC);
+                if (ctx?.Result != null) ctx.Result.Flag("freeCarrierDensity", tc.ElementId, res.PeakLocalDensityM3, FreeCarriersOperator.WarnDensityM3, msg);
+                else tc.Warnings.Add(msg);
+            }
+            return r;
+        }
+
         private static readonly ConditionalWeakTable<object, HashSet<string>> PerCompileStackTime = new ConditionalWeakTable<object, HashSet<string>>();
 
-        /// <summary>The Level 1 validity variable chi = |GD(omega_c)| / tau_TL (<see cref="CoatingTimeScale"/>) of this pulse on this stack: reported as
-        /// <c>coatingChi</c> on every bounce; above <see cref="CoatingTimeScale.LevelOneChiLimit"/> a warning, once per run for the identical copies of the
-        /// operator (a 46-bounce mirror warns once, at the first bounce where chi is above the limit).</summary>
+        /// <summary>The validity numbers of this pulse on this stack (<see cref="CoatingTimeScale"/>): chi = max |GD| over the pulse's band / tau_TL and
+        /// x = bandwidth / omega_c, with the Gaussian-equivalent bandwidth of the rms spectral width; reported as <c>coatingChi</c> and
+        /// <c>coatingBandwidthRatio</c> on every bounce. A warning when a part of the model (the Kerr B; the carriers of <c>carriers.model</c>) is outside
+        /// the range where it is within 10 % of the FDTD, once per run for the identical copies of the operator and the same pulse duration (to 10 %):
+        /// a 46-bounce mirror warns once. The run is the compile key; without one, the model registry of the compile.</summary>
         private void CheckStackTime(PulseField p, CoatingSolution sol, TransformContext tc)
         {
-            double tl = UltrafastEngine.Results.PulseMetrics.Fwhm(p.Grid.Time, UltrafastEngine.Results.PulseMetrics.TransformLimitedPower(p));
-            double chi = CoatingTimeScale.Chi(sol.GroupDelayCarrierS, tl);
+            var g = p.Grid; double wc = g.ReportOmega;
+            double bw = CoatingTimeScale.EquivalentBandwidth(g.OmegaAbsolute, p.SpectralIntensity()), tl = CoatingTimeScale.TransformLimitedDuration(bw);
+            if (double.IsNaN(tl)) return;
+            double gd = sol.GroupDelay != null ? CoatingTimeScale.BandMaxGroupDelay(sol.GroupDelay, wc, bw) : Math.Abs(sol.GroupDelayCarrierS);
+            double chi = CoatingTimeScale.Chi(gd, tl), x = bw / wc;
             if (double.IsNaN(chi)) return;
             tc.AddValue("coatingChi", chi);
-            tc.Notes.Add(string.Format(CultureInfo.InvariantCulture, "operator #{0} (coating): chi = |group delay at the carrier| / transform-limited FWHM = {1:G3} fs / {2:G3} fs = {3:G3} (Level 1 is within about 10 % of the 1-D FDTD below {4:G2})",
-                Index, Math.Abs(sol.GroupDelayCarrierS) * 1e15, tl * 1e15, chi, CoatingTimeScale.LevelOneChiLimit));
-            string w = CoatingTimeScale.LevelOneWarning("transform '" + tc.ElementId + "' operator #" + Index + " (coating)", sol.GroupDelayCarrierS, tl);
+            tc.AddValue("coatingBandwidthRatio", x);
+            string model = Carriers != null ? CarrierModel(tc) : null;
+            tc.Notes.Add(string.Format(CultureInfo.InvariantCulture, "operator #{0} (coating): chi = largest |group delay| over the band / transform-limited duration = {1:G3} fs / {2:G3} fs = {3:G3}; bandwidth / carrier frequency {4:G3} (the Kerr B is within about 10 % of the 1-D FDTD below chi {5:G2}{6})",
+                Index, gd * 1e15, tl * 1e15, chi, x, CoatingTimeScale.KerrChiLimit,
+                model == "level1" ? string.Format(CultureInfo.InvariantCulture, ", the Level 1 carriers below chi {0:G2} and bandwidth {1:G2}", CoatingTimeScale.LevelOneChiLimit, CoatingTimeScale.LevelOneBandwidthLimit)
+                : model == "level1.5" ? string.Format(CultureInfo.InvariantCulture, ", the Level 1.5 carriers measured up to chi {0:G2} and bandwidth {1:G2}", CoatingTimeScale.LevelOneAndAHalfChiRange, CoatingTimeScale.LevelOneAndAHalfBandwidthRange) : ""));
+            string w = CoatingTimeScale.Warning("transform '" + tc.ElementId + "' operator #" + Index + " (coating)", chi, gd, tl, x, sol.N2LeffCarrier != 0, model);
             if (w == null) return;
-            var d = Context?.CompileKey != null ? PerCompileStackTime.GetOrCreateValue(Context.CompileKey) : null;
-            if (d != null) lock (d) { if (!d.Add(Spec.ToString())) return; }
-            tc.Warnings.Add(w + " (stated once for all identical copies of this operator in the run)");
+            object owner = Context?.CompileKey ?? (object)Context?.Registry;
+            var d = owner != null ? PerCompileStackTime.GetOrCreateValue(owner) : null;
+            string key = Spec.ToString() + "#" + Fingerprint(g) + "#" + Math.Round(Math.Log(tl) / Math.Log(1.1)).ToString(CultureInfo.InvariantCulture);
+            if (d != null) lock (d) { if (!d.Add(key)) return; }
+            tc.Warnings.Add(w + " (stated once for all identical copies of this operator in the run at this pulse duration)");
         }
 
         /// <summary>Level 1 applies one Kerr phase (and one carrier density) to the whole beam: a carried transverse profile does not get the
@@ -397,7 +514,7 @@ namespace UltrafastEngine.Plugins.Fitting
         {
             var c = Carriers;
             var o = new JsonObject();
-            foreach (var kv in c) if (kv.Key != "material" && kv.Key != "enhancement" && kv.Key != "leffM" && kv.Key != "layerIndex") o.Set(kv.Key, kv.Value);
+            foreach (var kv in c) if (kv.Key != "material" && kv.Key != "enhancement" && kv.Key != "leffM" && kv.Key != "layerIndex" && kv.Key != "model") o.Set(kv.Key, kv.Value);
             o.Set("kind", "freeCarriers");
             o.Set("enhancement", sol.CarrierEnhancement);
             o.Set("leffM", sol.CarrierPathM);

@@ -236,9 +236,14 @@ namespace UltrafastEngine.Tests
             Assert.Greater(r.Records[0].Values["peakLayerCarrierDensityM3"], r.Records[0].Values["peakCarrierDensityM3"], "the most loaded layer has more carriers than the mean");
             // oblique incidence (s, 40 degrees): the footprint A / cos theta0 holds the carriers, so the absorbed energy is int int (eta I)^K dz dt A / cos theta0
             double th = 40 * Math.PI / 180;
+            // (Level 1: its K-photon loss is the exact count by construction; Level 1.5 reads the loss out of the reflection at first order, which at 40 degrees
+            // also moves the transmitted energy by 0.5 % of the loss; its density is checked below)
             var opO = O("kind", "coating", "stack", QwStack(), "n2M2PerW", O("H", 0.0, "L", 0.0), "linear", false, "areaM2", Area, "aoiDeg", 40.0,
-                "carriers", O("material", "H", "order", K, "sigmaK", sigma, "neutralDensityM3", rhoN, "effectiveMass", 0.5, "frequencyResolved", false));
+                "carriers", O("material", "H", "order", K, "sigmaK", sigma, "neutralDensityM3", rhoN, "effectiveMass", 0.5, "frequencyResolved", false, "model", "level1"));
             var ro = Go(Sys(Tr("m", opO)), Run(flat, false, 4096, 10e-12));
+            var opO15 = O("kind", "coating", "stack", QwStack(), "n2M2PerW", O("H", 0.0, "L", 0.0), "linear", false, "areaM2", Area, "aoiDeg", 40.0,
+                "carriers", O("material", "H", "order", K, "sigmaK", sigma, "neutralDensityM3", rhoN, "effectiveMass", 0.5, "frequencyResolved", false));
+            var ro15 = Go(Sys(Tr("m", opO15)), Run(flat, false, 4096, 10e-12));
             var so = ThinFilmFields.Solve(fs.Incident, fs.Substrate, fs.Layers, wc, Math.Sin(th), false);
             double etaKo = 0;
             for (int l = 0; l < fs.Layers.Count; l++)
@@ -249,13 +254,19 @@ namespace UltrafastEngine.Tests
                 etaKo += sum * h;
             }
             Assert.Close(K * hbar * wc * Area * sigma * rhoN * intIK * etaKo / Math.Cos(th), ro.Input.TotalEnergyJ() - ro.Output.TotalEnergyJ(), 3e-3, 0, "40 degrees: absorbed = K hbar omega0 (A / cos theta0) sigma_K rho_n int I^K dt int eta^K dz");
+            // Level 1.5 counts the carriers with the time-resolved field: its mean density is the carrier-pattern count times Q (no depletion), and the
+            // flat top's wide spectral wings make Q differ from 1 at 40 degrees
+            double q40 = ro15.Records[0].Values["coatingQ"];
+            Console.WriteLine($"    40 degrees, Level 1.5: density / carrier-pattern count {ro15.Records[0].Values["peakCarrierDensityM3"] / (sigma * rhoN * intIK * etaKo / thick):F5}, Q {q40:F5}");
+            Assert.Close(sigma * rhoN * intIK * etaKo / thick * q40, ro15.Records[0].Values["peakCarrierDensityM3"], 3e-3, 0, "40 degrees, Level 1.5: mean density over the H layers = Q x the count");
         }
 
         [Test(Category = "transform", Reference = "the stack route and the table route are the same operator: n2 Leff(lambda) of the stack as a gammaTable on the grid frequencies with the carrier numbers as table inputs gives the same field; and the spectral-weight segment equals the independent CPU RK4 stepper of the K3 kerr with the same gammaTable", Tolerance = "1e-6 (table spline against the exact weights); 2e-5 (kerr table stepper, as K3)")]
         public void StackRoute_EqualsTheTableRoute_AndTheKerrTableStepper()
         {
             double p0 = 3e9;
-            var carriers = O("material", "H", "order", 4, "sigmaK", 1e-62, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15);
+            // Level 1 on both routes (a table has no internal field for Level 1.5)
+            var carriers = O("material", "H", "order", 4, "sigmaK", 1e-62, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15, "model", "level1");
             var stackOp = O("kind", "coating", "stack", QwStack(), "n2M2PerW", QwN2(), "linear", false, "areaM2", Area, "carriers", carriers);
             var rs = Go(Sys(Tr("m", stackOp)), Run(Pulse(60e-15, p0), true, 4096, 4e-12));
             Assert.Greater(rs.Records[0].BIntegralRad, 0.2, "a real Kerr phase");

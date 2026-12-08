@@ -4,8 +4,10 @@
 //                               nondispersive = false} -> reflected envelope, B, centroid shift, carriers, quasiStaticRatio; the Level 1 numbers next to it
 //   coatings.fdtd               Level 3 {as above at aoiDeg 0, pointsPerWavelength = 96, kerr = true, includeCarriers = true, linearCheck = false} -> the same read-outs,
 //                               the energy balance, and with linearCheck r(omega) of the FDTD against the transfer matrix
-//   coatings.nonlinear_compare  Levels 1, 2 and 3 on one request (materials at their carrier index) -> B and centroid shift per level, the ratios, run times
-// Every reply has levelOneChi = |GD(omega_c)| / tau_TL and levelOneChiLimit (core CoatingTimeScale), and a warning when chi is above the limit (WP B3).
+//   coatings.nonlinear_compare  Levels 1, 1.5, 2 and 3 on one request (materials at their carrier index) -> B, centroid shift and density per level, the ratios,
+//                               run times (Level 1.5: the carriers of the time-resolved internal field, the default of the fitting plugin's coating operator)
+// Every reply has levelOneChi = max |GD| over the band / tau_TL, bandwidthRatio and the limits (core CoatingTimeScale), and a warning when the "level1" numbers
+// are outside their measured range (WP B3, B3b).
 // Request keys: see NonlinearProblem.FromJson. Docs: docs/plugins/coatings.md#validation-levels-2-and-3.
 using System;
 using System.Collections.Generic;
@@ -48,18 +50,22 @@ namespace UltrafastEngine.Plugins.Coatings
 
         private static JsonObject Common(NonlinearProblem pr)
         {
+            var v = pr.ValidityNumbers();
             return new JsonObject().Set("timeFs", JsonValue.FromArray(pr.Grid.T.Select(t => t * 1e15)))
                 .Set("incidentIntensityWM2", JsonValue.FromArray(Intensity(pr.Incident)))
                 .Set("linearIntensityWM2", JsonValue.FromArray(Intensity(pr.LinearOutput)))
                 .Set("peakIntensityWM2", pr.PeakIntensityWM2).Set("durationFwhmFs", pr.DurationFwhmS * 1e15)
                 .Set("groupDelayFs", pr.GroupDelayS(pr.OmegaC) * 1e15)
-                .Set("levelOneChi", CoatingTimeScale.Chi(pr.GroupDelayS(pr.OmegaC), pr.DurationFwhmS)).Set("levelOneChiLimit", CoatingTimeScale.LevelOneChiLimit);
+                .Set("levelOneChi", v.chi).Set("bandGroupDelayFs", v.gdBandS * 1e15).Set("bandwidthRatio", v.x)
+                .Set("kerrChiLimit", CoatingTimeScale.KerrChiLimit).Set("levelOneChiLimit", CoatingTimeScale.LevelOneChiLimit).Set("levelOneBandwidthLimit", CoatingTimeScale.LevelOneBandwidthLimit);
         }
 
-        /// <summary>The Level 1 validity warning (chi = |GD(omega_c)| / tau_TL above the limit), added to the request's warnings.</summary>
+        /// <summary>The validity warning of the "level1" numbers in the reply (Kerr B and the carriers of the carrier standing wave; core
+        /// <see cref="CoatingTimeScale"/>), added to the request's warnings.</summary>
         private static void StackTime(NonlinearProblem pr, string command)
         {
-            var w = CoatingTimeScale.LevelOneWarning(command + " (Level 1)", pr.GroupDelayS(pr.OmegaC), pr.DurationFwhmS);
+            var v = pr.ValidityNumbers();
+            var w = CoatingTimeScale.Warning(command + " (Level 1)", v.chi, v.gdBandS, v.tauTlS, v.x, pr.N2.Any(x => x != 0), pr.Carriers != null ? "level1" : null);
             if (w != null) pr.Warnings.Add(w);
         }
 
@@ -107,11 +113,18 @@ namespace UltrafastEngine.Plugins.Coatings
             var l1 = pr.Level1();
             var l2 = QuasiStaticTmm.Run(pr, req.GetInt("slicesPerWavelength", 64), req.GetBool("selfConsistent", true));
             var l3 = Fdtd1D.Run(pr);
+            var l15 = pr.Level15();
             var o = Common(pr);
-            o.Set("level1", Level(pr, l1, true)).Set("level2", Level(pr, l2, true)).Set("level3", Level(pr, l3, true));
+            o.Set("level1", Level(pr, l1, true)).Set("level15", Level(pr, l15, true)).Set("level2", Level(pr, l2, true)).Set("level3", Level(pr, l3, true));
             double b3 = l3.Values["bRad"];
             o.Set("bRad", new JsonObject().Set("level1Reported", l1.Values["bReportedRad"]).Set("level1", l1.Values["bRad"]).Set("level2", l2.Values["bRad"]).Set("level3", b3));
             o.Set("level1OverLevel3", l1.Values["bRad"] / b3).Set("level2OverLevel3", l2.Values["bRad"] / b3);
+            if (pr.Carriers != null)
+            {
+                double s3 = l3.Values["centroidShiftRadPerS"], d3 = l3.Values["meanCarrierDensityM3"];
+                o.Set("centroidShiftRadPerS", new JsonObject().Set("level1", l1.Values["centroidShiftRadPerS"]).Set("level15", l15.Values["centroidShiftRadPerS"]).Set("level2", l2.Values["centroidShiftRadPerS"]).Set("level3", s3));
+                o.Set("meanCarrierDensityM3", new JsonObject().Set("level1", l1.Values["meanCarrierDensityM3"]).Set("level15", l15.Values["meanCarrierDensityM3"]).Set("level3", d3));
+            }
             o.Set("quasiStaticRatio", l2.Values["quasiStaticRatio"]);
             StackTime(pr, "coatings.nonlinear_compare");
             return Tail(o, pr);

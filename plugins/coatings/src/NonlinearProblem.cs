@@ -5,7 +5,9 @@
 //   EnvelopeGrid    uniform time grid t_j = T0 + j dt with offsets Omega_k (FFT order); Spectrum(a) = sum_j a_j e^{i Omega t_j} dt, Time(S) its inverse.
 //   CarrierSpec     free carriers of one material: K-photon generation sigma_K rho_n I_loc^K (no depletion), Drude index (core PlasmaResponse), ionisation loss.
 //   NonlinearProblem  NonlinearProblem.FromJson(req, freeze, fdtdPointsPerWavelength): stack, carrier omega_c, n2 per layer, carriers, grid and incident envelope a(t)
-//                   (|a|^2 = incident intensity, W/m^2); Linear(a) applies r(omega); Level1() -> NonlinearOutput.
+//                   (|a|^2 = incident intensity, W/m^2); Linear(a) applies r(omega); Level1() -> NonlinearOutput; Level15(instantaneous) -> NonlinearOutput
+//                   (the Kerr of Level 1, the carriers of the time-resolved internal field: core CoatingCarrierResponse, WP B3b);
+//                   ValidityNumbers() -> (chi, gdBandS, tauTlS, x) of the pulse on the stack (core CoatingTimeScale).
 //   NonlinearOutput the reflected envelope and the numbers every level reports; BAtPeak(nl, lin), CentroidShift(nl, lin).
 //
 // Conventions: E = Re{E0 a(t) e^{-i omega_c t}}, I = (1/2) n0 eps0 c |E0 a|^2 = |a|^2; exp(-i omega t) as the core ThinFilm; a positive d(phase)/d(omega) is a delay.
@@ -235,6 +237,16 @@ namespace UltrafastEngine.Plugins.Coatings
             if (tot > 0 && edge / tot > 1e-6) Warnings.Add("the incident pulse reaches the edges of the window (" + (edge / tot).ToString("G2", CultureInfo.InvariantCulture) + " of the energy in the outer 5 %): widen grid.windowFs");
         }
 
+        /// <summary>chi = max |GD| over the pulse's band / tau_TL, the band's largest |GD| (s), tau_TL (s) and x = bandwidth / omega_c of the incident pulse
+        /// (Gaussian-equivalent bandwidth of the rms spectral width; core <see cref="CoatingTimeScale"/>).</summary>
+        public (double chi, double gdBandS, double tauTlS, double x) ValidityNumbers()
+        {
+            var w = Grid.Omega.Select(o => OmegaC + o).ToArray();
+            double bw = CoatingTimeScale.EquivalentBandwidth(w, IncidentSpectrum()), tl = CoatingTimeScale.TransformLimitedDuration(bw);
+            double gd = CoatingTimeScale.BandMaxGroupDelay(GroupDelayS, OmegaC, bw);
+            return (CoatingTimeScale.Chi(gd, tl), gd, tl, bw / OmegaC);
+        }
+
         /// <summary>The linear reflection of an envelope: Time(r(omega_c + Omega) Spectrum(a)).</summary>
         public Complex[] Linear(Complex[] a)
         {
@@ -291,6 +303,51 @@ namespace UltrafastEngine.Plugins.Coatings
                 o.Values["carrierEtaKIntegralM"] = nw.CarrierEtaKIntegralM;
                 o.Values["carrierEtaKPathM"] = nw.CarrierEtaKPathM;
             }
+            o.Seconds = sw.Elapsed.TotalSeconds;
+            Finish(o);
+            return o;
+        }
+
+        /// <summary>
+        /// Level 1.5 (the default carrier model of the fitting plugin's <c>coating</c> operator): the Kerr phase of <see cref="Level1"/> (carrier standing wave),
+        /// then the free carriers from the linear time-resolved internal field at sample depths of the carrier layers, read out at every frequency with that
+        /// frequency's field (core <see cref="CoatingCarrierResponse"/>; Drude born at rest, the K-photon loss as a real current), then r(omega).
+        /// <paramref name="instantaneous"/>: every bin's field replaced by the carrier standing wave times r(omega) / r(omega_c) (the limit in which it is Level 1).
+        /// </summary>
+        public NonlinearOutput Level15(bool instantaneous = false, int panelsPerHalfPeriod = 2)
+        {
+            var sw = Stopwatch.StartNew();
+            var cl = Carriers?.Layer; int K = Carriers?.K ?? 1;
+            var nw = CoatingNonlinearity.Weights(Stack.Incident, Stack.Substrate, Stack.Layers, N2, ThetaRad, IsP, OmegaC, new[] { OmegaC });
+            double kc = OmegaC / C;
+            var a = Incident.Select(z => z * Complex.Exp(Complex.ImaginaryOne * kc * nw.N2LeffAtCarrier * z.Magnitude * z.Magnitude)).ToArray();
+            var o = new NonlinearOutput { Level = "level1.5" };
+            o.Values["n2LeffM3PerW"] = nw.N2LeffAtCarrier;
+            if (Carriers != null)
+            {
+                int N = Grid.N;
+                // the engine's centred order: time t_j = (j - N/2) dt (the grid's own), frequency omega_c + (k - N/2) dOmega
+                var spec = SpectralTransform.TimeToFreq(a);
+                double dw = 2 * Math.PI / (N * Grid.Dt);
+                var omegas = Enumerable.Range(0, N).Select(k => OmegaC + (k - N / 2) * dw).ToArray();
+                var f = CoatingDepthFields.Solve(Stack.Incident, Stack.Substrate, Stack.Layers, ThetaRad, IsP, OmegaC, omegas, cl, panelsPerHalfPeriod);
+                if (instantaneous) f = f.InstantaneousLimit();
+                var car = Carriers;
+                PlasmaResponse PlasmaFor(double n)
+                {
+                    var r = new PlasmaResponse { N0 = n, DrudeMassRatio = car.EffectiveMass, CollisionTimeS = car.CollisionTimeS, Absorption = true, Avalanche = false, SkipNegligible = false };
+                    r.Channels.Add(new PlasmaResponse.Channel { Name = "layer", Rate = new MpiRate(car.SigmaK, car.K, car.K * PlasmaResponse.RateConstants.HbarJS * OmegaC / PlasmaResponse.RateConstants.ChargeC), DensityM3 = car.NeutralDensityM3 });
+                    return r;
+                }
+                var res = CoatingCarrierResponse.Run(f, spec, omegas, Grid.T, 1.0, PlasmaFor, true, K);
+                a = res.Temporal;
+                o.Values["meanCarrierDensityM3"] = res.PeakMeanDensityM3;
+                o.Values["peakLocalCarrierDensityM3"] = res.PeakLocalDensityM3;
+                o.Values["q"] = res.Q;
+                o.Values["carrierChange"] = res.FirstOrderSize;
+                o.Values["depthSamples"] = f.Samples;
+            }
+            o.Reflected = Linear(a);
             o.Seconds = sw.Elapsed.TotalSeconds;
             Finish(o);
             return o;

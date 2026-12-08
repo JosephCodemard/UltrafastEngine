@@ -331,12 +331,12 @@ namespace UltrafastEngine.Tests
             return O("incident", O("n", 1.0), "substrate", O("n", 1.45), "layers", new JsonArray(layers.ToArray()));
         }
 
-        [Test(Category = "gpu", Reference = "WP K8a acceptance: the Level 1 coating operator (frequency-dependent n2 Leff(omega) of a chirped stack as a spectral weight of the rate, then K-photon carriers, then the stack's reflection) runs both segments on the device; the result equals the CPU run", Tolerance = "1e-9")]
+        [Test(Category = "gpu", Reference = "WP K8a acceptance: the Level 1 coating operator (frequency-dependent n2 Leff(omega) of a chirped stack as a spectral weight of the rate, then K-photon carriers (carriers.model \"level1\"), then the stack's reflection) runs both segments on the device; the result equals the CPU run; with the default Level 1.5 carriers (computed on the CPU) the Kerr segment runs on the device and the result equals the CPU run too", Tolerance = "1e-9")]
         public void CoatingOperator_RunsOnTheDevice_AndMatchesTheCpu()
         {
             var tr = O("id", "mirror", "type", "transform");
             tr.Set("operators", new JsonArray(new JsonValue[] { O("kind", "coating", "stack", ChirpedStack(), "n2M2PerW", O("H", 7e-19, "L", 2.5e-20), "areaM2", 1e-8,
-                "carriers", O("material", "H", "order", 3, "sigmaK", 1e-38, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15)) }));
+                "carriers", O("material", "H", "order", 3, "sigmaK", 1e-38, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15, "model", "level1")) }));
             var sys = Sys(tr, O("id", "mirror2", "sameAs", "mirror"));
             JsonObject Run(JsonObject compute) => O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 60e-15, "peakPowerW", 2e8),
                 "grid", O("auto", false, "n", 4096, "windowS", 4e-12), "physics", O("selfSteepening", true, "raman", false), "compute", compute);
@@ -362,10 +362,18 @@ namespace UltrafastEngine.Tests
                 var flat = O("kind", "coating", "gammaTable", O("wavelengthsNm", new[] { 1030.0 }, "n2LeffM3PerW", new[] { k1.Records[0].Values["coatingN2LeffM3PerW"] }), "areaM2", 1e-8);
                 var k2 = Go(Sys(O("id", "m", "type", "transform").Set("operators", new JsonArray(new JsonValue[] { flat }))), Specs.RunSpec.FromJson(Run(On(b))));
                 Assert.Greater(Diff(k1, k2), 1e-5, b.Name + ": the frequency dependence of n2 Leff changes the field on the device (the weight is applied)");
+                // Level 1.5 carriers (the default): the Kerr segment on the device, the carriers on the CPU; the same field as the CPU run
+                var tr15 = O("id", "mirror", "type", "transform");
+                tr15.Set("operators", new JsonArray(new JsonValue[] { O("kind", "coating", "stack", ChirpedStack(), "n2M2PerW", O("H", 7e-19, "L", 2.5e-20), "areaM2", 1e-8,
+                    "carriers", O("material", "H", "order", 3, "sigmaK", 1e-38, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15)) }));
+                var sys15 = Sys(tr15, O("id", "mirror2", "sameAs", "mirror"));
+                var c15 = Go(sys15, Specs.RunSpec.FromJson(Run(O("backend", "cpu")))); var d15 = Go(sys15, Specs.RunSpec.FromJson(Run(On(b))));
+                Assert.Less(Diff(d15, c15), 1e-9, b.Name + ": Level 1.5, output field against the CPU");
+                Assert.True(d15.Records[0].Notes.Count(n => n.Contains("thin core segment") && n.Contains("device: ")) == 1, b.Name + ": Level 1.5: the Kerr segment on the device");
             }
         }
 
-        [Test(Category = "gpu", Slow = true, Reference = "WP K8a acceptance: a 46-pass 1-D multipass cell (air gaps of 1.3 m, beam radius 0.68 mm, 175 fs, 40 uJ at 1030 nm) with the Level 1 coating operator (chirped stack, Kerr and K-photon carriers, linear reflection) on every mirror runs in under 30 s on the device; the stack is solved once; the device equals the CPU", Tolerance = "30 s; 1e-9 against the CPU")]
+        [Test(Category = "gpu", Slow = true, Reference = "WP K8a acceptance: a 46-pass 1-D multipass cell (air gaps of 1.3 m, beam radius 0.68 mm, 175 fs, 40 uJ at 1030 nm) with the coating operator (chirped stack, Kerr and K-photon carriers, Level 1.5 by default, linear reflection) on every mirror runs in under 30 s on the device; the stack and its depth fields are solved once; the device equals the CPU; Level 1.5 costs at most about 3 times the Level 1 carriers (WP B3b)", Tolerance = "30 s; 1e-9 against the CPU; time ratio 3.5")]
         public void CoatingCell_46Passes_UnderThirtySecondsOnTheDevice()
         {
             const int passes = 46;
@@ -385,11 +393,25 @@ namespace UltrafastEngine.Tests
             var sys = Sys(els.ToArray());
             JsonObject Run(JsonObject compute) => O("format", "ultrafast-run", "version", 2, "pulse", Gauss(1030e-9, 175e-15, 40e-6),
                 "grid", O("auto", false, "n", 8192, "windowS", 12e-12), "compute", compute);
-            UltrafastEngine.Plugins.Fitting.CoatingOperator.SolveCount = 0;
+            UltrafastEngine.Plugins.Fitting.CoatingOperator.SolveCount = 0; UltrafastEngine.Plugins.Fitting.CoatingOperator.DepthSolveCount = 0;
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var cpu = Go(sys, Specs.RunSpec.FromJson(Run(O("backend", "cpu"))));
             double tCpu = sw.Elapsed.TotalSeconds;
             Assert.Equal(1L, UltrafastEngine.Plugins.Fitting.CoatingOperator.SolveCount, "the stack is solved once for the 46 mirrors");
+            Assert.Equal(1L, UltrafastEngine.Plugins.Fitting.CoatingOperator.DepthSolveCount, "and its Level 1.5 depth fields once");
+            // the same cell with Level 1 carriers (the K3 segment): Level 1.5 must stay within about 3 times its time
+            var els1 = els.Select(e =>
+            {
+                if (e.GetString("id", "") != "m0") return e;
+                var c = UltrafastEngine.Serialization.JsonValue.Parse(e.ToString()).AsObject();
+                c.GetArray("operators")[0].AsObject().GetObject("carriers").Set("model", "level1");
+                return c;
+            }).ToArray();
+            sw.Restart();
+            Go(Sys(els1), Specs.RunSpec.FromJson(Run(O("backend", "cpu"))));
+            double tCpu1 = sw.Elapsed.TotalSeconds;
+            Console.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "    46-pass cell on the CPU: Level 1.5 carriers {0:F2} s, Level 1 carriers {1:F2} s (ratio {2:F2})", tCpu, tCpu1, tCpu / tCpu1));
+            Assert.Less(tCpu / tCpu1, 3.5, "Level 1.5 within about 3 times Level 1's time");
             double bCoat = cpu.Records.Where(r => r.Id.StartsWith("m")).Sum(r => r.BIntegralRad), bAir = cpu.Records.Where(r => r.Id.StartsWith("gap")).Sum(r => r.BIntegralRad);
             Assert.Greater(bCoat, 0.01, "the coatings add a nonlinear phase");
             foreach (var b in AllDevices())

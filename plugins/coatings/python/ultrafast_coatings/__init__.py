@@ -21,7 +21,7 @@ Calculators (work package B13, module ``analysis``): :func:`admittance_locus`, :
 Reverse engineering (work package K10): :func:`fit_stack` fits a measured R(lambda) and GDD with an ensemble of stacks and returns the spread of
 gamma_c(lambda) = n2 Leff, the peak field enhancement and the damage-limiting layer (the layers themselves are not unique).
 Nonlinear validation levels (work package K9): :func:`nonlinear_tmm` (Level 2, quasi-static nonlinear transfer matrix), :func:`fdtd` (Level 3, 1-D
-nonlinear FDTD) and :func:`nonlinear_compare` (Levels 1, 2 and 3 on one pulse).
+nonlinear FDTD) and :func:`nonlinear_compare` (Levels 1, 1.5, 2 and 3 on one pulse).
 Units: metres, degrees, femtoseconds in the key names (``group_delay_fs``, ``gdd_fs2``, ``tod_fs3``).
 """
 from __future__ import annotations
@@ -426,9 +426,11 @@ def nonlinear_compare(stack: StackSpec, wavelength_m: float, duration_fwhm_fs: f
                       n2_m2_per_w: Optional[Mapping[str, float]] = None, carriers: Optional[Carriers] = None, shape: str = "gaussian", gdd_fs2: float = 0.0,
                       window_fs: Optional[float] = None, points: Optional[int] = None, points_per_wavelength: int = 96,
                       slices_per_wavelength: int = 64) -> Dict[str, Any]:
-    """Levels 1, 2 and 3 on one pulse (materials at their carrier index, normal incidence): ``b_rad`` (``level1_reported``, ``level1``,
-    ``level2``, ``level3``), ``level1_over_level3``, ``level2_over_level3``, ``quasi_static_ratio`` and the per-level read-outs ``level1`` ..
-    ``level3`` (with ``seconds``)."""
+    """Levels 1, 1.5, 2 and 3 on one pulse (materials at their carrier index, normal incidence): ``b_rad`` (``level1_reported``, ``level1``,
+    ``level2``, ``level3``), ``level1_over_level3``, ``level2_over_level3``, ``quasi_static_ratio``, the per-level read-outs ``level1``,
+    ``level15`` (the Kerr of Level 1 with the Level 1.5 carriers of the ``coating`` operator's default), ``level2``, ``level3`` (with ``seconds``);
+    with ``carriers`` also ``centroid_shift_rad_per_s`` and ``mean_carrier_density_m3`` per level; the validity numbers ``level_one_chi``,
+    ``bandwidth_ratio`` and their limits."""
     return _nonlinear("coatings.nonlinear_compare", stack, wavelength_m, duration_fwhm_fs, peak_intensity_w_m2, n2_m2_per_w=n2_m2_per_w,
                       carriers=carriers, shape=shape, gdd_fs2=gdd_fs2, aoi_deg=0.0, pol="s", window_fs=window_fs, points=points,
                       points_per_wavelength=points_per_wavelength, extra={"slicesPerWavelength": slices_per_wavelength})

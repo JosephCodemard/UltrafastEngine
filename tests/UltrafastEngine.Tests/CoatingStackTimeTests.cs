@@ -1,5 +1,5 @@
 // CoatingStackTimeTests.cs -- where Level 1 of the nonlinear coating holds on slow stacks (chirped, resonant), against the 1-D FDTD (Level 3), and the
-// validity variable chi = |GD(omega_c)| / tau_TL that the `coating` operator and coatings.nonlinear_compare report and warn on (core CoatingTimeScale).
+// validity numbers (chi = max |GD| over the band / tau_TL, bandwidth / omega_c) that the `coating` operator and coatings.nonlinear_compare report and warn on (core CoatingTimeScale).
 // The harness (stacks, first-order time-resolved reflection, the scans) is CoatingStackTimeExperiment.cs; the full experiment writes its tables with
 // ULTRAFAST_B3_NOTE=<path> (Item3Experiment_WritesTheTables, slow). Docs: docs/plugins/coatings.md#where-level-1-holds.
 using System;
@@ -28,6 +28,17 @@ namespace UltrafastEngine.Tests
                 return;
             }
             Item3Experiment.Run(path, Console.WriteLine, Environment.GetEnvironmentVariable("ULTRAFAST_B3_ONLY"));
+        }
+
+        [Test(Category = "coatings", Slow = true, Reference = "the B3b experiments (docs/design/notes/b3b.internal.md): Drude and ionisation forms, envelope grid, carrier-resolved first order, the sign of the half-period lag, Kerr and carriers together; tables written to the file named by ULTRAFAST_B3B_NOTE (parts in ULTRAFAST_B3B_PARTS); without it nothing runs", Tolerance = "none: a harness that records numbers")]
+        public void B3bExperiment_WritesTheTables()
+        {
+            string path = Environment.GetEnvironmentVariable("ULTRAFAST_B3B_NOTE");
+            if (string.IsNullOrEmpty(path)) return;
+            if (Environment.GetEnvironmentVariable("ULTRAFAST_B3B_PPW") is string pp && pp.Length > 0) B3bExperiment.LPpw = int.Parse(pp);
+            if (Environment.GetEnvironmentVariable("ULTRAFAST_B3B_TAUS") is string ts && ts.Length > 0) B3bExperiment.LTaus = ts.Split(',').Select(double.Parse).ToArray();
+            B3bExperiment.LStacks = Environment.GetEnvironmentVariable("ULTRAFAST_B3B_STACKS");
+            B3bExperiment.Run(path, Console.WriteLine, Environment.GetEnvironmentVariable("ULTRAFAST_B3B_PARTS"));
         }
 
         [Test(Category = "coatings", Reference = "(1) identity: the first-order reflection of a time-varying index with the carrier standing wave E(z, omega_c) a(t), the carrier read-out r(omega) E(z, omega_c) / r(omega_c) and k = k_c is the first-order expansion of Level 1 (NonlinearProblem.Level1); (2) the same with the linear time-resolved field F^-1[S E(z, omega)] and the read-out E(z, omega) gives the Kerr B of the 1-D FDTD (an independent solution of Maxwell's equations) on the 60-layer double-chirped mirror at 30 and 80 fs, where Level 1 is 1.85 and 1.20 times the FDTD", Tolerance = "(1) 1e-2 (measured 4e-4: exponential against first order); (2) 1e-2 (measured 1.4e-3 and 1.8e-3)")]
@@ -71,45 +82,39 @@ namespace UltrafastEngine.Tests
             Assert.Close(q.Sh3, q.Sh1, 0.02, 0, "quarter-wave mirror at 300 fs: blue shift");
         }
 
-        /// <summary>One `coating` operator (or <paramref name="copies"/> identical ones) on a stack with K = 3 carriers; returns the run.</summary>
-        private static RunResult Operator(Item3Stack s, double tauFs, int copies = 1)
+        /// <summary>One `coating` operator (or <paramref name="copies"/> identical ones) on a stack with K = 3 carriers (<paramref name="model"/>) and Kerr; returns the run.</summary>
+        private static RunResult Operator(Item3Stack s, double tauFs, int copies = 1, string model = "level1.5")
         {
-            var fr = s.Frozen();
-            var pr = NonlinearProblem.FromJson(s.Request(tauFs, s.CarrierIntensityWM2, null, null, 96, 0, fr), true);
-            var op = O("kind", "coating", "stack", fr, "n2M2PerW", s.N2, "areaM2", 1e-8, "carriers", Item3Experiment.Carriers(Item3Experiment.CalibratedSigma(s, 3), 3, false));
-            var els = new List<JsonObject>();
-            var t = O("id", "m0", "type", "transform"); t.Set("operators", A(op)); els.Add(t);
-            for (int i = 1; i < copies; i++) els.Add(O("id", "m" + i, "sameAs", "m0"));
-            var spec = Spec(O("shape", "gaussian", "centerWavelengthM", s.LambdaM, "durationFwhmS", tauFs * 1e-15, "peakPowerW", s.CarrierIntensityWM2 * 1e-8),
-                O("grid", O("auto", false, "n", pr.Grid.N, "windowS", pr.Grid.N * pr.Grid.Dt), "physics", O("raman", false)));
-            return Go(Sys(els.ToArray()), spec);
+            var c = Item3Experiment.Carriers(Item3Experiment.CalibratedSigma(s, 3), 3, false, model);
+            return CoatingLevelOneAndAHalfTests.OperatorRun(s, tauFs, c, s.N2, 0.1, copies);
         }
 
-        private static int StackTimeWarnings(IEnumerable<string> w) => w.Count(x => x.Contains("the stack does not answer at once"));
+        private static int StackTimeWarnings(IEnumerable<string> w) => w.Count(x => x.Contains("Expected to deviate from the 1-D FDTD"));
 
-        [Test(Category = "coatings", Reference = "the validity variable chi = |GD(omega_c)| / tau_TL (core CoatingTimeScale) and its limit 0.06, fitted from the experiment: below it the Level 1 density, Kerr B and blue shift are within 10 % of the FDTD on all three stacks (the quarter-wave mirror sets it: 6.5 % at chi 0.053 (50 fs), 20 % in the blue shift at chi 0.089 (30 fs)); the `coating` operator reports coatingChi and warns once per run for identical copies; coatings.nonlinear_compare reports levelOneChi and warns", Tolerance = "chi against the stack's group delay over the pulse FWHM: 3 % (the FWHM of the sampled transform-limited pulse); warnings present or absent")]
-        public void LevelOneValidity_WarnsOnTheChirpedMirrorAt30fs_NotOnTheQuarterWaveMirrorAt50fs()
+        [Test(Category = "coatings", Reference = "the validity numbers (core CoatingTimeScale), fitted from the experiment: chi = max |GD| over the pulse's intensity FWHM band / tau_TL (double-chirped mirror at 30 fs: max GD 41.0 fs over the band, chi 1.37); the Kerr B (Level 1) is within 10 % of the FDTD below chi 0.5, the Level 1 carriers below chi 0.1 and bandwidth / omega_c 0.033, Level 1.5 over the measured range; the `coating` operator reports coatingChi and warns once per run for identical copies; coatings.nonlinear_compare reports levelOneChi and warns for its Level 1 numbers", Tolerance = "chi against the band maximum of the group delay over tau: 1 % (the rms-equivalent duration of the sampled pulse); warnings present or absent")]
+        public void Validity_WarnsOnTheChirpedMirrorAt30fs_NotOnTheQuarterWaveMirrorAt50fs()
         {
             var b = Item3Stack.B(); var a = Item3Stack.A();
             var rb = Operator(b, 30, copies: 3);
             double chiB = rb.Records[0].Values["coatingChi"];
             Console.WriteLine($"    operator, double-chirped mirror at 30 fs: coatingChi {chiB:F3}; {StackTimeWarnings(rb.Warnings)} warning(s)");
-            Assert.Close(34.37 / 30, chiB, 0.03, 0, "coatingChi on the double-chirped mirror at 30 fs");
-            Assert.Equal(1, StackTimeWarnings(rb.Warnings), "one warning for three identical copies");
+            Assert.Close(1.368, chiB, 0.01, 0, "coatingChi on the double-chirped mirror at 30 fs (band maximum)");
+            Assert.Equal(1, StackTimeWarnings(rb.Warnings), "one warning for three identical copies (the Kerr part)");
             foreach (double tau in new[] { 50.0, 300.0 })
             {
                 var ra = Operator(a, tau);
                 double chiA = ra.Records[0].Values["coatingChi"];
                 Console.WriteLine($"    operator, quarter-wave mirror at {tau} fs: coatingChi {chiA:F4}; {StackTimeWarnings(ra.Warnings)} warning(s)");
-                Assert.Close(2.67 / tau, chiA, 0.03, 0, "coatingChi on the quarter-wave mirror");
-                Assert.Equal(0, StackTimeWarnings(ra.Warnings), "no warning on the quarter-wave mirror at " + tau + " fs");
+                Assert.Close(tau == 50 ? 0.057 : 0.0089, chiA, 0.03, 0, "coatingChi on the quarter-wave mirror");
+                Assert.Equal(0, StackTimeWarnings(ra.Warnings), "no warning on the quarter-wave mirror at " + tau + " fs (Level 1.5)");
             }
-            // at 30 fs the quarter-wave mirror is above the limit too (chi 0.089): its Level 1 blue shift is 16 % below the FDTD's (measured)
-            Assert.Equal(1, StackTimeWarnings(Operator(a, 30).Warnings), "quarter-wave mirror at 30 fs: chi 0.089, above the limit");
+            // Level 1 carriers on the quarter-wave mirror at 30 fs: bandwidth / omega_c 0.05 above 0.033 (its blue shift is 16 % below the FDTD's)
+            Assert.Equal(1, StackTimeWarnings(Operator(a, 30, model: "level1").Warnings), "quarter-wave mirror at 30 fs, Level 1 carriers");
+            Assert.Equal(0, StackTimeWarnings(Operator(a, 30).Warnings), "and not with Level 1.5");
 
             JsonObject Cmp(Item3Stack s, double tau) { var r = s.Request(tau, 1e12, s.N2, null, 48, 0, s.Frozen()); r.Set("command", "coatings.nonlinear_compare"); return Commands.Execute(r); }
             var cb = Cmp(b, 30);
-            Assert.Close(34.37 / 30, cb.GetDouble("levelOneChi", 0), 0.01, 0, "nonlinear_compare: levelOneChi");
+            Assert.Close(1.368, cb.GetDouble("levelOneChi", 0), 0.01, 0, "nonlinear_compare: levelOneChi");
             Assert.Close(CoatingTimeScale.LevelOneChiLimit, cb.GetDouble("levelOneChiLimit", 0), 0, 0, "nonlinear_compare: levelOneChiLimit");
             Assert.Equal(1, StackTimeWarnings(cb.GetArray("warnings").Select(x => x.AsString())), "nonlinear_compare warns on the double-chirped mirror at 30 fs");
             Assert.Equal(0, StackTimeWarnings(Cmp(a, 300).GetArray("warnings").Select(x => x.AsString())), "and not on the quarter-wave mirror at 300 fs");
