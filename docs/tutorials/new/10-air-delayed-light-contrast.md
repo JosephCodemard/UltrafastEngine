@@ -2,11 +2,15 @@
 
 **Goal:** send the pulse of the bench through 10 m of humid air and a window, read the post-pulse in the contrast instrument, and split the energy behind the pulse into its sources.
 
-Tutorial 6 is needed for the bench pulse and the run. The files are in `docs/tutorials/new/files/`. Run the commands from that folder. The water lines need the **hitran plugin** and its line files (step 0 below).
+A pulse does not leave a system cleanly. Light stays behind it: a copy from the faces of a window, and a ring from the water lines of the air. This light is weak, 50 to 160 dB below the peak, but a high-intensity experiment can be sensitive to it: a pedestal that arrives before or after the main pulse can change what the target sees. After this tutorial you can read such a trace, tell a window ghost from a water ring, and find which source supplies the energy of the pedestal.
+
+Four terms are used throughout. The **contrast** of a pulse is the intensity at a delay, relative to the peak, in dB (decibels: -30 dB is a factor of 1000 below the peak). A **ghost** is a replica of the pulse that comes back after a round trip between two faces. A **free-induction decay (FID)** is the ring that an absorbing line leaves behind a short pulse. A **pedestal** is the energy that lies behind the pulse.
+
+You need tutorial 6 for the bench pulse and the run. Tutorial 8 is not needed. The files are in `docs/tutorials/new/files/`. Run the commands from that folder. The water lines need the **hitran plugin** and its line files (step 0 below).
 
 ## What you will learn
 
-* how the water lines of the air ring for a few hundred picoseconds behind the pulse (a free-induction decay, FID), and why the engine carries that ring on a long tail grid;
+* how the water lines of the air ring for a few hundred picoseconds behind the pulse (the FID), and why the engine carries that ring on a long tail grid;
 * what a window ghost looks like in a contrast trace, and why it sits about 66 dB above the water pedestal in this bench;
 * how the pedestal decomposition splits the energy behind the pulse into its sources, and why a window that holds a ghost can give the wrong share for the lines.
 
@@ -26,6 +30,8 @@ python -m ultrafast_hitran download H2O CO2 --numin 6500 --numax 14000   # optio
 The numbers on this page come from the files in `~/.ultrafast/hitran`. Steps 1 to 6 need those files and nothing else; they run with no network.
 
 ## Files you get
+
+You use these files:
 
 * `bench-10.ufs`: the air of 10 m and the window with its ghosts.
 * `run-10.json`: the pulse of tutorial 6, the tail grid, the contrast instrument and the pedestal decomposition.
@@ -62,7 +68,7 @@ The file has three parts: the state of the air, the air path and the window.
                                         "sources": ["ghosts", "hitran", "raman", "nonlinear"] } }
 ```
 
-* `grid.tail` with `windowS` 2e-9: the light behind the pulse goes on a second grid of 2 ns, so the main grid stays at 9.4 ps ([Delayed-light ledger](../../reference/delayed-light.md#the-delayed-light-ledger)). The window is rounded up to a power of two of steps, to 2.403 ns.
+* `grid.tail` with `windowS` 2e-9: the light behind the pulse goes on a second grid of 2 ns, so the main grid stays at 9.4 ps ([Delayed-light ledger](../../reference/delayed-light.md#the-delayed-light-ledger)).
 * The contrast instrument with `dynamicRangeDb` 160 has a noise floor of -160 dB. `windowS` 100 ps is the window it reads the **pre-pulse and post-pulse** contrast outside of: a feature inside 100 ps is not reported as a post-pulse, but it is in the trace ([Instruments](../../reference/instruments.md)).
 * The pedestal decomposition reads two windows, 40 to 100 ps and 100 to 400 ps after the pulse peak. It reruns the system with each source off and alone. The sources are the window ghosts, the water lines, the Raman response and the nonlinear response ([Pedestal decomposition](../../reference/run-spec.md#analysis-pedestal-decomposition)).
 
@@ -91,7 +97,7 @@ Both tabs run the same bench with the same run spec. The Python tab builds the r
       energy 0.0001992 J (T = 99.60 %), FWHM 220.1 fs (TL 220 fs), peak 7.979E+08 W, B = 0 rad
     ```
 
-    The run has no B-integral: 10 m of air at 200 µJ gives a peak power of 0.8 GW, far below the critical power of air. The air does not change the pulse by Kerr action. Its effect is absorption and the delayed light.
+    The run has no B-integral: `validate` reports 0 nonlinear elements, because the file has no nonlinear element (the air is a linear gap). The air does not change the pulse by Kerr action. Its effect is absorption and the delayed light. The pulse leaves with FWHM 220.1 fs, so the main pulse is unchanged, and 99.60 % of the energy passes. The interest is in the 0.4 % that does not.
 
     The totals and the readings are in `results-10/summary.json`:
 
@@ -171,9 +177,11 @@ Both tabs run the same bench with the same run spec. The Python tab builds the r
       RH 0.60: 3.2270E-10
     ```
 
-    The first two lines are the CLI's lines. The ghost term is 10⁻²⁸ of the output: the ghost lies outside both windows, so the ghost share of each window is nothing. The humidity loop runs the bench four times.
+    The first two lines are the CLI's lines. The third and fourth lines are the pedestal decomposition, read in step 5. The ghost term is 10⁻²⁸ of the output: the ghost lies outside both windows, so the ghost share of each window is nothing. The humidity loop runs the bench four times and is read in step 6.
 
 ## 4. Read the contrast trace
+
+**Predict.** The ghost is a copy of the pulse that reflects twice in the window, with a reflectance of 0.002 per face. What intensity ratio does it have against the main pulse, in dB? At what delay does it arrive? Write them down, then compare with the trace.
 
 The contrast instrument writes its trace to `results-10/contrast.csv` (time in s, intensity in dB relative to the peak). Sampled at a few delays:
 
@@ -194,11 +202,15 @@ delay (ps)   intensity (dB)   what it is
 
 * **The ghost.** The peak at 29.2 ps is -54.0 dB, the intensity ratio of the two faces: R² = (0.002)² is -53.98 dB. The delay is the group delay of the glass, 2 n_g d / c, about 29 ps for 3 mm of fused silica ([Plate ghosts](../../reference/delayed-light.md#plate-ghosts)). The example `Diagnostics/delayed-light` reads a window ghost the same way ([its README](../../examples/Diagnostics/delayed-light/README.md)).
 * **The water pedestal.** Beyond 100 ps the trace sits between -120 and -160 dB. Its largest value is -120.1 dB at 114.8 ps, the reading of `postPulseContrastDb`. The trace is not a smooth exponential: several lines beat against each other, so the post-pulse is a beat maximum, not the level at a fixed delay.
-* **The contrast gap.** At 100 ps the ghost is 73 dB above the water pedestal, and at the post-pulse maximum it is 66 dB above.
+* **The contrast gap.** At 100 ps the ghost (-54.0 dB) is 74 dB above the water pedestal (-127.6 dB), and at the post-pulse maximum (-120.1 dB) it is 66 dB above.
+
+**What to look at.** Two features of different origin sit in one trace: a sharp peak at 29.2 ps from the window, and a slow decay beyond 40 ps from the air. The ghost is far stronger, yet `postPulseContrastDb` reports the water, because it reads only beyond 100 ps. A single number for the contrast would hide the ghost. Read the trace, not only the number.
 
 The decay of the water pedestal is about 38 ps (the power e-fold of the optional `hitran.fid` fit in step 7). The 160 dB floor is reached at about 600 ps, so the trace shows the whole ring-down.
 
 ## 5. Read the pedestal decomposition
+
+The contrast trace shows that there is light behind the pulse. The decomposition says where its energy comes from. It reruns the system with each source off and alone, and reports the energy in each time window as a fraction of the output.
 
 The decomposition is in `results-10/summary.json` under the instrument `pedestalDecomposition`. Per window, with the output energy as reference:
 
@@ -208,14 +220,17 @@ The decomposition is in `results-10/summary.json` under the instrument `pedestal
 | 100 to 400 ps | 3.7987E-11 | 2E-28 (nothing) | 3.8001E-11 | -1.4E-14 |
 
 * **Alone.** `aloneJ` is the energy the source adds to the clean pulse by itself. The water lines alone give 1.87E-10 of the output in 40 to 100 ps, and the ghosts give nothing in these windows.
-* **Interaction.** The interaction is what the sources do not add: here it is -1.0E-13 of the output, against a water share of 1.9E-10. The fit of the traces agrees: the water lines have a scale of 0.9994 and the residual is 0.7 %, so the two sources add.
-* **The ghost scale.** The fit reports a scale of 1.4E9 for the ghosts. That number carries no information here: the ghost has no energy in these windows, so the fit does not constrain it.
+* **Interaction.** The interaction is what the sources do not add: here it is -1.0E-13 of the output, against a water share of 1.9E-10, so the two sources add to within 0.1 %.
 
-The window choice matters. With the first window at 20 to 100 ps the ghost (29 ps) falls inside it. The interaction term is then 2.0E-13 J, 2.5 times the alone share of the water lines (8.0E-14 J): the field of the ghost and the field of the FID interfere in the window. The term scales with the path (ten times for ten times the length) while the water share alone scales with the square of the path, which fits interference; this page does not derive it. Keep the windows clear of the ghost, as the file does.
+**What to look at.** The water lines alone account for the energy in both windows, and the ghost for none. The pedestal of this bench is a water pedestal. The window choice matters, as the next paragraph shows. With the first window at 20 to 100 ps the ghost (29 ps) falls inside it. The interaction term is then 2.0E-13 J, 2.5 times the alone share of the water lines (8.0E-14 J): the field of the ghost and the field of the FID interfere in the window. The term scales with the path (ten times for ten times the length) while the water share alone scales with the square of the path, which fits interference; this page does not derive it. Keep the windows clear of the ghost, as the file does. A window that holds a ghost can give the wrong share for the lines, because the interaction term enters it.
 
 ## 6. Change one thing: the humidity
 
-The water column grows with the humidity. The Python loop of step 3 gives the water share in 40 to 100 ps:
+The rule: the water column is proportional to the humidity, and the energy of the ring goes with the square of the column.
+
+**Predict.** Take the share at 45 % humidity as 1. What is the share at 20 % and at 60 %? Write down two numbers, then read the table.
+
+The Python loop of step 3 gives the water share in 40 to 100 ps:
 
 | relative humidity | water-line energy fraction | against 45 % |
 |---|---|---|
@@ -224,18 +239,22 @@ The water column grows with the humidity. The Python loop of step 3 gives the wa
 | 0.45 | 1.87E-10 | 1 |
 | 0.60 | 3.23E-10 | 1.7 |
 
-The square law predicts 1/5.1 at 20 % and 1.8 at 60 %. The measured ratios are about 5 % and 3 % below it. The cause is not identified here. Dry air keeps the CO₂ lines: they are 1.6E-6 of the water share at 45 %.
+The square law predicts 1/5.1 at 20 % and 1.8 at 60 %. The measured ratio is 5 % above it at 20 % and 3 % below it at 60 %. The cause is not identified here. Dry air keeps the CO₂ lines: they are 1.6E-6 of the water share at 45 %.
 
-Setting `relativeHumidity` to 0.2 in `bench-10.ufs` and running again gives the same numbers in the CLI. The path changes the same way: the share at 1 m and 45 % is 3.72E-16 J, 100 times smaller than at 10 m (3.72E-14 J), so the water share goes with the square of the length.
+The path changes the same way: the share at 1 m and 45 % is 3.72E-16 J, 100 times smaller than at 10 m (3.72E-14 J), so the water share goes with the square of the length.
 
 ## 7. Try next
 
-* **Switch the ghosts off.** Set `"ghosts": false` on the window (a copy of `bench-10.ufs`) and run again. The 29 ps peak falls to -115.9 dB, and `pedestalEnergyFraction` falls from 4.79E-5 to 4.39E-5. The post-pulse beyond 100 ps stays at -120.1 dB: the water pedestal is the post-pulse once the ghost is gone. The largest value beyond 5 ps is -106.9 dB at 7.5 ps, the start of the ring-down next to the pulse; this page does not examine it.
-* **Move the first window to 20 to 100 ps.** The decomposition then reports the interaction term of step 5. Use it to see the cross term, then move the window back.
+Predict first, then run.
+
+* **Switch the ghosts off.** Set `"ghosts": false` on the window (a copy of `bench-10.ufs`) and run again. Predict what the contrast trace shows at 29 ps and what `postPulseContrastDb` reads. The 29 ps peak falls to -115.9 dB. The post-pulse beyond 100 ps stays at -120.1 dB: it never contained the ghost, which lies inside 100 ps. The largest value beyond 5 ps is -106.9 dB at 7.5 ps, the start of the ring-down next to the pulse; this page does not examine it.
+* **Move the first window to 20 to 100 ps.** Predict the sign and size of the interaction term. The decomposition then reports the interaction term of step 5. Use it to see the cross term, then move the window back.
 * **Compare with the FID command (optional).** `ultrafast command hitran.fid fid-10.json -o results-10/fid-10.json` computes the field the lines add to the pulse, without a propagation run, on the same lines. Its windows agree with the full run: 1.8698E-10 against 1.8675E-10 in 40 to 100 ps (0.1 %), and 3.8000E-11 against 3.7987E-11 in 100 to 400 ps (0.03 %). It fits an intensity e-fold of 38.5 ps, and its residual of 0.71 in ln(power) says the decay is not one exponential. The strongest line is at 1027.58 nm, 2.4 nm from the carrier. This command needs the line files of step 0: `# optional: needs the HITRAN download` applies to it.
 
 ## Reference and example
 
 [HITRAN plugin](../../plugins/hitran.md) for the line files, the air keys and the FID command; [Delayed light](../../reference/delayed-light.md) for the tail grid, ghosts and the decomposition; [The environment](../../reference/gases.md#the-environment) for the air state; [Run spec](../../reference/run-spec.md#analysis-pedestal-decomposition) for the `analysis` keys. The nearest examples are [Delayed light](../../examples/Diagnostics/delayed-light/README.md) for the ghosts and the contrast reading, and [Hybrid air-glass multipass cell](../../examples/Nonlinear/hybrid-air-glass-mpc/README.md) for the pedestal decomposition of a real cell.
 
-Previous: [Tutorial 6 -- A multipass cell](06-a-multipass-cell.md).
+Previous: [Tutorial 8 -- Many runs, fast](08-many-runs-fast.md).
+
+Where this series goes next: no later page depends on this one. To follow the delayed light further, read [Delayed light](../../reference/delayed-light.md) and the [hybrid air-glass multipass cell](../../examples/Nonlinear/hybrid-air-glass-mpc/README.md), which applies the same decomposition to a real cell.

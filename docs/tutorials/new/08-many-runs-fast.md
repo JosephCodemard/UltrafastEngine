@@ -2,19 +2,19 @@
 
 **Goal:** map the bench cell over argon pressure and pulse energy with 25 runs, see what the study costs in time and memory, and run the same cell on the GPU of this Mac.
 
-Tutorials 1 to 6 are needed. The study needs nothing else. The GPU step needs the `gpu` plugin and a device that `ultrafast devices` lists. The files are in `docs/tutorials/new/files/`. Run the commands from that folder.
+One run answers one question: what does this cell do at 2 bar and 200 µJ? A design needs the shape of the answer: where the cell compresses well, where it breaks the budget, and what you pay in time for the map. A **study** is the engine's way to ask that question at many points with one file. After this tutorial you can write a scan, predict what it costs, and decide whether a GPU helps for your cell. The GPU answer is less obvious than it looks: on this Mac and for this cell it is slower, and you see why.
 
-## What you will learn
+You need tutorials 1 to 6. The study needs nothing else. The GPU step needs the `gpu` plugin and a device that `ultrafast devices` lists. The files are in `docs/tutorials/new/files/`. Run the commands from that folder.
 
-* how a study file describes many runs: the parameters, their ranges and the outputs you read;
-* why a study's cost is not the number of runs times one run: the frozen grid is sized for the widest point;
-* what a compute back-end is, what the Metal back-end of the `gpu` plugin does on this machine, and what it costs in time and in result.
+Two terms are used throughout. A **frozen grid** is the single time grid that a study uses for all its points, sized for the widest point. A **back-end** is the code that does the arithmetic of a run: the CPU by default, or a GPU.
 
 ## Requirements
 
 The study runs on the CPU with no plugin. The GPU step needs the **gpu plugin**: `ultrafast plugins list` must show `gpu`. The plugin is part of a source build made with `./setup.sh --cli --python --plugins gpu` (or `--plugins fitting gpu` for both steps), or of a release install ([Install](../../install.md)). On this Mac the device is the Apple M3 GPU, which the plugin reaches through Metal. On a machine without a usable device the GPU lines report why and the CPU results stay.
 
 ## Files you get
+
+You use these files:
 
 * `study-08.json`: the study: 5 pressures × 5 energies of the cell of tutorial 6, four runs at a time, three outputs.
 * `run-08-metal.json`: the run of tutorial 6 with a `compute` block that asks for the Metal device in single precision.
@@ -47,19 +47,21 @@ The question is where the cell is useful: how the compressed pulse depends on th
 * `parameters`: a path to a number in the files. `system/materials/Ar2bar/gas/pressureBar` is the cell's gas pressure in the system file; `pulse/energyJ` is the energy in the run spec ([Parameters](../../reference/studies.md#parameters)).
 * `outputs`: what to read from each run. `instrument:NAME/key` reads a number an instrument reports, `record:ID/key` reads one element's record. `record:pass20/cumulativeBIntegralRad` is the B-integral of the cell up to pass 20, the whole cell ([Outputs](../../reference/studies.md#outputs)).
 
-The study skips any instrument that no output reads. Here the spectrometer and the pulse summary of tutorial 6 are not read, so they do not run at each point.
+The study file lists only the outputs it needs, so the spectrometer and the pulse summary of tutorial 6 are not part of this study: the Python track keeps only the compressor.
 
 ## 2. Estimate before you run
 
-Each run keeps its pulses in memory. The engine estimates that before a run and writes the figure into the run's notes. For the cell it is 2.36 MB per run with the three instruments of tutorial 6. The Python track prints the estimate for the compressor alone: 2.10 MB. A study holds `parallel` whole runs at once, so four runs of 2 MB each need about 8 MB. This is small. The estimate becomes a limit only for large grids and spatial beams ([Memory](../../reference/memory.md)).
+Each run keeps its pulses in memory. The engine estimates that before a run, and the Python track prints the estimate for the cell with the compressor: 2.10 MB. A study holds `parallel` whole runs at once, so four runs of 2.10 MB each need about 8.4 MB. This is small. The estimate becomes a limit only for large grids and spatial beams ([Memory](../../reference/memory.md)).
 
-The time is the part to plan. A study's frozen grid is planned for the whole range: the planner compiles the two ends of every parameter, and the grid covers the longest window and the finest sampling among them. Here the widest pressure needs a longer window, so every point runs on a grid of 4096 samples. The nominal run of tutorial 6 uses 1024. Read the grid in the study's notes:
+The time is the part to plan. A study's frozen grid is planned for the whole range: the planner compiles the two ends of every parameter, and the grid covers the longest window and the finest sampling among them. Here the widest pressure needs a longer window, so every point runs on a grid of 4096 samples, larger than the grid of the nominal run of tutorial 6. Read the grid in the study's notes:
 
 ```text
 grid union: 2 of 6 range-end points need a larger window or finer sampling than the nominal point; the frozen grid is N = 4096, window 18.47 ps, dt 4.51 fs
 ```
 
-The grid is the same for every point, so the points are comparable. It is also why the study is slower than the sum of the parts you might expect from tutorial 6 (about 0.6 s per run). Step 4 gives the numbers.
+The grid is the same for every point, so the points are comparable. It is also why the study is slower than 25 times a nominal run of tutorial 6 (about 0.6 s per run). Step 4 gives the numbers.
+
+**Predict.** If one nominal run takes 0.6 s, 25 runs in series take 15 s. Will the study take longer or shorter than that with `parallel` 1? With `parallel` 4? Write down a number for each, then read step 4.
 
 ## 3. Run the study
 
@@ -78,7 +80,7 @@ The grid is the same for every point, so the points are comparable. It is also w
     1.5,0.0002,4.32166191E-14,3.03049296E+09,...,
     ```
 
-    The `error` column is empty for every point that ran. A point that fails keeps its row, with the message in `error` and NaN in the outputs.
+    The `error` column is empty for every point that ran. A point that fails keeps its row, with the message in `error` and NaN in the outputs. In the first rows, the pressure is held at 1.5 bar while the energy rises from 100 µJ to 200 µJ: the compressed width falls from 79.5 fs to 43.2 fs and the compressed peak power rises from 0.93 GW to 3.03 GW.
 
 === "Python"
 
@@ -151,9 +153,9 @@ The grid is the same for every point, so the points are comparable. It is also w
     elapsed: CPU 0.34 s, Metal 4.29 s
     ```
 
-    The scan returns arrays of shape (5, 5), one value per point, and it runs only what the outputs read. The Python track prints the same compressed widths as the study file: the 2 bar, 200 µJ point is 32.99 fs in both.
+    The scan returns arrays of shape (5, 5), one value per point. The Python track prints the same compressed widths as the study file: the 1.5 bar, 200 µJ point is 43.22 fs in the table and 4.32166191E-14 s in `study.csv`.
 
-Read the table in the Python output. The compressed pulse is shorter at higher pressure and at higher energy, in every row and every column. The widest pulse at the corner (1.5 bar, 100 µJ) is 79.5 fs; the shortest (3.5 bar, 300 µJ) is 14.2 fs. In this box nothing stops the cell. The peak power rises as well: about 10.6 GW at the 3.5 bar, 300 µJ corner (`peakPowerW` column of `study.csv`). What the box does not show is the limit that you set. The B-integral reaches 23.18 rad at the top corner, where the cell has about 3.5 bar and 300 µJ. Whether that is acceptable depends on your nonlinear budget and on the damage threshold of the mirrors, which the study does not check.
+**What to look at.** The table of compressed widths. The compressed pulse is shorter at higher pressure and at higher energy, in every row and every column, because both raise the B-integral. The longest pulse, at the corner (1.5 bar, 100 µJ), is 79.5 fs; the shortest, at (3.5 bar, 300 µJ), is 14.2 fs. In this box nothing stops the cell. What the box does not show is the limit that you set. The B-integral reaches 23.18 rad at the top corner, against 9.12 rad at 2 bar and 200 µJ. Whether that is acceptable depends on your nonlinear budget and on the damage threshold of the mirrors, which the study does not check. Add the output that carries your limit to the study before you trust a corner.
 
 ## 4. Time the study
 
@@ -165,11 +167,11 @@ The study is timed with `study.json` (`elapsedS`) and the terminal line. The tim
 | `parallel` 1 | 25 | 40.5 s |
 | one nominal run of tutorial 6 | 1 | 0.6 s |
 
-With `parallel` 1 each point takes 1.6 s, against 0.6 s for the nominal run: the frozen grid of 4096 samples costs about three times as much as the 1024 of the nominal run. With `parallel` 4 the 25 points take 16 s, about 2.5 times faster than serial.
+**What to look at.** The time per point. With `parallel` 1 each point takes 1.6 s, against 0.6 s for the nominal run: the larger frozen grid costs about 2.7 times as much per point. With `parallel` 4 the 25 points take 16 s, about 2.5 times faster than serial, not 4 times. Each run also uses several cores for its FFTs, so four runs share the same 8 cores; this is the likely cause, and the page does not test it. The study costs more than 25 nominal runs (15 s) in series and about the same in parallel.
 
 ## 5. Compute back-ends and the GPU
 
-A run computes on a **back-end**. The CPU back-end is the default. The `gpu` plugin adds the GPU back-ends: `cuda` on NVIDIA cards, `opencl` on GPUs with double precision, and `metal` on Apple GPUs, which have no double precision. The plugin is only the code that drives a device; the physics is the same. `ultrafast devices` lists what it found:
+A run computes on a back-end. The CPU back-end is the default. The `gpu` plugin adds the GPU back-ends: `cuda` on NVIDIA cards, `opencl` on GPUs with double precision, and `metal` on Apple GPUs, which have no double precision. The plugin is only the code that drives a device; the physics is the same. `ultrafast devices` lists what it found:
 
 ```text
 default back-end: cpu    CPU FFT: accelerate (vDSP)
@@ -192,7 +194,9 @@ The Apple M3 GPU is listed under `opencl` and under `metal`, and it is usable on
 * on this Mac the GPU is used only when the run asks for `"precision": "single"`. In double precision the engine skips it, and `auto` falls back to the CPU;
 * `cuda` is unavailable on macOS, so this Mac has one GPU path: Metal.
 
-The `opencl` device with double precision is the Portable Computing Language CPU device. It exists to check the kernels, and it is never used by `auto`.
+The `opencl` device with double precision is the Portable Computing Language CPU device. The listing says that it is used only with `backend` `opencl`, never by `auto`. **Single precision** (about 7 significant digits) is enough for most pulses but not for every quantity, which is why the next step compares the two.
+
+**Predict.** The run of tutorial 6 on Metal in single precision: will the energy agree with the CPU to 1e-3, 1e-6 or 1e-9 relative? Will it be faster or slower? Write it down.
 
 ### Run the cell on the GPU
 
@@ -215,7 +219,7 @@ The CPU run is the run of tutorial 6. The GPU run is the same file with a `compu
     energy 0.0001947 J (T = 97.33 %), FWHM 197.5 fs (TL 32.76 fs), peak 8.357E+08 W, B = 9.12 rad
     ```
 
-    The Metal run prints the same kind of line, with the peak power 8.356E+08 W. Its notes say where each element ran: `device: metal #0 Apple M3 (built-in FFT); single precision only, used because compute.precision is "single"` for each of the twenty passes.
+    The Metal run prints the same kind of line, with the peak power 8.356E+08 W. Its notes say where each element ran, for example `device: metal #0 Apple M3 (built-in FFT); single precision only, used because compute.precision is "single"`.
 
     The difference between the two `summary.json` files, from the runs of this tutorial:
 
@@ -229,13 +233,13 @@ The CPU run is the run of tutorial 6. The GPU run is the same file with a `compu
 
 === "Python"
 
-    The Python track in step 3 runs the CPU and the Metal back-ends in one script. `compute={"backend": "metal", "precision": "single"}` is the same block as in `run-08-metal.json`. Its output is the table of the step above, from one run each: the CPU takes 0.34 s and Metal 4.29 s.
+    The Python track in step 3 runs the CPU and the Metal back-ends in one script. `compute={"backend": "metal", "precision": "single"}` is the same block as in `run-08-metal.json`. Its last three lines are the numbers of the table of the CLI tab, from one run each. The times differ from the table: the CPU takes 0.34 s and Metal 4.29 s, a factor of 13 where the table has 6.6. Both say that the GPU is slower here.
 
 ### What the GPU did and what it cost
 
-The energy agrees to 4.6 × 10⁻⁹ relative, and the output spectrum to 9 × 10⁻⁷. The FWHM and the B-integral agree to 10⁻⁴ or better. These are the errors of single precision. The `speed` reference states the same order of error for this kind of case ([Single precision on the GPU](../../reference/speed.md#single-precision-on-the-gpu)).
+**What to look at.** The table has two sides: the cost in accuracy and the cost in time. The energy agrees to 4.6 × 10⁻⁹ relative, and the output spectrum to 9 × 10⁻⁷. The FWHM and the B-integral agree to 10⁻⁴ or better. These are the errors of single precision. The `speed` reference states the same order of error for this kind of case ([Single precision on the GPU](../../reference/speed.md#single-precision-on-the-gpu)).
 
-The GPU is slower here, by a factor of about 6.6. A GPU pays for each kernel launch and for each step, and a grid of 1024 samples gives too little work for each launch. The speed reference says the CPU is faster below 8192 samples per state, and `auto` keeps this problem on the CPU for that reason ([What gains from a GPU](../../reference/speed.md#what-gains-from-a-gpu)). Check it yourself: with `--backend auto` the cell runs on the CPU, and the note on each pass says so:
+The GPU is slower here, by a factor of about 6.6. A GPU pays for each kernel launch and for each step, and the small grid of this cell gives too little work for each launch. The speed reference says the CPU is faster below 8192 samples per state, and `auto` keeps this problem on the CPU for that reason ([What gains from a GPU](../../reference/speed.md#what-gains-from-a-gpu)). Check it yourself: with `--backend auto` the cell runs on the CPU, and the note on each pass says so:
 
 ```text
 auto: ran on the CPU (opencl: no usable device selected; metal: no device with double precision (single-precision-only devices are used with compute.precision "single"))
@@ -245,11 +249,15 @@ The spectrometer reading is a different matter. Its wavelength axis differs by u
 
 ## 6. Change one thing: a narrower range
 
-The frozen grid follows the widest point. Narrow the pressure range to 1.5 to 2.5 bar: in `study-08.json` change `"max": 3.5` to `"max": 2.5` in the pressure parameter, then run the study again.
+The rule: the frozen grid follows the widest point, so the range you scan sets the cost of every point.
 
-Then run the study again, with `ultrafast study study-08.json -o results-08-narrow`. The study now freezes a grid of 2048 samples and a window of 12.72 ps. It takes 8.3 s instead of 16.0 s with the same `parallel` 4. The results of the points in the range are the same as before.
+**Predict.** Narrow the pressure range to 1.5 to 2.5 bar: in `study-08.json` change `"max": 3.5` to `"max": 2.5` in the pressure parameter. Will the grid get smaller, and will the 25 points take less time? Will the points that remain give the same numbers? Write it down.
+
+Run the study again, with `ultrafast study study-08.json -o results-08-narrow`. The study now freezes a grid of 2048 samples and a window of 12.72 ps. It takes 8.3 s instead of 16.0 s with the same `parallel` 4. The results of the points in the range are the same as before.
 
 ## 7. Try next
+
+Predict first, then run.
 
 * Set `"parallel": 1` to see the serial cost (40.5 s here, against 16.0 s with `parallel` 4).
 * Replace the grid with a Sobol sample: `"sampling": "sobol", "samples": 16, "seed": 1`. The 16 points cover the box with fewer runs, but they do not give the full table. This took 26.4 s with `parallel` 1 on this machine.
@@ -261,3 +269,5 @@ Then run the study again, with `ultrafast study study-08.json -o results-08-narr
 [Parameter studies](../../reference/studies.md) for the study keys, outputs and the frozen grid; [Speed and compute back-ends](../../reference/speed.md) for the back-ends and the benchmarks; [GPU](../../plugins/gpu.md) for the plugin, its devices and its limits; [Memory](../../reference/memory.md) for the estimate. The nearest examples are [Parallelism and time](../../examples/Computing/parallelism-and-time/README.md) for the speed of runs and [Contrast chain](../../examples/LaserSystems/contrast-chain/README.md) for a study in a laser system.
 
 Previous: [Tutorial 7 -- Your own data](07-your-own-data.md).
+
+Where this series goes next: [Tutorial 10 -- Air, delayed light and contrast](10-air-delayed-light-contrast.md) sends the bench pulse through humid air and a window and reads the light that follows the pulse.
