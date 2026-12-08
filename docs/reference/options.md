@@ -1939,7 +1939,7 @@ One transform operator (kind + parameters; numbers may be fit objects). More: [p
 | `aoiDeg` | number or fit object | deg | 0 | coating: angle of incidence on the stack |
 | `polarization` | `"s"` \| `"p"` |  | s | coating: polarisation of the light on the stack |
 | `linear` | boolean |  | true (with a stack) | coating: apply the stack's linear reflection r(omega) after the nonlinear part |
-| `carriers` | object |  |  | coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS, avalanche, absorption, frequencyResolved, model ("level1.5": the time-resolved internal field, the default with a stack; "level1": the carrier standing wave); with a gammaTable (Level 1 only) also leffM, layerIndex, enhancement} |
+| `carriers` | object |  |  | coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS (a number, or with "level1.5" an object by layer or material name), avalanche, absorption, frequencyResolved, model ("level1.5": the time-resolved internal field, the default with a stack; "level1": the carrier standing wave); with a gammaTable (Level 1 only) also leffM, layerIndex, enhancement} |
 | `enhancementTable` | object (`fitting:enhancementTable`) |  |  | coating (with a gammaTable): layer intensity / incident intensity of the carrier layers against wavelength, {wavelengthsNm, enhancement}; read at the carrier |
 | `transmission` | number or fit object |  | 1 | energy: power transmission |
 | `gainDb` | number or fit object | dB |  | energy: gain (alternative) |

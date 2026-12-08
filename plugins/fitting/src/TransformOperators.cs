@@ -83,6 +83,8 @@ namespace UltrafastEngine.Plugins.Fitting
         public virtual PulseField Apply(PulseField p, ActiveContext ctx) => Apply(p);
         /// <summary>Loss-budget mechanism for the energy the operator removes.</summary>
         public virtual string LossMechanism => "transform";
+        /// <summary>Books the energy the operator took from the pulse (J; negative: added) in the loss budget, by default all under <see cref="LossMechanism"/>.</summary>
+        public virtual void BookEnergy(ActiveContext ctx, double lostJ) => ctx.Energy(LossMechanism, lostJ);
 
         /// <summary>Undo the operator. Linear operators: the regularised inverse of the transfer (Tikhonov, relative
         /// level <paramref name="regularization"/>). Non-invertible parts return the pulse unchanged with a note.</summary>

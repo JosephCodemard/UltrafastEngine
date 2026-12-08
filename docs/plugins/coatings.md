@@ -357,20 +357,31 @@ a note, and the next spatial element rescales it, as after a 1-D element with a 
 
 **Free carriers.** `carriers` names the absorbing layers: a layer name (`H`), a material name (`Ta2O5_film`), a catalogue alias of the material or a layer index (from 0, or a list of them); the same rule addresses the keys of `n2M2PerW`, and an unknown name is an error that lists the valid layer and material names. `carriers` also takes the keys of the [freeCarriers](fitting.md#nonlinear-operators)
 operator (`order`, `sigmaK`, `neutralDensityM3`, `effectiveMass`, `recombinationS`, `collisionTimeS`, `avalanche`, `absorption`, `frequencyResolved`) and
-`model`, which chooses one of two carrier models.
+`model`, which chooses one of two carrier models. With Level 1.5, `collisionTimeS` may also be an object keyed by layer or material name
+(`{"H": 2e-15, "M": 1e-14}`): each carrier layer then has its own collision time (Drude absorption, born-at-rest read-out, avalanche); a key missing for
+a carrier layer is an error, and Level 1 (one carrier segment) takes a number only.
 
 * **`"level1.5"` (default with a `stack`): the time-resolved internal field.** In every carrier layer the operator takes Gauss-Legendre sample depths z_j
-  (6 points on panels of half a standing-wave half period at the top of the band). At each depth the linear internal field of the pulse is
+  (6 points on panels of half a standing-wave half period at the top of the solved band). The fields are solved on the pulse's band, not on the whole
+  grid: the bins where the spectral intensity exceeds 1e-10 of its peak, widened to about nine times that width (in steps of 1/64 of the grid), so that
+  a spectrum that broadens from bounce to bounce keeps its solution until it outgrows it. A band three times the pulse's gives the same density and blue
+  shift as the whole grid to 1e-6 (quarter-wave mirror at 120 fs). At each depth the linear internal field of the pulse is
   e_j(t) = F^-1[S(omega) E(z_j, omega)], with S the pulse's spectrum and E(z, omega) the transfer-matrix field of each frequency, so each spectral slice
   arrives at its own depth with its own delay. The local intensity (n / n0) |e_j|^2 / A drives the core rate equation of the depth: K-photon generation with
-  depletion, avalanche at the local intensity and the layer's index, recombination. The index change at each depth (the Drude index with its inverse
+  depletion, avalanche at the local intensity and the layer's index, recombination. The density at each sample is the mean of the rate equation's values
+  before and after the step: the core's forward-Euler value alone is the density before the step, half a step late. On an envelope grid with one sample
+  per optical period that is half a period, and it moved the change of the reflected field by up to 6 % from the carrier-resolved reference (0.24 % with
+  the mean). The index change at each depth (the Drude index with its inverse
   bremsstrahlung, and the K-photon loss) is read out at every frequency with the field of that frequency, the first-order reflection of a time-varying index:
   dA(omega) = (i / (2 c n0 cos theta0)) sum_j W_j E(z_j, omega) [omega R_D(omega) F[d eps_D e_j] + omega_c F[d eps_ion e_j]]. Here R_D is the 1 / omega^2 law of
   electrons born at rest (`frequencyResolved`, default) or omega_c / omega (Drude at the carrier). The K-photon loss acts as a real current J = alpha E, whose
-  polarisation J / (-i omega) cancels the omega of the read-out: a flat weight. The pulse leaves as A = a + delta + w a (e^z - 1 - z), with
-  delta = F^-1[dA / r], z = delta / a and w = 1 / (1 + |z|^8). This is first order in the time-resolved part and has Level 1's exponential where the change
-  is a local phase and loss. The model costs one inverse FFT and two FFTs per depth (about 6 to 12 depths per layer). When the carrier change exceeds 0.1 of
-  the field, the operator warns. A strong avalanche (rate times the envelope step above 0.004) is integrated on a finer time grid.
+  polarisation J / (-i omega) cancels the omega of the read-out: a flat weight. Each carrier layer has its own plasma (its index and collision time).
+  The pulse leaves as A = a + delta + a (e^zc - 1 - zc), with delta = F^-1[dA / r] and zc(t) the local exponent of the carrier standing wave,
+  (i omega_c / (2 c n0 cos theta0 r_c)) sum_j W_j E(z_j, omega_c)^2 d eps_j(t): first order in the time-resolved part, with Level 1's exponential for the
+  higher orders. (Before 2026-12-08 the exponent was delta / a, which is large where the stack still sends out stored light after the pulse; on the
+  Gires-Tournois mirror at 30 fs it added 1.1 % of the change.) The model costs one inverse FFT and two FFTs per depth (about 6 to 12 depths per layer).
+  The rate equation is integrated on a finer time grid when the avalanche, recombination or ionisation (depletion) rate times the envelope step exceeds
+  0.004; the operator warns where 256 sub-steps per step do not reach that.
 * **`"level1"`: the carrier standing wave.** The operator runs the K3 carrier segment (the only model for a `gammaTable`). Without depletion the density in a
   layer is rho_1 eta(z)^K, with rho_1 the density at the incident intensity. The segment has
     * path L / cos theta0 (L the total thickness of the carrier layers; the footprint of a beam of area A is A / cos theta0) and enhancement
@@ -384,8 +395,9 @@ operator (`order`, `sigmaK`, `neutralDensityM3`, `effectiveMass`, `recombination
     per-depth rate equation, Level 1.5 0.99: `CoatingLevelOneAndAHalfTests`).
 
 Both models run after the Kerr segment (they nearly commute over a dispersionless path of a few um). In a stack that answers at once both give the same
-pulse: with the field of every frequency replaced by the carrier standing wave, Level 1.5 equals Level 1 to 8e-6 of the carrier change on a 40-layer
-mirror. The reported `peakCarrierDensityM3` is the largest mean density over the carrier layers; `peakLayerCarrierDensityM3` is the largest density of any
+pulse: with the field of every frequency replaced by the carrier standing wave, Level 1.5 equals Level 1 on a 40-layer mirror to 4e-6 of the carrier change,
+once the time step goes to 0. At a finite step they differ by Level 1's half-step lag: 5 % of the change at 10 fs steps for a 200 fs pulse, halving with the
+step. The reported `peakCarrierDensityM3` is the largest mean density over the carrier layers; `peakLayerCarrierDensityM3` is the largest density of any
 sample depth (Level 1.5) or the mean scaled to the most loaded layer by (eta_max / eta_eff)^K (Level 1).
 
 **Inputs.** `stack` takes the coatings plugin's stack (a design generator's `stack` works); material names are looked up in the system's `materials`, then in the
@@ -399,25 +411,48 @@ the carrier); the linear part then comes from another operator (`coatingTable`, 
 largest |group delay| of the stack over the pulse's band / transform-limited duration of the pulse on this bounce) and `coatingBandwidthRatio` (the pulse's
 bandwidth / carrier frequency), see [Where Level 1 holds](#where-level-1-holds) (with a stack only); the carrier readings `peakCarrierDensityM3`,
 `peakLayerCarrierDensityM3`, `criticalDensityFraction`, `freeCarrierAbsorbedJ`; with Level 1.5 also `coatingQ` (the time-resolved standing-wave weight Q,
-below) and `coatingCarrierChange` (the largest carrier change over the largest field). The note gives R, chi, the time to solve the stack and where the
+below), `coatingCarrierChange` (the largest carrier change over the largest field), `coatingReflectedLossJ` (the drop of the reflected energy, r applied),
+`coatingTransmittedChangeJ` and `coatingWindowEdgeFraction` (below). With Level 1.5, `freeCarrierAbsorbedJ` is the energy the carriers take from the field:
+the work of the induced current, K photons per carrier plus the drift energy of electrons born at rest (and inverse bremsstrahlung with collisions). The
+rest of the drop of the reflected energy is the first-order change of the transmitted energy, `coatingTransmittedChangeJ`: 0.11 % of the absorbed
+energy on the 20-layer quarter-wave mirror at 120 fs, below 1e-4 on a 40-layer mirror. The loss budget books the first as `absorption` and the second as
+`transmitted (free carriers)`. The note gives R, chi, the time to solve the stack and where the
 segments ran. When the Kerr part or the chosen carrier model is outside the range where it was measured within 10 % of the FDTD, the operator warns, once
 per run for the identical copies of a mirror and the same pulse duration (to 10 %). The stack (and the depth fields of Level 1.5) is solved once per grid
 and compile: the 46 copies of a mirror share one solution.
 
 **Speed.** A 46-pass 1-D cell (air gaps of 1.3 m, 175 fs, 40 uJ, a 48-layer chirped stack with Kerr and carriers on every mirror, 8192 points) ran in 4.9 s on
-the CPU with Level 1.5 carriers (2.6 s with `"level1"`: Level 1.5 adds about 50 ms per bounce for 432 sample depths) and 5.3 s on OpenCL (PoCL on the CPU of an
-Apple M3; `GpuTests.CoatingCell_46Passes_UnderThirtySecondsOnTheDevice`). The Kerr segment and the Level 1 carrier segment run on the compute back-end; the
-Level 1.5 carriers run on the CPU. The CUDA back-end shares the kernels and the stepper but was not run here.
+the CPU with Level 1.5 carriers (2.65 s with `"level1"`: Level 1.5 adds about 50 ms per bounce) and 4.9 s on OpenCL (PoCL on the CPU of an
+Apple M3; `GpuTests.CoatingCell_46Passes_UnderThirtySecondsOnTheDevice`). The Kerr segment and the Level 1 carrier segment run on the compute back-end.
+The Level 1.5 carriers run on the CPU only, also when the run uses a GPU; the Kerr part stays Level 1 in both carrier models. The CUDA back-end shares the
+kernels and the stepper but was not run here.
+
+**Guards of Level 1.5.**
+
+* *Time window.* The internal field of light that the stack still stores at the window's end wraps to the window's start. The operator reports the share
+  of the internal field's energy in the first and last 1/32 of the window (`coatingWindowEdgeFraction`). It warns above 1e-4 (and above ten times the
+  incident pulse's share): widen `grid.windowS`. A Gires-Tournois mirror with a group delay of 4.2 ps at its resonance, hit by a 50 fs pulse in a 2 ps window,
+  gives 4.7e-2 and a density 7 % low; a 32 ps window gives 4e-7.
+* *Weak reflection.* The change is divided by r; where |r|^2 < 1e-3 it is dropped. A note counts these bins; a warning follows when they hold more than
+  1e-3 of the first-order change.
+* *Memory.* The depth fields take 16 bytes per depth and bin (twice for p light). Above 1 GiB they are solved again at every reflection, with a note. Above
+  4 GiB the run stops with an error that gives the size and what to reduce.
+* *Carrier change.* Above 0.05 of the field the operator warns: Level 1.5 makes the carriers from the linear field, and the error grows with the change
+  (see below).
 
 **Assumptions.** Of the Kerr part (Level 1 in both carrier models): first order in the index change (the field pattern does not change during the pulse);
 no dispersion inside the stack while the nonlinear phase builds up (the linear reflection is applied after it); the standing-wave pattern of the carrier
 frequency sets the local intensity at every frequency. Of the Level 1 carriers: the same carrier standing wave, set up at once. Of the Level 1.5
 carriers: first order in the carrier change at each depth (the field pattern and the generating field are linear: the carriers do not deplete the pulse
-inside the stack), the cycle-averaged intensity of the envelope drives the rate. Common to all: exact for s light, while for p light the isotropic Kerr index is
-taken as n2 |E|^2 although Ex and Ez of a standing wave are out of phase; one carrier material per operator; two polarisations only at near-normal incidence
-(|`aoiDeg`| <= 5, see below); the spectrum inside the high-reflection band (out of band the weight grows like 1 / |r| and the nonlinear change of |r| is not
-modelled: the operator warns when more than 1e-3 of the energy sits where n2 Leff exceeds 3 times its carrier value; Level 1.5 drops its change where
-|r|^2 < 1e-6, with a note). How good these assumptions are is measured against Levels 2 and 3 in the next section: the carrier standing wave and the
+inside the stack), the cycle-averaged intensity of the envelope drives the rate. Against the 1-D FDTD on the quarter-wave mirror at 120 fs, at a carrier change
+of 0.05 (0.1) of the field the density is 5 % (10 %) low, the blue shift 7 % (15 %) and the reflected-energy loss 7 % (13 %); without the higher orders the loss
+is 13 % (24 %) low. The FDTD's density grows faster than sigma_K (2.11 times for twice sigma_K), which a model that generates from the linear field does
+not have. Common to all: exact for s light, while for p light the isotropic Kerr index is taken as n2 |E|^2 although Ex and Ez of a standing wave are out of
+phase; one carrier spec per operator (Level 1.5: several carrier materials, each with its own index and, optionally, collision time); two polarisations only
+at near-normal incidence (|`aoiDeg`| <= 5, see below); the spectrum inside the high-reflection band (out of band the weight grows like 1 / |r| and the
+nonlinear change of |r| is not modelled: the operator warns when more than 1e-3 of the energy sits where n2 Leff exceeds 3 times its carrier value; Level 1.5
+drops its change where |r|^2 < 1e-3). Level 1 also needs a positive carrier phase path, the integral of eta^K Re(E^2 / r) over the carrier layers: on a weak
+reflector it can be negative, and then only Level 1.5 runs. How good these assumptions are is measured against Levels 2 and 3 in the next section: the carrier standing wave and the
 instantaneous stack fail when the stack's group delay is not small against the pulse, and for the Level 1 carriers also for short pulses on any mirror
 ([Where Level 1 holds](#where-level-1-holds)).
 
@@ -639,7 +674,9 @@ operator is that of Level 1 with its spectral weight: 1.40 times the FDTD's on B
 
 **Criterion.** Two numbers of the pulse on the stack: chi = the stack's largest |group delay| over the pulse's intensity FWHM band / transform-limited duration,
 and x = bandwidth / carrier frequency. Both durations come from the rms spectral width (Gaussian-equivalent: the FWHM for a Gaussian, and the full band of a
-spectrum with several peaks). The largest delay over the band, not the delay at the carrier, catches a mirror whose carrier sits at a group-delay minimum
+spectrum with several peaks). The width ignores noise and far wings: it is taken over the span of the bins above 1e-2 of the peak, widened by that span on each side, and there
+over the bins above 1e-4 of the peak and ten times the noise floor, the floor subtracted. A 120 fs Gaussian with a noise floor at 3e-5 of the peak on a
+16384-point grid gives x = 0.0127 (the Gaussian's 0.0126); the full-grid rms gave 0.056 and a false Level 1 warning. The largest delay over the band, not the delay at the carrier, catches a mirror whose carrier sits at a group-delay minimum
 (a Gires-Tournois mirror at its minimum: chi 0.38 at the carrier, 41 over the band of a 30 fs pulse). The limits for d up to 10 %:
 
 | part | within 10 % of the FDTD for | measured at the limit |
@@ -653,7 +690,7 @@ The operator reports chi and x on every bounce (`coatingChi`, `coatingBandwidthR
 pulse duration; `coatings.nonlinear_compare` at that pulse duration tells how far off it is. A stack that differs from all three (a much longer chirp, a narrow
 resonance) is not covered by the measurement.
 
-Tests: `CoatingStackTimeTests`, `CoatingLevelOneAndAHalfTests`; the experiment itself (all tables, the FDTD resolution check, K, input chirp, Level 2) runs with
+Tests: `CoatingStackTimeTests`, `CoatingLevelOneAndAHalfTests`, `CoatingCarrierReferenceTests`; the experiment itself (all tables, the FDTD resolution check, K, input chirp, Level 2) runs with
 `ULTRAFAST_B3_NOTE=<file>` (`CoatingStackTimeTests.Item3Experiment_WritesTheTables`, about 15 minutes).
 
 ## Limits
@@ -705,6 +742,18 @@ The Level 1 nonlinear coating has its tests in `CoatingNonlinearTests` and `GpuT
 | energy | a lossless reflection conserves the energy for any n2 Leff(omega) | 1e-9 |
 | CPU and GPU | the same field, density and B on OpenCL (PoCL) | 1e-9 |
 | speed | 46-pass 1-D cell with Kerr and carriers on every mirror | under 30 s |
+
+The Level 1.5 carriers have their references in `CoatingCarrierReferenceTests` (besides the FDTD comparisons of `CoatingLevelOneAndAHalfTests`):
+
+| item | reference | tolerance |
+|---|---|---|
+| carrier-resolved reference | first-order reflection of the real field (16 samples per envelope step), born-at-rest Drude current, K-photon current, generation from the cycle-averaged envelope intensity; quarter-wave, double-chirped and Gires-Tournois mirrors at 30 and 120 fs; a half-period lag of the generation moves the field change by 2.2 to 10.6 % | 0.5 % (measured 0.37 % or less) |
+| uniform thin layer | Airy standing wave, the core bulk rate equation at the local intensity, the Drude change (i k0 / (2 n0 r)) int d eps E^2 dy; absorbed = K hbar omega per carrier + U_p per electron born at rest | 1e-4, 0.5 %, 0.5 % (measured 1e-6, 0.12 %, 1e-6) |
+| p light with Ez, absorbing layer, two carrier materials with their own collision times | sliced transfer matrix (400 sublayers per layer with the Drude index of each depth) | 1 %, 1 %, 0.5 % (measured 0.25 %, 0.28 %, 0.2 %) |
+| Poynting budget | reflected drop = absorbed energy on a 40-layer mirror; loss budget books absorption and transmitted | 0.2 % (measured 6e-5); 1e-9 |
+| time window, weak bins, sub-steps, memory, band | wrap-around warning (2 ps against 32 ps window); dropped bins; the 256 cap; the memory limits; band against whole grid | as stated in the tests |
+| carrier change 0.05 and 0.1 | the 1-D FDTD | 7 % / 13 % density, 10 % / 20 % shift (measured 5 % / 10 %, 7 % / 15 %) |
+| bandwidth of a noisy spectrum | Gaussian with a noise floor and a far pedestal | 1 % |
 
 Levels 2 and 3 have their tests in `CoatingValidationTests` (summary in [What the levels show](#what-the-levels-show)):
 

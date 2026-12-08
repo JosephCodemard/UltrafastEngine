@@ -121,32 +121,49 @@ namespace UltrafastEngine.Tests
 
         private static double MaxDiff(Complex[] a, Complex[] b) => a.Zip(b, (x, y) => (x - y).Magnitude).Max();
 
-        private static (double change, double phys, double lim) LimitDifferences(Item3Stack st, double sigma, double tau)
+        /// <summary>The coating operator applied directly (no engine run: the field before the stack's linear reflection) to the stack's Gaussian on the
+        /// stack's grid; <paramref name="configure"/> sets per-instance switches (instantaneous fields, depth panels).</summary>
+        internal static (PulseField output, TransformContext tc) DirectRun(Item3Stack st, double tau, JsonObject carriers, Action<CoatingOperator> configure = null, JsonObject n2 = null, int refine = 1)
         {
-            var l0 = OperatorRun(st, tau, null).Output.TemporalAx();
-            var l1 = OperatorRun(st, tau, Item3Experiment.Carriers(sigma, 3, true, "level1")).Output.TemporalAx();
-            var l15 = OperatorRun(st, tau, Item3Experiment.Carriers(sigma, 3, true, "level1.5")).Output.TemporalAx();
-            CoatingOperator.InstantaneousFieldsForTests = true;
-            Complex[] l15i;
-            try { l15i = OperatorRun(st, tau, Item3Experiment.Carriers(sigma, 3, true, "level1.5")).Output.TemporalAx(); }
-            finally { CoatingOperator.InstantaneousFieldsForTests = false; }
+            var fr = st.Frozen();
+            var pr = NonlinearProblem.FromJson(st.Request(tau, st.CarrierIntensityWM2, null, null, 96, 0, fr), true);
+            var spec = O("kind", "coating", "stack", fr, "n2M2PerW", n2 ?? O("H", 0.0, "L", 0.0), "areaM2", 1e-8);
+            if (carriers != null) spec.Set("carriers", carriers);
+            var tc = new TransformContext { ElementId = "m0", Omega0 = 2 * Math.PI * 2.99792458e8 / st.LambdaM };
+            var op = (CoatingOperator)TransformOperators.Create(spec, 0, tc);
+            configure?.Invoke(op);
+            var p = GaussPulse(st.LambdaM, tau * 1e-15, st.CarrierIntensityWM2 * 1e-8, pr.Grid.N * refine, pr.Grid.N * pr.Grid.Dt);
+            return (op.Apply(p), tc);
+        }
+
+        private static (double change, double phys, double lim) LimitDifferences(Item3Stack st, double sigma, double tau, int refine = 1)
+        {
+            var l0 = DirectRun(st, tau, null, refine: refine).output.TemporalAx();
+            var l1 = DirectRun(st, tau, Item3Experiment.Carriers(sigma, 3, true, "level1"), refine: refine).output.TemporalAx();
+            var l15 = DirectRun(st, tau, Item3Experiment.Carriers(sigma, 3, true, "level1.5"), refine: refine).output.TemporalAx();
+            var l15i = DirectRun(st, tau, Item3Experiment.Carriers(sigma, 3, true, "level1.5"), op => op.InstantaneousFields = true, refine: refine).output.TemporalAx();
             double amax = l1.Max(z => z.Magnitude);
             return (MaxDiff(l1, l0) / amax, MaxDiff(l15, l1) / amax, MaxDiff(l15i, l1) / amax);
         }
 
-        [Test(Category = "coatings", Reference = "identity: with the generating field replaced by the carrier standing wave E(z, omega_c) A(t) and the read-out by E(z, omega_c) r(omega) / r(omega_c) (a stack that answers at once) Level 1.5 is Level 1 (the K3 carrier segment with the effective enhancement, path and Drude index) at first order in the carrier change, on a 40-layer quarter-wave mirror (|r| = 1 - 1e-7: Level 1 takes the weight Re(E^2 / r), exact for |r| = 1); on the 20-layer mirror (R = 0.998) the imaginary part of E^2 / r that Level 1 drops is 9e-4 of the change; the physical 20-layer mirror at 200 fs (group delay 2.7 fs) differs from Level 1 by 1 % of the change", Tolerance = "40 layers, exact limit: 1e-4 of the carrier change (measured 8e-6) and 1e-6 of the field (measured 1.3e-10); 20 layers, exact limit: 2e-3 of the change (measured 9.0e-4); 20 layers at 200 fs: 2 % of the change (measured 1.03 %); carrier change about 1e-5 of the field (first order)")]
+        [Test(Category = "coatings", Reference = "identity: with the generating field replaced by the carrier standing wave E(z, omega_c) A(t) and the read-out by E(z, omega_c) r(omega) / r(omega_c) (a stack that answers at once) Level 1.5 is Level 1 (the K3 carrier segment with the effective enhancement, path and Drude index) at first order in the carrier change and in the limit of a small time step: Level 1's core rate equation (forward Euler) gives at each sample the density before the step, Level 1.5 the mean of before and after, so the two differ by a lag of half a step, first order in dt (halving dt halves the difference; Richardson's extrapolation removes it). 40-layer quarter-wave mirror (|r| = 1 - 1e-7: Level 1 takes the weight Re(E^2 / r), exact for |r| = 1); the 20-layer mirror (R = 0.998: Level 1 drops Im(E^2 / r), 9e-4 of the change); the physical 20-layer mirror at 200 fs (group delay 2.7 fs) differs from Level 1 by 1 % of the change", Tolerance = "difference ratio between time steps dt and dt / 2: 2 to 5 % (measured 2.00-2.02); extrapolated difference, 40 layers: 1e-4 of the change (measured 3.7e-6); 20 layers: 2e-3 (the complex weight; measured 1e-4); 20 layers at 200 fs and dt / 16: 2 % of the change (measured 1.06 %); carrier change about 1e-5 of the field (first order)")]
         public void InTheInstantaneousLimit_LevelOneAndAHalfIsLevelOne()
         {
             var a40 = Item3Stack.A(); a40.Stack = CoatingValidationTests.QwStack(40);
             var a20 = Item3Stack.A();
-            var (c40, p40, l40) = LimitDifferences(a40, Item3Experiment.CalibratedSigma(a40, 3) * 0.03, 200);
-            var (c20, p20, l20) = LimitDifferences(a20, Item3Experiment.CalibratedSigma(a20, 3) * 0.03, 200);
-            Console.WriteLine($"    40 layers: carrier change {c40:E3} of the field; exact limit - Level 1 {l40:E3} ({l40 / c40:E3} of the change); 20 layers: change {c20:E3}, exact limit {l20 / c20:E3} of the change, the stack at 200 fs {p20 / c20:E3} of the change ({p20:E3} of the field)");
-            Assert.Greater(c40, 3e-6, "a measurable carrier change");
-            Assert.Less(l40 / c40, 1e-4, "40 layers, exact limit: the change");
-            Assert.Less(l40, 1e-6, "40 layers, exact limit: the field");
-            Assert.Less(l20 / c20, 2e-3, "20 layers, exact limit: the change (the complex weight E^2 / r)");
-            Assert.Less(p20 / c20, 0.02, "20 layers at 200 fs: the change");
+            double s40 = Item3Experiment.CalibratedSigma(a40, 3) * 0.03, s20 = Item3Experiment.CalibratedSigma(a20, 3) * 0.03;
+            var d40 = new Dictionary<int, (double c, double p, double l)>(); var d20 = new Dictionary<int, (double c, double p, double l)>();
+            foreach (int m in new[] { 4, 8, 16 }) { d40[m] = LimitDifferences(a40, s40, 200, m); d20[m] = LimitDifferences(a20, s20, 200, m); }
+            double Rel(Dictionary<int, (double c, double p, double l)> d, int m) => d[m].l / d[m].c;
+            double x40 = Math.Abs(2 * Rel(d40, 16) - Rel(d40, 8)), x20 = Math.Abs(2 * Rel(d20, 16) - Rel(d20, 8));
+            Console.WriteLine($"    40 layers: carrier change {d40[16].c:E3} of the field; exact limit - Level 1 at dt/4, dt/8, dt/16: {Rel(d40, 4):E3}, {Rel(d40, 8):E3}, {Rel(d40, 16):E3} of the change (ratios {Rel(d40, 4) / Rel(d40, 8):F3}, {Rel(d40, 8) / Rel(d40, 16):F3}); extrapolated {x40:E2}");
+            Console.WriteLine($"    20 layers: extrapolated exact limit - Level 1 {x20:E2} of the change; the physical stack at 200 fs (dt/16) {d20[16].p / d20[16].c:E3} of the change ({d20[16].p:E3} of the field)");
+            Assert.Greater(d40[16].c, 3e-6, "a measurable carrier change");
+            Assert.Close(2, Rel(d40, 4) / Rel(d40, 8), 0.05, 0, "40 layers: the difference is first order in dt (4 -> 8)");
+            Assert.Close(2, Rel(d40, 8) / Rel(d40, 16), 0.05, 0, "40 layers: the difference is first order in dt (8 -> 16)");
+            Assert.Less(x40, 1e-4, "40 layers, exact limit, extrapolated to dt -> 0: the change");
+            Assert.Less(x20, 2e-3, "20 layers, exact limit, extrapolated: the change (the complex weight E^2 / r)");
+            Assert.Less(d20[16].p / d20[16].c, 0.02, "20 layers at 200 fs: the change");
         }
 
         [Test(Category = "coatings", Reference = "numerical convergence of the depth quadrature: 6 Gauss-Legendre points on 1, 2, 4 and 8 panels per standing-wave half period at the top of the band; the default (2) against 8 on the double-chirped mirror and the quarter-wave mirror at 30 fs, K = 3 (I^3 standing-wave structure)", Tolerance = "density and blue shift 1e-3 between 2 and 8 panels (measured below 1e-5)")]
@@ -158,14 +175,9 @@ namespace UltrafastEngine.Tests
                 var res = new Dictionary<int, (double d, double s, int n)>();
                 foreach (int p in new[] { 1, 2, 4, 8 })
                 {
-                    CoatingOperator.DepthPanelsPerHalfPeriod = p;
-                    try
-                    {
-                        var r = OperatorRun(st, 30, Item3Experiment.Carriers(sigma, 3, true, "level1.5"));
-                        var lin = OperatorRun(st, 30, null);
-                        res[p] = (r.Records[0].Values["peakCarrierDensityM3"], SpectralCentroid(r.Output) - SpectralCentroid(lin.Output), 0);
-                    }
-                    finally { CoatingOperator.DepthPanelsPerHalfPeriod = 2; }
+                    var (o, tc) = DirectRun(st, 30, Item3Experiment.Carriers(sigma, 3, true, "level1.5"), op => op.DepthPanelsPerHalfPeriod = p);
+                    var lin = DirectRun(st, 30, null).output;
+                    res[p] = (tc.Values["peakCarrierDensityM3"], SpectralCentroid(o) - SpectralCentroid(lin), 0);
                     Console.WriteLine($"    {st.Key}, {p} panel(s) per half period: density {res[p].d:E6}, blue shift {res[p].s:E6}");
                 }
                 Assert.Close(res[8].d, res[2].d, 1e-3, 0, st.Key + ": density, 2 against 8 panels");

@@ -262,10 +262,12 @@ namespace UltrafastEngine.Tests
     /// envelope intensity instead), electrons born at rest (d^2 P / dt^2 = eps0 omega_p^2(t) E), the K-photon loss as the real current J_ion = alpha(t) E,
     /// the Kerr polarisation chi3 E^3 (chi3 = (4/3) n^2 eps0 c n2); the polarisation is demodulated and read out with E(z, omega). What separates it from the
     /// FDTD: the lattice (cells, Courant number, time step) and the second order.
+    /// <c>periodAverage</c> false: the generation follows the cycle-averaged intensity of the envelope at the same instant (no trailing box, no ripple:
+    /// the definition Level 1.5 uses), delayed by <c>lagS</c> (0: none; T / 2: the half-period offset of a trailing average without its filter).
     /// </summary>
     internal static class CarrierResolvedFirstOrder
     {
-        public static BornResult Run(NonlinearProblem pr, bool kerr, bool carriers, int upsample = 16, bool ripple = true)
+        public static BornResult Run(NonlinearProblem pr, bool kerr, bool carriers, int upsample = 16, bool ripple = true, bool periodAverage = true, double lagS = 0)
         {
             if (Math.Abs(pr.ThetaRad) > 1e-12 || pr.IsP) throw new ArgumentException("normal incidence, s");
             var g = pr.Grid; int N = g.N; double wc = pr.OmegaC, C = NonlinearProblem.C, eps0 = PlasmaResponse.RateConstants.Eps0FPerM;
@@ -282,7 +284,13 @@ namespace UltrafastEngine.Tests
             double wp2PerRho = car != null ? wc * wc / car.Plasma.CriticalDensityM3(wc) : 0;
             var ph = new Complex[NG]; for (int t = 0; t < NG; t++) ph[t] = Complex.Exp(-Complex.ImaginaryOne * wc * G.T[t]);
             var box = new Complex[NG];
-            for (int k = 0; k < NG; k++) { double u = G.Omega[k] * T / 2; box[k] = Complex.Exp(Complex.ImaginaryOne * u) * (Math.Abs(u) < 1e-12 ? 1 : Math.Sin(u) / u); }
+            for (int k = 0; k < NG; k++)
+            {
+                double u = G.Omega[k] * T / 2;
+                // S = int a e^{+i Omega t} dt: a delay by tau multiplies the spectrum by e^{+i Omega tau}
+                box[k] = periodAverage ? Complex.Exp(Complex.ImaginaryOne * u) * (Math.Abs(u) < 1e-12 ? 1 : Math.Sin(u) / u) : Complex.Exp(Complex.ImaginaryOne * G.Omega[k] * lagS);
+            }
+            if (!periodAverage) ripple = false;
             var dA = new Complex[N]; double rhoSum = 0, lenSum = 0; object gate = new object();
             Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(0, samples.Count), range =>
             {

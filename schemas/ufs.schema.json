@@ -12716,7 +12716,7 @@
         },
         "carriers": {
           "type": "object",
-          "description": "coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS, avalanche, absorption, frequencyResolved, model (\"level1.5\": the time-resolved internal field, the default with a stack; \"level1\": the carrier standing wave); with a gammaTable (Level 1 only) also leffM, layerIndex, enhancement}"
+          "description": "coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS (a number, or with \"level1.5\" an object by layer or material name), avalanche, absorption, frequencyResolved, model (\"level1.5\": the time-resolved internal field, the default with a stack; \"level1\": the carrier standing wave); with a gammaTable (Level 1 only) also leffM, layerIndex, enhancement}"
         },
         "enhancementTable": {
           "anyOf": [

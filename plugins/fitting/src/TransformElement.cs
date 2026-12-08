@@ -149,7 +149,7 @@ namespace UltrafastEngine.Plugins.Fitting
             {
                 double e0 = p.TotalEnergyJ();
                 p = o.Apply(p, ctx);
-                ctx.Energy(o.LossMechanism, e0 - p.TotalEnergyJ());
+                o.BookEnergy(ctx, e0 - p.TotalEnergyJ());
             }
             foreach (var n in _ctx.Notes) ctx.Note(n);
             foreach (var kv in _ctx.Values) ctx.Record.Values[kv.Key] = kv.Value;
@@ -299,7 +299,7 @@ namespace UltrafastEngine.Plugins.Fitting
                 .Num("aoiDeg", "deg", "coating: angle of incidence on the stack", "0").Fittable()
                 .Enum("polarization", new[] { "s", "p" }, "coating: polarisation of the light on the stack", "s")
                 .Bool("linear", "coating: apply the stack's linear reflection r(omega) after the nonlinear part", "true (with a stack)")
-                .Free("carriers", ParamType.Object, "coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS, avalanche, absorption, frequencyResolved, model (\"level1.5\": the time-resolved internal field, the default with a stack; \"level1\": the carrier standing wave); with a gammaTable (Level 1 only) also leffM, layerIndex, enhancement}")
+                .Free("carriers", ParamType.Object, "coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS (a number, or with \"level1.5\" an object by layer or material name), avalanche, absorption, frequencyResolved, model (\"level1.5\": the time-resolved internal field, the default with a stack; \"level1\": the carrier standing wave); with a gammaTable (Level 1 only) also leffM, layerIndex, enhancement}")
                 .Obj("enhancementTable", "coating (with a gammaTable): layer intensity / incident intensity of the carrier layers against wavelength, {wavelengthsNm, enhancement}; read at the carrier", "fitting:enhancementTable")
                 // energy, delay
                 .Num("transmission", "", "energy: power transmission", "1").Fittable().Num("gainDb", "dB", "energy: gain (alternative)").Fittable()

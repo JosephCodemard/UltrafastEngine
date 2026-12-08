@@ -339,7 +339,7 @@ namespace UltrafastEngine.Plugins.Coatings
                     r.Channels.Add(new PlasmaResponse.Channel { Name = "layer", Rate = new MpiRate(car.SigmaK, car.K, car.K * PlasmaResponse.RateConstants.HbarJS * OmegaC / PlasmaResponse.RateConstants.ChargeC), DensityM3 = car.NeutralDensityM3 });
                     return r;
                 }
-                var res = CoatingCarrierResponse.Run(f, spec, omegas, Grid.T, 1.0, PlasmaFor, true, K);
+                var res = CoatingCarrierResponse.Run(f, spec, omegas, Grid.T, 1.0, l => PlasmaFor(Stack.Layers[l].Material.IndexAt(OmegaC)), true, K);
                 a = res.Temporal;
                 o.Values["meanCarrierDensityM3"] = res.PeakMeanDensityM3;
                 o.Values["peakLocalCarrierDensityM3"] = res.PeakLocalDensityM3;
