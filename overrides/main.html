@@ -110,6 +110,11 @@
 {% endblock %}
 {% block footer %}
   {% include "footer.html" %}
+  {%- if config.extra.build_commit %}
+  <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
+    Built from commit <a href="{{ config.extra.build_commit_url }}"><code>{{ config.extra.build_commit }}</code></a>{% if config.extra.build_commit_date %} ({{ config.extra.build_commit_date }}){% endif %}; site built {{ config.extra.build_time }}.
+  </p>
+  {%- endif %}
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="{{ 'img/logo/ultrafast-logo-long.svg'|url }}" alt="UltrafastEngine" height="40"></a>
   </p>

@@ -13,6 +13,8 @@ exclude_docs: |
   examples/_template.md
   # generated run output (validation reports etc.), not pages
   examples/**/results*/
+hooks:
+  - build/mkdocs_hooks.py          # commit and build time in the footer
 theme:
   name: readthedocs
   custom_dir: overrides            # main.html adds the long logo as a footer
