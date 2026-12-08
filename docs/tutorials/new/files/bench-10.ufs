@@ -1,0 +1,36 @@
+{
+  "$schema": "../../../../schemas/ufs.schema.json",
+  "format": "ultrafast-system",
+  "version": 2,
+  "name": "bench-10",
+  "description": "10 m of lab air at 22 C and 45 % relative humidity (HITRAN H2O and CO2 lines), then a 3 mm fused-silica window with AR coatings and ghosts",
+  "environment": {
+    "relativeHumidity": 0.45,
+    "temperatureK": 295.15,
+    "air": {
+      "kind": "hitran",
+      "species": { "H2O": true, "CO2": true }
+    }
+  },
+  "coatings": {
+    "ar": {
+      "kind": "ar",
+      "R": 0.002
+    }
+  },
+  "elements": [
+    {
+      "id": "air",
+      "type": "gap",
+      "lengthM": 10.0
+    },
+    {
+      "id": "window",
+      "type": "plate",
+      "material": "FusedSilica",
+      "thicknessM": 0.003,
+      "coating": "ar",
+      "ghosts": true
+    }
+  ]
+}
