@@ -1,0 +1,16 @@
+{
+  // Tutorial 10: the pulse of tutorial 6 through the air of bench-10.ufs. The contrast trace reads the window ghost
+  // (about 29 ps behind the pulse) and the water-line free-induction decay behind it; the window is the tail of 2 ns.
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "bench-10",
+  "pulse": { "shape": "sech2", "centerWavelengthM": 1.03e-6, "durationFwhmS": 220e-15,
+             "energyJ": 200e-6, "repRateHz": 10e3, "polarization": "x" },
+  "grid": { "tail": { "windowS": 2e-9 } },
+  "analysis": { "pedestalDecomposition": { "windowsS": [[40e-12, 100e-12], [100e-12, 400e-12]],
+                                          "sources": ["ghosts", "hitran", "raman", "nonlinear"] } },
+  "instruments": [
+    { "kind": "contrast", "name": "contrast", "windowS": 100e-12, "dynamicRangeDb": 160, "points": 8192 },
+    { "kind": "energyMeter", "name": "energy" }
+  ]
+}

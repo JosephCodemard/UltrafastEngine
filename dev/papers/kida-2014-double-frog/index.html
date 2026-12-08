@@ -1,0 +1,877 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/papers/kida-2014-double-frog/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="Kida et al. 2014 -- &#34;double FROG&#34; (SHG-FROG + XFROG analysed together) Scope. The paper is 4 pages. All numbers below come from its text. The retrieved int..." />
+
+  <title>Kida 2014: double FROG - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Kida 2014: double FROG";
+        var mkdocs_page_input_path = "papers/kida-2014-double-frog/README.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/papers/kida-2014-double-frog/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Kida 2014: double FROG - UltrafastEngine" />
+  <meta property="og:description" content="Kida et al. 2014 -- &#34;double FROG&#34; (SHG-FROG + XFROG analysed together) Scope. The paper is 4 pages. All numbers below come from its text. The retrieved int..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/papers/kida-2014-double-frog/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="Kida 2014: double FROG - UltrafastEngine" />
+  <meta name="twitter:description" content="Kida et al. 2014 -- &#34;double FROG&#34; (SHG-FROG + XFROG analysed together) Scope. The paper is 4 pages. All numbers below come from its text. The retrieved int..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" href="../">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" href="#">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Papers</li>
+      <li class="breadcrumb-item active">Kida 2014: double FROG</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/papers/kida-2014-double-frog/README.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="kida-et-al-2014-double-frog-shg-frog-xfrog-analysed-together">Kida et al. 2014 -- "double FROG" (SHG-FROG + XFROG analysed together)<a class="headerlink" href="#kida-et-al-2014-double-frog-shg-frog-xfrog-analysed-together" title="Permanent link">&para;</a></h1>
+<p><strong>Scope.</strong> The paper is 4 pages. All numbers below come from its text. The retrieved intensities and phases of Figs. 4, 5, 7
+and the traces of Fig. 3 are not used: values that appear only in figures are not compared.</p>
+<p>Paper: Y. Kida, Y. Nakano, K. Motoyoshi, T. Imasaka, Opt. Lett. 39, 3006 (2014), doi 10.1364/OL.39.003006 (not open access).</p>
+<h2 id="the-idea">The idea<a class="headerlink" href="#the-idea" title="Permanent link">&para;</a></h2>
+<p>Two unknown pulses (an 800 nm reference and a 1200 nm test pulse) are overlapped in one thin BBO crystal. One
+scan of the delay between two copies of the double pulse records three signals in one spectrometer: the second
+harmonic (SHG) of each pulse (two SHG-FROG traces) and the sum-frequency (SFG) of one with the other (an XFROG trace).
+An SHG-FROG trace is the same for a pulse E(t) and its conjugated time reversal E*(-t), so retrieving the reference from
+SHG alone gives the right pulse or its twin at random, and the test pulse (retrieved from the XFROG trace using that
+reference) is wrong when the twin is used. Analysing the three traces together should remove the ambiguity and make the
+retrieval reproducible.</p>
+<h2 id="setup-and-what-we-model">Setup and what we model<a class="headerlink" href="#setup-and-what-we-model" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>item</th>
+<th>paper</th>
+<th>ours</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>reference</td>
+<td>800 nm, 35 fs, Ti:sapphire (p. 3007)</td>
+<td>engine: Gaussian, 30 fs transform limit + GDD 195 fs^2 -&gt; 35.0 fs (chirp is an assumption)</td>
+</tr>
+<tr>
+<td>test</td>
+<td>1200 nm OPA, ~58 fs, positive chirp (pp. 3007-3008)</td>
+<td>engine: Gaussian 40 fs + GDD 580 fs^2, then 3 mm fused silica -&gt; 57.6 fs, GDD 598 fs^2 (assumption)</td>
+</tr>
+<tr>
+<td>dichroic mirror</td>
+<td>3 mm fused silica, GDD 25.6 fs^2 (p. 3009)</td>
+<td>engine <code>bulk</code> FusedSilica 3 mm</td>
+</tr>
+<tr>
+<td>crystal</td>
+<td>BBO 5 um, theta = 33.2 deg, phi = 90 deg</td>
+<td>engine phase-matching calculator, type I assumed</td>
+</tr>
+<tr>
+<td>FROG traces</td>
+<td>SHG ref, SHG test, one XFROG (SFG)</td>
+<td>engine <code>frog</code> (shg) and <code>xfrog</code> instruments, 128 x 128, additive noise 0.4 % of the peak (assumption)</td>
+</tr>
+<tr>
+<td>algorithm</td>
+<td>generalised projections, Fig. 6</td>
+<td>engine: <code>uf.retrieve</code> (pcgpa, kinds <code>shg-frog</code>, <code>xfrog</code>) and <code>uf.retrieve_multi</code> (<code>multiFrog</code>); a numpy version of Fig. 6 as an independent cross-check</td>
+</tr>
+</tbody>
+</table>
+<p>Everything the engine needs now exists: the <code>xfrog</code> instrument (a known <code>reference</code> pulse at 800 nm gates the 1200 nm test pulse at the sum
+frequency), the single-trace retrievers with kind <code>xfrog</code> (the reference fixes the time direction) and the multi-trace <code>multiFrog</code> retrieval (the
+double FROG, <code>docs/reference/retrieval.md</code>). The numpy SFG trace and the numpy algorithm are kept for cross-checking only. They agree with the
+engine where they overlap (the numpy SHG delay marginal 49.9 fs against the engine instrument's 49.5 fs; the same G ratio of 2.0 for the reversed
+reference).</p>
+<p>How the engine runs are built: the reference SHG trace, the test SHG trace (after the substrate) and the XFROG trace of the test pulse gated by the
+reference are produced by instruments, 0.4 % additive noise (seeded) is added to each, and <code>retrieve_multi</code> gets
+<code>[{ref SHG}, {test SHG}, {XFROG, pulse: "test", gate: "ref"}]</code> from random starts (the engine's seeds 1000 + i). "Conventional": <code>pcgpa</code> on the reference SHG
+trace, then <code>pcgpa</code> with kind <code>xfrog</code> using that retrieved reference as the gate. "Two traces": <code>retrieve_multi</code> with the reference SHG and the XFROG only.
+The time direction is the sign of the retrieved GDD against the true one (+195 and +598 fs^2).</p>
+<p>Run: <code>python run.py --tier fast|full</code> (fast: 6 starts, 600 iterations, about 85 s; full: 16 starts, 1000 iterations, about 6 min; both include the
+numpy cross-check, which alone takes 19 s / 80 s).</p>
+<h2 id="comparison-paper-vs-ours-full-tier-16-starts-engine-unless-marked-numpy">Comparison, paper vs ours (full tier, 16 starts; engine unless marked numpy)<a class="headerlink" href="#comparison-paper-vs-ours-full-tier-16-starts-engine-unless-marked-numpy" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>quantity</th>
+<th>paper (location)</th>
+<th>ours</th>
+<th>verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>engine SHG-FROG + PCGPA: time direction</td>
+<td>two groups, twins (p. 3007)</td>
+<td>GDD = +195 and -195 fs^2 across 12 seeds</td>
+<td>agrees</td>
+</tr>
+<tr>
+<td>conventional (SHG then XFROG): wrong-direction retrievals</td>
+<td>random (p. 3007)</td>
+<td>engine: 4 of 16 wrong (75 % right); numpy: 10 of 16 wrong (37.5 % right)</td>
+<td>agrees with "random" within the statistics of 16 starts (the two implementations differ by chance level)</td>
+</tr>
+<tr>
+<td>XFROG G error, right ref vs time-reversed ref</td>
+<td>0.4-0.5 % vs 0.9-1.0 % (pp. 3007-3008)</td>
+<td>engine: 0.26 % vs 0.54 % (ratio 2.06; paper ratio 1.8-2.5); numpy 0.27 % vs 0.53 % (2.0); absolute values depend on the assumed noise</td>
+<td>agrees (ratio)</td>
+</tr>
+<tr>
+<td>test pulse FWHM, reversed reference vs right</td>
+<td>34 fs vs 58 fs (p. 3008)</td>
+<td>engine: 51.0 fs vs 57.5 fs; the reversed reference gives negative GDD (-280 to -330 fs^2) in 6 of 6 fits; numpy 48-52</td>
+<td>direction agrees (shorter, opposite chirp), magnitude does not</td>
+</tr>
+<tr>
+<td>"SHG(ref) + XFROG only"</td>
+<td>no improvement, twin appears randomly (p. 3009)</td>
+<td>engine <code>retrieve_multi</code> with two traces: 3 of 16 right (19 %), 13 wrong; noise-free: 0 of 6 right, G stops at 1e-3 to 4e-3 (see <code>repro_2.py</code>); numpy: 37.5 % right</td>
+<td><strong>partly: no improvement, but ours is biased to the wrong direction, not random</strong></td>
+</tr>
+<tr>
+<td>double FROG: wrong-direction retrievals</td>
+<td>none in six (p. 3008)</td>
+<td><strong>engine <code>multiFrog</code>: 0 of 16</strong> (16 of 16 right, both pulses; test GDD within 3.7 %); noise-free G = 2e-4. The numpy version of Fig. 6: 3 of 16 wrong (81 % right)</td>
+<td><strong>agrees with the engine; the numpy algorithm does not reproduce it</strong></td>
+</tr>
+<tr>
+<td>double FROG: G errors</td>
+<td>constant over retrievals: SHG 0.5 %, XFROG 0.4 %</td>
+<td>engine trace errors of the three traces are the same for the 16 starts to 3 digits in the right-direction group (XFROG 0.18-0.2 %, last trace of the fit; not the paper's metric)</td>
+<td>consistent</td>
+</tr>
+<tr>
+<td>double FROG: reproducibility of the test FWHM (std over starts)</td>
+<td>"no notable difference" (p. 3008)</td>
+<td>engine: 1.8 fs (double) vs 1.1 fs (conventional); numpy 3.1 vs 3.75 fs</td>
+<td>consistent (the spread is at the noise level either way)</td>
+</tr>
+<tr>
+<td>dichroic substrate GDD (test pulse)</td>
+<td>25.6 fs^2 (p. 3009)</td>
+<td><strong>18.2 fs^2</strong> for 3 mm (<code>repro_1.py</code>)</td>
+<td><strong>disagrees</strong> (see below)</td>
+</tr>
+<tr>
+<td>BBO 5 um at 33.2 deg: sinc^2(dk L/2) for SHG 800 / SHG 1200 / SFG</td>
+<td>thin crystal chosen for broad phase matching (p. 3007, qualitative)</td>
+<td>0.97 / 0.90 / 0.90 (type I; its exact phase-matching angles 29.2 / 21.2 / 24.3 deg)</td>
+<td>consistent</td>
+</tr>
+</tbody>
+</table>
+<h2 id="plots">Plots<a class="headerlink" href="#plots" title="Permanent link">&para;</a></h2>
+<p><img alt="traces" src="figures/synthetic-traces.png" /></p>
+<p>The three traces from the engine instruments (<code>frog</code> shg for the reference and the test pulse, <code>xfrog</code> for the sum frequency), noise 0.4 %. They are
+the analogue of the paper's Fig. 3; the paper's own traces are not reproduced here (they appear only as figures).</p>
+<p><img alt="retrievals" src="figures/retrievals.png" /></p>
+<p>Each dot is one retrieval from a random start; filled: engine, open: numpy cross-check. Left: the test-pulse FWHM against the true 57.6 fs
+(dashed). Right: the XFROG G error (the numpy line is the numpy noise floor; the engine's G is the engine's own error definition and a different
+noise draw, so only compare within a marker type). Conventional and two-trace results fall in two groups (right and wrong direction). The engine's
+double FROG gives only the right group; the numpy double method leaves 3 of 16 in the wrong-direction group.</p>
+<p><img alt="dir" src="figures/time-direction.png" /></p>
+<p>Fraction of retrievals with both pulses in the right time direction (dotted: 50 %, a coin flip; hatched: numpy cross-check). The two-trace bar of the engine is 19 %, below a coin flip.</p>
+<h2 id="what-does-not-reproduce-and-what-changed">What does not reproduce, and what changed<a class="headerlink" href="#what-does-not-reproduce-and-what-changed" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>"SHG(ref) + XFROG only" is not random in the engine.</strong> With the engine's <code>retrieve_multi</code> on those two traces 13 of 16 starts end in the
+   wrong-direction solution (both pulses with the sign of the chirp reversed), and the noise-free case does the same (0 of 6; the trace error stays at 1e-3
+   to 4e-3 although the truth has zero) and does not move from 600 to 3000 iterations. So it is stagnation in a deep local minimum, not an exact
+   ambiguity (an exact twin would reach G = 0). The paper says the twin appears at random. Likely reason: algorithm details of the
+   start and the step order (the paper's are not given): not an engine bug, but an observation about <code>multiFrog</code> when a pulse has no SHG trace of its own.
+   Minimal reproduction: <code>repro_2.py</code>. The near-flat start is the cause; <code>initialPhaseSpreadRad</code> = 30 finds the truth for about 11 of 24 seeds (limitation documented in <code>docs/reference/retrieval.md</code>). The same six starts with the third trace find the truth every time.</li>
+<li><strong>GDD of the dichroic substrate: 25.6 fs^2 (paper) vs 18.2 fs^2 (engine).</strong> Debugged first: the engine's value
+   equals an independent second derivative of Malitson's fused-silica formula (18.14 fs^2, <code>repro_1.py</code>), so the
+   engine is right for 3 mm of fused silica at 1200 nm. 25.6 fs^2 would need 4.2 mm, or other glass in the path;
+   the paper does not say. This does not change any conclusion (both are tiny compared with the 580 fs^2 chirp).</li>
+<li><strong>34 fs vs 58 fs.</strong> The reversed reference gives a test pulse that is shorter (51 fs on average in the engine, 49-54 fs by
+   start) and of the opposite chirp, but not by the 24 fs of the paper. This depends on the real pulses (the paper's
+   are not Gaussian: its Figs. 4-5 phases span several radians) and our chirps are assumptions.</li>
+<li><strong>The numpy result depends on the algorithm.</strong> A numpy implementation of Fig. 6 gives 13 of 16 right (81 %) on the same pulses, while the
+   engine's <code>multiFrog</code> gets 16 of 16 (6 of 6 in the fast tier) on the same pulses and noise level. Caution: <code>MultiTraceRetrievalTests</code> validated <code>multiFrog</code> on exactly these
+   assumed pulses (30 fs / 195 fs^2, 40 fs / 580 fs^2, six seeds), so the 6-of-6 result is partly by construction; what is new here is the 0.4 % noise,
+   the substrate in the test arm and 16 starts. The numpy result shows that the paper's claim depends on algorithm details.</li>
+</ol>
+<h2 id="notes-and-limits">Notes and limits<a class="headerlink" href="#notes-and-limits" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Noise is additive, 0.4 % of the peak, chosen before running; absolute G values follow from it, only comparisons
+  (ordering, ratios) are tested. <code>KIDA_NOISE</code>, <code>KIDA_ITERS</code> and <code>KIDA_ENG_ITERS</code> environment variables exist only for sensitivity statements.</li>
+<li>Engine G (<code>pcgpa</code> error, <code>traceErrors</code> of <code>multiFrog</code>) and the numpy G are not the same function on the same grid: do not compare them across.</li>
+<li>The XFROG delay range is the full circle of the grid, not the single signal at +tau the paper records.</li>
+<li>Not compared (they appear only in figures): retrieved pulse shapes and phases, the double-FROG trace itself, the 50 s scan time effect.</li>
+<li>Fast-tier soft checks that fail: the substrate GDD (item 2) and the two-trace direction check (item 1).</li>
+</ul>
+<h2 id="how-well-the-science-matched">How well the science matched<a class="headerlink" href="#how-well-the-science-matched" title="Permanent link">&para;</a></h2>
+<p>Reasons: A = the paper does not specify inputs (assumption); E = erratum or internal inconsistency; L = engine limitation (named); B = engine bug
+(named); U = value only in a figure, not compared.</p>
+<table>
+<thead>
+<tr>
+<th>quantity</th>
+<th>paper</th>
+<th>ours</th>
+<th>verdict</th>
+<th>most likely reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SHG-FROG alone: time direction random</td>
+<td>p. 3007</td>
+<td>both signs of GDD (12 seeds)</td>
+<td>agrees</td>
+<td>none</td>
+</tr>
+<tr>
+<td>conventional (SHG then XFROG): random direction</td>
+<td>p. 3007</td>
+<td>75 % (engine), 37.5 % (numpy) of 16</td>
+<td>agrees</td>
+<td>statistics of 16 starts</td>
+</tr>
+<tr>
+<td>XFROG G with right vs reversed reference</td>
+<td>0.4-0.5 % vs 0.9-1.0 %</td>
+<td>0.26 % vs 0.54 %, ratio 2.06 (paper 1.8-2.5)</td>
+<td>agrees (ratio)</td>
+<td>A: noise level assumed, so absolute G differs</td>
+</tr>
+<tr>
+<td>test FWHM with the reversed reference</td>
+<td>34 fs (right: 58 fs)</td>
+<td>51 fs (57.5 fs)</td>
+<td>partly (direction yes, size no)</td>
+<td>A: pulse shapes and chirps (the paper's are not Gaussian)</td>
+</tr>
+<tr>
+<td>double FROG: no wrong-direction result in 6</td>
+<td>p. 3008</td>
+<td>engine 16 of 16 right; numpy Fig.-6 clone 13 of 16</td>
+<td>agrees (engine)</td>
+<td>numpy algorithm details (start, step order) not given in the paper (A)</td>
+</tr>
+<tr>
+<td>ref SHG + XFROG only: twin appears randomly</td>
+<td>p. 3009</td>
+<td>19 % right, noise-free 0 % (stagnation, G 1e-3 to 4e-3)</td>
+<td>partly</td>
+<td>A: start and step details; <code>multiFrog</code> local minimum (not an engine bug); <code>repro_2.py</code></td>
+</tr>
+<tr>
+<td>double FROG G errors constant and equal across retrievals</td>
+<td>0.5 / 0.4 %</td>
+<td>trace errors equal across starts to 3 digits</td>
+<td>agrees</td>
+<td>metric differs</td>
+</tr>
+<tr>
+<td>substrate GDD 25.6 fs^2</td>
+<td>p. 3009</td>
+<td>18.2 fs^2 (Malitson second derivative 18.14)</td>
+<td>does not</td>
+<td>E or A: 3 mm of fused silica gives 18 fs^2; the paper's path (thickness, extra glass) is unspecified</td>
+</tr>
+<tr>
+<td>BBO 5 um phase matching at 33.2 deg</td>
+<td>qualitative</td>
+<td>sinc^2 0.90-0.97</td>
+<td>agrees</td>
+<td>none; type I assumed (A)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Overall.</strong> With the new <code>xfrog</code> instrument and <code>multiFrog</code> retrieval the engine reproduces the paper's central claim: the double FROG removes the
+SHG time-direction ambiguity in every start (16 of 16 here, 6 of 6 as in the paper), the XFROG error doubles with the reversed reference (ratio 2.06
+against 1.8-2.5), and the conventional route is a coin flip. Partly reproduced: the size of the pulse-shape error with a reversed reference (51 vs 34 fs),
+because our pulses are Gaussians with assumed chirps; the behaviour of the two-trace subset (ours is biased, not random). Not reproduced: the substrate
+GDD, which the engine gets right for 3 mm of fused silica, so the paper's number needs a different glass path. To close the gap one would need the
+paper's retrieved pulses (Figs. 4-5) as inputs, its algorithm's start and step rules, and the substrate thickness.</p>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../kane-1993-frog/" class="btn btn-neutral float-left" title="Kane 1993: FROG"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../michelson-1887-ether-null/" class="btn btn-neutral float-right" title="Michelson 1887">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../kane-1993-frog/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../michelson-1887-ether-null/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

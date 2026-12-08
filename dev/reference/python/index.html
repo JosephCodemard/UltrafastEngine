@@ -1,0 +1,1019 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/reference/python/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="Python The ultrafast package drives the engine from Python: it builds system files and run specs as typed dicts, runs them, reads the results as NumPy arra..." />
+
+  <title>Python - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Python";
+        var mkdocs_page_input_path = "reference/python.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/reference/python/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Python - UltrafastEngine" />
+  <meta property="og:description" content="Python The ultrafast package drives the engine from Python: it builds system files and run specs as typed dicts, runs them, reads the results as NumPy arra..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/reference/python/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="Python - UltrafastEngine" />
+  <meta name="twitter:description" content="Python The ultrafast package drives the engine from Python: it builds system files and run specs as typed dicts, runs them, reads the results as NumPy arra..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" >Tools</a>
+    <ul class="current">
+                <li class="toctree-l2"><a class="reference internal" href="../cli/">Command line</a>
+                </li>
+                <li class="toctree-l2 current"><a class="reference internal current" href="#">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Reference</li>
+          <li class="breadcrumb-item">Tools</li>
+      <li class="breadcrumb-item active">Python</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/reference/python.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="python">Python<a class="headerlink" href="#python" title="Permanent link">&para;</a></h1>
+<p>The <code>ultrafast</code> package drives the engine from Python: it builds system files and run specs as typed dicts, runs them, reads the results as NumPy arrays,
+registers Python callbacks for models and elements, and plots. This page lists the API, the package structure and the plotting commands; the generated
+<a href="../python-api/">Python API</a> has every function with its signature.</p>
+<pre class="highlight"><code class="language-python">import ultrafast as uf
+from ultrafast import build as b</code></pre>
+<h2 id="installing">Installing<a class="headerlink" href="#installing" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-bash">pip install ultrafast-engine                  # from PyPI (numpy, clr_loader and matplotlib come with it)
+pip install -e "python[test]"                 # from the repository (the extras hosted and plot are in the default install; they stay for compatibility)
+python python/tools/build_engine.py           # hosted engine -&gt; python/src/ultrafast/bin/hosted (needs .NET 10)
+python python/tools/build_engine.py --aot     # native library -&gt; python/src/ultrafast/bin/native (no .NET at run time)</code></pre>
+<p>The package looks for the engine in <code>$ULTRAFAST_LIBRARY</code>, then <code>ultrafast/bin/native</code>, <code>ultrafast/bin/hosted</code>,
+then a repository build. <code>uf._native.library().mode</code> says which back-end is in use. Optional extras: <code>paper</code> (the SciencePlots style), <code>animate</code> (GIFs with Pillow),
+<code>all</code>; see <code>python/pyproject.toml</code>.</p>
+<h2 id="keys">Keys<a class="headerlink" href="#keys" title="Permanent link">&para;</a></h2>
+<p>The API, by task. Every function takes SI units, with the unit in the name (<code>duration_s</code>, <code>length_m</code>).</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uf.System.load(path | dict | json)</code></td>
+<td>load a system; <code>.to_dict()</code>, <code>.validate()</code></td>
+</tr>
+<tr>
+<td><code>uf.Run(system, spec)</code></td>
+<td>spec = path, dict or JSON text</td>
+</tr>
+<tr>
+<td><code>run.time_response(name, fn, carrier_resolved=False)</code></td>
+<td><code>fn(ctx)</code> writes <code>ctx.dn_re</code> / <code>ctx.dn_im</code> or returns <code>dn_re</code> or <code>(dn_re, dn_im)</code></td>
+</tr>
+<tr>
+<td><code>run.index(name, fn)</code></td>
+<td><code>fn(omega) -&gt; n</code></td>
+</tr>
+<tr>
+<td><code>run.filter(name, fn)</code></td>
+<td><code>fn(omega) -&gt; T</code> or <code>(T, phase)</code></td>
+</tr>
+<tr>
+<td><code>run.beam(name, fn)</code></td>
+<td><code>fn(z) -&gt; w</code> or <code>(wx, wy)</code></td>
+</tr>
+<tr>
+<td><code>run.array_function(name, fn)</code></td>
+<td><code>fn(x) -&gt; y</code> (e.g. a Raman h(t))</td>
+</tr>
+<tr>
+<td><code>run.element(name, fn)</code></td>
+<td>user element: <code>fn(ctx: ElementContext)</code> returns the new spectrum <code>ax</code> or <code>(ax, ay)</code> (<a href="../active-elements/#user-elements">Active elements</a>)</td>
+</tr>
+<tr>
+<td><code>run.execute(progress=None)</code></td>
+<td><code>progress(element_id, i, n, fraction)</code>; return True to cancel</td>
+</tr>
+<tr>
+<td><code>uf.run(system, spec, callbacks={name: fn}, elements={name: fn}, fields={name: fn}, progress=fn, memory="warn"\|"raise"\|"off")</code></td>
+<td>one call (<code>memory</code> is the pre-flight memory check of a <code>"fit"</code> spec); with <code>"fit"</code> in the spec it runs the calibration and returns the best run (<code>result.summary["fit"]</code>, <a href="../../plugins/fitting/#calibration-fit">Fitting plugin</a>)</td>
+</tr>
+<tr>
+<td><code>uf.crystal.phase_match(crystal, process, type=None, *, fundamental_m=, pump_m=, signal_m=, idler_m=, a_m=, b_m=, plane=, theta_deg=, phi_deg=, noncollinear=, qpm=, length_m=, temperature_c=, pump_intensity_w_per_m2=, polarizations=)</code></td>
+<td>phase-matching calculator (<a href="../crystals/#phase-matching-calculator">Crystals</a>)</td>
+</tr>
+<tr>
+<td><code>uf.crystal.crystals()</code></td>
+<td>built-in crystal names</td>
+</tr>
+<tr>
+<td><code>uf.calc.tbp(shape)</code>, <code>uf.calc.limit(shape, *, duration_s= / bandwidth_hz= / bandwidth_m=, center_m=)</code>, <code>uf.calc.analyze(*, duration_s=, bandwidth_hz= / bandwidth_m=, center_m=, shape=)</code>, <code>uf.calc.measure(time_s, intensity, spectrum, *, wavelength_m= / frequency_hz=, shape=)</code></td>
+<td>pulse calculator: time-bandwidth product, transform limit, stretch factor, GDD (<a href="../pulse-calculator/">Pulse calculator</a>)</td>
+</tr>
+<tr>
+<td><code>b.system(name, elements)</code></td>
+<td>a list (or <code>b.Sequential([...])</code>) runs in order; <code>b.Branched([...])</code> says where each element's light goes (<a href="../branches/">Branched systems</a>)</td>
+</tr>
+<tr>
+<td><code>b.same_as(id, source, label=, enabled=, ...)</code> makes an <a href="../system-file/#identical-elements">identical element</a>; <code>b.link(element, next, inputs=, loop=)</code></td>
+<td>an element of a Branched system: <code>next</code> is <code>"bs:1"</code>, <code>{"id": "bs", "port": 1}</code>, <code>"end"</code>, <code>"virtual"</code>, or a dict of those by output port</td>
+</tr>
+<tr>
+<td><code>b.virtual_input(pulse=, delay_s=, phase_rad=, coherent_with=)</code>, <code>b.loop(kind, max_round_trips=, tolerance=)</code></td>
+<td>a beam on an input port with no beamline; the settings of a loop</td>
+</tr>
+<tr>
+<td><code>b.beam_splitter</code>, <code>b.polarizing_splitter</code>, <code>b.leak_mirror</code>, <code>b.dichroic</code>, <code>b.delay</code></td>
+<td>the multi-port elements; the same builders work in a Sequential system with <code>output=</code></td>
+</tr>
+<tr>
+<td><code>b.aux_beam(role, from_port=True, radius_m=)</code></td>
+<td>a crystal input fed by a link in a Branched system</td>
+</tr>
+<tr>
+<td><code>result.summary</code></td>
+<td>the <code>summary.json</code> dict; a Branched run adds <code>summary["graph"]</code></td>
+</tr>
+<tr>
+<td><code>result["output_spectrum"]</code>, <code>result.arrays</code>, <code>result.names()</code></td>
+<td>NumPy arrays (copied, cached)</td>
+</tr>
+<tr>
+<td><code>result.instrument("spectrometer")</code></td>
+<td>values + arrays of one instrument</td>
+</tr>
+<tr>
+<td><code>result.provenance</code>, <code>result.write(dir)</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>uf.load("results")</code></td>
+<td>open a CLI results folder (same interface as a Result; no engine needed)</td>
+</tr>
+<tr>
+<td><code>uf.plot(result, "overview" | "temporal" | "spectrum" | "phase" | "losses" | "elements" | "measurements" | "numbers")</code></td>
+<td>quick matplotlib plots</td>
+</tr>
+<tr>
+<td><code>ultrafast.plotting.report(result_or_folder, out_dir)</code></td>
+<td>all figures as PNG/SVG + <code>report.pdf</code> (see <a href="#plotting-results">Plotting</a>)</td>
+</tr>
+<tr>
+<td><code>uf.study(system, spec, parameters=[...], outputs=[...], mode="scan" \| "optimize" \| "sensitivity" \| "coherence", **options)</code></td>
+<td>parameter studies (<a href="../studies/">Parameter studies</a>); related: <code>uf.coherence(...)</code>, <code>uf.scan(...)</code> (<a href="#scans">below</a>), <code>uf.estimate_memory(...)</code> and the <code>MemoryWarning</code> it raises, <code>uf.retrieve_multi(...)</code></td>
+</tr>
+<tr>
+<td><code>uf.retrieve("pcgpa" \| "epie" \| "dscan" \| "gerchbergSaxton", trace, instrument=, fundamental=, material=, output=)</code></td>
+<td>pulse retrieval; returns a ready-to-use <code>"pulse"</code> (<a href="../retrieval/">Pulse retrieval</a>)</td>
+</tr>
+<tr>
+<td><code>uf.materials.available()</code>, <code>.show(name)</code>, <code>.import_page(path, name=)</code>, <code>.refractiveindex(page, pressure_bar=, temperature_k=)</code></td>
+<td>material library and refractiveindex.info pages (<a href="../materials/#refractiveindexinfo-pages">Materials</a>)</td>
+</tr>
+<tr>
+<td><code>uf.devices(selftest=False, benchmark=False, backend=None, device=None)</code></td>
+<td>compute back-ends and devices (CPU, CUDA, OpenCL), optional self-test against the CPU (<a href="../../plugins/gpu/">GPU</a>)</td>
+</tr>
+<tr>
+<td><code>uf.benchmark(backend=None, device=None)</code></td>
+<td>seconds per run on the CPU and each device, with the speed-up (<a href="../speed/">Speed</a>)</td>
+</tr>
+<tr>
+<td><code>uf.set_default_backend(backend=None, fft=None)</code></td>
+<td>process defaults: back-end of runs without <code>compute.backend</code> (<code>"auto"</code> uses a GPU when it helps), CPU FFT provider</td>
+</tr>
+<tr>
+<td><code>b.compute(backend, threads=, fft=, device=, gpu_min_points=)</code></td>
+<td>the run spec's <code>"compute"</code> section: <code>b.run_spec(..., compute=b.compute("auto"))</code>; <code>precision</code>, <code>memoryLimitBytes</code> and <code>deviceSlots</code> are not builder arguments: write them in a dict</td>
+</tr>
+<tr>
+<td><code>uf.command({"command": ...})</code></td>
+<td>any engine command as JSON (the same as the C function <code>uf_command</code>)</td>
+</tr>
+<tr>
+<td><code>ultrafast.types</code></td>
+<td>TypedDicts of every element and section (<code>PlateElement</code>, <code>RunSpec</code>, ...): editor completion and type checking</td>
+</tr>
+<tr>
+<td><code>uf.version()</code>, <code>uf.capabilities()</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>uf.plugins.installed()</code>, <code>uf.plugins.module(id)</code>, <code>uf.plugins.search_paths()</code></td>
+<td>installed plugins and their Python modules (<a href="../plugins/">Plugin system</a>)</td>
+</tr>
+<tr>
+<td><code>ultrafast.plotting.register_figure(name, maker, after=None)</code></td>
+<td>add a figure to reports and <code>ultrafast-plot</code> (plugins)</td>
+</tr>
+</tbody>
+</table>
+<p><code>ResponseContext</code> fields: <code>t</code>, <code>t_lab</code>, <code>intensity</code>, <code>intensity_x</code>, <code>intensity_y</code>, <code>instant_intensity</code>,
+<code>field</code>, <code>t_arrival</code>, <code>z</code>, <code>length</code>, <code>omega0</code>, <code>area</code>, <code>carrier_resolved</code>, <code>element_id</code>, <code>dn_re</code>, <code>dn_im</code>,
+<code>x</code>, <code>y</code>, <code>r</code>, <code>theta</code>, <code>spatial</code> (position of the grid point on spatial models; 0 / False in 1-D)
+(NumPy views valid during the call).</p>
+<p>Position-dependent properties (<code>indexProfile</code>, <code>absorptionProfile</code>, <code>n2Scale</code>, gain <code>dopingProfile</code>) can be Python
+functions: <code>uf.run(..., fields={"name": lambda x, y, z: ...})</code> or <code>Run.field("name", fn)</code>, referenced as
+<code>"@name"</code> (<a href="../spatial-properties/">Position-dependent properties</a>). Exceptions raised in callbacks abort the run and are re-raised by
+<code>execute()</code>.</p>
+<p><code>ElementContext</code> fields: <code>omega</code> (absolute, ascending), <code>t</code>, <code>omega0</code>, <code>dt</code>, <code>arrival</code>, <code>element_id</code>, <code>params</code>
+(the element's <code>params</code> dict), <code>ax</code>, <code>ay</code> (complex spectra, copies), <code>set(ax, ay)</code>, <code>time_x()</code>.</p>
+<h2 id="package-structure">Package structure<a class="headerlink" href="#package-structure" title="Permanent link">&para;</a></h2>
+<p>Find things by what they are. The lowercase module names follow PEP 8; classes and factories are CapWords. Every name that was public before the module reorganisation
+still imports (a test checks a list of the old names); only <code>ultrafast.diagram</code> moved, and its old name warns. <code>ultrafast.System</code> and <code>ultrafast.system.System</code> are the same class.</p>
+<table>
+<thead>
+<tr>
+<th>module</th>
+<th>contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ultrafast</code></td>
+<td><code>run</code>, <code>load</code>, <code>System</code>, <code>Run</code>, <code>Result</code>, <code>study</code>, <code>retrieve</code>, ... and the submodules below</td>
+</tr>
+<tr>
+<td><code>ultrafast.build</code></td>
+<td>the dict builders with TypedDict autocompletion (<code>b.beam_splitter(...)</code>); the low-level truth, unchanged</td>
+</tr>
+<tr>
+<td><code>ultrafast.system</code></td>
+<td><code>Sequential</code>, <code>Branched</code>, <code>link</code>, <code>loop</code>, <code>virtual_input</code>, <code>system</code>, <code>System</code>, <code>load</code>, <code>save</code></td>
+</tr>
+<tr>
+<td><code>ultrafast.components</code></td>
+<td>the same builders by kind with CapWords names: <code>optics</code> (<code>Mirror</code>, <code>Lens</code>, <code>Grating</code>, <code>Mask</code>, <code>Wavefront</code> ...), <code>splitters</code> (<code>BeamSplitter</code>, <code>Dichroic</code>, <code>Delay</code> ...), <code>polarisation</code>, <code>crystals</code>, <code>fibres</code>, <code>amplifiers</code> (<code>Gain</code>, <code>Pump</code>, ...), <code>media</code> (<code>Bulk</code>, <code>Gap</code>)</td>
+</tr>
+<tr>
+<td><code>ultrafast.sources</code></td>
+<td><code>Pulse</code>, <code>Cw</code>, <code>GaussianBeam</code>, <code>MeasuredSpectrum</code>, <code>Pedestal</code>, <code>InitialProfile</code> ...</td>
+</tr>
+<tr>
+<td><code>ultrafast.instruments</code></td>
+<td>one factory per kind: <code>Spectrometer</code>, <code>Frog</code>, <code>DScan</code>, <code>Camera</code>, <code>WavefrontSensor</code> ..., plus <code>Axis</code>, <code>Detector</code></td>
+</tr>
+<tr>
+<td><code>ultrafast.algorithms</code></td>
+<td>NumPy-only algorithms: <code>zernike</code> (Noll polynomials, fit, evaluate), <code>retrieval</code>, <code>optimisation</code></td>
+</tr>
+<tr>
+<td><code>ultrafast.results</code></td>
+<td><code>Result</code>, <code>SavedResult</code>, <code>load</code>, curve metrics (<code>fwhm</code>, <code>rms_width</code>, <code>strehl_marechal</code>)</td>
+</tr>
+<tr>
+<td><code>ultrafast.plotting</code></td>
+<td>figures and reports (below)</td>
+</tr>
+</tbody>
+</table>
+<p>The CapWords names are the <em>same functions</em> as the snake_case builders (<code>components.BeamSplitter is build.beam_splitter</code>), so the typed return
+values and editor completion are unchanged. Builders that describe a whole run or a global setting stay in <code>build</code> only (<code>run_spec</code>, <code>physics</code>,
+<code>grid</code>, <code>compute</code>, <code>transverse</code>, <code>material</code>, <code>gas</code>, <code>override</code>, ...). <code>import ultrafast</code> does not import matplotlib or Pillow.</p>
+<pre class="highlight"><code class="language-python">from ultrafast.system import Sequential, Branched, link
+from ultrafast.components import BeamSplitter, Waveplate, Mirror
+from ultrafast.sources import Pulse
+from ultrafast.instruments import Spectrometer</code></pre>
+<h2 id="building-systems-in-python">Building systems in Python<a class="headerlink" href="#building-systems-in-python" title="Permanent link">&para;</a></h2>
+<p>Gain media: <code>b.pump(...)</code>, <code>b.gain(...)</code>, <code>b.multipass_amplifier(...)</code>, <code>b.regenerative_amplifier(...)</code>
+(<a href="../gain/">Gain media</a>). Lasers: <code>ultrafast.laser.Oscillator</code> (fluent builder), <code>b.saturable_absorber(...)</code>,
+<code>b.soft_aperture(...)</code> (<a href="../oscillators/">Oscillators</a>).</p>
+<p><code>ultrafast.build</code> returns plain dicts (save them with <code>b.save(d, "x.ufs")</code>):</p>
+<pre class="highlight"><code class="language-python">sysd = b.system("mpc", [
+    b.interface("win_in", "Air", "FusedSilica", coating="ar"),
+    *[b.bulk(f"pass{k}", "Ar2bar", 0.55, beam=b.gaussian_beam(150e-6, 0.275, 1.1)) for k in range(20)],
+], materials={"Ar2bar": b.material(gas=b.gas("Ar", 2.0))}, coatings={"ar": {"kind": "ar", "R": 0.002}})
+spec = b.run_spec(b.pulse(1.03e-6, 220e-15, energy=200e-6),
+                  instruments=[b.instrument("spectrometer"), b.instrument("compressor")],
+                  overrides=[b.override("element:pass*", "timeResponse", "@mymodel", mode="add")])</code></pre>
+<p>Helpers: <code>system, bulk, gap, interface, mirror, dispersion, grating, grating_pair, mask, chirped_mirror, aperture, waveplate,
+polarizer, filter_element, probe, delay, beam_splitter, polarizing_splitter, leak_mirror, dichroic, gaussian_beam, constant_beam, sampled_beam, material, sellmeier, gas,
+coating_gdd, coating_quarter_wave, pulse, instrument, override, run_spec, save</code>, and for active elements:
+<code>crystal</code> (χ(2) element: <code>process</code>, <code>type</code>, <code>cut</code>, <code>noncollinear</code>, <code>qpm</code>, <code>aux</code>, <code>output</code>, <code>main_role</code>, <code>record</code>,
+<code>overlap</code>, <code>chi3</code>, <code>deff_pm_per_v</code>, <code>temperature_c</code>, <code>transverse</code>, ...), <code>aux_beam(role, pulse | from_results=,
+radius_m=, delay_s="auto")</code>, <code>transverse(model, points=, radius_m=, absorbing_boundary=, spectral_samples=, ...)</code>,
+<code>initial_profile(kind, geometry=, radius_m=, ...)</code>, <code>thermal_lens(...)</code>, <code>physics(beam_tracking=, spatio_temporal=)</code>, <code>lens(id, focal_length_m, material=)</code>,
+<code>user(id, callback, params=)</code>; components and fibres: <code>fiber</code>, <code>plate</code>, <code>nd_filter</code>, <code>thin_film_polarizer</code>, <code>faraday_rotator</code>,
+<code>wavefront</code>, <code>pedestal</code>, <code>waveplate(..., material=, order=, construction=)</code> (<a href="../components/">Optical components</a>).</p>
+<p><strong>Types.</strong> Every builder returns a TypedDict from <code>ultrafast.types</code> (<code>b.plate(...)</code> is a <code>PlateElement</code>), and
+dictionaries you write by hand can be annotated the same way, so editors complete keys and type checkers (mypy,
+pyright) flag misspelt ones:</p>
+<pre class="highlight"><code class="language-python">from ultrafast.types import PlateElement, RunSpec
+plate: PlateElement = {"id": "w", "type": "plate", "material": "FusedSilica", "thicknessM": 5e-3}
+plate_typo: PlateElement = {"id": "w", "type": "plate", "thicknesM": 5e-3}   # mypy: Extra key "thicknesM"</code></pre>
+<p>The full list of functions with signatures: <a href="../python-api/">Python API (generated)</a>.</p>
+<p><strong>Sampling and measured data</strong> (core; <a href="../measured-data/">Measured data</a>):
+<code>sampling(plane, aperture, radius_m=, width_m=, focal_length_m=, center_x_m=, na=)</code>,
+<code>measured(file, values=, sigma=, normalize=, background=, columns=, range_x=, resolution_m=, resolution_s=, match_resolution=, scale=, ...)</code>
+for an instrument's recording, and <code>measured_spectrum(...)</code> / <code>measured_spectrum_csv(...)</code> (with <code>background=</code>,
+<code>threshold=</code>, <code>resolution_m=</code>, <code>deconvolve=</code>, <code>extrapolate=</code>) for a measured input pulse. The comparisons come back
+typed: <code>res.comparisons</code> (a list of <code>ultrafast.measured.Comparison</code>), <code>res.comparison(name)</code>, and
+<code>uf.measured.curve(res, name)</code> / <code>trace(res, name)</code> for the compared arrays.</p>
+<pre class="highlight"><code class="language-python">spec = b.run_spec(b.measured_spectrum_csv("data/input.csv", 200e-9, background="auto"),
+                  instruments=[b.instrument("spectrometer", name="spec", resolutionM=0.1e-9,
+                                            sampling=b.sampling("far", "fibre", radius_m=25e-6, focal_length_m=0.1),
+                                            measured=b.measured("data/spectrum.csv", background="auto", sigma=0.005,
+                                                                resolution_m=0.5e-9))])
+res = uf.run(system, spec)
+c = res.comparison("spec")                     # chi2, reducedChi2, rmsError, notes (points outside the range, resolution)
+curve = uf.measured.curve(res, "spec")         # measured_x, measured_y, simulated_on_measured (NaN outside the range)</code></pre>
+<p>Calibration fits against these comparisons (<code>fit=</code>, <code>fit_parameter(...)</code>, transforms) come from the fitting plugin's
+module <code>ultrafast_fitting</code> (<a href="../../plugins/fitting/">Fitting plugin</a>).</p>
+<pre class="highlight"><code class="language-python">pump = b.aux_beam("pump", b.pulse(515e-9, 0.8e-12, energy=200e-6), radius_m=0.6e-3)
+sysd = b.system("nopa", [b.crystal("nopa", "BBO", 2e-3, process="opa", noncollinear="magic", aux=[pump],
+                                   output="signal", beam=b.gaussian_beam(0.55e-3))])
+res = uf.run(sysd, b.run_spec(b.pulse(800e-9, 15e-15, energy=50e-9)))
+res.elements()[0]["values"]["conversionEfficiency"]</code></pre>
+<p>Examples: <code>docs/examples/GettingStarted/quickstart/quickstart.py</code>, <code>docs/examples/GettingStarted/custom-index-python</code>, <code>docs/examples/Nonlinear/mpc-argon/make_mpc.py</code>,
+<code>docs/examples/GettingStarted/user-element/dazzler.py</code>, <code>docs/examples/Nonlinear/ppln-dfg/compare_pynlo.py</code>.</p>
+<h2 id="scans">Scans<a class="headerlink" href="#scans" title="Permanent link">&para;</a></h2>
+<p><code>uf.scan(system, run_spec, axes, outputs, fidelity=None, cache=None, parallel=1, memory="warn", **options)</code> runs every combination of the axis values as one
+<a href="../studies/">study</a> (frozen grid, prefix cache, no unused instruments) and gives <strong>lazy, shaped arrays</strong>: nothing runs until you read one.</p>
+<pre class="highlight"><code class="language-python">sc = uf.scan(system, spec,
+             {"element:plate/lengthM": [2e-3, 4e-3, 8e-3], "pulse/peakPowerW": [1e6, 2e6]},
+             ["pulse:end/fwhmS", "record:plate/BIntegralRad"],
+             fidelity="quick", cache="scan-cache")
+sc["record:plate/BIntegralRad"]        # runs the scan; numpy array of shape (3, 2), axes in the order given
+sc.axes, sc.errors, sc.notes           # axis values, failed points (NaN in the arrays), study notes</code></pre>
+<p>Explore with <code>fidelity="quick"</code> and re-run the best points with <code>"full"</code> (<a href="../fidelity/">Fidelity</a>). <code>cache</code> is a folder: a repeated or interrupted
+scan computes only the missing points. For optimisation and sensitivities use <code>uf.study</code> (<code>mode="optimize"</code>, <code>"sensitivity"</code>).</p>
+<h2 id="performance-notes">Performance notes<a class="headerlink" href="#performance-notes" title="Permanent link">&para;</a></h2>
+<p>Callbacks are called once per solver stage with whole arrays: keep them vectorised (NumPy), avoid Python loops
+over samples. Elements with a callback response run on the CPU even when a GPU back-end is selected; elements
+without one can run on the GPU (<code>b.compute("auto")</code>, <a href="../../plugins/gpu/">GPU</a>). The ctypes round trip costs microseconds; a typical nonlinear element calls a time response a few
+thousand times.</p>
+<h2 id="plotting-results">Plotting results<a class="headerlink" href="#plotting-results" title="Permanent link">&para;</a></h2>
+<p>Styles (<code>up.use_style("ultrafast" | "ultrafast-dark" | "paper" | "science")</code>, <code>--style</code>, <code>ULTRAFAST_PLOT_STYLE</code>), the schematics of branched systems, <code>spectrogram_3d</code> and <code>animate_evolution</code>: <a href="../plotting/">Plotting</a>.</p>
+<p><code>ultrafast-plot</code> (installed with the package; or <code>python -m ultrafast.plot</code>, or simply
+<code>python python/src/ultrafast/plot.py</code> from a checkout without installing) turns a results folder written by the
+CLI into figures. It needs only NumPy and matplotlib, not the engine:</p>
+<pre class="highlight"><code class="language-bash">ultrafast run docs/examples/Nonlinear/mpc-argon/mpc.ufs docs/examples/Nonlinear/mpc-argon/run.json -o results
+ultrafast-plot results/                         # -&gt; results/plots/{system,overview,instruments,measurements,fit,probes,elements,byproducts,...}.png + report.pdf
+ultrafast-plot results/ --show --db             # open windows too; spectra in dB
+ultrafast-plot results/ --only overview --format svg,pdf --dark
+ultrafast-plot results/ --style paper --column single      # publication style: serif, inward ticks, 3.4 in wide, 600 dpi (reference/plotting.md)
+ultrafast-plot runA/ runB/ --labels "no CM" "with CM" --out compare/   # each run + compare.png</code></pre>
+<table>
+<thead>
+<tr>
+<th>figure</th>
+<th>contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>system</code></td>
+<td>schematic of the system: every element (repeated units such as multipass-cell passes collapsed to "× N"), the beam line coloured by its carrier wavelength, aux beams coming in, by-products leaving, probes, and numbered instrument locations (○ instrument, □ virtual); a numbered list of all instruments and where they sit</td>
+</tr>
+<tr>
+<td><code>overview</code></td>
+<td>the system schematic, input/output pulse (+ ideally compressed pulse), spectrum, spectral phase with offset and group delay removed (where the spectrum is above 1 %), energy / FWHM / cumulative B through the system, loss budget by mechanism, key numbers and warnings</td>
+</tr>
+<tr>
+<td><code>instruments</code></td>
+<td>one panel per instrument, in system order, titled with its number and location: cameras and wavefront maps (images), Wigner / spectrogram, field probe, space-time maps, spectrometer (dB), autocorrelator, compressor / scope, d-scan trace and FWHM vs GDD, contrast, polarimeter (Stokes vs wavelength); unknown or user instruments are drawn generically (2-D arrays as images against their matching 1-D axes)</td>
+</tr>
+<tr>
+<td><code>measurements</code></td>
+<td>runs with measured data (core): per instrument the measured points, the simulated reading (with its ±1σ band after a fit) and the residual; measured / simulated / difference images for FROG, d-scan and camera traces; scalar readings in units of σ</td>
+</tr>
+<tr>
+<td><code>fit</code></td>
+<td>calibration fits (fitting plugin; added by that plugin): fitted parameters ± σ (and start values), χ² per iteration, the parameter correlation matrix, χ² per instrument before and after</td>
+</tr>
+<tr>
+<td><code>probes</code></td>
+<td>spectrum (dB) and power heat maps, one row per probe, input at the bottom</td>
+</tr>
+<tr>
+<td><code>elements</code></td>
+<td>small multiples per element: energy, FWHM, peak power, cumulative B, system GDD, peak intensity, LIDT margin, pulse GDD</td>
+</tr>
+<tr>
+<td><code>oscillator</code></td>
+<td>oscillators: build-up over the round trips, evolution of the pulse and the spectrum (heat maps), the final pulse with soliton / QML diagnostics</td>
+</tr>
+<tr>
+<td><code>gain</code></td>
+<td>gain and amplifier elements: small-signal gain spectrum with the output spectrum, inversion along z (or across the beam), build-up per pass / round trip, pulse-train convergence</td>
+</tr>
+<tr>
+<td><code>byproducts</code></td>
+<td>by-products of active elements (aux beams and recorded fields leaving crystals)</td>
+</tr>
+<tr>
+<td><code>compare</code></td>
+<td>output pulse and spectrum of several runs overlaid (with more than one folder; a mode of the command, not a figure of one run)</td>
+</tr>
+</tbody>
+</table>
+<p>From Python, every panel is also a function taking a live <code>Result</code> or a folder:</p>
+<pre class="highlight"><code class="language-python">from ultrafast import plotting as up
+res = up.load("results")
+fig = up.overview(res); fig.savefig("overview.png", dpi=200)
+up.spectrum(res, ax=my_axes, db=True)          # single panels: temporal, spectrum, spectral_phase, evolution, losses, key_numbers
+up.report(res, "results/plots", formats=("png", "svg"))
+up.compare([up.load("runA"), up.load("runB")], labels=["A", "B"])
+up.measurements(res)                           # measured vs simulated (runs with "measured" data)
+up.fit(res)                                    # calibration report (runs with "fit"; registered by the fitting plugin: without it `up.fit` does not exist)
+up.set_theme(dark=True)</code></pre>
+<h3 id="package-themes-zernike-plot-and-animation">Package, themes, Zernike plot and animation<a class="headerlink" href="#package-themes-zernike-plot-and-animation" title="Permanent link">&para;</a></h3>
+<p><code>ultrafast.plotting</code> is a package (<code>style</code>, <code>data</code>, <code>time_domain</code>, <code>spectral</code>, <code>run_figures</code>, <code>spatial</code>, <code>instrument_panels</code>, <code>diagrams</code>, <code>zernike</code>,
+<code>animate</code>); every old function name (<code>plotting.overview</code>, <code>plotting.report</code>, <code>plotting.register_figure</code>, ...) is still importable from
+<code>ultrafast.plotting</code>, and the fitting plugin's <code>fit</code> figure uses the same helpers.</p>
+<pre class="highlight"><code class="language-python">from ultrafast.plotting import zernike as zp, animate
+fig = zp.decomposition(res.instrument("wfs"))                         # wavefront, Zernike fit, residual, Noll bar chart, rms and Strehl
+fig = zp.decomposition([before, after], ["before", "after"], radius=1e-3)        # side by side on one colour scale
+fig = zp.decomposition(field, x=x_m, y=y_m, wavelength=800e-9)       # a complex field: its phase is the wavefront
+zp.animate_decomposition(list_of_wavefronts, "correction.gif")        # one frame per wavefront
+animate.animate(frame_fn, frames, "converge.gif", fps=15)             # any figure per frame -&gt; animated GIF (Pillow; MP4 too if ffmpeg exists)
+animate.check_budget("docs/examples")                                 # PNG over 300 kB or GIF over 2.5 MB</code></pre>
+<p>The Zernike convention is the engine's (Noll index from 1, rms-normalised, <code>m &lt; 0</code> the sine term), so coefficients agree with the
+<code>wavefrontSensor</code> instrument (a test compares them to 1e-6). The decomposition accepts a <code>wavefrontSensor</code> result, a map with its axes, or a complex field.</p>
+<h2 id="validation">Validation<a class="headerlink" href="#validation" title="Permanent link">&para;</a></h2>
+<p><code>python/tests</code> runs the API against the engine (<code>python3 python/tools/build_engine.py</code> first); a test checks that the old public names still import. The
+calculator signatures on this page are those of <code>calc/pulse.py</code> and <code>calc/crystal.py</code>. pyNLO cross-checks of propagation run with <code>PYNLO_SRC</code> set (see <code>python/CLAUDE.md</code>).</p>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Python callbacks run on the CPU: an element with a callback response does not use a GPU back-end, even when one is selected.</li>
+<li><code>import ultrafast</code> does not import matplotlib or Pillow; the plotting functions import them when called.</li>
+<li>Builders return plain dicts; the engine checks them when you run or validate them, not when you build them. Use <code>ultrafast.types</code> annotations and a type checker for early checks.</li>
+</ul>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../cli/" class="btn btn-neutral float-left" title="Command line"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../python-api/" class="btn btn-neutral float-right" title="Python API">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../cli/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../python-api/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

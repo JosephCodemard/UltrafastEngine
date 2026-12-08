@@ -1,0 +1,10 @@
+{
+  "title": "Optical components and beam tracking",
+  "summary": "One beam line with the optical-component models: two off-axis mirrors make a 1.0 mm beam astigmatic (1.156 / 1.134 mm), a lens focuses it to 0.14 mm in a fused-silica plate, and the polarisation optics, Faraday rotator, wavefront error and chirped mirrors each read as worked out by hand (B = 0.46 rad, 20 % of the energy transmitted).",
+  "group": "Components",
+  "script": "run.json",
+  "plugins": [],
+  "figures": ["hero.png"],
+  "wave": 2,
+  "python": true
+}

@@ -1,0 +1,12 @@
+{
+  "title": "Instruments built from elements",
+  "summary": "An interferometric autocorrelator, a Fourier-transform spectrometer and a FROG, each assembled from a splitter, delays and a crystal, reproduce their analytic readings: peak to background 8.000 against 8, the input centroid at 1030.00 nm, and a FROG marginal of 84.9 fs against 84.9 fs.",
+  "group": "Diagnostics",
+  "script": "instruments.py",
+  "plugins": [],
+  "figures": [
+    "instruments.png"
+  ],
+  "wave": 2,
+  "python": true
+}

@@ -1,0 +1,1082 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/contributing/releasing/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="Releasing: compiled packages, release assets and the installer Building for this machine from source is a different job: see Install and build (setup.sh). ..." />
+
+  <title>Releasing - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Releasing";
+        var mkdocs_page_input_path = "contributing/releasing.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/contributing/releasing/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Releasing - UltrafastEngine" />
+  <meta property="og:description" content="Releasing: compiled packages, release assets and the installer Building for this machine from source is a different job: see Install and build (setup.sh). ..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/contributing/releasing/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="Releasing - UltrafastEngine" />
+  <meta name="twitter:description" content="Releasing: compiled packages, release assets and the installer Building for this machine from source is a different job: see Install and build (setup.sh). ..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" href="../agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" href="#">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Contributing</li>
+      <li class="breadcrumb-item active">Releasing</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/contributing/releasing.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="releasing-compiled-packages-release-assets-and-the-installer">Releasing: compiled packages, release assets and the installer<a class="headerlink" href="#releasing-compiled-packages-release-assets-and-the-installer" title="Permanent link">&para;</a></h1>
+<p>Building for <strong>this</strong> machine from source is a different job: see <a href="../../install/">Install and build</a> (<code>setup.sh</code>). This page is for
+maintainers who package releases for other computers, and for <code>install.py</code>.</p>
+<p><code>build.sh</code> (macOS / Linux) and <code>build.bat</code> (Windows) compile UltrafastEngine and lay out release folders you can
+copy to another computer: the programs and libraries you choose, the plugins you choose, no source code. Both call
+<code>build/package.py</code>.</p>
+<pre class="highlight"><code class="language-bash">./build.sh                                               # CLI for this machine, all plugins
+./build.sh --cli --python --cpp --csharp --plugins fitting zemax gpu hitran --platform osx-arm64 win-x64 linux-x64
+./build.sh --all --plugins none --platform host          # everything, core only
+./build.sh --list                                        # platforms, plugins, what this machine can build</code></pre>
+<pre class="highlight"><code class="language-bat">build.bat --cli --python --plugins transform zemax --platform win64 x86 --zos-api-dir "C:\Program Files\Ansys Zemax OpticStudio 2025 R1"</code></pre>
+<p>Requirements: the .NET 10 SDK and Python 3.9+ (only the standard library; the wheel is written directly). The
+first build for a platform other than this machine's downloads that platform's .NET runtime pack from nuget.org.</p>
+<h2 id="a-release-is-the-whole-repository-in-pieces-you-can-take-separately">A release is the whole repository, in pieces you can take separately<a class="headerlink" href="#a-release-is-the-whole-repository-in-pieces-you-can-take-separately" title="Permanent link">&para;</a></h2>
+<p>A release on GitHub has three kinds of file: the <strong>source archive</strong> (the full repository), one <strong>asset per component and platform</strong>
+(<code>cli-1.0.0-osx-arm64.tar.gz</code>, <code>python-1.0.0.tar.gz</code>, <code>examples.Branched-1.0.0.tar.gz</code> ...), and <code>manifest.json</code> (every asset with its size,
+SHA-256, the platform and what it needs) with <strong><code>install.py</code></strong>. GitHub cannot serve part of an asset, so the pieces are separate assets;
+for source folders <code>install.py</code> can instead use git's partial clone (below). Maintainers build the assets; users run <code>install.py</code>.</p>
+<h3 id="components">Components<a class="headerlink" href="#components" title="Permanent link">&para;</a></h3>
+<p>A name selects the component and all its children (<code>examples</code> is every <code>examples.&lt;Group&gt;</code>; <code>plugins</code> every plugin). <code>all</code> is everything built for
+the platform <strong>except</strong> <code>media</code> and <code>python-native</code>, which must be named. Dependencies come along (shown by <code>--list</code>).</p>
+<table>
+<thead>
+<tr>
+<th>name</th>
+<th>contents</th>
+<th>needs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cli</code> (per platform)</td>
+<td>the <code>ultrafast</code> program, self-contained, in <code>bin/</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>plugins.&lt;id&gt;</code> (<code>fitting</code>, <code>zemax</code>, <code>gpu</code>, <code>ao</code>, <code>twin</code>, <code>hitran</code>)</td>
+<td>the plugin folder in <code>bin/plugins/&lt;id&gt;</code></td>
+<td><code>cli</code>; <code>plugins.twin</code> also <code>plugins.fitting</code></td>
+</tr>
+<tr>
+<td><code>python</code></td>
+<td>the hosted-engine wheel, <code>pip install</code>ed by the installer</td>
+<td>.NET 10 runtime at run time</td>
+</tr>
+<tr>
+<td><code>python-native</code> (per platform)</td>
+<td>the wheel with the NativeAOT engine (no plugins)</td>
+<td>conflicts with <code>python</code>; counts as <code>python</code> for dependencies</td>
+</tr>
+<tr>
+<td><code>cpp</code> (per platform)</td>
+<td>C API: header, native library, CMake example</td>
+<td></td>
+</tr>
+<tr>
+<td><code>csharp</code></td>
+<td><code>UltrafastEngine.Core.dll</code> for net10.0 and net48, plugin assemblies</td>
+<td></td>
+</tr>
+<tr>
+<td><code>zemax</code> (win-x64)</td>
+<td>the OpticStudio extension, built only where your ZOS-API is found</td>
+<td></td>
+</tr>
+<tr>
+<td><code>schemas</code>, <code>docs</code></td>
+<td>JSON schemas; the Markdown documentation (not examples, papers, design notes)</td>
+<td></td>
+</tr>
+<tr>
+<td><code>examples.&lt;Group&gt;</code>, <code>examples.shared</code></td>
+<td><code>docs/examples/&lt;Group&gt;/</code>; the helper files in <code>docs/examples/</code> that every group imports</td>
+<td><code>examples.shared</code>, <code>python</code></td>
+</tr>
+<tr>
+<td><code>media</code></td>
+<td>the figures and animations (png, gif, svg) under <code>docs/examples</code> and <code>docs/papers</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>tests</code>, <code>component-tests</code></td>
+<td>test sources and data (C#, Python), no binaries; <code>tests/components</code></td>
+<td><code>python</code></td>
+</tr>
+<tr>
+<td><code>papers</code></td>
+<td><code>docs/papers</code> (replications; never the licensed PDFs)</td>
+<td></td>
+</tr>
+<tr>
+<td><code>source</code></td>
+<td>every tracked file of the repository</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>A name deeper than a component picks part of it: <code>examples.Branched.pump-probe</code> installs that example, plus the files that sit directly in
+<code>docs/examples/Branched/</code> (the group's helpers) and, through <code>examples.shared</code>, the shared ones. Source components use the repository paths
+(<code>docs/examples/...</code>), so a release install and a git checkout give the same tree.</p>
+<h3 id="installpy">install.py<a class="headerlink" href="#installpy" title="Permanent link">&para;</a></h3>
+<p>Standard library only; it is in the repository and attached to every release.</p>
+<pre class="highlight"><code class="language-bash">python install.py --list                                                  # components, sizes for this platform, what is installed
+python install.py --include python tests examples.Branched --dest ~/uf    # only these (and what they need)
+python install.py --include examples.Branched.pump-probe --dest ~/uf      # adds to the same folder
+python install.py --include all --exclude media --version 1.0.0
+python install.py --preset cli-plugins                                    # ready-made selections: cli, cli-plugins, python, python-native, cpp, full
+python install.py --include docs examples.Fibres --source git             # source folders by git partial clone (see below)
+python install.py --uninstall --include tests --dest ~/uf                 # remove part ...
+python install.py --uninstall --dest ~/uf                                 # ... or all</code></pre>
+<table>
+<thead>
+<tr>
+<th>option</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--include</code>, <code>--exclude</code></td>
+<td>component names; no <code>--include</code> is an error (the installer never guesses)</td>
+</tr>
+<tr>
+<td><code>--version X</code>, <code>--latest</code></td>
+<td>the release (default: latest); <code>--base-url</code> reads <code>manifest.json</code> and the assets from another folder or URL (<code>file://</code> too)</td>
+</tr>
+<tr>
+<td><code>--platform auto</code></td>
+<td><code>win-x64</code>, <code>win-arm64</code>, <code>linux-x64</code>, <code>linux-arm64</code>, <code>osx-arm64</code>, <code>osx-x64</code>; a component without an asset for it is skipped under <code>all</code>, an error when you name it</td>
+</tr>
+<tr>
+<td><code>--dest DIR</code></td>
+<td>default <code>./UltrafastEngine</code></td>
+</tr>
+<tr>
+<td><code>--source release\|git</code></td>
+<td>release assets (default), or <code>git clone --filter=blob:none --sparse --branch v&lt;version&gt;</code> and a cone-mode <code>sparse-checkout</code> of the folders of the selected source components</td>
+</tr>
+<tr>
+<td><code>--no-pip</code>, <code>--python EXE</code></td>
+<td>wheels are installed with <code>EXE -m pip install --find-links &lt;dest&gt;/python ultrafast-engine[hosted]</code> (never from PyPI; the wheel's dependencies are); <code>--no-pip</code> only unpacks them</td>
+</tr>
+<tr>
+<td><code>--dry-run</code>, <code>--force</code></td>
+<td>show what would happen; overwrite or remove files even if changed</td>
+</tr>
+</tbody>
+</table>
+<p>What it does: it downloads <strong>only</strong> the chosen assets and checks each SHA-256 before anything is written (a mismatch installs nothing), unpacks them,
+and writes <code>&lt;dest&gt;/.ultrafast-install.json</code> with every file, its hash, the component and the version. Therefore:</p>
+<ul>
+<li><strong>Uninstall removes exactly those files</strong> and the folders it emptied; a file you changed is left in place with a warning, a file it did not install is never touched
+  (an existing file that is not in the record is not overwritten either, without <code>--force</code>). Removing a component that another installed one needs is refused.</li>
+<li>A second <code>--include</code> <strong>adds</strong> to an install; installing a newer <code>--version</code> of a component <strong>upgrades</strong> it (the old unmodified files are removed first).</li>
+<li>The ZOS-API is never installed, removed or packaged; an archive that holds one is refused.</li>
+<li>With <code>--source git</code> the tag pins the version. Cone mode brings the files in the parent folders of a selected folder (that is how one example gets its shared helpers), and
+  figures cannot be separated from their folders, so <code>media</code> has no effect there. Uninstall shrinks the sparse set; git keeps files with local changes.
+  Built components (<code>cli</code>, wheels, <code>cpp</code> ...) are not in git: ask for them from the release.</li>
+</ul>
+<h3 id="building-the-assets">Building the assets<a class="headerlink" href="#building-the-assets" title="Permanent link">&para;</a></h3>
+<p><code>build/package.py</code> takes the same names; the old flags are aliases (<code>--cli</code> = <code>--components cli</code>, also <code>--python --cpp --csharp --zemax --examples --docs</code>).</p>
+<pre class="highlight"><code class="language-bash">./build.sh --components cli python plugins schemas docs examples tests papers --platform linux-x64 osx-arm64 win-x64
+./build.sh --components cpp python-native --platform osx-arm64      # NativeAOT: on the target OS (a maintainer's Mac for macOS)
+./build.sh --components all media source --exclude papers --dry-run # the plan only
+python build/release_components.py merge dist/release-1.0.0/manifest.json dist/a/manifest.json dist/b/manifest.json   # manifests of several jobs
+python build/release_components.py check-zosapi dist/release-1.0.0   # fails if any archive or wheel holds a ZOSAPI file</code></pre>
+<p>Output: <code>dist/release-&lt;version&gt;/</code> with <code>&lt;component&gt;-&lt;version&gt;[-&lt;platform&gt;].tar.gz</code> (reproducible: sorted, fixed timestamps), <code>manifest.json</code>, <code>install.py</code>.
+Source components are built from <code>git ls-files</code>, so untracked files, results folders and the licensed paper PDFs can not get in. The writer refuses a
+<code>ZOSAPI*</code> file (the tracked <code>ZosApiStubs</code> sources are ours and allowed), and the packager checks every archive and every wheel inside one again at the end.
+Built components reuse the steps of the single-folder packages above, so a platform-independent component is built once.</p>
+<h3 id="the-pipeline-three-workflows">The pipeline: three workflows<a class="headerlink" href="#the-pipeline-three-workflows" title="Permanent link">&para;</a></h3>
+<p>Three workflows in <code>.github/workflows/</code> do the work. A maintainer starts a release by pushing a tag; CI checks everything before.</p>
+<h4 id="ci-ciyml">CI (<code>ci.yml</code>)<a class="headerlink" href="#ci-ciyml" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>event</th>
+<th>tier</th>
+<th>jobs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>push to <code>main</code> or <code>dev/**</code></td>
+<td><strong>fast</strong> (minutes)</td>
+<td><code>fast-csharp</code> (build for net10.0 and net48, the C# tests that are not slow, 3 shards), <code>fast-python</code> (mypy, the Python tests without the slow and cross-check ones), <code>docs-lint</code> (lints and <code>mkdocs build --strict</code>), <code>compile-platforms</code> (the CLI published for linux-x64, linux-arm64, win-x64, osx-arm64, osx-x64)</td>
+</tr>
+<tr>
+<td>pull request to <code>main</code></td>
+<td><strong>full</strong></td>
+<td><code>compile-platforms</code>, <code>build-and-test</code> (build and all C# tests on .NET 10, including slow, 2 shards), <code>tests-net48-mono</code> (C# tests of the .NET Framework 4.8 build on Mono, 3 shards), <code>tests-macos-windows</code> (C# and Python tests on Linux arm64 and Windows), <code>python</code> (hosted engine with pyNLO), <code>coverage-csharp</code>, <code>coverage-python</code> and <code>coverage</code> (reports only, no threshold), <code>components</code> (component scripts), <code>papers</code> (paper replications), <code>docs-and-examples</code> (strict docs build; every example and tutorial rerun, quoted numbers checked)</td>
+</tr>
+<tr>
+<td><strong>Run workflow</strong> (Actions, CI)</td>
+<td>full</td>
+<td>the same jobs as a pull request, on the branch you choose</td>
+</tr>
+</tbody>
+</table>
+<p>A new push to the same branch cancels the run in progress. <strong>Green means every job of the full tier passed on the head commit of the pull request.</strong>
+Merge only then. A push to <code>main</code> or <code>dev/**</code> shows only the fast tier: it is a quick check, not a release gate. GitHub's macOS runner is not
+available to this repository, so macOS is checked on a maintainer's Mac (see <a href="../testing/">Testing</a>); OpticStudio cannot run in CI.</p>
+<h4 id="documentation-docsyml">Documentation (<code>docs.yml</code>)<a class="headerlink" href="#documentation-docsyml" title="Permanent link">&para;</a></h4>
+<ul>
+<li>A pull request to <code>main</code> that changes <code>docs/</code>, <code>overrides/</code>, <code>mkdocs.yml</code> or the workflow builds the site with <code>mkdocs build --strict</code>.
+  Any warning fails the job. Nothing is published.</li>
+<li>A tag <code>v*</code> builds the same site and then publishes it with <code>mike</code> to the branch <code>gh-pages</code>: one folder per version, and a version list
+  (<code>versions.json</code>) that the version selector in the site header reads. The tag must be on <code>main</code>; otherwise the job stops.
+  A final tag (<code>v1.0.0</code>) also sets the alias <code>latest</code>, which is the default version. A pre-release tag (<code>v1.0.0rc1</code>, <code>v1.0.0a3</code>) is published under its
+  own version and does not move <code>latest</code>.</li>
+<li>Branch pushes publish nothing.</li>
+<li>The site is <code>https://josephcodemard.github.io/UltrafastEngine/</code> (<code>site_url</code> in <code>mkdocs.yml</code>).</li>
+</ul>
+<p>First-time setup, once per repository (the branch <code>gh-pages</code> does not exist before):</p>
+<ol>
+<li>Actions, <strong>Docs</strong>, <strong>Run workflow</strong>, tick <code>publish_dev</code>. This creates <code>gh-pages</code> with the version <code>dev</code> (it does not set <code>latest</code>).</li>
+<li>Settings, Pages, Source <strong>Deploy from a branch</strong>, branch <code>gh-pages</code>, folder <code>/ (root)</code>.</li>
+</ol>
+<p>Run step 1 again at any time to publish the current branch as <code>dev</code>.</p>
+<h4 id="release-releaseyml">Release (<code>release.yml</code>)<a class="headerlink" href="#release-releaseyml" title="Permanent link">&para;</a></h4>
+<p>It runs on a tag <code>v*</code>, and by hand (<strong>Run workflow</strong>), which builds and tests everything, publishes nothing and keeps the files as workflow
+artifacts. Use the manual run to try a build from a branch.</p>
+<table>
+<thead>
+<tr>
+<th>job</th>
+<th>what it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>version</code></td>
+<td>the tagged commit must be on <code>main</code> (a tag elsewhere stops the run); then <code>python build/check_version.py &lt;tag&gt;</code> (see below)</td>
+</tr>
+<tr>
+<td><code>light-tests</code></td>
+<td><code>example_lint.py</code>, <code>sync_roadmap.py --check</code> and the tests that need no engine (release, MCP, packaging)</td>
+</tr>
+<tr>
+<td><code>managed</code></td>
+<td>everything that is plain files or pure .NET: the CLI for win-x64, linux-x64, linux-arm64, osx-arm64 and osx-x64 (cross-published, no macOS runner needed), wheels, schemas, docs, examples, source folders</td>
+</tr>
+<tr>
+<td><code>native</code></td>
+<td>the NativeAOT components (<code>cpp</code>, <code>python-native</code>) on Linux x64, Linux arm64 and Windows x64; runs the C example</td>
+</tr>
+<tr>
+<td><code>publish</code></td>
+<td>merges the manifests, runs the ZOS-API gate, installs a selection into a temporary folder and removes it again, installs the wheel in a fresh virtual environment (<code>ultrafast.devices()</code>, the quickstart), checks the wheels with <code>twine check --strict</code>, and on a tag attaches the assets to a <strong>draft</strong> GitHub release</td>
+</tr>
+<tr>
+<td><code>testpypi</code></td>
+<td>tag <code>vX.Y.ZrcN</code>: uploads the wheels to TestPyPI, in the environment <code>testpypi</code></td>
+</tr>
+<tr>
+<td><code>pypi</code></td>
+<td>tag <code>vX.Y.Z</code> or <code>vX.Y.ZaN</code>: uploads the wheels to PyPI, in the environment <code>pypi</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Tag forms.</strong> <code>python/pyproject.toml</code>, <code>ultrafast/__init__.py</code>, <code>Directory.Build.props</code>, <code>CITATION.cff</code>, the engine constant and every plugin
+(<code>plugin.json</code>, C# constant) carry the same <code>X.Y.Z</code>; the tag must be <code>vX.Y.Z</code> (final), <code>vX.Y.ZaN</code> (alpha: the wheels are built as <code>X.Y.ZaN</code>, a
+pre-release that <code>pip</code> installs only with <code>--pre</code>) or <code>vX.Y.ZrcN</code> (release candidate, uploaded to TestPyPI only; the wheels are built as <code>X.Y.ZrcN</code>).
+<code>UF_WHEEL_VERSION</code> sets the wheel version and <code>ultrafast.__version__</code>, so the same files build every alpha, every candidate and the final release. The package name
+must be <code>ultrafast-engine</code>. Any mismatch stops the run before anything is built.</p>
+<p><strong>Trusted publishing.</strong> The upload jobs use GitHub OIDC (trusted publishing). No token or password exists anywhere. The jobs run in the GitHub
+environments <code>testpypi</code> and <code>pypi</code>; the repository administrator allows deployment from tags <code>v*</code> only and should add required reviewers: then the
+upload waits until a maintainer clicks <em>Review deployments</em> in the Actions page; without reviewers a tag publishes at once. Check the
+environments (<code>gh api repos/&lt;owner&gt;/&lt;repo&gt;/environments/pypi</code>) before tagging: a PyPI version can never be uploaded again.</p>
+<p>Only wheels are published, <strong>no sdist</strong> (the package needs the compiled engine). Linux native wheels carry a <code>manylinux</code> tag but are built on the runner's
+glibc, so they are left out of the upload until they are built in a manylinux container; the Windows native wheel and the platform-independent wheel go up.
+NativeAOT components for macOS are not built by the workflow: build them on a Mac (checklist, step 7).</p>
+<h2 id="releasing-the-maintainer-checklist">Releasing: the maintainer checklist<a class="headerlink" href="#releasing-the-maintainer-checklist" title="Permanent link">&para;</a></h2>
+<p>One-time setup (once per repository):</p>
+<ul>
+<li><strong>Name:</strong> <code>ultrafast-engine</code> is yours on PyPI and TestPyPI (<code>ultrafast</code> is taken on TestPyPI, so it cannot be rehearsed there).</li>
+<li><strong>Trusted publishers</strong>, on both <a href="https://pypi.org/manage/account/publishing/">pypi.org</a> and <a href="https://test.pypi.org/manage/account/publishing/">test.pypi.org</a>
+  ("Add a new pending publisher"): project <code>ultrafast-engine</code>, owner <code>JosephCodemard</code>, repository <code>UltrafastEngine</code>, workflow <code>release.yml</code>,
+  environment <code>pypi</code> (PyPI) / <code>testpypi</code> (TestPyPI).</li>
+<li><strong>GitHub environments</strong> (Settings, Environments): create <code>testpypi</code> and <code>pypi</code>, add yourself as a required reviewer, restrict deployment to tags <code>v*</code>.</li>
+<li><strong>Documentation site:</strong> the two steps under Documentation above.</li>
+</ul>
+<p>For each release:</p>
+<ol>
+<li><strong>Merge to <code>main</code>.</strong> Open a pull request from the development branch; merge it when the full tier of CI is green. Tag only the merge commit on <code>main</code>.</li>
+<li><strong>Check the version.</strong> <code>python build/check_version.py</code> (without an argument it checks that every file agrees; with <code>vX.Y.Z</code> it also checks the tag form).
+   Bump the version in every place it lists, in one commit, before the pull request is merged.</li>
+<li><strong>Changelog.</strong> The top section of <code>CHANGELOG.md</code> describes the release; for the final release set <code>date-released</code> in <code>CITATION.cff</code>.</li>
+<li><strong>Try it first (optional but recommended).</strong> Actions, <strong>Release</strong>, <strong>Run workflow</strong> on the branch: it builds and smoke-tests everything and publishes nothing.
+   For a rehearsal on TestPyPI, tag <code>v1.0.0rc1</code> on <code>main</code> (<code>git tag v1.0.0rc1 &amp;&amp; git push origin v1.0.0rc1</code>) and approve <code>testpypi</code>. In a fresh virtual environment on
+   Linux, Windows and macOS install the candidate
+   (<code>pip install --pre --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ "ultrafast-engine[hosted]"</code>) and run the quickstart,
+   one strict example, <code>python -c "import ultrafast as uf; print(uf.devices())"</code> and the MCP handshake (<code>ultrafast-mcp --workspace .</code> and one <code>tools/list</code>).</li>
+<li><strong>Tag on <code>main</code>.</strong> Alpha: <code>git tag v1.0.0a3 &amp;&amp; git push origin v1.0.0a3</code>. Final: <code>git tag v1.0.0 &amp;&amp; git push origin v1.0.0</code>. Release tags are created by a maintainer only.
+   The tag starts <code>release.yml</code> and <code>docs.yml</code>. For a final release run the Windows checks (GPU back-ends, .NET Framework 4.8, OpticStudio) first.</li>
+<li><strong>Approve the <code>pypi</code> environment</strong> when the run asks (Actions, the run, <em>Review deployments</em>). The wheels go to PyPI; the site for the tag goes to <code>gh-pages</code>.
+   A version cannot be uploaded twice: if an upload is wrong, fix forward with the next version (the next alpha or <code>1.0.1</code> on PyPI, the next <code>rcN</code> on TestPyPI).</li>
+<li><strong>macOS native assets, from a Mac</strong> (NativeAOT does not cross-compile between operating systems):
+   <code>./build.sh --components cpp python-native --platform osx-arm64</code>, then attach the files of <code>dist/release-&lt;version&gt;/</code> that belong to them
+   with <code>gh release upload v1.0.0 &lt;files&gt;</code>. Check the archives with <code>python build/release_components.py check-zosapi dist/release-&lt;version&gt;</code>.</li>
+<li><strong>Verify the install on a clean machine</strong>, in a fresh virtual environment or account, on Linux, Windows and macOS: <code>pip install ultrafast-engine[hosted]</code> (add
+   <code>--pre</code> for an alpha), <code>pipx install ultrafast-engine</code>, and <code>install.py</code> from the release (<code>python install.py --preset cli-plugins</code>). Run
+   <code>ultrafast plugins list</code>, the quickstart and one example with <code>ULTRAFAST_STRICT_OPTIONS=1</code>. The release does not yet attach <code>install.sh</code> / <code>install.bat</code>
+   with <code>components.tsv</code> and <code>SHA256SUMS</code> (written by <code>build/make_release_index.py</code>); attach them with <code>gh release upload</code> before you check the scripts
+   described in <a href="../../install/#install-with-the-scripts">Install and build</a>.</li>
+<li><strong>Publish the GitHub release.</strong> The release created by the workflow is a draft: read its asset list, then publish it. For a pre-release tag, tick <em>pre-release</em>.
+   Then check the version selector on the site and that <code>latest</code> points to the final tag.</li>
+</ol>
+<h2 id="installing-plugins">Installing plugins<a class="headerlink" href="#installing-plugins" title="Permanent link">&para;</a></h2>
+<p>What a user does today (details: <a href="../../install/">Install and build</a>):</p>
+<ul>
+<li><strong>pip:</strong> <code>pip install ultrafast-engine</code> brings the managed engine with the plugins <code>fitting</code>, <code>coatings</code>, <code>gpu</code>, <code>hitran</code>, <code>ao</code> and <code>twin</code>. There are no plugin
+  extras. The Zemax plugin is never in the wheel. A NativeAOT platform wheel cannot load plugin folders.</li>
+<li><strong>Scripts:</strong> <code>install.sh</code> / <code>install.bat</code> install the <code>ultrafast</code> program and the plugins you name (<code>--plugins coatings hitran</code>).</li>
+<li><strong><code>install.py</code>:</strong> <code>python install.py --include cli plugins.hitran</code> (or <code>--preset cli-plugins</code>) installs components from a release; see above.</li>
+<li><strong>A plugin folder or zip:</strong> <code>ultrafast plugins install &lt;folder or zip&gt;</code> copies it to <code>~/.ultrafast/plugins</code>.</li>
+<li><strong>Source:</strong> <code>./setup.sh --cli --python --plugins fitting hitran</code>.</li>
+</ul>
+<h2 id="single-folder-packages-cli-python">Single-folder packages (<code>--cli --python ...</code>)<a class="headerlink" href="#single-folder-packages-cli-python" title="Permanent link">&para;</a></h2>
+<p>The original mode: one folder per platform with the components you choose, no source.</p>
+<h3 id="output">Output<a class="headerlink" href="#output" title="Permanent link">&para;</a></h3>
+<p><code>dist/UltrafastEngine-&lt;version&gt;-&lt;platform&gt;/</code> plus <code>.zip</code> (Windows, portable) or <code>.tar.gz</code> (macOS, Linux, keeps the
+executable bits):</p>
+<table>
+<thead>
+<tr>
+<th>folder</th>
+<th>contents</th>
+<th>needs on the target computer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bin/</code></td>
+<td><code>ultrafast</code> command-line program, <code>bin/plugins/&lt;id&gt;/</code></td>
+<td>nothing (self-contained); <code>--framework-dependent</code>: the .NET 10 runtime</td>
+</tr>
+<tr>
+<td><code>python/</code></td>
+<td><code>ultrafast_engine-&lt;ver&gt;-py3-none-any.whl</code> (hosted engine) or a platform wheel (native engine)</td>
+<td>Python ≥ 3.10 + NumPy; hosted: the .NET 10 runtime and <code>clr_loader</code> (<code>pip install "...whl[hosted]"</code>)</td>
+</tr>
+<tr>
+<td><code>cpp/</code></td>
+<td><code>include/ultrafast.h</code>, <code>lib/</code> (<code>ultrafast.dll</code> + <code>ultrafast.lib</code> / <code>libultrafast.so</code> / <code>libultrafast.dylib</code>), <code>example/</code> (CMake)</td>
+<td>nothing (NativeAOT library)</td>
+</tr>
+<tr>
+<td><code>csharp/</code></td>
+<td><code>lib/net10.0/</code> and <code>lib/net48/UltrafastEngine.Core.dll</code> (+ XML docs), <code>plugins/</code></td>
+<td>.NET 10 or .NET Framework 4.8</td>
+</tr>
+<tr>
+<td><code>zemax/</code></td>
+<td>OpticStudio extension <code>UltrafastEngine.Zemax.exe</code> (Windows x64), <code>install-zemax.bat</code></td>
+<td>OpticStudio; run <code>install-zemax.bat</code> once</td>
+</tr>
+<tr>
+<td>top level</td>
+<td><code>README.md</code> (what is inside, how to start), <code>LICENSE</code>, <code>NOTICE</code>, <code>CITATION.cff</code>, <code>CHANGELOG.md</code>, <code>schemas/</code>, <code>manifest.json</code> (every file with SHA-256), optional <code>examples/</code>, <code>docs/</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="options">Options<a class="headerlink" href="#options" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>option</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--cli</code>, <code>--python</code>, <code>--cpp</code>, <code>--csharp</code>, <code>--zemax</code>, <code>--all</code></td>
+<td>components (default: <code>--cli</code>)</td>
+</tr>
+<tr>
+<td><code>--plugins ID ...</code></td>
+<td><code>fitting</code> (aliases <code>transform</code>, <code>fit</code>), <code>zemax</code>, <code>gpu</code> (aliases <code>cuda</code>, <code>opencl</code>), <code>all</code> (default), <code>none</code></td>
+</tr>
+<tr>
+<td><code>--platform RID ...</code></td>
+<td><code>win-x64</code> (<code>win64</code>), <code>win-x86</code> (<code>x86</code>, <code>win32</code>), <code>win-arm64</code>, <code>linux-x64</code> (<code>linux</code>), <code>linux-arm64</code>, <code>linux-musl-x64</code>, <code>osx-arm64</code> (<code>mac</code>), <code>osx-x64</code> (<code>mac-intel</code>), <code>portable</code> (framework-dependent, any OS), <code>host</code> (this machine; default)</td>
+</tr>
+<tr>
+<td><code>--framework-dependent</code></td>
+<td>the CLI uses an installed .NET 10 runtime (about 8 MB instead of about 75 MB)</td>
+</tr>
+<tr>
+<td><code>--single-file</code></td>
+<td>the CLI as one executable</td>
+</tr>
+<tr>
+<td><code>--python-engine hosted\|native</code></td>
+<td>hosted (default): one wheel for every OS, loads plugins, needs the .NET runtime. native: NativeAOT library in a platform wheel, nothing else needed, <strong>no plugins</strong></td>
+</tr>
+<tr>
+<td><code>--zos-api-dir DIR</code></td>
+<td>your OpticStudio folder, to build the extension (the ZOS-API assemblies are never packaged)</td>
+</tr>
+<tr>
+<td><code>--examples</code>, <code>--docs</code></td>
+<td>include <code>docs/examples</code> and the documentation</td>
+</tr>
+<tr>
+<td><code>--examples-wheel</code></td>
+<td>build only <code>ultrafast_examples-&lt;ver&gt;-py3-none-any.whl</code>: the examples as package data and the <code>ultrafast-examples</code> command (<code>list</code>, <code>copy</code>, <code>run</code>). No .NET needed. Install it next to the engine wheel with <code>pip install --find-links &lt;folder&gt; ultrafast-examples</code> (also the extra <code>ultrafast-engine[examples]</code>); it is never uploaded to PyPI</td>
+</tr>
+<tr>
+<td><code>--symbols</code></td>
+<td>keep <code>.pdb</code> debug symbols</td>
+</tr>
+<tr>
+<td><code>--test</code></td>
+<td>run the C# tests first</td>
+</tr>
+<tr>
+<td><code>--out DIR</code>, <code>--no-archive</code>, <code>--version LABEL</code>, <code>--dry-run</code>, <code>-v</code></td>
+<td>output folder, no zip/tar, version label, print commands only, full build output</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-can-be-built-where">What can be built where<a class="headerlink" href="#what-can-be-built-where" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>component</th>
+<th>built on</th>
+<th>for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CLI, C#, hosted Python wheel</td>
+<td>any OS</td>
+<td>every platform (pure .NET; the self-contained CLI takes the target's runtime pack)</td>
+</tr>
+<tr>
+<td>C API (<code>--cpp</code>), native Python wheel</td>
+<td>the target OS</td>
+<td>NativeAOT does not cross-compile between operating systems; build the macOS package on the Mac, the Windows one on Windows. Cross-architecture on the same OS works with the matching C toolchain. Windows needs Visual Studio's "Desktop development with C++"; Linux / macOS need clang</td>
+</tr>
+<tr>
+<td>OpticStudio extension</td>
+<td>Windows (or anywhere with your ZOS-API folder)</td>
+<td>Windows x64</td>
+</tr>
+</tbody>
+</table>
+<p>Steps that cannot run are skipped with a warning (listed at the end and in <code>manifest.json</code>); the rest of the
+package is still built.</p>
+<h2 id="plugins-in-packages">Plugins in packages<a class="headerlink" href="#plugins-in-packages" title="Permanent link">&para;</a></h2>
+<p>The selected plugins go into <code>bin/plugins/</code>, the hosted wheel (<code>ultrafast/bin/hosted/plugins/</code>) and
+<code>csharp/plugins/</code>. Users add others with <code>ultrafast plugins install &lt;folder or zip&gt;</code> (copies into
+<code>~/.ultrafast/plugins</code>). The NativeAOT library (C API, native wheel) cannot load plugins at run time; the <code>gpu</code>,
+<code>hitran</code> and <code>ao</code> plugins are compiled into it when selected (<code>-p:UF_WITH_GPU=false</code>, <code>UF_WITH_HITRAN=false</code>, <code>UF_WITH_AO=false</code> otherwise; the <code>twin</code> plugin is Python plus a CLI command and needs nothing). The GPU back-ends load the vendor
+libraries (CUDA driver, NVRTC, OpenCL) from the target computer at run time; nothing NVIDIA-owned is packaged.</p>
+<h2 id="the-zos-api-rule">The ZOS-API rule<a class="headerlink" href="#the-zos-api-rule" title="Permanent link">&para;</a></h2>
+<p><code>ZOSAPI.dll</code>, <code>ZOSAPI_Interfaces.dll</code> and <code>ZOSAPI_NetHelper.dll</code> belong to Ansys. The packager never copies any
+<code>ZOSAPI*</code> file into a package. The extension finds <code>ZOSAPI.dll</code> / <code>ZOSAPI_Interfaces.dll</code> in the user's OpticStudio
+installation at run time; <code>install-zemax.bat</code> copies the <code>ZOSAPI_NetHelper.dll</code> of the user's own installation next to
+the program. Check a package with <code>find dist -iname "ZOSAPI*"</code> (no output).</p>
+<h2 id="checking-a-package">Checking a package<a class="headerlink" href="#checking-a-package" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-bash">dist/UltrafastEngine-*/bin/ultrafast plugins list
+dist/UltrafastEngine-*/bin/ultrafast run docs/examples/GettingStarted/spm-plate/plate.ufs docs/examples/GettingStarted/spm-plate/run.json -o /tmp/r
+python3 -m venv /tmp/v &amp;&amp; /tmp/v/bin/pip install "dist/UltrafastEngine-*/python/*.whl[hosted]" &amp;&amp; /tmp/v/bin/python -c "import ultrafast; print(ultrafast.version())"
+cmake -S dist/UltrafastEngine-*/cpp/example -B /tmp/c -DULTRAFAST_DIR=$PWD/dist/UltrafastEngine-*/cpp &amp;&amp; cmake --build /tmp/c</code></pre>
+<p>In Claude Code, <code>/release &lt;options&gt;</code> runs the packager and these checks.</p>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../component-tests/" class="btn btn-neutral float-left" title="Component tests"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../../architecture/" class="btn btn-neutral float-right" title="Architecture">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../component-tests/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../../architecture/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

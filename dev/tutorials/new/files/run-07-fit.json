@@ -1,0 +1,24 @@
+{
+  // Tutorial 7: the same recordings, and a fit of the argon pressure (the only number that is not known)
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "bench-07-fit",
+  "pulse": { "shape": "sech2", "centerWavelengthM": 1.03e-6, "durationFwhmS": 220e-15,
+             "energyJ": 200e-6, "repRateHz": 10e3, "polarization": "x" },
+  "physics": { "selfSteepening": true, "raman": false },
+  "stepper": { "method": "adaptive", "tolerance": 1e-6 },
+  "fit": {
+    "parameters": [
+      { "name": "argon pressure", "path": "system/materials/Ar2bar/gas/pressureBar", "min": 1.0, "max": 4.0, "unit": "bar" }
+    ],
+    "maxIterations": 20
+  },
+  "instruments": [
+    { "kind": "spectrometer", "name": "spec", "at": "end", "resolutionM": 0.2e-9,
+      "measured": { "file": "data/spectrum.csv", "background": "auto", "sigma": 0.01 } },
+    { "kind": "autocorrelator", "name": "ac", "at": "end",
+      "measured": { "file": "data/autocorrelation.csv", "sigma": 0.01 } },
+    { "kind": "compressor", "name": "ideal_compressor" },
+    { "kind": "pulseSummary" }
+  ]
+}

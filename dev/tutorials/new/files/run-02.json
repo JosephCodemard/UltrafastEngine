@@ -1,0 +1,15 @@
+{
+  // Tutorial 2: the same pulse with a grid set by hand. The window is 1 ps, too short for the spread of the spectrum,
+  // and automatic sizing is switched off, so the engine keeps the grid and warns.
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "bench-01-grid",
+  "pulse": { "shape": "sech2", "centerWavelengthM": 1.03e-6, "durationFwhmS": 220e-15,
+             "energyJ": 200e-6, "repRateHz": 10e3, "polarization": "x" },
+  "grid": { "auto": false, "n": 256, "windowS": 1e-12 },
+  "instruments": [
+    { "kind": "spectrometer" },
+    { "kind": "autocorrelator" },
+    { "kind": "pulseSummary" }
+  ]
+}

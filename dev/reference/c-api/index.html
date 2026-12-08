@@ -1,0 +1,772 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/reference/c-api/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="C API (C, C++ and everything else) The C API is a flat, handle-based interface to the engine for C, C++ and any language with a C FFI. It loads systems and..." />
+
+  <title>C API - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "C API";
+        var mkdocs_page_input_path = "reference/c-api.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/reference/c-api/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="C API - UltrafastEngine" />
+  <meta property="og:description" content="C API (C, C++ and everything else) The C API is a flat, handle-based interface to the engine for C, C++ and any language with a C FFI. It loads systems and..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/reference/c-api/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="C API - UltrafastEngine" />
+  <meta name="twitter:description" content="C API (C, C++ and everything else) The C API is a flat, handle-based interface to the engine for C, C++ and any language with a C FFI. It loads systems and..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" >Tools</a>
+    <ul class="current">
+                <li class="toctree-l2"><a class="reference internal" href="../cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2 current"><a class="reference internal current" href="#">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Reference</li>
+          <li class="breadcrumb-item">Tools</li>
+      <li class="breadcrumb-item active">C API</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/reference/c-api.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="c-api-c-c-and-everything-else">C API (C, C++ and everything else)<a class="headerlink" href="#c-api-c-c-and-everything-else" title="Permanent link">&para;</a></h1>
+<p>The C API is a flat, handle-based interface to the engine for C, C++ and any language with a C FFI. It loads systems and run specs, runs them, calls back into your code for models and returns results as JSON and arrays. This page lists the calls and the callbacks.</p>
+<p>Header: <code>src/UltrafastEngine.Native/include/ultrafast.h</code>. Library: <code>ultrafast.dll</code> / <code>libultrafast.so</code> /
+<code>libultrafast.dylib</code>, built with NativeAOT -- a self-contained native library, no .NET installation needed by
+the caller:</p>
+<p><pre class="highlight"><code class="language-bash">dotnet publish src/UltrafastEngine.Native -c Release -r win-x64      # linux-x64, linux-arm64, osx-x64, osx-arm64</code></pre>
+(NativeAOT needs the C++ build tools: Visual Studio "Desktop development with C++" on Windows, clang on
+Linux/macOS. <code>-p:UF_NO_AOT=true</code> builds the managed, hosted variant instead.)</p>
+<h2 id="life-cycle">Life cycle<a class="headerlink" href="#life-cycle" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-c">uf_system* sys;  uf_system_load_file("stretcher.ufs", &amp;sys);          // or uf_system_load_json(json, &amp;sys)
+uf_run* run;     uf_run_create_file(sys, "run.json", &amp;run);           // or uf_run_create(sys, json, &amp;run)
+uf_run_set_time_response_callback(run, "plasma", my_plasma, &amp;state, 0);
+uf_run_set_progress_callback(run, my_progress, NULL);
+uf_result* res;  uf_run_execute(run, &amp;res);
+char* json;      uf_result_summary_json(res, &amp;json);  ...; uf_free(json);
+int32_t nd; int64_t shape[4], n;  uf_result_array_info(res, "output_spectrum", &amp;nd, shape, &amp;n);
+double* buf = malloc(n * sizeof(double));  uf_result_array_copy(res, "output_spectrum", buf, n);
+uf_result_write(res, "out");
+uf_release(res); uf_release(run); uf_release(sys);</code></pre>
+<ul>
+<li>Every function returns <code>UF_OK</code> (0) or a negative <code>UF_E_*</code> code; <code>uf_last_error()</code> gives the message
+  (thread-local). Codes: <code>ARGUMENT -1</code>, <code>PARSE -2</code>, <code>MODEL -3</code>, <code>RUN -4</code>, <code>NOT_FOUND -5</code>, <code>CALLBACK -6</code>,
+  <code>CANCELLED -7</code>, <code>BUFFER -8</code>, <code>INTERNAL -99</code>.</li>
+<li>Strings returned through <code>char**</code> are UTF-8 and freed with <code>uf_free</code>; handles with <code>uf_release</code>.</li>
+<li>Different handles may be used from different threads; one handle must not be used concurrently.</li>
+<li><code>uf_capabilities</code> returns the built-in model kinds, materials, crystals and instruments (JSON).</li>
+</ul>
+<h2 id="all-functions">All functions<a class="headerlink" href="#all-functions" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>group</th>
+<th>functions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>library</td>
+<td><code>uf_version()</code>, <code>uf_last_error()</code>, <code>uf_free(p)</code>, <code>uf_release(h)</code>, <code>uf_capabilities(&amp;json)</code>, <code>uf_command(request, &amp;json)</code>, <code>uf_devices_json(options, &amp;json)</code>, <code>uf_set_default_backend(name)</code>, <code>uf_crystal_phase_match(request, &amp;json)</code>, <code>uf_pulse_calc(request, &amp;json)</code></td>
+</tr>
+<tr>
+<td>system</td>
+<td><code>uf_system_load_file(path, &amp;sys)</code>, <code>uf_system_load_json(json, &amp;sys)</code>, <code>uf_system_to_json(sys, &amp;json)</code>, <code>uf_system_validate(sys, &amp;report)</code></td>
+</tr>
+<tr>
+<td>run</td>
+<td><code>uf_run_create(sys, json, &amp;run)</code>, <code>uf_run_create_file(sys, path, &amp;run)</code>, the <code>uf_run_set_*_callback</code> functions below, <code>uf_run_execute(run, &amp;res)</code></td>
+</tr>
+<tr>
+<td>result</td>
+<td><code>uf_result_summary_json(res, &amp;json)</code>, <code>uf_result_provenance_json(res, &amp;json)</code>, <code>uf_result_array_names(res, &amp;json)</code>, <code>uf_result_array_info(res, name, &amp;ndim, shape4, &amp;length)</code>, <code>uf_result_array_copy(res, name, dest, capacity)</code>, <code>uf_result_write(res, directory)</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>uf_version</code> and <code>uf_last_error</code> return strings owned by the library: do not free them. A Branched system is the same file with <code>"topology": "branched"</code>, so the C API has no calls of its own for it: <code>uf_system_load_*</code> takes either form, and <code>uf_result_summary_json</code> gains <code>graph</code> (<a href="../branches/">Branched systems</a>).</p>
+<h2 id="callbacks">Callbacks<a class="headerlink" href="#callbacks" title="Permanent link">&para;</a></h2>
+<p>All callbacks are vectorised (whole arrays per call) and return 0 for success. A non-zero return aborts the run with
+<code>UF_E_CALLBACK</code>, except the progress callback: its non-zero return cancels the run with <code>UF_E_CANCELLED</code>. They are registered under a name and referenced from JSON as <code>{"kind": "callback", "name": ...}</code>
+or <code>"@name"</code>.</p>
+<p>The header names these types <code>uf_time_response_fn</code>, <code>uf_index_fn</code>, <code>uf_filter_fn</code>, <code>uf_beam_fn</code>, <code>uf_array_fn</code>, <code>uf_element_fn</code>, <code>uf_field_fn</code> and <code>uf_progress_fn</code>.</p>
+<table>
+<thead>
+<tr>
+<th>registration</th>
+<th>signature</th>
+<th>used as</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uf_run_set_time_response_callback(run, name, fn, user, carrier_resolved)</code></td>
+<td><code>int fn(void* user, const uf_response_ctx* ctx, double* dn_re, double* dn_im)</code></td>
+<td><code>timeResponse</code></td>
+</tr>
+<tr>
+<td><code>uf_run_set_index_callback</code></td>
+<td><code>int fn(void* user, int32_t n, const double* omega, double* n_out)</code></td>
+<td>material <code>index</code></td>
+</tr>
+<tr>
+<td><code>uf_run_set_filter_callback</code></td>
+<td><code>int fn(void* user, int32_t n, const double* omega, double* T, double* phase)</code></td>
+<td><code>filter</code></td>
+</tr>
+<tr>
+<td><code>uf_run_set_beam_callback</code></td>
+<td><code>int fn(void* user, int32_t n, const double* z, double* wx, double* wy)</code></td>
+<td><code>beam</code></td>
+</tr>
+<tr>
+<td><code>uf_run_set_array_callback</code></td>
+<td><code>int fn(void* user, int32_t n, const double* x, double* y)</code></td>
+<td><code>raman</code> (h(t)); as <code>name#index</code> for <code>attenuation</code></td>
+</tr>
+<tr>
+<td><code>uf_run_set_element_callback(run, name, fn, user)</code></td>
+<td><code>int fn(void* user, uf_element_ctx* ctx)</code> -- modify <code>ctx-&gt;ax_re/ax_im/ay_re/ay_im</code> in place</td>
+<td><code>user</code> element (<code>"callback": "@name"</code>)</td>
+</tr>
+<tr>
+<td><code>uf_run_set_field_callback(run, name, fn, user)</code></td>
+<td><code>int fn(void* user, int32_t n, const double* x, const double* y, const double* z, double* value)</code></td>
+<td>position-dependent properties (<code>"@name"</code>, <a href="../spatial-properties/">spatial-properties.md</a>)</td>
+</tr>
+<tr>
+<td><code>uf_run_set_progress_callback</code></td>
+<td><code>int fn(void* user, const char* element_id, int32_t i, int32_t count, double fraction)</code></td>
+<td>return non-zero to cancel</td>
+</tr>
+</tbody>
+</table>
+<p><code>uf_response_ctx</code> carries <code>n</code>, <code>t</code>, <code>t_lab</code>, <code>t_arrival</code>, <code>z</code>, <code>length</code>, <code>intensity</code>, <code>intensity_x</code>,
+<code>intensity_y</code>, <code>instant_intensity</code>, <code>field</code> (NULL in envelope mode), <code>omega0</code>, <code>area</code>, <code>carrier_resolved</code>,
+<code>element_id</code>, and (at the end of the struct) <code>x</code>, <code>y</code> (m) and <code>spatial</code> (1 on spatial grids). Output arrays arrive zeroed.</p>
+<p><code>uf_element_ctx</code> carries <code>n</code>, <code>omega</code> (absolute, ascending), <code>t</code>, <code>omega0</code>, <code>dt</code>, the writable spectra
+<code>ax_re</code>, <code>ax_im</code>, <code>ay_re</code>, <code>ay_im</code>, <code>arrival</code>, <code>element_id</code>, <code>params_json</code>.</p>
+<p>The phase-matching calculator is a plain function: <code>uf_crystal_phase_match(const char* request_json, char** result_json)</code>
+(free the result with <code>uf_free</code>); request and result as in <a href="../crystals/#phase-matching-calculator">Crystals</a>. <code>uf_pulse_calc(request_json, &amp;result_json)</code> is the same for the <a href="../pulse-calculator/">pulse calculator</a> (<code>op</code>: <code>shapes</code>, <code>limit</code>, <code>analyze</code>, <code>measure</code>).</p>
+<p>Studies, retrieval and the material library go through one JSON entry point,
+<code>uf_command(const char* request_json, char** result_json)</code> (free the result with <code>uf_free</code>; relative paths are
+relative to the current directory):</p>
+<pre class="highlight"><code class="language-c">char* out;
+uf_command("{\"command\": \"retrieve\", \"method\": \"pcgpa\", \"trace\": \"results/result.npz\", \"output\": \"retrieved\"}", &amp;out);
+uf_command("{\"command\": \"study\", \"system\": \"chain.ufs\", \"run\": \"run.json\", \"mode\": \"scan\","
+           " \"parameters\": [{\"path\": \"pulse/energyJ\", \"min\": 1e-4, \"max\": 1e-2, \"scale\": \"log\", \"points\": 5}],"
+           " \"outputs\": [\"record:rod/BIntegralRad\"], \"output\": \"study-results\"}", &amp;out);
+uf_command("{\"command\": \"materials.show\", \"name\": \"main/SiO2/Malitson\"}", &amp;out);</code></pre>
+<p>Commands: <code>study</code> (<a href="../studies/">Parameter studies</a>), <code>retrieve</code> (<a href="../retrieval/">Pulse retrieval</a>),
+<code>materials.list</code>, <code>materials.show</code>, <code>materials.import</code> (<a href="../materials/#refractiveindexinfo-pages">Materials</a>),
+<code>devices</code> and <code>compute.default</code> (below). <code>compute.default</code> sets the default back-end like <code>uf_set_default_backend</code>; its request is
+<code>{"command": "compute.default", "backend": "auto"}</code>.</p>
+<h2 id="compute-devices-gpu">Compute devices (GPU)<a class="headerlink" href="#compute-devices-gpu" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-c">char* json;
+uf_devices_json(NULL, &amp;json);                       /* {"defaultBackend", "fft", "backends": [...], "devices": [...]} */
+uf_free(json);
+uf_devices_json("{\"selftest\": true, \"benchmark\": false, \"backend\": \"cuda\", \"device\": 0}", &amp;json);
+uf_set_default_backend("auto");                     /* runs without "compute": {"backend"} use the GPU when it helps */</code></pre>
+<p><code>uf_devices_json</code> lists the CPU and every CUDA / OpenCL device; with <code>"selftest": true</code> each device is compared with
+the CPU on standard problems (<code>"selftest": [{"backend", "device", "passed", "checks": [...]}]</code>), with
+<code>"benchmark": true</code> it is also timed. <code>uf_set_default_backend</code> sets the back-end of runs whose spec names none
+(<code>"cpu"</code>, <code>"auto"</code>, <code>"cuda"</code>, <code>"opencl"</code>; NULL restores <code>ULTRAFAST_BACKEND</code> or <code>"cpu"</code>); an unknown name returns
+<code>UF_E_ARGUMENT</code>. The native library has the <a href="../../plugins/gpu/">gpu plugin</a> compiled in unless the package was built without it (<code>uf_devices_json</code> then lists only the CPU);
+<code>docs/examples/Interop/cpp/devices.cpp</code> is a complete program.</p>
+<p>A complete C++ program is in <code>docs/examples/Interop/cpp</code> (CMake; opens directly in Visual Studio).</p>
+<h2 id="other-languages">Other languages<a class="headerlink" href="#other-languages" title="Permanent link">&para;</a></h2>
+<p>Anything with a C FFI works: MATLAB (<code>loadlibrary('ultrafast', 'ultrafast.h')</code>), Julia (<code>ccall</code>), Fortran
+(<code>bind(C)</code>), LabVIEW (Call Library Function), Rust (<code>bindgen</code>). The Python package uses this API through <code>ctypes</code> in its native mode; its default hosted mode loads the managed library through
+<code>clr_loader</code> and calls the same exports by function pointer.</p>
+<h2 id="validation">Validation<a class="headerlink" href="#validation" title="Permanent link">&para;</a></h2>
+<p>The C API has no test suite of its own. The example programs <code>run_system.cpp</code> and <code>devices.cpp</code> in <code>docs/examples/Interop/cpp</code> load a system, register callbacks, run and
+read arrays; the Python package uses the same exports in its native mode (<code>python3 python/tools/build_engine.py --aot</code>). The struct field lists above match <code>ultrafast.h</code>
+(<code>uf_response_ctx</code>, <code>uf_element_ctx</code>).</p>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
+<ul>
+<li>NativeAOT libraries cannot load plugin assemblies at run time; plugins are compiled in (<a href="../plugins/#using-plugins">Plugin system</a>).</li>
+<li>Different handles may be used from different threads; one handle must not be used concurrently.</li>
+<li>Callbacks are called once per solver stage with whole arrays; a callback that is slow slows the run (<a href="../python/#performance-notes">Python</a> has the same rule).</li>
+</ul>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../python-api/" class="btn btn-neutral float-left" title="Python API"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../mcp/" class="btn btn-neutral float-right" title="MCP server">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../python-api/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../mcp/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

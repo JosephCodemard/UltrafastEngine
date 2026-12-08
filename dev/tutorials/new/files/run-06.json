@@ -1,0 +1,16 @@
+{
+  // Tutorial 6: the 20-pass cell of bench-06.ufs (written by make_cell.py), the pulse of mpc-argon. Per-pass B is read
+  // from the element records; the ideal compressor gives the shortest pulse the output spectrum allows.
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "bench-06",
+  "pulse": { "shape": "sech2", "centerWavelengthM": 1.03e-6, "durationFwhmS": 220e-15,
+             "energyJ": 200e-6, "repRateHz": 10e3, "polarization": "x" },
+  "physics": { "selfSteepening": true, "raman": false },
+  "stepper": { "method": "adaptive", "tolerance": 1e-6 },
+  "instruments": [
+    { "kind": "spectrometer", "resolutionM": 0.2e-9, "db": true },
+    { "kind": "compressor", "name": "ideal_compressor" },
+    { "kind": "pulseSummary" }
+  ]
+}

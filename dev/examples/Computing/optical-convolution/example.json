@@ -1,0 +1,13 @@
+{
+  "title": "Optical convolution",
+  "summary": "The 4f layout as a convolution engine: a Gaussian blur, an edge detector and a motion blur are each a filter in the Fourier plane, and the output intensity agrees with numpy's FFT, multiply, inverse FFT to a relative l2 error below 0.005.",
+  "group": "Computing",
+  "script": "convolution.py",
+  "plugins": [],
+  "figures": [
+    "hero.png",
+    "animation.gif"
+  ],
+  "wave": 2,
+  "python": true
+}

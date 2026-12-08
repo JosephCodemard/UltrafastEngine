@@ -1,0 +1,1487 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/contributing/testing/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="Testing and validation The complete list of tests, with the analytic result, published value or other code each one is checked against, is the generated va..." />
+
+  <title>Testing - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Testing";
+        var mkdocs_page_input_path = "contributing/testing.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/contributing/testing/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Testing - UltrafastEngine" />
+  <meta property="og:description" content="Testing and validation The complete list of tests, with the analytic result, published value or other code each one is checked against, is the generated va..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/contributing/testing/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="Testing - UltrafastEngine" />
+  <meta name="twitter:description" content="Testing and validation The complete list of tests, with the analytic result, published value or other code each one is checked against, is the generated va..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" href="../agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" href="#">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Contributing</li>
+      <li class="breadcrumb-item active">Testing</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/contributing/testing.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="testing-and-validation">Testing and validation<a class="headerlink" href="#testing-and-validation" title="Permanent link">&para;</a></h1>
+<p>The complete list of tests, with the analytic result, published value or other code each one is checked against, is the
+generated <a href="../../reference/validation-matrix/">validation matrix</a>. This page is the overview by subject.</p>
+<p>Continuous integration (<code>.github/workflows/ci.yml</code>) runs on Linux: it builds net10.0 and net48, compiles the CLI for every platform, and runs the C#
+tests on both runtimes, the Python tests with pyNLO, the coverage job (see <a href="#coverage">Coverage</a>), the strict docs build and <code>python build/example_check.py</code>, which reruns every example and tutorial and
+checks the numbers they quote. CI cannot run OpticStudio: the Zemax binding is checked on a licensed OpticStudio by hand (<code>plugins/zemax/HARDWARE-CHECKLIST.md</code>).</p>
+<h2 id="running">Running<a class="headerlink" href="#running" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-bash">dotnet run --project tests/UltrafastEngine.Tests -f net10.0             # all (slow tests included only when filtered or with --slow)
+dotnet run --project tests/UltrafastEngine.Tests -f net10.0 -- Soliton  # name filter
+dotnet run --project tests/UltrafastEngine.Tests -f net10.0 -- --slow --verbose
+mono tests/UltrafastEngine.Tests/bin/Debug/net48/UltrafastEngine.Tests.exe   # .NET Framework build (macOS/Linux)
+dotnet run --project tests/UltrafastEngine.Tests -f net10.0 -- --slow --shard 2/5   # one fifth of the tests (CI shards); --list only prints the names
+python -m pytest python/tests                                            # Python bindings + pyNLO cross-checks
+ULTRAFAST_SLOW=1 python -m pytest python/tests                           # + slow Python tests (high-gain DFG vs pyNLO)
+UltrafastEngine.Zemax.exe selftest                                       # binding on fake systems</code></pre>
+<p>The C# runner is a console app with its own <code>[Test]</code> attribute (no NuGet packages, runs on .NET 10 and .NET
+Framework 4.8/Mono). In Visual Studio set it as start-up project and press Ctrl+F5.</p>
+<h2 id="what-is-checked">What is checked<a class="headerlink" href="#what-is-checked" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>area</th>
+<th>test</th>
+<th>criterion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>numerics</td>
+<td>JSON round trip, expression engine, NPZ, FFT round trip / Parseval / delay sign, dispersion extraction</td>
+<td>exact / 1e-12</td>
+</tr>
+<tr>
+<td>materials</td>
+<td>Ciddor air at 633 nm, N-BK7 and fused silica n_d, fused-silica GDD/TOD at 800 nm, argon refractivity</td>
+<td>2e-5 ... 3 %</td>
+</tr>
+<tr>
+<td>surfaces</td>
+<td>Fresnel R+T = 1, normal-incidence R, Brewster r_p = 0, total internal reflection, quarter-wave AR, Bragg-mirror reflectance (analytic) and its group-delay sign</td>
+<td>1e-9 ... 1e-12</td>
+</tr>
+<tr>
+<td>linear optics</td>
+<td>Treacy grating pair GDD, sampled stretcher (FWHM, arrival time, GDD, chirp fit, auto window), chirped-mirror GDD per bounce, Beer-Lambert</td>
+<td>1e-4 ... 2 %</td>
+</tr>
+<tr>
+<td>nonlinear</td>
+<td>SPM broadening of a Gaussian vs analytic (Agrawal 4.1.15) and B-integral; fundamental soliton over a period; adaptive vs fixed stepper; self-steepening and Raman directions; envelope vs carrier-resolved; carrier-resolved on a grid holding 3ω0: fundamental SPM phase = k0 n2 I0 L = envelope (0.1 %), undepleted phase-matched third harmonic</td>
+<td>A3/A1</td>
+</tr>
+<tr>
+<td>NER filter studies (<code>python/tests/test_ner.py</code>, 18)</td>
+<td><code>ultrafast.calc.ner</code>: crossed circular filter blocks linear light, rotation B sin 2χ / 3 of an ellipse (no second plate), Taylor coefficients = derivatives, Gaussian / sech² moments, efficiency tends to the low-B series, bad arguments; engine: <code>ner_map</code> efficiency against the closed form in the 1-D and radial models (low B and B = 1.1), dark cells masked, contrast improvement of a window in the pulse wing, <code>ner_vs_ellipticity</code> with <code>"crossed"</code> second plate</td>
+<td>0.2 % ... 0.5 % (5 % for local transmission)</td>
+</tr>
+<tr>
+<td>co-moving frame on a snapped lattice (<code>CarrierFrameTests</code>)</td>
+<td>the frame moves with the pulse carrier: a 10 fs fundamental soliton over 5 L_D on the default (snapped) grid stays at T = 0 (centroid below 1e-3 fs; it drifted 1.13 fs) and equals P0 sech²(T/T0) and the unsnapped run; an analytic k(ω) plate reports arrival L k1 and GDD b2 L and keeps the stretched pulse centred; three bounces of the Schulte cell on the radial model with every bin stored are independent of <code>snapCarrier</code> (asserted 1e-5, acceptance 1e-3); a gain element books the delay it removed (arrival independent of <code>snapCarrier</code>); a plate after a crystal keeps the pulse centred</td>
+<td>1e-9 (arrival) ... 1e-5</td>
+</tr>
+<tr>
+<td>polarisation</td>
+<td>waveplates, polariser leakage, Brewster window s/p, periscope basis transport</td>
+<td>1e-3 ... 1e-12</td>
+</tr>
+<tr>
+<td>vector Kerr and Raman (NER)</td>
+<td>circular / elliptical B-integral (2/3, 1 − sin²2χ/3 of linear); circular at 1.5× energy has the linear spectrum; ellipse rotation B sin(2χ)/3 (electronic) and B sin(2χ)[(1 − fR)/3 + fR b/2] with the anisotropic silica Raman; circular/linear phase (1 − fR)2/3 + fR(1 − b/2); linear light unchanged by the split; Lin-Agrawal anisotropic share</td>
+<td>0.5 ... 2 %</td>
+</tr>
+<tr>
+<td>system</td>
+<td>loss budget closes; aperture clip formula; override priority and provenance; material override beats traced data; system file round trip and validation</td>
+<td>exact</td>
+</tr>
+<tr>
+<td>instruments</td>
+<td>AC deconvolution (Gaussian, sech^2), IAC 8:1, spectrometer FWHM, ideal compressor, polarimeter, energy meter, d-scan optimum, FROG marginal</td>
+<td>1 ... 5 %</td>
+</tr>
+<tr>
+<td>Zemax sampling</td>
+<td>Treacy pair through the sampler == Treacy + slab (and the phase-path model has the wrong sign); argon MPC: passes, mirrors, coating rules, GBPS/GBPW waist, per-pass B; tilted slab AOI, AR rule, Fresnel; record/replay; beam profile reconstruction; Zernike export: pure defocus and astigmatism from the fake OpticStudio give the analytic Noll phase at pupil points through the compiled <code>wavefront</code> element, export options (sign, position, tilt, radius, bad values), failed read warns, record/replay and the sample file keep the coefficients; paraxial ABCD: the matrix from the fake's marginal and chief rays of a thick lens equals the closed form (A, B, C, D, determinant, lensmaker focal length, back focal distance, composition through the gap) in x and y, export note, record/replay and sample file, bad axis / surface / field, failed read warns, zero field says the rays are dependent; dispersion stages: fake prism pair GDD / TOD against the Fork path formula, fake Martinez stretcher against the Treacy pair of separation a + b - 2f (GDD, TOD, FOD, zero at a = b = f), the Taylor element replaces the gap tables and runs like them, config errors, nonlinear element in a stage, sample file round trip; crystal surfaces: cut angles of a refracted chief ray in rotated crystal frames against the direction cosines (1e-9 deg), chief-ray length, faces as interfaces, the exported <code>crystal</code> element compiles and runs, frames in the sample file and in a replayed session, material-name mapping (<code>BBO_O</code>, <code>LBO (X)</code>), config errors</td>
+<td>0.5 % / 1e-12 / exact</td>
+</tr>
+<tr>
+<td>Zemax connection</td>
+<td>ZOS-API connection core with a fake ZOS-API: mode selection from the flags and conflicts, init-then-connect order per mode, licence / version / no-installation / no-system / load-failure messages, only a standalone instance is closed (once, also after a failed check); menu extension plan: export.json search order (lens, folder, program), settings file keys, missing-file and unsaved-lens messages, installer never lists a <code>ZOSAPI*.dll</code></td>
+<td>exact</td>
+</tr>
+<tr>
+<td>χ(2) crystals</td>
+<td>SHG vs Armstrong tanh² (0.02-85 % conversion); OPA vs cosh² gain and Manley-Rowe; sinc² angle detuning; cascaded-χ(2) phase; QPM averaged vs domains; calculator vs handbook angles (BBO, LBO, KDP, KTP, NC magic angle, PPLN periods); radial vs 1-D overlap; aux beam from saved results; conversion / delayScan / phaseMatchingCurve instruments; C# user element</td>
+<td>2e-4 ... 2 % / 0.15°</td>
+</tr>
+<tr>
+<td>spatial</td>
+<td>Hankel quadrature, Gaussian w(z) radial and cartesian, M² = 1, lens focus, thin Kerr lens, energy of a carried profile after spectral broadening, beamProfile instrument; Kerr self-focusing against the virial law w² = w0²[1 + (1 − P/P_G)(z/zR)²] (radial solver 1e-4, a FusedSilica plate with Raman on the 25 fs auto grid 2 %), on-axis B and the Kerr-lens moment focal length π w⁴ / (√2 n2 P0 L) of a thin plate; XPW (cubic χ(3)): a plane wave on the grid = the 1-D vector envelope, Gaussian-beam efficiency (B0 σ sin 4β / 4)² / (3√3), a third of 1-D</td>
+<td>1e-12 ... 2 %</td>
+</tr>
+<tr>
+<td>measured input spectra</td>
+<td>repeated wavelengths merged; 29 out-of-order rows sorted and reported; non-finite rows dropped; a 0.66 % floor shortens the transform limit and <code>background</code> (auto / number) restores it; auto background from the darker edge of a cut-off spectrum; threshold; CSV in descending order; bad background is an error</td>
+<td>0.2 ... 2 %</td>
+</tr>
+<tr>
+<td>comparisons, satellite window</td>
+<td>recording wider than the simulated instrument compared on the overlap only; coarser recording matched by blurring; 20 ghosted plates keep a modest window; satellite room sums coincident delays coherently and honours <code>grid.satelliteLevel</code></td>
+<td>exact / 1 %</td>
+</tr>
+<tr>
+<td>sampling, measured data, fit</td>
+<td>near/far-field pinhole and slit transmissions vs Gaussian analytics, off-axis pinhole, far-field fibre colour shift on a 1-D beam; CSV/NPZ loading and units; zero residual when data = simulation (curve, d-scan trace, values); normalisations and background; missing files become warnings; pseudo-inverse null space; fit paths (lists, overrides); fit recovers energy and chirp from a spectrum and autocorrelation; unidentifiable parameter flagged; Python comparison, fit and figures</td>
+<td>2 % / 1 % / exact</td>
+</tr>
+<tr>
+<td>grids</td>
+<td>exact resampling round trip between derived grids; carrier change SHG → glass; chirped input fits the auto window</td>
+<td>1e-9</td>
+</tr>
+<tr>
+<td>components</td>
+<td>Gaussian beam tracking (lens, off-axis mirrors), Zernike / Strehl, plate and end-face ghosts (delay, level, Kerr pre-pulse), ND OD(λ), thick and compound waveplates, TFP Tp / Ts, Faraday rotation and dispersion, GDD ripple, pedestals</td>
+<td>10⁻⁴ ... 2 %</td>
+</tr>
+<tr>
+<td>gases, ionisation</td>
+<td>rotational impulse response and revivals, molecular gas data, electronic + rotational n2, PPT / ADK / Keldysh rates and limits, Dawson and elliptic functions, electron density, plasma blue shift, filament clamping (UPPE vs envelope); the <strong>Drude</strong> filter exp(i (ω/c) Δn(ω) L) of a prepared plasma in the envelope, carrier-resolved and radial models (1e-8, 15 rad), its narrow-band limit, the drift energy U_p of electrons born in the field (2 %), envelope vs carrier-resolved with ionisation (2 %, 1 %)</td>
+<td>10⁻⁹ ... 5 %</td>
+</tr>
+<tr>
+<td>fibres</td>
+<td>fundamental soliton over 5 L_D, D(λ) = Taylor, loss / gain / gain goal, tapered γ(z) B-integral, Raman kernels (unit integral, causality, Hollenbeck peak 13.2 THz), dispersive-wave phase matching, quantum-noise energy, coherence of a soliton and of a long-pulse supercontinuum</td>
+<td>10⁻³ ... 3 %</td>
+</tr>
+<tr>
+<td>instruments (device)</td>
+<td>spectrometer normalisation modes, settings echo, FROG acceptance (product) and resolution (convolution), AC resolution and acceptance, detector calibration / noise / bits reproducibility, filter in front, polarimeter extinction, every enum value accepted</td>
+<td>10⁻¹² ... 5 %</td>
+</tr>
+<tr>
+<td>speed, studies, retrieval</td>
+<td>mixed-radix / Bluestein FFT vs DFT, SIMD = scalar, scans with and without the prefix cache, optimisation, elasticities, Sobol indices; PCGPA, ePIE and d-scan retrieval of chirped pulses</td>
+<td>10⁻¹² ... 5 %</td>
+</tr>
+<tr>
+<td>transforms, fitting</td>
+<td>transform phase == dispersion element; filter, energy and loss budget; replica level and grid room; Jones rotation / quarter wave; minimum phase is causal; not-a-knot spline exact for parabolas; every operator inverts; wavefront on a radial profile and 1-D note; ASE pedestal level; schema accepts fit objects; <code>sameAs</code>: two passes of a GDD transform == one element of twice the GDD, each pass sees its own pulse and books its own loss, copies follow a fitted source and save compactly, unknown source / cycle / shared key are errors</td>
+<td>10⁻¹² ... 2 %</td>
+</tr>
+<tr>
+<td>ASE and stress birefringence (<code>AseStressTests</code>)</td>
+<td>uniform-inversion ASE = n_sp h ν Δν (G − 1) at both ends, one and two polarisations; non-uniform inversion vs RK4; spontaneous source into 4π = N2 ⟨hν⟩ / τ_rad (Füchtbauer-Ladenburg); slice step vs the saturated-amplifier law; cw photon balance with ASE; depletion vanishes with the solid angle; element reports and the pulse budget closes; stress map unitary, beam average = lumped D, four lobes with alternating sign; pattern in a gain element and its carried y profile</td>
+<td>10⁻¹³ ... 5 %</td>
+</tr>
+<tr>
+<td>fibre rate-equation gain (<code>FiberRateEquationTests</code>)</td>
+<td>small-signal and saturated outputs (co-, counter- and two-way pumped, 7 and 200 slices) against the closed form Q_out = Q_in exp(−αL + ΔQ_tot / Q_IS) (Saleh et al. 1990); co- = counter-pumped signal; uniform-inversion ASE p n_sp h ν Δν (G − 1); photon balance with two-way ASE and loss; the fibre element: pulse energy = rate-equation signal, budget closes (linear and with SPM / Raman), saturation, refused key combinations</td>
+<td>10⁻⁹ ... 2 %</td>
+</tr>
+<tr>
+<td>backward propagation</td>
+<td>linear chain (glass, transform, dispersion) recovers a 60 fs input; nonlinear plate (B &gt; 2) un-broadens to the input bandwidth and peak power; active elements refused / identity / linearised</td>
+<td>1 %</td>
+</tr>
+<tr>
+<td>fits</td>
+<td>marked transform parameters from a spectrum (layers, influence, SHA-256 provenance, fitted system on a new input); GDD and TOD from a d-scan; prior-only parameter (σ = prior, influence 100 % priors); instrument resolution as a parameter; CMA-ES from a far start; MCMC 95 % intervals contain the truth; smooth spline phase from a FROG</td>
+<td>0.01 ... 5 %</td>
+</tr>
+<tr>
+<td>resolution and sampling</td>
+<td><code>axis</code> explicit pixels with pixel bins; axis resolution == spectrometer resolution; coarse AC delay steps; dB curves follow their linear curves; input-spectrum deconvolution recovers 2 nm from a 2.83 nm recording; Gaussian tails restore a truncated spectrum; measured-resolution mismatch reported (coarser simulated instrument) or matched (coarser recording)</td>
+<td>1 ... 6 %</td>
+</tr>
+<tr>
+<td>run validity and pulse metrics (<code>ValidityTests</code>)</td>
+<td>one validity entry per pass and one warning naming them all; <code>strictValidity</code> raises after the run; pulse-averaged B = B / √2 and beam-averaged = 1/2 of it for a Gaussian with instantaneous Kerr; the zero-frequency check needs the spectrum to reach ω ≤ 0; energy inside the FWHM erf(√ln 2) (Gaussian), 1/√2 (sech²); peak count of double pulses; sech²: pulse-averaged B = 2/3 B (∫sech⁴ / ∫sech²), also when estimated from the pulse shapes; a stepper that does not report the average (as the GPU ensemble) gives the estimate, not 0 (E1: plates and nonlinear gaps vs the CPU); main lobe of a Gaussian = FWHM with erf(√ln 20) of the energy, of a double pulse with a 60 % satellite = the single-pulse FWHM while <code>fwhmS</code> spans both; a lobe at the window edge: finite lower-bound width, flagged</td>
+<td>10⁻¹² ... 10⁻⁴; 1 % (estimate)</td>
+</tr>
+<tr>
+<td>identical elements with transverse models (<code>SameAsTests</code>)</td>
+<td>the radial model through 46 <code>sameAs</code> passes of a lens guide with a Kerr plate equals the passes written out (field), loss budget closes over 139 elements</td>
+<td>10⁻¹², 10⁻⁹</td>
+</tr>
+<tr>
+<td>Kerr lens of the 1-D beam (<code>KerrLensTests</code>)</td>
+<td><code>kerrLens</code> integrator = exact Ermakov solution w² = w0²[1 + (1 − P/P_c)(z/zR)²] for c = 1 and 4 at P/P_c = 0, 0.5, 1, 2 and the collapse distance zR / √(P/P_c − 1); model P_c = 1.06 × Marburger; the engine's exit radius for its own peak power; no effect at low power; pulse-weighted power = peak / √2; the element <code>n2</code> key overrides the material; the beam carried to later elements: a Herriott cell with a 3 mm Kerr plate per pass (P = 3.5 P_c) stays on the <code>cellMode</code> matched mode on every mirror for five round trips (observed 2 × 10⁻⁴; the compile-time beam is 16 % off), the carried beam is the tracked one at low power, zero power is bit-identical to <code>kerrLens</code> off; Gouy phase of the lensed element = −atan(√(1 − p) L / zR) / √(1 − p), and the tracker's at low power</td>
+<td>10⁻⁵ ... 10⁻³; 2 × 10⁻³; 10⁻⁶; exact</td>
+</tr>
+<tr>
+<td>Lens sampling and gain catalogue (<code>LensSamplingTests</code>, <code>GainCatalogueConsistencyTests</code>)</td>
+<td>lens phase step above π per cell at the beam edge warns, a gentle one does not; Yb:YAG σ_e fit integrates (Fuchtbauer-Ladenburg) to its catalogue lifetime within 15 % (found 6.7 %); the single-line Nd:YAG fit stays below 1/τ</td>
+<td>exact threshold, 15 %</td>
+</tr>
+<tr>
+<td>fidelity (<code>FidelityTests</code>)</td>
+<td><code>full</code> bit-identical to no key; a bundle fills only unset switches and reports them; quick within 1 % of full at B = 0.15 and warns at B = 15; a spatial model collapses only where there is a beam; frog skipped unless <code>keepInQuick</code></td>
+<td>10⁻⁴ ... 1 %</td>
+</tr>
+<tr>
+<td>study grid and cache (<code>StudyCacheTests</code>, Python <code>test_scan_...</code>)</td>
+<td>the frozen grid serves a 60 fs ... 2 ps range (point = independent run); the point cache is bit-identical on reuse and misses after any change; <code>uf.scan</code> is lazy, shaped and equal to independent runs</td>
+<td>10⁻⁶ ... 1 %</td>
+</tr>
+<tr>
+<td>CPU FFT and compute (<code>ComputeTests</code>)</td>
+<td>radix-4 Stockham = radix-2 = DFT for every power of two to 2^17; FFTW / Accelerate pass the self-check or say why; <code>compute.fft</code> selects the provider with equal results; allocation-free envelope operator = general operator (scalar, Raman, vector Raman; same steps); <code>auto</code> without a device = CPU</td>
+<td>10⁻¹³ ... 10⁻¹¹</td>
+</tr>
+<tr>
+<td>GPU (<code>GpuTests</code>, Python <code>test_compute.py</code>)</td>
+<td>device FFT (contiguous and strided) = managed FFT; 1-D scalar / vector Kerr + Raman + steepening, adaptive and fixed steppers, radial and cartesian spatial and UPPE coupling on the device = CPU (field, B-integral, step count); gas rotational Raman (N2 scalar and elliptical, air with <code>n2Scale</code>; 1-D, radial and cartesian) = CPU on every device found (CUDA and OpenCL); <code>timeResponse</code> expressions compiled to kernels (every function, operator and variable including <code>F</code>, plus two-photon absorption and an extra Kerr term; 1-D scalar / vector, radial, cartesian vector) = CPU in field, B-integral and energy, and a callback stays on the CPU with the reason; tiles + modulator (ideal, and a realistic panel with fill factor, gaps, cross-talk, quantisation, leak, rotation and a vector pulse) into a nonlinear plate = CPU; χ(2) coupled waves (BBO type-I SHG with χ(3), adaptive and fixed; PPLN with resolved domains, fixed steps and adaptive at tolerance 1e-10; BBO OPA with a pump) = CPU in field, energy and step count; photo-ionisation in 1-D χ(2) crystals (the six 1-D runs of <code>Chi2IonizationTests</code>: MPI density, prepared-plasma Drude phase, SHG with a plasma, Keldysh with avalanche, BBO with the catalogue Keldysh rate, plus a BBO OPA with three fields, recombination and a prepared absorbing plasma) = CPU in field, energy, energy taken, conversion, peak density and step count (<code>Chi2Plasma_*</code>; measured 1e-15), run in double under <code>mixed</code>, refused by an FP32-only device; a 16-point plate study and a 6-point N2-cell study run as one device ensemble = the CPU study point by point (1e-15), <code>ensemble: 0</code> switches it off; mixed precision (<code>compute.precision</code>) on the SPM plate, the 20-pass argon cell, an N = 3 soliton and BBO SHG meets energy 1e-6 and spectrum L1 1e-4 against double, and is refused for instruments above 70 dB; single precision (<code>SinglePrecision_*</code>) meets the same criteria on every device that runs it (on a Mac the Apple GPU and PoCL), with the B-integral within 1e-3, every reduced-precision run warns with the expected error and is refused above 70 dB, and an FP32-only device takes single runs only (a radial Kerr plate runs on it; double runs and a spatial gas cell with its orientational response stay on the CPU with a note); spatial χ(2) crystals (<code>Chi2Spatial_*</code>: BBO SHG radial adaptive and fixed steps, cartesian, BBO OPA radial and cartesian 16 x 8) = CPU in field, energy, B-integral and step count (observed 2e-14 to 7e-14), and with a plasma (<code>Chi2Plasma_SpatialCrystals_*</code>: radial MPI, radial Keldysh with avalanche, cartesian SHG with MPI) also in peak density and energy taken, and <code>mixed</code> runs those in double with a note; Metal runs the spatial cases too, equal to OpenCL single precision on the Apple GPU within 10x its FP32 error and with the same steps (<code>MetalTests.Metal_SpatialElements_*</code>); spatial reduced precision (<code>SpatialReducedPrecision_*</code>: radial and cartesian Kerr + Raman plates, radial BBO SHG at 5 and 10 µJ, cartesian SHG, radial OPA) meets energy 1e-6, spectrum L1 1e-4 and B 1e-3 in <code>single</code> on the Apple GPU and PoCL and in <code>mixed</code>, a 20 µJ radial SHG is guarded at 3e-6 (measured 1.1e-6, <a href="../../reference/speed/#single-precision-on-the-gpu">speed</a>); a spatial gas cell and a radial XPW plate run in double under <code>mixed</code> with a note; a fake FP32-only device (no hardware) is picked only for single runs, under <code>auto</code> too, and a double run is told why not; a run that fails on the device and falls back to the CPU fails the parity tests; small / unsupported problems stay on the CPU with a note; 6 concurrent runs on one device = CPU and release their slots; <code>devices</code> self-test passes. Needs an OpenCL or CUDA device: PoCL provides one on any CPU (the Linux CI job installs it, so these tests run there instead of skipping; the first CI run must be read before relying on it, <a href="../../plugins/gpu/#continuous-integration-linux">GPU</a>) (<a href="../../plugins/gpu/#how-it-works-for-developers-and-ai-agents">GPU</a>; on macOS <code>brew install pocl</code> is enough, the tests use <code>backend: "opencl"</code> and so the PoCL device); skipped otherwise; <code>.icd</code> vendor files are read, and on macOS the Apple GPU is listed as single precision only (not usable) beside PoCL (FP64); pulse- and beam-averaged B of plates and nonlinear gaps on the device = CPU (1e-8); cubic Kerr anisotropy (XPW: fused silica, [011] cut, Raman, self-steepening, elliptical input; 1-D, radial, cartesian; <code>CubicKerrXpw_*</code>) = CPU in field and B-integral (observed 7e-15), the anisotropic term shown to matter, and <code>mixed</code> runs it in double with a note; a cubic Kerr anisotropy of 0 is bit identical to no anisotropy (1-D, radial, cartesian; not forced into double), cartesian XPW in <code>mixed</code> runs in double; spatial plasma crystals with self-steepening = the CPU (1e-9); a vector spatial Kerr plate (radial, cartesian) meets the FP32 criteria in single and mixed; photo-ionisation in spatial bulk elements (<code>SpatialPlasma_*</code>: fused silica Keldysh with avalanche, radial; Keldysh with recombination, elliptical vector field and UPPE, radial; MPI with a prepared plasma and the Drude term at the carrier, cartesian) = CPU in field, energy, peak density, B-integral and step count (measured 1e-15), argon PPT from the table to 1e-4 (measured 4e-5), the plasma changes the field by more than 1e-6, <code>mixed</code> runs it in double with a note, and an FP32-only device refuses it</td>
+<td>10⁻⁹ (observed ~10⁻¹⁵)</td>
+</tr>
+<tr>
+<td>delayed light (<code>DelayedLightTests</code>)</td>
+<td><strong>ledger vs brute force</strong>: a plate ghost, a mirror echo and a ledger run reproduce one large grid (delay 1e-3, relative peak power 1e-3, total energy 1e-5); the energy budget closes with the tail booked as <code>delayed light (tail)</code>; light that leaves the main window returns; the cross-correlator probe sees the ghost, its gate comes from the main field; ghosts follow a table coating's R(lambda)^2; mirror echo delay = 2 n_g d / c (6.35 / 9.5 / 12.7 mm), echo intensity (T r_b)^2 / R, echo = t^2 r_b exp(i psi) exactly (real and imaginary part), leakage follows T(lambda), AR back face, wedge; window warnings name the satellite (delay, level, energy, wrapped position), <code>extendForSatellites</code>, <code>strict</code>, pedestal replicas; coating ripple pedestal sigma^2 within the max delay, amplitude ripple energy 1 - sqrt(2/pi) sigma + sigma^2/2, seed reproducibility; delayed scatter fraction, delay support, mean delay, lambda^-n weight, plate default delay; detector saturation clips the peak and stitching restores the contrast, the floor of an attenuated segment rises as 1/attenuation</td>
+<td>1e-3 .. 1e-5 (ledger vs brute), 1 % .. 25 % (random ripple / scatter statistics)</td>
+</tr>
+<tr>
+<td>Coatings plugin, linear analysis (<code>CoatingsTests</code>, Python <code>test_coatings_plugin.py</code>)</td>
+<td>Bragg peak R (closed form); band edges (Bloch half trace); quarter-wave GD (admittance recursion); <strong>Wigner relation</strong> (stored energy / power = GD, lossless TIR stack, s and p); <strong>Gires-Tournois GD / GDD / r</strong> (Airy formula); s-p phase (Fresnel, single layer); standing-wave node and antinode positions; R + T + A = 1 with A from flux and from the field integral; spectrophotometer average of a thick plate; Gaussian smoothing widths and a delay kept by the retrieval window; Kramers-Kronig phase of a known minimum-phase response; the <code>coatings.*</code> JSON commands</td>
+<td>1e-12 .. 1e-4</td>
+</tr>
+<tr>
+<td>Coatings plugin, design generators and tolerances (<code>CoatingDesignTests</code>, Python <code>test_coatings_plugin.py</code>)</td>
+<td>Bragg generator closed form (normal, 40 degrees); chirp-law thicknesses and growth of the mean delay; double-chirped ripple against chirped, complementary pair against identical mirrors, core re-evaluation of the pair ripple; Gires-Tournois top reflectance (single-layer Airy, multi-layer, p polarisation) and Airy delay swing; <strong>Monte Carlo variance = delta method</strong> for thickness and index errors; peak prominence / width; determinism</td>
+<td>1e-12 .. 4 %</td>
+</tr>
+<tr>
+<td>Coatings plugin, reverse engineering (<code>CoatingFitTests</code>, 4; Python <code>test_coatings_plugin.py</code>)</td>
+<td>the fit's fast reflection against the core transfer matrix (s, p, 45 degrees, absorbing layer); own data give χ² = 0 and the stack's own n2 Leff; a constant group-delay offset is profiled out; synthetic double-chirped mirror with 4 % thickness errors, measured with a slit, a window and noise: the hidden gamma_c within 2 std of the ensemble mean (840-1000 nm), within [min, max] at 80 % of the wavelengths, relative std below 10 %, a carrier 60 nm away outside the spread (negative control), no member with the hidden layers; acceptance rule, determinism, input errors</td>
+<td>1e-12; 1e-12; 1e-6; as stated; exact</td>
+</tr>
+<tr>
+<td>HITRAN plugin (<code>HitranTests</code>, Python <code>test_delayed_light.py</code>)</td>
+<td>Faddeeva: w(0) = 1, erfcx(1), erfcx(0.1), Re/Im w(1) = e^-1 and 2/sqrt(pi) Dawson(1), continuity at the asymptotic switch; <code>.par</code> and CSV round trips; Doppler width = kinetic formula (0.0141 cm-1); Lorentz line: peak n_d S / (pi gamma_L), dispersion extremum n_d S / (8 pi^2 nu gamma_L) with the right signs; <strong>Kramers-Kronig</strong> of a Voigt line by a numerical Hilbert transform; temperature and density scaling; <code>environment.air</code> off by default and plain Ciddor reproduces the built-in Air; a gap's own <code>air</code>; energy lost = sum S (1 - exp(-alpha L)); <strong>three water lines in a 10 m gap: tail grid (N = 1024 + 262 144) vs one 2 ns window (N = 524 288)</strong>; Python: builders, the downloader with a fake HITRAN API, a hitran run and a ghost run through the hosted engine</td>
+<td>1 % .. 1e-9</td>
+</tr>
+<tr>
+<td>transverse grid boundary check (<code>GridBoundaryTests</code>)</td>
+<td>a P = 3 P_cr self-focusing plate on a radial grid of 1.8 w: boundary-energy flag above 1e-3, the absorber takes the flagged share, <code>adaptiveGrid</code> widens once and conserves energy to 1e-3 and reproduces the wide-grid on-axis fluence (1 %); no flag on a wide grid; threshold and <code>maxWidenings</code> options</td>
+<td>exp(-2 r^2 / w^2) edge energy; energy conservation</td>
+</tr>
+<tr>
+<td>small-scale self-focusing (<code>SmallScaleTests</code>)</td>
+<td>seeded ripple on a flat-top beam in a Kerr plate against <strong>Bespalov-Talanov</strong> cosh(g z) integrated over the pulse (q = Delta and 3 Delta); diffraction-only ripple = Talbot <code>2 eps |cos(q L)|</code>; seeded noise reproducible and linear in its amplitude; P / P_cr</td>
+<td>6 % (observed &lt; 1 %)</td>
+</tr>
+<tr>
+<td>crossing beams (<code>CrystalChainTests</code>)</td>
+<td>non-collinear SHG cut against n_e(2ω, θ) = n_o(ω) cos(α/2); sinc² detuning; <strong>erf</strong> law of overlap; <strong>autocorrelation with geometric smearing</strong> on a Cartesian grid; 1-D against 2-D energy; output tilts against tangential momentum; arms against the stated angle</td>
+<td>0.01°; 1 ... 2 %; 1e-3</td>
+</tr>
+<tr>
+<td>environment setting (<code>EnvironmentTests</code>, Python <code>test_environment.py</code>)</td>
+<td>default state = built-in air (1e-21 s); an N2 gap equals the library's N2 at that p, T (index, n2, rotational n2); <strong>N2 against air at the same pressure</strong> (refractivity 1.5-2.5 % higher, n2 ratio 8.0 / 8.5, linear in p); B-integral and delay of an N2 gap; dew point against vapour pressures; mixtures; an argon cell by <code>elements</code> and <code>zRangeM</code>; <strong>water FID proportional to the column</strong> (equal columns equal tails; doubled column 4 x the power; dew point = RH); state keys with <code>applyToGaps</code> is an error</td>
+<td>1e-12 .. 3 %</td>
+</tr>
+<tr>
+<td>delayed light through solvers (<code>HitranTests</code>, <code>DelayedLightTests</code>)</td>
+<td>lines in nonlinear, radial and vector gaps against the linear gap; a plate's ghost at 2 n_g d / c with intensity R² in every solver; the tail through a spatial element's material</td>
+<td>2 %; 1 %, 20 %</td>
+</tr>
+<tr>
+<td>non-collinear OPA / DFG (<code>NoncollinearOpaTests</code>)</td>
+<td>recorded tilts conserve transverse momentum (1e-6); parametric gain G = 1 + (Γ/g)² sinh²(gL) with mismatch against the plane-wave closed form (Cerullo &amp; De Silvestri, RSI 74, 1 (2003)); crossed Gaussian beams (grating phase matched): gain loss against the analytic Gaussian-overlap average cosh²(∫G(z)dz) at 10 ps (0.5 %; at 1 ps the idler's time walk costs 1.5-4.5 %); a 40 µm seed takes its radius at L / 2 (1e-3); cut from arm tilts = stated angle; DFG Manley-Rowe; Sequential = Branched</td>
+<td>1e-6 ... 5 %</td>
+</tr>
+<tr>
+<td>hollow-capillary gas waveguide (<code>HollowCapillaryTests</code>)</td>
+<td>EH11 loss and β2 against Marcatili &amp; Schmeltzer (1964) for three bores / wavelengths / walls; linear run: per-frequency transmission exp(−2 Im γ L) and phase Re γ L; A_eff 1.497 a² (EH11), 1.146 a² (EH12); SPM phase γ P0 L_eff of an argon fill (0.5 %); <code>raman: false</code> drops the rotational response; a gas fill keeps its n2, rotational Raman and gas ionisation, β2 = gas + waveguide; Nisoli et al. 1996 (Kr, 70 cm, 140 µm; slow): throughput = MS transmission, spectrum supports 10 fs (the model over-broadens: see fibers.md); input errors</td>
+<td>1e-9, 1e-6; 1e-9, 1e-6; 1e-5; 2e-3; 3 %</td>
+</tr>
+<tr>
+<td>capillary tapers and gradient fill (<code>FiberTaperTests</code>)</td>
+<td>uniform taper = W1 bit for bit; linear and differential (p² linear) pressure ramps: Kerr phase against the analytic effective pressure; linear radius taper: transmission against the integrated 1964 loss; input errors</td>
+<td>0; 5e-3; 2e-3</td>
+</tr>
+<tr>
+<td>fibre mode area and shock time (<code>FiberModeAreaTests</code>)</td>
+<td>constant <code>effectiveArea</code> table = <code>effectiveAreaM2</code>, <code>shockTimeS</code> = 1/ω0 = default; photon number with Raman and A_eff(ω) doubling across the spectrum (Lægsgaard 2007); user shock time: peak delay 3 γ τ P0 z and edge slope of the kinematic solution (Anderson-Lisak shock distance); linear area slope steepens with 1/ω0 − a/3; Dudley 2006 Fig. 3 with τ_shock = 0.56 fs: N = 8.7, blue peak at the 652 nm resonance, Raman soliton 1145 nm; the area table stays off the GPU</td>
+<td>1e-12, 1e-10; 1e-6; 1 %, 3 %; 1 %; 1 %, 2 %</td>
+</tr>
+<tr>
+<td>paper replications (<code>docs/papers/</code>, <code>build/paper_check.py</code>, CI job)</td>
+<td>Escoto 2022 Eq. 2 (C ≈ 0.59 B + 1) and the compressor FWHM (<code>SystemTests</code>); Gordon 1986 SSFS rate = perturbation integral on a coarse grid, T0⁻⁴ (<code>FiberTests</code>); Boyd-Kleinman h_m = 1.068 at ξ = 2.84; Bespalov-Talanov g_max = k0 n2 I</td>
+<td>0.5 % ... 5 %</td>
+</tr>
+<tr>
+<td>pump-probe (<code>python/tests/test_pump_probe.py</code>, example 41)</td>
+<td>probe centroid shift under the cross-phase of a delayed pump (opposite circular polarisations, Branched) = −(4/3) k0 n2 L ⟨dI_pump/dt⟩_probe, exact for a pure phase; packetsAtEnd = 1; the pump blocked in the probe channel</td>
+<td>2.5 % of the peak shift</td>
+</tr>
+<tr>
+<td>regression cases (<code>OpenBugRegressionTests</code>)</td>
+<td>tilted plate GDD = refracted-colour k_z(ω)·d (tracked and untracked, 1e-5); fed beams at a Sequential splitter keep their carrier and are booked when outside the grid; a spectrum outside the band is an error; probe arrays per packet; leakMirror GDD about the beam's own carrier; reported GDD at the requested carrier (1000 fs² with 2000 fs³ TOD reports 1000 fs²); critical power constant; the result arrays <code>output_spectrum</code> / <code>output_ax_*</code> obey Parseval in grid units and are labelled so</td>
+<td>1e-8 ... 1e-3</td>
+</tr>
+<tr>
+<td>measured pedestal (<code>ComponentTests.Pedestal_Measured_FollowsTheRecordedTrace</code>)</td>
+<td>the pulse's intensity follows the recorded trace on average (csv in dB and arrays; excluded rows and beyond-trace zero)</td>
+<td>25 % (random field)</td>
+</tr>
+<tr>
+<td>measured pedestal floor and TOCC (<code>ComponentTests.Pedestal_Measured_FloorModes</code>, <code>Pedestal_Measured_ZerosWarnAndFloorValueWorks</code>, <code>Pedestal_ToccKappa_Analytic</code>, <code>Pedestal_ToccWithoutPeakRow_Warns</code>)</td>
+<td>each floor mode on a trace with zeros (drop with count and largest gap, clip, value, upper limits), the engine warning, kappa = sqrt(2/3) (Gaussian) and 0.8 (sech^2), TOCC trace to contrast, warning (error when strict) for a TOCC file without its peak row</td>
+<td>exact / 1e-4 / 25 %</td>
+</tr>
+<tr>
+<td>measured field element (<code>MeasuredFieldTests</code>)</td>
+<td>a run's own spectrum and phase injected between two Kerr plates (arrays; retrieval-style CSV) or as the first element reproduce the output (about 1e-14 reached); all-simulated settings return the arriving field (elliptical beam); a measured amplitude with the simulated phase keeps each bin's phase and Jones vector; the chirp phase equals <code>pulse.chirp</code> and gives τ√(1 + (4 ln2 GDD/τ²)²); flat phase with <code>delayS</code> gives the transform limit at the delay; a chirped phase with a 1.5 ps group delay on coarse, non-uniform wavelength rows gives the analytic field; two orthogonally polarised bands each get a flat phase; inconsistent phase settings are errors</td>
+<td>1e-9 / 1e-11 / 1e-4 / 0.5 %</td>
+</tr>
+<tr>
+<td>logo generator (<code>python/tests/test_logo.py</code>, <code>assets/logo/make_logo.py</code>)</td>
+<td>deterministic output; flat coefficient cells below 96 px and Zernike maps above; Zernike modes 2-10 rms-normalised over the disc (Noll 1976); text to the right of the mark, lighter text on the dark-page variant; SVGs are valid XML and the text fits the canvas; the long logo has five tiles then one line of text inside the canvas; the docs copies and favicon are written; the ICO holds seven sizes as PNG</td>
+<td>exact; 2·10⁻³ (normalisation)</td>
+</tr>
+<tr>
+<td>ao devices (<code>AoDeviceTests</code>, 27; 1 slow)</td>
+<td>deformable mirror tilt, sensor peak of a poke = 2 poke (1 - removed piston), 2 cos(aoi), neighbour coupling, stroke, hex layout; SLM blaze efficiency vs levels <code>[sin(π/N)/(π/N)]²</code>, binary-grating orders, liquid-crystal dispersion, nearest grey level, 1920 x 1080; AOPDF delay, GDD (Diels and Rudolph), window, replica; spectral shaper side pulses <code>[sin(πf)/(πf)]² exp(-2(π w0/p)²)</code> (Weiner 2000), grating dispersion at Littrow, grid-planner room and wrap warning for shapers; surface cells per actuator: odd counts read the peak of a poked actuator (0.5 %), even counts read c^(1 / (2 s^2)) of it (1.5 %)</td>
+<td>0.6 % ... 1e-9</td>
+</tr>
+<tr>
+<td>ao closed-loop shaping (<code>python/tests/test_ao_shaper.py</code>, 14)</td>
+<td>a known GDD 900 fs² / TOD 12000 fs³ recovered by an <code>aopdf</code> (CMA-ES and gradient) and by a 128-pixel shaper with 256 grey levels (quantisation steps checked), the grating-pair separation against Treacy (IEEE JQE 1969), PCGPA loop (mask flattened to 0.9 of the transform limit), 2 % reading noise, damage limit on the peak power, amplitude genes matching a spectrum, CMA-ES / GA / gradient on a shifted sphere, quantisation arithmetic</td>
+<td>0.5 % ... 3 %</td>
+</tr>
+<tr>
+<td>ao algorithms and plugin (<code>python/tests/test_ao_algorithms.py</code>, <code>test_ao_plugin.py</code>)</td>
+<td>GS error monotone (Fienup 1982), WGS uniformity, Bolduc and double-phase encoding, Shack-Hartmann spot shift f dW/dx, Southwell reconstruction; Strehl against Maréchal exp(-σ²), correction and loop <code>(1 - g)^k</code>, modal search, GS hologram through the <code>slm</code> element (correlation 0.9995), tiled array N, piston <code>|Σe^{iφ}|²/N²</code>, delay overlap, SPGD locking, transmission matrix focusing <code>(π/4)(N-1)+1</code> (Vellekoop and Mosk 2007), closed-loop GDD shaping, Bolduc and double-phase maps through the <code>slm</code> element with a varying complex field (first-order energy 1.1 % and 0.5 %, correlation 0.99 and 0.99998), tiled-array lobe fractions against the array factor (2e-5), SLM pixels on the grid points (a blaze keeps <code>cos²(π/P)</code> of its light half a pixel off, all of it with the offset, 1e-6) and the warning, identical tiles reaching the axis alike only when the lens is resolved, <code>packaging</code> flags and the native <code>ao</code> listing</td>
+<td>0.5 % ... 1e-9</td>
+</tr>
+<tr>
+<td>complex-field shaping through the <code>slm</code> element (<code>python/tests/test_complex_field_slm.py</code>)</td>
+<td>Bolduc and double-phase holograms of a vortex and a pi-step, 4f relay with iris, matched-filter overlap: engine within 0.01 of the NumPy filtering of the written hologram, double phase above 0.99, Bolduc above 0.97, phase alone against its closed form (0.809 against 0.805 for the vortex)</td>
+<td></td>
+</tr>
+<tr>
+<td>fitting memory (<code>FittingMemoryTests</code>, 2)</td>
+<td>a 28-evaluation fit keeps fewer than 5 full results alive; every number of the fit (parameters, sigmas, chi^2, predictions, evaluations) agrees with the old code to 1e-9 relative (the last bits differ between CPU architectures)</td>
+<td></td>
+</tr>
+<tr>
+<td>z snapshots along z (<code>ZSnapshotTests</code>, 9)</td>
+<td>the snapshot at z = L equals the element output to 1e-12 (adaptive and fixed steppers, carrier-resolved field); snapshots do not change the result; SPM rms broadening of a Gaussian at every z against Agrawal eq. 4.1.15 and constant power without dispersion; memory estimate hand count; warning for an element that took none; the adaptive stepper's snapshots on and between domain walls against the exact triangle-wave phase of a sign-alternating rate (1e-6 rad); the fixed stepper never exceeds <code>stepper.maxSteps</code> with snapshots</td>
+<td>1e-12, 1 %, 1e-6 rad, exact</td>
+</tr>
+<tr>
+<td>z snapshots along z (<code>ZSnapshotTests</code>, 7)</td>
+<td>the snapshot at z = L equals the element output to 1e-12 (adaptive and fixed steppers, carrier-resolved field); snapshots do not change the result; SPM rms broadening of a Gaussian at every z against Agrawal eq. 4.1.15 and constant power without dispersion; memory estimate hand count; warning for an element that took none</td>
+<td>1e-12, 1 %, exact</td>
+</tr>
+<tr>
+<td>rate-equation gain on the device (<code>GpuRateEquationTests</code>, 5)</td>
+<td>the fibre rate equations on the device = the CPU solver: a counter-pumped 976 nm fibre that needs Newton's method, pumps both ways with two saturated signals, a counter-pumped fibre with 40 + 40 ASE bins and loss (N2, every output, the same sweeps / Newton path, photon balance 1e-9); the fibre element with forward and backward pump and two-way ASE (field, gain, pump, ASE powers and spectra, inversion profile); <code>GainCrystal</code> cw pumping with inter-pulse ASE, the decay with ASE and an energy-model pass, 1-D and on a 6 x 6 cartesian basis; a regenerative amplifier (cw pump, steady state, <code>aseModel</code>) and a 4-point scan over the pump power (measured 2e-13); the fall-backs give the CPU result bit for bit and say why: an FP32-only device (fake, no hardware; and the Apple GPU through OpenCL and Metal when present), <code>auto</code> below the size threshold, a busy slot under <code>auto</code>; <code>mixed</code> runs the jobs in double on the device and says so (device tests need an OpenCL double-precision device, for example PoCL)</td>
+<td>1e-9; fall-backs exact</td>
+</tr>
+<tr>
+<td>multi-device study ensembles (<code>GpuTests</code> <code>StudyEnsemble_SplitOverDevices_*</code>, <code>_FailingDevice_FallsBack</code>, <code>_MemoryCap_*</code>, <code>ComputeDevices_Option_IsParsed</code>, 4)</td>
+<td>a 7-point study split over 1, 2 and 3 device entries (one device listed twice, so it runs on one-device machines) gives outputs equal bit for bit and in the same order, with 1, 2 and 3 launches; a part that fails (injected) is re-run and every point still equals the CPU study, all parts failing runs 7 points on the CPU; a 3 MB <code>gpuMemoryLimitBytes</code> makes each part run in smaller launches with the same bits; <code>compute.devices</code> parsed and validated, <code>device</code> unchanged (device tests need an OpenCL double-precision device, for example PoCL)</td>
+<td>exact; CPU fall-back 1e-9</td>
+</tr>
+<tr>
+<td>resource limits (<code>ResourceLimitTests</code>, 7; <code>GpuTests</code> <code>GpuMemoryLimit_*</code>, <code>GpuUtilisation_*</code>, 4)</td>
+<td>study <code>parallel</code> = min(parallel, threads) and parallel x estimate &lt;= <code>memoryLimitBytes</code> (hand counts, a study with a note and unchanged outputs); a study below one run's memory is refused; <code>gpuUtilisation</code> / <code>gpuMemoryLimitBytes</code> validated, default no limit, CLI overrides win; a fake FP32 device refuses an element above <code>gpuMemoryLimitBytes</code> for <code>auto</code> and explicit (no GPU needed); an explicit back-end refuses with advice and a large cap changes nothing (device); <code>gpuUtilisation</code> 0.25 makes rest / busy = 3 and stretches the wall time 1.5x to 8x with an unchanged result (device); <code>GpuContext.Alloc</code> enforces <code>gpuMemoryLimitBytes</code> (the refused request counts nothing, FFT plans are counted, freeing makes room)</td>
+<td>exact; rest/busy 1e-6</td>
+</tr>
+<tr>
+<td>memory estimate and limit (<code>MemoryEstimateTests</code>, 7; Python <code>test_memory.py</code>, 4)</td>
+<td>hand counts of pulses, profiles and workspace for 1-D, radial and cartesian-vector runs; <code>compute.memoryLimitBytes</code> refuses with advice; the 80 % free-memory warning with a fake machine size; a real run's retained managed memory lies between a tenth of the estimate and the estimate; study outputs identical with <code>used</code> profiles</td>
+<td></td>
+</tr>
+<tr>
+<td>MCP server (<code>python/tests/test_mcp.py</code>, 112)</td>
+<td>handshake in both protocol eras (<code>initialize</code>, <code>server/discover</code>, -32022, -32602), ping, -32601, no reply to notifications, sixteen tools with schemas, prompts, <code>fit</code> and <code>compare_to_measured</code> (refusals, own time budget, real run), 24 refusals of inline arguments and 10 of files in the workspace (callbacks, user code, paths outside the workspace or absolute or through a junction / symlink, names, unknown arguments, parameter paths, size, <code>fit</code>), all before the worker starts; relative paths of a file are taken from its folder, a call over budget is killed and the next call works with a new process, private empty <code>ULTRAFAST_HOME</code>, the stdio process, <code>twin serve</code>, the entry point and package are declared; one small real run and plot with the engine; <code>twin_design</code>, <code>twin_track</code> and <code>twin_init</code>: 37 refusals before the worker starts, their own time budget (killed, next call works, capped by the server budget), and the synthetic lab through the server (init, fit, a 2 µJ shot ranked above a zero-energy one, an unchanged recording tracked without a drift flag)</td>
+<td>exact protocol and policy behaviour</td>
+</tr>
+<tr>
+<td>release groundwork (<code>python/tests/test_public_docs.py</code>, 22)</td>
+<td>one version <code>1.0.0</code> in 25 places (<code>build/check_version.py</code>); tags <code>vX.Y.Z</code> / <code>vX.Y.ZrcN</code> accepted, others and a mismatch in any place refused; the wheel version override; <code>release.yml</code>: jobs, <code>needs</code>, the upload jobs sit in the protected environments <code>testpypi</code> / <code>pypi</code> with only <code>id-token: write</code>, no secret, no sdist, <code>twine check --strict</code>; the example lint (12 converted examples pass, each kind of problem is found); the template; the public roadmap has three blocks and <code>ROADMAP.md</code> is in sync</td>
+<td>exact</td>
+</tr>
+<tr>
+<td>Style lint (<code>python/tests/test_style_lint.py</code>, 7)</td>
+<td><code>build/style_lint.py</code> reads the filler, spelling and term tables of <code>docs/contributing/style.md</code>; docs are green on the baseline; a seeded violation exits 1 with <code>file:line</code>; code, inline code, HTML and link targets are not prose; qualified entries are skipped; the unit-suffix rule in JSON blocks; the baseline follows a moved line and counts repeats</td>
+<td>exact</td>
+</tr>
+<tr>
+<td>release groundwork (<code>python/tests/test_public_docs.py</code>, 32)</td>
+<td>one version <code>1.0.0</code> in 25 places (<code>build/check_version.py</code>); tags <code>vX.Y.Z</code> / <code>vX.Y.ZrcN</code> accepted, others and a mismatch in any place refused; the wheel version override; <code>release.yml</code>: jobs, <code>needs</code>, the upload jobs sit in the protected environments <code>testpypi</code> / <code>pypi</code> with only <code>id-token: write</code>, no secret, no sdist, <code>twine check --strict</code>; the example lint (every converted example passes, each kind of problem is found, the Python tab is required with <code>"python": true</code>); the template; the public roadmap has three blocks and <code>ROADMAP.md</code> is in sync</td>
+<td>exact</td>
+</tr>
+<tr>
+<td>README snippets (<code>python/tests/test_readme_snippets.py</code>)</td>
+<td>every Python code block of an example README marked <code>&lt;!-- snippet --&gt;</code> (the Python tab) runs as a program in a copy of its folder at quick fidelity with <code>ULTRAFAST_STRICT_OPTIONS=1</code> (<code>&lt;!-- snippet slow --&gt;</code>: only with <code>ULTRAFAST_SLOW=1</code>); the marker parser (<code>build/readme_snippets.py</code>) finds marked blocks in tabs and rejects a marker without its block; quick fidelity is added to run specs only. The quoted output is checked at full fidelity by <code>build/example_check.py</code></td>
+<td>exact (exit 0)</td>
+</tr>
+<tr>
+<td>Metal back-end (<code>MetalTests</code>, 9; 7 need a Metal device)</td>
+<td>the MSL generator translates every kernel of the single-precision program (count checked against <code>Kernels.cs</code>), with Metal argument attributes, at most 31 slots each, and no <code>double</code> (runs on every OS); the Apple GPU is listed under <code>metal</code> as single precision only; the single-precision FFT = managed FFT; double and mixed runs never use Metal (also under <code>auto</code>) and say why, a single run does and says so; <code>ULTRAFAST_METAL=0</code> (or another OS) makes the back-end unavailable with the reason and the run equals the CPU bit for bit; 6 concurrent runs = the sequential run bit for bit; the <code>devices</code> self-test passes in single precision and the program is compiled with <code>fp contract off</code>; Beer-Lambert exp(-αL) for αL = 0.5 and 40 with both steppers (the generated <code>expm1</code> in the norm correction); the G1 cases (20-pass argon cell, SPM plate, N = 3 soliton, BBO SHG) and a vector Kerr + Raman plate with RK4IP meet the G1 criteria against double and differ from OpenCL single precision on the same GPU by no more than FP32 rounding (within 10x OpenCL's own difference from double, the same accepted steps; measured: bit for bit except BBO SHG at 8e-9 in energy)</td>
+<td>FFT 2e-6; Beer-Lambert 1e-6 / 1e-5; G1 criteria; Metal - OpenCL within the FP32 scale</td>
+</tr>
+<tr>
+<td>GPU memory (<code>GpuMemoryTests</code>, 5; 3 need a device)</td>
+<td><code>Fits</code> and <code>MaxConcurrent</code> exact; a fake small free memory sends the element to the CPU with the figures in the notes; tracked bytes follow live buffers; the program cache stays at 32 and a torn-down context starts empty</td>
+<td></td>
+</tr>
+<tr>
+<td>fitting across conditions (<code>FittingConditionsTests</code>, 15)</td>
+<td>shared parameters from two conditions (1e-3); held-out predicted within the noise, and flagged when the model cannot predict it; per-condition resolutions; nonlinear-phase slope from five energies (1e-3); every dependence kind against its formula (1e-12); a smooth surface; network constraints hold exactly for 50 random weight sets</td>
+<td>1e-12 ... 3 %</td>
+</tr>
+<tr>
+<td>fit diagnostics (<code>FittingDiagnosticsTests</code>, 6)</td>
+<td>profile interval of a linear least-squares problem equals the analytic x +- sqrt(delta) sigma (1e-3, both levels, both parameters); exact crossings of a nonquadratic cost; a bound inside the interval cuts it and is flagged; engine fit: profile matches the covariance sigma within 15 %, optimum on a bound flagged with a warning and diagnostics; spectral centroid / band fractions per condition</td>
+<td>1e-3 ... 15 %</td>
+</tr>
+<tr>
+<td>Bayesian optimisation (<code>BayesianOptimisationTests</code>, 4)</td>
+<td>Branin-Hoo minimum 0.397887 reached within 1e-2 in at most 60 evaluations for three seeds; same seed repeats every evaluation and stays in the bounds; Cholesky L L^T = A, expected improvement against the normal density at z = 0 and 1, GP interpolation of a smooth function; unbounded parameters and failed simulations</td>
+<td>1e-2 ... 1e-12</td>
+</tr>
+<tr>
+<td>fit shape metrics (<code>FittingShapeTests</code>, 11)</td>
+<td>chirped Gaussian pulse (FWHM = T sqrt(1 + (4 ln2 g / T^2)^2)) with the constraint FWHM &gt;= 150 fs: GDD, constrained FWHM and multiplier (20) equal the analytic values; penalty and augmented Lagrangian agree; equality and upper limits; inactive constraint; main-lobe fraction erf(sqrt(ln 10)), satellite counts, 10 % edges, centroid, rms width and band fraction of Gaussians; GDD of a transform at the carrier, a wavelength and a band</td>
+<td>2e-3 ... 1e-2</td>
+</tr>
+<tr>
+<td>pulse energy scale (<code>FittingEnergyScaleTests</code>, 4)</td>
+<td><code>pulse/energyScale</code> recovers a known scale from an absolute spectrum (1e-4); a Gaussian prior (mean 1 and 0.5, as informative as the data) gives the analytic MAP s = (sum a y / sigma^2 + m / tau^2) / (sum a^2 / sigma^2 + 1 / tau^2) (1e-4); an upper-side prior pulls only when the bound is below the data value; the scale multiplies <code>energyJ</code> and <code>averagePowerW</code></td>
+<td>1e-4</td>
+</tr>
+<tr>
+<td>fit batching and warm-start cache (<code>FittingBatchTests</code>, 7)</td>
+<td>LM and CMA-ES with <code>batch: on</code> equal the sequential fit bit for bit (parameters, chi^2, iterations); a warm fit equals the cold fit bit for bit and reports its cache hits; changed data file content is never served from the cache; the cache is bounded, least recently used, hands out copies; the key depends on document and file content; three conditions share one device launch and the batched fit equals the sequential one (1e-9, PoCL; CUDA not checked here)</td>
+<td>0 (CPU), 1e-9 (device)</td>
+</tr>
+<tr>
+<td>twin plugin (<code>python/tests/test_twin.py</code>, 9; <code>PluginTests</code>)</td>
+<td>the fit recovers the hidden centre, width and slope of the synthetic lab; held-out energies inside and outside the training range predicted (chi² per point about 1); a saturating lab is flagged <code>fits-training-only</code>; stored dependences reproduce the fitted values (1e-9); the planner ranks the placements and a zero-energy shot cannot see the slope; paired what-if; the drift tracker follows a 0.5 nm shift; benchmark 3 of 3; goal files; <code>ultrafast twin</code> registered and a missing interpreter exits with 2</td>
+<td>1e-9 ... 3σ</td>
+</tr>
+<tr>
+<td>plot styles and figures (<code>python/tests/test_plot_styles.py</code>)</td>
+<td><code>use_style</code> as call and context manager, <code>ULTRAFAST_PLOT_STYLE</code>, the paper recipe (serif + CM maths, inward ticks on all sides, minor ticks, no grid, 3.4 / 7.0 in, 600 dpi, capped at 4800 px), SciencePlots fallback, palettes (distinct, contrast, logo hues, the validated Okabe-Ito order), <code>--style</code>; the 3-D spectrogram: time marginal = pulse, wavelength marginal = spectrum, the ridge of a positive-GDD pulse runs red to blue; the animation has one frame per location; <code>test_spectrogram.py</code>: tilt of a chirped Gaussian equals the GDD (gate, Wigner, both signs), FROG symmetry, full animation and stills</td>
+<td>exact / correlation &gt; 0.97</td>
+</tr>
+<tr>
+<td>schematic layout (<code>python/tests/test_graph_layout.py</code>)</td>
+<td>golden positions of a Mach-Zehnder, a cavity loop (back arc, loop region, output routed around the last box), a 46-pass <code>sameAs</code> cell (one box × 46), a link skipping layers (no route through a box), channels not shared, deterministic</td>
+<td>exact</td>
+</tr>
+<tr>
+<td>branched-graph Mermaid (<code>BranchingTests.ToMermaid_ShowsTypesVirtualPortsAndLoops</code>)</td>
+<td>element types, virtual ports, a loop as a subgraph, a sequential chain</td>
+<td>exact</td>
+</tr>
+<tr>
+<td>branched-system plot (<code>python/tests/test_plot_graph.py</code>)</td>
+<td>layers and lanes of a Mach-Zehnder graph; the system figure draws every element</td>
+<td>exact</td>
+</tr>
+<tr>
+<td>components (<code>Components/</code>: <code>ComponentSheet</code>, <code>LinearComponentTests</code>, <code>InstrumentCrystalComponentTests</code>)</td>
+<td>component sheet at 515 nm / 1030 nm / 2 µm and 1 ps / 10 fs: energy and loss budget, reported GDD vs analytic (Sellmeier × Ciddor, Treacy), bandwidth, Sequential = Branched (1e-12); leakMirror GDD per port; fed beam of another colour keeps its carrier; sech² AC ratio 1.5427, TOCC √(3/2), SHG-FROG marginal; Python scripts with plots (10 families, 1694 checks, 24 KNOWN engine disagreements): <a href="../component-tests/">Component tests</a></td>
+<td>1e-12 ... 1e-3</td>
+</tr>
+<tr>
+<td>mypy gate (<code>python/tests/test_typecheck.py</code>, 2; CI step in the <code>python</code> job)</td>
+<td><code>python -m mypy</code> on <code>build.py</code>, the generated <code>types.py</code> and <code>calc/</code> reports no issues (unused <code>type: ignore</code> also fails); a seeded return-type error in a snippet is reported with the same config. Skipped without mypy</td>
+<td>exact</td>
+</tr>
+<tr>
+<td>calculators (<code>python/tests/test_calc.py</code>; <code>PulseCalculatorTests</code> for the TBP shapes)</td>
+<td>TBP Lorentzian 0.142 and one-sided exponential 0.110 (Diels and Rudolph table 2.1, and a numerical Fourier transform of the field); Python table equals the engine table; Gaussian beam closed forms (Siegman); single- and two-lens mode matching and telescopes, each solution propagated through independent ABCD code; ISO 11146 M² fit of a synthetic hyperbola; critical power 3.77 λ²/(8π n0 n2) and Marburger's collapse distance; B-integral averages 1/√2, 2/3 (sech²) and 1/2 checked by quadrature; renamed keywords warn; beam / nonlinear / <code>tbp</code> run with the engine library made unavailable; SFG <code>noncollinear</code> 0 = collinear</td>
+<td></td>
+</tr>
+<tr>
+<td>coating calculators (<code>python/tests/test_calc_coatings.py</code>, 12)</td>
+<td>thick layer B equals bulk SPM <code>k n2 I L</code> and the nonlinear module, ratio to air; damage threshold scaled <code>(τ/τ_ref)^0.3</code>, worst layer; flat-top and Gaussian K-photon carriers (<code>t0 sqrt(π/K)</code>); Drude <code>dn</code>; Kerr frequency shift <code>(ω/c) L n2 I0 2t/t0² exp(-t²/t0²)</code> and constant ramp; carriers to shift chain; <strong>Level 1 weight</strong>: a layer in front of a conductor has <code>kerr_weight_m = 16 ∫ sin⁴(kx) dx</code> (6 n2 L for whole half waves, not the one-factor 2 n2 L), n2 Leff(λ) against <code>4 n2 [L − S(2k) − S(2k_c) + (S(2(k−k_c)) + S(2(k+k_c)))/2]</code>, a matched stack has no weight, <code>mirror_report</code> equals the calculators (B, ratio to the pass, damage, carrier density, blue centroid); a missing n2, threshold, beta_K or effective mass raises</td>
+<td></td>
+</tr>
+<tr>
+<td>coating design calculators (<code>python/tests/test_coatings_analysis.py</code>, 13)</td>
+<td>quarter-wave layer admittance Y = n^2 / n_s and delta = pi / 2, admittance r and R equal to <code>response</code> (s, p, 0 and 45 degrees); phase-thickness table of a design string; ellipsometry of a bare substrate: psi -&gt; 0 at Brewster, rho equals the Fresnel r_p / r_s (ellipsometry sign), Delta = 180 / 0 degrees below / above, conjugate for exp(+iwt); angle x wavelength maps of one interface: R = ((n1 - n2) / (n1 + n2))^2, R + T = 1, avg = (s + p) / 2; band average of a flat R equals R, weights; bandwidth edges against the sampled stop band; cone average at half angle -&gt; 0 equals the central value, uniform cone against direct quadrature, Gaussian weight; loss budget sum = <code>response</code> absorptance and R + T + A = 1 (s and p, lossy layers); LIDT ranking order, tau^0.3 and linear band-gap scaling, unverified / missing / user band gaps</td>
+<td>1e-9 .. 1e-6, 1e-4 (cone quadrature)</td>
+</tr>
+<tr>
+<td>pulse calculator (<code>PulseCalculatorTests</code>; Python <code>test_setup_and_calc.py</code>)</td>
+<td>TBP of Gaussian 2 ln2/π = 0.4413, sech² 0.3148, rectangular 0.8859 (Diels and Rudolph); Δν = cΔλ/λ²; chirped-Gaussian GDD from τ = τ₀√(1+(4 ln2 GDD/τ₀²)²); a sampled Gaussian gives ratio 1 and rms product 1/(4π); source-build front door (<code>build/setup.py --dry-run</code>, plugin dependencies) and <code>install.py --preset</code> against a synthetic release</td>
+<td>1e-5 ... 1 %</td>
+</tr>
+<tr>
+<td>crystal chains (<code>CrystalChainTests</code>)</td>
+<td>SHG then SFG: <strong>Manley-Rowe</strong> photon balance, main and fed beams swapped, 31.3° THG cut of BBO at 1064 nm (Dmitriev), cross-correlation FWHM of Gaussians; efficiency as L² then L past τ / GVM; SH bandwidth 0.886 / (GVM L); tilted arm warns, non-collinear <code>sfg</code> refused</td>
+<td>1e-3; 0.3°; 1 ... 3 %</td>
+</tr>
+<tr>
+<td>diffraction by apertures (<code>DiffractionTests</code>)</td>
+<td>plane wave through a round iris: on-axis <strong>4 F sin²(πN/2)</strong> (Born &amp; Wolf 8.8) at N = 3, 2, 1; Gaussian and flat-top through an iris vs the <strong>Fresnel integral</strong> over the whole profile and transmission 1 − exp(−2a²/w²); square flat-top through a square aperture vs the separable Fresnel integral (512²); far zone: first Airy ring 0.61 λz/a, first sinc² zero λz/2a; area-averaged hard edges on coarse and fine grids, warning under 10 samples; absorbing boundary (wrapped light removed, loss budget closes); linear profile-only path = full-field path; square shapes need a cartesian grid; <code>test_double_slit_matches_the_fresnel_integral</code>: a Gaussian on two slits vs a direct sum of the Fresnel kernel</td>
+<td>1 ... 2 % of the peak (observed 0.02 ... 0.7 %); 10⁻⁴ (paths)</td>
+</tr>
+<tr>
+<td>modulator (<code>ModulatorTests</code>)</td>
+<td>tilt moves the focus by f θ; a quadratic phase focuses like a thin lens; N-level blaze efficiency [sin(π/N)/(π/N)]² (also the exact sampled staircase); fill-factor transmission and replica orders; gaps and edge cells are area averages; rotation; wrapped ramp = grating (x₁ ∝ λ) and unwrapped ramp = prism; <code>fixedPhase</code>; <code>index</code> rule (constant Δn = <code>opd</code>; = <code>fixedPhase</code> × α; blaze efficiency at depth α); cross-talk kernel convolution; inline / file / callback maps identical and N loop trials = N file runs (1e-12); cw = narrow pulse; one stored frequency at the carrier; sampling-error law 1/K², warning, and bound on the true error; zero-order leak; quantisation wrap; wavefront-sensor slope maps (tilt, defocus)</td>
+<td>1e-12 ... 2 %; a cw line on the requested carrier equals the one-stored-frequency pulse (1e-9), snapped lattice only when <code>snapCarrier</code> is written</td>
+</tr>
+<tr>
+<td>core sweep (<code>CoreSweepTests</code>)</td>
+<td>a bulk element's own <code>raman</code> / <code>fR</code> equal the same keys on the material; every crystal's loss budget closes element by element (input - output = booked losses); <code>thinFilmPolarizer.bandPosition</code> is a declared key</td>
+<td></td>
+</tr>
+<tr>
+<td>coherent tiles (<code>TileSourceTests</code>)</td>
+<td>N in-phase tiles give N × the single-beam peak; grating lobes at λ f / pitch; piston errors give |Σ e^{iφ}|² / N²; delay mismatch (1 + e^{−ln2 (τ/T)²}) / 2; hex / ring / explicit layouts; tilted tile focuses at F θ; tophat slit far field; unequal amplitudes; delay sign</td>
+<td>exact ... 3 %; four tiles with pistons against a Branched balanced tree recombined at one point (1e-6 against the formula, 1.5 % tile source)</td>
+</tr>
+<tr>
+<td>large spatial runs (<code>SpatialStreamingTests</code>)</td>
+<td>streaming over stored frequencies (<code>frequencyBlock</code>) = all at once (1e-12); <code>keepProfiles: "used"</code> drops unread profiles with identical results, also in a prefix-cached study and in a branched Mach-Zehnder; one stored frequency is the centroid (or the nearest lit bin); cylindrical lens focuses one axis (λ f/π w) and leaves the other to diffract; slow: a 1920 × 1080 cw panel within 4 × the spike's time, its Gaussian power on the panel, and at least one profile less held with <code>used</code></td>
+<td>1e-12 ... 2 %</td>
+</tr>
+<tr>
+<td>renamed keys (<code>SchemaTests.UnitInKeyRenames_*</code>)</td>
+<td>the old names (<code>betas</code>, <code>fieldT</code>, <code>tau1</code> / <code>tau2</code> / <code>taub</code>, <code>dnDT</code>) load with a deprecation note and give the same result as the new ones; the new names are declared</td>
+<td>exact</td>
+</tr>
+<tr>
+<td>sameAs copies (<code>SchemaTests.SameAsCopy_*</code>, <code>test_schema.py::test_same_as_copy_*</code>)</td>
+<td>a copy validates against the closed <code>elementCopy</code> schema (instance keys only); a typo or a shared key on a copy, or an element with neither <code>type</code> nor <code>sameAs</code>, is rejected</td>
+<td>exact</td>
+</tr>
+<tr>
+<td>study keys (<code>SchemaTests.StudyKeys_*</code>, <code>StudyCommand_WrongKey_*</code>, <code>test_schema.py</code>)</td>
+<td>the study schema accepts the examples; a wrong key, type or <code>mode</code> (top level, parameters, objective, coherence) is reported with a suggestion and is an error under <code>ULTRAFAST_STRICT_OPTIONS=1</code>; the generated Python types match the schema</td>
+<td>exact</td>
+</tr>
+<tr>
+<td>decentred circular aperture (<code>GridSolverTests.CircularAperture_OnADecentredBeam_*</code>)</td>
+<td>round beam against the noncentral chi-square Poisson mixture; elliptical beam against 2-D quadrature; small-aperture limit</td>
+<td>1e-6 (round), 2e-4 (quadrature), 1e-3 (limit)</td>
+</tr>
+<tr>
+<td>cw source off the lattice (<code>PhysicsReviewTests.CwSource_OffTheLattice_*</code>)</td>
+<td>the line sits on the requested frequency, not the nearest bin</td>
+<td>1e-14 relative</td>
+</tr>
+<tr>
+<td>beam sources and masks (<code>BeamSourceTests</code>)</td>
+<td>Airy function and polynomials vs tables; Hermite-Gauss and Laguerre-Gauss radii, dark vortex axis, LG node; <strong>Durnin</strong> Bessel core over 6 Rayleigh ranges; <strong>Siviloglou &amp; Christodoulides</strong> Airy trajectory; measured near field; zone plate 4 N² / 16 N² on the axis; axicon core; <strong>Young's</strong> fringes; vortex plate; file mask; a pure-phase <code>file</code> mask (wrapped or unwrapped blazed grating, 4 to 64 cells per period, map on the grid or 4 x finer) passes all the energy (1e-9); periodic phase interpolation across the 2 pi jump</td>
+<td>1e-12 ... 5 %; one-row measured scenes and mask files on grids with ny = 1, 4, 128</td>
+</tr>
+<tr>
+<td>cw, nonlinear boundary, retrieval (<code>FieldToolsTests</code>)</td>
+<td>cw through an iris: Fresnel intensity; Kerr phase of a cw beam; absorbing layer in the stepper vs the linear path; <strong>Gerchberg-Saxton</strong> on a known phase; phase map round trip; PNG near field with background, centre, threshold</td>
+<td>1e-3 ... 3 %</td>
+</tr>
+<tr>
+<td>cavities and coherence (<code>CavityAndCoherenceTests</code>)</td>
+<td><strong>Kogelnik &amp; Li</strong> eigenmode; two-mirror formulas; Fox-Li vs ABCD (and per round trip); plane-mirror loss <strong>N^(−3/2)</strong> (Fox &amp; Li); <strong>Gaussian-Schell</strong> M² law; <strong>Koechner</strong> depolarisation and bifocal lens; amplifier lens per pass</td>
+<td>1e-3 ... 25 %</td>
+</tr>
+<tr>
+<td>branched systems (<code>BranchingTests</code>)</td>
+<td>carrier phase of glass; <strong>Mach-Zehnder</strong> fringes, spectral fringes pinning the sign; separate packets; <strong>Airy function</strong>; ring pulse train; steady-state loop; every graph check, port form and alert; virtual beams; branch-fed crystal against <code>aux</code>; modelled autocorrelator <strong>√2 τ</strong></td>
+<td>1e-9 ... 1 %</td>
+</tr>
+<tr>
+<td>physics review (<code>PhysicsReviewTests</code>)</td>
+<td>dispersed beam in glass; reversed return pass in a linear cavity; Gaussian stress depolarisation; Fox-Li that must not claim a mode; mode truncation; profile tilt of a prism; curvature sign</td>
+<td>1e-6 ... 2 %</td>
+</tr>
+<tr>
+<td>splitter family and space (<code>BranchedElementsTests</code>)</td>
+<td><strong>Gouy phase</strong>; <strong>Michelson</strong> fringes; <strong>Malus</strong>; leak, dichroic; <strong>Gaussian overlap</strong> in tilt and offset; tilt fringes <strong>λ/θ</strong> of carried profiles; harmonic phase; crystal ports; tail through a splitter; <strong>f-2f</strong> following the CEP</td>
+<td>1e-9 ... 3 %</td>
+</tr>
+<tr>
+<td>glass in splitters (<code>SplitterGlassTests</code>)</td>
+<td><code>beamSplitter</code> / <code>polarizingSplitter</code> with glass <strong>equals the splitter plus a plate in each arm</strong> (Mach-Zehnder output and the second port, Sequential on either port, reported GDD and arrival); a fed beam through the glass in a Sequential system equals the Branched system, also on <strong>another carrier</strong> (1035 nm into 1030 nm, with and without glass, a delay and a phase; energy against the <strong>Gaussian overlap</strong>); delay of 3 mm against <strong>Malitson</strong> n_g L / c (vacuum-referenced with Ciddor air); delayed light (<code>grid.tail</code>) through the glass in both topologies; no glass is bit for bit unchanged; bad keys refused; a merge of near carriers (5 nm) keeps the larger grid and a 515 nm / 1030 nm merge widens it (<code>Spanning</code>)</td>
+<td>1e-12 (1e-9 fed beam and tail, 1e-11 fed beam on another carrier through glass, 2e-5 group delay)</td>
+</tr>
+<tr>
+<td>splitter family and space (<code>BranchedElementsTests</code>)</td>
+<td><strong>Gouy phase</strong>, also through a duct with several foci (−gL for its mode, a stepwise unwrap otherwise, tracked and carried beams); <strong>Michelson</strong> fringes; <strong>Malus</strong>; leak, dichroic; <strong>Gaussian overlap</strong> in tilt and offset; tilt fringes <strong>λ/θ</strong> of carried profiles; harmonic phase; crystal ports; tail through a splitter; <strong>f-2f</strong> following the CEP</td>
+<td>1e-9 ... 3 %</td>
+</tr>
+<tr>
+<td>glass in splitters (<code>SplitterGlassTests</code>)</td>
+<td><code>beamSplitter</code> / <code>polarizingSplitter</code> with glass <strong>equals the splitter plus a plate in each arm</strong> (Mach-Zehnder output and the second port, Sequential on either port, reported GDD and arrival); a fed beam through the glass in a Sequential system equals the Branched system, also on <strong>another carrier</strong> (1035 nm into 1030 nm, with and without glass, a delay and a phase; energy against the <strong>Gaussian overlap</strong>); delay of 3 mm against <strong>Malitson</strong> n_g L / c (vacuum-referenced with Ciddor air); delayed light (<code>grid.tail</code>) through the glass in both topologies; no glass is bit for bit unchanged; bad keys refused</td>
+<td>1e-12 (1e-9 fed beam and tail, 1e-11 fed beam on another carrier through glass, 2e-5 group delay)</td>
+</tr>
+<tr>
+<td>modelled instruments (<code>ModelledInstrumentsTests</code>)</td>
+<td><strong>IAC 8:1</strong>; <strong>FTS</strong> (Wiener-Khinchin) against the input; FROG marginal <strong>√2 τ</strong>; study node cache and array outputs</td>
+<td>0.2 ... 2 %</td>
+</tr>
+<tr>
+<td>review regressions (<code>ReviewRegressionTests</code>)</td>
+<td><strong>M²</strong> of tilted, decentred, Hermite-Gauss and Laguerre-Gauss beams (2m + 1, 2p + |l| + 1) on each axis; centroid radius; packets at <code>end</code>; packets at crystal ports; passive <code>steadyState</code>; all-pass ring</td>
+<td></td>
+</tr>
+<tr>
+<td>beam tracking (<code>BeamTrackingTests</code>)</td>
+<td>thermal lens on the tracked beam: small beam = <strong>Innocenzi</strong> πKw_p²/(P_h dn/dT); the thermal lens as a graded-index duct (ABCD cos gL, sin gL / n0 g, thin-lens and hyperbolic limits 1e-12; N thin slices converge as 1/N²; a thick rod against the exact duct 1e-9); a measured effective focal length; N regenerative round trips = N multipass passes (1e-12); tracked radius vs the radial spatial gain model (7 %, aberrated lens). Spatio-temporal couplings (<strong>Kostenbauder</strong>): grating angular dispersion and <strong>Hebling</strong> pulse-front tilt; grating + gap + grating = <code>gratingPair</code> (<strong>Treacy</strong> GDD, spatial chirp); pulse-front tilt from spatial chirp and GDD vs the Gaussian result (Akturk 2005); prism vs Snell at both faces; 4f zero-dispersion stretcher GDD = 0; <code>physics.spatioTemporal</code> modes</td>
+<td>0.1 ... 7 %</td>
+</tr>
+<tr>
+<td>agent pack and evals (<code>python/tests/test_agents.py</code>, 8; <code>test_agent_evals.py</code>, 6; <code>tests/agent-evals/run_evals.py</code>)</td>
+<td>the shipped skills equal <code>.claude/skills</code>; each target (<code>claude</code>, <code>codex</code>, <code>cursor</code>) installs, a re-install replaces only its block, nothing is overwritten without <code>--force</code>; five evals replay a reference trajectory through the real MCP server (quick then full, refusal, warnings, compare and fit, plot)</td>
+<td>structural</td>
+</tr>
+<tr>
+<td>Keldysh rate of fused silica (<code>IonizationTests.Keldysh_FusedSilica_AgainstThePublishedRatioToTheKdpRate</code>)</td>
+<td>the log-averaged ratio of the Keldysh rate (9 eV, m* = 0.635, 2.1 × 10²² cm⁻³, 800 nm) to σ₅ I⁵ (σ₅ = 10⁻⁵⁹ s⁻¹ cm¹⁰ W⁻⁵) over 10-200 TW/cm²: 64.7 against "about 70" in Rolle et al., arXiv:1405.4171 (2014)</td>
+<td>30 %</td>
+</tr>
+<tr>
+<td>ionisation in χ(2) crystals (<code>Chi2IonizationTests</code>, 5)</td>
+<td>density against ρ_n(1 − exp(−∫σ I^K dt)); energy taken U ρ A L; Drude phase of a prepared plasma; catalogue band gap and refusal without data; SHG energy budget with a plasma; radial against 1-D</td>
+<td>0.5 % ... 5 %</td>
+</tr>
+<tr>
+<td>metal mirrors (<code>MetalMirrorTests</code>)</td>
+<td>Ag, Au, Al from the Rakić 1998 table: normal-incidence reflectances at known wavelengths (Ag 800 nm &gt; 0.97, Au 450 nm &lt; 0.55, Al 800 nm 0.85-0.92); circular light on a 45° mirror (<code>after</code> the metal) reproduces the Fresnel Stokes vector (linear part, |S3|) and the reflected energy; the entries are <code>verified</code> and cite paper and URL</td>
+<td>3e-3 (pulse bandwidth), bounds</td>
+</tr>
+<tr>
+<td>material catalogue (<code>CatalogueSnapshotTests</code>, <code>CatalogueTests</code>)</td>
+<td>every built-in index, n2, Raman kernel, rotational line and ionisation datum pinned to 1e-15 (the move of the tables into catalogue files was a pure refactor); catalogue files lint (source and status on every quantity, an uncertainty on every unverified one, units in the key names); verified dispersion sets record their comparison with the database page; published indices (Malitson fused silica n_d = 1.45846, Schott N-BK7 n_d = 1.5168, Dodge MgF2); a user catalogue replaces a quantity with a notice and can add a material; a run lists exactly the approximate / unverified values it used and not the ones the user overrode; gain media and crystals report theirs (thermal data only with a thermal lens, a given deff or doping replaces the catalogue's); Ciddor standard air equals the database formula (1e-12); <code>physics.strictMaterials</code> / <code>ULTRAFAST_STRICT_MATERIALS</code> refuse unverified values and accept overrides and user-verified ones</td>
+<td>1e-15 ... 1e-4</td>
+</tr>
+<tr>
+<td>thin-film materials catalogue (<code>FilmCatalogueTests</code>)</td>
+<td>each of the six films has a source and a status for its index table, n2, band gap, multiphoton order; the n, k tables are physical (n in 1-3, k &gt;= 0, wavelengths increasing) and reproduced at their nodes to 1e-12; the default Cauchy index stays within 0.12 of the sourced table at 1.03 µm and the film families keep their order; K = ceil(Eg / hν) at 1.03 µm; Ta2O5 n2 6.2(23)e-19 m²/W (Jung 2021) and the Mero 2005 Ta2O5 thresholds are pinned; no unverified gap claims <code>verified</code></td>
+<td></td>
+</tr>
+<tr>
+<td>delayed light, follow-ups (<code>DelayedLightTests</code>)</td>
+<td>smooth elements skip the exact long-grid step with the same result (energy 1e-9, power 1e-6) and are counted; first-order cross-phase of the tail vs the full nonlinear difference field (B = 0.11: 7.5 %); analytic surface scatter: in-mode share = numerical integral of the roughness spectrum, lost power TIS (1 - g), lambda^-2, returned power g TIS, plate has 2 surfaces; detector spectral response = table, photon counting = x lambda, presets (run spec name, file, overrides, unknown name)</td>
+<td>1e-12 .. 15 %</td>
+</tr>
+<tr>
+<td>HITRAN, partition sums and real lines (<code>HitranTests</code>)</td>
+<td>partition table interpolation and range check; strength follows the table (T^-3 vs T^-1.5); <code>&lt;NAME&gt;.partition.csv</code> found next to the lines; opt-in <strong>real H2O, CO2, O2 lines at 250 / 296 / 350 K vs HAPI</strong> (<code>ULTRAFAST_HITRAN_VALIDATE_DIR</code>, <code>plugins/hitran/tools/make_hapi_reference.py</code>)</td>
+<td>1 % integrated, 4 % worst point</td>
+</tr>
+<tr>
+<td>Transforms in multipass cells and the native library (<code>TransformSpeedTests</code>, 4; <code>GpuTests.LinearTransformBetweenPlates_KeepsThePlatesOnTheDevice</code>)</td>
+<td>a spectral-phase-and-amplitude transform on each of 46 passes = the same mirror as a <code>table</code> coating (1e-6) in at most twice its time; identical <code>sameAs</code> copies evaluate the transfer once per grid; different parameters are never served from the cache; <code>FittingPlugin.RegisterStatic</code> registers the plugin without a folder; plates around a transform run on the device = the CPU (1e-9)</td>
+<td>1e-6, 1e-9</td>
+</tr>
+<tr>
+<td>Coating operators and hold (<code>CoatingOperatorTests</code>, 11)</td>
+<td><code>resonance</code> impulse response zero before t = 0 and equal to the analytic -2g exp(-g t) after, with and without the reflectance dip (an anti-causal copy fails the same check); the dip phase equals the cepstral minimum phase of its reflectance; the group-delay integral equals the analytic Lorentzian 4 atan(W/g) and the phase winding; <code>gddAmplitudeFs2</code> against the phase's second difference; <code>gdSpline</code> and <code>coatingTable</code> against a cubic / twice-integrated analytic phase; a reflectance-only table is causal; <code>hold</code> makes the GDD at a wavelength and the band mean exact (GDD + TOD from a 2 x 2 solve); element-level hold; <code>sameAs</code> copies equal <code>count</code></td>
+<td>1e-9 (exact solves), 1e-3 (band-limited sums)</td>
+</tr>
+<tr>
+<td>Nonlinear transform operators (<code>NonlinearOperatorTests</code>, 6; <code>GpuTests.NonlinearTransformOperators_RunOnTheDevice</code>)</td>
+<td><code>kerr</code> with a flat n2 Leff table (CPU stepper) and with a number (core segment) equals the core SPM of a thin plate of the same n2 L at B = 2, with and without self-steepening; B = k0 n2Leff P / A from the physical intensity, doubling with the energy, and equal to the phase at the peak; <code>freeCarriers</code> moves the spectral centroid to the blue by the closed-form Drude shift of a K-photon density for a Gaussian (effective mass, layer index, enhancement as eta^K) and its peak density equals the closed form; the absorbed energy is K hbar omega0 rho A Leff and is booked as absorption; a kerr next to it shares the segment and reports its B; the warning from 1e26 m^-3; beam from inputBeam, a clear error without one; kerr inverts; on the device = the CPU</td>
+<td>1e-8 / 2e-5 (plate), 1e-9 (B), 2e-3 (Drude), 5e-3 (energy), 1e-9 (device)</td>
+</tr>
+<tr>
+<td>Level 1 nonlinear coating (<code>CoatingNonlinearTests</code>, 7; <code>GpuTests.CoatingOperator_RunsOnTheDevice_AndMatchesTheCpu</code>, <code>GpuTests.CoatingCell_46Passes_UnderThirtySecondsOnTheDevice</code> slow)</td>
+<td>the weight n2 Leff(omega) against a brute-force sliced transfer matrix (quarter-wave, chirped and conductor-backed stacks; s and p; on and off the carrier); a layer on a perfect conductor gives 6 k0 n2 I L and the closed-form n2 Leff(omega), a flat n2 Leff equals a core bulk element; K-photon density and absorbed energy of a flat-top pulse with integral eta^K dz by quadrature; stack route = table route; the Hermitian table stepper of <code>kerr</code> agrees; energy conserved for any n2 Leff(omega); CPU = OpenCL; 46-pass cell under 30 s</td>
+<td>2e-4, 1e-6 / 1e-8, 3e-3, 1e-6 / 2e-5, 1e-9, 1e-9, 30 s</td>
+</tr>
+<tr>
+<td>Level 1 nonlinear coating, two polarisations (<code>CoatingTwoPolarisationTests</code>, 12)</td>
+<td>N bounces of a flat n2 Leff with linear and elliptical light at 45 deg = a core bulk element with n2 L = N n2 Leff in both components (and A(t) exp(i k0 N n2 Leff P / A)); signed NER at the peak B S3 / (3 P) = B sin(2 chi) / 3 (sign derived from the e^(-i w t) convention) through a quarter-wave stack with its r (Maker, Terhune and Savage 1964); circular light keeps its state, 1.5 x power = linear spectrum (Boyd 4.2); energy of both components with a non-flat n2 Leff(omega); unequal circular amplitudes get 2/3 and 4/3 (computed from the output samples, not the core); self-steepening with a non-flat weight keeps the photon number; free carriers follow</td>
+<td>Ax</td>
+</tr>
+<tr>
+<td>Carried transverse profile through thin elements (<code>CarriedProfileTests</code>, 3)</td>
+<td>a <code>kerr</code> operator taking its area from a carried Gaussian profile (radial and cartesian) gives the on-axis peak B = k0 n2 L P / (pi w^2 / 2) (I0 = 2 P / (pi w^2)) and the same field as with <code>beamRadiusM</code>; a refracting <code>interface</code> with <code>radiusOfCurvatureM</code> gives the carried profile the wavefront radius -n2 R / (n2 - n1) of the paraxial surface, equal to the tracked beam's; the Level 1 <code>coating</code> operator marks a carried profile not exact with a note, and adds no note on a 1-D beam</td>
+<td>1e-4 (B, area), 2e-4 (field), 1e-6 (curvature), flag / text</td>
+</tr>
+<tr>
+<td>Validation levels 2 and 3 of the nonlinear coating (<code>CoatingValidationTests</code>, 6; Python <code>test_coatings_plugin.py</code>)</td>
+<td>FDTD linear r against the transfer matrix (bare surface, one layer, 20 layers, GTI), second-order convergence, R + T = 1; Level 1 and the K8a operator against the FDTD on a 20-layer stack and a GTI (B), Level 2 against both, phase odd in n2; the quasi-static flag; closed-form K-photon density and energy, Drude blue shift, carrier phase and absorption across the levels; FDTD energy balance</td>
+<td>1e-3, 10 %, 5 %, 1-3 %, 1e-5</td>
+</tr>
+<tr>
+<td>Level 1 on slow stacks (<code>CoatingStackTimeTests</code>, 3 + 2 slow harnesses)</td>
+<td>double-chirped mirror at 30 fs (K = 3 carriers): Level 1 / FDTD density = 1 / Q of the linear time-resolved internal field, Level 1 3.0 times the density and 2.9 times the blue shift; the first-order reflection with the time-resolved field gives the FDTD's density and Kerr B (30, 80 fs) and is Level 1 in the carrier-pattern limit; quarter-wave mirror at 300 fs agrees; chi = max |GD| over the band / tau_TL reported (<code>coatingChi</code>, <code>levelOneChi</code>) and the warning for the Kerr part (chi &gt; 0.5) and the Level 1 carriers (chi &gt; 0.1 or bandwidth / omega_c &gt; 0.033), once per run for identical copies, and from <code>nonlinear_compare</code>; the slow harnesses write the item-3 experiment (<code>ULTRAFAST_B3_NOTE</code>) and the B3b experiments (<code>ULTRAFAST_B3B_NOTE</code>: Drude and loss forms, carrier-resolved first order, lag sign, Kerr with carriers)</td>
+<td>3 %, 1 %, 15 % (blue shift), 2 %, 1 %</td>
+</tr>
+<tr>
+<td>Level 1.5 coating carriers and the validity criterion (<code>CoatingLevelOneAndAHalfTests</code>, 12 + 1 slow)</td>
+<td>the 1-D FDTD on a quarter-wave, a double-chirped and a Gires-Tournois mirror at 30 and 120 fs (slow: 20-300 fs) and K = 1, 2, 4: density, blue shift, reflected-energy loss; Level 1 density = 1 / Q on the Gires-Tournois mirror at 30 fs, and the operator's <code>coatingQ</code>; the instantaneous limit (generation from the carrier standing wave, read-out with r(omega) / r(omega_c)) equals Level 1 on a 40-layer mirror as the time step goes to 0 (the difference is Level 1's half-step lag, first order in dt); depth quadrature converged at 2 panels per half period; avalanche and recombination per depth against an RK4 solution of the linear rate equation; the bandwidth term warns for Level 1 on a flat mirror at 20 fs and not for Level 1.5; a Gires-Tournois mirror with the carrier at its group-delay minimum warns (chi over the band); one warning for 46 copies without a compile key, one more per pulse duration, none backward; rms-equivalent tau_TL of a two-peaked spectrum; GD of a half-wave layer against the Airy derivative (negative); a gammaTable runs Level 1</td>
+<td>density 2 %, loss 3 %, blue shift 6 % (8 % at 20 fs); 3 %; 1e-4 of the change; 1e-3; 1.5 %; warning counts; 1e-3; 1e-6</td>
+</tr>
+<tr>
+<td>Level 1.5 coating carriers against independent references (<code>CoatingCarrierReferenceTests</code>, 11)</td>
+<td>the carrier-resolved first-order reflection (real field, born-at-rest Drude current, K-photon current) without the FDTD's period average on three stacks at 30 and 120 fs, and a half-period lag that the gate must catch; a uniform thin layer against the Airy standing wave, the core bulk rate equation, the closed-form Drude change and the photon + drift-energy budget; p light with Ez, an absorbing layer and two carrier materials with their own collision times against a sliced transfer matrix; reflected drop = absorbed energy (Poynting) on a 40-layer mirror and the loss-budget booking; the time-window wrap-around warning on a Gires-Tournois mirror; weak-reflection bins; the sub-step cap, memory limits and solved band; the bandwidth of a noisy spectrum (threshold, floor, window); the higher orders against the FDTD at a carrier change of 0.05 and 0.1</td>
+<td>0.5 %; 1e-4, 0.5 %, 0.5 %; 1 %, 1 %, 0.5 %; 0.2 %, 1e-9; warning; exact; as stated; 1 %; 7-20 % (measured)</td>
+</tr>
+<tr>
+<td>HITRAN speed and cache (<code>HitranSpeedTests</code>, 7 + 1 opt-in)</td>
+<td>parallel bin-major line sum = a line-by-line reference loop and = one thread, bit for bit; unsorted axis = sorted axis permuted; cached = uncached bit for bit (and through <code>IRefractiveIndex</code> / <code>IAttenuation</code>); models of the same air share file read, prepared lines and line sum; temperature, pressure, humidity, cutoff, one interior grid frequency, a rewritten line file and a partition file each make a new key; byte bound and LRU; 16 threads on one key compute once; an 8-gap cell with a model per gap gives the same composite field with the cache on and off; opt-in timing table with real lines (<code>ULTRAFAST_HITRAN_BENCH=1</code>)</td>
+<td>bit for bit</td>
+</tr>
+<tr>
+<td>HITRAN FID diagnostics (<code>HitranFidTests</code>, 6; Python <code>test_hitran_fid.py</code>)</td>
+<td>command <code>hitran.fid</code>: <strong>a single thin Lorentzian line gives the analytic FID amplitude (window energies) and decay (power 1/(2 Gamma), field 1/Gamma)</strong>; initial amplitude <code>1e4 c S</code> independent of the width; two bands give their analytic energies and shares summing to 1; pressure scan decay ~ 1/p; command against a full tail-ledger run; bad windows rejected with a message</td>
+<td>3 % energy, 2 % decay, 6 % full run</td>
+</tr>
+<tr>
+<td>Pedestal decomposition (<code>PedestalDecompositionTests</code>, 7; Python <code>test_pedestal_decomposition.py</code>)</td>
+<td><code>analysis.pedestalDecomposition</code>: <strong>NNLS recovers known non-negative coefficients to 1e-10 and clamps a negative solution</strong>; <strong>a pre-pulse of relative intensity 1e-3 and a plate ghost (R^2 at 2 n_g d / c) are recovered per window (0.1 %, 3 %), the interaction is 0 where one source acts and equals the product of the two satellites in the third window (10 %)</strong>; a synthetic pedestal 0.5 x input + 2 x ghosts is fitted to scales 0.5 and 2 (1e-6); the source switches edit only what the source is; <strong>the <code>ultrafast run</code> branch (files, compile, run, write) gives the same energies</strong></td>
+<td>analytic satellite energies; exact linear algebra</td>
+</tr>
+<tr>
+<td>Cross-correlator (TOCC) (<code>ToccInstrumentTests</code>, 12)</td>
+<td><code>crossCorrelator</code> gate response, kappa, noise floor, satellite finder: <strong>a pulse with a post-pulse of 1e-2 at 5 ps gives the real feature at +5 ps of level 1e-2 and the artefact at -5 ps of level 1e-4 (2 %, one 20 fs step), flagged as a ghost of the post-pulse, with the expected ghost level e^2 and position</strong>; kappa = sqrt(2/3) (Gaussian, 0.3 %) and sqrt(a / (a + c)) for Gaussian gate responses (0.5 %); sinc^2 half power and first zero; floor estimate from the quiet readings (8 %); a pre-pulse artefact at +T; Gaussian probe response (0.5 %); plate-ghost source matching; <code>instrument:NAME/response</code> fit path</td>
+<td>analytic gate algebra, Gaussian integrals</td>
+</tr>
+<tr>
+<td>release assets and installer (<code>test_release.py</code>)</td>
+<td>component resolution (dotted names, dependencies, excludes, <code>all</code> without <code>media</code>, platform choice, conflicts); <code>install.py</code> against a local release: select, add, upgrade, uninstall leaves nothing, a changed file is kept, a file it did not install is not overwritten, hash mismatch installs nothing, unsafe paths and ZOS-API archives refused; the ZOS-API gate finds a planted file in an archive and in a wheel inside one; manifest merge; the git sparse checkout and uninstall in a temporary repository; the packager writes and installs real source assets</td>
+<td>exact</td>
+</tr>
+<tr>
+<td>release packaging</td>
+<td><code>build/package.py</code>: platform aliases, plugin selection, ZOS-API assemblies never copied, the wheel writer (metadata, extras, entry point, RECORD hashes), dry run (Python <code>test_packaging.py</code>)</td>
+<td>exact</td>
+</tr>
+<tr>
+<td>cross-code</td>
+<td>N ~ 2.4 higher-order soliton with TOD and self-steepening vs <strong>pyNLO</strong>: bulk medium and <code>fiber</code> element, no Raman, Blow-Wood Raman, Lin-Agrawal Raman (pyNLO's weights), flat gain</td>
+<td>&lt; 0.3 % (gain 0.5 %)</td>
+</tr>
+<tr>
+<td>cross-code</td>
+<td>spatial engine vs <strong>LightPipes</strong> (<code>test_lightpipes.py</code>, skipped without it): fluence maps through free space, lenses, cylinder, curved mirror, tilt, decentre, HG, eight Zernike terms, vortex handedness, axicon, apertures, double slit, Talbot, glass; branched Mach-Zehnder vs <code>BeamMix</code> with tilt and phase; tracked Gaussian vs wave optics</td>
+<td>0.1 % smooth beams; 3 to 10 % hard edges, limited by LightPipes' 0/1 masks at N = 256</td>
+</tr>
+<tr>
+<td>cross-code</td>
+<td>Raman soliton self-frequency shift, T0 = 50 fs, N = 1, 3 to 6 m (<code>test_raman_shift.py</code>, slow): engine vs <strong>pyNLO</strong> rate (1 %), vs the exact-gain rate of a fixed-width soliton <code>-γ f_R ∫ (h_R * P) P' dt / E</code> (3 %), Gordon's first-moment rate 20-30 % low; the exact rate reduces to Gordon's for a narrow response (1 %)</td>
+<td>0.3 % ... 3 %</td>
+</tr>
+<tr>
+<td>cross-code</td>
+<td>branched arms vs <strong>pyNLO</strong> (<code>test_pynlo_branched.py</code>): a fibre after a splitter, before one, and in both arms of a Mach-Zehnder</td>
+<td>0.5 %</td>
+</tr>
+<tr>
+<td>cross-code</td>
+<td>DFG 1064 + 1550 → 3.39 µm in MgO:PPLN vs <strong>pyNLO</strong> three-wave mixing (energies, idler spectrum)</td>
+<td>0.1-0.7 % small signal, 0.5 % at gain 50</td>
+</tr>
+</tbody>
+</table>
+<h2 id="shards-how-ci-splits-the-c-suite">Shards (how CI splits the C# suite)<a class="headerlink" href="#shards-how-ci-splits-the-c-suite" title="Permanent link">&para;</a></h2>
+<p><code>--shard i/n</code> (1 &lt;= i &lt;= n) runs the tests whose name <code>Class.Method</code> hashes (FNV-1a, so the same on every platform and run) to shard <code>i</code>.
+The shards partition the test set exactly (checked by <code>FoundationTests.TestShards_PartitionTheTestSetExactly</code>), have about equal
+numbers of tests and do not move when other tests are added. It combines with a filter and with <code>--slow</code>; <code>--list</code> prints the selected
+names without running them. CI uses 5 shards for the coverage run, 3 for the slow suite on Mono (net48) and 2 for the slow suite on
+net10.0, so no job runs longer than about 40 minutes. A run without <code>--shard</code> runs everything.</p>
+<h2 id="coverage">Coverage<a class="headerlink" href="#coverage" title="Permanent link">&para;</a></h2>
+<p>The CI jobs <code>coverage-csharp</code> (5 shards), <code>coverage-python</code> and <code>coverage</code> (merge of the shards with <code>dotnet-coverage merge</code>, and the summary) measure how much of the code the tests run and keeps the reports; it applies no threshold, so it never
+fails a build on a number. The C# suite (net10.0, the slow tests not included) runs under <code>dotnet-coverage</code>, installed as a dotnet tool and not
+as a package reference; the Python tests run under <code>pytest-cov</code> with the pyNLO and LightPipes cross-checks left out. The job
+prints one line per suite (<code>coverage: Python tests: lines 90.4 %, ...</code>), appends a table to the job summary and uploads the Cobertura XML files as the
+artefact <code>coverage-report</code>. The line comes from <code>python build/coverage_summary.py</code>; an empty report makes that step fail, so a profiler
+that did not attach cannot pass as 100 %.</p>
+<table>
+<thead>
+<tr>
+<th>suite</th>
+<th>lines</th>
+<th>branches</th>
+<th>how measured</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C# tests</td>
+<td>86.2 %</td>
+<td>73.0 %</td>
+<td>CI job <code>coverage</code> on Linux, 2026-12-01, commit <code>c25253f</code> (net10.0, slow tests not included; <code>dotnet-coverage</code> cannot attach its profiler on the maintainer's Mac, so the number comes from CI)</td>
+</tr>
+<tr>
+<td>Python tests (<code>python/src/ultrafast</code>)</td>
+<td>90.4 %</td>
+<td>not measured</td>
+<td>the same CI run (pyNLO and LightPipes cross-checks left out); 90.2 % locally on macOS arm64 before</td>
+</tr>
+</tbody>
+</table>
+<p>To measure Python yourself: <code>pip install pytest-cov</code> and, in <code>python/</code>, <code>python -m pytest tests -k "not pynlo and not lightpipes" --cov=ultrafast --cov-report=term</code>.</p>
+<h2 id="verified-status">Verified status<a class="headerlink" href="#verified-status" title="Permanent link">&para;</a></h2>
+<p>The last recorded runs, which the README badges follow:</p>
+<table>
+<thead>
+<tr>
+<th>check</th>
+<th>result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C# tests (<code>--slow</code>, net10.0)</td>
+<td>1073 passed, 0 failed, 2 skipped (no usable second GPU back-end on the test machine)</td>
+</tr>
+<tr>
+<td>Python tests (<code>python/tests</code>, with pyNLO)</td>
+<td>665 passed, 0 failed (12 skipped: optional cross-checks)</td>
+</tr>
+<tr>
+<td>component checks (<code>tests/components/</code>)</td>
+<td>1695 of 1695</td>
+</tr>
+<tr>
+<td>paper replications (<code>docs/papers/</code>)</td>
+<td>12 paper folders, each with its <code>paper.json</code> and comparison</td>
+</tr>
+<tr>
+<td>platforms</td>
+<td>macOS arm64 (Apple M3, OpenCL and Metal devices), Windows with an NVIDIA RTX 3060 Ti (CUDA and OpenCL), Linux CI (PoCL)</td>
+</tr>
+</tbody>
+</table>
+<p>The changelog (<code>CHANGELOG.md</code> in the repository root) records the counts of each release. Checks that need hardware
+the maintainers may lack are listed in the internal hardware checklists (<code>docs/design/hardware-checklists.md</code>).</p>
+<h2 id="pynlo">pyNLO<a class="headerlink" href="#pynlo" title="Permanent link">&para;</a></h2>
+<p><code>python/tests/test_pynlo.py</code> runs the same fibre in pyNLO and UltrafastEngine (identical grid, dispersion, gamma,
+self-steepening, Raman model, gain) and compares temporal profiles, spectra, energy and peak power -- once as a bulk
+medium with a constant beam, and once through the <code>fiber</code> element. Agreement is better than 0.3 % (L1 distance of the
+profiles) with and without Raman. Two details matter at that level: the engine normalises the sampled Raman kernel on
+the time grid (as pyNLO does), and pyNLO's "full" (Lin-Agrawal) model carries a unit-dependent normalisation of its
+oscillator part, which the test reproduces with explicit weights (<a href="../../reference/fibers/#compared-with-pynlo">Fibres</a>). pyNLO is optional: set <code>PYNLO_SRC</code> to a checkout's <code>src</code> (fetch the pinned commit with
+<code>python python/tools/get_pynlo.py</code>); the test applies small shims for current NumPy/SciPy.</p>
+<p><code>python/tests/test_pynlo_dfg.py</code> compares the crystal element with pyNLO's <code>dfg_problem</code> (Boyd's coupled-amplitude
+equations, domain-resolved poling, plane-wave coupling at the pump waist). The engine is set up identically:
+<code>MgO:LiNbO3</code> at 24.5 °C (same Gayer Sellmeier), <code>deffPmPerV</code> 14.9, pyNLO's period (designed with ΔkL = 3.2),
+<code>qpm.model: "domains"</code> with <code>phaseDeg: 90</code>, <code>overlap: {"model": "planeWave", "radiusM": 100e-6}</code>, <code>chi3: false</code>.
+pyNLO's three-wave code needs a few more shims (the Python-2 <code>exceptions</code> module, a NumPy stand-in for two
+pyfftw calls), applied by <code>conftest.import_pynlo()</code>; the high-gain case is slow (<code>ULTRAFAST_SLOW=1</code>).
+| grid, carrier and solver accuracy (<code>GridSolverTests</code>, <code>BeamSourceTests</code>) | pulse centred on the requested carrier; pure SPM phase = γPL on every grid at 515 nm, 1030 nm and 2 µm; grating angular dispersion = grating equation (1e-6); round aperture on an elliptical beam = 2-D quadrature; strongly phase-mismatched SHG follows sin² at the default stepper; delayed-response memory in the planned window; element-level <code>selfSteepening</code>; D(λ) table β2 (2e-4); zero-frequency warning; binaryPhase edge loss | 1e-6 ... 3 % |
+| pulses near one optical cycle (<code>OneCycleTests</code>) | 1.5-cycle SPM reaching zero frequency: the positive-frequency envelope equation keeps energy (self-steepening off) and photon number (on) and equals an independent RK4 of dA/dz = i γ P₊[|A|²A]; carrier-resolved field against the exact simple wave e = e0(t − κ e² z) at B = 0.1 (the envelope model fails it); field-path bookings: input at ω ≤ 0, light below the band, out-of-band energy booked once, third-harmonic note from the harmonic's band | 1e-6, 1e-5, 1e-4; 2 % (observed 5e-4); 1e-9, 1e-3 |
+| carrier-resolved XPW (<code>CarrierXpwTests</code>) | the vector real-field operator of a cubic (m3m) crystal, mapped to the envelope band, against the envelope vector operator (Kerr, self-steepening, Hellwarth Raman), and the vector form with y = 0 against the scalar field form; a 200 fs pulse through 1 cm of BaF2 (x input, 22.5°) against the envelope model, every sample of A_x and A_y, the XPW energy and B; low-conversion XPW fraction (B σ_e sin 4β / 4)² / √3 (BaF2; a Raman host with σ_e = (1 − fR) σ), none at 0° and 45°; isotropic medium stays scalar; an extra time response is refused; elliptical input (30 deg, ellipticity 0.4) against the envelope model and the field model conserves the energy (1e-6); eight vector z snapshots: A_y grows linearly with z (1 %), the spectral energy is constant (1e-6), snapshots = envelope snapshots (1e-6), the last is the output | 1e-10 (Kerr), 1e-5 (Raman, kernels on two grids), 1e-12; 1e-6 of the peak field (observed 3.6e-7), 1e-4, 1e-3; 1 % (observed 4e-4); exact |
+| birth phase of tunnelling electrons (<code>BirthPhaseTests</code>) | the mean drift energy f U_p of Corkum (1993) over the quasi-static ADK rate: f against its tunnel limit 3F/κ³ and the table against the quadrature; carrier-resolved ADK (argon, 2 µm, 10¹⁴ W/cm²) against Ip + f U_p per electron, the error falling as dt² with <code>fieldHarmonic</code>; the envelope model with f against the carrier-resolved one and against Ip + f U_p | 2 %, 1e-4; 3 %, 1 %; 3 %, 2 % |
+| delayed-response window planning (<code>GridSolverTests.DelayedResponseWithANarrowRevival_TheWindowHoldsTheRevival</code>, <code>GridSolverTests.TimeResponseCallback_DeclaredMemory_IsHeldByTheWindow</code>, <code>GridSolverTests.ResponseMemory_OfSmoothResponses_IsTheOriginalValue</code>, <code>GasTests.RotationalRaman_RevivalActsOnAProbeAtTheRevival_AndTheWindowNeedsNoRoomForIt</code>) | a 20 fs revival at 10.1 ps in a Raman kernel is found (memory within 2 %) and held: centroid shift and rms broadening equal those of a window four times larger (the old 6.2 ps plan gave a 42 % larger red shift), and a manual or <code>grid.maxN</code>-limited window warns with the size it needs; a callback with <code>memoryS</code> likewise; every built-in and catalogue Raman kernel keeps its original memory (bit-identical grids); N2: a probe at the 8.38 ps revival gets the phase k0 L (R ⊛ I)(t), and a window shorter than the revival gives the same result as one four times larger | 1e-6; exact; 2 % of the phase swing |
+| instrument fixes (<code>InstrumentFixesTests</code>) | energy-meter band edges vs the Gaussian CDF (0.5 %); interferometric autocorrelator peak : background = 8 for five pulses; cross-correlator trace / floor / report consistent with <code>resolutionS</code>; gate-arm plate ghosts at R^(2k) | 0.2 ... 3 % |
+| Instrument read-outs on the device (<code>ReadoutDeviceTests</code>, gpu category) | FROG (SHG, PG), d-scan and cross-correlator traces on the device = the CPU read-out to 1e-9; batched row transforms = <code>SpectralTransform</code> per row and a round trip to 1e-12; below <code>gpuMinPoints</code> and with the <code>cpu</code> back-end the read-out runs on the CPU and is bitwise the CPU one, with the reason in <code>BatchTransforms.LastReason</code> |; with every device slot busy an explicit back-end waits for the slot (the read-out finishes when it is released) and <code>auto</code> falls back to the CPU with the reason <code>all device slots busy</code> and the CPU result bitwise (the <code>auto</code> half runs only where <code>auto</code> selects a device, not on PoCL)
+| FROG kinds and retrieval (<code>FrogKindsTests</code>, <code>MultiTraceRetrievalTests</code>, <code>python/tests/test_retrieve_kinds.py</code>) | PG and SD trace centroid slopes 2b/3 and 4b/3 (Kane &amp; Trebino 1993, App. C); XFROG slope and sum frequency; PCGPA and ePIE retrieval of ±300 fs² pulses with the sign; kind inference; double FROG retrieves the right time direction in six of six starts (Kida et al. 2014); two traces only: wide starts reach the truth, default starts do not | 2 ... 6 % |
+| pulses near one optical cycle (<code>OneCycleTests</code>) | 1.5-cycle SPM reaching zero frequency: the positive-frequency envelope equation keeps energy (self-steepening off) and photon number (on) and equals an independent RK4 of dA/dz = i γ P₊[|A|²A]; carrier-resolved field against the exact simple wave e = e0(t − κ e² z) at B = 0.1 (the envelope model fails it); field-path bookings: input at ω ≤ 0, light below the band, out-of-band energy booked once, third-harmonic note from the harmonic's band; the radial model keeps the energy and flags <code>zeroFrequency</code> | 1e-6, 1e-5, 1e-4; 2 % (observed 5e-4); 1e-9, 1e-3 |
+| carrier-resolved XPW (<code>CarrierXpwTests</code>) | the vector real-field operator of a cubic (m3m) crystal, mapped to the envelope band, against the envelope vector operator (Kerr, self-steepening, Hellwarth Raman), and the vector form with y = 0 against the scalar field form; a 200 fs pulse through 1 cm of BaF2 (x input, 22.5°) against the envelope model, every sample of A_x and A_y, the XPW energy and B; low-conversion XPW fraction (B σ_e sin 4β / 4)² / √3 (BaF2; a Raman host with σ_e = (1 − fR) σ), none at 0° and 45°; isotropic medium stays scalar; an extra time response is refused | 1e-10 (Kerr), 1e-5 (Raman, kernels on two grids), 1e-12; 1e-6 of the peak field (observed 3.6e-7), 1e-4, 1e-3; 1 % (observed 4e-4); exact |
+| birth phase of tunnelling electrons (<code>BirthPhaseTests</code>) | the mean drift energy f U_p of Corkum (1993) over the quasi-static ADK rate: f against its tunnel limit 3F/κ³ and the table against the quadrature; carrier-resolved ADK (argon, 2 µm, 10¹⁴ W/cm²) against Ip + f U_p per electron, the error falling as dt² with <code>fieldHarmonic</code>; the envelope model with f against the carrier-resolved one and against Ip + f U_p; finite collision time (inverse bremsstrahlung against ∫σρI dt, 4 %), air with two channels, the radial model across a Gaussian beam (2 %), the coarse-grid warning and its estimate 110 / S² (30 %) | 2 %, 1e-4; 3 %, 1 %; 3 %, 2 % |
+| delayed-response window planning (<code>GridSolverTests.DelayedResponseWithANarrowRevival_TheWindowHoldsTheRevival</code>, <code>GridSolverTests.TimeResponseCallback_DeclaredMemory_IsHeldByTheWindow</code>, <code>GridSolverTests.ResponseMemory_OfSmoothResponses_IsTheOriginalValue</code>, <code>GasTests.RotationalRaman_RevivalActsOnAProbeAtTheRevival_AndTheWindowNeedsNoRoomForIt</code>) | a 20 fs revival at 10.1 ps in a Raman kernel is found (memory within 2 %) and held: centroid shift and rms broadening equal those of a window four times larger (the old 6.2 ps plan gave a 42 % larger red shift), and a manual or <code>grid.maxN</code>-limited window warns with the size it needs; a callback with <code>memoryS</code> likewise; every built-in and catalogue Raman kernel keeps its original memory (bit-identical grids); N2: a probe at the 8.38 ps revival gets the phase k0 L (R ⊛ I)(t), and a window shorter than the revival gives the same result as one four times larger | 1e-6; exact; 2 % of the phase swing |
+| instrument fixes (<code>InstrumentFixesTests</code>) | energy-meter band edges vs the Gaussian CDF (0.5 %); interferometric autocorrelator peak : background = 8 for five pulses; cross-correlator trace / floor / report consistent with <code>resolutionS</code>; gate-arm plate ghosts at R^(2k) | 0.2 ... 3 % |
+| Instrument read-outs on the device (<code>ReadoutDeviceTests</code>, gpu category) | FROG (SHG, PG), d-scan and cross-correlator traces on the device = the CPU read-out to 1e-9; batched row transforms = <code>SpectralTransform</code> per row and a round trip to 1e-12; below <code>gpuMinPoints</code> and with the <code>cpu</code> back-end the read-out runs on the CPU and is bitwise the CPU one, with the reason in <code>BatchTransforms.LastReason</code> |
+| FROG kinds and retrieval (<code>FrogKindsTests</code>, <code>MultiTraceRetrievalTests</code>, <code>python/tests/test_retrieve_kinds.py</code>) | PG and SD trace centroid slopes 2b/3 and 4b/3 (Kane &amp; Trebino 1993, App. C); XFROG slope and sum frequency; PCGPA and ePIE retrieval of ±300 fs² pulses with the sign; PCGPA on a simulated SPM trace whose centroid is off a column reaches 1e-7 (<code>RetrievalTests</code>); kind inference; double FROG retrieves the right time direction in six of six starts (Kida et al. 2014); two traces only: wide starts reach the truth, default starts do not | 2 ... 6 % |
+| Retrieval from the command line (<code>CliRetrieveTests</code>) | <code>ultrafast retrieve</code> per mode on files: PCGPA and ePIE (SHG-FROG), d-scan with a fundamental spectrum file, XFROG with a measured gate spectrum file (both chirp signs recovered), <code>multiFrog</code> from a spec file with relative paths (both pulses with their chirp sign) | 3 ... 8 % |
+| materials and crystals (<code>MaterialsCrystalsTests</code>, <code>NerTests</code>) | KDP d_eff ∝ sin 2φ for every φ at fixed θ; CS2 index (Kedenburg, handbook) and GDD (0.3 %); orientational CS2 response and circular/linear phase; <code>anisotropicFraction</code> b ∈ {0, 0.25, 1, 1.5} against the Hellwarth tensor; cubic Kerr: XPW ∝ sin²(4β) in a [001] cut, SPM index 1 − (σ/2) sin²2β, P/P_cr with the same factor (1e-6), a scalar transverse model is refused; BaF2 index | 0.3 ... 4 % |
+| multi-pass cell mode and single-shot correlator (<code>CellModeTests</code>, <code>SingleShotCorrelatorTests</code>, <code>python/tests/test_cells.py</code>) | empty cell vs Kogelnik-Li (1e-9); Herriott closure Nθ = 2πk; thin Kerr lens shift (0.3 %); second-moment Kerr lens vs the radial model (rms radius 0.3 %); single-shot window and resolution vs Ma et al. 2018 eqs. 1-2 (1e-9); a pre-pulse at the right position; area conservation; spatial SFG of crossed beams | 1e-9 ... 3 % |
+| multipass cell toolkit (<code>python/tests/test_multipass.py</code>, 15) | ABCD eigenmode vs Kogelnik-Li (equal and unequal mirrors, 1e-9); Herriott re-entrance (confocal 4 passes, 6 / 10 / 18 / 46 passes) with the ray closing; per-pass radii periodic with the round-trip Gouy phase; Kerr limit f = L/4 vs an independent matrix trace; second-moment lens 4x weaker; off-centre limit and self-consistent Kerr mode | 1e-9 ... 1e-12 |
+| single-shot correlator, crystal propagated (<code>SingleShotPropagationTests</code>) | thin crystal: trace = <code>crossCorrelator</code> third-order correlation (1e-6 of the peak, pulse with a pre-pulse); signal fluence = undepleted plane-wave SFG law (1e-6); thick crystal (slow): FWHM = geometric resolution L |dz_T - dz_S| / c (5 %), step doubling (1e-4); strong drive: depletion, Manley-Rowe photon balance (1e-5); strong drive (more than 10 % of the photons converted, dispersion-free crystal, symmetric crossing): the signal fluence at zero delay = an independent RK4 three-wave solver (1e-4) | 1e-6 ... 5 % |
+| single-shot correlator, detection effects (<code>SingleShotDetectionTests</code>) | face-reflection ghosts at 2 n L / (c cos a) with intensity R² (main + R_T² S(τ − Td) + R_S² S(τ + Td) + R_T² R_S² S(τ)), Fresnel default R, propagated = analytic ghost trace in the thin limit; scatter floor f 2σ√π / T (Gaussian); stripe pixel fractions and correction; fibre average over the cores | 1e-12 ... 2e-3 |
+| reference audit fixes (<code>ReferenceAuditTests</code>, 9; <code>python/tests/test_calc.py</code>, <code>test_plot_styles.py</code>) | registry defaults against the code (<code>system.version</code>, <code>topology</code>, <code>dispersionSource</code>, <code>seedNoise</code>, pump <code>order</code>); every declaration link names an existing page; <code>substrates</code> and <code>topology</code> are known top-level keys; user crystal class inferred from <code>ny</code> / <code>nx</code>+<code>nz</code> with a note on disagreement; XY-plane <code>detuneDeg</code> follows sinc²(Δk L / 2) through φ; memory estimate counts 10 M × N arrays of a nonlinear spatial element and a vector <code>auto</code> profile twice; oscillator element-level convergence keys; CLI energy line prints a large gain as a factor; <code>two_lens_match</code> note without a root; GIF over budget warns |
+| Python package structure (<code>test_structure.py</code>) | every public name of 2.2.0 still imports (committed list, 13 modules); <code>ultrafast.diagram</code> warns and is the new module; <code>import ultrafast</code> loads neither matplotlib nor Pillow and raises no warning; CapWords names are the builder functions; every public builder is grouped or on the build-only list | exact |
+| Zernike, plots and animation (<code>test_zernike.py</code>) | Noll table; orthonormality over the unit disc by polar quadrature; fit recovers coefficients (off-centre pupil, NaN points); rms and Maréchal Strehl; <strong>the Python fit of the engine's <code>wavefrontSensor</code> map equals the sensor's coefficients</strong>; a complex field's phase is the wavefront; GIF frames, size, loop and a held last frame; size budget check | 1e-12 ... 1e-6 |
+| Computing examples (<code>test_computing.py</code>) | the numpy twin of a 4f system (inversion through the origin); <strong>a lens at f = N dx² / λ is the DFT matrix</strong> (correlation &gt; 0.9999); the shift theorem moves the image by 3 pixels (0.05 px); each example's own checks (matched filter peaks at the pixel of each T, convolution theorem, circulant matrix, scaling) | 2e-2 ... 5e-2 |
+| Examples wheel (<code>test_examples_package.py</code>) | <code>build/package.py --examples-wheel</code> metadata and contents (no results, figures scripts or ZOS-API files); <code>ultrafast-examples list</code> / <code>copy</code> bring dependencies and shared files; <code>run</code> executes the README commands in a copy | exact |</p>
+<h2 id="adding-tests">Adding tests<a class="headerlink" href="#adding-tests" title="Permanent link">&para;</a></h2>
+<p>Every physics feature comes with a test against an analytic result, a conservation law, or another code.
+Prefer small grids (N &lt;= 4096) and mark anything over ~10 s as <code>[Test(Slow = true)]</code>.</p>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../style/" class="btn btn-neutral float-left" title="Style guide"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../component-tests/" class="btn btn-neutral float-right" title="Component tests">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../style/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../component-tests/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

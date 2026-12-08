@@ -1,0 +1,860 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/tutorials/new/08-many-runs-fast/" />
+      <link rel="shortcut icon" href="../../../img/favicon.ico" />
+  <meta name="description" content="Tutorial 8 -- Many runs, fast: scans, parallel runs and the GPU Goal: map the bench cell over argon pressure and pulse energy with 25 runs, see what the st..." />
+
+  <title>Tutorial 8 -- Many runs, fast: scans, parallel runs and the GPU - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../../css/theme.css" />
+    <link rel="stylesheet" href="../../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../../css/brand.css" rel="stylesheet" />
+        <link href="../../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Tutorial 8 -- Many runs, fast: scans, parallel runs and the GPU";
+        var mkdocs_page_input_path = "tutorials/new/08-many-runs-fast.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/tutorials/new/08-many-runs-fast/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Tutorial 8 -- Many runs, fast: scans, parallel runs and the GPU - UltrafastEngine" />
+  <meta property="og:description" content="Tutorial 8 -- Many runs, fast: scans, parallel runs and the GPU Goal: map the bench cell over argon pressure and pulse energy with 25 runs, see what the st..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/tutorials/new/08-many-runs-fast/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="Tutorial 8 -- Many runs, fast: scans, parallel runs and the GPU - UltrafastEngine" />
+  <meta name="twitter:description" content="Tutorial 8 -- Many runs, fast: scans, parallel runs and the GPU Goal: map the bench cell over argon pressure and pulse energy with 25 runs, see what the st..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../../..">
+          <img src="../../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../plugins/installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../../.." class="icon icon-home" aria-label="Docs"></a></li>
+      <li class="breadcrumb-item active">Tutorial 8 -- Many runs, fast: scans, parallel runs and the GPU</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/tutorials/new/08-many-runs-fast.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../../index.html"><img src="../../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="tutorial-8-many-runs-fast-scans-parallel-runs-and-the-gpu">Tutorial 8 -- Many runs, fast: scans, parallel runs and the GPU<a class="headerlink" href="#tutorial-8-many-runs-fast-scans-parallel-runs-and-the-gpu" title="Permanent link">&para;</a></h1>
+<p><strong>Goal:</strong> map the bench cell over argon pressure and pulse energy with 25 runs, see what the study costs in time and memory, and run the same cell on the GPU of this Mac.</p>
+<p>One run answers one question: what does this cell do at 2 bar and 200 µJ? A design needs the shape of the answer: where the cell compresses well, where it breaks the budget, and what you pay in time for the map. A <strong>study</strong> is the engine's way to ask that question at many points with one file. After this tutorial you can write a scan, predict what it costs, and decide whether a GPU helps for your cell. The GPU answer is less obvious than it looks: on this Mac and for this cell it is slower, and you see why.</p>
+<p>You need tutorials 1 to 6. The study needs nothing else. The GPU step needs the <code>gpu</code> plugin and a device that <code>ultrafast devices</code> lists. The files are in <code>docs/tutorials/new/files/</code>. Run the commands from that folder.</p>
+<p>Two terms are used throughout. A <strong>frozen grid</strong> is the single time grid that a study uses for all its points, sized for the widest point. A <strong>back-end</strong> is the code that does the arithmetic of a run: the CPU by default, or a GPU.</p>
+<h2 id="requirements">Requirements<a class="headerlink" href="#requirements" title="Permanent link">&para;</a></h2>
+<p>The study runs on the CPU with no plugin. The GPU step needs the <strong>gpu plugin</strong>: <code>ultrafast plugins list</code> must show <code>gpu</code>. The plugin is part of a source build made with <code>./setup.sh --cli --python --plugins gpu</code> (or <code>--plugins fitting gpu</code> for both steps), or of a release install (<a href="../../../install/">Install</a>). On this Mac the device is the Apple M3 GPU, which the plugin reaches through Metal. On a machine without a usable device the GPU lines report why and the CPU results stay.</p>
+<h2 id="files-you-get">Files you get<a class="headerlink" href="#files-you-get" title="Permanent link">&para;</a></h2>
+<p>You use these files:</p>
+<ul>
+<li><code>study-08.json</code>: the study: 5 pressures × 5 energies of the cell of tutorial 6, four runs at a time, three outputs.</li>
+<li><code>run-08-metal.json</code>: the run of tutorial 6 with a <code>compute</code> block that asks for the Metal device in single precision.</li>
+<li><code>t08.py</code>: the Python track: a scan with <code>uf.scan</code>, a memory estimate, and the same run on the CPU and the GPU.</li>
+</ul>
+<p><code>bench-06.ufs</code> and <code>run-06.json</code> from tutorial 6 are used as they are.</p>
+<h2 id="1-the-question-and-the-study-file">1. The question and the study file<a class="headerlink" href="#1-the-question-and-the-study-file" title="Permanent link">&para;</a></h2>
+<p>The question is where the cell is useful: how the compressed pulse depends on the argon pressure and on the pulse energy. A study answers it with one run per point of a grid. The study file names the system, the run and the parameters:</p>
+<pre class="highlight"><code class="language-jsonc">"mode": "scan",
+"sampling": "grid",
+"parallel": 4,
+"parameters": [
+  { "path": "system/materials/Ar2bar/gas/pressureBar", "min": 1.5, "max": 3.5, "points": 5 },
+  { "path": "pulse/energyJ", "min": 100e-6, "max": 300e-6, "points": 5 }
+],
+"outputs": [
+  "instrument:ideal_compressor/compressedFwhmS",
+  "instrument:ideal_compressor/compressedPeakPowerW",
+  "record:pass20/cumulativeBIntegralRad"
+]</code></pre>
+<ul>
+<li><code>mode</code> <code>scan</code>: every combination of the grid points. The other modes are <code>optimize</code> and <code>sensitivity</code> (<a href="../../../reference/studies/#modes">Parameter studies</a>).</li>
+<li><code>sampling</code> <code>grid</code>: 5 points per parameter, 25 runs in all. <code>random</code>, <code>lhs</code> and <code>sobol</code> take a <code>samples</code> count instead.</li>
+<li><code>parallel</code> 4: four runs at the same time. Each run also uses several cores for its FFTs.</li>
+<li><code>parameters</code>: a path to a number in the files. <code>system/materials/Ar2bar/gas/pressureBar</code> is the cell's gas pressure in the system file; <code>pulse/energyJ</code> is the energy in the run spec (<a href="../../../reference/studies/#parameters">Parameters</a>).</li>
+<li><code>outputs</code>: what to read from each run. <code>instrument:NAME/key</code> reads a number an instrument reports, <code>record:ID/key</code> reads one element's record. <code>record:pass20/cumulativeBIntegralRad</code> is the B-integral of the cell up to pass 20, the whole cell (<a href="../../../reference/studies/#outputs">Outputs</a>).</li>
+</ul>
+<p>The study file lists only the outputs it needs, so the spectrometer and the pulse summary of tutorial 6 are not part of this study: the Python track keeps only the compressor.</p>
+<h2 id="2-estimate-before-you-run">2. Estimate before you run<a class="headerlink" href="#2-estimate-before-you-run" title="Permanent link">&para;</a></h2>
+<p>Each run keeps its pulses in memory. The engine estimates that before a run, and the Python track prints the estimate for the cell with the compressor: 2.10 MB. A study holds <code>parallel</code> whole runs at once, so four runs of 2.10 MB each need about 8.4 MB. This is small. The estimate becomes a limit only for large grids and spatial beams (<a href="../../../reference/memory/">Memory</a>).</p>
+<p>The time is the part to plan. A study's frozen grid is planned for the whole range: the planner compiles the two ends of every parameter, and the grid covers the longest window and the finest sampling among them. Here the widest pressure needs a longer window, so every point runs on a grid of 4096 samples, larger than the grid of the nominal run of tutorial 6. Read the grid in the study's notes:</p>
+<pre class="highlight"><code class="language-text">grid union: 2 of 6 range-end points need a larger window or finer sampling than the nominal point; the frozen grid is N = 4096, window 18.47 ps, dt 4.51 fs</code></pre>
+<p>The grid is the same for every point, so the points are comparable. It is also why the study is slower than 25 times a nominal run of tutorial 6 (about 0.6 s per run). Step 4 gives the numbers.</p>
+<p><strong>Predict.</strong> If one nominal run takes 0.6 s, 25 runs in series take 15 s. Will the study take longer or shorter than that with <code>parallel</code> 1? With <code>parallel</code> 4? Write down a number for each, then read step 4.</p>
+<h2 id="3-run-the-study">3. Run the study<a class="headerlink" href="#3-run-the-study" title="Permanent link">&para;</a></h2>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">CLI</label><label for="__tabbed_1_2">Python</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<pre class="highlight"><code class="language-bash">ultrafast study study-08.json -o results-08-scan</code></pre>
+<p>The command prints the number of evaluations and the time, then writes <code>study.csv</code> (one row per point), <code>study.json</code> (the parameters, the outputs, the notes and the time) and nothing else, because no array output was asked for. The first rows of <code>results-08-scan/study.csv</code>:</p>
+<pre class="highlight"><code class="language-text">system/materials/Ar2bar/gas/pressureBar,pulse/energyJ,instrument:ideal_compressor/compressedFwhmS,instrument:ideal_compressor/compressedPeakPowerW,record:pass20/cumulativeBIntegralRad,error
+1.5,0.0001,7.95108146E-14,930569957,...,
+1.5,0.00015,5.72238909E-14,1.85467682E+09,...,
+1.5,0.0002,4.32166191E-14,3.03049296E+09,...,</code></pre>
+<p>The <code>error</code> column is empty for every point that ran. A point that fails keeps its row, with the message in <code>error</code> and NaN in the outputs. In the first rows, the pressure is held at 1.5 bar while the energy rises from 100 µJ to 200 µJ: the compressed width falls from 79.5 fs to 43.2 fs and the compressed peak power rises from 0.93 GW to 3.03 GW.</p>
+</div>
+<div class="tabbed-block">
+<p><!-- snippet -->
+<pre class="highlight"><code class="language-python">import time
+
+import ultrafast as uf
+from ultrafast import build as b
+
+system = uf.System.load("bench-06.ufs")
+
+
+def run_spec(**extra):
+    """The pulse and the instruments of tutorial 6."""
+    return b.run_spec(
+        b.pulse(1.03e-6, 220e-15, energy=200e-6, rep_rate_hz=10e3, shape="sech2"),
+        name="bench-08",
+        physics=b.physics(selfSteepening=True, raman=False),
+        stepper={"method": "adaptive", "tolerance": 1e-6},
+        instruments=[b.instrument("compressor", name="ideal_compressor")],
+        **extra,
+    )
+
+
+# 1. the memory and the time of one run, before any run
+est = uf.estimate_memory(system, run_spec())
+print(f"one run: {est['totalBytes'] / 1e6:.2f} MB estimated")
+
+# 2. the scan: 5 pressures x 5 energies, four runs at a time
+axes = {"system/materials/Ar2bar/gas/pressureBar": [1.5, 2.0, 2.5, 3.0, 3.5],
+        "pulse/energyJ": [100e-6, 150e-6, 200e-6, 250e-6, 300e-6]}
+outs = ["instrument:ideal_compressor/compressedFwhmS", "instrument:ideal_compressor/compressedPeakPowerW",
+        "record:pass20/cumulativeBIntegralRad"]
+t = time.time()
+sc = uf.scan(system, run_spec(), axes, outs, parallel=4)
+fwhm = sc["instrument:ideal_compressor/compressedFwhmS"] * 1e15
+peak = sc["instrument:ideal_compressor/compressedPeakPowerW"] * 1e-9
+bint = sc["record:pass20/cumulativeBIntegralRad"]
+print(f"scan of {fwhm.size} runs: compressed FWHM from {fwhm.min():.1f} fs to {fwhm.max():.1f} fs")
+print("compressed FWHM in fs, rows: pressure (bar), columns: energy (uJ)")
+for i, p in enumerate(axes["system/materials/Ar2bar/gas/pressureBar"]):
+    print(f"  {p:.1f} bar " + " ".join(f"{v:7.2f}" for v in fwhm[i]))
+print(f"total B-integral of the cell at 2 bar, 200 uJ: {bint[1, 2]:.2f} rad; at 3.5 bar, 300 uJ: {bint[4, 4]:.2f} rad")
+print(f"peak power at 2 bar, 200 uJ: {peak[1, 2]:.2f} GW")
+
+# 3. the same run on the Apple GPU (Metal, single precision) and on the CPU
+cpu = uf.run(system, run_spec())
+gpu = uf.run(system, run_spec(compute={"backend": "metal", "precision": "single"}))
+dE = abs(gpu.summary["output"]["energyJ"] - cpu.summary["output"]["energyJ"])
+print(f"energy CPU {cpu.summary['output']['energyJ']:.10G} J, Metal {gpu.summary['output']['energyJ']:.10G} J, "
+      f"difference {dE:.3G} J")
+print(f"output spectrum: L1 difference {abs(gpu['output_spectrum'] - cpu['output_spectrum']).sum() / abs(cpu['output_spectrum']).sum():.2G}")
+print(f"elapsed: CPU {cpu.summary['elapsedS']:.2f} s, Metal {gpu.summary['elapsedS']:.2f} s")</code></pre></p>
+<pre class="highlight"><code>one run: 2.10 MB estimated
+scan of 25 runs: compressed FWHM from 14.2 fs to 79.5 fs
+compressed FWHM in fs, rows: pressure (bar), columns: energy (uJ)
+  1.5 bar   79.51   57.22   43.22   33.97   26.42
+  2.0 bar   64.08   44.32   32.99   25.24   19.27
+  2.5 bar   53.67   36.51   27.22   21.04   16.58
+  3.0 bar   46.33   31.57   23.67   18.35   15.10
+  3.5 bar   41.09   28.12   21.28   16.88   14.24
+total B-integral of the cell at 2 bar, 200 uJ: 9.12 rad; at 3.5 bar, 300 uJ: 23.18 rad
+peak power at 2 bar, 200 uJ: 3.68 GW
+energy CPU 0.0001946689558 J, Metal 0.0001946689549 J, difference 8.98E-13 J
+output spectrum: L1 difference 8.7E-07
+elapsed: CPU 0.34 s, Metal 4.29 s</code></pre>
+<p>The scan returns arrays of shape (5, 5), one value per point. The Python track prints the same compressed widths as the study file: the 1.5 bar, 200 µJ point is 43.22 fs in the table and 4.32166191E-14 s in <code>study.csv</code>.</p>
+</div>
+</div>
+</div>
+<p><strong>What to look at.</strong> The table of compressed widths. The compressed pulse is shorter at higher pressure and at higher energy, in every row and every column, because both raise the B-integral. The longest pulse, at the corner (1.5 bar, 100 µJ), is 79.5 fs; the shortest, at (3.5 bar, 300 µJ), is 14.2 fs. In this box nothing stops the cell. What the box does not show is the limit that you set. The B-integral reaches 23.18 rad at the top corner, against 9.12 rad at 2 bar and 200 µJ. Whether that is acceptable depends on your nonlinear budget and on the damage threshold of the mirrors, which the study does not check. Add the output that carries your limit to the study before you trust a corner.</p>
+<h2 id="4-time-the-study">4. Time the study<a class="headerlink" href="#4-time-the-study" title="Permanent link">&para;</a></h2>
+<p>The study is timed with <code>study.json</code> (<code>elapsedS</code>) and the terminal line. The times below are from the runs of this tutorial on an 8-core Apple M3 with the CPU back-end. They vary with the machine and the load.</p>
+<table>
+<thead>
+<tr>
+<th>run</th>
+<th>points</th>
+<th>time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>parallel</code> 4 (step 3)</td>
+<td>25</td>
+<td>16.0 s</td>
+</tr>
+<tr>
+<td><code>parallel</code> 1</td>
+<td>25</td>
+<td>40.5 s</td>
+</tr>
+<tr>
+<td>one nominal run of tutorial 6</td>
+<td>1</td>
+<td>0.6 s</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What to look at.</strong> The time per point. With <code>parallel</code> 1 each point takes 1.6 s, against 0.6 s for the nominal run: the larger frozen grid costs about 2.7 times as much per point. With <code>parallel</code> 4 the 25 points take 16 s, about 2.5 times faster than serial, not 4 times. Each run also uses several cores for its FFTs, so four runs share the same 8 cores; this is the likely cause, and the page does not test it. The study costs more than 25 nominal runs (15 s) in series and about the same in parallel.</p>
+<h2 id="5-compute-back-ends-and-the-gpu">5. Compute back-ends and the GPU<a class="headerlink" href="#5-compute-back-ends-and-the-gpu" title="Permanent link">&para;</a></h2>
+<p>A run computes on a back-end. The CPU back-end is the default. The <code>gpu</code> plugin adds the GPU back-ends: <code>cuda</code> on NVIDIA cards, <code>opencl</code> on GPUs with double precision, and <code>metal</code> on Apple GPUs, which have no double precision. The plugin is only the code that drives a device; the physics is the same. <code>ultrafast devices</code> lists what it found:</p>
+<pre class="highlight"><code class="language-text">default back-end: cpu    CPU FFT: accelerate (vDSP)
+back-ends:
+  auto     auto (opencl, metal, cpu)
+  cpu      managed CPU (8 cores, SIMD on, FFT accelerate (vDSP))
+  cpu-fp32 CPU with single-precision nonlinear operator (emulation for the FP32 study; not a speed-up)
+  cuda     unavailable: CUDA is not available on macOS (the CPU uses Apple Accelerate; see docs/plugins/gpu.md)
+  metal    metal ()
+  opencl   opencl (#1 Portable Computing Language cpu)
+devices:
+  cpu    #0 8 cores  (SIMD on, FFT accelerate (vDSP))
+  opencl #0 Apple M3, 11.8 GB [not usable]  (GPU; single precision only (no FP64): not usable, the back-ends need double precision)
+  opencl #1 Portable Computing Language cpu, 12.0 GB  (CPU device (used only with backend "opencl", never by "auto"); double precision)
+  metal  #0 Apple M3, 11.8 GB [not usable]  (GPU, unified memory; single precision only (Metal has no FP64): used only with compute.precision "single")</code></pre>
+<p>The Apple M3 GPU is listed under <code>opencl</code> and under <code>metal</code>, and it is usable only in single precision. Two lines matter for this tutorial:</p>
+<ul>
+<li>on this Mac the GPU is used only when the run asks for <code>"precision": "single"</code>. In double precision the engine skips it, and <code>auto</code> falls back to the CPU;</li>
+<li><code>cuda</code> is unavailable on macOS, so this Mac has one GPU path: Metal.</li>
+</ul>
+<p>The <code>opencl</code> device with double precision is the Portable Computing Language CPU device. The listing says that it is used only with <code>backend</code> <code>opencl</code>, never by <code>auto</code>. <strong>Single precision</strong> (about 7 significant digits) is enough for most pulses but not for every quantity, which is why the next step compares the two.</p>
+<p><strong>Predict.</strong> The run of tutorial 6 on Metal in single precision: will the energy agree with the CPU to 1e-3, 1e-6 or 1e-9 relative? Will it be faster or slower? Write it down.</p>
+<h3 id="run-the-cell-on-the-gpu">Run the cell on the GPU<a class="headerlink" href="#run-the-cell-on-the-gpu" title="Permanent link">&para;</a></h3>
+<p>The CPU run is the run of tutorial 6. The GPU run is the same file with a <code>compute</code> block:</p>
+<pre class="highlight"><code class="language-jsonc">"compute": { "backend": "metal", "precision": "single" }</code></pre>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">CLI</label><label for="__tabbed_2_2">Python</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<pre class="highlight"><code class="language-bash">ultrafast run bench-06.ufs run-06.json -o results-08-cpu
+ultrafast run bench-06.ufs run-08-metal.json -o results-08-metal   # optional: needs a GPU or Metal device</code></pre>
+<p>The CPU run prints the usual line:</p>
+<pre class="highlight"><code>energy 0.0001947 J (T = 97.33 %), FWHM 197.5 fs (TL 32.76 fs), peak 8.357E+08 W, B = 9.12 rad</code></pre>
+<p>The Metal run prints the same kind of line, with the peak power 8.356E+08 W. Its notes say where each element ran, for example <code>device: metal #0 Apple M3 (built-in FFT); single precision only, used because compute.precision is "single"</code>.</p>
+<p>The difference between the two <code>summary.json</code> files, from the runs of this tutorial:</p>
+<table>
+<thead>
+<tr>
+<th>quantity</th>
+<th>CPU (double)</th>
+<th>Metal (single)</th>
+<th>difference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>output energy</td>
+<td>0.0001946689558 J</td>
+<td>0.0001946689549 J</td>
+<td>8.98 × 10⁻¹³ J, 4.6 × 10⁻⁹ relative</td>
+</tr>
+<tr>
+<td>output FWHM</td>
+<td>197.5353 fs</td>
+<td>197.5475 fs</td>
+<td>6 × 10⁻⁵ relative</td>
+</tr>
+<tr>
+<td>B-integral</td>
+<td>9.11556 rad</td>
+<td>9.11562 rad</td>
+<td>6 × 10⁻⁶ relative</td>
+</tr>
+<tr>
+<td>output spectrum, L1</td>
+<td></td>
+<td></td>
+<td>8.7 × 10⁻⁷</td>
+</tr>
+<tr>
+<td>run time (<code>elapsedS</code>, three runs)</td>
+<td>0.59, 0.62, 0.59 s</td>
+<td>3.95, 3.98, 3.93 s</td>
+<td>Metal 6.6 times slower</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="tabbed-block">
+<p>The Python track in step 3 runs the CPU and the Metal back-ends in one script. <code>compute={"backend": "metal", "precision": "single"}</code> is the same block as in <code>run-08-metal.json</code>. Its last three lines are the numbers of the table of the CLI tab, from one run each. The times differ from the table: the CPU takes 0.34 s and Metal 4.29 s, a factor of 13 where the table has 6.6. Both say that the GPU is slower here.</p>
+</div>
+</div>
+</div>
+<h3 id="what-the-gpu-did-and-what-it-cost">What the GPU did and what it cost<a class="headerlink" href="#what-the-gpu-did-and-what-it-cost" title="Permanent link">&para;</a></h3>
+<p><strong>What to look at.</strong> The table has two sides: the cost in accuracy and the cost in time. The energy agrees to 4.6 × 10⁻⁹ relative, and the output spectrum to 9 × 10⁻⁷. The FWHM and the B-integral agree to 10⁻⁴ or better. These are the errors of single precision. The <code>speed</code> reference states the same order of error for this kind of case (<a href="../../../reference/speed/#single-precision-on-the-gpu">Single precision on the GPU</a>).</p>
+<p>The GPU is slower here, by a factor of about 6.6. A GPU pays for each kernel launch and for each step, and the small grid of this cell gives too little work for each launch. The speed reference says the CPU is faster below 8192 samples per state, and <code>auto</code> keeps this problem on the CPU for that reason (<a href="../../../reference/speed/#what-gains-from-a-gpu">What gains from a GPU</a>). Check it yourself: with <code>--backend auto</code> the cell runs on the CPU, and the note on each pass says so:</p>
+<pre class="highlight"><code class="language-text">auto: ran on the CPU (opencl: no usable device selected; metal: no device with double precision (single-precision-only devices are used with compute.precision "single"))</code></pre>
+<p>The spectrometer reading is a different matter. Its wavelength axis differs by up to 2.5 × 10⁻⁴ relative between the two runs, about 0.26 nm at 1030 nm. Its reading then differs by 1.5 % (L1) from the CPU reading. The output spectrum, which the field gives directly, agrees to 9 × 10⁻⁷. The cause is not identified here. Treat the instrument readings of a single-precision run with care until you have compared them with the CPU run.</p>
+<h2 id="6-change-one-thing-a-narrower-range">6. Change one thing: a narrower range<a class="headerlink" href="#6-change-one-thing-a-narrower-range" title="Permanent link">&para;</a></h2>
+<p>The rule: the frozen grid follows the widest point, so the range you scan sets the cost of every point.</p>
+<p><strong>Predict.</strong> Narrow the pressure range to 1.5 to 2.5 bar: in <code>study-08.json</code> change <code>"max": 3.5</code> to <code>"max": 2.5</code> in the pressure parameter. Will the grid get smaller, and will the 25 points take less time? Will the points that remain give the same numbers? Write it down.</p>
+<p>Run the study again, with <code>ultrafast study study-08.json -o results-08-narrow</code>. The study now freezes a grid of 2048 samples and a window of 12.72 ps. It takes 8.3 s instead of 16.0 s with the same <code>parallel</code> 4. The results of the points in the range are the same as before.</p>
+<h2 id="7-try-next">7. Try next<a class="headerlink" href="#7-try-next" title="Permanent link">&para;</a></h2>
+<p>Predict first, then run.</p>
+<ul>
+<li>Set <code>"parallel": 1</code> to see the serial cost (40.5 s here, against 16.0 s with <code>parallel</code> 4).</li>
+<li>Replace the grid with a Sobol sample: <code>"sampling": "sobol", "samples": 16, "seed": 1</code>. The 16 points cover the box with fewer runs, but they do not give the full table. This took 26.4 s with <code>parallel</code> 1 on this machine.</li>
+<li>Set <code>"fidelity": "quick"</code> in the run spec. For this cell it gives identical numbers in a single run (0.38 s against 0.81 s). In the study it made no difference (15.9 s against 16.5 s), because the frozen grid decides the cost. Use <code>quick</code> for the first scan of a large grid and <code>full</code> for the points you report (<a href="../../../reference/fidelity/">Fidelity</a>).</li>
+<li>For the best point of a goal instead of the whole table, use <code>"mode": "optimize"</code> with an <code>objective</code>, or <code>uf.study</code> in Python (<a href="../../../reference/studies/#modes">Parameter studies</a>).</li>
+</ul>
+<h2 id="reference-and-example">Reference and example<a class="headerlink" href="#reference-and-example" title="Permanent link">&para;</a></h2>
+<p><a href="../../../reference/studies/">Parameter studies</a> for the study keys, outputs and the frozen grid; <a href="../../../reference/speed/">Speed and compute back-ends</a> for the back-ends and the benchmarks; <a href="../../../plugins/gpu/">GPU</a> for the plugin, its devices and its limits; <a href="../../../reference/memory/">Memory</a> for the estimate. The nearest examples are <a href="../../../examples/Computing/parallelism-and-time/">Parallelism and time</a> for the speed of runs and <a href="../../../examples/LaserSystems/contrast-chain/">Contrast chain</a> for a study in a laser system.</p>
+<p>Previous: <a href="../07-your-own-data/">Tutorial 7 -- Your own data</a>.</p>
+<p>Where this series goes next: <a href="../10-air-delayed-light-contrast/">Tutorial 10 -- Air, delayed light and contrast</a> sends the bench pulse through humid air and a window and reads the light that follows the pulse.</p>
+              
+
+            </div>
+          </div>
+  <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+    
+  </span>
+</div>
+    <script src="../../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../../..";</script>
+    <script src="../../../js/theme_extra.js"></script>
+    <script src="../../../js/theme.js"></script>
+      <script src="../../../search/main.js"></script>
+      <script src="../../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

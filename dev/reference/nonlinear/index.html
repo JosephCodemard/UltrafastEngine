@@ -1,0 +1,1146 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/reference/nonlinear/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="Nonlinear physics and solvers Every element that propagates through a material with an n2 (bulk, gap with nonlinear: true, plate, fiber, the cavity element..." />
+
+  <title>Nonlinear physics - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Nonlinear physics";
+        var mkdocs_page_input_path = "reference/nonlinear.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/reference/nonlinear/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Nonlinear physics - UltrafastEngine" />
+  <meta property="og:description" content="Nonlinear physics and solvers Every element that propagates through a material with an n2 (bulk, gap with nonlinear: true, plate, fiber, the cavity element..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/reference/nonlinear/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="Nonlinear physics - UltrafastEngine" />
+  <meta name="twitter:description" content="Nonlinear physics and solvers Every element that propagates through a material with an n2 (bulk, gap with nonlinear: true, plate, fiber, the cavity element..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul class="current">
+                  <li class="toctree-l1 current"><a class="reference internal current" >Engine and physics</a>
+    <ul class="current">
+                <li class="toctree-l2"><a class="reference internal" href="../system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2 current"><a class="reference internal current" href="#">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Reference</li>
+          <li class="breadcrumb-item">Engine and physics</li>
+      <li class="breadcrumb-item active">Nonlinear physics</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/reference/nonlinear.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="nonlinear-physics-and-solvers">Nonlinear physics and solvers<a class="headerlink" href="#nonlinear-physics-and-solvers" title="Permanent link">&para;</a></h1>
+<p>Every element that propagates through a material with an n2 (<code>bulk</code>, <code>gap</code> with <code>nonlinear: true</code>, <code>plate</code>, <code>fiber</code>, the
+cavity elements of an <code>oscillator</code>) integrates the envelope equation below: Kerr self- and cross-phase modulation,
+the delayed (Raman) response, self-steepening and any user response. This page states the equations, their conventions,
+the B-integral the engine reports, the Kerr lens of a 1-D beam, the carrier-resolved field model and the steppers.
+Conventions are those of <a href="../../concepts/#the-pulse">Concepts</a>: E(t) = Re{A(t) exp(−iω0t)}, intensity I = |A|²/A_eff,
+the co-moving frame.</p>
+<h2 id="keys">Keys<a class="headerlink" href="#keys" title="Permanent link">&para;</a></h2>
+<p>The keys that matter; every key with its default is in the <a href="../options/">option reference</a>.</p>
+<table>
+<thead>
+<tr>
+<th>where</th>
+<th>keys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>material (<a href="../options/#material"><code>material</code></a>)</td>
+<td><code>n2</code> (m²/W), <code>raman</code> (a delayed-response model, below), <code>ramanFraction</code>, <code>kerrAnisotropy</code></td>
+</tr>
+<tr>
+<td>element (<a href="../options/#nonlinearmedium"><code>nonlinearMedium</code></a>)</td>
+<td><code>nonlinear</code>, <code>n2</code> and <code>kerrAnisotropy</code> (override the material's), <code>raman</code>, <code>fR</code>, <code>selfSteepening</code>, <code>kerrLens</code>, <code>kerrLensModel</code>, <code>kerrCutAxis</code>, <code>kerrAzimuthDeg</code>, <code>timeResponse</code>, <code>replaceKerr</code>, <code>beam</code></td>
+</tr>
+<tr>
+<td>run spec <a href="../options/#physics"><code>physics</code></a></td>
+<td><code>nonlinear</code>, <code>selfSteepening</code>, <code>raman</code>, <code>fieldMode</code> (<code>auto</code>, <code>envelope</code>, <code>carrier</code>), <code>fieldHarmonic</code> (default 3), <code>polarization</code> (<code>jones</code>, <code>scalar</code>)</td>
+</tr>
+<tr>
+<td>run spec <a href="../options/#stepper"><code>stepper</code></a></td>
+<td><code>method</code> (<code>adaptive</code>, <code>rk4ip</code>), <code>tolerance</code> (1e-6), <code>maxPhasePerStepRad</code> (0.01), <code>maxAreaChangePerStep</code> (0.05), <code>minStepM</code>, <code>maxStepM</code>, <code>maxSteps</code>, <code>steps</code></td>
+</tr>
+</tbody>
+</table>
+<p>The delayed-response kinds and their parameters are under <em>Model kinds</em> in the option reference
+(<a href="../options/#delayedresponse-silica"><code>silica</code></a>, <a href="../options/#delayedresponse-linagrawal"><code>linAgrawal</code></a>,
+<a href="../options/#delayedresponse-hollenbeck"><code>hollenbeck</code></a>, <a href="../options/#delayedresponse-dampedoscillator"><code>dampedOscillator</code></a>,
+<a href="../options/#delayedresponse-orientational"><code>orientational</code></a>, <a href="../options/#delayedresponse-expression"><code>expression</code></a>,
+<a href="../options/#delayedresponse-callback"><code>callback</code></a>).</p>
+<h2 id="model">Model<a class="headerlink" href="#model" title="Permanent link">&para;</a></h2>
+<h3 id="envelope-model-default">Envelope model (default)<a class="headerlink" href="#envelope-model-default" title="Permanent link">&para;</a></h3>
+<p>For each nonlinear element the engine integrates, in the co-moving frame,</p>
+<p>dA/dz = L(ω) A + N(A, z),</p>
+<p>where L is the element's complete linear operator per unit length (dispersion to all orders and attenuation, from traced
+data or the material model) and, for the x component,</p>
+<p>N_x = i k0 [ (Δn_x + Δn_user) A_x + n2 (1 − fR)/3 · A_y² A_x* / A_eff + n2 fR (h_b ⊛ Re(A_x A_y*)) A_y / A_eff ] × (1 + Ω/ω0),</p>
+<p>Δn_x = n2 [ (1 − fR)(I_x + (2/3) I_y) + fR (h_a ⊛ I + h_b ⊛ I_x) ],  I = |A|² / A_eff(z),</p>
+<p>and the same for y with x and y exchanged. k0 = ω0/c, Ω = ω − ω0, ⊛ is the causal convolution in time, and A_eff(z)
+follows the element's beam model, so the focusing inside a multipass-cell pass is integrated. The terms are Kerr self- and
+cross-phase modulation with the coherent term of an isotropic χ(3), the delayed response with its isotropic (h_a) and
+anisotropic (h_b) parts, self-steepening (the factor 1 + Ω/ω0, <code>selfSteepening</code>; a fibre may set its own shock time and a
+frequency-dependent area: <a href="../fibers/#frequency-dependent-effective-area">Fibres</a>), and user responses
+Δn_user(t, t_lab, z, I, ...) (<code>timeResponse</code>). With γ = n2 ω0 / (c A_eff) this is the generalised nonlinear Schrödinger
+equation of Agrawal (<em>Nonlinear Fiber Optics</em>) and Dudley, Genty &amp; Coen (Rev. Mod. Phys. 78, 1135 (2006)). A purely <!-- style: ignore -->
+x-polarised pulse in an isotropic medium propagates A_x only (half the cost); for it the split of the delayed response
+does not matter (h_a + h_b = h_R).</p>
+<h3 id="polarisation-circular-light-and-nonlinear-ellipse-rotation">Polarisation: circular light and nonlinear ellipse rotation<a class="headerlink" href="#polarisation-circular-light-and-nonlinear-ellipse-rotation" title="Permanent link">&para;</a></h3>
+<p>The Raman response of a glass is a tensor (Hellwarth): R_ijkl(t) = h_a(t) δij δkl + h_b(t) (δik δjl + δil δjk) / 2,
+with h_R = h_a + h_b. The isotropic part h_a follows the total intensity; the anisotropic part h_b (the share b of the
+response, <code>anisotropicFraction</code>) follows the field's orientation. It is what makes Raman contribute to <strong>nonlinear
+ellipse rotation (NER)</strong> and to the difference between circular and linear light:</p>
+<table>
+<thead>
+<tr>
+<th>quantity</th>
+<th>electronic Kerr only</th>
+<th>with a slow Raman response (pulse ≫ 100 fs)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ellipse rotation at the pulse peak, ellipse angle χ (tan χ = ellipticity)</td>
+<td>θ = B sin(2χ) / 3</td>
+<td>θ = B sin(2χ) [(1 − fR)/3 + fR b/2]</td>
+</tr>
+<tr>
+<td>circular / linear nonlinear phase at equal intensity</td>
+<td>2/3</td>
+<td>(1 − fR) 2/3 + fR (1 − b/2)</td>
+</tr>
+<tr>
+<td>reported B-integral, circular / linear</td>
+<td>2/3</td>
+<td>as the phase</td>
+</tr>
+</tbody>
+</table>
+<p>B is the B-integral of linear light of the same intensity. For fused silica (fR = 0.18, b = 0.25) the Raman term
+fR b/2 = 0.0225 adds 8 % to the electronic rotation (1 − fR)/3 = 0.273, and circular light gets 3 % less phase than with
+an isotropic Raman response (0.704 against 0.727 of the linear phase). With Raman off, circular light at 1.5 × the energy
+of linear light has the same spectrum.</p>
+<p><code>anisotropicFraction</code> (b, from 0 to 1.5) works on every delayed-response kind: h_b = b h, h_a = (1 − b) h. b = 0 is
+isotropic (circular and linear light see the same delayed index), b = 0.25 is fused silica, b = 1.5 is a purely
+orientational response (h_a = −h_b/3; circular light sees a quarter of the linear index change). Values outside 0 to 1.5
+are errors. Defaults: 0.25 for <code>silica</code> and <code>hollenbeck</code> (the anisotropic share of the Raman cross-section of fused
+silica, Hellwarth); (fb + fc) / (fa + fb + fc) = 0.25 for <code>linAgrawal</code>, whose anisotropic part is fc h_osc + fb h_boson
+with the oscillator and boson-peak shapes of Lin &amp; Agrawal (an explicit value, even 0, replaces that split); 1.5 for <code>orientational</code>; 0 for <code>dampedOscillator</code>, <code>expression</code> and
+<code>callback</code>. Set it on the model to study its effect: <code>"raman": {"kind": "silica", "anisotropicFraction": 0.3}</code>.</p>
+<h3 id="ner-filters-efficiency-and-contrast-improvement">NER filters: efficiency and contrast improvement<a class="headerlink" href="#ner-filters-efficiency-and-contrast-improvement" title="Permanent link">&para;</a></h3>
+<p>A <strong>NER filter</strong> is a quarter-wave plate, a Kerr medium, a second plate and a polariser. Linear light leaves the first plate elliptical; the
+medium turns the ellipse by an amount that grows with the local intensity; the second plate and the polariser block the weak parts of the pulse
+(pre-pulses, post-pulses, satellites, the foot of the main pulse) and pass the intense centre. In the circular basis the two components keep
+their powers p₊ and p₋ (fractions of the total) and acquire the phases φ± = B (2/3 p± + 4/3 p∓), with B the B-integral of <em>linear</em> light of the
+same local intensity. With sin 2χ = p₊ − p₋ (the Stokes s3 of the light behind plate 1), the phase difference φ₊ − φ₋ is −(2/3) B sin 2χ; its magnitude gives the rotation B sin(2χ)/3 of the table above. The transmission
+is then exact for every B, T = |v₊ e^{iφ₊} + v₋ e^{iφ₋}|², with v± the amplitudes that each circular component leaves behind plate 2 and the
+polariser (Jones calculus: <code>ultrafast.calc.ner.transmission</code>). At B → 0 it is the linear transmission t₀ of the two plates and the polariser; for a
+crossed setting t₀ = 0 and the leading term is t₂ B², so the filter works on the square of the intensity.</p>
+<p>The energy efficiency of a pulse is the average of T with the energy as weight, Σ T(B f s) f s / Σ f s, over the pulse profile f(t) and the beam
+profile s(r). In the 1-D model there is no beam profile (one intensity per time slice, <code>beam="flat"</code>); in the radial model the beam is Gaussian.
+For a Gaussian beam s dA is uniform in s, so the beam average is a plain integral. The low-B series is η ≈ t₀ + t₁ B m₁ + t₂ B² m₂ with the
+energy-weighted moments m_k = Σ f^{k+1} / Σ f: 1/√(k+1) for a Gaussian pulse (1/√2 for k = 1, the pulse-averaged factor of the B-integral),
+2/3 and 8/15 for sech², and a further 1/(k+1) for a Gaussian beam (1/2 for k = 1).</p>
+<pre class="highlight"><code class="language-python">import ultrafast as uf
+from ultrafast.calc import ner
+ner.efficiency(0.15, qwp1_deg=40, qwp2_deg=40, beam="gaussian")          # analytic: exact Kerr model, averaged over pulse and beam
+
+m = uf.study.ner_map(system, run_spec, qwp1_deg=range(30, 61, 5), qwp2_deg=range(30, 61, 5), model="1d",
+                     windows={"prePulse": (-20e-12, -5e-12), "postPulse": (5e-12, 20e-12)})
+m["efficiency"]                               # [i1, i2]: output energy / input energy
+m["windows"]["prePulse"]["contrastImprovement"]   # (E_window / E_main) before / after; NaN where nothing is transmitted
+r = uf.study.ner_vs_ellipticity(system, run_spec, qwp1_deg=range(10, 46, 5), qwp2_deg="crossed", model="radial", medium_id="kerr")
+r["efficiency"], r["analyticEfficiency"], r["analyticLowB"]   # engine, analytic curve and its low-B series against r["ellipticity"]</code></pre>
+<ul>
+<li><code>uf.study.ner_map(system, run_spec, qwp1_deg, qwp2_deg, windows, model="1d" | "radial", ...)</code> (also <code>uf.studies.ner_map</code>) runs the system for every pair of
+  plate angles (<code>axisDeg</code> of the elements <code>qwp1_id</code>, <code>qwp2_id</code>, default <code>qwp1</code>, <code>qwp2</code>) and returns NumPy arrays indexed <code>[i1, i2]</code>: <code>efficiency</code>,
+  <code>energyOutJ</code>, <code>fwhmS</code>, <code>spectralFwhmM</code> of the output, <code>mask</code> and, per window, <code>energyFractionIn</code>, <code>energyFractionOut</code> and <code>contrastImprovement</code>.
+  A window is <code>(start_s, end_s)</code> relative to the peak of the input pulse; the main pulse is <code>main_half_width_fwhm</code> (default 2) input FWHM either side of
+  it. The contrast improvement of a window is (E_window / E_main) of the input divided by the same ratio of the output. Cells whose efficiency is
+  below <code>min_efficiency</code> (default 1e-4: nothing transmitted) are masked: contrast improvement, duration and bandwidth are NaN there.</li>
+<li><code>model="1d"</code> runs the system as written (any <code>transverse</code> of the medium is removed): the efficiency is time-averaged. <code>model="radial"</code> gives the
+  element <code>medium_id</code> a radial grid (<code>transverse=</code> to set it; by default 64 points over 4.5 beam radii): the efficiency is averaged over the beam, and
+  the beam can lens itself.</li>
+<li><code>uf.study.ner_vs_ellipticity(system, run_spec, qwp1_deg, qwp2_deg="crossed" | number | list, ...)</code> returns the efficiency along a line of first-plate
+  angles against the ellipticity tan χ behind it, with the analytic curve (<code>ner.efficiency</code> with the medium's linear-light B-integral from a reference
+  run, the pulse shape of the run spec and the beam profile of the model) and its low-B series. <code>"crossed"</code> picks, for each first-plate angle, the second-plate
+  angle with the smallest linear transmission. <code>plot_ner_map</code> and <code>plot_ner_vs_ellipticity</code> (<code>ultrafast.studies</code>) draw both.</li>
+<li>The analytic curve is for an instantaneous, dispersionless Kerr medium and ideal plates. The engine adds dispersion, Raman, self-steepening, Kerr
+  lensing and the group-delay split of a quarter-wave plate (λ/4c, 0.86 fs at 1030 nm, which changes the local transmission by up to a few percent in the
+  far wing of a picosecond pulse; the energy efficiency changes by under 0.5 % at the tested settings).</li>
+</ul>
+<h3 id="b-integral">B-integral<a class="headerlink" href="#b-integral" title="Permanent link">&para;</a></h3>
+<p>The <strong>B-integral</strong> of an element is the integral over z of the peak over the pulse of the effective nonlinear index
+change, weighted over the polarisation components,</p>
+<p>Δn_eff(t) = Im(Σ_c A_c* N_c) / (k0 Σ_c |A_c|²),</p>
+<p>with N_c the nonlinear term before the self-steepening factor (<code>PeakIndexChange</code> in <code>Physics/Nonlinear.cs</code>; time slices
+below 1e-6 of the peak power are skipped). It contains every term of the χ(3) polarisation, including the coherent term,
+so circular light reports 2/3 of the linear value. <code>bIntegralRad</code> is therefore the <strong>on-axis peak</strong>: the phase of the most
+intense time slice at the centre of the beam. Two averages are reported beside it for 1-D elements (and in <code>totals</code>):</p>
+<ul>
+<li><code>bIntegralPulseAveragedRad</code>: at each step the index change is weighted by the power over the pulse, Σ_t P Δn / Σ_t P.
+  For a Gaussian pulse and an instantaneous Kerr index it is B / √2; for sech² it is 2/3 B (∫sech⁴ / ∫sech² = (4/3) / 2).
+  The CPU stepper and the 1-D envelope stepper of the GPU back-ends accumulate it step by step with the same sums. Where a
+  stepper does not report it (the ensemble stepper of GPU study batches, the <code>cpu-fp32</code> emulation) it is estimated from
+  the entry and exit pulse shapes, Σ P² / (Σ P max P), averaged over entry and exit, and a note says so. The estimate is
+  exact for an instantaneous response and a shape that changes little; it is 8 to 15 % off when a delayed Raman response reshapes
+  the pulse (about 8 % high in an air gap whose rotational response matters, 160 fs). (Before 2026-11-24 the GPU path reported 0 for both averages, per element
+  and in <code>totals</code>.)</li>
+<li><code>bIntegralBeamAveragedRad</code>: additionally weighted by intensity over the Gaussian cross-section of the 1-D beam,
+  ∫I² dA / ∫I dA = I₀/2, so half of the pulse-averaged value. It is the energy-weighted mean phase, the number that sets,
+  for example, the average spectral broadening of a beam.</li>
+</ul>
+<p>Spatial and crystal elements report only the peak.</p>
+<h3 id="raman-models">Raman models<a class="headerlink" href="#raman-models" title="Permanent link">&para;</a></h3>
+<p>The delayed response h_R(t) is a material property (<code>"raman"</code> in a material, or on a <code>bulk</code> / <code>fiber</code> element), with
+the Raman fraction fR:</p>
+<table>
+<thead>
+<tr>
+<th>kind</th>
+<th>model</th>
+<th>default fR</th>
+<th>default b</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>silica</code> (alias <code>blowWood</code>)</td>
+<td>damped oscillator, τ1 = 12.2 fs, τ2 = 32 fs (Blow &amp; Wood, IEEE J. Quantum Electron. 25, 2665 (1989))</td>
+<td>0.18</td>
+<td>0.25</td>
+</tr>
+<tr>
+<td><code>linAgrawal</code></td>
+<td>damped oscillator + boson peak, h = (fa + fc) h_osc + fb h_boson, τ_b = 96 fs (Lin &amp; Agrawal, Opt. Lett. 31, 3086 (2006)); <code>tau1S</code>, <code>tau2S</code>, <code>taubS</code>, <code>fa</code> (0.75), <code>fb</code> (0.21), <code>fc</code> (0.04) adjustable</td>
+<td>0.245</td>
+<td>(fb + fc) / (fa + fb + fc)</td>
+</tr>
+<tr>
+<td><code>hollenbeck</code></td>
+<td>13 vibrational modes with Lorentzian and Gaussian broadening (Hollenbeck &amp; Cantrell, JOSA B 19, 2886 (2002)); reproduces the measured gain spectrum, peak 13.2 THz</td>
+<td>0.18</td>
+<td>0.25</td>
+</tr>
+<tr>
+<td><code>dampedOscillator</code></td>
+<td>h(t) ∝ exp(−t/τ2) sin(t/τ1) with your <code>tau1S</code>, <code>tau2S</code></td>
+<td><code>fR</code></td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>orientational</code></td>
+<td>molecular reorientation of a liquid: h(t) = (exp(−t/τ_d) − exp(−t/τ_r)) / (τ_d − τ_r), <code>riseS</code> 0.2 ps, <code>decayS</code> 1.6 ps; used by the built-in CS2</td>
+<td><code>fR</code></td>
+<td>1.5</td>
+</tr>
+<tr>
+<td><code>expression</code>, <code>callback</code></td>
+<td>any h(t), normalised to unit integral on the grid and forced causal</td>
+<td><code>fR</code></td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>The tabulated parameters of the <code>hollenbeck</code> model are those of Table 1 of the paper as commonly reproduced (the same
+numbers are used by other open-source pulse-propagation codes). In that table the Lorentzian width of every mode is
+one third of its Gaussian width except mode 2 (100 cm⁻¹: Gaussian 110.42, Lorentzian 38.81 where one third would be
+36.81). The engine could not check this entry against the original paper and uses the value as printed; the difference
+is 2 cm⁻¹ on one of thirteen modes. The default fR of 0.18 is the value commonly used for silica; set <code>fR</code> to use another.</p>
+<p>Molecular gases have their rotational Raman response as an anisotropic tensor response instead (<a href="../gases/">Gases</a>).</p>
+<p><strong>Sampling.</strong> Every kernel is sampled on the time grid and normalised there to unit sum, so the delayed fraction is
+exactly fR whatever the step (an analytic normalisation is off by a few % when the step is not much smaller than the
+12 fs oscillation). On a grid whose step is longer than 0.5 fs the response is evaluated on a finer sub-grid and
+band-limited to the grid before it is sampled, so its spectrum is the response's own H(ω) at every frequency of the grid
+and the Raman shift does not depend on the step. This holds in every solver: 1-D envelope, transverse (radial and
+cartesian) and carrier-resolved (<code>FiberTests.RamanKernel_OnACoarseGrid_HasTheResponseSpectrum</code>). Without the
+normalisation the silica kernel sampled at dt = 25 fs sums to 0.585 and the Kerr index comes out 7.5 % low
+(<code>SpatialTests.SpatialKerr_*</code> pin B and the Kerr lens on that grid).</p>
+<h3 id="cubic-anisotropy-xpw">Cubic anisotropy (XPW)<a class="headerlink" href="#cubic-anisotropy-xpw" title="Permanent link">&para;</a></h3>
+<p><a id="cubic-anisotropy"></a>
+For a cubic (m3m) crystal χ(3)_ijkl = χ1122 (δij δkl + δik δjl + δil δjk) + Δ δijkl, with the anisotropy
+σ = Δ / χ1111 = (χ1111 − 3 χ1122) / χ1111 (<code>kerrAnisotropy</code> on the material or the element; BaF2 −1.2, <code>unverified</code> in
+the catalogue). The electronic Kerr index change becomes</p>
+<p>n2 [ (1 − σ) (isotropic Maker-Terhune term) + σ Σ_a u_a |u_a·A|² (u_a·A) ],</p>
+<p>with u_a the transverse components of the cubic axes [100], [010], [001]; n2 is the value for light polarised along
+[100]. The orientation is set on the element: <code>kerrCutAxis</code> ([h, k, l], default [0, 0, 1]) and <code>kerrAzimuthDeg</code> (angle
+of the lab x axis from the in-plane reference axis: the projection of [100], or of [010] for a [100] cut; the crystal
+[100] then lies at minus that angle in the lab frame).</p>
+<p>A linearly polarised pulse then generates the orthogonal polarisation (cross-polarised wave, XPW), and the vector
+propagation is used automatically. In the [001] cut with the input at angle β from [100], the Δ term drives
+−(σ/4) sin(4β) into the orthogonal polarisation, so at low conversion the <strong>XPW energy fraction</strong> (orthogonal energy over
+input energy) of a Gaussian pulse is (B σ sin(4β) / 4)² / √3, with B = k0 n2 I0 L: zero at 0° and 45°, maximal at
+<strong>22.5°</strong>. The SPM index goes as n2 [1 − (σ/2) sin²(2β)]. In the [011] cut (lab x = [100], y = [01−1]) the drive is
+sin β cos β (sin²β / 2 − cos²β), zero at 54.7°. Only the electronic share 1 − fR is anisotropic.</p>
+<p>With a <a href="../transverse/#vector-fields-and-the-uppe-coupling"><code>transverse</code></a> model the same term is evaluated at every point of
+the grid, with the local intensity, and <code>polarization: "auto"</code> holds both components even for an x-polarised input (the
+record notes it; <code>"scalar"</code> is an error). Because the XPW field goes as I E, its energy follows ∫ I³: over a Gaussian beam
+∫ I³ dA / ∫ I dA = I0² / 3, so the low-conversion XPW fraction of a Gaussian beam and pulse is
+(B0 σ sin(4β) / 4)² / (3√3), with B0 = k0 n2 I0 L on the axis: a third of the 1-D value, which uses the peak intensity
+I0 = P / A_eff for the whole beam. The XPW beam is √3 narrower than the input (exp(−6r²/w²) in intensity).</p>
+<p>In the <a href="#carrier-resolved-field-model">carrier-resolved field model</a> a cubic crystal is propagated with both real fields
+e_x, e_y (the record notes "vector (x, y) carrier-resolved propagation"); see the vector form there.</p>
+<h3 id="critical-power">Critical power<a class="headerlink" href="#critical-power" title="Permanent link">&para;</a></h3>
+<p>The reported ratio of peak power to critical power (<code>criticalPowerRatio</code> in the element table, <code>peakPowerOverCritical</code>
+for spatial models) uses P_cr = 3.77 λ² / (8π n0 n2) (Marburger, Prog. Quantum Electron. 4, 35 (1975), Gaussian beam;
+λ the carrier wavelength in vacuum, n0 the linear index at the carrier). Fibich &amp; Gaeta (Opt. Lett. 25, 335 (2000))
+quote 3.72 for the collapse threshold; the two differ by 1.3 %. The engine uses 3.77 everywhere, so the ratio is
+comparable between elements and with the textbook value. A ratio above 0.3 raises a warning.</p>
+<p>In a cubic crystal (<code>kerrAnisotropy</code> σ ≠ 0) n2 is the value the pulse sees at its polarisation, taken at its peak-power
+sample: n2 [1 − (1 − f_R) σ (1 − Σ_a |u_a·e|⁴ / iso(e))], with e the unit polarisation, u_a the cubic axes and
+iso(e) = 2/3 + |e·e|²/3 (1 for linear light). For linear light in a [001] cut at β to [100] this is
+n2 [1 − (1 − f_R)(σ/2) sin² 2β], the factor the propagation applies (1.6 × the bare n2 for BaF2 at 45°). The isotropic
+factor of the polarisation (2/3 for circular light) is left out, as in isotropic media
+(<code>MaterialsCrystalsTests.CubicKerr_CriticalPowerRatio_UsesTheN2AlongThePolarisation</code>).</p>
+<h3 id="kerr-lens-in-a-1-d-element">Kerr lens in a 1-D element<a class="headerlink" href="#kerr-lens-in-a-1-d-element" title="Permanent link">&para;</a></h3>
+<p>A 1-D element has one beam that is a fixed function of z, so it does not feel the Kerr index of the pulse. With
+<code>"kerrLens": "peak"</code> (or <code>"pulseWeighted"</code>) on a bulk element with a <code>gaussian</code> (or tracked) beam, the executor builds the
+beam from the pulse instead: every step is a thin Kerr lens of the power at the element's entry
+(<code>CellModeSolver.KerrLensPowerPerM</code>), and the second-moment radius of each axis follows</p>
+<p>w'' = Λ² / w³ − K w,  K = c n2 I0 / (n w²),  I0 = 2P / (π w_x w_y),  Λ = M² λ / (π n),</p>
+<p>with c = 1 for <code>kerrLensModel: "secondMoment"</code> (the default) and c = 4 for <code>"paraxial"</code> (the on-axis curvature, which
+overestimates the lens). For a round beam at its waist this has the exact solution w² = w0² [1 + (1 − P/P_c)(z/z_R)²]
+with the model's self-trapping power P_c = λ² / (2π c n n2); for c = 1 that is 1.06 × Marburger's P_cr. The intensity
+seen by the nonlinear step, the B-integral and the reported peak intensity use the lensed beam. Reported per element:
+<code>kerrLensPowerW</code>, <code>kerrLensExitRadiusXM</code>, <code>kerrLensExitRadiusYM</code>.</p>
+<ul>
+<li><code>peak</code> uses the peak power; <code>pulseWeighted</code> uses Σ P² / Σ P (the lens of each time slice is proportional to its power,
+  and the slice carries energy proportional to it; peak / √2 for a Gaussian pulse). <code>peak</code> is the upper bound.</li>
+<li>The <code>n2</code> is the element's total (Kerr plus the delayed fraction at its adiabatic value); for pulses shorter than a
+  delayed response the lens is somewhat weaker.</li>
+<li>Off by default; with <code>off</code> every result is unchanged.</li>
+<li>With beam tracking on and no <code>beam</code> on the element, the beam leaving the element is carried to the later elements
+  (<a href="../components/#kerr-lensed-beam-after-a-kerrlens-element">Components: Kerr-lensed beam</a>); an element with its own <code>beam</code> keeps the
+  effect inside itself.</li>
+</ul>
+<h2 id="carrier-resolved-field-model">Carrier-resolved field model<a class="headerlink" href="#carrier-resolved-field-model" title="Permanent link">&para;</a></h2>
+<p>When a time response declares <code>carrierResolved: true</code> (or <code>physics.fieldMode: "carrier"</code>), the element is propagated as
+the <strong>real field</strong> e(t) = √2 Re[a(t) e^{−iω0t}] on a finer grid reaching <code>fieldHarmonic</code> × ω0 (<code>physics.fieldHarmonic</code>,
+default 3):</p>
+<p>dE(ω)/dz = L(ω) E + i (ω/c) F[Δn_re e] − (|ω|/c) F[Δn_im e],
+Δn = n2 [ (1 − fR)(2/3) e² / A_eff + fR h_R ⊛ I_env ] + user responses.</p>
+<p>The factor 2/3 makes the cycle-averaged SPM identical to the envelope model; self-steepening and third-harmonic
+generation emerge from the field; user models see <code>t_lab</code> with optical-cycle resolution and the field <code>E</code>. Energy
+generated outside the envelope band is reported (<code>harmonics (out of band)</code> above it, <code>low frequencies (out of band)</code> below it).</p>
+<p><strong>Third harmonic inside the envelope band.</strong> When the envelope band reaches 3ω0 (half bandwidth above 2ω0, as for a 2 ps
+pulse at 8 µm on 4096 points over 16 ps), the third harmonic stays in the output spectrum, and the temporal envelope a(t)
+beats with it at 2ω0. A phase read at one instant of a(t) then includes the harmonic: in a phase-matched (dispersionless)
+medium the unfiltered phase at the peak of a Gaussian is (1 + (1 − fR)/3) × k0 n2 I0 L with self-steepening off (the
+delayed Raman share follows the cycle-averaged intensity and makes no harmonic). The fundamental's own SPM
+phase equals the envelope result; read it through a spectral band around ω0. The element notes when the third harmonic
+is in band (when 3 × the lowest input frequency is inside the band, even if 3ω0 is above it). With self-steepening on, the harmonic grows as |A3/A1| = (1 − fR) k0 n2 I0 L (undepleted, phase-matched; limited by
+Δk in a dispersive medium); with
+<code>selfSteepening: false</code> every frequency is driven with the prefactor ω0/c, so the third harmonic is a third of its
+physical value: keep self-steepening on when harmonics matter.</p>
+<p><strong>Vector form for cubic crystals (XPW).</strong> In a medium with <a href="#cubic-anisotropy">cubic anisotropy</a> (σ ≠ 0) the element
+propagates both real fields e_x, e_y, even for an x-polarised input, because the cross-polarised wave starts from zero y.
+The instantaneous electronic polarisation is the m3m χ(3) of the real field,</p>
+<p>P_i = n2 (1 − fR) (2/3) [ (1 − σ)(e_x² + e_y²) e_i + σ Σ_a u_a,i (u_a·e)³ ] / A_eff,</p>
+<p>(χ1111 (1 − σ) = 3 χ1122), and its fundamental is exactly the envelope vector term: the 2/3 cross-phase, the coherent
+A_y² A_x* / 3 coupling and the cubic term above. The Raman share stays cycle-averaged, with the Hellwarth tensor of the
+envelope model: n2 fR [ (h_a ⊛ I + h_b ⊛ I_x) e_x + (h_b ⊛ Re(a_x a_y*)) e_y ] for x, and x ↔ y. The y component has its own
+linear operator. The reported B-integral uses Δn_eff = (e_x P_x + e_y P_y) / (e_x² + e_y²) at its peak, times 3/4 for the
+cycle average: exact for linear polarisation at any angle; for circular light it reads 25 % below the envelope value (3/8 against 1/2 of k0 n2 |A|²), and the step control sees the same value. Only Kerr and Raman are taken
+in this form: an element that also has a time response (user model, plasma, χ(2)) or a rotational response is an error
+(use <code>fieldMode: "envelope"</code>). An isotropic medium stays scalar as before.</p>
+<p>For a long pulse the field and envelope results differ by the back-action of the third harmonic, about B² / (Δk L) of the
+field. For 200 fs at 800 nm through 1 cm of BaF2 at B ≈ 0.05 (Δk ≈ 1e6 /m) every sample of A_x and A_y agrees within
+3.6e-7 of the peak field. The steps must resolve the coherence length π / Δk (about 3 µm in BaF2 at 800 nm): with longer
+fixed steps the third-harmonic drive is aliased and the fundamental is off by about κ h (κ = B / L, h the step). The validation run uses steps of 3.1 µm, about π / Δk.</p>
+<p><strong>Pulses near one optical cycle.</strong> The field model is exact for the real field, so it holds pulses of any number of
+cycles. Without dispersion and Raman, with self-steepening on, its Kerr equation is de/dz + κ e² ∂e/∂t = 0 with
+κ = 2 n2 / (c A_eff), whose solution is the simple wave e(z, t) = e0(t − κ e² z): each optical cycle steepens and the
+carrier breaks (a carrier shock) near B = k0 n2 I0 z ≈ 1/4. For 10 fs at 2 µm and B = 0.1 the engine follows this
+solution to 5e-4 of the nonlinear change (the envelope model, without the harmonic, is 70 % off;
+<code>OneCycleTests.CarrierResolved_OneCyclePulse_FollowsTheSimpleWaveSolution</code>). A dispersionless full-field run far past
+B = 1/4 is therefore not meaningful; give the medium its dispersion, which phase-mismatches the harmonics. Input
+light at ω ≤ 0 has no place in the real field and is booked as <code>spectrum at non-positive frequency</code>; light generated
+below the envelope band is booked as <code>low frequencies (out of band)</code>, light above it as <code>harmonics (out of band)</code>.</p>
+<p><strong>Broadband χ(2).</strong> The time response <code>{"kind": "chi2", "deffPmPerV": 2, "periodM": 30e-6}</code> adds the second-order
+polarisation P = 2ε0 d_eff E² as Δn = d_eff E / n0 (E the real field in V/m). Second-harmonic, sum-frequency,
+difference-frequency generation and optical rectification of any bandwidth then come out of one field. Phase matching
+follows from the material's dispersion. <code>periodM</code> flips the sign of d_eff every half period (quasi-phase matching). A χ(2)
+drive is dealiased (no drive above 2/3 of the field band) and the field grid then reaches at least 4.5 ω0, which keeps the
+energy conserved at high conversion. The model is scalar, so there is no birefringent phase matching; for that use the
+<code>crystal</code> element (<a href="../crystals/">Crystals</a>).</p>
+<h2 id="steppers">Steppers<a class="headerlink" href="#steppers" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>adaptive</code></strong> (default, <code>stepper.method</code>): the embedded ERK4(3)-IP of Balac &amp; Mahé (Comput. Phys. Commun. 184, 1211
+  (2013)). The fourth-order RK4IP solution and an embedded third-order one share all stages (first-same-as-last), and
+  their relative difference controls the step (<code>tolerance</code>, the local relative error per step, default 1e-6), so steps
+  grow where little happens (mid-pass, weak fields) and shrink near foci. <code>maxPhasePerStepRad</code> sets the initial step.</li>
+<li><strong><code>rk4ip</code></strong>: the classic fixed-step RK4IP (Hult, J. Lightwave Technol. 25, 3770 (2007)). The step count comes from the
+  estimated B-integral (at most <code>maxPhasePerStepRad</code>, default 0.01 rad, per step) and the beam-size variation, or from
+  <code>steps</code>.</li>
+</ul>
+<p>Both limit the change of the effective area per step (<code>maxAreaChangePerStep</code>, |d ln A_eff| ≤ 0.05 by default) and
+respect <code>minStepM</code>, <code>maxStepM</code> and <code>maxSteps</code>.</p>
+<h2 id="validation">Validation<a class="headerlink" href="#validation" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>what</th>
+<th>reference</th>
+<th>agreement</th>
+<th>test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SPM phase γPL and spectral broadening of a Gaussian</td>
+<td>Agrawal (the book cited above), eq. 4.1.15</td>
+<td>1e-6 (phase), 1 % (broadening)</td>
+<td><code>PropagationTests.Spm_GaussianBroadeningMatchesAnalyticAndBIntegral</code></td>
+</tr>
+<tr>
+<td>fundamental soliton after one soliton period</td>
+<td>NLSE soliton</td>
+<td>1 % (peak power, FWHM)</td>
+<td><code>PropagationTests.Soliton_FundamentalSolitonKeepsItsShape</code></td>
+</tr>
+<tr>
+<td>adaptive against fixed RK4IP</td>
+<td>each other</td>
+<td>1e-4 (relative L2), fewer steps</td>
+<td><code>PropagationTests.Steppers_AdaptiveAgreesWithFixedRk4Ip</code> (slow)</td>
+</tr>
+<tr>
+<td>self-steepening, Raman red shift</td>
+<td>direction of the effect</td>
+<td>sign</td>
+<td><code>PropagationTests.SelfSteepening_MovesPeakToTrailingEdgeAndBroadensBlueSide</code>, <code>PropagationTests.Raman_RedShiftsTheSpectrum</code></td>
+</tr>
+<tr>
+<td>callback and expression responses against the built-in Kerr</td>
+<td>identity</td>
+<td>1e-9</td>
+<td><code>PropagationTests.TimeResponse_CallbackAndExpressionReproduceBuiltInKerr</code></td>
+</tr>
+<tr>
+<td>lab-time phase modulation</td>
+<td>Bessel sidebands J_n(m)</td>
+<td>1 % (envelope), 4 % (carrier-resolved)</td>
+<td><code>PropagationTests.TimeResponse_LabTimeModulationCreatesBesselSidebands</code></td>
+</tr>
+<tr>
+<td>carrier-resolved against envelope SPM in fused silica</td>
+<td>the envelope model</td>
+<td>2 % (rms spectral width), 0.1 % (energy)</td>
+<td><code>PropagationTests.FieldMode_AgreesWithEnvelopeForSpm</code></td>
+</tr>
+<tr>
+<td>higher-order soliton (N ≈ 2.4) with and without Raman; <code>fiber</code> element with Raman or gain</td>
+<td>pyNLO</td>
+<td>0.3 % (L1; 0.5 % with gain)</td>
+<td><code>python/tests/test_pynlo.py</code></td>
+</tr>
+<tr>
+<td>circular / linear phase, 1.5 × energy, rotation B sin 2χ / 3</td>
+<td>Maker, Terhune &amp; Savage (1964)</td>
+<td>0.5 % ... 1 %</td>
+<td><code>NerTests</code></td>
+</tr>
+<tr>
+<td>NER filter: energy efficiency of plate, medium, plate, polariser (1-D and radial, B = 0.15 and 1.1)</td>
+<td>closed-form Jones model averaged over a Gaussian pulse and beam; low-B series</td>
+<td>0.2 % (B = 0.15), 0.5 % (B = 1.1)</td>
+<td><code>test_ner.py::test_ner_map_*</code></td>
+</tr>
+<tr>
+<td>NER filter: contrast improvement of a window in the wing of the pulse</td>
+<td>analytic T(B f(t)) over the window and the main pulse</td>
+<td>5 % (group delay of the plates)</td>
+<td><code>test_ner.py::test_ner_map_contrast_*</code></td>
+</tr>
+<tr>
+<td>rotation and circular light with anisotropic Raman</td>
+<td>Hellwarth tensor</td>
+<td>1 % ... 2 %</td>
+<td><code>NerTests.Rotation_WithAnisotropicRaman_UsesTheAnisotropicShare</code>, <code>NerTests.CircularLight_SeesLessRamanThanLinear</code></td>
+</tr>
+<tr>
+<td>window for a delayed response: a 20 fs revival at 10.1 ps found and held; a callback with <code>memoryS</code>; built-in responses keep their memory</td>
+<td>four times the window at the same step</td>
+<td>1e-6 (centroid shift, rms broadening); exact</td>
+<td><code>GridSolverTests.DelayedResponseWithANarrowRevival_TheWindowHoldsTheRevival</code>, <code>GridSolverTests.TimeResponseCallback_DeclaredMemory_IsHeldByTheWindow</code>, <code>GridSolverTests.ResponseMemory_OfSmoothResponses_IsTheOriginalValue</code></td>
+</tr>
+<tr>
+<td>pulse- and beam-averaged B-integral</td>
+<td>1/√2, 1/2 (Gaussian), 2/3 (sech²)</td>
+<td>1e-6, 1e-4</td>
+<td><code>ValidityTests.BIntegral_PulseAndBeamAveraged_AreTheAnalyticFractionsOfThePeak</code>, <code>ValidityTests.BIntegral_PulseAveraged_OfASech2Pulse_IsTwoThirdsOfThePeak_AlsoWhenEstimated</code></td>
+</tr>
+<tr>
+<td>XPW fraction in the [001] and [011] cuts, SPM index against β</td>
+<td>cubic χ(3) tensor (Boyd, <em>Nonlinear Optics</em>, sec. 4.2; Minkovski et al., Opt. Lett. 29, 2237 (2004))</td>
+<td>3 %, 0.3 %</td>
+<td><code>MaterialsCrystalsTests.CubicKerr_*</code></td>
+</tr>
+<tr>
+<td>XPW on the transverse grid: plane wave against the 1-D vector envelope; Gaussian beam (B0 σ sin 4β / 4)² / (3√3), a third of 1-D</td>
+<td>identity; ∫ I³ dA / ∫ I dA = I0² / 3</td>
+<td>1e-9 (observed 0); 0.5 %, 0.2 % (observed 1e-4)</td>
+<td><code>SpatialTests.SpatialXpw_*</code></td>
+</tr>
+<tr>
+<td>Kerr lens: exact solution for c = 1 and 4 at P/P_c = 0, 0.5, 1, 2; collapse distance z_R / √(P/P_c − 1); the ratio 4/3.77</td>
+<td>Ermakov equation; Marburger (1975)</td>
+<td>1e-6, 1 %</td>
+<td><code>KerrLensTests</code></td>
+</tr>
+<tr>
+<td>Kerr-lensed beam carried on: a Herriott cell with a Kerr plate per pass stays on the matched mode; tracked beam at low power; bit-identical at zero power</td>
+<td><code>cellMode</code> (self-consistent round trip); the ABCD law</td>
+<td>1 % (observed 2e-4), 1e-7, exact</td>
+<td><code>KerrLensTests.CarriedBeam_*</code></td>
+</tr>
+<tr>
+<td>carrier-resolved, 3ω0 in the envelope band: fundamental SPM phase; third harmonic</td>
+<td>k0 n2 I0 L and the envelope model; undepleted phase-matched THG |A3/A1| = k0 n2 I0 L (1/3 of it, × (1 − fR), with self-steepening off)</td>
+<td>0.1 %, 1 %</td>
+<td><code>FiberTests.CarrierResolved_GridHoldingTheThirdHarmonic_FundamentalSpmEqualsTheEnvelopeAndTheHarmonicIsPhaseMatched</code></td>
+</tr>
+<tr>
+<td>1.5-cycle SPM reaching zero frequency (envelope solver)</td>
+<td>energy and photon number of the positive-frequency equation; an independent RK4 of it</td>
+<td>1e-6, 1e-5; 1e-4 of the peak</td>
+<td><code>OneCycleTests.PositiveFrequencyEquation_*</code></td>
+</tr>
+<tr>
+<td>carrier-resolved, 1.5 cycles, no dispersion</td>
+<td>simple wave e = e0(t − κ e² z)</td>
+<td>2 % of the nonlinear change (observed 5e-4)</td>
+<td><code>OneCycleTests.CarrierResolved_OneCyclePulse_FollowsTheSimpleWaveSolution</code></td>
+</tr>
+<tr>
+<td>carrier-resolved XPW: nonlinear operator against the envelope operator; 200 fs through 1 cm of BaF2 against the envelope model; low-conversion XPW fraction (B σ_e sin 4β / 4)² / √3</td>
+<td>identity; the 1-D vector envelope model; cubic χ(3) tensor</td>
+<td>1e-10 (Kerr, observed 7e-16), 1e-5 (Raman); 1e-6 of the peak field (observed 3.6e-7); 1 % (observed 4e-4)</td>
+<td><code>CarrierXpwTests</code></td>
+</tr>
+<tr>
+<td>broadband χ(2): carrier-resolved SHG</td>
+<td>low-conversion P = K P²</td>
+<td>0.1 %, 5 %</td>
+<td><code>LaserTests.Chi2Response_CarrierResolvedShg_MatchesLowConversionFormula</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Spectrum reaching zero frequency.</strong> A pulse of a few cycles (10 fs at 2 µm is 1.5 cycles) broadened by SPM (B = 3)
+  reaches ω = 0. The real field has no light at ω ≤ 0, so the envelope solver gives the nonlinear drive no share there
+  (the projection P₊): on such a grid the envelope at ω &gt; 0 is the analytic signal of the field, and the element
+  propagates the positive-frequency equation dA/dz = i k0 n2 P₊[ … ]. It keeps the energy (with self-steepening, the
+  photon number, with the default shock time); nothing is dropped. It still leaves out the third harmonic and the
+  coupling to the conjugate field, so the shape there depends on how the light near zero frequency is modelled, and the
+  run warns (<code>zeroFrequency</code>). The spatial (transverse) models do the same: their drive stops at zero frequency, the
+  energy is kept and the run warns (before, light driven there was damped by the linear term and booked as <code>numerical</code>);
+  input light at ω ≤ 0 is booked as <code>spectrum at non-positive frequency</code>. The
+  formula a0 exp(iB a0²) is not the answer there: it puts 0.19 % of the energy at ω ≤ 0, and removing that part alone
+  changes |A|² by 6 % of the peak (<code>OneCycleTests</code>, the 1.5-cycle rows of the component checks).</li>
+<li><strong>Delayed responses longer than the window.</strong> The index change of a delayed response (Raman, orientational) lasts its
+  memory after the pulse (the time after which 1e-4 of its weight remains: 9.2 τ for exp(−t/τ); a revival extends it
+  to the revival). The auto grid adds it to the window, and so does a user <code>timeResponse</code> that declares <code>memoryS</code>
+  (<a href="../../concepts/#grids">Concepts: grids</a>). A window shorter than twice the memory (a manual grid, or <code>grid.maxN</code>) is
+  warned about with the element and the window and N it needs. The rotational Raman of gases is a linear convolution
+  and needs no room (<a href="../gases/#rotational-raman-molecular-orientation">Gases</a>).</li>
+<li><strong>Self-focusing in 1-D.</strong> Without <code>kerrLens</code> a 1-D element ignores the Kerr lens; with it, the lens is a model of the
+  whole pulse, not of each time slice (only the <code>transverse</code> model resolves that). The lens uses the power at the
+  element's entry: if the power changes by more than 20 % inside the element (dispersion, absorption) the run warns; split
+  the element. Above P_c the model collapses; the run warns with the collapse distance and holds the radius at 1e-3 of its
+  entry value; use a <a href="../transverse/">transverse model</a> there. With beam tracking the beam leaving the element is carried to
+  the later elements (<a href="../components/#kerr-lensed-beam-after-a-kerrlens-element">Components</a>); <code>cellMode</code> gives the matched mode
+  of a multipass cell to launch.</li>
+<li><strong>Cubic anisotropy</strong> is implemented for the 1-D envelope model and the spatial (<code>transverse</code>) model, both vector, on the CPU and on the
+  GPU in double precision (under <code>compute.precision</code> <code>mixed</code> it runs in double with a note; an FP32-only device leaves it on the CPU with the reason),
+  and for the carrier-resolved model (vector, on the CPU, Kerr and Raman only). <code>transverse.polarization: "scalar"</code> with σ ≠ 0 is an
+  error, never silently ignored.</li>
+<li><strong>Carrier-resolved model.</strong> Outside a cubic crystal it is scalar (x): a y component is propagated linearly with a warning. It runs on the CPU.</li>
+<li><strong>Phase-mismatched χ(2) crystals.</strong> The integrator keeps the mismatch phase Δk·dz below 0.5 rad per step, so the
+  generated field of a thick, strongly mismatched crystal (Δk L = 370 rad) follows sin²(Δk L / 2).</li>
+</ul>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../models/" class="btn btn-neutral float-left" title="Models and overrides"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../ionization/" class="btn btn-neutral float-right" title="Ionisation and plasma">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../models/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../ionization/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

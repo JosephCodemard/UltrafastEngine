@@ -1,0 +1,830 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/reference/plotting/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="Plotting: styles, schematics, 3-D spectrogram, evolution animation ultrafast-plot and ultrafast.plotting draw results (Python lists the figures). This page..." />
+
+  <title>Plotting - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Plotting";
+        var mkdocs_page_input_path = "reference/plotting.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/reference/plotting/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Plotting - UltrafastEngine" />
+  <meta property="og:description" content="Plotting: styles, schematics, 3-D spectrogram, evolution animation ultrafast-plot and ultrafast.plotting draw results (Python lists the figures). This page..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/reference/plotting/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="Plotting - UltrafastEngine" />
+  <meta name="twitter:description" content="Plotting: styles, schematics, 3-D spectrogram, evolution animation ultrafast-plot and ultrafast.plotting draw results (Python lists the figures). This page..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" >Results and data</a>
+    <ul class="current">
+                <li class="toctree-l2"><a class="reference internal" href="../results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2 current"><a class="reference internal current" href="#">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Reference</li>
+          <li class="breadcrumb-item">Results and data</li>
+      <li class="breadcrumb-item active">Plotting</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/reference/plotting.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="plotting-styles-schematics-3-d-spectrogram-evolution-animation">Plotting: styles, schematics, 3-D spectrogram, evolution animation<a class="headerlink" href="#plotting-styles-schematics-3-d-spectrogram-evolution-animation" title="Permanent link">&para;</a></h1>
+<p><code>ultrafast-plot</code> and <code>ultrafast.plotting</code> draw results (<a href="../python/#plotting-results">Python</a> lists the figures). This page covers the
+plot styles for screen and for papers, the schematics of branched systems, the 3-D spectrogram and the evolution animation. The
+plotting code needs NumPy and matplotlib, not the engine. The default <code>pip install ultrafast-engine</code> brings both; the GIF writer needs
+Pillow (<code>pip install "ultrafast-engine[animate]"</code>, or <code>[all]</code>), the <code>science</code> style needs SciencePlots (<code>[paper]</code>).</p>
+<h2 id="keys">Keys<a class="headerlink" href="#keys" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-python">from ultrafast import plotting as up
+up.use_style("paper")                      # from now on
+with up.use_style("ultrafast-dark"):       # only inside the block
+    fig = up.overview(result)</code></pre>
+<pre class="highlight"><code class="language-bash">ultrafast-plot results/ --style paper                 # --column single | double for the paper styles
+ULTRAFAST_PLOT_STYLE=ultrafast-dark ultrafast-plot results/</code></pre>
+<p><code>ULTRAFAST_PLOT_STYLE</code> sets the style at import and is what <code>use_style()</code> without a name uses. <code>--dark</code> is the same as
+<code>--style ultrafast-dark</code>.</p>
+<table>
+<thead>
+<tr>
+<th>style</th>
+<th>what</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ultrafast</code></td>
+<td>default: the logo's blue and orange first, light surface, soft grid, no top / right frame</td>
+</tr>
+<tr>
+<td><code>ultrafast-dark</code></td>
+<td>the same on the logo's dark surface; the boxes of the schematic have their own dark fill</td>
+</tr>
+<tr>
+<td><code>paper</code></td>
+<td>publication: serif text with Computer Modern maths (<code>mathtext.fontset = cm</code>, no LaTeX needed), inward ticks on all four sides, minor ticks, no grid, black ink, thin lines with a line style per series (reads in grey), figures set to the journal column width (3.4 in single, 7.0 in double, the default; <code>use_style("paper", column="single")</code>), saved at 600 dpi</td>
+</tr>
+<tr>
+<td><code>science</code></td>
+<td>the look of <a href="https://github.com/garrettj403/SciencePlots">SciencePlots</a> when it is installed; otherwise a warning and <code>paper</code>. No code or asset of SciencePlots is copied into this project: only its installed style sheets are applied</td>
+</tr>
+</tbody>
+</table>
+<p>A dashboard wider than 9 in (the <code>overview</code>, <code>probes</code>, <code>system</code> figures) keeps its size in the paper styles and is saved at the highest
+resolution that stays under 4800 pixels across (<code>up.save_dpi(fig)</code>); a figure of one panel row is set to the column width and saved at 600 dpi.</p>
+<p><img alt="the four styles" src="../../assets/plotting/style-ultrafast.png" /> <img alt="dark" src="../../assets/plotting/style-ultrafast-dark.png" />
+<img alt="paper" src="../../assets/plotting/style-paper.png" /> <img alt="science" src="../../assets/plotting/style-science.png" /></p>
+<p>Schematics, spectrogram and animation:</p>
+<table>
+<thead>
+<tr>
+<th>call</th>
+<th>what</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>up.system(result, params=False)</code></td>
+<td>schematic of the system; <code>params=True</code> adds the key numbers of each element under its box, for a Branched system</td>
+</tr>
+<tr>
+<td><code>up.spectrogram_3d(result, at="output", n_time=90, n_wavelength=90, floor=True, elev=28, azim=-58)</code></td>
+<td>surface over time and wavelength; <code>at</code> is <code>"input"</code>, <code>"output"</code> or a probe id</td>
+</tr>
+<tr>
+<td><code>up.spectrogram(field, at="output", n_time=120, n_wavelength=120, level=1e-3, kind="gate", gate_s="auto", axis="wavelength", centre=False)</code></td>
+<td>time-frequency distribution for your own plot: <code>{"kind", "time_s", "wavelength_m" (or "frequency_hz"), "intensity", "gate_s", "window_sigma_s"}</code>; <code>field</code> is a result (location <code>at</code>) or a tuple <code>(t_s, envelope, carrier_wavelength_m)</code>; <code>intensity</code> has shape (n_wavelength, n_time), the spectral axis ascends (wavelength increases with the row, upward in <code>imshow(origin="lower")</code>), peak 1 (Wigner: the peak of the absolute value is 1), cropped to where the pulse and spectrum exceed <code>level</code> of their peaks</td>
+</tr>
+<tr>
+<td><code>up.chirp_from_spectrogram(d)</code></td>
+<td><code>{"gddFs2", "tiltSPerRadS", ...}</code>: the tilt of a <code>gate</code> or <code>wigner</code> distribution as GDD (positive = long wavelengths first)</td>
+</tr>
+<tr>
+<td><code>up.spectrogram_map(result, at="output", kind="gate", gate_s="auto")</code></td>
+<td>2-D heat map of any kind; returns the Figure</td>
+</tr>
+<tr>
+<td><code>up.animate_evolution(result, path="evolution.gif", probes="all", db=False, fps=3, dpi=80, mp4=False, floor_db=-40, layout="classic", kind="gate")</code></td>
+<td>GIF (and MP4 with <code>mp4=True</code> when <code>ffmpeg</code> is installed) of the spectrum and the pulse through the system; <code>layout="full"</code> adds the spectrogram and a duration / bandwidth / B trace; returns the writer's dict plus <code>locations</code></td>
+</tr>
+<tr>
+<td><code>up.evolution_stills(result, n=4, probes="all", kind="gate")</code></td>
+<td>Figure of <code>n</code> stills (spectrogram above, power below, common axes) for a paper</td>
+</tr>
+</tbody>
+</table>
+<h2 id="model">Model<a class="headerlink" href="#model" title="Permanent link">&para;</a></h2>
+<p><strong>Palette.</strong> The series colours were checked with the dataviz palette validator (lightness band, chroma floor, colour-vision-deficiency
+separation of adjacent colours, normal-vision separation, contrast with the surface), six series at a time:</p>
+<table>
+<thead>
+<tr>
+<th>style</th>
+<th>result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ultrafast</code></td>
+<td>passes; the yellow, green and pink are below 3:1 against the light surface (2.1 to 2.7), so label lines directly or in a legend, never by colour alone</td>
+</tr>
+<tr>
+<td><code>ultrafast-dark</code></td>
+<td>passes, including 3:1 contrast on the dark surface</td>
+</tr>
+<tr>
+<td><code>paper</code></td>
+<td>Okabe and Ito (2008) colours in an order that passes (worst adjacent pair ΔE 9.6 in colour-blind vision); the line-style cycle is the secondary encoding</td>
+</tr>
+</tbody>
+</table>
+<p>Each theme holds eight series colours. The check covers six; a ninth series reuses the first colour (the matplotlib cycle wraps), so
+fold the extra series into one or split the figure.</p>
+<p><strong>Branched-system schematic.</strong> <code>up.system(result)</code> draws a Branched system as a graph and a Sequential one as the beam line with
+glyphs. The layout is computed from <code>summary["graph"]</code> by <code>ultrafast.plotting.graph_layout.layout_graph</code>, so the same system always
+gives the same picture.</p>
+<p><img alt="Mach-Zehnder" src="../../assets/plotting/graph-mzi-after.png" /> <img alt="cavity" src="../../assets/plotting/graph-cavity-after.png" /></p>
+<ul>
+<li><strong>Loops</strong> are a dashed arc below the row, from the element that closes the loop back to the one it feeds, inside a shaded region
+  labelled with the loop kind (<code>ringDown</code>, <code>steadyState</code>).</li>
+<li><strong>Orthogonal routing.</strong> A link leaves its box horizontally, turns in a channel next to the source layer, travels along a free track
+  between the rows of boxes when it skips layers, turns again before the target layer and enters horizontally. It never crosses a box
+  (<code>graph_layout.segments_cross_boxes</code> is empty). Several links through one channel are offset; the ports of one box are spread over its side and labelled (<code>c</code>, <code>d</code>, <code>1</code>, <code>2</code>).</li>
+<li><strong>Runs of identical elements</strong>: a run of at least 3 identical elements (the 46 passes of a <code>sameAs</code> multipass cell) is one box
+  <code>pass1 … pass46</code>, <code>× 46</code>.</li>
+<li><strong>Instrument tags</strong> (numbered circles, the numbers used in every instrument title) stand above the box they follow; aux beams come
+  in from above with their wavelength, by-products leave below with their energy; virtual ports are open circles on dotted links.</li>
+<li><code>params=True</code> has an effect only for a Branched system drawn as a graph; a Sequential system ignores it.</li>
+<li>The theme's <code>panel</code> colour fills the boxes, so the dark theme is readable.</li>
+</ul>
+<p><img alt="cell with 46 passes" src="../../assets/plotting/graph-cell46-after.png" /></p>
+<p>The same graph as text: <code>ultrafast validate system.ufs --graph --mermaid</code> prints a Mermaid flowchart. Elements are boxes <code>id / type</code>, virtual
+input and output ports are open circles on dotted links, each loop is a <code>subgraph</code> naming its kind and entry, and a Sequential system is its chain.</p>
+<p><strong>3-D spectrogram.</strong> A Gaussian-window short-time transform of the pulse envelope, drawn as a surface over time and wavelength with its
+square root as a heat map on the floor (so the faint tails show). The window is matched to the pulse (<code>σ_w = √(σ_t / (2π σ_ν))</code>). The
+marginal over time is the spectrum and the marginal over wavelength is the pulse. The ridge of a pulse with positive GDD runs from
+long to short wavelength (red leads), the engine's <code>exp(−iωt)</code> convention. For a probe the envelope is rebuilt from the stored
+spectrum and spectral phase on 4096 points; its time axis is <code>(i − n/2) Δt</code>, centred on t = 0, and the group delay of the pulse
+appears as an offset of the pulse inside it.</p>
+<p><img alt="spectrogram of a chirped pulse" src="../../assets/plotting/spectrogram-3d.png" /></p>
+<p><strong>Kinds and the gate.</strong> <code>up.spectrogram(..., kind=)</code> returns three distributions on the same axes (the time axis is the delay for FROG):</p>
+<ul>
+<li><code>"gate"</code> (default): <code>|FT{a(t) g(t − T)}|²</code> with a Gaussian gate of intensity FWHM <code>gate_s</code>. <code>"auto"</code> takes <code>√(τ_TL τ_pulse)</code>, the geometric mean of
+  the transform-limited and the actual FWHM (from the rms widths of the spectrum and the pulse). A shorter gate smears the wavelength axis, a longer
+  one the time axis. A fixed gate in seconds is also accepted.</li>
+<li><code>"wigner"</code>: the Wigner distribution <code>∫ a(t + s/2) a*(t − s/2) e^{iωs} ds</code>, no gate, exact marginals. Negative values are interference terms.</li>
+<li><code>"frog"</code>: the SHG-FROG trace <code>|∫ a(t) a(t − τ) e^{iωt} dt|²</code> at the second-harmonic wavelength (about half the carrier). It is symmetric in τ
+  and so carries no sign of the chirp.</li>
+</ul>
+<p>Axis convention (checked by a test against an explicitly summed field): the envelope is <code>exp(−iωt)</code>, the spectral axis <strong>ascends</strong> (wavelength
+increases upward), and a pulse with positive GDD falls in wavelength with time. <code>chirp_from_spectrogram</code> reads the tilt as
+<code>GDD = cov(t, ω) / var(ω)</code>, using the spectral variance of the pulse (the gate's <code>1/(4σ²)</code> is removed for <code>gate</code>). For a Gaussian pulse with a quadratic
+spectral phase it returns the GDD to better than 0.1 %; for the three glass plates of the test run it agrees with <code>systemGddS2</code> to 6 × 10⁻⁴.</p>
+<p><strong>Evolution animation.</strong> One frame per location (input, every probe in element order, output) with the spectrum and the pulse power, the input
+dashed for reference and the axes fixed over all frames. Each frame also notes the pulse width: the main-lobe FWHM (<code>mainLobeFwhmS</code>),
+and the outer FWHM <code>fwhmS</code> "(with satellites)" when a satellite crosses half maximum. It needs probes (<code>run_spec(probes="all")</code>, the
+default). It uses <a href="../python/#plotting-results"><code>plotting.animate</code></a>: defaults <code>fps=3</code>, <code>dpi=80</code>, the last frame held for
+<code>pause_last_s=1.5</code> s. The 2.5 MB size budget is not enforced: the result dict has <code>overBudget</code>, which is <code>True</code> above 2.5 MB.</p>
+<p><code>layout="full"</code> draws four panels per frame: the spectrogram of the location (<code>kind="gate"</code> or <code>"wigner"</code>, time relative to the pulse centroid, common
+time and wavelength axes and the colour scale 0 to 1 in every frame), the spectrum, the power, and the duration and bandwidth (FWHM) at every location with
+the current one marked and the cumulative B-integral in the note. <code>up.evolution_stills(result, n=4)</code> draws <code>n</code> of these locations side by side for a paper figure.</p>
+<p><img alt="evolution through three glass plates" src="../../assets/plotting/evolution.gif" /></p>
+<p>The images on this page come from <code>python python/tools/make_plotting_docs.py</code>.</p>
+<h2 id="validation">Validation<a class="headerlink" href="#validation" title="Permanent link">&para;</a></h2>
+<p>All in <code>python/tests</code>:</p>
+<table>
+<thead>
+<tr>
+<th>what</th>
+<th>test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>use_style</code> as a call and a context manager, errors, environment variable</td>
+<td><code>test_use_style_is_a_call_and_a_context_manager</code>, <code>test_unknown_style_and_column_are_value_errors</code>, <code>test_environment_variable_sets_the_default_style</code></td>
+</tr>
+<tr>
+<td>paper recipe: 3.4 / 7.0 in, inward ticks, no grid, 600 dpi</td>
+<td><code>test_paper_style_follows_the_publication_recipe</code>, <code>test_a_paper_figure_has_inward_ticks_on_all_sides_and_no_grid</code>, <code>test_save_dpi_never_makes_a_dashboard_enormous</code></td>
+</tr>
+<tr>
+<td><code>science</code> falls back to <code>paper</code></td>
+<td><code>test_science_style_uses_scienceplots_when_installed_else_paper</code></td>
+</tr>
+<tr>
+<td>palettes distinct, light enough, ordered from the logo hues; dark box fill</td>
+<td><code>test_palettes_are_distinct_light_enough_and_ordered_from_the_logo_hues</code>, <code>test_dark_theme_has_its_own_box_fill</code></td>
+</tr>
+<tr>
+<td>graph layout: lanes, orthogonal routes that end on boxes, loop arc, 46 passes as one box, no crossing of boxes, deterministic</td>
+<td><code>test_graph_layout.py</code></td>
+</tr>
+<tr>
+<td>schematics show loops, instruments, parameters</td>
+<td><code>test_branched_figures_show_loops_instruments_parameters_and_the_dark_panel</code>, <code>test_46_pass_same_as_cell_draws_one_box_times_46_in_both_topologies</code></td>
+</tr>
+<tr>
+<td>spectrogram marginals reproduce the spectrum and the pulse; ridge of positive GDD runs red to blue</td>
+<td><code>test_spectrogram_marginals_reproduce_the_spectrum_and_the_pulse</code>, <code>test_spectrogram_ridge_of_a_positive_gdd_pulse_runs_from_red_to_blue</code></td>
+</tr>
+<tr>
+<td>tilt of a chirped Gaussian equals the GDD (sign and value, gate and Wigner), wavelength increases upward, auto gate, marginals, FROG symmetric at half the carrier wavelength; the same on a run; stills and the full animation</td>
+<td><code>python/tests/test_spectrogram.py</code></td>
+</tr>
+<tr>
+<td>animation: one frame per location; main-lobe and outer FWHM</td>
+<td><code>test_animate_evolution_writes_a_gif_with_one_frame_per_location</code>, <code>test_evolution_plots_the_main_lobe_fwhm_and_the_outer_fwhm_dashed</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
+<ul>
+<li>No more than eight series colours; a ninth series repeats a colour.</li>
+<li>The GIF size budget is reported (<code>overBudget</code>), not enforced: reduce <code>dpi</code>, the figure size or the number of probes.</li>
+<li>A FROG trace is SHG only (no PG, SD or THG) and is computed from the envelope on the grid, not by an instrument.</li>
+<li>The 3-D spectrogram of a probe is rebuilt from the stored spectrum and phase; it shows what the probe stored, not the full time-domain field.</li>
+<li>The <code>science</code> style needs SciencePlots; without it the figure is drawn in <code>paper</code>.</li>
+</ul>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../retrieval/" class="btn btn-neutral float-left" title="Pulse retrieval"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../validation-matrix/" class="btn btn-neutral float-right" title="Validation matrix">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../retrieval/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../validation-matrix/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

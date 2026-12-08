@@ -1,0 +1,14 @@
+{
+  // Tutorial 4: the argon cell of bench-01.ufs (2 bar, 0.55 m) with the same pulse. The pressure is changed by
+  // editing the cell's material, or by the Python scan of tutorial 4. Three instruments read the output.
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "bench-04",
+  "pulse": { "shape": "sech2", "centerWavelengthM": 1.03e-6, "durationFwhmS": 220e-15,
+             "energyJ": 200e-6, "repRateHz": 10e3, "polarization": "x" },
+  "instruments": [
+    { "kind": "spectrometer" },
+    { "kind": "autocorrelator" },
+    { "kind": "pulseSummary" }
+  ]
+}

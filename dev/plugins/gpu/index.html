@@ -1,0 +1,1094 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/plugins/gpu/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="GPU (CUDA, OpenCL and Metal) The gpu plugin runs nonlinear propagation on a graphics card. It adds three compute back-ends: back-end devices needs cuda NVI..." />
+
+  <title>GPU - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "GPU";
+        var mkdocs_page_input_path = "plugins/gpu.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/plugins/gpu/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="GPU - UltrafastEngine" />
+  <meta property="og:description" content="GPU (CUDA, OpenCL and Metal) The gpu plugin runs nonlinear propagation on a graphics card. It adds three compute back-ends: back-end devices needs cuda NVI..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/plugins/gpu/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="GPU - UltrafastEngine" />
+  <meta name="twitter:description" content="GPU (CUDA, OpenCL and Metal) The gpu plugin runs nonlinear propagation on a graphics card. It adds three compute back-ends: back-end devices needs cuda NVI..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" href="../">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" href="#">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Plugins</li>
+      <li class="breadcrumb-item active">GPU</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/plugins/gpu.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="gpu-cuda-opencl-and-metal">GPU (CUDA, OpenCL and Metal)<a class="headerlink" href="#gpu-cuda-opencl-and-metal" title="Permanent link">&para;</a></h1>
+<p>The <code>gpu</code> plugin runs nonlinear propagation on a graphics card. It adds three compute back-ends:</p>
+<table>
+<thead>
+<tr>
+<th>back-end</th>
+<th>devices</th>
+<th>needs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cuda</code></td>
+<td>NVIDIA GPUs (compute capability 5.0 or newer)</td>
+<td>the NVIDIA driver and NVRTC (the CUDA run-time compiler, from the CUDA toolkit or <code>pip install nvidia-cuda-nvrtc-cu12</code>); cuFFT and cuBLAS are used when found</td>
+</tr>
+<tr>
+<td><code>opencl</code></td>
+<td>any OpenCL 1.2 device with double precision: NVIDIA, AMD and Intel GPUs; with <code>compute.precision: "single"</code> also devices without it (Apple GPUs)</td>
+<td>the GPU driver (it installs the OpenCL runtime)</td>
+</tr>
+<tr>
+<td><code>metal</code></td>
+<td>Apple GPUs through Metal (macOS), with <code>compute.precision: "single"</code> only: Metal has no double precision</td>
+<td>nothing (Metal is part of macOS)</td>
+</tr>
+</tbody>
+</table>
+<p>Nothing is linked at build time: the plugin loads on every machine and reports what it found. Without a GPU the
+back-ends say why they are unavailable and every run stays on the CPU. Results on the device agree with the CPU to
+rounding (the same schemes and arithmetic; ~1e-15 relative in the self-test).</p>
+<h2 id="use-it">Use it<a class="headerlink" href="#use-it" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-jsonc">// run spec
+"compute": { "backend": "auto" }       // GPU for elements it supports and that are large enough, CPU otherwise
+"compute": { "backend": "cuda", "device": 0 }</code></pre>
+<pre class="highlight"><code class="language-bash">ultrafast devices                      # what was found
+ultrafast devices --selftest           # each device against the CPU: FFT, 1-D scalar / vector, radial, cartesian
+ultrafast devices --benchmark          # also times CPU and device on growing problems
+ultrafast run system.ufs run.json --backend auto
+ULTRAFAST_BACKEND=auto python my_script.py      # default back-end for every run</code></pre>
+<pre class="highlight"><code class="language-python">import ultrafast as uf
+from ultrafast import build as b
+
+print(uf.devices()["devices"])                         # [{"backend": "cpu", ...}, {"backend": "cuda", "name": ..., "memoryBytes": ...}]
+print(uf.devices(selftest=True)["selftest"])
+spec = b.run_spec(pulse, compute=b.compute("auto"))    # per run
+uf.set_default_backend("auto")                         # or for every run of the process
+rows = uf.benchmark()                                  # [{"problem", "n", "cpuSeconds", "deviceSeconds", "speedup", ...}]</code></pre>
+<pre class="highlight"><code class="language-c">char* json;  uf_devices_json("{\"selftest\": true}", &amp;json);  /* ... */  uf_free(json);
+uf_set_default_backend("auto");</code></pre>
+<p>The C library and the native Python wheel have the plugin compiled in (they cannot load plugin folders); the CLI,
+the hosted Python wheel and C# load it from <code>plugins/gpu</code>. Example program: <code>docs/examples/Interop/cpp/devices.cpp</code>.</p>
+<p>Each nonlinear element's notes say where it ran (<code>device: cuda #0 NVIDIA RTX A5000 (cuFFT)</code>) or why it stayed on the
+CPU (<code>cuda: small problem (4096 samples &lt; gpuMinPoints 8192); ran on the CPU</code>).</p>
+<h2 id="what-runs-on-the-device">What runs on the device<a class="headerlink" href="#what-runs-on-the-device" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>element</th>
+<th>on the device</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>bulk, fibre, gap with 1-D envelope propagation: Kerr (scalar or vector, with the coherent coupling), Raman (scalar, or vector with the anisotropic part), self-steepening, z-dependent beam area</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>spatial (radial Hankel or cartesian) envelope propagation with the same physics, envelope or UPPE coupling, vector fields</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>rotational (orientational) Raman of molecular gases (N2, O2, CO2, air, mixtures; <code>n2Scale</code>), 1-D and spatial: the causal response is a zero-padded linear convolution, done with the same kernel spectrum as the CPU</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>timeResponse</code> models <code>expression</code>, <code>twoPhotonAbsorption</code> and <code>kerr</code> (any number, summed in order; every variable, including the running fluence <code>F</code>), 1-D and spatial: each element's responses are translated to C and compiled into a kernel of their own the first time they are seen (NVRTC or the OpenCL compiler), then cached per device</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>ionization</code> (photo-ionisation, avalanche, recombination, Drude index at the carrier or at every frequency) in 1-D envelope elements: rates from a table of ln W / ln I (exact for MPI, 4e-6 in the ionised density for PPT / Keldysh), the density integrated in time order by one work-item (<a href="../../reference/ionization/">ionisation</a>)</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>ionization</code> in spatial (radial / cartesian) envelope (bulk) elements: the intensity at every transverse point, the MPI and Keldysh rates in closed form (the device equals the CPU to rounding) and PPT / ADK from the table, one density history per transverse point, the Drude index at the carrier or at every frequency; double precision only (<a href="../../reference/ionization/">ionisation</a>)</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>timeResponse</code> callbacks (user code), position-dependent properties</td>
+<td>CPU</td>
+</tr>
+<tr>
+<td>cubic Kerr anisotropy (XPW; <a href="../../reference/nonlinear/#cubic-anisotropy">Nonlinear</a>), 1-D vector and spatial (radial, cartesian): the delta_ijkl term of the CPU is evaluated per sample in the Kerr kernel; double precision only (under <code>mixed</code> the element runs in double with a note; an FP32-only device refuses it, so it stays on the CPU with the reason); not in a study ensemble (such points run one by one on the device)</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>χ(2) crystals in the 1-D coupled-wave model: SHG, SFG / DFG / OPA (three waves), χ(3) SPM / XPM, self-steepening, averaged or domain-resolved QPM (the stepper lands on every domain wall, as on the CPU), crossing beams</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>ionization</code> in 1-D χ(2) crystals: each field's MPI or Keldysh rate evaluated in closed form (no table, so the device equals the CPU to rounding), each field's density history by one work-item, the Drude index and the loss on every field at its own carrier; double precision only (<a href="../../reference/ionization/#limits">ionisation in χ(2) crystals</a>)</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>χ(2) crystals in the spatial (radial / cartesian) models, with or without <code>ionization</code>: each field to space by the transverse transform, the 1-D coupled-wave operator at every transverse point with the local intensity (area 1), one density history per point and field</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>the rate equations of gain media: the fibre <code>rateEquations</code> steady state (forward / backward pumps, two-way spectrally resolved ASE: the sweeps and Newton's marches), and in <code>gain</code> / <code>amplifier</code> elements the cw pumping interval with the inter-pulse ASE (<code>aseModel</code>), the decay with ASE and the energy-model passes of the pulse-train iteration; double precision only (<a href="#rate-equation-gain">below</a>)</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>carrier-resolved field propagation; the full-model pass of <code>gain</code> / <code>amplifier</code> elements (field, SPM, time-ordered saturation, the random ASE seed)</td>
+<td>CPU</td>
+</tr>
+</tbody>
+</table>
+<p>The built-in GPU FFT needs power-of-two lengths (the grid planner always picks them); with cuFFT any even length
+works for the time axis. Cartesian transverse grids must be powers of two on the device.</p>
+<p><code>"auto"</code> sends an element to the device only when it has at least <code>gpuMinPoints</code> complex samples per state (default
+8192 for 1-D, 32768 for spatial): below that the CPU is faster, because each GPU step costs about 50-150 kernel
+launches of a few µs each. An explicit <code>"cuda"</code> / <code>"opencl"</code> uses the device for every supported element unless
+<code>gpuMinPoints</code> is set. <code>"auto"</code> never picks an OpenCL device that is a CPU (PoCL, Intel's CPU runtime) unless
+<code>ULTRAFAST_OPENCL_ALLOW_CPU=1</code>. What speed-up to expect: <a href="../../reference/speed/#what-gains-from-a-gpu">Speed</a>.</p>
+<p><code>"compute": {"precision": "mixed"}</code> evaluates the nonlinear operator of envelope and χ(2) elements (1-D and spatial) in single precision;
+<code>"single"</code> also keeps the state and the linear step in single precision, so a GPU without double precision (Apple silicon) can run
+those elements. Both are off by default, warn with the expected difference from double and are refused when an instrument asks for
+more than 70 dB of dynamic range: <a href="../../reference/speed/#mixed-precision-on-the-gpu">Speed</a>,
+<a href="../../reference/speed/#single-precision-on-the-gpu">single precision</a>.</p>
+<p>A device without double precision (Apple silicon, many integrated Intel and AMD GPUs) is never chosen silently: <code>"auto"</code>, <code>"opencl"</code>
+and <code>"metal"</code> take it only with <code>"precision": "single"</code>, and the element note then says <code>single precision only, used because compute.precision is "single"</code>.
+With <code>"precision": "double"</code> (the default) it is skipped, and when no other device can run the element <code>auto</code> notes
+<code>no device with double precision (single-precision-only devices are used with compute.precision "single")</code> and uses the CPU. With an FP64
+device and an FP32-only one in the same machine, a single run takes the first device that can run it: pick the one you want with <code>compute.device</code>.</p>
+<p>Parameter studies run their points as one device ensemble (all points' 1-D elements in the same launches; study key <code>ensemble</code>):
+<a href="../../reference/studies/">Parameter studies</a>, measured gains in <a href="../../reference/speed/#device-ensembles-for-studies">Speed</a>.
+With several devices, <code>"compute": {"devices": [0, 1]}</code> splits one study's ensemble points over them (equal contiguous parts, one stream each,
+bit-for-bit the one-device result; a failing device hands its points to the others or the CPU; the memory cap, slots and utilisation apply to each
+device): <a href="../../reference/speed/#several-devices">Several devices</a>.</p>
+<p>An expression is compiled with its parameters written in as constants, so a study that changes an expression parameter
+compiles one kernel per value; a study over anything else reuses the kernel. The device evaluates the same arithmetic as
+the CPU; its <code>sin</code>, <code>exp</code>, <code>pow</code>, ... may differ from .NET's in the last bit, and <code>min</code> / <code>max</code> / <code>clamp</code> ignore a NaN
+argument instead of returning NaN.</p>
+<h2 id="setting-up">Setting up<a class="headerlink" href="#setting-up" title="Permanent link">&para;</a></h2>
+<h3 id="windows-nvidia">Windows (NVIDIA)<a class="headerlink" href="#windows-nvidia" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Install the NVIDIA driver (it provides <code>nvcuda.dll</code> and <code>OpenCL.dll</code>). The <code>opencl</code> back-end works now.</li>
+<li>For <code>cuda</code>: install the CUDA toolkit (12.x or 13.x; only NVRTC is needed, cuFFT / cuBLAS are used when
+   present). The plugin searches <code>CUDA_PATH\bin</code> and <code>C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\*\bin</code>.
+   Without the toolkit: <code>pip install nvidia-cuda-nvrtc-cu12 nvidia-cufft-cu12</code> and set
+   <code>ULTRAFAST_CUDA_LIB_DIR</code> to the wheel's <code>nvidia\cuda_nvrtc\bin</code> (and <code>nvidia\cufft\bin</code>, separated by <code>;</code>).</li>
+<li><code>ultrafast devices --selftest</code>.</li>
+</ol>
+<h3 id="linux-nvidia">Linux (NVIDIA)<a class="headerlink" href="#linux-nvidia" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Install the NVIDIA driver (<code>libcuda.so.1</code>; <code>libnvidia-opencl</code> and an ICD loader, <code>ocl-icd-libopencl1</code>, for
+   OpenCL).</li>
+<li>For <code>cuda</code>: the CUDA toolkit (<code>/usr/local/cuda/lib64</code> is searched, and <code>CUDA_HOME</code>) or
+   <code>pip install nvidia-cuda-nvrtc-cu12 nvidia-cufft-cu12 nvidia-cublas-cu12</code> with <code>ULTRAFAST_CUDA_LIB_DIR</code> pointing
+   at the wheels' <code>lib</code> folders (separated by <code>:</code>). WSL2 works (<code>/usr/lib/wsl/lib/libcuda.so.1</code>).</li>
+<li><code>ultrafast devices --selftest</code>.</li>
+</ol>
+<h3 id="linux-windows-amd-intel">Linux / Windows (AMD, Intel)<a class="headerlink" href="#linux-windows-amd-intel" title="Permanent link">&para;</a></h3>
+<p>Install the GPU driver with OpenCL (AMD: ROCm or the Adrenalin driver; Intel: the compute runtime). Check that
+the device reports double precision in <code>ultrafast devices</code> (most AMD GPUs do; many Intel integrated GPUs do
+not, and are listed as not usable).</p>
+<h3 id="macos">macOS<a class="headerlink" href="#macos" title="Permanent link">&para;</a></h3>
+<p>Apple GPUs have no double-precision arithmetic and CUDA does not exist on macOS: <code>ultrafast devices</code> lists the Apple GPU as
+<code>single precision only (no FP64): not usable</code>, and runs in double precision never use it. With
+<code>"compute": {"backend": "opencl", "precision": "single"}</code> envelope and χ(2) elements, 1-D and spatial, run on it in single precision
+(the element notes say <code>single precision only, used because compute.precision is "single"</code>); elements with gas, user-defined or
+plasma responses or a cubic Kerr anisotropy, and χ(2) crystals with ionisation, stay on the CPU. Otherwise the CPU with Apple's Accelerate FFT (<code>"fft": "auto"</code>)
+is the fast path on a Mac: <a href="../../reference/speed/#single-precision-on-the-gpu">single precision</a> has the timings.</p>
+<p>The <code>metal</code> back-end reaches the same GPU through Metal instead of OpenCL, with the same kernels and the same results to FP32
+rounding; it needs nothing installed and keeps working if Apple removes OpenCL from macOS. See <a href="#metal">Metal</a> below.</p>
+<p>The <code>opencl</code> back-end on macOS loads Apple's <code>OpenCL.framework</code> <strong>and</strong> every vendor library named by an <code>.icd</code> file
+in <code>$OCL_ICD_VENDORS</code>, <code>/opt/homebrew/etc/OpenCL/vendors</code>, <code>/usr/local/etc/OpenCL/vendors</code> or <code>/etc/OpenCL/vendors</code>,
+directly (no ICD loader needed), and lists the devices of all of them. With Homebrew PoCL (<code>brew install pocl</code>) this
+adds a CPU OpenCL device with double precision:</p>
+<pre class="highlight"><code class="language-text">opencl #0 Apple M3, 11.8 GB [not usable]  (GPU; single precision only (no FP64): not usable, ...)
+opencl #1 Portable Computing Language cpu, 12.0 GB  (CPU device (used only with backend "opencl", never by "auto"); double precision)</code></pre>
+<p>It is not faster than the CPU back-end; it exists so that the device kernels can be checked in double precision on a
+Mac (<code>GpuTests</code>, <code>ultrafast devices --selftest</code>). An ICD loader (<code>libOpenCL.dylib</code>, Homebrew <code>opencl-icd-loader</code> or
+<code>ocl-icd</code>) is used only when no <code>.icd</code> file names a library that loads.</p>
+<h3 id="environment-variables">Environment variables<a class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>variable</th>
+<th>effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ULTRAFAST_BACKEND</code></td>
+<td>default back-end of runs without <code>compute.backend</code> (<code>auto</code>, <code>cuda</code>, ...)</td>
+</tr>
+<tr>
+<td><code>ULTRAFAST_DEVICE</code></td>
+<td>default device index</td>
+</tr>
+<tr>
+<td><code>ULTRAFAST_CUDA_LIB_DIR</code></td>
+<td>folders searched first for NVRTC, cuFFT, cuBLAS (<code>;</code> / <code>:</code> separated)</td>
+</tr>
+<tr>
+<td><code>ULTRAFAST_CUDA_NO_VENDOR=1</code></td>
+<td>ignore cuFFT and cuBLAS (use the built-in kernels; for comparisons)</td>
+</tr>
+<tr>
+<td><code>ULTRAFAST_CUFFT_SINGLE=1</code></td>
+<td>CUDA: let <code>compute.precision</code> <code>mixed</code> and <code>single</code> use cuFFT's single-precision plan (C2C) instead of the built-in kernels. Off by default: about 1.5 to 2 times faster at N = 4096 on the RTX 3060 Ti, but 10 times less accurate (see <a href="../../reference/speed/#mixed-precision-on-the-gpu">Speed</a>)</td>
+</tr>
+<tr>
+<td><code>ULTRAFAST_OPENCL_LIBRARY</code></td>
+<td>the OpenCL library (or libraries, separated by <code>:</code> / <code>;</code>) to load instead of the search; their devices are listed in that order</td>
+</tr>
+<tr>
+<td><code>OCL_ICD_VENDORS</code></td>
+<td>macOS: a further folder of <code>.icd</code> files whose vendor libraries are loaded (searched first)</td>
+</tr>
+<tr>
+<td><code>ULTRAFAST_OPENCL_ALLOW_CPU=1</code></td>
+<td>let <code>auto</code> use OpenCL CPU devices</td>
+</tr>
+<tr>
+<td><code>ULTRAFAST_METAL=0</code></td>
+<td>macOS: switch the <code>metal</code> back-end off (it then reports <code>Metal is disabled by ULTRAFAST_METAL=0</code>)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>message</th>
+<th>fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NVIDIA driver not found</code></td>
+<td>install / update the driver; on Linux check <code>ldconfig -p \| grep libcuda</code></td>
+</tr>
+<tr>
+<td><code>NVRTC ... not found</code></td>
+<td>install the CUDA toolkit or the NVRTC wheel and set <code>ULTRAFAST_CUDA_LIB_DIR</code>; meanwhile use <code>opencl</code></td>
+</tr>
+<tr>
+<td><code>CUDA_ERROR_UNSUPPORTED_PTX_VERSION</code></td>
+<td>the driver is older than the toolkit's NVRTC: update the driver</td>
+</tr>
+<tr>
+<td><code>no usable ... device (double precision is required)</code></td>
+<td>the GPU has no fp64 (Apple, many Intel iGPUs); OpenCL devices without fp64 run <code>compute.precision: "single"</code></td>
+</tr>
+<tr>
+<td><code>no device with double precision (single-precision-only devices are used with compute.precision "single")</code></td>
+<td>the only device is FP32-only (Apple silicon, an integrated GPU): set <code>"precision": "single"</code> or run on the CPU</td>
+</tr>
+<tr>
+<td><code>not enough device memory</code></td>
+<td>smaller grid / fewer transverse points, or <code>deviceSlots: 1</code> for parallel studies</td>
+</tr>
+<tr>
+<td><code>Metal is available on macOS only</code></td>
+<td>the <code>metal</code> back-end exists only on macOS; use <code>cuda</code> or <code>opencl</code> elsewhere</td>
+</tr>
+<tr>
+<td><code>metal: no device with double precision ...</code></td>
+<td>the run asks for <code>double</code> or <code>mixed</code>; Metal runs <code>"precision": "single"</code> only</td>
+</tr>
+<tr>
+<td><code>cuda failed (...); ran on the CPU</code></td>
+<td>the run finished on the CPU; send the message with <code>ultrafast devices --selftest --json</code> in a bug report</td>
+</tr>
+</tbody>
+</table>
+<h3 id="continuous-integration-linux">Continuous integration (Linux)<a class="headerlink" href="#continuous-integration-linux" title="Permanent link">&para;</a></h3>
+<p>The Linux job of <code>.github/workflows/ci.yml</code> that builds and runs the C# tests installs PoCL (<code>pocl-opencl-icd</code>,
+<code>ocl-icd-libopencl1</code>, <code>clinfo</code>) before the build. <code>ocl-icd-libopencl1</code> provides <code>libOpenCL.so.1</code>, the ICD loader the
+<code>opencl</code> back-end loads on Linux; PoCL registers itself there through <code>/etc/OpenCL/vendors/pocl.icd</code>. The job prints
+<code>ls /etc/OpenCL/vendors</code>, <code>clinfo -l</code> and <code>ultrafast devices</code>, so <code>GpuTests</code> run on the PoCL CPU device (double
+precision, selected by <code>backend: "opencl"</code>) instead of skipping. This was added without a CI run: <strong>read the output of the
+first run</strong> (the <code>devices</code> step must list a <code>Portable Computing Language</code> device with double precision, and the test
+log must show <code>GpuTests</code> passing, not skipped) before relying on it. The Windows and arm64 jobs do not install PoCL.</p>
+<h2 id="metal">Metal<a class="headerlink" href="#metal" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-jsonc">"compute": { "backend": "metal", "precision": "single" }   // the Apple GPU through Metal</code></pre>
+<p><code>ultrafast devices</code> lists the Apple GPU under <code>metal</code> as <code>single precision only (Metal has no FP64): used only with compute.precision
+"single"</code>, beside the same GPU under <code>opencl</code>. What runs on it is what an FP32-only OpenCL device runs in single precision:</p>
+<ul>
+<li>1-D envelope propagation: Kerr (scalar or vector, with the coherent coupling), Raman (scalar, or vector with the anisotropic part),
+  self-steepening, dispersion, loss, z-dependent beam area; both steppers (ERK4(3)-IP and RK4IP);</li>
+<li>1-D χ(2) coupled waves without ionisation (SHG, SFG / DFG / OPA, χ(3) SPM / XPM, QPM);</li>
+<li>spatial (radial, cartesian) envelope and χ(2) elements without the terms below (<code>MetalTests.Metal_SpatialElements_*</code>: equal to
+  OpenCL single precision on the same GPU bit for bit or within 6e-9 in energy, with the same steps).</li>
+</ul>
+<p>Not ported, because these kernels exist in double precision only (they stay on the CPU with the reason in the element notes):</p>
+<ul>
+<li>rotational Raman of gases, <code>expression</code> / <code>twoPhotonAbsorption</code> / <code>kerr</code> time responses, ionisation (1-D and spatial envelope
+  elements), the cubic Kerr anisotropy (XPW), χ(2) crystals with ionisation;</li>
+<li><code>"precision": "double"</code> and <code>"mixed"</code> (<code>mixed</code> needs the double program);</li>
+<li>study ensembles and instrument read-outs (double only); vendor FFTs (the built-in Stockham FFT runs).</li>
+</ul>
+<p>The kernels are not a second copy: <code>MetalSource.cs</code> turns the single-precision program of <code>Kernels.cs</code> into Metal Shading Language
+when the device is first used. Measured on an Apple M3 (<code>MetalTests</code>): on the G1 cases Metal takes the same steps as OpenCL on the
+same GPU and gives the same result bit for bit, except BBO SHG, where they differ by 8e-9 in energy (either differs from double
+by 7e-8).
+Under <code>"auto"</code> the <code>opencl</code> back-end (priority 10) is tried before <code>metal</code> (priority 5), so Metal is used when it is named or when
+OpenCL is missing. Design rationale: the internal architecture notes (<code>docs/design/architecture.md</code>, section "Design rationale of two back-ends and instruments").</p>
+<h2 id="instrument-read-outs">Instrument read-outs<a class="headerlink" href="#instrument-read-outs" title="Permanent link">&para;</a></h2>
+<p>The read-outs of the <code>frog</code> (all types, and <code>xfrog</code>), <code>dscan</code> and <code>crossCorrelator</code> instruments are many equal-length
+transforms: one per delay (FROG), per scan step (d-scan) or per correlated signal (cross-correlator). They run as
+batched row transforms, the engine's batched 2-D transform along the rows, on the device of the run's <code>compute</code> back-end
+(an explicit <code>cuda</code> or <code>opencl</code>, or the devices <code>auto</code> would pick). The reading is the same as on the CPU: the device runs
+the same FFT algorithm, and the traces agree to 1e-9 (about 1e-15 measured on PoCL). The instrument output carries no
+device note; the device is a speed-up, not a setting.</p>
+<p>A read-out goes back to the CPU, with the same output, when:</p>
+<ul>
+<li>the back-end is <code>cpu</code>, or no device is usable;</li>
+<li>the problem is smaller than <code>gpuMinPoints</code> samples (<code>auto</code> default 8192; an explicit back-end 0);</li>
+<li>all <code>deviceSlots</code> of the device are busy (<code>auto</code> only; an explicit back-end waits);</li>
+<li>the free device memory is short for the batch;</li>
+<li>the transform length is not a power of two and the device has no vendor FFT, or the device has no double precision;</li>
+<li>the device reports an error.</li>
+</ul>
+<p>Large batches are handed to the device in blocks of about 4 million samples. The d-scan uses two batched transforms per block
+(scan phase to pulse, squared pulse to SHG spectrum) and copies the data between them through the host. The row transforms
+need no new kernels: they reuse the batched FFT of the elements.</p>
+<h2 id="rate-equation-gain">Rate-equation gain<a class="headerlink" href="#rate-equation-gain" title="Permanent link">&para;</a></h2>
+<p>The rate equations of gain media run on the device of the run's <code>compute</code> back-end (an explicit <code>cuda</code> or <code>opencl</code>, or the devices
+<code>auto</code> would pick), with the same algorithm as the CPU:</p>
+<ul>
+<li><strong>Fibre <code>rateEquations</code></strong> (<a href="../../reference/fibers/#rate-equation-gain">fibres</a>): each Gauss-Seidel sweep is one launch. One work group
+  walks the slices in order. For each slice, every work item steps its channels exactly (pump, signal bins, ASE bins in both directions)
+  and the pump and stimulated-emission rates are summed in local memory. All items then take the same regula falsi decision for the
+  slice's N2. Newton's residual is one launch, and so is its Jacobian: the S perturbed inversions are marched in one launch, one work
+  group per profile. The convergence tests, Newton's linear solve and the line search stay on the host.</li>
+<li><strong><code>gain</code> and <code>amplifier</code> elements</strong> (<a href="../../reference/gain/">gain</a>): a cw pumping interval between pulses is one launch. It contains the
+  pump sweeps, the spectrally resolved inter-pulse ASE of <code>aseModel</code> (one work item per transverse cell, frequency and direction), the
+  sub-steps and the exact exponential update of the inversion. The decay with ASE and each energy-model pass of the pulse-train
+  iteration (Frantz-Nodvik scale and depletion per slice) are one launch each. The iteration itself and the full-model pass of the
+  pulse stay on the CPU.</li>
+</ul>
+<p>The results equal the CPU's to rounding: 1e-9 is required, and the tests print about 1e-13 on PoCL. The algorithm is the same; only the
+order of the sums over channels differs, which can move a stopping test (and so an iteration count) by one. The element's notes say where the jobs ran, for example
+<code>rate equations on the device: 412 job(s) on opencl #0 (&lt;device name&gt;)</code>, and why any ran on the CPU.</p>
+<p>A job runs on the CPU, with the same result, when:</p>
+<ul>
+<li>the back-end is <code>cpu</code>, or no device is usable;</li>
+<li>the device has no double precision. The kernels exist in double only, so an FP32-only device (the Apple GPU, every Metal device)
+  never takes them, also under <code>"precision": "single"</code>. The note says <code>has no double precision</code>;</li>
+<li>under <code>auto</code>, the job is smaller than <code>gpuMinPoints</code> channel-slice steps (default 8192). A 1-D amplifier with a 24-point <code>aseModel</code>
+  is below this, so it stays on the CPU;</li>
+<li>all <code>deviceSlots</code> of the device are busy (<code>auto</code> only; an explicit back-end waits);</li>
+<li>the job is above <code>gpuMemoryLimitBytes</code> or the free device memory;</li>
+<li>the device reports an error.</li>
+</ul>
+<p>Under <code>"precision": "mixed"</code> or <code>"single"</code>, a device with double precision runs the jobs in double, and the note says so.</p>
+<p>On the speed: a 1-D amplifier has one cell and a few dozen ASE frequencies, so a launch per pumping interval or pass costs more than
+the CPU loop. The sweep, the pumping interval and the pass run in one work group (one compute unit), so a gain is expected only where
+the parallel part is large: Newton's Jacobian of a fibre with many channels (one work group per perturbed profile), and the ASE columns of
+spatial gain elements. Neither is timed on a GPU yet. A pumping interval of many lifetimes on a large spatial grid is one long launch, which a
+Windows display driver may stop (TDR); the job then runs on the CPU with a note: <a href="../../reference/speed/#what-gains-from-a-gpu">Speed</a>.</p>
+<h2 id="concurrent-runs-studies-fits">Concurrent runs (studies, fits)<a class="headerlink" href="#concurrent-runs-studies-fits" title="Permanent link">&para;</a></h2>
+<p>Every thread that runs a simulation gets its own CUDA stream / OpenCL command queue, so parallel study points, fit
+evaluations and coherence trials overlap on one device. <code>"compute": {"deviceSlots": 4}</code> caps the element
+propagations running on a device at once (memory, queue depth); when all slots are busy, <code>auto</code> runs the element on
+the CPU (CPU and GPU then work together) and an explicit back-end waits.</p>
+<h2 id="memory">Memory<a class="headerlink" href="#memory" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Free memory, not total.</strong> An element is accepted when the stepper's memory need is at most 80 % of the device's <em>free</em> memory:
+  CUDA asks the driver (<code>cuMemGetInfo</code>, which also counts other processes); OpenCL has no such query, so the figure is the total
+  minus the buffers this process holds. Otherwise the element runs on the CPU, and its notes give both figures
+  (<code>not enough free device memory (needs 1.2 GB, 600 MB free)</code>).</li>
+<li><strong>Slots follow the size.</strong> <code>compute.deviceSlots</code> (default 4) is lowered to <code>floor(0.8 x total / needed)</code> (at least 1) when that many
+  propagations of this size would not fit together; a problem close to the device size runs alone.</li>
+<li><strong>Ensembles are halved for memory.</strong> A study batch that does not fit is split in halves until it does, and every point's notes say so
+  (<code>an ensemble of 64 study points does not fit the free device memory (...); run as 32 + 32</code>). The cap <code>compute.gpuMemoryLimitBytes</code> halves
+  an ensemble the same way, for each device of <code>compute.devices</code>.</li>
+<li><strong>Bounded caches.</strong> Programs compiled for user-response expressions are kept per device up to 32 (least recently used released);
+  the contexts are disposed by <code>GpuBackend.ReleaseContexts()</code>. The built-in kernels are compiled once and stay.</li>
+<li>The decisions are pure functions (<code>GpuMemory.Fits</code>, <code>GpuMemory.MaxConcurrent</code>), tested with a fake device size
+  (<code>GpuMemoryTests</code>). See <a href="../../reference/memory/">memory</a> for the host-side estimate.</li>
+</ul>
+<h2 id="what-is-checked">What is checked<a class="headerlink" href="#what-is-checked" title="Permanent link">&para;</a></h2>
+<p><code>GpuTests</code> compare every device kernel with the CPU result (field, B-integral, step count) in double precision, and <code>MetalTests</code> the Metal
+back-end with the OpenCL single-precision result and the CPU:
+the FFT (contiguous and strided), 1-D scalar and vector Kerr with Raman and steepening, the radial and cartesian
+spatial models and the UPPE coupling; <code>GpuRateEquationTests</code> the rate-equation jobs (fibre sweeps, Newton and two-way ASE; the gain
+crystal's pumping, ASE, decay and passes, 1-D and cartesian; a regenerative-amplifier scan) and their CPU fall-backs; <code>GpuMemoryTests</code> check the fit-in-memory decision and the CPU fall-back.
+Verified devices: CUDA and OpenCL on one RTX 3060 Ti, PoCL (CPU OpenCL, FP64) on macOS arm64 and in the Linux CI job, and the Apple M3
+GPU through OpenCL and Metal (single precision).
+The tests do not cover AMD or Intel OpenCL devices or data-centre cards. Without a double-precision device the tests skip. Details: <a href="../../contributing/testing/">Testing</a>.</p>
+<h2 id="how-it-works-for-developers-and-ai-agents">How it works (for developers and AI agents)<a class="headerlink" href="#how-it-works-for-developers-and-ai-agents" title="Permanent link">&para;</a></h2>
+<p>Source: <code>plugins/gpu/src/</code>.</p>
+<table>
+<thead>
+<tr>
+<th>file</th>
+<th>role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NativeLib.cs</code></td>
+<td>run-time loading of vendor libraries (NativeLibrary on .NET 10, LoadLibrary / dlopen on .NET Framework / Mono)</td>
+</tr>
+<tr>
+<td><code>GpuDevice.cs</code></td>
+<td>device abstraction: <code>GpuContext</code> (one device, compiled kernels), <code>GpuStream</code> (one per thread), buffers, <code>GpuFft</code> (vendor or built-in Stockham, contiguous or strided layouts)</td>
+</tr>
+<tr>
+<td><code>Kernels.cs</code></td>
+<td><strong>one</strong> kernel source, compiled as OpenCL C or CUDA C++ (NVRTC) through a few macros: element-wise RK operations, reductions, radix-4 Stockham FFT passes, the 1-D and spatial nonlinear operators, the Hankel matrix product. The source is written in a <code>real</code> type and compiled twice: double (the default program) and float (<code>-D UF_SINGLE</code>, kernel names ending in <code>_f32</code>, no <code>double</code> anywhere, built when a run asks for <code>mixed</code> or <code>single</code>, and as the only program on an FP32-only device)</td>
+</tr>
+<tr>
+<td><code>OpenClDevice.cs</code>, <code>CudaDevice.cs</code></td>
+<td>the two runtimes (function pointers to the C APIs; cuFFT / cuBLAS optional)</td>
+</tr>
+<tr>
+<td><code>EnvelopeStepper.cs</code></td>
+<td><code>DeviceStepper</code>: ERK4(3)-IP and RK4IP exactly as <code>Steppers.AdaptiveErk43Ip</code> / <code>FixedRk4Ip</code>, and the 1-D operator (mirrors <code>EnvelopeProblem.NonlinearFast</code>)</td>
+</tr>
+<tr>
+<td><code>SpatialStepper.cs</code></td>
+<td><code>DeviceTransverse</code> (the radial Hankel matrix product or the cartesian 2-D FFT, for any number of components, in either precision) and the spatial operator (mirrors <code>SpatialEnvelopeProblem.Nonlinear</code>), with the plasma term (kernels <code>uf_sp_plasma_rate</code>, <code>_scan</code>, <code>_dprod</code>: closed-form or tabulated rates, one density history per transverse point, the Drude term per frequency)</td>
+</tr>
+<tr>
+<td><code>Chi2Stepper.cs</code></td>
+<td>the χ(2) coupled-wave operator, 1-D and spatial (mirrors <code>Chi2Problem.Nonlinear</code>; spatial: <code>DeviceTransverse</code> to space, the same pointwise kernels with area 1, and back), with the plasma term of <code>Chi2PlasmaDeviceSpec</code> (kernels <code>uf_chi2_plasma_rate</code>, <code>_scan</code>, <code>_add</code>: rates in closed form, density history per field and transverse point, Drude index and loss per carrier)</td>
+</tr>
+<tr>
+<td><code>GpuBackend.cs</code></td>
+<td><code>cuda</code> / <code>opencl</code> back-ends: discovery, device choice, <code>WhyNot(problem)</code>, slots, CPU fall-back on device errors</td>
+</tr>
+<tr>
+<td><code>RateKernels.cs</code>, <code>GpuBackend.Rate.cs</code></td>
+<td>the rate-equation jobs of <code>Numerics/RateEquationDevice.cs</code>: kernels <code>uf_fre_sweep</code>, <code>uf_fre_march</code> (fibre), <code>uf_gc_pump</code>, <code>uf_gc_fastpass</code> (gain crystal), appended to the double-precision program only; <code>TryRateJob</code> (device choice, FP64, auto threshold, memory, slots) and <code>HoldSlot</code> (tests). The core side packs the jobs in <code>Gain/FiberRateEquations.Device.cs</code> and <code>Gain/GainCrystal.Device.cs</code></td>
+</tr>
+<tr>
+<td><code>MetalDevice.cs</code></td>
+<td>the <code>metal</code> back-end: the Objective-C runtime and Metal through typed <code>objc_msgSend</code> function pointers (no binding library), context (one pipeline per kernel), stream (one open command buffer, commit and wait on read / write)</td>
+</tr>
+<tr>
+<td><code>MetalSource.cs</code></td>
+<td>generates the Metal Shading Language program from the single-precision program of <code>Kernels.cs</code> (platform macros, <code>#ifdef UF_SINGLE</code> resolved, kernel signatures rewritten with <code>[[buffer(i)]]</code> and one packed scalar block)</td>
+</tr>
+<tr>
+<td><code>GpuSelfTest.cs</code></td>
+<td>standard problems, self-test and benchmark</td>
+</tr>
+</tbody>
+</table>
+<p>Conventions: on the device every spectrum is in natural FFT order (the host swaps halves on upload and download), so
+the engine's centred spectral transforms become plain FFTs; the time→frequency transform uses exponent +1,
+unnormalised, frequency→time exponent -1 with 1/N, as <code>SpectralTransform</code>. A new physics term must be added to the
+CPU operator, to <code>DeviceSpec()</code> (or make it return null), to the kernel and to <code>GpuTests</code>. Literals in the shared kernels are
+written <code>RL(1.0)</code> and kernels are declared <code>UF(uf_name)</code>, so the single-precision program stays free of <code>double</code>; a kernel that
+exists only in double goes inside <code>#ifndef UF_SINGLE</code> (and its element must then be rejected by <code>EnvelopeStepper.SupportsReduced</code>,
+<code>SpatialStepper.SupportsReduced</code> or <code>Chi2Stepper.SupportsReduced</code>).</p>
+<p>Single precision (<code>DevicePrecision.Single</code>): the state is a compensated pair of float buffers (hi + lo) updated with error-free
+transformations (two-sum, fma two-product), the linear propagator carries a norm correction, the embedded error is
+(h/10)(k4 - k5) and the reductions use Kahan sums; the stages and the nonlinear operator are plain float. Why each is needed is in the
+comments of <code>Kernels.cs</code> and in <a href="../../reference/speed/#single-precision-on-the-gpu">speed</a>.</p>
+<p>B-integral accounting: with the peak of the index change (<code>uf_peak</code>), the 1-D envelope stepper reduces Σ P and Σ P Δn over the same samples
+(<code>uf_pmean</code>, read back in the same transfer) and accumulates <code>bIntegralPulseAveragedRad</code> exactly as the CPU steppers do
+(<code>DeviceStepper.ReportsMean</code>). A device stepper that does not (ensemble, spatial, χ(2)) leaves <code>StepStatistics.BIntegralPulseAveragedRad</code> at
+NaN, and the executor <em>estimates</em> it from the entry and exit pulse shapes (<a href="../../reference/nonlinear/">nonlinear</a>); the estimate is 8-15 % off
+when Raman reshapes the pulse (the ensemble path, <code>EnsembleStepper</code> in <code>GpuBackend.cs</code>, does not accumulate the exact power-weighted mean). Before 2026-11-24 GPU runs reported 0 for pulse- and beam-averaged B
+(<code>GpuTests.BIntegral_PulseAndBeamAveraged_OnTheDevice_MatchTheCpu</code>).</p>
+<p>Tests: <code>tests/UltrafastEngine.Tests/GpuTests.cs</code> compares every path with the CPU (1e-9 required). The tests ask for
+<code>"backend": "opencl"</code> (or <code>cuda</code>) explicitly and take the first usable device, so a CPU OpenCL device is used by them
+although <code>auto</code> never picks one. On a Mac, <code>brew install pocl</code> is all that is needed (the Apple GPU is skipped as not
+usable, PoCL is device #1):</p>
+<pre class="highlight"><code class="language-bash">brew install pocl
+dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll GpuTests</code></pre>
+<p>On Linux without a GPU:</p>
+<pre class="highlight"><code class="language-bash">pip install pocl-binary-distribution
+mkdir -p ~/.icd &amp;&amp; find / -name "libpocl*.so" 2&gt;/dev/null | head -1 &gt; ~/.icd/pocl.icd
+OCL_ICD_VENDORS=~/.icd dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll GpuTests</code></pre>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../zemax/" class="btn btn-neutral float-left" title="Zemax OpticStudio"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../hitran/" class="btn btn-neutral float-right" title="HITRAN">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../zemax/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../hitran/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

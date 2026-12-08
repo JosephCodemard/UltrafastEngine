@@ -1,0 +1,1553 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/plugins/fitting/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="Fitting plugin: transforms, fitting and backward propagation Plugin These features come from the fitting plugin (plugins/fitting). It ships with the engine..." />
+
+  <title>Fitting - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Fitting";
+        var mkdocs_page_input_path = "plugins/fitting.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/plugins/fitting/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Fitting - UltrafastEngine" />
+  <meta property="og:description" content="Fitting plugin: transforms, fitting and backward propagation Plugin These features come from the fitting plugin (plugins/fitting). It ships with the engine..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/plugins/fitting/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="Fitting - UltrafastEngine" />
+  <meta name="twitter:description" content="Fitting plugin: transforms, fitting and backward propagation Plugin These features come from the fitting plugin (plugins/fitting). It ships with the engine..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" href="../">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" href="#">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Plugins</li>
+      <li class="breadcrumb-item active">Fitting</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/plugins/fitting.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="fitting-plugin-transforms-fitting-and-backward-propagation">Fitting plugin: transforms, fitting and backward propagation<a class="headerlink" href="#fitting-plugin-transforms-fitting-and-backward-propagation" title="Permanent link">&para;</a></h1>
+<div class="admonition note">
+<p class="admonition-title">Plugin</p>
+<p>These features come from the <strong>fitting plugin</strong> (<code>plugins/fitting</code>). It ships with the engine and is loaded
+automatically when installed (check with <code>ultrafast plugins list</code>; installing plugins is described in
+<a href="../installing/">Installing plugins</a>). The core engine works without it.</p>
+</div>
+<p>A model of an optical system is only as good as what it knows. The design says the compressor matches the stretcher;
+the lab says the pulse has 800 fs² left over, the amplifier narrowed the spectrum and an etalon added a post-pulse.
+The fitting plugin closes that gap in four steps:</p>
+<ol>
+<li><strong><a href="#transform-elements">Transform elements</a></strong> (<code>"type": "transform"</code>) are physical changes to the beam that you
+   insert where they happen: spectral phase (dispersion), spectral amplitude (gain narrowing, filters), energy,
+   polarisation errors, contrast degradation (replicas, phase noise, ASE pedestals) and wavefront errors. Each is a
+   physical operator on the complex field, so spectrum, pulse, contrast and beam stay consistent with each other.</li>
+<li><strong><a href="../../reference/measured-data/">Measured data</a></strong> (<code>"measured"</code> on any instrument, a core feature) compares a
+   simulated instrument with your recording: CSV, NPZ or JSON, curves, 2-D traces and scalar readings, at the
+   recording instrument's resolution and sampling.</li>
+<li><strong><a href="#fitting">Fitting</a></strong> (<code>"fit"</code> in the run spec) finds the transform numbers you marked, and any other number in
+   your files, from all recordings at once. It reports them with uncertainties in three layers (simulated → inferred
+   → believed) and with an influence map, and it writes <code>fitted-system.ufs</code>. That file is your system with the
+   fitted transforms in place, ready to run on <strong>new inputs</strong> with higher fidelity than the design alone.</li>
+<li><strong><a href="#backward-propagation">Backward propagation</a></strong> (<code>"backward"</code> in the run spec) runs the system in reverse. Give
+   it the field measured at the output and it finds the field at every plane upstream, up to the input.</li>
+</ol>
+<p>How this relates to the core: a measured <strong>input</strong> spectrum (<code>"pulse": {"shape": "spectrum", ...}</code>, see the
+<a href="../../reference/run-spec/#pulse">run spec</a>) is a core feature. It replaces the input shape and propagates forward
+only. Transforms are the opposite tool. They describe what the system does to <em>any</em> pulse, so they are fitted once
+and then reused with other inputs, and they can be undone for backward propagation.</p>
+<p>Worked example: <a href="../../examples/DigitalTwin/transforms/"><code>docs/examples/DigitalTwin/transforms</code></a> fits a CPA line's residual
+dispersion, gain narrowing, post-pulse and ASE pedestal from a spectrum, a d-scan, a cross-correlator and a power
+meter. It then applies the fitted line to a new seed and propagates the measured output back to the seed. Example 21
+(<a href="../../examples/Diagnostics/measured-data/"><code>Diagnostics/measured-data</code></a>) and <a href="../../tutorials/04-measured-data/">Tutorial 4</a>
+fit numbers of an existing system by path.</p>
+<h2 id="quick-start">Quick start<a class="headerlink" href="#quick-start" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-jsonc">// system file: what the design does not know, as a transform with numbers to fit
+{ "id": "lab", "type": "transform", "operators": [
+    { "kind": "spectralPhase",
+      "gddFs2": { "value": 0, "fit": true, "min": -3000, "max": 3000 },
+      "todFs3": { "value": 0, "fit": true, "min": -6e4, "max": 6e4 } },
+    { "kind": "spectralAmplitude", "shape": "gaussian",
+      "fwhmNm": { "value": 20, "fit": true, "min": 5, "max": 60 } },
+    { "kind": "replica", "delayPs": 6.0, "relativeIntensityDb": { "value": -50, "fit": true, "min": -90, "max": -20 } }
+] }</code></pre>
+<pre class="highlight"><code class="language-jsonc">// run spec: recordings on the instruments, and a fit block (no parameter list needed)
+"fit": {},
+"instruments": [
+  { "kind": "spectrometer", "resolutionM": 0.2e-9, "measured": { "file": "data/spectrum.csv", "background": "auto" } },
+  { "kind": "dscan", "gddRangeS2": [-2e-26, 2e-26], "measured": "data/dscan.npz" },
+  { "kind": "crossCorrelator", "rangeS": [-15e-12, 15e-12], "measured": { "file": "data/xc.csv", "scale": "log" } }
+]</code></pre>
+<pre class="highlight"><code class="language-bash">ultrafast run line.ufs run-fit.json -o results-fit              # fit.json, fitted-system.ufs, plots with ultrafast-plot
+ultrafast run results-fit/fitted-system.ufs new-seed.json -o new  # the fitted line on a new input</code></pre>
+<h2 id="transform-elements">Transform elements<a class="headerlink" href="#transform-elements" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-jsonc">{ "id": "ID", "type": "transform", "operators": [ { "kind": "...", ... }, ... ], "regularization": 1e-3 }</code></pre>
+<p>The operators are applied in order. Put the element where the change happens: after the stretcher for its residual
+dispersion, after the amplifier for gain narrowing, at the end for an etalon in front of the diagnostics. Several
+transform elements in one system are fine; each one's numbers are fitted together.</p>
+<h3 id="the-same-transform-on-several-passes">The same transform on several passes<a class="headerlink" href="#the-same-transform-on-several-passes" title="Permanent link">&para;</a></h3>
+<p>A transform describes a physical object (a mirror's figure error, a window's damage, a filter). When the light meets that object
+several times, for example the passes of a multipass cell that is built element by element, write the transform once and add
+the later passes as copies:</p>
+<pre class="highlight"><code class="language-jsonc">{ "id": "mirror", "type": "transform", "operators": [ { "kind": "wavefront", "zernike": { "4": { "value": 0.05, "fit": true } } } ] },
+{ "id": "mirror2", "sameAs": "mirror" }</code></pre>
+<p>The fit parameters exist once, on <code>mirror</code>; <code>mirror2</code> always has the fitted values. What differs from pass to pass is not part of
+the transform: each copy receives its own pulse, spectrum, energy and beam, and has its own record and loss booking. Backward
+propagation undoes each copy on its own pass. Details: <a href="../../reference/system-file/#identical-elements">identical elements</a>.</p>
+<h3 id="speed-in-multipass-cells">Speed in multipass cells<a class="headerlink" href="#speed-in-multipass-cells" title="Permanent link">&para;</a></h3>
+<p>A cell built element by element (a Herriott or multipass cell with a transform for each mirror, 46 passes) costs one transfer evaluation
+per frequency grid, not one per pass: identical copies (<code>sameAs</code>, or the same operators written twice) share the transfer function and
+the operator objects (a spline through hundreds of knots is built once). A different number in any operator is a different key, so a fit
+that changes parameters between runs never reads an old transfer; the shared transfers are kept per run and bounded in size.</p>
+<p>The fitting plugin is compiled into the NativeAOT library (<code>libultrafast</code>, <code>ultrafast.dll</code>; the switch is <code>UF_WITH_FITTING</code>, on unless
+the plugin is left out of <code>build/setup.py --plugins</code> or <code>build.sh</code>), so the native Python engine and C programs run <code>transform</code>
+elements; before, only the hosted engine did. Purely linear operators are one linear term of the element: the spectral multiply
+happens between the nonlinear segments, so the plates and gas gaps around a transform stay on the GPU with no fall-back. Test
+(<code>TransformSpeedTests</code>, 46 passes): a spectral-phase-and-amplitude transform on every pass equals the same mirror given as a <code>table</code>
+coating to 1e-6 and runs in 0.14 s against 0.23 s for the table (Apple M3, CPU); the transfer is evaluated once. Field operators
+(pedestal, wavefront, nonlinear phase) act on the whole field and are not shared or cached.</p>
+<h3 id="operators">Operators<a class="headerlink" href="#operators" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>kind</th>
+<th>what it is</th>
+<th>parameters (all may be <a href="#marking-parameters-for-fitting">fit objects</a>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>spectralPhase</code></td>
+<td>dispersion: φ(ω) = GDD Δ²/2 + TOD Δ³/6 + FOD Δ⁴/24 + 5th Δ⁵/120 about the centre wavelength, plus optional spline knots</td>
+<td><code>gddFs2</code>, <code>todFs3</code>, <code>fodFs4</code>, <code>fifthFs5</code> (or <code>gddS2</code>, <code>todS3</code>, <code>fodS4</code>); <code>centerWavelengthM</code> / <code>Nm</code> (default: the element's carrier); <code>knots</code>: <code>{wavelengthsM</code> or <code>wavelengthsNm</code>, <code>phaseRad}</code></td>
+</tr>
+<tr>
+<td><code>spectralAmplitude</code></td>
+<td>power transmission T(λ): gain narrowing, filters, spectral clipping</td>
+<td><code>shape</code>: <code>gaussian</code> / <code>superGaussian</code> (<code>fwhmM</code> / <code>fwhmNm</code>, <code>centerWavelengthM</code> / <code>Nm</code>, <code>order</code>), <code>tilt</code> (<code>tiltDbPerNm</code>, <code>curvatureDbPerNm2</code>), <code>spline</code> (<code>knots</code>: wavelengths with <code>transmission</code> or <code>transmissionDb</code>), <code>model</code> (any <a href="../../reference/models/">filter model</a>); <code>peak</code>; <code>passive</code> (default true: T ≤ 1); <code>causal</code> (adds the minimum phase, see below)</td>
+</tr>
+<tr>
+<td><code>energy</code></td>
+<td>a flat power transmission</td>
+<td><code>transmission</code> or <code>gainDb</code></td>
+</tr>
+<tr>
+<td><code>delay</code></td>
+<td>a pure group delay (matters only relative to other beams)</td>
+<td><code>delayS</code> or <code>delayFs</code></td>
+</tr>
+<tr>
+<td><code>jones</code></td>
+<td>polarisation errors: retarder → diattenuator → rotation</td>
+<td><code>retardanceRad</code>, <code>axisDeg</code>, <code>diattenuation</code> (power lost by the weak axis, 0…1), <code>diattenuationAxisDeg</code>, <code>rotationDeg</code></td>
+</tr>
+<tr>
+<td><code>replica</code></td>
+<td>a coherent pre- (negative delay) or post-pulse from a double reflection or an etalon: H = 1 + √r e^{i(Δτ + φ + GDD Δ²/2)}</td>
+<td><code>delayS</code> / <code>delayFs</code> / <code>delayPs</code>; <code>relativeIntensity</code> or <code>relativeIntensityDb</code>; <code>phaseRad</code>; <code>gddFs2</code></td>
+</tr>
+<tr>
+<td><code>phaseNoise</code></td>
+<td>correlated spectral phase and amplitude noise: the coherent pedestal of stretchers and shapers</td>
+<td><code>rmsRad</code>, <code>amplitudeRms</code>, <code>correlationNm</code> / <code>correlationRadPerS</code>, <code>seed</code></td>
+</tr>
+<tr>
+<td><code>pedestal</code></td>
+<td>an incoherent background that no linear filter makes: an ASE plateau or exponential wings</td>
+<td><code>type</code>: <code>ase</code> (<code>relativeIntensity</code> / <code>relativeIntensityDb</code> or <code>energyFraction</code>, <code>durationS</code>) or <code>exponential</code> (<code>level</code> / <code>levelDb</code>, <code>riseS</code>, <code>fallS</code>); <code>bandwidthFwhmNm</code>; <code>seed</code></td>
+</tr>
+<tr>
+<td><code>nonlinearPhase</code></td>
+<td>a Kerr-like nonlinear phase of the temporal intensity, φ(t) = <code>bRad</code> · I(t) / max I (the B-integral of a thin plate; exactly invertible; it changes the spectrum, not the temporal intensity)</td>
+<td><code>bRad</code></td>
+</tr>
+<tr>
+<td><code>resonance</code></td>
+<td>a causal group-delay resonance of a coating: the Lorentzian all-pass (ω − ω_r − iγ) / (ω − ω_r + iγ), optionally with a Lorentz-oscillator dip of the reflectance</td>
+<td><code>centerWavelengthNm</code>; exactly one width: <code>fwhmNm</code> (FWHM of the delay), <code>peakGroupDelayFs</code> (2/γ) or <code>gddAmplitudeFs2</code> (largest GDD); <code>reflectanceDip</code> (power dip at the centre, 0…1); <code>count</code> (identical resonances)</td>
+</tr>
+<tr>
+<td><code>gdSpline</code></td>
+<td>a measured group delay as a spline, integrated to the phase</td>
+<td><code>knots</code>: <code>{wavelengthsNm</code> (or <code>wavelengthsM</code>), <code>groupDelayFs}</code></td>
+</tr>
+<tr>
+<td><code>coatingTable</code></td>
+<td>a measured coating: reflectance and / or GDD against wavelength</td>
+<td><code>knots</code>: <code>{wavelengthsNm, reflectance</code> (power, 0…1) and / or <code>gddFs2}</code>; <code>floor</code></td>
+</tr>
+<tr>
+<td><code>kerr</code></td>
+<td>the Kerr phase of a thin nonlinear path (the high-index layers of a coating, a thin plate) at the physical intensity P / A: B = k₀ n2 L_eff P_peak / A</td>
+<td><code>n2LeffM3PerW</code> or <code>gammaTable</code>: <code>{wavelengthsNm, n2LeffM3PerW}</code>; <code>selfSteepening</code> (default true); <code>areaM2</code> or <code>beamRadiusM</code> (default: the <a href="#nonlinear-operators">beam at the element</a>)</td>
+</tr>
+<tr>
+<td><code>freeCarriers</code></td>
+<td>free carriers made by K-photon absorption: the Drude index (blue shift), K-photon and inverse-bremsstrahlung absorption</td>
+<td><code>order</code> (K), <code>sigmaK</code>, <code>leffM</code>; <code>enhancement</code> (1), <code>neutralDensityM3</code>, <code>effectiveMass</code> (1), <code>layerIndex</code> (1), <code>recombinationS</code>, <code>collisionTimeS</code>, <code>avalanche</code> (false), <code>absorption</code> (true), <code>frequencyResolved</code> (true); <code>areaM2</code> or <code>beamRadiusM</code></td>
+</tr>
+<tr>
+<td><code>coating</code></td>
+<td>the nonlinear coating: Kerr effect with n2 Leff(ω) computed from a stack (or a table) and free carriers in the layers of one material (from the time-resolved internal field with a stack, Level 1.5), then the stack's reflection</td>
+<td><code>stack</code> (coatings-plugin stack) or <code>gammaTable</code>; <code>n2M2PerW</code>; <code>aoiDeg</code>; <code>polarization</code>; <code>linear</code> (true); <code>carriers</code> {<code>material</code>, <code>order</code>, <code>sigmaK</code>, ..., <code>model</code>: <code>"level1.5"</code> or <code>"level1"</code>}; <code>enhancementTable</code>; <code>selfSteepening</code>; <code>areaM2</code> or <code>beamRadiusM</code>. See <a href="../coatings/#level-1-nonlinear-coating">the coatings plugin</a></td>
+</tr>
+<tr>
+<td><code>wavefront</code></td>
+<td>wavefront error: Zernike terms (Noll index → waves rms) and pointing</td>
+<td><code>zernike</code>: <code>{"4": 0.1, "11": 0.02}</code>; <code>radiusM</code> (default: the beam's 1/e² radius); <code>wavelengthM</code> (default: the carrier); <code>tiltXRad</code>, <code>tiltYRad</code></td>
+</tr>
+</tbody>
+</table>
+<p>The parameter reference with types and defaults is generated in the <a href="../../reference/options/">option reference</a>
+(<code>fitting:operator</code>).</p>
+<p><strong>Linear and field operators.</strong> All operators except <code>pedestal</code>, <code>nonlinearPhase</code>, <code>kerr</code>, <code>freeCarriers</code>, <code>coating</code> and <code>wavefront</code> are linear: a 2×2 Jones transfer
+H(ω). Consecutive linear operators compile into one ordinary linear term of the engine. The grid planner therefore
+sees their dispersion and replica delays, they appear in the loss budget (mechanism <code>transform</code>), and backward
+propagation inverts them exactly. <code>pedestal</code> adds light and <code>wavefront</code> acts on the transverse profile, so they run on
+the whole field. Linear operators placed <em>between</em> field operators run inside that step, where the grid planner
+cannot see their dispersion; put large GDD before or after the field operators.</p>
+<p><strong>Coating operators and <code>hold</code>.</strong> Group-delay features of dielectric mirrors enter as three linear operators; all are applied
+per frequency, share the transfer cache of <a href="#the-same-transform-on-several-passes">identical elements</a> and run on the GPU
+stepper with the other linear terms.</p>
+<ul>
+<li><code>resonance</code> has one complex pole pair, so amplitude and phase are Kramers–Kronig consistent by construction (the response is
+  causal: its poles lie in the lower half plane of the engine's e^(−iωt) convention). With x = ω − ω_r and half width γ, the
+  all-pass has group delay 2γ / (x² + γ²): a Lorentzian of peak 2/γ whose integral is 2π (the phase winds once). The GDD
+  extremes are ±9 / (4√3 γ²) at x = ∓γ/√3, which is what <code>gddAmplitudeFs2</code> fixes. One width key is enough: for one pole pair
+  the FWHM, the peak delay and the GDD amplitude are the same number, and giving two is an error. <code>reflectanceDip</code> d adds the
+  minimum-phase Lorentz dip |f|² = (x² + γ²(1 − d)²) / (x² + γ²) with power reflectance 1 − <code>reflectanceDip</code> at the centre. It
+  is limited to just below 1 (a full zero on the real axis is not physical). It carries the group <em>advance</em> an absorption always brings (anomalous dispersion); the reported peak delay is the all-pass's.
+  <code>count</code> multiplies identical resonances (the number of bounces).</li>
+<li><code>gdSpline</code> takes knots of group delay against wavelength, builds a cubic spline in ω (not-a-knot ends, so quadratic delay is
+  exact) and integrates it exactly to the phase. Beyond the knots the delay is constant. Only differences of delay matter,
+  because the frame follows the pulse; the constant phase is zero at the first knot, so the carrier-envelope phase of a table is arbitrary.</li>
+<li><code>coatingTable</code> takes the knots of a measured reflectance R(λ) and / or GDD(λ). With both, the amplitude is √R and the phase is
+  the GDD integrated twice (the delay is zero at the first knot; beyond the knots the GDD is constant). With the GDD alone the
+  amplitude is 1. With R alone the phase is the minimum phase of R (the folded cepstrum, as <code>spectralAmplitude</code> with <code>causal</code>);
+  the grid planner is then told no group delay, so put the stretching in a GDD table or a <code>spectralPhase</code>.</li>
+</ul>
+<p><code>hold</code> is a key of any linear operator, or of the <code>transform</code> element (then it holds the GDD of all the element's linear
+operators together). It adds a compensating phase c₂Δ²/2 + c₃Δ³/6 (Δ = ω − carrier), solved exactly at every evaluation, so a
+fit of the other parameters never changes the held quantity:</p>
+<pre class="highlight"><code class="language-json">{ "kind": "resonance", "centerWavelengthNm": 1030, "fwhmNm": 8,
+  "hold": { "gddAtNm": 1045, "gddFs2": 0, "meanGddBandNm": [1000, 1100], "meanGddFs2": 0 } }</code></pre>
+<p><code>gddAtNm</code> holds the GDD at one wavelength at <code>gddFs2</code> (default 0); <code>meanGddBandNm</code> holds the GDD averaged over the angular band,
+(τ(ω_hi) − τ(ω_lo)) / (ω_hi − ω_lo), at <code>meanGddFs2</code> (default 0). One condition uses the GDD term alone; two conditions use
+GDD and TOD (a 2 × 2 solve). The element note lists the terms used ("compensating GDD … fs², TOD … fs³ about the carrier").
+<code>hold</code> reads the operators' group delay (<code>GroupDelayAt</code>), so it sees <code>spectralPhase</code>, <code>resonance</code>, <code>gdSpline</code>, <code>coatingTable</code>
+with a GDD column and <code>delay</code>, but not the implicit phase of <code>spectralAmplitude</code> with <code>causal</code> or of a reflectance-only table.</p>
+<h3 id="nonlinear-operators">Nonlinear operators<a class="headerlink" href="#nonlinear-operators" title="Permanent link">&para;</a></h3>
+<p><code>kerr</code> and <code>freeCarriers</code> model an intensity-dependent effect inside a coating (or any thin nonlinear path) with the
+<strong>physical intensity</strong>: power over the beam area at the element, so the nonlinear phase grows with the pulse energy (unlike
+<code>nonlinearPhase</code>, whose <code>bRad</code> is a number to fit per energy). Every number may be a fit object, so a fit across laser powers
+(<a href="#fitting-across-conditions">conditions</a>) fits one set of coating parameters to all of them.</p>
+<pre class="highlight"><code class="language-json">{ "id": "mirror", "type": "transform", "beam": { "kind": "constant", "radiusM": 0.68e-3 },
+  "operators": [
+    { "kind": "coatingTable", "knots": { "wavelengthsNm": [980, 1030, 1080], "reflectance": [0.999, 0.999, 0.999], "gddFs2": [-250, -250, -250] } },
+    { "kind": "kerr", "n2LeffM3PerW": { "value": 2e-24, "fit": true, "min": 0, "max": 1e-21 } },
+    { "kind": "freeCarriers", "order": 4, "sigmaK": { "value": 1e-51, "fit": true, "min": 0, "max": 1e-47 },
+      "enhancement": 1.5, "leffM": 2e-6, "layerIndex": 2.1, "effectiveMass": 0.5 } ] }</code></pre>
+<p><strong>Beam area.</strong> In order of precedence: the operator's <code>areaM2</code> (or <code>beamRadiusM</code>, area πw²/2), the element's <code>beam</code> (any
+<a href="../../reference/models/#beam">beam model</a>, at the element), the area of a carried transverse profile, the tracked Gaussian
+beam, <code>inputBeam</code>. Without any of them the run stops with an error that names these keys. All of them follow one convention,
+the beam models' one: peak intensity = power / area. For a carried profile the area is ∫|u|² dA / max |u|² (πw²/2 for a
+Gaussian of 1/e² radius w; on a radial grid the peak includes the value on the axis), so the reported B is the on-axis peak B,
+the same as with <code>beamRadiusM</code>. The element note gives the area and its source. Radial and cartesian models use one area for
+the whole beam: the intensity per transverse point is not modelled, so the operators add no Kerr lens to the profile.</p>
+<p><strong><code>kerr</code>.</strong> The generalised NLSE term over one thin path, without dispersion inside it,</p>
+<p>dA/dz = i (s(ω) / (c A)) (G M + M G) A / 2,  G = n2 L_eff(ω) in frequency, M = |A(t)|² in time,  z from 0 to 1,</p>
+<p>the Hermitian form of i F⁻¹[ γ(ω) F[ |A|² A ] ] with γ(ω) = s(ω) n2 L_eff(ω) / (c A): the same phase to first order in the variation of
+n2 L_eff over the pulse band, and the energy is conserved for any table. s = ω when <code>selfSteepening</code> is true (the shock term, as
+the core's bulk elements) and the carrier otherwise. For a coating, <code>n2LeffM3PerW</code> is ∫ n2(z) η(z) w(z) dz: the nonlinear index times the
+local intensity enhancement η and the weight w of the reflected wave (about |E|² each), see
+<a href="../coatings/#level-1-nonlinear-coating">Level 1 nonlinear coating</a>, whose <code>coating</code> operator computes it from a stack; a Ta₂O₅ estimate is
+n2 ≈ 7e-19 m²/W over a few µm. The element reports <code>kerrBRad</code> and adds B = k₀ n2 L_eff P_peak / A
+to its B-integral. With a number, the path runs as a dispersionless core segment (n2 = n2LeffM3PerW / 1 µm over 1 µm) with the
+run's stepper and compute back-end. <code>gammaTable</code> gives n2 L_eff at wavelengths (a cubic spline in ω, constant beyond the knots);
+it runs on the CPU (classical RK4 in z, at most 0.05 rad per step; both polarisations see the total intensity, exact for linear
+light), and the note gives the steps and the time. The <code>coating</code> operator with a <code>gammaTable</code> runs the same term as a core segment on
+the run's compute back-end (the GPU included).</p>
+<p><strong><code>freeCarriers</code>.</strong> The core <a href="../../reference/ionization/#plasma">plasma model</a> with one multiphoton channel, over the effective
+path <code>leffM</code> of the absorbing layers:</p>
+<p>dρ/dt = σ_K (η I)^K (ρ_n − ρ) + avalanche − ρ / τ_rec,  Δn = −ρ e² / (2 n₀ ε₀ m* ω₀²) · 1 / (1 + 1/(ω₀ τ_c)²),</p>
+<p>with I = P / A the incident intensity, η = <code>enhancement</code>, K = <code>order</code>, σ_K = <code>sigmaK</code> per neutral in (m²/W)^K / s (the core's <code>mpi</code>
+convention), ρ_n = <code>neutralDensityM3</code> (default 2.1e28 m⁻³, the generic dielectric entry <code>defaults:solidIonization</code>), n₀ = <code>layerIndex</code>, m* = <code>effectiveMass</code> m_e, τ_c = <code>collisionTimeS</code> (default: none, no inverse bremsstrahlung). The
+index change acts as the phase k₀ Δn L_eff (frequency by frequency with <code>frequencyResolved</code>, as in the core), so the carriers made
+during the pulse lower the index and shift it to the blue. Every carrier takes K photons (K ħω₀) from the pulse; with τ_c the
+inverse bremsstrahlung absorbs as well, and <code>avalanche</code> adds impact ionisation with the core's cross-section. The enhancement acts
+on the K-photon rate only: the avalanche and the inverse bremsstrahlung use the incident intensity. <code>leffM</code> is one path for the
+phase, the inverse bremsstrahlung and the volume in which the carriers take their K photons; to first order the reflected phase
+weights Δn by the local enhancement while the K-photon energy does not, so with η ≠ 1 the two cannot both be exact (a separate
+phase path is not modelled). As every 1-D element, the operator works at the on-axis intensity of a beam of area A: the shift is
+the on-axis value, and for a Gaussian beam the beam-averaged absorbed energy is about 1/K of the reported one (the density falls
+as exp(−2K r²/w²)). In a segment shared with a <code>kerr</code> whose <code>selfSteepening</code> is true, the ω/ω₀ factor also multiplies the
+plasma terms (as in the core's bulk elements). The element reports <code>peakCarrierDensityM3</code>, <code>criticalDensityFraction</code> (of ρ_c = ε₀ m* ω₀² / e²),
+<code>freeCarrierAbsorbedJ</code> (energy absorbed per reflection, in the loss budget as <code>absorption</code>) and warns (flag <code>freeCarrierDensity</code>)
+from 1e26 m⁻³, where dielectric coatings damage with femtosecond pulses. A <code>kerr</code> with a number next to a <code>freeCarriers</code> shares
+its segment (n2 = n2LeffM3PerW / leffM), so both act at once.</p>
+<p><strong>Speed.</strong> Both run as a short core segment: on the GPU when the run's compute back-end takes it (<code>compute.backend</code>, <code>gpuMinPoints</code>),
+else on the CPU. The coating's linear transfer (<code>coatingTable</code>, <code>resonance</code>) stays outside the segment, as an ordinary linear term
+before or after it: the few-µm path is treated as having no dispersion, so the linear operators never enter the solver's
+background. The element reports <code>transformNonlinearS</code> (seconds in the nonlinear operators) and the note names where the segment ran.
+Backward propagation undoes <code>kerr</code> (the same path with −n2 L_eff) and passes <code>freeCarriers</code> through with a note.</p>
+<p><strong>Causality (Kramers–Kronig).</strong> A physical filter cannot change the amplitude without changing the phase. With
+<code>"causal": true</code>, <code>spectralAmplitude</code> adds the minimum phase belonging to its amplitude, from the folded cepstrum
+(the Bode gain–phase relation). Its impulse response is then causal, and the delay a real band-pass filter imposes
+on the edges of the spectrum is part of the model. The relation is evaluated over the simulation band.</p>
+<p><strong>Wavefront.</strong> On a 1-D beam (the default temporal model) a wavefront error does not change the pulse. The element
+reports <code>wavefrontRmsWaves</code> and a Strehl estimate exp(−(2π σ)²), with a note. When the beam carries a transverse
+profile (<a href="../../reference/transverse/">spatial models</a>), the optical path difference is applied to it at every
+frequency. Downstream spatial elements, cameras, wavefront sensors and far-field samplings then see it. Radial models
+apply only the rotationally symmetric terms (defocus, spherical aberration).</p>
+<p><strong>Your own operators.</strong> Derive from <code>TransformOperator</code> (C#), implement <code>Transfer</code> (linear) or <code>Apply</code> and <code>Invert</code>
+(field operators), and register a factory with <code>TransformOperators.Register("myKind", spec =&gt; new MyOperator())</code> from
+your plugin's <code>Register</code>. Read its numbers with <code>FitValues.Num(Spec, "key", default)</code> so they can be fit objects. Put
+its keys under <code>"params"</code>, which is free-form in the schema; fit objects there are found like any other. Learned or
+measured transfer matrices fit here.</p>
+<h2 id="marking-parameters-for-fitting">Marking parameters for fitting<a class="headerlink" href="#marking-parameters-for-fitting" title="Permanent link">&para;</a></h2>
+<p>Any number of an operator can be written as a <strong>fit object</strong> in place of the number:</p>
+<pre class="highlight"><code class="language-jsonc">"gddFs2": { "value": 0, "fit": true, "min": -3000, "max": 3000, "prior": 500, "scale": 200, "unit": "fs^2" }</code></pre>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>value</code></td>
+<td>the number: used by plain runs, and the start of a fit</td>
+</tr>
+<tr>
+<td><code>fit</code></td>
+<td><code>true</code> to fit it (default false: the object is then just a number with metadata)</td>
+</tr>
+<tr>
+<td><code>min</code>, <code>max</code></td>
+<td>bounds (recommended: they also set the scale)</td>
+</tr>
+<tr>
+<td><code>prior</code></td>
+<td>Gaussian prior: a σ (mean = <code>value</code>) or <code>{"mean": ..., "sigma": ..., "side": "both" \| "upper" \| "lower", "location": "..."}</code> (<a href="#pulse-energy-scale">one-sided priors</a>)</td>
+</tr>
+<tr>
+<td><code>scale</code>, <code>step</code></td>
+<td>typical change (default (max − min)/4, else a per-quantity default such as 500 fs² for GDD), finite-difference step (1e-3 × scale)</td>
+</tr>
+<tr>
+<td><code>name</code>, <code>unit</code></td>
+<td>labels for reports (default <code>ID.kind.key</code>, unit from the key suffix)</td>
+</tr>
+</tbody>
+</table>
+<p>Alternatively, list names in the operator. This form is convenient for arrays such as spline knots:</p>
+<pre class="highlight"><code class="language-jsonc">{ "kind": "spectralPhase", "knots": { "wavelengthsNm": [720, 750, 775, 800, 825, 855, 890], "phaseRad": [2, 1, 0.3, 0, 0.3, 1, 2] },
+  "fit": ["knots.phaseRad"], "bounds": { "knots.phaseRad": [-10, 10] }, "smoothness": 0.01 }</code></pre>
+<p><code>fit</code> names keys (dotted for nested ones). An array fits every element, each with the given <code>bounds</code> and <code>priors</code>.
+<code>smoothness</code> adds a penalty on the second differences of fitted knots (their curvature), which keeps a spline phase
+or transmission from oscillating between data points. The splines use not-a-knot ends, so a pure GDD or TOD phase is
+reproduced exactly by the knots.</p>
+<p>A plain run (no <code>"fit"</code> block) uses the <code>value</code> of every fit object. It notes how many parameters are marked, so the
+same system file serves for fitting and for prediction.</p>
+<p><span id="calibration-fit"></span></p>
+<h2 id="fitting">Fitting<a class="headerlink" href="#fitting" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-jsonc">"fit": {
+  "estimator": "levenbergMarquardt",          // or "cmaes", "mcmc", "bayesian", or one a plugin registers
+  "parameters": [                             // optional: numbers by path, in addition to the marked ones
+    { "path": "instrument:spec/resolutionM", "initial": 1e-9, "min": 1e-10, "max": 5e-9 },
+    { "path": "pulse/energyJ", "min": 1e-4, "max": 2e-3, "prior": { "mean": 1e-3, "sigma": 5e-5 } }
+  ],
+  "maxIterations": 30, "freezeGrid": true, "parallel": 1
+}</code></pre>
+<p><strong>What is fitted.</strong> Every number marked in a transform element is fitted, plus every entry of <code>parameters</code>. Paths
+address any number in the files:</p>
+<table>
+<thead>
+<tr>
+<th>path</th>
+<th>where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pulse/energyJ</code>, <code>pulse/chirp/gddFs2</code>, <code>pulse/centerWavelengthM</code></td>
+<td>the run's <code>pulse</code></td>
+</tr>
+<tr>
+<td><code>pulse/energyScale</code></td>
+<td>a factor on the pulse energy, 1 = the energy in the run spec (<a href="#pulse-energy-scale">below</a>)</td>
+</tr>
+<tr>
+<td><code>element:ID/lengthM</code>, <code>element:amp/pump/powerW</code>, <code>element:ID/operators/0/gddFs2</code></td>
+<td>a property of an element (nested objects and lists with <code>/</code>, list indices from 0)</td>
+</tr>
+<tr>
+<td><code>instrument:NAME/resolutionM</code>, <code>instrument:NAME/detector/calibration</code></td>
+<td>an instrument of the run (by name, else by kind): <strong>instrument-response parameters</strong> such as resolution or calibration are fitted like the physics</td>
+</tr>
+<tr>
+<td><code>material:FusedSilica/n2</code></td>
+<td>a material property, applied as an <a href="../../reference/models/">override</a></td>
+</tr>
+<tr>
+<td><code>run/physics/...</code>, <code>system/...</code></td>
+<td>anything else in the run or system file</td>
+</tr>
+</tbody>
+</table>
+<p>Path entries take <code>name</code>, <code>initial</code> (default: the value in the files), <code>min</code>, <code>max</code>, <code>scale</code>, <code>step</code>, <code>unit</code>,
+<code>prior</code>.</p>
+<p><span id="pulse-energy-scale"></span></p>
+<h3 id="pulse-energy-scale-and-priors">Pulse energy scale and priors<a class="headerlink" href="#pulse-energy-scale-and-priors" title="Permanent link">&para;</a></h3>
+<p>The energy that reaches the first element is often known only as a power measured somewhere upstream, and the losses in between are
+not. <code>pulse/energyScale</code> is the standard parameter for it: a dimensionless factor that multiplies the pulse energy of the run
+(<code>energyJ</code>, and <code>averagePowerW</code> and <code>peakPowerW</code> when the pulse gives them; for a condition that sets <code>pulse/energyJ</code> the
+factor multiplies that value). It starts at 1 and the fitted run spec carries the scaled energy. A spectrometer fitted in absolute
+units (<code>"normalize": "none"</code> on the instrument and the measured curve) or an energy meter is what makes it determinable; a peak-normalised
+comparison does not depend on it, and the fit then warns that the parameter is not determined by the data.</p>
+<pre class="highlight"><code class="language-jsonc">{ "path": "pulse/energyScale", "min": 0.3, "max": 1.2,
+  "prior": { "mean": 0.92, "sigma": 0.03, "side": "upper", "location": "power meter before the first mirror" } }</code></pre>
+<p>The prior is Gaussian and enters the cost as one more residual (x − mean) / sigma, so for a model that is linear in the parameter
+the optimum is the maximum a posteriori (MAP) value s = (Σ aᵢyᵢ/σᵢ² + m/τ²) / (Σ aᵢ²/σᵢ² + 1/τ²) (aᵢ the reading at unit scale, yᵢ the
+data, σᵢ their uncertainties, m and τ the prior mean and sigma). A prior as informative as the data (τ = σ / √Σ aᵢ²) puts the optimum half way
+between the data value and m. <code>prior</code> takes two optional keys that any fit parameter can use:</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>side</code></td>
+<td><code>both</code> (default): the Gaussian above. <code>upper</code>: only a value above the mean is penalised, for a power measured upstream of the losses, which is an upper bound on what arrives. <code>lower</code>: only a value below it</td>
+</tr>
+<tr>
+<td><code>location</code></td>
+<td>where the number was measured, a label that is repeated in the report</td>
+</tr>
+</tbody>
+</table>
+<p>A one-sided prior is zero on its free side and has a kink at the mean, which Levenberg–Marquardt handles; use a sigma well above the
+step size. The report gives each prior with its <code>side</code>, <code>location</code> and <code>pull</code> ((value − mean)/sigma after the fit, zero on the free
+side), and a note says what the fitted scale means ("the pulse carries 0.93 x the energy of the run spec; its prior upper-side mean
+0.92 +- 0.03 (power meter ...) pulls it by 0.4 sigma"). A pull above 2 means the data and the prior disagree: check the measurement.</p>
+<h3 id="estimators">Estimators<a class="headerlink" href="#estimators" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>estimator</th>
+<th>what it does</th>
+<th>runs</th>
+<th>use when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>levenbergMarquardt</code> (default)</td>
+<td>local, gradient-based least squares on scaled variables with bounds; forward-difference Jacobians</td>
+<td>~ (n + 1) × iterations</td>
+<td>you start reasonably close; most fits</td>
+</tr>
+<tr>
+<td><code>cmaes</code></td>
+<td>covariance-matrix adaptation evolution strategy: global, derivative-free; finishes with Levenberg–Marquardt (<code>polish</code>)</td>
+<td>population × generations (4 + 3 ln n per generation, <code>maxIterations</code> 60)</td>
+<td>several minima, a poor start, noisy costs; give <code>min</code>/<code>max</code> for every parameter</td>
+</tr>
+<tr>
+<td><code>bayesian</code></td>
+<td>Bayesian optimisation: a Gaussian-process model (Matern 5/2) of the cost and expected-improvement sampling; global, no gradients, no polish</td>
+<td><code>evaluations</code> (default 60) in total</td>
+<td>each simulation takes minutes and 60 runs is all you can afford; give <code>min</code>/<code>max</code> for every parameter</td>
+</tr>
+<tr>
+<td><code>mcmc</code></td>
+<td>affine-invariant ensemble sampler (emcee stretch move) of the posterior exp(−χ²/2), started from a Levenberg–Marquardt optimum</td>
+<td>walkers × steps (default max(2n+2, 8) × 200)</td>
+<td>you need credible intervals and non-Gaussian uncertainties</td>
+</tr>
+</tbody>
+</table>
+<p>Options are in the fit block. All estimators take <code>maxIterations</code>, <code>tolerance</code> and <code>seed</code>. CMA-ES also takes
+<code>population</code>, <code>sigma0</code> (initial step in units of each parameter's scale), <code>polish</code> and <code>polishIterations</code>. MCMC also
+takes <code>walkers</code>, <code>steps</code>, <code>burnIn</code> (fraction, 0.5), <code>thin</code>, <code>start</code> (<code>optimum</code> | <code>initial</code>) and <code>spread</code>.
+Bayesian optimisation takes <code>evaluations</code> (all simulations, 60), <code>initialPoints</code> (the start plus a Latin hypercube, <code>max(5, 5 n)</code>),
+<code>logCost</code> (model the logarithm of the cost, true) and <code>seed</code>; it searches the unit cube between <code>min</code> and <code>max</code> (unbounded parameters: start +- 10 x scale), so it never
+leaves the bounds, and the same seed gives the same evaluations. It returns the best point it evaluated and warns when the budget ended the search: refine from there with
+<code>levenbergMarquardt</code>, which also gives the uncertainties. It runs one simulation at a time (<code>parallel</code> is ignored). Test: the Branin function (minimum 0.397887) is reached
+within 1e-2 in at most 60 evaluations.
+<code>parallel: k</code> runs k simulations at a time: Jacobian columns, CMA-ES populations, MCMC half-ensembles. Each
+simulation already uses all cores for its FFTs, so this helps most for small grids.</p>
+<p><strong>Your own estimator.</strong> Implement <code>IEstimator</code> (<code>Name</code>, <code>Description</code>, <code>Estimate(FitProblem, options)</code>) and call
+<code>Estimators.Register(new MyEstimator())</code> from a plugin. The problem gives the residual function (one simulation
+per call), bounds, scales and steps. Return the best point, plus posterior samples if you have them. Ensemble
+Kalman and learned estimators plug in this way.</p>
+<h3 id="what-the-fit-does">What the fit does<a class="headerlink" href="#what-the-fit-does" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Weighted least squares.</strong> The fit minimises χ² = Σ ((simulated − measured)/σ)² over every point of every
+  measured instrument, plus the priors ((x − mean)/σ)² and the smoothness penalties. Data compared in dB
+  (<code>"scale": "log"</code>) contribute (Δ dB / σ_dB)².</li>
+<li><strong>Frozen grid.</strong> The time–frequency grid is fixed for all runs (<code>freezeGrid</code>, default on) at twice the planned
+  bandwidth, so the grid does not jump between nearby parameter values. Set it to false when you give a fixed grid
+  yourself (<code>"grid": {"auto": false, ...}</code>). That keeps random operators (ASE pedestals, phase noise) on exactly the
+  same realisation as your forward runs.</li>
+<li><strong>Uncertainties.</strong> These come from the covariance C = (JᵀJ)⁻¹ at the optimum, computed by a pseudo-inverse so
+  that directions the data cannot resolve do not explode. If the reduced χ² is above 1, they are scaled up by
+  √(reduced χ²). With <code>mcmc</code> they come from the posterior samples instead.</li>
+<li><strong>Diagnostics</strong> (in <code>warnings</code>):</li>
+<li>correlations above 0.95;</li>
+<li>parameters that affect no instrument, or that only their prior determines;</li>
+<li>unidentifiable combinations (null directions of JᵀJ);</li>
+<li>parameters at a bound or within 1 % of one;</li>
+<li>no convergence;</li>
+<li>a low MCMC acceptance rate.</li>
+</ul>
+<h3 id="the-three-result-layers">The three result layers<a class="headerlink" href="#the-three-result-layers" title="Permanent link">&para;</a></h3>
+<p><code>fit.json → layers</code> keeps the three states of knowledge apart:</p>
+<table>
+<thead>
+<tr>
+<th>layer</th>
+<th>what it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>simulated</code></td>
+<td>the system as described, at the initial values: χ² per instrument and every instrument reading. This is what the design predicts.</td>
+</tr>
+<tr>
+<td><code>inferred</code></td>
+<td>the best fit: the same readings with the fitted values (the run result itself). This is what the data say the system is.</td>
+</tr>
+<tr>
+<td><code>believed</code></td>
+<td>the fitted values with their uncertainty: σ, 68 % and 95 % intervals (Gaussian from the covariance, or credible intervals and medians from MCMC samples), and the predictions with 1σ for every instrument and element</td>
+</tr>
+</tbody>
+</table>
+<p>The measurement figure draws the simulated layer as a dashed curve ("before the fit") next to the fitted one and
+its 1σ band.</p>
+<h3 id="influence-map">Influence map<a class="headerlink" href="#influence-map" title="Permanent link">&para;</a></h3>
+<p><code>fit.json → influence</code> gives, for each parameter, the share of its Fisher information that each instrument
+provides (Σ J² over that instrument's points divided by the total), with <code>priors</code> as its own entry. It shows which
+measurement determines which number: in example 26 the d-scan fixes the GDD (99 %), the cross-correlator fixes the
+post-pulse and pedestal levels (98–100 %), and the FOD is half data, half prior. A parameter that is 100 % <code>priors</code>
+is not measured at all. <code>fit.png</code> draws the map.</p>
+<h3 id="predictions">Predictions<a class="headerlink" href="#predictions" title="Permanent link">&para;</a></h3>
+<p>The best run is the run result: all instruments, elements, probes and plots are at the fitted values. In addition,
+each number gets a 1σ uncertainty by linear propagation, σ² = gᵀ C g:</p>
+<ul>
+<li>every scalar of every instrument, measured or not (<code>&lt;value&gt;Sigma</code> next to the value, and
+  <code>predictions["&lt;instrument&gt;.&lt;value&gt;"]</code>);</li>
+<li>per element: <code>energyOutJ</code>, <code>fwhmS</code>, <code>peakPowerW</code>, <code>spectralFwhmM</code>, <code>bIntegralRad</code>;</li>
+<li>a 1σ band on each compared curve or trace (<code>&lt;name&gt;_simulated_sigma</code>).</li>
+</ul>
+<p>To predict an instrument you do not have, add it to the run without <code>"measured"</code>.</p>
+<h3 id="outputs">Outputs<a class="headerlink" href="#outputs" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>file / key</th>
+<th>contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fit.json</code> (and <code>summary.json → fit</code>)</td>
+<td><code>estimator</code>, <code>converged</code>, <code>iterations</code>, <code>evaluations</code>, <code>points</code>, <code>chi2Initial</code>, <code>chi2Final</code>, <code>dataChi2Final</code>, <code>reducedChi2</code>, <code>parameters</code> (name, path, origin, unit, initial, value, sigma, bounds, atBound, prior), <code>correlation</code>, <code>diagnostics</code>, <code>spectral</code> (or per condition), <code>costHistory</code>, <code>instruments</code> (χ² and rms error before / after), <code>predictions</code>, <code>layers</code>, <code>influence</code>, <code>provenance</code>, <code>warnings</code>, <code>notes</code></td>
+</tr>
+<tr>
+<td><code>fitted-system.ufs</code></td>
+<td>your system file with the fitted values in place of the fit objects and the operators' <code>fit</code> lists removed: a plain system for new inputs. <code>source.fitted</code> records the fitted values with σ and points to <code>fit.json</code>.</td>
+</tr>
+<tr>
+<td><code>fitted-run.json</code></td>
+<td>the run spec with fitted run-side values (pulse, instrument responses, material overrides) and the grid used</td>
+</tr>
+<tr>
+<td><code>provenance</code> (in fit.json)</td>
+<td>engine and plugin versions, estimator and options, start time and duration, each data file with its <strong>SHA-256</strong>, and the origin of every parameter (marked in a transform, or listed by path)</td>
+</tr>
+<tr>
+<td>arrays</td>
+<td><code>&lt;name&gt;_nominal_on_measured</code> (simulated layer), <code>&lt;name&gt;_simulated_on_measured</code>, <code>&lt;name&gt;_simulated_sigma</code></td>
+</tr>
+</tbody>
+</table>
+<p>The CLI prints the parameters with σ and each instrument before → after. <code>ultrafast-plot</code> draws <code>measurements.png</code>
+and <code>fit.png</code>.</p>
+<h3 id="fit-diagnostics">Fit diagnostics<a class="headerlink" href="#fit-diagnostics" title="Permanent link">&para;</a></h3>
+<p>The covariance sigma assumes the cost is a parabola around the optimum. Three opt-in or automatic diagnostics say when that is wrong.</p>
+<ul>
+<li><strong>Bound flag (automatic).</strong> <code>parameters[].atBound</code> is true when the optimum sits on <code>min</code> or <code>max</code>; <code>boundSide</code> says which, and
+  <code>nearBound</code> marks an optimum within 1 % of the range of a bound. <code>diagnostics</code> summarises: <code>optimumOnBound</code>,
+  <code>parametersAtBound</code>, <code>parametersNearBound</code>, <code>unidentifiableDirections</code> and <code>covarianceIntervalsValid</code> (false on a bound
+  or with a null direction: use the profile intervals). A warning names the parameter and the bound.</li>
+<li><strong>Profile likelihood (<code>"profile": true</code>).</strong> For each parameter (or the names in <code>profileParameters</code>) the fit finds the values
+  where the cost, minimised over all other parameters, exceeds its minimum by 1 (68 %) and 3.84 (95 %); both are multiplied
+  by the reduced chi² when that is above 1, as the sigma is. The result is <code>parameters[].profile</code>:
+  <code>interval68</code>, <code>interval95</code> and <code>limitedByBound68</code> / <code>limitedByBound95</code> (<code>[lower, upper]</code>; true when the interval end is the
+  bound because the cost never reached the threshold inside the allowed range). The believed layer repeats them as
+  <code>profileInterval68</code> / <code>profileInterval95</code>. For a linear model the profile equals the covariance interval exactly; it differs for
+  nonlinear models, skewed minima and bounds. Cost: about 3 constrained Levenberg-Marquardt fits per interval end, each of a few
+  iterations (<code>profileMaxRuns</code> caps the search per end); the sub-fits always use Levenberg-Marquardt, whatever <code>estimator</code> is.
+  A profile that finds a lower cost than the optimum adds a warning (the estimator stopped short).</li>
+<li><strong>Spectral metrics (automatic for spectrometers).</strong> <code>fit.json → spectral</code> (single condition) or <code>conditions[].spectral</code> gives,
+  for each spectrometer, <code>simulated</code> and (with measured data) <code>measured</code>: <code>centroidNm</code>, <code>rmsWidthNm</code> and, for each entry of
+  <code>spectralBands</code> (<code>{"name": "above1100", "fromNm": 1100}</code>, <code>toNm</code> optional), <code>energyFraction</code>: the share of the spectrum's
+  energy in the band. Negative or missing points count as zero, so noise in the wings of a measured spectrum inflates its rms width.</li>
+</ul>
+<pre class="highlight"><code class="language-json">"fit": { "profile": true, "spectralBands": [ {"name": "920-1000", "fromNm": 920, "toNm": 1000}, {"name": "&gt;1100", "fromNm": 1100} ] }</code></pre>
+<h3 id="shape-metrics-terms-and-constraints">Shape metrics: terms and constraints<a class="headerlink" href="#shape-metrics-terms-and-constraints" title="Permanent link">&para;</a></h3>
+<p>A fit can be driven by the shape of the simulated spectrum or pulse as well as by recorded data. A spectrum-only cost, for example, can select an
+unphysical optimum (a pulse that has split, a soliton that has moved to the red) that matches the spectrum and nothing else. Two lists in the
+<code>fit</code> block add shape metrics to the problem; with them, <code>fit</code> needs no recorded data at all.</p>
+<ul>
+<li><strong><code>terms</code></strong> drive a metric to a target: the residual <code>sqrt(weight) (metric - target) / sigma</code> joins the cost, so <code>sigma</code> is the miss that counts as one unit of chi².</li>
+<li><strong><code>constraints</code></strong> hold a metric <code>atMost</code>, <code>atLeast</code> or <code>equals</code> a <code>value</code>. The violation is normalised by <code>scale</code> (default <code>abs(value)</code>, or 1 for a limit of 0):
+  <code>c = (metric - value) / scale</code> for <code>atMost</code> and <code>equals</code>, <code>c = (value - metric) / scale</code> for <code>atLeast</code>.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>metric</th>
+<th>reads</th>
+<th>key</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>centroidNm</code>, <code>rmsWidthNm</code></td>
+<td>centroid and rms width of the spectrum of a spectrometer (<code>instrument</code>, default the first)</td>
+<td></td>
+</tr>
+<tr>
+<td><code>bandFraction</code></td>
+<td>share of the spectrum's energy between <code>fromNm</code> and <code>toNm</code></td>
+<td><code>fromNm</code>, <code>toNm</code></td>
+</tr>
+<tr>
+<td><code>edgeLowNm</code>, <code>edgeHighNm</code>, <code>edgeWidthNm</code></td>
+<td>outermost wavelengths where the spectrum reaches <code>level</code> (default 0.1) of its peak, and their difference</td>
+<td><code>level</code></td>
+</tr>
+<tr>
+<td><code>fwhmS</code></td>
+<td>full width at half maximum of the main lobe of the output pulse's intensity</td>
+<td></td>
+</tr>
+<tr>
+<td><code>mainLobeFraction</code></td>
+<td>energy of the main lobe over the total energy; the lobes are the contiguous regions with intensity above <code>level</code> (default 0.1) of the peak</td>
+<td><code>level</code></td>
+</tr>
+<tr>
+<td><code>satelliteCount</code></td>
+<td>number of lobes other than the main lobe, at the same <code>level</code></td>
+<td><code>level</code></td>
+</tr>
+<tr>
+<td><code>peakPowerW</code>, <code>energyJ</code></td>
+<td>peak power and energy of the output pulse</td>
+<td></td>
+</tr>
+<tr>
+<td><code>gddFs2</code>, <code>systemGddFs2</code></td>
+<td>group-delay dispersion (fs²) of the output's x spectral phase, or of the phase of output over input: at the carrier, at <code>atNm</code>, or averaged over <code>fromNm</code> .. <code>toNm</code> where the spectrum holds at least 1 % of its peak</td>
+<td><code>atNm</code> or <code>fromNm</code> / <code>toNm</code></td>
+</tr>
+</tbody>
+</table>
+<p>The metrics are read from the output pulse and the spectrometers of the run (<code>condition</code> names the training condition in a multi-condition fit; default the first).
+<code>gddFs2</code> is the output's, so it is the system's only for a pulse that enters with a flat spectral phase; <code>systemGddFs2</code> is the phase of output over input, the linear system's GDD whatever chirp the input carries (the system must not change the grid). The band mean is weighted by the spectral intensity.</p>
+<pre class="highlight"><code class="language-json">"fit": {
+  "parameters": [ { "path": "element:comp/operators/0/gddFs2", "min": -9000, "max": 9000 } ],
+  "terms": [ { "metric": "centroidNm", "target": 1030, "sigma": 2 } ],
+  "constraints": [
+    { "metric": "satelliteCount", "relation": "atMost", "value": 0 },
+    { "metric": "mainLobeFraction", "relation": "atLeast", "value": 0.9, "scale": 0.01 },
+    { "metric": "bandFraction", "fromNm": 1100, "relation": "atMost", "value": 0.02, "scale": 0.005 }
+  ],
+  "constraintMethod": "augmentedLagrangian"
+}</code></pre>
+<p><strong>How constraints are enforced.</strong> Each constraint adds one residual, so every estimator handles them and the residual count never changes. The fit then runs
+in rounds, each a full fit started from the last one, until the largest violation is below <code>constraintTolerance</code> (default 1e-3, in units of the scale) or
+<code>constraintRounds</code> (10) is reached.</p>
+<ul>
+<li><code>penalty</code>: residual <code>sqrt(mu) max(0, c)</code> (equality: <code>sqrt(mu) c</code>). <code>mu</code> starts at <code>penaltyWeight</code> (100) and grows by <code>penaltyGrowth</code> (10) every round. The violation falls as <code>1/mu</code>.</li>
+<li><code>augmentedLagrangian</code> (default): residual <code>sqrt(mu) max(0, c + lambda / (2 mu))</code>, and <code>lambda &lt;- max(0, lambda + 2 mu c)</code> after every round (equality: no <code>max</code>). <code>mu</code> grows only when the violation fell by less than a factor 4.
+  The constraint is met at a finite <code>mu</code>, which keeps the problem better conditioned than the penalty at large <code>mu</code>.</li>
+</ul>
+<p><code>lambda</code> is the multiplier: at the optimum an active constraint costs <code>lambda</code> units of chi² per unit of its scale (the price of the limit); it is reported as <code>multiplier</code>.
+<code>fit.json → shape</code> lists each term (<code>value</code>, <code>residual</code>) and constraint (<code>value</code>, <code>violation</code> in the metric's unit, <code>active</code>, <code>multiplier</code>), the rounds used and whether all constraints are satisfied.
+If they are not (infeasible limits, or too few rounds) a warning says so. The covariance and sigma of the parameters leave the constraint rows out (they depend on the penalty weight), so an active constraint does not narrow them. <code>satelliteCount</code> and <code>edge*</code> change in jumps or kinks: prefer <code>cmaes</code> to <code>levenbergMarquardt</code> for them, or constrain a smooth metric such as <code>mainLobeFraction</code>.</p>
+<h3 id="applying-the-fitted-transforms-to-new-inputs">Applying the fitted transforms to new inputs<a class="headerlink" href="#applying-the-fitted-transforms-to-new-inputs" title="Permanent link">&para;</a></h3>
+<pre class="highlight"><code class="language-bash">ultrafast run results-fit/fitted-system.ufs new-input.json -o results-new</code></pre>
+<p>The fitted system is an ordinary system file. Change the seed, the energy or the downstream elements, and the
+transforms carry what the data taught the model. In example 26 the design predicts 114 fs and 730 µJ for a new
+70 fs seed, while the fitted line predicts 150 fs and 460 µJ, with the post-pulse and pedestal included.</p>
+<h2 id="fitting-across-conditions">Fitting across conditions<a class="headerlink" href="#fitting-across-conditions" title="Permanent link">&para;</a></h2>
+<p>A calibration against one recording fits one operating point. A lab runs at many: pulse energies, angles, temperatures,
+pressures. <code>fit.conditions</code> fits <strong>one set of shared parameters to all of them at once</strong>, lets chosen numbers follow
+the condition (a nonlinear phase that grows with the energy), and keeps some conditions <strong>out of the fit</strong> to test
+what the model predicts.</p>
+<pre class="highlight"><code class="language-json">"fit": {
+  "conditions": [
+    {"name": "E0.4", "variables": {"energyJ": 4e-7}, "set": {"pulse/energyJ": 4e-7, "instrument:spec/measured/file": "e0.4.csv"}},
+    {"name": "E1.2", "variables": {"energyJ": 1.2e-6}, "set": {"pulse/energyJ": 1.2e-6, "instrument:spec/measured/file": "e1.2.csv"}},
+    {"name": "E1.4", "heldOut": true, "variables": {"energyJ": 1.4e-6}, "set": {"pulse/energyJ": 1.4e-6, "instrument:spec/measured/file": "e1.4.csv"}}
+  ],
+  "parameters": [
+    {"path": "element:kerr/operators/0/bRad", "name": "kerr.bRad",
+     "dependence": {"kind": "proportional", "variable": "energyJ", "reference": 1e-6, "coefficients": [{"initial": 2.0, "min": 0, "max": 10}]}}
+  ]
+}</code></pre>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>conditions[].name</code></td>
+<td>label, unique. Reports use <code>condition/instrument</code> (for example <code>E1.4/spec</code>).</td>
+</tr>
+<tr>
+<td><code>conditions[].set</code></td>
+<td><code>path → value</code> written into the files for this condition: a number, or a string such as a data file. Same path language as <code>fit.parameters[].path</code>. A path that is also a <em>shared</em> fit parameter is an error.</td>
+</tr>
+<tr>
+<td><code>conditions[].variables</code></td>
+<td>named numbers describing the condition. The inputs of <code>dependence</code>.</td>
+</tr>
+<tr>
+<td><code>conditions[].heldOut</code></td>
+<td>not in the cost. The condition is simulated at the start, at the optimum and at the Jacobian points; its chi², its curves and its prediction band come from the same covariance as the others.</td>
+</tr>
+<tr>
+<td><code>conditions[].weight</code></td>
+<td>multiplies the condition's chi² (default 1).</td>
+</tr>
+<tr>
+<td><code>parameters[].perCondition</code></td>
+<td>one value per training condition (<code>name[condition]</code>) instead of one shared value.</td>
+</tr>
+<tr>
+<td><code>parameters[].dependence</code></td>
+<td>the value follows a condition variable: its <strong>coefficients</strong> are the fitted parameters.</td>
+</tr>
+</tbody>
+</table>
+<p>Each condition is simulated with its own frozen grid (twice its planned bandwidth). With no <code>conditions</code> the fit is
+unchanged: one implicit condition, instrument names without a prefix.</p>
+<p><strong>Held-out conditions.</strong> After the fit the report lists, per condition, the points, chi² and chi² per point
+(<code>conditions</code> in <code>fit.json</code>) and warns when a held-out condition's chi² per point is more than twice
+max(1, the training value): the model fits what it was given and does not predict what it was not.</p>
+<h3 id="dependence-on-the-condition">Dependence on the condition<a class="headerlink" href="#dependence-on-the-condition" title="Permanent link">&para;</a></h3>
+<p><code>u = variable / reference</code> (reference: the mean of the training values). <code>ξ = 2(variable − lo)/(hi − lo) − 1</code> on the
+training range, or <code>range</code>. A held-out condition outside the range is an <strong>extrapolation</strong>.</p>
+<table>
+<thead>
+<tr>
+<th><code>kind</code></th>
+<th>value</th>
+<th>coefficients</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>constant</code></td>
+<td>c₀</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>proportional</code></td>
+<td>c₀ u</td>
+<td>1 (a phase proportional to the energy: the slope)</td>
+</tr>
+<tr>
+<td><code>linear</code></td>
+<td>c₀ + c₁ u</td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>polynomial</code></td>
+<td>Σ cₖ uᵏ</td>
+<td><code>degree</code> + 1</td>
+</tr>
+<tr>
+<td><code>power</code></td>
+<td>c₀ u^c₁</td>
+<td>2 (the exponent starts at 1)</td>
+</tr>
+<tr>
+<td><code>chebyshev</code></td>
+<td>Σ cₖ Tₖ(ξ)</td>
+<td><code>degree</code> + 1</td>
+</tr>
+<tr>
+<td><code>network</code></td>
+<td>a small tanh network of ξ with built-in constraints (below)</td>
+<td>2 H + paths (H + 1)</td>
+</tr>
+</tbody>
+</table>
+<p>Each coefficient takes <code>initial</code>, <code>min</code>, <code>max</code>, <code>scale</code>, <code>prior</code>, <code>step</code> like any fit parameter
+(<code>dependence.coefficients[k]</code>), so physical priors apply: a slope that must be positive gets <code>min: 0</code>. The number of
+distinct training values of the variable must be at least the number of coefficients.</p>
+<h3 id="smooth-surfaces">Smooth surfaces<a class="headerlink" href="#smooth-surfaces" title="Permanent link">&para;</a></h3>
+<p><code>fit.surfaces[]</code> fits <strong>several numbers at once</strong> as functions of one variable: the knots of a spectral phase or
+amplitude over (wavelength, condition). With <code>pathTemplate</code> (<code>element:t/operators/0/knots/transmission/{i}</code>) and <code>count</code>
+(or <code>paths</code>), <code>kind: "chebyshev"</code> and <code>degree</code>, every knot gets a Chebyshev series of the variable: a tensor-product
+surface. Two penalties keep noise out of it: <code>smoothnessPaths</code> (second differences across the knots, per order) and
+<code>smoothnessVariable</code> (second differences of the surface sampled across the variable). The existing constraints of
+spline knots (<code>passive</code>, <code>causal</code>) still apply to the knot values.</p>
+<p>A spectrometer reading is normalised, so it cannot fix the <strong>overall scale</strong> of a transmission surface; compare shapes
+(a knot relative to a reference knot).</p>
+<h3 id="network-transforms">Network transforms<a class="headerlink" href="#network-transforms" title="Permanent link">&para;</a></h3>
+<p><code>kind: "network"</code> is a <em>physics-constrained network transform</em>, not a physics-informed network: a small network
+(<code>hidden</code> tanh units, default 4) from the scaled variable to one output per path, trained by the same estimators as
+every other parameter (so it stays small: about 20 weights). The constraints are exact by construction, for any weights:</p>
+<ul>
+<li><code>output: "bounded"</code> with <code>outputRange: [lo, hi]</code>: <code>lo + (hi − lo) sigmoid(raw)</code>, always strictly inside the range
+  (a passive transmission: <code>[0, 1]</code>);</li>
+<li><code>output: "positive"</code>: softplus;</li>
+<li><code>monotone: "increasing"</code> or <code>"decreasing"</code>: the input weights and the output weights are squared, so the output cannot
+  decrease (increase) with the variable, also outside the training range.</li>
+</ul>
+<p><code>weightDecay</code> (default 1e-4) is an L2 penalty on the weights. A network has more freedom than a parametric form: use
+it when the dependence has no physical form, and compare it with a polynomial on the held-out conditions.</p>
+<h3 id="outputs_1">Outputs<a class="headerlink" href="#outputs_1" title="Permanent link">&para;</a></h3>
+<p><code>fitted-conditions.json</code> lists, per condition, the variables, the <code>set</code> edits, the frozen grid and the fitted value of every
+dependent path; <code>dependences[]</code> stores each dependence in a form that can be evaluated at any variable value
+(<code>ultrafast_twin.DependenceModel</code> does it in Python). <code>fitted-system.ufs</code> holds the <strong>shared</strong> parameters; per-condition and
+dependent numbers are applied from <code>fitted-conditions.json</code>.</p>
+<h3 id="gradients">Gradients<a class="headerlink" href="#gradients" title="Permanent link">&para;</a></h3>
+<p>Every cost evaluation is a full simulation, and the Jacobian costs one simulation per parameter and condition: there are no
+analytic gradients through the engine's elements. A network with 20 weights therefore costs about 20 runs per Jacobian
+column set; the estimators are the existing ones (Levenberg–Marquardt, CMA-ES, MCMC). Whether linear elements could supply
+analytic derivatives is open; nothing here depends on it.</p>
+<h2 id="faster-fits-batching-and-the-warm-start-cache">Faster fits: batching and the warm-start cache<a class="headerlink" href="#faster-fits-batching-and-the-warm-start-cache" title="Permanent link">&para;</a></h2>
+<p>Every cost evaluation is a simulation per condition, and a Jacobian or a CMA-ES generation asks for many evaluations at once. Two keys make
+that cheaper without changing the answer.</p>
+<ul>
+<li><code>batch</code> (<code>"auto"</code>, <code>"on"</code>, <code>"off"</code>; default <code>"auto"</code>). The simulations of one evaluation (one per condition) and the evaluations a population
+  estimator, a Jacobian or a Bayesian initial design ask for together are batched: with a GPU back-end (<code>compute.backend</code> <code>cuda</code> or <code>opencl</code>) their 1-D
+  element propagations share device launches, the same ensemble machinery as <a href="../../reference/speed/#device-ensembles-for-studies">parameter studies</a>.
+  <code>ensemble</code> (default 64) is the largest number of simulations in one launch. Every member keeps its own adaptive steps, so a batched fit
+  equals the sequential one to rounding on a device (checked to 1e-9 on PoCL) and bit for bit on the CPU, where <code>"auto"</code> batches nothing.
+  <code>"on"</code> forces the batched code path on any back-end (threads, no shared launches); <code>parallel</code> still sets how many simulations run at once
+  when <code>"auto"</code> does not batch. The result's notes say how many propagations shared how many launches (<code>fit batching: ...</code>).</li>
+<li><code>warmStart</code> (default <code>true</code>) and <code>warmStartMB</code> (default 64). The residuals of every condition evaluation are kept in a process-wide cache.
+  The key is a SHA-256 hash of what the compiler receives: the system and run after the fit parameters and the condition's <code>set</code> entries were
+  written into them (including the frozen grid), the bytes of every data file those documents name, the condition weight, the resolved compute
+  back-end and the engine version. A later evaluation with the same key reads the residuals instead of simulating, so a re-fit with another estimator or
+  start, the constraint rounds of a <a href="#shape-metrics-terms-and-constraints">shape-metric fit</a> and a Python loop over similar fits reuse each other's work. A hit returns the
+  numbers a cold run computes: a warm fit equals the cold fit bit for bit. Least recently used entries are dropped above the size bound.
+  Evaluations whose full result is needed (the final report, the Jacobian runs that feed the predictions, fits with shape terms) are always simulated.
+  A plugin model that changes its behaviour under the same name inside one process is not noticed: restart, or call <code>WarmStartCache.Shared.Clear()</code>.</li>
+</ul>
+<p>The device test (<code>FittingBatchTests.Batch_OnADevice_ConditionsShareLaunches_AndEqualSequential</code>) ran on PoCL (OpenCL on the CPU); it also runs on CUDA when a CUDA device is present.</p>
+<h2 id="backward-propagation">Backward propagation<a class="headerlink" href="#backward-propagation" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-jsonc">"pulse": { "shape": "spectrum", "energyJ": 2.6e-4, "spectrum": { "csv": "data/output_field.csv" } },   // measured at the output
+"backward": { "from": "end", "to": "input", "regularization": 1e-3, "active": "error" }</code></pre>
+<p>The run's pulse is the field measured at plane <code>from</code> (an element id, after that element, or <code>"end"</code>), typically a
+spectrum with the phase from a FROG or d-scan retrieval. The engine undoes the elements between <code>from</code> and <code>to</code> in
+reverse order and records the field at every plane in between. Instruments placed <code>at</code> those planes measure it
+(<code>"at": "input"</code> is the reconstructed input), and the reconstructed field is written to <code>reconstructed-pulse.json</code>
+as a pulse object you can paste into a new run spec.</p>
+<table>
+<thead>
+<tr>
+<th>element</th>
+<th>how it is undone</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>linear terms (dispersion, materials, gratings, coatings, filters, polarisation optics, transform linear operators)</td>
+<td>regularised inverse of the Jones transfer: H⁻¹ ≈ (HᴴH + ε²)⁻¹Hᴴ with ε = <code>regularization</code> × the largest transfer. Bins where the transmission is below ~ε are not recoverable; the record reports the fraction of the spectral energy there</td>
+</tr>
+<tr>
+<td>nonlinear segments (Kerr, Raman, self-steepening in plates, gases, fibres)</td>
+<td>integrated with z reversed, dA/ds = −L A − N(A, L − s), exact up to the step tolerance (absorption becomes gain and is capped at 1/1000 per element)</td>
+</tr>
+<tr>
+<td>transform field operators</td>
+<td><code>wavefront</code> is undone exactly; an incoherent <code>pedestal</code> cannot be removed and is passed through with a note</td>
+</tr>
+<tr>
+<td>active elements (amplifiers, crystals, spatial elements, user elements)</td>
+<td><code>active: "error"</code> (default) refuses; <code>"linearized"</code> undoes each as the filter A_out/A_in it was in a forward reference run of <code>referencePulse</code>; <code>"identity"</code> passes them through</td>
+</tr>
+</tbody>
+</table>
+<p>A transform element can set its own <code>regularization</code>. Backward propagation is deterministic and cheap: one pass,
+the same cost as a forward run. It amplifies noise wherever the system attenuated the light. Give the measured
+field over its full bandwidth, and prefer a larger <code>regularization</code> for noisy data.</p>
+<h2 id="measured-data-comparing-with-recordings">Measured data: comparing with recordings<a class="headerlink" href="#measured-data-comparing-with-recordings" title="Permanent link">&para;</a></h2>
+<p>The <code>"measured"</code> key of instruments -- recorded CSV / NPZ / JSON data compared with the simulated reading on the
+recording's axis, range and resolution -- is part of the core engine and documented in
+<a href="../../reference/measured-data/">Measured data</a>. The fit uses those comparisons: its χ² is the sum of the
+instruments' χ², each weighted by the instrument's <code>weight</code>.</p>
+<h2 id="python">Python<a class="headerlink" href="#python" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-python">import ultrafast as uf
+from ultrafast import build as b
+fx = uf.plugins.module("fitting")          # or: import ultrafast_fitting as fx
+
+line = b.system("cpa", [
+    b.dispersion("stretcher", gdd_s2=1e-25),
+    fx.transform("lab", [fx.spectral_phase(gdd_fs2=fx.fit_value(0, -3000, 3000)),
+                         fx.spectral_amplitude("gaussian", fwhm_m=fx.fit_value(20e-9, 5e-9, 60e-9)),
+                         fx.replica(6e-12, relative_intensity_db=fx.fit_value(-50, -90, -20))]),
+    b.dispersion("compressor", gdd_s2=-1e-25)])
+spec = b.run_spec(b.pulse(1030e-9, 100e-15, energy=1e-3),
+                  instruments=[b.instrument("spectrometer", resolutionM=0.2e-9, measured=b.measured("spectrum.csv", background="auto")),
+                               b.instrument("crossCorrelator", rangeS=[-15e-12, 15e-12], measured=b.measured("xc.csv", scale="log"))],
+                  fit=fx.fit(estimator="levenbergMarquardt"))
+res = uf.run(line, spec)
+report = fx.fit_report(res)                # fit.json as a dict: parameters, layers, influence, provenance
+fitted = fx.fitted_system(res)             # the system with the fitted values
+new = uf.run(fitted, b.run_spec(b.pulse(1028e-9, 70e-15, energy=2e-3)))
+
+back = uf.run(line, b.run_spec(measured_output_pulse, backward=fx.backward("end", "input")))
+seed = fx.reconstructed_pulse(back)        # a pulse dict for new runs</code></pre>
+<p>Builders: <code>transform</code>, <code>spectral_phase</code>, <code>spectral_amplitude</code>, <code>energy</code>, <code>delay</code>, <code>jones</code>, <code>replica</code>, <code>phase_noise</code>,
+<code>pedestal</code>, <code>wavefront</code>, <code>fit_value</code>, <code>fit</code>, <code>fit_parameter</code>, <code>backward</code> (all with type hints).
+Accessors: <code>fit_report</code>, <code>fitted_system</code>, <code>reconstructed_pulse</code>. Measured data is core: <code>b.measured(...)</code>,
+<code>res.comparisons</code>, <code>b.axis(...)</code> (instrument sampling) and <code>b.measured_spectrum(...)</code> (<a href="../../reference/measured-data/">Measured data</a>);
+<code>fx.measured</code> and <code>fx.comparisons</code> remain as aliases.</p>
+<h2 id="practical-advice">Practical advice<a class="headerlink" href="#practical-advice" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Put each transform where its physics is.</strong> Residual dispersion of a stretcher belongs after the stretcher, a
+  gain-narrowing filter after the amplifier. Placed this way the fitted transform still means something when you
+  change the seed or a downstream element.</li>
+<li><strong>Fit levels in dB.</strong> Contrast features span decades: use <code>relativeIntensityDb</code> and <code>levelDb</code>, and
+  <code>"scale": "log"</code> on the cross-correlator data.</li>
+<li><strong>Choose instruments that separate parameters.</strong> Look at the correlations and the influence map. A spectrum fixes
+  amplitude but not phase, an autocorrelation cannot tell the sign of the chirp, and a d-scan or FROG can (SHG FROG
+  is symmetric in time: start a phase fit away from zero, where the gradient vanishes).</li>
+<li><strong>Start close, or go global.</strong> Levenberg–Marquardt finds the nearest minimum. If you are unsure, run <code>cmaes</code> with
+  bounds; it finishes with Levenberg–Marquardt.</li>
+<li><strong>Add priors for what the data cannot see</strong>, and smoothness for splines. The influence map tells you which
+  parameters rest on priors.</li>
+<li><strong>Model the instrument</strong>, including its resolution, sampling and where it looks (<code>sampling</code>). A fit that compares
+  an on-axis measurement with a whole-beam simulation biases the parameters to explain the difference.</li>
+<li><strong>Watch the memory of long fits.</strong> A fit runs the system many times. It keeps the latest and the best evaluation in full and only
+  the residuals of the others, runs evaluations with <code>outputs.keepProfiles: "used"</code> (set it yourself to keep profiles in the
+  result) and, in Python, checks the memory estimate first (<code>uf.run(..., memory="warn" | "raise" | "off")</code>, times <code>fit.parallel</code>).
+  On a long multipass system or a spatial model, look at the estimate (<code>uf.estimate_memory</code>, <code>ultrafast validate</code>) before starting;
+  see <a href="../../reference/memory/">memory</a>.</li>
+<li><strong>Look at the residuals</strong> in <code>measurements.png</code>. Structure rather than noise means the model misses something,
+  which is often a missing transform operator.</li>
+</ul>
+<h2 id="what-is-checked">What is checked<a class="headerlink" href="#what-is-checked" title="Permanent link">&para;</a></h2>
+<p>The tests (<code>FittingConditionsTests</code>, <code>FittingDiagnosticsTests</code>, <code>FittingShapeTests</code>, <code>FittingMemoryTests</code>, <code>FittingBatchTests</code>, the transform tests; rows in <a href="../../contributing/testing/">Testing</a>) pin these against analytic answers:
+a transform's phase equals the same dispersion element; every operator inverts; a fit across conditions recovers shared
+parameters (1e-3) and predicts a held-out condition within the noise, or flags that it cannot; every dependence kind
+matches its formula (1e-12); a 28-evaluation fit keeps fewer than 5 full results alive; the profile interval of a linear problem equals the analytic one (1e-3), a nonquadratic cost gives its exact crossings, a bound cuts the interval and raises the flag; a chirp constrained to a pulse no shorter than 150 fs lands on the analytic GDD with the analytic multiplier, by the penalty method and by the augmented Lagrangian alike (5e-3). Not checked: fits to real
+lab recordings (only synthetic data with known answers).</p>
+<h2 id="limitations">Limitations<a class="headerlink" href="#limitations" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Fits are static: one set of recordings, fitted once. Live re-fitting as data arrive is planned (see the
+  <a href="../../roadmap/">roadmap</a>).</li>
+<li>Uncertainties from the covariance are linearised; use <code>mcmc</code> when the posterior is not Gaussian.</li>
+<li>Backward propagation through amplifiers and crystals is linearised about a reference run. Saturated gain and
+  frequency conversion cannot be undone exactly. Incoherent pedestals cannot be removed, and light the system
+  absorbed completely is not recoverable.</li>
+<li>Wavefront operators change the pulse only when the beam carries a transverse profile (spatial models).</li>
+<li><code>kerr</code> and <code>freeCarriers</code> use one effective beam area (no intensity per radial sample) and no dispersion inside the
+  nonlinear path; in <code>freeCarriers</code> the enhancement drives only the K-photon rate, one <code>leffM</code> serves the phase and
+  the absorption, and the absorbed energy is the on-axis (flat-top) value.</li>
+<li>General low-rank and learned field operators are not built in: add them as your own operator kinds (above).</li>
+</ul>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../installing/" class="btn btn-neutral float-left" title="Installing plugins"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../ao/" class="btn btn-neutral float-right" title="Adaptive optics">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../installing/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../ao/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

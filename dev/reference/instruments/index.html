@@ -1,0 +1,1412 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/reference/instruments/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="Instruments Instruments read the pulse at a location (&#34;at&#34;: &#34;end&#34;, &#34;input&#34;, or an element id) and report what a real device would show, including its resol..." />
+
+  <title>Instruments - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Instruments";
+        var mkdocs_page_input_path = "reference/instruments.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/reference/instruments/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Instruments - UltrafastEngine" />
+  <meta property="og:description" content="Instruments Instruments read the pulse at a location (&#34;at&#34;: &#34;end&#34;, &#34;input&#34;, or an element id) and report what a real device would show, including its resol..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/reference/instruments/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="Instruments - UltrafastEngine" />
+  <meta name="twitter:description" content="Instruments Instruments read the pulse at a location (&#34;at&#34;: &#34;end&#34;, &#34;input&#34;, or an element id) and report what a real device would show, including its resol..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" >Elements and instruments</a>
+    <ul class="current">
+                <li class="toctree-l2"><a class="reference internal" href="../components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2 current"><a class="reference internal current" href="#">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Reference</li>
+          <li class="breadcrumb-item">Elements and instruments</li>
+      <li class="breadcrumb-item active">Instruments</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/reference/instruments.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="instruments">Instruments<a class="headerlink" href="#instruments" title="Permanent link">&para;</a></h1>
+<p>Instruments read the pulse at a location (<code>"at": "end"</code>, <code>"input"</code>, or an element id) and report what a real
+device would show, including its resolution. They never modify the pulse. Values go to <code>summary.json -&gt;
+instruments[]</code>, arrays to <code>result.npz</code> (prefixed with the instrument's <code>name</code>) and to <code>&lt;name&gt;.csv</code>.
+Example 17 (<code>docs/examples/Diagnostics/instrument-tour</code>) uses every kind once. Every option of every instrument is listed in the
+<a href="../options/#instruments">option reference</a>.</p>
+<p><strong>Every instrument is a device model.</strong> Its parameters (resolution, range, sampling, acceptance, detector) are
+declared with units and defaults, and every output carries a <code>settings</code> block with the value of each parameter that
+was used -- given or default -- so a results file says exactly which instrument it describes:</p>
+<pre class="highlight"><code class="language-jsonc">"instruments": [ { "name": "spec", "kind": "spectrometer", "values": { "fwhmM": 1.1e-8, ... },
+                   "settings": { "resolutionM": 2e-10, "points": 2048, "normalize": "peak", "rangeM": "default: the spectrum's support", ... } } ]</code></pre>
+<p><strong>Several of the same.</strong> Instruments can be repeated anywhere, also several of the same kind at one place. Give
+each a <code>name</code>; a repeated or missing name is made unique (<code>spectrometer_plate</code>, <code>spectrometer_plate_2</code>, ...), with a
+warning when a name you gave is used twice.</p>
+<p>There are 24 kinds. Every key, with its unit and default, is in the <a href="../options/#instruments">option reference</a>; the table gives what each kind reports and the keys that decide its answer.</p>
+<table>
+<thead>
+<tr>
+<th>kind</th>
+<th>what it reports (key results)</th>
+<th>keys that matter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>energyMeter</code> (<code>powerMeter</code>)</td>
+<td><code>energyJ</code>, <code>averagePowerW</code>, <code>transmissionFromInput</code>; with <code>rangeM</code> the edge bins count with the fraction of the bin inside the band (error falls as the square of the bin width)</td>
+<td><code>rangeM</code>, <code>polarizerDeg</code>, <code>repRateHz</code></td>
+</tr>
+<tr>
+<td><code>spectrometer</code></td>
+<td>spectrum vs wavelength; peak, centroid, FWHM, RMS and -10 dB widths</td>
+<td><code>resolutionM</code> (Gaussian FWHM), <code>rangeM</code>, <code>points</code>, <code>normalize</code> (<code>peak</code>, <code>area</code>, <code>none</code> = J/m), <code>wavelengthOffsetM</code></td>
+</tr>
+<tr>
+<td><code>scope</code> (<code>photodiode</code>)</td>
+<td>detected power vs time (impulse-response limited), FWHM, peak</td>
+<td><code>riseTimeS</code> or <code>bandwidthHz</code></td>
+</tr>
+<tr>
+<td><code>autocorrelator</code></td>
+<td>trace; <code>acFwhmS</code>, <code>pulseFwhmGaussianS</code> (AC FWHM / √2) and <code>pulseFwhmSech2S</code> (AC FWHM / 1.5427); interferometric: <code>peakToBackground</code> (8:1; see below)</td>
+<td><code>type</code> (<code>intensity</code>, <code>interferometric</code>), <code>resolutionS</code>, <code>shgAcceptanceFwhmM</code>; <code>rangeS</code> and <code>points</code> apply to the interferometric type only</td>
+</tr>
+<tr>
+<td><code>frog</code></td>
+<td>trace [delay, frequency], axes, marginals, <code>frogType</code> (<a href="#frog-geometries">FROG geometries</a>)</td>
+<td><code>type</code> (<code>shg</code>, <code>pg</code>, <code>sd</code>), <code>points</code>, <code>spectralResolutionM</code></td>
+</tr>
+<tr>
+<td><code>xfrog</code> (<code>sfgFrog</code>)</td>
+<td>cross-correlation FROG trace at the sum frequency; the reference field is stored with it</td>
+<td><code>reference</code> (required), <code>points</code></td>
+</tr>
+<tr>
+<td><code>dscan</code></td>
+<td>SHG trace vs insertion or GDD, integrated SHG, FWHM vs scan, optimum</td>
+<td><code>material</code> + <code>insertionM</code>, or <code>gddRangeS2</code>; <code>steps</code></td>
+</tr>
+<tr>
+<td><code>contrast</code></td>
+<td>intensity in dB; pre/post-pulse contrast; pedestal energy fraction</td>
+<td><code>resolutionS</code>, <code>windowS</code>, <code>dynamicRangeDb</code></td>
+</tr>
+<tr>
+<td><code>crossCorrelator</code> (<code>thirdOrderCorrelator</code>)</td>
+<td>third-order correlation vs delay, pre/post-pulse contrast and delays (<a href="#crosscorrelator">below</a>)</td>
+<td><code>rangeS</code>, <code>stepS</code>, <code>dynamicRangeDb</code>, <code>gateArm</code></td>
+</tr>
+<tr>
+<td><code>singleShotCorrelator</code></td>
+<td>delay trace from one camera frame (<a href="#singleshotcorrelator">below</a>)</td>
+<td><code>crossingAngleDeg</code>, <code>beamWidthM</code>, <code>crystalLengthM</code></td>
+</tr>
+<tr>
+<td><code>polarimeter</code></td>
+<td>Stokes <code>s1</code>, <code>s2</code>, <code>s3</code> (integrated and vs wavelength), <code>degreeOfPolarization</code>, <code>azimuthDeg</code>, <code>ellipticityAngleDeg</code></td>
+<td><code>extinctionRatio</code></td>
+</tr>
+<tr>
+<td><code>pulseSummary</code></td>
+<td>every scalar pulse metric of <a href="../results/#pulse-metrics-input-output-and-per-element-pulse">Results</a>, including the <a href="../results/#main-lobe-of-a-multi-peaked-pulse">main-lobe</a> fields</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>compressor</code></td>
+<td>the GDD/TOD that maximises peak power, compressed FWHM, <code>compressedMainLobeFwhmS</code>, <code>compressedMainLobeEnergyFraction</code>, Strehl</td>
+<td><code>optimizeTod</code></td>
+</tr>
+<tr>
+<td><code>conversion</code></td>
+<td>energy and photon number of the main output and every by-product, aux energy in, efficiencies, by-product centroids</td>
+<td><code>at</code>: an active element</td>
+</tr>
+<tr>
+<td><code>phaseMatchingCurve</code></td>
+<td>low-conversion sinc²(ΔkL/2) and Δk vs the scan variable, peak, FWHM (<a href="../crystals/">Crystals</a>)</td>
+<td><code>at</code>: a crystal; <code>scan</code> (<code>angle</code>, <code>wavelength</code>, <code>temperature</code>, <code>period</code>)</td>
+</tr>
+<tr>
+<td><code>delayScan</code></td>
+<td>re-runs the crystal on the pulse that entered it for each aux delay: output energy vs delay, optimum</td>
+<td><code>at</code>: a crystal with aux beams; <code>fromS</code>, <code>toS</code></td>
+</tr>
+<tr>
+<td><code>beamProfile</code></td>
+<td>fluence vs radius (radial) or x / y cuts and map (cartesian); second-moment radius, <code>m2</code> (<code>m2Y</code> on 2-D grids), true peak fluence (<a href="../transverse/">Spatial models</a>)</td>
+<td><code>at</code>: after an element with a transverse model</td>
+</tr>
+<tr>
+<td><code>camera</code> (<code>nearFieldCamera</code>, <code>farFieldCamera</code>)</td>
+<td>fluence image, radii, centroid, <code>strehlRatio</code> (<a href="#camera">Camera</a>)</td>
+<td><code>imaging</code>, <code>sensor</code></td>
+</tr>
+<tr>
+<td><code>wavefrontSensor</code></td>
+<td>wavefront map, slope maps, Zernike coefficients (<a href="#wavefront-sensor">Wavefront sensor</a>)</td>
+<td><code>pixels</code>, <code>zernikeTerms</code></td>
+</tr>
+<tr>
+<td><code>wigner</code>, <code>fieldProbe</code>, <code>spaceTime</code></td>
+<td>virtual instruments (<a href="#virtual-instruments">below</a>)</td>
+<td>see there</td>
+</tr>
+</tbody>
+</table>
+<p>Repeated names: the default name is the kind at <code>end</code> and <code>kind_&lt;id&gt;</code> elsewhere. A repeated name is made unique with a suffix (<code>spectrometer_plate_2</code>); the run warns when a name you gave is used twice and notes it otherwise.</p>
+<p>The IAC <code>peakToBackground</code> ratio is 8:1 for a transform-limited pulse. The delay axis is symmetric with an odd number of points, so it contains d = 0, with step λ0/(16 c). If <code>points</code> forces a coarser step, a note says the fringes are under-sampled. The background is the separated-pulse level, 2 Σ I².</p>
+<!-- anchors for links from the generated option reference -->
+<p><span id="autocorrelator"></span><span id="beamprofile"></span><span id="compressor"></span><span id="contrast"></span><span id="conversion"></span><span id="delayscan"></span><span id="dscan"></span><span id="energymeter"></span><span id="frog"></span><span id="phasematchingcurve"></span><span id="polarimeter"></span><span id="pulsesummary"></span><span id="scope"></span><span id="spectrometer"></span><span id="wavefrontsensor"></span></p>
+<h2 id="parameters-every-instrument-shares">Parameters every instrument shares<a class="headerlink" href="#parameters-every-instrument-shares" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>what it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>at</code>, <code>name</code></td>
+<td>where the instrument sits, and its name in the results</td>
+</tr>
+<tr>
+<td><code>sampling</code></td>
+<td>what part of the beam it sees: near / far field, pinhole, fibre, slit (<a href="#sampling-where-the-instrument-looks">below</a>)</td>
+</tr>
+<tr>
+<td><code>filter</code></td>
+<td>a spectral filter model in front of it -- optics, a band-pass, the detector's spectral response; applied to the field before it is measured (any <a href="../models/#kinds-per-category">filter model</a>: <code>constant</code>, <code>table</code>, <code>gaussian</code>, <code>superGaussian</code>, <code>expression</code>, <code>callback</code>)</td>
+</tr>
+<tr>
+<td><code>detector</code></td>
+<td>the read-out of the recorded trace (<a href="#detector-model">below</a>)</td>
+</tr>
+<tr>
+<td><code>axis</code></td>
+<td>where a curve instrument takes its readings: explicit points or a scan grid, pixel / bin width, resolution (<a href="#axis-where-readings-are-taken">below</a>)</td>
+</tr>
+<tr>
+<td><code>measured</code></td>
+<td>your recording, compared on its own axis, range and resolution (<a href="../measured-data/">Measured data</a>); used by fits</td>
+</tr>
+</tbody>
+</table>
+<p>Every instrument output carries a <code>settings</code> block with each parameter in effect (given or default), so a results
+file states exactly which device -- resolution, range, sampling, detector -- produced each reading. Ideal
+instruments (<code>pulseSummary</code>, <code>compressor</code>, <code>wigner</code>, <code>fieldProbe</code>, <code>spaceTime</code>, <code>beamProfile</code>, <code>conversion</code>, <code>phaseMatchingCurve</code>, <code>delayScan</code>) report the field itself and ignore <code>detector</code>.</p>
+<h3 id="detector-model">Detector model<a class="headerlink" href="#detector-model" title="Permanent link">&para;</a></h3>
+<pre class="highlight"><code class="language-jsonc">{ "kind": "spectrometer", "resolutionM": 0.2e-9,
+  "filter": { "kind": "table", "wavelengthsM": [900e-9, 1100e-9], "transmission": [0.6, 0.9] },      // grating + detector response
+  "detector": { "calibration": 1.0, "noise": 0.01, "dynamicRangeDb": 40, "bitDepth": 12, "seed": 1 } }</code></pre>
+<table>
+<thead>
+<tr>
+<th><code>detector</code> key</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>calibration</code></td>
+<td>reading / true value (e.g. 1.03 for a power meter reading 3 % high)</td>
+</tr>
+<tr>
+<td><code>noise</code></td>
+<td>multiplicative noise, relative rms</td>
+</tr>
+<tr>
+<td><code>noiseFloor</code> or <code>dynamicRangeDb</code></td>
+<td>additive noise rms relative to the trace peak</td>
+</tr>
+<tr>
+<td><code>saturationLevel</code></td>
+<td>readings are clipped at this fraction of the trace peak (0: none)</td>
+</tr>
+<tr>
+<td><code>response</code></td>
+<td>spectral response of the detector, <code>{wavelengthsM, values}</code> (e.g. the quantum efficiency): spectral instruments only; linear in wavelength, held at the ends</td>
+</tr>
+<tr>
+<td><code>counting</code></td>
+<td><code>"photons"</code>: the energy spectrum is first converted to photon counts (x lambda / lambda at the centre of the axis); default <code>"energy"</code></td>
+</tr>
+<tr>
+<td><code>bitDepth</code></td>
+<td>ADC quantisation, full scale at the trace maximum</td>
+</tr>
+<tr>
+<td><code>seed</code></td>
+<td>random seed: the same seed gives the same noise</td>
+</tr>
+</tbody>
+</table>
+<p>It acts on the recorded arrays and readings of the spectrometer, scope, autocorrelator, FROG, d-scan and energy
+meter, and the width and peak readings (FWHM, centroid, peak) are then re-evaluated on the detected trace. Cameras
+(<code>sensor</code>), the cross-correlator (<code>dynamicRangeDb</code>, <code>noiseFloor</code>, <code>noise</code>, <code>seed</code>, <code>saturationLevel</code>, <code>segments</code>) and the single-shot correlator (<code>dynamicRangeDb</code>, <code>noiseFloor</code>, <code>noise</code>, <code>seed</code>) have detector models of their own; <code>saturationLevel</code> and <code>segments</code> are not <code>detector</code> keys. Leave the detector out when you fit a model to
+measured data: the recording has the noise, the model should not.</p>
+<h3 id="detector-presets">Detector presets<a class="headerlink" href="#detector-presets" title="Permanent link">&para;</a></h3>
+<p>A detector you use again -- with its calibrated floor, saturation level, attenuation segments or quantum-efficiency table -- is defined once and
+named. <strong>The engine contains no instrument's numbers; they are yours (a manual, a calibration).</strong> In the run spec:</p>
+<pre class="highlight"><code class="language-jsonc">"detectors": {
+  "my-xc": { "instrument": { "saturationLevel": 0.9, "noiseFloor": 1e-11,
+                             "segments": [ { "fromS": -2e-12, "toS": 2e-12, "attenuation": 1e-3 } ] } },     // fills what the instrument does not set
+  "my-ccd": { "detector": { "response": { "wavelengthsM": [900e-9, 1000e-9, 1100e-9], "values": [0.45, 0.35, 0.08] },
+                            "counting": "photons", "noise": 0.005, "bitDepth": 16 } }
+},
+"instruments": [ { "kind": "crossCorrelator", "detector": "my-xc" },
+                 { "kind": "spectrometer", "detector": "my-ccd" },
+                 { "kind": "spectrometer", "detector": { "preset": "my-ccd", "noise": 0.02 } },           // a preset with overrides
+                 { "kind": "spectrometer", "detector": { "preset": "presets/ccd.json" } } ]                 // or a JSON file (relative to the run spec)</code></pre>
+<p>A preset has an <code>instrument</code> object (keys filled into an instrument that does not set them: <code>saturationLevel</code>, <code>segments</code>, <code>noiseFloor</code>,
+<code>dynamicRangeDb</code>, <code>resolutionM</code>, ...; the instrument's own keys win) and a <code>detector</code> object (the read-out above; the instrument's keys given next
+to <code>"preset"</code> win). An unknown preset is a warning that names it. Python: <code>build.detector_preset</code>, <code>build.detector</code>, <code>build.detector_response</code>,
+<code>run_spec(detectors=...)</code>.</p>
+<h3 id="resolution-and-acceptance">Resolution and acceptance<a class="headerlink" href="#resolution-and-acceptance" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Spectrometers</strong> (<code>resolutionM</code>, FROG and d-scan <code>spectralResolutionM</code>): Gaussian instrument function of the given
+  FWHM in wavelength.</li>
+<li><strong>SHG crystals</strong> (<code>shgAcceptanceFwhmM</code> on autocorrelator, FROG, d-scan, cross-correlator): the phase-matching window
+  of the doubling crystal, as a Gaussian of the given FWHM in SH wavelength, applied to the sum-frequency signal. In a
+  FROG it narrows the frequency marginal; an intensity autocorrelation of a Gaussian pulse with linear chirp keeps its
+  shape (only the signal drops) -- check the FROG or d-scan when the crystal may be too thick.</li>
+<li><strong>Delay</strong> (<code>resolutionS</code> on autocorrelator, contrast, cross-correlator): Gaussian smoothing along delay.</li>
+<li><strong>Detection bandwidth</strong> (scope <code>riseTimeS</code> / <code>bandwidthHz</code>).</li>
+<li><strong>Polarisers</strong> (polarimeter <code>extinctionRatio</code>, analyser <code>polarizerDeg</code> on spectrometers and energy meters).</li>
+<li><strong>Sampling of the axis</strong> (<code>axis</code>, every curve instrument): where readings are taken and what each integrates over
+  (<a href="#axis-where-readings-are-taken">below</a>).</li>
+<li><strong>Ranges and grids</strong>: spectrometer <code>rangeM</code> and <code>points</code>; FROG <code>points</code>; d-scan <code>insertionM</code> / <code>gddRangeS2</code> and
+  <code>steps</code>; cross-correlator <code>rangeS</code>, <code>stepS</code>, <code>fineStepS</code>, <code>dynamicRangeDb</code>; camera <code>pixels</code>, <code>pixelSizeM</code>,
+  <code>bitDepth</code>; delay scan <code>fromS</code>, <code>toS</code>, <code>points</code>.</li>
+</ul>
+<h3 id="axis-where-readings-are-taken">Axis: where readings are taken<a class="headerlink" href="#axis-where-readings-are-taken" title="Permanent link">&para;</a></h3>
+<p>A real instrument reads at particular points: the pixels of a spectrometer, the delay steps of an autocorrelator or
+cross-correlator, the samples of an oscilloscope. Each reading integrates over its pixel or bin. <code>axis</code> models
+this for every curve instrument: <code>spectrometer</code>, <code>scope</code>, <code>autocorrelator</code>, <code>crossCorrelator</code>, <code>polarimeter</code>,
+<code>contrast</code>, <code>delayScan</code>, <code>beamProfile</code> and <code>phaseMatchingCurve</code>.</p>
+<pre class="highlight"><code class="language-jsonc">{ "kind": "spectrometer", "resolutionM": 0.3e-9,
+  "axis": { "values": [1020.1e-9, 1020.5e-9, ...], "binWidth": "pixel" } }      // your spectrometer's pixel wavelengths
+
+{ "kind": "autocorrelator", "axis": { "from": -2e-12, "to": 2e-12, "step": 20e-15 } }   // a coarse delay scan
+
+{ "kind": "scope", "axis": { "step": 50e-12, "binWidth": "pixel", "resolution": 200e-12 } }   // 20 GS/s sampling</code></pre>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>values</code></td>
+<td>explicit reading positions, in the axis's SI unit (m for wavelengths, s for delays and time)</td>
+</tr>
+<tr>
+<td><code>from</code>, <code>to</code>, <code>step</code> / <code>points</code></td>
+<td>a regular grid (default: the simulated range and number of points)</td>
+</tr>
+<tr>
+<td><code>binWidth</code></td>
+<td>what each reading integrates over: a number, or <code>"pixel"</code> (the spacing to the neighbours); default: point readings</td>
+</tr>
+<tr>
+<td><code>resolution</code></td>
+<td>a Gaussian blur (FWHM) applied before binning, in addition to the instrument's own resolution keys</td>
+</tr>
+</tbody>
+</table>
+<p>All of the instrument's curves are resampled together. dB curves are recomputed from their linear counterparts, so
+a cross-correlator keeps its noise floor and dynamic range. Readings outside the simulated range read zero (no light
+there), with a note. The width and peak readings (FWHM, centroid, peak) are re-evaluated on the sampled curve, and a
+<code>detector</code> then acts on the sampled readings. Recorded data (<code>measured</code>) are compared on their own axis in any
+case. <code>axis</code> matters when the sampling itself changes what is measured (coarse steps, wide pixels),
+and for exporting simulated data on your instrument's grid.</p>
+<h2 id="crosscorrelator">crossCorrelator<a class="headerlink" href="#crosscorrelator" title="Permanent link">&para;</a></h2>
+<p>A third-order cross-correlator (Sequoia, Tundra, ...) measures the contrast of a pulse over 10+ orders of magnitude:
+the pulse is frequency doubled, the SH gate G(t) = |E²(t)|² is scanned across the fundamental, and the third harmonic
+is detected,</p>
+<p>S(τ) = ∫ I(t) G(t - τ) dt.</p>
+<pre class="highlight"><code class="language-jsonc">{ "kind": "crossCorrelator", "name": "xc", "at": "end",
+  "rangeS": [-200e-12, 100e-12], "stepS": 0.5e-12, "fineStepS": 20e-15, "fineRangeS": 3e-12,
+  "dynamicRangeDb": 110, "probeDelaysS": [-50e-12, -10e-12] }</code></pre>
+<ul>
+<li>The gate is the pulse itself (the SH of the dominant polarisation), so the gate's own pedestal is folded in, as in
+  the real device. A post-pulse at +T of relative intensity ε also appears as a weaker artefact (~ε²) at -T through
+  the gate.</li>
+<li>The detector floor is <code>dynamicRangeDb</code> below the peak (or <code>noiseFloor</code>), with a fluctuating background unless
+  <code>"noise": false</code>; <code>resolutionS</code> adds the delay resolution of the scanner, <code>shgAcceptanceFwhmM</code> the finite SH
+  bandwidth of the doubling crystal.</li>
+<li><strong>Delayed light.</strong> With <code>grid.tail</code> (<a href="../delayed-light/">Delayed light</a>) the SHG gate is made from the main field only,
+  and the probe channel (linear in intensity) from main + tail: a ghost or an echo appears as the real device sees it.</li>
+<li><strong>Resolution.</strong> With <code>resolutionS</code> the trace, the noise floor and the reported contrasts are all relative to the peak of the
+  resolution-limited trace: smoothing smears a distant pre-pulse and the main peak alike, so a 1e-6 pre-pulse still reads
+  -60 dB, and the floor stays <code>dynamicRangeDb</code> below the (smoothed) peak.</li>
+<li><strong>Elements in the gate arm only</strong> (<code>gateArm</code>). A real correlator makes the second-harmonic gate in its own arm, and an
+  element there (a plate whose ghosts replicate the gate, a filter, dispersion) does not touch the fundamental. Give
+  <code>"gateArm": {"elements": [ ... ]}</code> (any element list of a system file, optional <code>"materials"</code>): the second harmonic of the
+  dominant polarisation, with the crystal acceptance applied, is sent through them compiled at lambda0/2, so glass and
+  coatings are evaluated at the second-harmonic wavelength, and the gate is <code>|E_SH|^2</code> of the result. The probe channel does not see
+  them. The time window of the instrument is used: it must hold the replicas (<code>grid.windowS</code>, or <code>grid.tail</code>). A plate with
+  <code>ghosts</code> gives replica k of relative level <code>R^(2k)</code> (R: the face reflectance at lambda0/2) at <code>-2 k n_g d / c</code> (the gate is
+  delayed against the probe), as in the single-shot cross-correlator of Ma et al., High Power Laser Sci. Eng. 2018, doi 10.1017/hpl.2018.57 (Fig. 4c).
+  Elements before the instrument in the system act on both arms. The run is linear: a nonlinear element in the gate arm sees an
+  arbitrary power scale (the gate is scaled to the energy of the fundamental pulse).</li>
+<li><strong>Saturation and range stitching</strong> (generic, set by you -- no instrument's numbers are built in). <code>saturationLevel</code> clips the
+  reading (signal x attenuation + floor) at that fraction of the unattenuated peak; <code>segments</code> is a list of
+  <code>{fromS, toS, attenuation (or gain), noiseFloor}</code>: the signal in that delay range is measured through the attenuation (a
+  power factor) and divided by it afterwards, so its floor rises as 1/attenuation and a strong peak no longer saturates.
+  Example: <code>"saturationLevel": 0.5, "segments": [{"fromS": -2e-12, "toS": 2e-12, "attenuation": 1e-3}]</code>. Notes count the
+  saturated points.</li>
+<li><strong>Gate response</strong> (<code>response</code>). The phase-matching window of the doubling crystal is an intensity curve R over the second-harmonic
+  wavelength, applied to the gate field as H = sqrt(R) (<code>sinc2</code> keeps the sign of the sinc, as the second-harmonic amplitude has it). <code>probeResponse</code> (same forms, over the fundamental wavelength) weights the detected channel, so a feature spectrally apart from the main pulse (an FID line) is read through it; the gate stays unfiltered. With attenuation <code>segments</code> the floor is not estimated. Give a number (the FWHM in m of a Gaussian, the same as <code>shgAcceptanceFwhmM</code>)
+  or <code>{"shape": "gaussian" | "sinc2" | "table", "fwhmM": ..., "detuningM": ..., "wavelengthsM": [...], "values": [...]}</code>: <code>sinc2</code> is the
+  phase-matching curve of a thin crystal (sinc^2 with its half power at the stated FWHM, first zero at 1.129 FWHM from the centre),
+  <code>table</code> takes relative intensities against the second-harmonic wavelength, <code>detuningM</code> moves the centre of the curve. The response
+  changes the gate width and so the factor between the trace and the contrast: the report <code>toccKappa</code> = S_max / (I_max sum G) is the kappa of
+  <a href="../run-spec/#pedestal">the measured-pedestal conversion</a> for this instrument (sqrt(2/3) = 0.8165 for a Gaussian pulse without response; with a
+  Gaussian response it is sqrt(a / (a + c)), a and c the Gaussian time constants of I and G, tested to 0.5 %). It is a fit parameter:
+  <code>instrument:NAME/response</code> (a number) or <code>instrument:NAME/response/fwhmM</code>, so a measured FID or pedestal level can fix the response of
+  the real crystal instead of assuming a curve.</li>
+<li><strong>Satellite finder</strong> (<code>satellites</code>: <code>true</code> or an object). Finds the clusters of the trace above <code>thresholdFactor</code> (10) times the noise
+  floor, leaving out the main peak and its wings (<code>mainWindowS</code>, default 5 trace FWHM; a pedestal that runs on past it and joins a satellite is one cluster, so the satellite is read as the highest point of that cluster), and reports for each <code>delayS</code>, <code>level</code> (relative to the peak), <code>contrastIfBroad</code> (kappa x level: the intensity contrast of a feature broader than the gate; a replica of the pulse's own shape reads its intensity ratio as <code>level</code>),
+  the <strong>expected gate artefact</strong> (<code>expectedGhostDelayS</code> = -delay, <code>expectedGhostLevel</code> = level^2, <code>expectedGhostVisible</code>: above the threshold),
+  <code>isGhost</code> / <code>ghostOfDelayS</code> when another feature at the mirrored delay has a level whose square equals this one's to within
+  <code>ghostToleranceDb</code> (3 dB), and <code>source</code>, the entry of <code>sources</code> within <code>matchToleranceS</code> (default 5 % of the delay, at least 100 fs, either sign).
+  A source is <code>{"name": "echo", "delayS": 5e-12}</code> or a plate, <code>{"name": "window", "plateThicknessM": 5e-3, "groupIndex": 1.46, "orders": 3}</code>
+  (ghosts at 2 k n_g L / c). The reason for the artefact: the gate G = |E^2|^2 of a pulse with a post-pulse of relative intensity e carries
+  e^2 times the main gate at the delay T, so the trace has the real feature S(+T) = e and the artefact S(-T) = e^2 (a real pre-pulse at -T makes its
+  artefact at +T the same way); Read the contrast from the feature whose mirror image is its square root, not from the weaker one; two real features that happen to obey the square rule are flagged alike, and the rule fails for a satellite shorter than the pulse (it overlaps it). <code>noiseFloorMeasured</code> and <code>dynamicRangeMeasuredDb</code> are estimated from the readings where no signal is expected
+  (median / 0.6745, the median of a half-normal reading), next to the nominal <code>noiseFloor</code>. Arrays: <code>satellite_delay_s</code>, <code>satellite_level</code>,
+  <code>satellite_is_ghost</code>; the notes list the satellites in words. The level is the highest reading of the cluster: use a <code>fineStepS</code> that
+  resolves the pulse. The same functions (<code>ToccAnalysis</code> in the C# core) work on a recorded trace.</li>
+<li>Reports: <code>fwhmS</code>, <code>noiseFloor</code>, <code>dynamicRangeDb</code>, <code>prePulseContrastDb</code> / <code>prePulseDelayS</code> and
+  <code>postPulseContrastDb</code> / <code>postPulseDelayS</code> (strongest feature outside <code>windowS</code>), <code>contrastAt_m50ps_db</code> ... for each
+  of <code>probeDelaysS</code>; arrays <code>delay_s</code>, <code>signal</code>, <code>signal_db</code>, <code>signal_ideal</code>.</li>
+</ul>
+<p>The pulse needs its pedestal: give the input one (<a href="../run-spec/#pedestal">run spec: pedestal</a>), let ghosts of plates
+and ND filters (<a href="../components/#ghost-reflections">components</a>) and nonlinear conversion of post-pulses create
+pre-pulses, and widen the window when the features are far from the peak. <a href="../../tutorials/05-contrast/">Tutorial 5</a>
+follows a pre-pulse through an amplifier chain.</p>
+<h2 id="frog-geometries">FROG geometries<a class="headerlink" href="#frog-geometries" title="Permanent link">&para;</a></h2>
+<p><span id="frog-geometries"></span></p>
+<p><code>frog</code> <code>type</code> selects the gate (all with one x polarisation; delay <code>tau</code>, gate pulse delayed by <code>tau</code>):</p>
+<table>
+<thead>
+<tr>
+<th>type</th>
+<th>signal field</th>
+<th>carrier of the signal</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>shg</code></td>
+<td><code>E(t) E(t - tau)</code></td>
+<td><code>2 w0</code></td>
+</tr>
+<tr>
+<td><code>pg</code></td>
+<td><code>E(t) |E(t - tau)|^2</code></td>
+<td><code>w0</code></td>
+</tr>
+<tr>
+<td><code>sd</code> (self-diffraction)</td>
+<td><code>E(t)^2 E*(t - tau)</code></td>
+<td><code>w0</code></td>
+</tr>
+</tbody>
+</table>
+<p>SHG-FROG traces are symmetric in the delay and cannot tell <code>E(t)</code> from <code>E*(-t)</code>; PG and SD traces can. For a linear chirp
+<code>omega(t) = w0 + b t</code> the intensity-weighted frequency centre of the row at delay <code>tau</code> is <code>w0 + (2/3) b tau</code> (PG) and
+<code>w0 + (4/3) b tau</code> (SD) (Kane and Trebino, Opt. Lett. 18, 823 (1993), appendix C); <code>FrogKindsTests</code> checks the engine's traces against these.</p>
+<p><code>xfrog</code> (alias <code>sfgFrog</code>) gates the pulse with a <strong>known reference</strong> <code>R</code> of any carrier (<code>reference</code>: the pulse object of a run
+spec, e.g. <code>{"shape": "gaussian", "centerWavelengthM": 800e-9, "durationFwhmS": 30e-15, "chirp": {"gddS2": 195e-30}}</code>): the
+signal <code>E(t) R(t - tau)</code> is at the sum frequency <code>w0 + w_R</code>. The reading stores the type (<code>frogType</code>) and, for XFROG, the reference
+field (<code>reference_time_s</code>, <code>reference_field_re</code>, <code>reference_field_im</code>, <code>reference_omega_rad_s</code>), so <a href="../retrieval/">retrieval</a> from it
+needs nothing else.</p>
+<h2 id="singleshotcorrelator">singleShotCorrelator<a class="headerlink" href="#singleshotcorrelator" title="Permanent link">&para;</a></h2>
+<p>Time-to-space cross-correlator (Ma et al., High Power Laser Sci. Eng. 6, e61 (2018)): the pulse under test and a sampling pulse (its second
+harmonic, <code>samplingPulse: "secondHarmonic"</code>, or the pulse itself, <code>"fundamental"</code>, for an autocorrelator) cross at an angle in a crystal. The signal at
+position x across the overlap measures the correlation S(tau) = integral I_PT(t) I_S(t - tau) dt at tau = tau0 + x * slope, so a camera reads a delay trace
+in one shot.</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>crossingAngleDeg</code> or <code>externalCrossingAngleDeg</code></td>
+<td>full angle between the beams inside the crystal, or in air (symmetric incidence, each beam refracted with its own index)</td>
+</tr>
+<tr>
+<td><code>beamWidthM</code></td>
+<td>width W of the overlap across the signal; window T = W x slope</td>
+</tr>
+<tr>
+<td><code>crystalLengthM</code></td>
+<td>L; geometric resolution dtau = L |(n_g,T - n_T sin^2 a) / cos a - (n_g,S - n_S sin^2 b) / cos b| / c</td>
+</tr>
+<tr>
+<td><code>crystal</code> (default BBO) or <code>indexPt</code>, <code>indexSampling</code>, <code>groupIndexPt</code>, <code>groupIndexSampling</code></td>
+<td>ordinary (x) index of the library crystal, or given indices</td>
+</tr>
+<tr>
+<td><code>delayIndex</code></td>
+<td><code>group</code> (default) or <code>phase</code>: with <code>phase</code> the resolution is exactly Ma et al.'s eq. (2), L |n_T cos a - n_S cos b| / c</td>
+</tr>
+<tr>
+<td><code>points</code> (256), <code>delayOffsetS</code></td>
+<td>camera pixels across W, delay at the centre</td>
+</tr>
+<tr>
+<td><code>dynamicRangeDb</code> (60) or <code>noiseFloor</code>, <code>noise</code> (true), <code>seed</code> (1)</td>
+<td>camera floor below the peak</td>
+</tr>
+<tr>
+<td><code>windowAroundPeakS</code></td>
+<td>pre / post-pulse contrast is read outside this distance from the peak (default 5 × FWHM)</td>
+</tr>
+<tr>
+<td><code>model</code></td>
+<td><code>analytic</code> (default): the correlation of the intensities, described below; <code>propagated</code>: the crossed beams through the crystal (<a href="#propagated-crystal">below</a>)</td>
+</tr>
+<tr>
+<td><code>beamHeightM</code>, <code>deffPmPerV</code> (2), <code>samplingEnergyJ</code>, <code>steps</code> (0: automatic), <code>samplesPerPixel</code></td>
+<td><code>propagated</code> only: height H of the flat-top overlap (default W), d_eff of the sum-frequency process, energy of the sampling pulse (default the pulse energy), fixed RK4IP steps, columns averaged per pixel (default ceil(2 pixel delay / pulse FWHM), at most 16)</td>
+</tr>
+</tbody>
+</table>
+<p>The angles a, b of the two inputs to the signal follow from k_T + k_S = k_signal with the phase indices (k_T sin a = k_S sin b). The slope
+(n_T sin a + n_S sin b) / c is eq. (1): beams that enter from air at fixed angles keep their tangential wave number, so the phase index enters.
+Outputs: <code>x_m</code>, <code>delay_s</code>, <code>signal</code>, <code>signal_db</code>, <code>signal_ideal</code>, <code>signal_raw</code>; values <code>windowS</code>, <code>resolutionGeometricS</code>, <code>resolutionPixelS</code>,
+<code>resolutionS</code>, <code>delayPerPositionSPerM</code>, angles, <code>windowCoverage</code>, <code>fwhmS</code>, pre / post-pulse contrast.</p>
+<p><strong>What is simulated (<code>model: "analytic"</code>).</strong> The correlation of the temporal intensities at the instrument, a rectangle of width dtau (each position collects all depths of the
+crystal) and the pixel average, with a flat-top overlap. Area is conserved: the raw signal integrated over delay equals (integral I_PT dt)(integral I_S dt),
+<code>windowCoverage</code> reports how much of it falls inside the window. <strong>What is not.</strong> The beams are not propagated through the crystal here: no conversion
+efficiency or depletion, no beam profile across the overlap, no walk-off. Air scatter, the stripe filter, face reflections and the fibre array
+(<a href="#single-shot-detection">below</a>) apply to both models. The engine's own spatial model (a Branched <code>sfg</code> crystal with two crossed arms on a Cartesian grid) does reproduce the mapping: the test
+<code>SpatialSfgOfTwoCrossedBeams_PutsAReplicaAtTheInstrumentsPosition</code> puts replicas at x = T c / (2 sin(10 deg)) at 20 degrees (slow, about 2.5 minutes).</p>
+<h3 id="propagated-crystal">Propagated crystal<a class="headerlink" href="#propagated-crystal" title="Permanent link">&para;</a></h3>
+<p><span id="propagated-crystal"></span></p>
+<p>With <code>"model": "propagated"</code> the crossed beams go through the crystal with the χ(2) stepper. Each camera column x (a line along the signal
+direction z) is an independent 1-D three-wave sum-frequency problem of the pulse under test (PT, w_T), the sampling pulse (w_S) and the signal
+(w_3 = w_T + w_S), stepped with fixed-step RK4IP over the crystal length L:</p>
+<ul>
+<li>each input keeps its tangential wave number through the entrance face: k_x,j(w) = (w / w_j) k_j(w_j) sin(angle_j), and
+  k_z,j(w) = sqrt(k_j(w)^2 - k_x,j(w)^2), so its delay per depth is (n_g - n sin^2 a) / (c cos a), the depth term of the geometric resolution;
+  the signal travels along z;</li>
+<li>the sampling pulse is delayed by tau(x) = tau0 + x * slope at mid-depth; the walk of the two inputs along the depth then makes the resolution
+  (it is reported as <code>relativeWalkS</code>, equal to <code>resolutionGeometricS</code>);</li>
+<li>coupling G = d_eff sqrt(2 / (eps0 c^3 n_T n_S n_3)), phase matched at the carriers (the crystal is taken as angle-tuned, so dk0 = 0 and
+  n_3 = |k_T + k_S| c / w_3); flat-top beams over W x H, so the fields are in sqrt(W/m^2) and carry the flux through the plane normal to z
+  (I cos(angle)); along z the coupling is therefore G / sqrt(cos a cos b);</li>
+<li>indices: the crystal's ordinary (x) index for all three waves, or the given <code>indexPt</code> / <code>indexSampling</code> (linear in w with the given group
+  index; the signal then has no dispersion);</li>
+<li>the sampling pulse is E(t)^2 (second harmonic) or E(t), scaled to <code>samplingEnergyJ</code>; the pulse under test is the component the crystal accepts.</li>
+</ul>
+<p>In a thin crystal without depletion the signal fluence is F_3(tau) = (w_3 G L)^2 integral F_T(t) F_S(t - tau) dt / (cos a cos b), with F_j the
+power per overlap area: the analytic correlation; the
+test <code>SingleShotPropagationTests.ThinCrystal_PropagatedTraceEqualsTheCrossCorrelator</code> finds the trace equal to the <code>crossCorrelator</code> trace to 1e-6
+of the peak. In a thick crystal the trace of a short pulse is a rectangle of width <code>resolutionGeometricS</code> (5 %); in a strong field the pulse
+depletes and photons balance for both inputs (Manley-Rowe, 1e-5). The grid is the instrument's, padded to twice the window (a linear correlation) and refined
+to dt / 2 or dt / 4 when the sum-frequency spectrum does not fit (<code>timeStepRefinement</code>). Extra outputs: <code>signal_energy_j</code> (per pixel, instead of
+<code>signal_raw</code>), <code>signalEnergyJ</code>, <code>samplingEnergyJ</code>, <code>conversionEfficiency</code> (signal / (PT + sampling energy)), <code>steps</code>, <code>samplesPerPixel</code>,
+<code>indexSignal</code>, <code>relativeWalkS</code>, <code>photonBalanceResidual</code> (when the signal is above 1e-6 of the PT photons). <code>windowS</code>, the resolutions and
+<code>windowCoverage</code> stay the analytic values.</p>
+<p><strong>Not included:</strong> no χ(3), no (1 + Omega / w) frequency factor of the coupling (so that the thin limit is the intensity correlation exactly), the
+ordinary index for the signal (the extraordinary signal of type-I phase matching changes its group velocity), no transverse wave number of
+the signal off its carrier, no beam envelope across the
+overlap, no doubler for the sampling pulse.
+The propagated model runs on the CPU; its cost is points x samplesPerPixel 1-D runs (a 3 mm BBO crystal with a 60 fs pulse: about 400 steps
+each).</p>
+<h3 id="face-reflections-stripe-filter-air-scatter-fibre-array">Face reflections, stripe filter, air scatter, fibre array<a class="headerlink" href="#face-reflections-stripe-filter-air-scatter-fibre-array" title="Permanent link">&para;</a></h3>
+<p><span id="single-shot-detection"></span></p>
+<p>Four effects of the real device, switched on by their keys, for both models (<code>SingleShotDetection.cs</code>).</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>faceReflections</code> (false), <code>faceReflectancePt</code>, <code>faceReflectanceSampling</code>, <code>ghostDelayPtS</code>, <code>ghostDelaySamplingS</code></td>
+<td>A pulse that reflects twice between the faces follows the main pulse by Td = 2 n_g L / (c cos a) (n_g the group index, a the angle to the face normal, L the crystal length; <code>ghostDelayPtS</code> and <code>ghostDelaySamplingS</code> replace it, for example for a window in the beam) with the <strong>amplitude</strong> R and so the <strong>intensity R²</strong>, R the intensity reflectance of one face (default: uncoated, (n − 1)² / (n + 1)² at the pulse's index, 0.04 at n = 1.5). Both pulses have a ghost. In the trace S(τ) the ghost of the pulse under test is a post-pulse R_T² S(τ − Td) at τ = +Td, the ghost of the sampling pulse a <strong>pre-pulse</strong> R_S² S(τ + Td) at τ = −Td (the sampling pulse is the one delayed), and both ghosts together add R_T² R_S² S(τ). The ghost is a field with the envelope delayed (cubic interpolation, carrier phase ignored): it does not interfere with the main pulse once Td is a few pulse widths. The propagated model keeps the sampling energy of the main pulse. Outputs: <code>ghostDelayPtS</code>, <code>ghostDelaySamplingS</code>, <code>ghostIntensityPt</code>, <code>ghostIntensitySampling</code>, <code>faceReflectancePt</code>, <code>faceReflectanceSampling</code>. The delay is the path delay along the tilted ray: the ghost is also displaced sideways by 2 L tan a, so on a plane perpendicular to the beam it is up to 12 % shorter at a = 20 degrees (n = 1.5); the sideways walk is not modelled. The reflectance is the normal-incidence Fresnel value (no angle or polarisation). Not modelled: further reflections (R⁴ and higher), the walk of the ghost beam across the overlap, the reflection of the signal itself.</td>
+</tr>
+<tr>
+<td><code>stripeWidthM</code>, <code>stripeCentreM</code> (0), <code>stripeTransmission</code> (0.01), <code>stripeCorrection</code> (false)</td>
+<td>A neutral-density stripe in front of the detector, centred at <code>stripeCentreM</code> from the middle of the overlap. Each pixel is multiplied by 1 − (1 − T) × (the fraction of the pixel the stripe covers), so a stripe over the main peak lifts the contrast of weak pre-pulses by 1 / T on the camera's fixed dynamic range. <code>signal_ideal</code> and <code>signal</code> are the filtered trace; with <code>stripeCorrection</code> the transmission is divided out again (the scatter floor and the camera floor are amplified inside the stripe with it). <code>signal_raw</code> and <code>signal_energy_j</code> are the signal before the stripe. Output: <code>stripeTransmissionMin</code>.</td>
+</tr>
+<tr>
+<td><code>airScatterFraction</code> (0)</td>
+<td>A fraction f of the signal energy (behind the stripe) is scattered in the air on its way to the detector and lights every pixel evenly: floor = f × (sum of the pixel values) / <code>points</code>, an additive level in <code>signal</code> (not in <code>signal_ideal</code>). Output: <code>scatterFloorRelative</code>, the floor relative to the peak. For a Gaussian pulse with the fundamental as sampling pulse it is f 2 σ √π / T (σ the rms intensity width, T the delay window): the mean of the correlation over the window, divided by its peak. A real scatter floor is not flat (it follows the signal's own shape and the room's geometry): this is the diffuse part only.</td>
+</tr>
+<tr>
+<td><code>fibreCount</code>, <code>fibrePitchM</code>, <code>fibreCoreM</code>, <code>fibreCentreM</code> (0)</td>
+<td>A linear array of fibres replaces the camera: fibre j is centred at <code>fibreCentreM</code> + (j − (count − 1) / 2) × pitch and takes the signal over its core diameter, the mean of the pixel values weighted by their overlap with the core. The delay resolution of a fibre is core × slope (<code>fibreCoreDelayS</code>), its sampling step pitch × slope (<code>fibrePitchDelayS</code>). Outputs: <code>fibre_x_m</code>, <code>fibre_delay_s</code>, <code>fibre_signal</code> (with the floor, normalised to the strongest fibre), <code>fibre_signal_ideal</code>. The camera outputs stay. Not modelled: cross-talk and coupling efficiency of the fibres (cores that overlap give a note).</td>
+</tr>
+</tbody>
+</table>
+<p>Tests: <code>SingleShotDetectionTests</code> (the ghost trace against main + R_T² S(τ − Td) + R_S² S(τ + Td), the Fresnel default, the scatter floor against
+f 2 σ √π / T, the stripe's pixel fractions, the fibre average over the cores).</p>
+<h2 id="sampling-where-the-instrument-looks">Sampling: where the instrument looks<a class="headerlink" href="#sampling-where-the-instrument-looks" title="Permanent link">&para;</a></h2>
+<p><span id="sampling"></span></p>
+<p>By default an instrument sees the <strong>whole beam</strong>: the spectrum, autocorrelation or power integrated over the full
+transverse profile. Real instruments often do not. A spectrometer might be fed by a fibre at the focus of a lens,
+a photodiode might sit behind an iris, and an autocorrelator might only accept the centre of the beam. When the
+pulse varies across the beam (SPM is stronger on axis, a Kerr lens, spatial chirp, a thermal lens), these all give
+different answers. Add <code>"sampling"</code> to any non-imaging instrument:</p>
+<pre class="highlight"><code class="language-jsonc">{ "kind": "spectrometer", "name": "fibre_spec", "at": "plate",
+  "sampling": { "plane": "far", "focalLengthM": 0.1,
+                "aperture": { "kind": "fibre", "radiusM": 25e-6, "na": 0.22 } } }</code></pre>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>plane</code></td>
+<td><code>near</code></td>
+<td><code>near</code>: the beam as it is at that point. <code>far</code>: the focal plane of an ideal lens of <code>focalLengthM</code> (the Fourier transform of each frequency's field).</td>
+</tr>
+<tr>
+<td><code>focalLengthM</code></td>
+<td>0.2</td>
+<td>far field only</td>
+</tr>
+<tr>
+<td><code>propagateM</code></td>
+<td>0</td>
+<td>near field: free-space propagation before the aperture (negative: back towards a waist)</td>
+</tr>
+<tr>
+<td><code>aperture.kind</code></td>
+<td><code>pinhole</code> when an <code>aperture</code> object is given without a <code>kind</code>, else <code>integrated</code> (the option reference lists <code>pinhole</code>, the default inside the object)</td>
+<td><code>integrated</code> (whole beam), <code>pinhole</code>, <code>iris</code> (both circular), <code>fibre</code> (circular core, plus an NA check), <code>slit</code> (a vertical strip of <code>widthM</code> across the whole beam), <code>point</code> (the local spectrum at one point; shape only, no transmission)</td>
+</tr>
+<tr>
+<td><code>aperture.radiusM</code></td>
+<td>50 µm (fibre 25 µm)</td>
+<td>pinhole / iris / fibre core radius</td>
+</tr>
+<tr>
+<td><code>aperture.widthM</code></td>
+<td>2 × radius</td>
+<td>slit width</td>
+</tr>
+<tr>
+<td><code>aperture.centerXM</code>, <code>centerYM</code></td>
+<td>0</td>
+<td>aperture position (off-axis sampling)</td>
+</tr>
+<tr>
+<td><code>aperture.na</code></td>
+<td>0.22</td>
+<td>fibre: warns if the focused beam's convergence angle exceeds the NA</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What is computed.</strong> For every frequency ω, the field E(x, y, ω) on the chosen plane is integrated over the
+aperture. This gives a power transmission T(ω) and an aperture-averaged spectral phase φ(ω). The instrument then
+measures the pulse with its spectrum multiplied by √T(ω)·e^{iφ(ω)}. So a spectrometer shows the local spectrum,
+and an autocorrelator or FROG shows the local pulse, including the spectral phase variation across the aperture.</p>
+<ul>
+<li>The field comes from the <strong>carried transverse profile</strong> after an element with a <code>transverse</code> model. On a 1-D
+  line, it is an ideal Gaussian from the instrument's <code>"beam"</code>, the element's beam model or the run's input beam
+  (the camera rules, see <a href="#camera">Camera</a>). A 1-D Gaussian has the
+  same spectrum everywhere in the near field, so sampling only matters there through the wavelength dependence of
+  the far-field spot. That spot is smaller for shorter wavelengths, so a small fibre in the far field couples the
+  blue side slightly better.</li>
+<li>The far field uses the exact Fourier (cartesian) or Hankel (radial) integral of each frequency's field, scaled
+  by λf, as the far-field camera does. It is normalised so that ∫|u|² dA equals the near-field power.</li>
+<li>The instrument reports <code>sampling</code> (a description) and, for <code>pinhole</code>, <code>iris</code>, <code>fibre</code> and <code>slit</code>, <code>samplingTransmission</code> (the fraction of the pulse energy
+  that passes the aperture). <code>integrated</code> and <code>point</code> give no transmission.</li>
+<li>Imaging instruments (<code>camera</code>, <code>wavefrontSensor</code>, <code>beamProfile</code>, <code>spaceTime</code>) ignore <code>sampling</code>, because they
+  already image a plane of their own (<code>imaging</code>); the instrument's notes say so.</li>
+</ul>
+<p>Example 11 shows the effect (<code>MeasurementTests.Sampling_GaussianApertures_TransmitTheAnalyticFraction</code> checks the transmitted fraction against the analytic Gaussian value, 2 %): after a self-focusing plate, a 15 µm pinhole on axis sees a 13 % wider
+spectrum and an 11 % shorter autocorrelation than the whole beam.</p>
+<h2 id="recorded-data-measured">Recorded data (<code>measured</code>)<a class="headerlink" href="#recorded-data-measured" title="Permanent link">&para;</a></h2>
+<p>Any instrument can be given your recording (<code>"measured": "data/spectrum.csv"</code>, a CSV, NPZ or JSON file). The run
+compares it with the simulated reading on the recording's axis, only where the simulated instrument has readings,
+after blurring the simulation to the recording's resolution when the recording is coarser. See
+<a href="../measured-data/">Measured data</a>. A <code>"fit"</code> in the run spec (<a href="../../plugins/fitting/">fitting plugin</a>) fits transform
+elements and other parameters against it, and instrument-response parameters (<code>instrument:NAME/resolutionM</code>) can be
+fitted too.</p>
+<h2 id="camera">Camera<a class="headerlink" href="#camera" title="Permanent link">&para;</a></h2>
+<p>One instrument, <code>camera</code>, images the beam. <code>imaging</code> says <strong>what</strong> the sensor sees, <code>sensor</code> describes the
+<strong>detector</strong>:</p>
+<pre class="highlight"><code class="language-jsonc">{ "kind": "camera", "name": "focus", "at": "plate",
+  "imaging": { "plane": "far", "focalLengthM": 0.5, "magnification": 1 },
+  "sensor":  { "pixels": [256, 256], "pixelSizeM": 5.5e-6, "bitDepth": 12, "readNoiseCounts": 2,
+               "backgroundCounts": 40, "qe": { "kind": "table", "wavelengthsM": [700e-9, 900e-9], "transmission": [0.6, 0.3] } } }</code></pre>
+<table>
+<thead>
+<tr>
+<th><code>imaging</code> key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>plane</code></td>
+<td><code>near</code></td>
+<td><code>near</code>: the beam at the instrument's location; <code>far</code>: the focal plane of an ideal lens of <code>focalLengthM</code> (exact Fourier / Hankel integral of every frequency's field, scaled by λf); <code>relay</code>: the near field after the <code>relay</code> steps</td>
+</tr>
+<tr>
+<td><code>propagateM</code></td>
+<td>0</td>
+<td>near field: free-space propagation before imaging (negative: back to a waist, e.g. to image a focus)</td>
+</tr>
+<tr>
+<td><code>focalLengthM</code></td>
+<td>1</td>
+<td>far field: focal length</td>
+</tr>
+<tr>
+<td><code>magnification</code></td>
+<td>1</td>
+<td>imaging magnification onto the sensor (pixel size / magnification = pixel size in the object plane)</td>
+</tr>
+<tr>
+<td><code>relay</code></td>
+<td>—</td>
+<td>list of thin lenses <code>{"focalLengthM": f}</code> and gaps <code>{"gapM": d}</code>, applied in order with exact diffraction on the field's grid (good for relays that do not change the beam size much; use <code>magnification</code> for large image scales)</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th><code>sensor</code> key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pixels</code></td>
+<td>256</td>
+<td>n or [nx, ny]</td>
+</tr>
+<tr>
+<td><code>pixelSizeM</code></td>
+<td>auto</td>
+<td>pixel pitch on the sensor; auto fits ~5 beam radii across</td>
+</tr>
+<tr>
+<td><code>centerXM</code>, <code>centerYM</code></td>
+<td>0</td>
+<td>sensor centre in the object plane</td>
+</tr>
+<tr>
+<td><code>qe</code></td>
+<td>1</td>
+<td>quantum efficiency vs wavelength: any spectral-filter model (<code>constant</code>, <code>table</code>, <code>gaussian</code>, <code>expression</code>, <code>"@callback"</code>); the image weights each colour by it</td>
+</tr>
+<tr>
+<td><code>bitDepth</code></td>
+<td>0 (ideal)</td>
+<td>ADC bits; with bits the image is quantised and a raw <code>counts</code> array is added</td>
+</tr>
+<tr>
+<td><code>fullScaleJPerM2</code></td>
+<td>1.1 × peak</td>
+<td>fluence at full scale</td>
+</tr>
+<tr>
+<td><code>readNoiseCounts</code></td>
+<td>0</td>
+<td>read noise (rms counts)</td>
+</tr>
+<tr>
+<td><code>backgroundCounts</code></td>
+<td>0</td>
+<td>dark / background offset (in <code>counts</code>; removed again in the fluence image)</td>
+</tr>
+<tr>
+<td><code>hotPixelFraction</code></td>
+<td>0</td>
+<td>fraction of stuck (saturated) pixels</td>
+</tr>
+<tr>
+<td><code>noiseSeed</code></td>
+<td>1</td>
+<td>random seed</td>
+</tr>
+</tbody>
+</table>
+<p><code>bandM</code> [λmin, λmax] (top level) adds a band-pass filter. Sensor keys may also be written at the instrument's top
+level (as in format version 1). The kinds <code>nearFieldCamera</code> and <code>farFieldCamera</code> of version-1 files are migrated
+automatically to <code>camera</code> with <code>imaging.plane</code> <code>near</code> / <code>far</code> (<a href="../schema/">Schemas &amp; migrations</a>).</p>
+<p><strong>Reports.</strong> Fluence image <code>fluence_j_m2</code> [x][y] (J/m²) with axes <code>x_m</code>, <code>y_m</code>, and <code>counts</code> with a bit depth;
+centroid, 1/e² radii (D4σ/2) in x and y, ellipticity, peak fluence, energy in the frame, saturated-pixel fraction,
+<code>imagingPlane</code>; near field: M²; far field: divergence half-angles (radius / f), energy inside the 1/e² ellipse
+and <code>strehlRatio</code> (peak vs the same near-field amplitude with a flat wavefront).</p>
+<p><strong>Where the field comes from.</strong> After an element with a transverse model (<code>"transverse": {"model": "radial" |
+"cartesian"}</code>) the camera images the real simulated beam. On a 1-D element it images an ideal Gaussian from the
+instrument's <code>"beam"</code>, the element's beam model or the run's input beam, and says so in its notes.</p>
+<h2 id="wavefront-sensor">Wavefront sensor<a class="headerlink" href="#wavefront-sensor" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>kind</th>
+<th>parameters</th>
+<th>reports</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>wavefrontSensor</code></td>
+<td><code>pixels</code> (lenslets, 64), <code>wavelengthM</code> (default: spectral centroid), <code>threshold</code> (1 % of peak fluence), <code>apertureRadiusM</code> (default the 1/e² radius), <code>halfWidthM</code>, <code>zernikeTerms</code> (15, max 36), <code>propagateM</code>, <code>bandM</code></td>
+<td>wavefront map in waves (piston and tilt removed), <strong>slope maps</strong> <code>slope_x_rad</code>, <code>slope_y_rad</code> (λ ∂W/∂x and ∂y of the full wavefront, tilt kept, NaN outside the threshold, <code>[x][y]</code> on <code>x_m</code>, <code>y_m</code>: the zonal input of a control matrix), Zernike coefficients (Noll, rms-normalised, waves), rms / PV, rms without defocus, radius of curvature from defocus (R &gt; 0 diverging; the equivalent in air: R in a medium / n), astigmatism, coma, spherical</td>
+</tr>
+</tbody>
+</table>
+<p>Validated against Gaussian optics (<code>DiagnosticsTests.Cameras_GaussianBeam_NearFarFieldAndWavefrontMatchGaussianOptics</code>, <code>Camera_On1DElement_ImagesTheBeamModelAndSaysSo</code>, <code>Zernike_FitRecoversKnownCoefficients</code>, <code>Wigner_MarginalIsThePowerAndFieldProbeRecoversTheChirp</code>): near-field radius and refocused waist &lt; 1 %, far-field
+radius λf/(πw0) &lt; 0.5 %, wavefront curvature R(z) &lt; 1 % (radial) / 2 % (cartesian), Zernike fit exact;
+<code>PluginTests.Camera_UnifiedImaging_MatchesTheOldCameras</code>: a 2f relay reproduces the far field (&lt; 3 %), the old kinds match <code>camera</code>.</p>
+<h2 id="virtual-instruments">Virtual instruments<a class="headerlink" href="#virtual-instruments" title="Permanent link">&para;</a></h2>
+<p>Virtual instruments read things no real device can measure directly -- the complete complex field, its absolute
+phase, both time and frequency at once, the field at every point of the beam vs time. The three below are flagged
+<code>"virtual": true</code> in their values and drawn with a square (□) marker and <em>(virtual)</em> titles in the plots, so their
+output is never mistaken for a lab measurement. <code>pulseSummary</code>, <code>compressor</code>, <code>conversion</code>, <code>beamProfile</code>, <code>phaseMatchingCurve</code> and <code>delayScan</code> are ideal too, but carry no flag.</p>
+<table>
+<thead>
+<tr>
+<th>kind</th>
+<th>parameters</th>
+<th>reports</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>wigner</code></td>
+<td><code>points</code> (256 time rows), <code>gateFwhmS</code> (&gt; 0: spectrogram with a Gaussian gate), <code>maxN</code></td>
+<td>Wigner distribution W(t, ω) [time][frequency] (normalised to max</td>
+</tr>
+<tr>
+<td><code>fieldProbe</code></td>
+<td><code>threshold</code> (1e-3), <code>realField</code> (false), <code>maxN</code></td>
+<td>temporal phase and instantaneous wavelength vs time, group delay and GDD vs wavelength, carrier-envelope phase, linear chirp rate; with <code>realField</code> the real field Re[A(t) e^(-iω0t)] on the optical cycle</td>
+</tr>
+<tr>
+<td><code>spaceTime</code></td>
+<td><code>points</code> (512), <code>maxRadiusM</code> (2.5 w), <code>axis</code> (<code>x</code>/<code>y</code>, cartesian)</td>
+<td>intensity I(r, t) and spectral fluence S(r, λ) across the beam, arrival time, local FWHM and centroid wavelength vs position; pulse-front delay and spatial chirp at r = w, on-axis vs r = w duration</td>
+</tr>
+</tbody>
+</table>
+<h2 id="where-an-instrument-sits">Where an instrument sits<a class="headerlink" href="#where-an-instrument-sits" title="Permanent link">&para;</a></h2>
+<p><code>ultrafast-plot</code> numbers the instruments in system order (input first, then element by element, end last), draws
+them on the system schematic (<code>system.png</code>, and the strip at the top of <code>overview.png</code>) and prefixes every panel
+title with the number and location, e.g. <code>③ photodiode stretched · after probe_stretched</code>. Put instruments wherever
+you would put them on the table -- <code>"at": "input"</code>, an element id (after that element), <code>"end"</code> -- or add a
+<code>probe</code> element as a named place in the beam (see <code>docs/examples/LaserSystems/stretcher-compressor/run.json</code>).</p>
+<p>Conventions: Stokes s3 = +1 for the <code>"rcp"</code> input polarisation; FROG/d-scan use the x polarisation.</p>
+<p>Add your own by implementing <code>IInstrument</code> and calling <code>InstrumentFactory.Register("myKind", spec =&gt; new MyInstrument())</code>
+(<a href="../extending/">Extending</a>).</p>
+<h2 id="validation">Validation<a class="headerlink" href="#validation" title="Permanent link">&para;</a></h2>
+<p>The tests named in each section above are the evidence. In short: Gaussian optics for cameras and the wavefront sensor (0.5 % to 2 %), the analytic FROG tilts for PG and SD (2 %, <code>FrogKindsTests</code>), the analytic transmitted fraction for sampling apertures (<code>MeasurementTests</code>), and the Wigner time marginal equal to |A(t)|² (<code>DiagnosticsTests</code>).</p>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Instruments read the pulse; they never change it, and they see the field the engine carries (the 1-D model has no transverse structure unless the instrument's <code>beam</code> supplies a Gaussian).</li>
+<li>The single-shot correlator does not propagate the beams through the crystal (see its section).</li>
+<li>The engine contains no manufacturer's instrument numbers; detector presets are yours.</li>
+<li>Leave the <code>detector</code> out of an instrument you fit to a recording: the recording has the noise.</li>
+</ul>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../modulator/" class="btn btn-neutral float-left" title="Modulator"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../results/" class="btn btn-neutral float-right" title="Results">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../modulator/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../results/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

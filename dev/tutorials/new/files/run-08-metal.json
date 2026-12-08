@@ -1,0 +1,17 @@
+{
+  // Tutorial 8: the run of tutorial 6 on the Apple GPU through Metal, in single precision (the compute block).
+  // Metal has no double precision, so "single" is the only precision it runs.
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "bench-08-metal",
+  "pulse": { "shape": "sech2", "centerWavelengthM": 1.03e-6, "durationFwhmS": 220e-15,
+             "energyJ": 200e-6, "repRateHz": 10e3, "polarization": "x" },
+  "physics": { "selfSteepening": true, "raman": false },
+  "compute": { "backend": "metal", "precision": "single" },
+  "stepper": { "method": "adaptive", "tolerance": 1e-6 },
+  "instruments": [
+    { "kind": "spectrometer", "resolutionM": 0.2e-9, "db": true },
+    { "kind": "compressor", "name": "ideal_compressor" },
+    { "kind": "pulseSummary" }
+  ]
+}

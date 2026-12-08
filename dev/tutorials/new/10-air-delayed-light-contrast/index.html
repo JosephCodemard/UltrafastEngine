@@ -1,0 +1,875 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/tutorials/new/10-air-delayed-light-contrast/" />
+      <link rel="shortcut icon" href="../../../img/favicon.ico" />
+  <meta name="description" content="Tutorial 10 -- Air, delayed light and contrast: the pedestal behind the pulse Goal: send the pulse of the bench through 10 m of humid air and a window, rea..." />
+
+  <title>Tutorial 10 -- Air, delayed light and contrast: the pedestal behind the pulse - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../../css/theme.css" />
+    <link rel="stylesheet" href="../../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../../css/brand.css" rel="stylesheet" />
+        <link href="../../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Tutorial 10 -- Air, delayed light and contrast: the pedestal behind the pulse";
+        var mkdocs_page_input_path = "tutorials/new/10-air-delayed-light-contrast.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/tutorials/new/10-air-delayed-light-contrast/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Tutorial 10 -- Air, delayed light and contrast: the pedestal behind the pulse - UltrafastEngine" />
+  <meta property="og:description" content="Tutorial 10 -- Air, delayed light and contrast: the pedestal behind the pulse Goal: send the pulse of the bench through 10 m of humid air and a window, rea..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/tutorials/new/10-air-delayed-light-contrast/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="Tutorial 10 -- Air, delayed light and contrast: the pedestal behind the pulse - UltrafastEngine" />
+  <meta name="twitter:description" content="Tutorial 10 -- Air, delayed light and contrast: the pedestal behind the pulse Goal: send the pulse of the bench through 10 m of humid air and a window, rea..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../../..">
+          <img src="../../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../plugins/installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../../reference/fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../../.." class="icon icon-home" aria-label="Docs"></a></li>
+      <li class="breadcrumb-item active">Tutorial 10 -- Air, delayed light and contrast: the pedestal behind the pulse</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/tutorials/new/10-air-delayed-light-contrast.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../../index.html"><img src="../../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="tutorial-10-air-delayed-light-and-contrast-the-pedestal-behind-the-pulse">Tutorial 10 -- Air, delayed light and contrast: the pedestal behind the pulse<a class="headerlink" href="#tutorial-10-air-delayed-light-and-contrast-the-pedestal-behind-the-pulse" title="Permanent link">&para;</a></h1>
+<p><strong>Goal:</strong> send the pulse of the bench through 10 m of humid air and a window, read the post-pulse in the contrast instrument, and split the energy behind the pulse into its sources.</p>
+<p>A pulse does not leave a system cleanly. Light stays behind it: a copy from the faces of a window, and a ring from the water lines of the air. This light is weak, 50 to 160 dB below the peak, but a high-intensity experiment can be sensitive to it: a pedestal that arrives before or after the main pulse can change what the target sees. After this tutorial you can read such a trace, tell a window ghost from a water ring, and find which source supplies the energy of the pedestal.</p>
+<p>Four terms are used throughout. The <strong>contrast</strong> of a pulse is the intensity at a delay, relative to the peak, in dB (decibels: -30 dB is a factor of 1000 below the peak). A <strong>ghost</strong> is a replica of the pulse that comes back after a round trip between two faces. A <strong>free-induction decay (FID)</strong> is the ring that an absorbing line leaves behind a short pulse. A <strong>pedestal</strong> is the energy that lies behind the pulse.</p>
+<p>You need tutorial 6 for the bench pulse and the run. Tutorial 8 is not needed. The files are in <code>docs/tutorials/new/files/</code>. Run the commands from that folder. The water lines need the <strong>hitran plugin</strong> and its line files (step 0 below).</p>
+<h2 id="what-you-will-learn">What you will learn<a class="headerlink" href="#what-you-will-learn" title="Permanent link">&para;</a></h2>
+<ul>
+<li>how the water lines of the air ring for a few hundred picoseconds behind the pulse (the FID), and why the engine carries that ring on a long tail grid;</li>
+<li>what a window ghost looks like in a contrast trace, and why it sits about 66 dB above the water pedestal in this bench;</li>
+<li>how the pedestal decomposition splits the energy behind the pulse into its sources, and why a window that holds a ghost can give the wrong share for the lines.</li>
+</ul>
+<h2 id="requirements">Requirements<a class="headerlink" href="#requirements" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The hitran plugin.</strong> <code>ultrafast plugins list</code> must show <code>hitran</code>. The plugin is part of a source build made with <code>./setup.sh --cli --python --plugins hitran</code>, or of a release install (<a href="../../../install/">Install</a>).</li>
+<li><strong>The line files.</strong> The plugin reads the HITRAN line lists of H2O and CO2 from <code>~/.ultrafast/hitran</code> (or from <code>$ULTRAFAST_HITRAN_DIR</code>). They are not part of the engine: HITRAN has its own terms of use.</li>
+</ul>
+<h3 id="0-the-line-files-optional-download">0. The line files (optional download)<a class="headerlink" href="#0-the-line-files-optional-download" title="Permanent link">&para;</a></h3>
+<p>The line files are downloaded once with the HITRAN API (<a href="../../../plugins/hitran/#install-and-get-the-data">HITRAN plugin</a>):</p>
+<pre class="highlight"><code class="language-bash">python -m ultrafast_hitran download H2O CO2 --numin 6500 --numax 14000   # optional: needs the HITRAN download</code></pre>
+<p>The numbers on this page come from the files in <code>~/.ultrafast/hitran</code>. Steps 1 to 6 need those files and nothing else; they run with no network.</p>
+<h2 id="files-you-get">Files you get<a class="headerlink" href="#files-you-get" title="Permanent link">&para;</a></h2>
+<p>You use these files:</p>
+<ul>
+<li><code>bench-10.ufs</code>: the air of 10 m and the window with its ghosts.</li>
+<li><code>run-10.json</code>: the pulse of tutorial 6, the tail grid, the contrast instrument and the pedestal decomposition.</li>
+<li><code>fid-10.json</code>: a request for the <code>hitran.fid</code> command, which computes the FID without a propagation run (optional, step 7).</li>
+<li><code>t10.py</code>: the Python track: the run, the decomposition and a humidity loop.</li>
+</ul>
+<p>The cell of tutorial 6 is not in <code>bench-10.ufs</code>. This page follows the air and the window only, so the nonlinear post-pulse of the cell does not enter. The pulse is the bench pulse: 1030 nm, 220 fs, 200 µJ, sech² shape, 10 kHz.</p>
+<h2 id="1-the-bench-10-m-of-air-and-a-window">1. The bench: 10 m of air and a window<a class="headerlink" href="#1-the-bench-10-m-of-air-and-a-window" title="Permanent link">&para;</a></h2>
+<p>The file has three parts: the state of the air, the air path and the window.</p>
+<pre class="highlight"><code class="language-jsonc">"environment": { "relativeHumidity": 0.45, "temperatureK": 295.15,
+                 "air": { "kind": "hitran", "species": { "H2O": true, "CO2": true } } }
+{ "id": "air", "type": "gap", "lengthM": 10.0 }
+{ "id": "window", "type": "plate", "material": "FusedSilica", "thicknessM": 0.003, "coating": "ar", "ghosts": true }</code></pre>
+<ul>
+<li><code>environment.relativeHumidity</code> 0.45: the relative humidity of the air (0 to 1). The engine turns it into a water mole fraction of 0.0118 at 22 °C (<a href="../../../reference/gases/#the-environment">The environment</a>).</li>
+<li><code>environment.temperatureK</code> 295.15: the air temperature, 22 °C. The line strengths and widths depend on it.</li>
+<li><code>environment.air</code> with <code>"kind": "hitran"</code>: the air of the plugin, with H2O and CO2 switched on. Its lines follow the environment, so no <code>applyToGaps</code> is needed (<a href="../../../plugins/hitran/#use">HITRAN plugin</a>).</li>
+<li><code>lengthM</code> 10.0 on the gap <code>air</code>: the path of the pulse in air, in metres. The air holds a water column of 2.933E+24 m⁻² (the run notes give it).</li>
+<li><code>thicknessM</code> 0.003 and <code>ghosts</code> true on the window: a 3 mm fused-silica plate with an AR coating of 0.2 % reflectance per face. Its two faces make a ghost, a replica of the pulse that comes back after a round trip in the glass, about 29 ps behind the pulse (<a href="../../../reference/delayed-light/#plate-ghosts">Plate ghosts</a>).</li>
+</ul>
+<h2 id="2-the-run-and-its-instruments">2. The run and its instruments<a class="headerlink" href="#2-the-run-and-its-instruments" title="Permanent link">&para;</a></h2>
+<p><code>run-10.json</code> adds three things to the run of tutorial 6:</p>
+<pre class="highlight"><code class="language-jsonc">"grid": { "tail": { "windowS": 2e-9 } }
+{ "kind": "contrast", "name": "contrast", "windowS": 100e-12, "dynamicRangeDb": 160, "points": 8192 }
+"analysis": { "pedestalDecomposition": { "windowsS": [[40e-12, 100e-12], [100e-12, 400e-12]],
+                                        "sources": ["ghosts", "hitran", "raman", "nonlinear"] } }</code></pre>
+<ul>
+<li><code>grid.tail</code> with <code>windowS</code> 2e-9: the light behind the pulse goes on a second grid of 2 ns, so the main grid stays at 9.4 ps (<a href="../../../reference/delayed-light/#the-delayed-light-ledger">Delayed-light ledger</a>).</li>
+<li>The contrast instrument with <code>dynamicRangeDb</code> 160 has a noise floor of -160 dB. <code>windowS</code> 100 ps is the window it reads the <strong>pre-pulse and post-pulse</strong> contrast outside of: a feature inside 100 ps is not reported as a post-pulse, but it is in the trace (<a href="../../../reference/instruments/">Instruments</a>).</li>
+<li>The pedestal decomposition reads two windows, 40 to 100 ps and 100 to 400 ps after the pulse peak. It reruns the system with each source off and alone. The sources are the window ghosts, the water lines, the Raman response and the nonlinear response (<a href="../../../reference/run-spec/#analysis-pedestal-decomposition">Pedestal decomposition</a>).</li>
+</ul>
+<h2 id="3-run-it">3. Run it<a class="headerlink" href="#3-run-it" title="Permanent link">&para;</a></h2>
+<p>Both tabs run the same bench with the same run spec. The Python tab builds the run in code and adds a humidity loop.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">CLI</label><label for="__tabbed_1_2">Python</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<pre class="highlight"><code class="language-bash">ultrafast validate bench-10.ufs run-10.json
+ultrafast run bench-10.ufs run-10.json -o results-10</code></pre>
+<p><code>validate</code> prints the grid and the air. The lines that matter here:</p>
+<pre class="highlight"><code class="language-text">note: environment of air: air, 101325 Pa, 295.15 K, RH 0.45 (water mole fraction 0.0118), CO2 450 ppm; water column 2.933E+24 1/m^2
+note: Grid auto-sized: N = 512, window = 9.387 ps, dt = 18.33 fs.
+OK: 2 elements (0 nonlinear)</code></pre>
+<p>The run prints the energy line of tutorial 6's form:</p>
+<pre class="highlight"><code>  energy 0.0001992 J (T = 99.60 %), FWHM 220.1 fs (TL 220 fs), peak 7.979E+08 W, B = 0 rad</code></pre>
+<p>The run has no B-integral: <code>validate</code> reports 0 nonlinear elements, because the file has no nonlinear element (the air is a linear gap). The air does not change the pulse by Kerr action. Its effect is absorption and the delayed light. The pulse leaves with FWHM 220.1 fs, so the main pulse is unchanged, and 99.60 % of the energy passes. The interest is in the 0.4 % that does not.</p>
+<p>The totals and the readings are in <code>results-10/summary.json</code>:</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>value</th>
+<th>what it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>energyTransmission</code></td>
+<td>0.9960</td>
+<td>the fraction of the energy that leaves the bench: 99.60 %, of which the coatings and the air take the rest</td>
+</tr>
+<tr>
+<td><code>bIntegralRad</code></td>
+<td>0</td>
+<td>the nonlinear phase: none at this energy in 10 m of air</td>
+</tr>
+<tr>
+<td><code>postPulseContrastDb</code></td>
+<td>-120.1</td>
+<td>the strongest feature beyond 100 ps (the water FID, see step 4)</td>
+</tr>
+<tr>
+<td><code>prePulseContrastDb</code></td>
+<td>-160</td>
+<td>the noise floor: nothing before the pulse</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="tabbed-block">
+<p><!-- snippet -->
+<pre class="highlight"><code class="language-python">"""Tutorial 10, Python track: the bench-10 air and window, the contrast trace, the pedestal decomposition, and a humidity scan.
+
+    python t10.py        (run in docs/tutorials/new/files; a few seconds on an 8-core Apple M3)
+"""
+import json
+
+import ultrafast as uf
+from ultrafast import build as b
+
+BENCH = "bench-10.ufs"
+system = uf.System.load(BENCH)
+
+
+def run_spec():
+    """The pulse of tutorial 6, the 2 ns tail, the contrast trace and the pedestal decomposition of run-10.json."""
+    return b.run_spec(
+        b.pulse(1.03e-6, 220e-15, energy=200e-6, rep_rate_hz=10e3, shape="sech2"),
+        name="bench-10",
+        grid=b.grid(tail=b.tail_grid(window_s=2e-9)),
+        instruments=[
+            b.instrument("contrast", name="contrast", windowS=100e-12, dynamicRangeDb=160, points=8192),
+            b.instrument("energyMeter", name="energy"),
+        ],
+        analysis={"pedestalDecomposition": b.pedestal_decomposition(
+            [[40e-12, 100e-12], [100e-12, 400e-12]], ["ghosts", "hitran", "raman", "nonlinear"])},
+    )
+
+
+# 1. the run of bench-10: energy, the contrast reading and the decomposition of the pedestal
+res = uf.run(system, run_spec())
+out, tot = res.summary["output"], res.summary["totals"]
+print(f"  energy {out['energyJ']:.4G} J (T = {100 * tot['energyTransmission']:.2f} %), FWHM {out['fwhmS'] * 1e15:.4G} fs "
+      f"(TL {out['transformLimitFwhmS'] * 1e15:.4G} fs), peak {out['peakPowerW']:.4G} W, B = {tot['bIntegralRad']:.3G} rad")
+ct = res.instrument("contrast")
+print(f"contrast: post-pulse {ct['postPulseContrastDb']:.1f} dB beyond 100 ps, pre-pulse {ct['prePulseContrastDb']:.0f} dB")
+for w in res.instrument("pedestalDecomposition")["windows"]:
+    alone = {k: w["aloneJ"][k] / out["energyJ"] for k in ("ghosts", "hitran")}
+    print(f"window {w['fromS'] * 1e12:.0f}-{w['toS'] * 1e12:.0f} ps: {w['energyFraction']:.4E} of the output; "
+          f"alone ghosts {alone['ghosts']:.4E}, alone hitran {alone['hitran']:.4E}")
+
+# 2. humidity: the same bench with the relative humidity of the air changed (the system file as a dictionary)
+with open(BENCH, encoding="utf-8") as f:
+    base = json.load(f)
+print("relative humidity, water-line energy fraction in 40-100 ps (10 m of air):")
+for rh in (0.0, 0.2, 0.45, 0.6):
+    sysdict = json.loads(json.dumps(base))
+    sysdict["environment"]["relativeHumidity"] = rh
+    r = uf.run(sysdict, run_spec())
+    w = r.instrument("pedestalDecomposition")["windows"][0]
+    frac = w["aloneJ"]["hitran"] / r.summary["output"]["energyJ"]
+    print(f"  RH {rh:.2f}: {frac:.4E}")</code></pre></p>
+<pre class="highlight"><code>  energy 0.0001992 J (T = 99.60 %), FWHM 220.1 fs (TL 220 fs), peak 7.979E+08 W, B = 0 rad
+contrast: post-pulse -120.1 dB beyond 100 ps, pre-pulse -160 dB
+window 40-100 ps: 1.8675E-10 of the output; alone ghosts -1.2681E-28, alone hitran 1.8686E-10
+window 100-400 ps: 3.7987E-11 of the output; alone ghosts 2.4576E-28, alone hitran 3.8001E-11
+relative humidity, water-line energy fraction in 40-100 ps (10 m of air):
+  RH 0.00: 3.0541E-16
+  RH 0.20: 3.8742E-11
+  RH 0.45: 1.8686E-10
+  RH 0.60: 3.2270E-10</code></pre>
+<p>The first two lines are the CLI's lines. The third and fourth lines are the pedestal decomposition, read in step 5. The ghost term is 10⁻²⁸ of the output: the ghost lies outside both windows, so the ghost share of each window is nothing. The humidity loop runs the bench four times and is read in step 6.</p>
+</div>
+</div>
+</div>
+<h2 id="4-read-the-contrast-trace">4. Read the contrast trace<a class="headerlink" href="#4-read-the-contrast-trace" title="Permanent link">&para;</a></h2>
+<p><strong>Predict.</strong> The ghost is a copy of the pulse that reflects twice in the window, with a reflectance of 0.002 per face. What intensity ratio does it have against the main pulse, in dB? At what delay does it arrive? Write them down, then compare with the trace.</p>
+<p>The contrast instrument writes its trace to <code>results-10/contrast.csv</code> (time in s, intensity in dB relative to the peak). Sampled at a few delays:</p>
+<pre class="highlight"><code class="language-text">delay (ps)   intensity (dB)   what it is
+     0          -4.0          the pulse peak
+    20        -113.9          the flank of the window ghost
+  29.2         -54.0          the window ghost
+    40        -114.5          the water ring-down, first window
+    60        -121.0          the water ring-down
+   100        -127.6          the water ring-down
+   115        -120.9          a beat between lines (the post-pulse maximum)
+   200        -137.4          the water ring-down
+   300        -150.7          the water ring-down
+   400        -154.3          the water ring-down
+   600        -160.0          the noise floor</code></pre>
+<ul>
+<li><strong>The ghost.</strong> The peak at 29.2 ps is -54.0 dB, the intensity ratio of the two faces: R² = (0.002)² is -53.98 dB. The delay is the group delay of the glass, 2 n_g d / c, about 29 ps for 3 mm of fused silica (<a href="../../../reference/delayed-light/#plate-ghosts">Plate ghosts</a>). The example <code>Diagnostics/delayed-light</code> reads a window ghost the same way (<a href="../../../examples/Diagnostics/delayed-light/">its README</a>).</li>
+<li><strong>The water pedestal.</strong> Beyond 100 ps the trace sits between -120 and -160 dB. Its largest value is -120.1 dB at 114.8 ps, the reading of <code>postPulseContrastDb</code>. The trace is not a smooth exponential: several lines beat against each other, so the post-pulse is a beat maximum, not the level at a fixed delay.</li>
+<li><strong>The contrast gap.</strong> At 100 ps the ghost (-54.0 dB) is 74 dB above the water pedestal (-127.6 dB), and at the post-pulse maximum (-120.1 dB) it is 66 dB above.</li>
+</ul>
+<p><strong>What to look at.</strong> Two features of different origin sit in one trace: a sharp peak at 29.2 ps from the window, and a slow decay beyond 40 ps from the air. The ghost is far stronger, yet <code>postPulseContrastDb</code> reports the water, because it reads only beyond 100 ps. A single number for the contrast would hide the ghost. Read the trace, not only the number.</p>
+<p>The decay of the water pedestal is about 38 ps (the power e-fold of the optional <code>hitran.fid</code> fit in step 7). The 160 dB floor is reached at about 600 ps, so the trace shows the whole ring-down.</p>
+<h2 id="5-read-the-pedestal-decomposition">5. Read the pedestal decomposition<a class="headerlink" href="#5-read-the-pedestal-decomposition" title="Permanent link">&para;</a></h2>
+<p>The contrast trace shows that there is light behind the pulse. The decomposition says where its energy comes from. It reruns the system with each source off and alone, and reports the energy in each time window as a fraction of the output.</p>
+<p>The decomposition is in <code>results-10/summary.json</code> under the instrument <code>pedestalDecomposition</code>. Per window, with the output energy as reference:</p>
+<table>
+<thead>
+<tr>
+<th>window</th>
+<th>energy of the window, fraction of the output</th>
+<th>ghosts alone</th>
+<th>water lines alone</th>
+<th>interaction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>40 to 100 ps</td>
+<td>1.8675E-10</td>
+<td>1E-28 (nothing)</td>
+<td>1.8686E-10</td>
+<td>-1.0E-13</td>
+</tr>
+<tr>
+<td>100 to 400 ps</td>
+<td>3.7987E-11</td>
+<td>2E-28 (nothing)</td>
+<td>3.8001E-11</td>
+<td>-1.4E-14</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Alone.</strong> <code>aloneJ</code> is the energy the source adds to the clean pulse by itself. The water lines alone give 1.87E-10 of the output in 40 to 100 ps, and the ghosts give nothing in these windows.</li>
+<li><strong>Interaction.</strong> The interaction is what the sources do not add: here it is -1.0E-13 of the output, against a water share of 1.9E-10, so the two sources add to within 0.1 %.</li>
+</ul>
+<p><strong>What to look at.</strong> The water lines alone account for the energy in both windows, and the ghost for none. The pedestal of this bench is a water pedestal. The window choice matters, as the next paragraph shows. With the first window at 20 to 100 ps the ghost (29 ps) falls inside it. The interaction term is then 2.0E-13 J, 2.5 times the alone share of the water lines (8.0E-14 J): the field of the ghost and the field of the FID interfere in the window. The term scales with the path (ten times for ten times the length) while the water share alone scales with the square of the path, which fits interference; this page does not derive it. Keep the windows clear of the ghost, as the file does. A window that holds a ghost can give the wrong share for the lines, because the interaction term enters it.</p>
+<h2 id="6-change-one-thing-the-humidity">6. Change one thing: the humidity<a class="headerlink" href="#6-change-one-thing-the-humidity" title="Permanent link">&para;</a></h2>
+<p>The rule: the water column is proportional to the humidity, and the energy of the ring goes with the square of the column.</p>
+<p><strong>Predict.</strong> Take the share at 45 % humidity as 1. What is the share at 20 % and at 60 %? Write down two numbers, then read the table.</p>
+<p>The Python loop of step 3 gives the water share in 40 to 100 ps:</p>
+<table>
+<thead>
+<tr>
+<th>relative humidity</th>
+<th>water-line energy fraction</th>
+<th>against 45 %</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 (dry: CO₂ only)</td>
+<td>3.05E-16</td>
+<td></td>
+</tr>
+<tr>
+<td>0.20</td>
+<td>3.87E-11</td>
+<td>1/4.8</td>
+</tr>
+<tr>
+<td>0.45</td>
+<td>1.87E-10</td>
+<td>1</td>
+</tr>
+<tr>
+<td>0.60</td>
+<td>3.23E-10</td>
+<td>1.7</td>
+</tr>
+</tbody>
+</table>
+<p>The square law predicts 1/5.1 at 20 % and 1.8 at 60 %. The measured ratio is 5 % above it at 20 % and 3 % below it at 60 %. The cause is not identified here. Dry air keeps the CO₂ lines: they are 1.6E-6 of the water share at 45 %.</p>
+<p>The path changes the same way: the share at 1 m and 45 % is 3.72E-16 J, 100 times smaller than at 10 m (3.72E-14 J), so the water share goes with the square of the length.</p>
+<h2 id="7-try-next">7. Try next<a class="headerlink" href="#7-try-next" title="Permanent link">&para;</a></h2>
+<p>Predict first, then run.</p>
+<ul>
+<li><strong>Switch the ghosts off.</strong> Set <code>"ghosts": false</code> on the window (a copy of <code>bench-10.ufs</code>) and run again. Predict what the contrast trace shows at 29 ps and what <code>postPulseContrastDb</code> reads. The 29 ps peak falls to -115.9 dB. The post-pulse beyond 100 ps stays at -120.1 dB: it never contained the ghost, which lies inside 100 ps. The largest value beyond 5 ps is -106.9 dB at 7.5 ps, the start of the ring-down next to the pulse; this page does not examine it.</li>
+<li><strong>Move the first window to 20 to 100 ps.</strong> Predict the sign and size of the interaction term. The decomposition then reports the interaction term of step 5. Use it to see the cross term, then move the window back.</li>
+<li><strong>Compare with the FID command (optional).</strong> <code>ultrafast command hitran.fid fid-10.json -o results-10/fid-10.json</code> computes the field the lines add to the pulse, without a propagation run, on the same lines. Its windows agree with the full run: 1.8698E-10 against 1.8675E-10 in 40 to 100 ps (0.1 %), and 3.8000E-11 against 3.7987E-11 in 100 to 400 ps (0.03 %). It fits an intensity e-fold of 38.5 ps, and its residual of 0.71 in ln(power) says the decay is not one exponential. The strongest line is at 1027.58 nm, 2.4 nm from the carrier. This command needs the line files of step 0: <code># optional: needs the HITRAN download</code> applies to it.</li>
+</ul>
+<h2 id="reference-and-example">Reference and example<a class="headerlink" href="#reference-and-example" title="Permanent link">&para;</a></h2>
+<p><a href="../../../plugins/hitran/">HITRAN plugin</a> for the line files, the air keys and the FID command; <a href="../../../reference/delayed-light/">Delayed light</a> for the tail grid, ghosts and the decomposition; <a href="../../../reference/gases/#the-environment">The environment</a> for the air state; <a href="../../../reference/run-spec/#analysis-pedestal-decomposition">Run spec</a> for the <code>analysis</code> keys. The nearest examples are <a href="../../../examples/Diagnostics/delayed-light/">Delayed light</a> for the ghosts and the contrast reading, and <a href="../../../examples/Nonlinear/hybrid-air-glass-mpc/">Hybrid air-glass multipass cell</a> for the pedestal decomposition of a real cell.</p>
+<p>Previous: <a href="../08-many-runs-fast/">Tutorial 8 -- Many runs, fast</a>.</p>
+<p>Where this series goes next: no later page depends on this one. To follow the delayed light further, read <a href="../../../reference/delayed-light/">Delayed light</a> and the <a href="../../../examples/Nonlinear/hybrid-air-glass-mpc/">hybrid air-glass multipass cell</a>, which applies the same decomposition to a real cell.</p>
+              
+
+            </div>
+          </div>
+  <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+    
+  </span>
+</div>
+    <script src="../../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../../..";</script>
+    <script src="../../../js/theme_extra.js"></script>
+    <script src="../../../js/theme.js"></script>
+      <script src="../../../search/main.js"></script>
+      <script src="../../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

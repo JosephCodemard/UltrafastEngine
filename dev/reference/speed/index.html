@@ -1,0 +1,1536 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/reference/speed/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="Speed and compute back-ends How the engine spends its time: the CPU FFT provider, the element-wise kernels, the compute back-ends that integrate a nonlinea..." />
+
+  <title>Speed and back-ends - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Speed and back-ends";
+        var mkdocs_page_input_path = "reference/speed.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/reference/speed/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Speed and back-ends - UltrafastEngine" />
+  <meta property="og:description" content="Speed and compute back-ends How the engine spends its time: the CPU FFT provider, the element-wise kernels, the compute back-ends that integrate a nonlinea..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/reference/speed/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="Speed and back-ends - UltrafastEngine" />
+  <meta name="twitter:description" content="Speed and compute back-ends How the engine spends its time: the CPU FFT provider, the element-wise kernels, the compute back-ends that integrate a nonlinea..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" >Speed and hardware</a>
+    <ul class="current">
+                <li class="toctree-l2 current"><a class="reference internal current" href="#">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Reference</li>
+          <li class="breadcrumb-item">Speed and hardware</li>
+      <li class="breadcrumb-item active">Speed and back-ends</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/reference/speed.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="speed-and-compute-back-ends">Speed and compute back-ends<a class="headerlink" href="#speed-and-compute-back-ends" title="Permanent link">&para;</a></h1>
+<p>How the engine spends its time: the CPU FFT provider, the element-wise kernels, the compute back-ends that integrate a
+nonlinear element (the CPU, or a GPU through the <a href="../../plugins/gpu/">gpu plugin</a>), and what studies and device
+ensembles gain over a loop. Every timing on this page names the machine, the date and the script or test that made it.</p>
+<h2 id="keys">Keys<a class="headerlink" href="#keys" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-jsonc">"compute": {
+  "backend": "auto",      // cpu (default) | auto | cuda | opencl | cpu-fp32
+  "threads": 8,           // CPU worker threads, 0 = all cores
+  "fft": "auto",          // CPU FFT provider: auto | accelerate | fftw | managed (process-wide)
+  "device": -1,           // GPU index from `ultrafast devices` (-1: first suitable)
+  "devices": [0, 1],      // GPU: split a study's ensemble points over these devices (optional; replaces "device")
+  "gpuMinPoints": 0,      // smallest problem (complex samples per state) sent to a GPU; 0 = the back-end's default
+  "deviceSlots": 4,       // GPU: element propagations running on one device at the same time
+  "precision": "double",  // double | mixed | single (GPU back-ends; below)
+  "memoryLimitBytes": 0,  // refuse a run whose memory estimate is above this (docs/reference/memory.md)
+  "gpuMemoryLimitBytes": 0, // GPU: the most device memory the engine may use; 0 = no limit
+  "gpuUtilisation": 0     // GPU: the fraction of wall time the device may be busy (0 &lt; u &lt;= 1); 0 = no cap
+}</code></pre>
+<ul>
+<li><code>gpuMinPoints</code> 0 means 8192 samples (1-D) and 32768 (spatial) with <code>backend: "auto"</code>, and <strong>no minimum</strong> with an
+  explicit <code>cuda</code> or <code>opencl</code>; a positive value applies to both.</li>
+<li>The process default of <code>backend</code> (for run specs without it) is <code>cpu</code>; change it with the <code>ULTRAFAST_BACKEND</code>
+  environment variable, <code>ultrafast run --backend auto</code>, <code>uf.set_default_backend("auto")</code> or <code>uf_set_default_backend("auto")</code>.</li>
+<li>The FFT provider is chosen once per process: <code>compute.fft</code>, the <code>ULTRAFAST_FFT</code> environment variable or
+  <code>uf.set_default_backend(fft=...)</code>.</li>
+<li>Study key <code>ensemble</code> (default on with a GPU back-end): the points of a batch run as one device ensemble
+  (<a href="../studies/">Parameter studies</a>).</li>
+</ul>
+<p>Defaults and types: <a href="../options/#compute">options</a>.</p>
+<pre class="highlight"><code class="language-bash">ultrafast devices                  # back-ends, devices, CPU FFT in use
+ultrafast devices --selftest       # every usable device against the CPU on standard problems
+ultrafast devices --benchmark      # ... and timings: seconds per run, speed-up
+ultrafast run system.ufs run.json --backend auto --device 0</code></pre>
+<h3 id="limiting-resources">Limiting resources<a class="headerlink" href="#limiting-resources" title="Permanent link">&para;</a></h3>
+<p>The engine uses every core and, with a GPU back-end, as much device memory and time as it can get. Every limit below is
+optional; the default is no limit, so a run without them behaves as before.</p>
+<table>
+<thead>
+<tr>
+<th>to limit</th>
+<th>key</th>
+<th>CLI flag</th>
+<th>effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU threads</td>
+<td><code>compute.threads</code></td>
+<td><code>--threads 4</code></td>
+<td>numerical loops use at most this many threads; a study runs at most this many points at once</td>
+</tr>
+<tr>
+<td>host memory</td>
+<td><code>compute.memoryLimitBytes</code></td>
+<td><code>--memory-limit 8G</code></td>
+<td>a run whose <a href="../memory/#the-estimate">estimate</a> is above it is refused before it starts; a study runs fewer points at once so that <code>parallel</code> x the estimate fits</td>
+</tr>
+<tr>
+<td>device memory</td>
+<td><code>compute.gpuMemoryLimitBytes</code></td>
+<td><code>--gpu-memory-limit 2G</code></td>
+<td>an element that needs more device memory runs on the CPU with <code>backend: "auto"</code> and is refused (an error that names the option and the fix) with <code>cuda</code> or <code>opencl</code>; fewer propagations share the device so that they fit under the cap</td>
+</tr>
+<tr>
+<td>GPU time</td>
+<td><code>compute.gpuUtilisation</code></td>
+<td><code>--gpu-utilisation 0.5</code></td>
+<td>after an element propagation that kept the device busy for a time t, the engine sleeps t (1/u - 1), so the device is busy at most the fraction u of the wall time; the run takes about 1/u times longer on the device</td>
+</tr>
+</tbody>
+</table>
+<p>Recipe for a shared workstation: <code>ultrafast run system.ufs run.json --backend auto --threads 4 --memory-limit 8G
+--gpu-memory-limit 2G --gpu-utilisation 0.5</code>. The flags override the run spec, also for the runs of <code>ultrafast study</code>.
+Python: <code>uf.compute("auto", threads=4, memory_limit_bytes=8e9, gpu_memory_limit_bytes=2e9, gpu_utilisation=0.5)</code>.</p>
+<ul>
+<li>The device memory of an element is the estimate of its GPU stepper (the figure in the note of an element that does not
+  fit). The cap is on what the engine allocates, not on other programs; <code>deviceSlots</code> is lowered further when needed.</li>
+<li>The duty cycle is per device and counts all concurrent runs together: with a parallel study each propagation adds its
+  rest time, so the device as a whole stays under u. The sleep follows the propagation, so a single short element is
+  stretched by t (1/u - 1) exactly and the time between elements on the CPU counts as rest. Each element's note says how
+  long the device rested.</li>
+<li>A study's <code>parallel</code> is also capped by <code>compute.threads</code> and by <code>compute.memoryLimitBytes</code>; the study notes say
+  "study parallel 8 reduced to 4" and why. A single run above the memory limit is refused, not reduced. The memory estimate
+  is per run: a study with an <code>ensemble</code> on a GPU holds the ensemble on the device, which the device cap controls.</li>
+</ul>
+<h2 id="model">Model<a class="headerlink" href="#model" title="Permanent link">&para;</a></h2>
+<h3 id="what-runs-where">What runs where<a class="headerlink" href="#what-runs-where" title="Permanent link">&para;</a></h3>
+<p><span id="compute-back-ends"></span></p>
+<p><strong>FFT (CPU).</strong> One process-wide provider:</p>
+<table>
+<thead>
+<tr>
+<th>provider</th>
+<th>where</th>
+<th>notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>accelerate</code></td>
+<td>macOS (Intel and Apple silicon), .NET 10 build</td>
+<td>Apple's vDSP, part of the OS; lengths f·2^k (f = 1, 3, 5, 15), other lengths go to the managed FFT</td>
+</tr>
+<tr>
+<td><code>fftw</code></td>
+<td>Windows, Linux, macOS when installed, .NET 10 build</td>
+<td>FFTW 3 (<code>apt install libfftw3-3</code>, <code>brew install fftw</code>, <code>libfftw3-3.dll</code> on the PATH); any length. Intel MKL works through its FFTW interface: <code>ULTRAFAST_FFTW_LIBRARY=mkl_rt</code></td>
+</tr>
+<tr>
+<td><code>managed</code></td>
+<td>everywhere; the only provider of the .NET Framework 4.8 build</td>
+<td>radix-4 Stockham for powers of two from 256 (no bit reversal, exact twiddle table), mixed radix (factors up to 13) and Bluestein for other lengths</td>
+</tr>
+<tr>
+<td><code>auto</code> (default)</td>
+<td></td>
+<td>Accelerate on macOS, else FFTW when found, else managed</td>
+</tr>
+</tbody>
+</table>
+<p>A native provider is used only after it reproduced the managed FFT on test vectors (relative error below 1e-12);
+otherwise the run falls back to <code>managed</code> and says why (on .NET Framework 4.8: "native FFT providers need .NET 10").
+Results do not depend on the provider beyond rounding (1e-12 relative). <code>ultrafast devices</code> shows the provider in use.</p>
+<ul>
+<li><strong>Element-wise kernels</strong> (operator products, axpy, exponentials) use 128-bit SIMD in the .NET 10 build: SSE2 on x64,
+  NEON on ARM64 (Apple silicon). The .NET Framework 4.8 build runs the scalar code. <code>ComplexKernels.Accelerated</code> reports
+  it; <code>ComplexKernels.ForceScalar = true</code> switches it off.</li>
+<li><strong>The 1-D nonlinear operator</strong> (Kerr, Raman, self-steepening, vector coupling) works in place on reused arrays: no
+  allocation per evaluation.</li>
+<li><strong>Nonlinear elements</strong> run on the selected compute back-end.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>back-end</th>
+<th>what it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cpu</code></td>
+<td>the interaction-picture Runge-Kutta steppers on the CPU (<a href="../nonlinear/#steppers">Steppers</a>)</td>
+</tr>
+<tr>
+<td><code>auto</code></td>
+<td>each nonlinear element goes to the highest-priority device back-end that supports it and finds it large enough (CUDA before OpenCL), else to the CPU; the element's notes say which, and why not. <code>auto</code> never picks an OpenCL device that is a CPU (PoCL, Intel's CPU runtime) unless <code>ULTRAFAST_OPENCL_ALLOW_CPU=1</code></td>
+</tr>
+<tr>
+<td><code>cuda</code>, <code>opencl</code>, <code>metal</code></td>
+<td>the <a href="../../plugins/gpu/">gpu plugin</a>: NVIDIA GPUs (CUDA), any OpenCL device with double precision, and with <code>precision: "single"</code> OpenCL devices without it and Apple GPUs through Metal. Elements the device cannot run stay on the CPU with a note</td>
+</tr>
+<tr>
+<td><code>cpu-fp32</code></td>
+<td>a research back-end: the CPU steppers with the nonlinear operator's input and result, and the linear rate, rounded to single precision (<a href="#fp32-study-mixed-precision">below</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>An unknown back-end name falls back to the CPU with a warning. Device discovery: on Windows and Linux the CUDA driver and
+the OpenCL ICD loader; on macOS the <code>opencl</code> back-end loads Apple's <code>OpenCL.framework</code> and every vendor library named by an
+<code>.icd</code> file (for example Homebrew PoCL), and lists all their devices. Apple GPUs have no double precision and are listed
+as not usable (they run only <code>precision: "single"</code>, <a href="#single-precision-on-the-gpu">below</a>); a PoCL CPU device has double precision and is usable with an explicit <code>opencl</code> (it is not faster than the
+CPU back-end; it exists to check the device kernels on a Mac). Setting up: <a href="../../plugins/gpu/#setting-up">GPU</a>.</p>
+<p>A back-end (<code>IComputeBackend</code>) receives a whole nonlinear segment (linear operator, nonlinear operator, length and stepper
+settings) and returns the field at its end, so a GPU back-end keeps the field on the device for all steps. Write your own
+as a plugin:</p>
+<pre class="highlight"><code class="language-csharp">public sealed class MyBackend : IComputeBackend
+{
+    public string Name =&gt; "mybackend";
+    public string Description =&gt; "...";
+    public bool Supports(IPropagationProblem p) =&gt; p is EnvelopeProblem ep &amp;&amp; ep.DeviceSpec() != null;
+    public Complex[] Propagate(IPropagationProblem p, Complex[] a0, StepperSettings st, StepStatistics stats, Action&lt;double&gt; progress) { ... }
+}
+// in the plugin: ctx.RegisterBackend(new MyBackend());   IDeviceBackend adds devices, priority and a self-test</code></pre>
+<p><code>EnvelopeProblem.DeviceSpec()</code> and <code>SpatialEnvelopeProblem.DeviceSpec()</code> export everything a device needs (linear
+operator, Raman kernels, coefficients, transverse transform); they return null when the element uses a response only the
+CPU implements.</p>
+<h3 id="what-gains-from-a-gpu">What gains from a GPU<a class="headerlink" href="#what-gains-from-a-gpu" title="Permanent link">&para;</a></h3>
+<p>The device runs the whole adaptive integration: every stage, FFT and the step control stay on the GPU, and the host reads
+back a few hundred numbers per step. The adaptive stepper (embedded ERK4(3)-IP with first-same-as-last) evaluates the
+nonlinear operator four times per accepted step (five stages, the last reused as the next step's first); each evaluation
+is 2 to 4 batched FFTs plus 3 to 5 element-wise kernels, so a step costs about 50 to 150 kernel launches.</p>
+<table>
+<thead>
+<tr>
+<th>problem</th>
+<th>samples per state</th>
+<th>expect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1-D, N ≤ 4096</td>
+<td>≤ 8192</td>
+<td>CPU faster: launch latency (a few µs per kernel) dominates; <code>auto</code> keeps those below 8192 samples on the CPU (a vector run at N = 4096 has exactly 8192 and goes to the device)</td>
+</tr>
+<tr>
+<td>1-D, N = 2^14 ... 2^17 (long fibres, wide windows), vector + Raman</td>
+<td>16k-260k</td>
+<td>GPU gains grow with N: the CPU cost grows as N log N per FFT, the GPU stays near its launch floor</td>
+</tr>
+<tr>
+<td>spatial radial (64-160 points × 1024-8192 samples)</td>
+<td>10^5-10^6</td>
+<td>GPU: the Hankel transform is one dense matrix product over all frequencies (cuBLAS DGEMM on CUDA) and the per-point FFTs are one batched transform</td>
+</tr>
+<tr>
+<td>spatial cartesian (64² ... 256² × 512-4096)</td>
+<td>10^6-10^8</td>
+<td>GPU: the largest gains, every transform is a batched FFT; device memory sets the limit (<code>ultrafast devices</code> shows it)</td>
+</tr>
+<tr>
+<td>parameter studies, fits, coherence trials</td>
+<td></td>
+<td>each parallel run gets its own CUDA stream / OpenCL queue, so <code>"parallel": n</code> runs overlap on one device (<code>deviceSlots</code>)</td>
+</tr>
+<tr>
+<td>rate-equation gain: fibre <code>rateEquations</code>, the pumping / ASE / pass updates of <code>gain</code> and <code>amplifier</code> elements</td>
+<td>channels x slices</td>
+<td>a 1-D amplifier (one cell, a few dozen ASE frequencies) is faster on the CPU, and <code>auto</code> keeps it there (below 8192 channel-slice steps). A gain is expected only with many parallel columns (Newton's Jacobian of a fibre: S marches of every channel in one launch; the ASE columns of spatial gain elements), because the sweep, the pumping interval and the pass run in one work group; not yet shown. Measured on PoCL (a CPU OpenCL device, so no speed-up is possible; macOS arm64, 2026-11-30, <code>GpuRateEquationTests</code>): a fibre with 80 ASE bins, 120 slices, 0.66 s CPU and 0.64 s PoCL; a counter-pumped fibre with 2 channels (99 Newton steps), 1.0 s CPU and 5.5 s PoCL (launch-bound). Not yet timed on a GPU</td>
+</tr>
+</tbody>
+</table>
+<p>The speed-up depends on the GPU's double-precision throughput: data-centre GPUs (A100, H100, ...) run double precision at
+1/2 of single precision, consumer GPUs (GeForce) at 1/32 to 1/64. The engine computes in double precision unless
+<code>precision</code> is <code>mixed</code> (results agree with the CPU to rounding), so on a GeForce card the gain comes mainly from memory
+bandwidth. <code>ultrafast devices --benchmark</code> times the CPU and each usable device on growing 1-D and spatial problems and
+reports the speed-up; it times only devices that pass the self-test (on a Mac: none, or a PoCL CPU device if installed).</p>
+<h3 id="parameter-studies-against-a-loop">Parameter studies against a loop<a class="headerlink" href="#parameter-studies-against-a-loop" title="Permanent link">&para;</a></h3>
+<p>Parameter studies freeze the grid, cache the unchanged prefix of the system, skip instruments no output reads and run
+points in parallel batches (<a href="../studies/">Parameter studies</a>). With a GPU back-end the points of a batch run as one device
+ensemble (<a href="#device-ensembles-for-studies">below</a>); <code>"parallel"</code> then only matters for elements that cannot join it.
+Fits batch the same way: the conditions of one evaluation and the points of a Jacobian or population share device launches (<code>fit.batch</code>), and a content-keyed cache answers repeated evaluations (<code>fit.warmStart</code>); see <a href="../../plugins/fitting/#faster-fits-batching-and-the-warm-start-cache">Faster fits</a>.</p>
+<p><code>tools/bench</code> (<code>dotnet run -c Release --project tools/bench -- scan-mpc loop-mpc scan-length loop-length scan-gdd loop-gdd</code>),
+run 2026-11-26 on an Apple M3 (8 cores, 16 GB), macOS, .NET 10, Accelerate FFT, default threads. "Loop" is the same points
+as independent <code>Simulation.Run</code> calls; "study" is <code>Studies.Run</code>. The bench also prints the bytes allocated.</p>
+<table>
+<thead>
+<tr>
+<th>case</th>
+<th>points</th>
+<th>loop</th>
+<th>study</th>
+<th>gain</th>
+<th>allocated (loop / study)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mpc-argon</code>, length of the last gap</td>
+<td>20</td>
+<td>6.4 s</td>
+<td>1.2 s</td>
+<td>×5.3 (outputs equal to 1e-11 relative)</td>
+<td>2.5 GB / 1.9 GB</td>
+</tr>
+<tr>
+<td><code>spm-plate</code>, plate length</td>
+<td>200</td>
+<td>0.94 s</td>
+<td>0.65 s</td>
+<td>×1.4</td>
+<td>2.3 GB / 0.79 GB</td>
+</tr>
+<tr>
+<td><code>spm-plate</code>, input GDD (acts on the pulse: no prefix)</td>
+<td>200</td>
+<td>0.88 s</td>
+<td>0.45 s</td>
+<td>×2.0</td>
+<td>2.3 GB / 0.85 GB</td>
+</tr>
+</tbody>
+</table>
+<p>The gain grows with the cost of the elements before the changed one and of the instruments. When a single run takes a few
+ms, the 200 runs already finish in less than a second. On the same machine and date one 1-D <code>spm-plate</code> run (N = 4096)
+allocates 15 MB and one radial <code>spatial-kerr</code> run 1.0 GB (bench cases <code>spm-plate</code>, <code>spatial-kerr</code>).</p>
+<h3 id="device-ensembles-for-studies">Device ensembles for studies<a class="headerlink" href="#device-ensembles-for-studies" title="Permanent link">&para;</a></h3>
+<p>With a GPU back-end the points of a study batch run as one ensemble: every 1-D element of every point is integrated in the
+same kernel launches (each point with its own steps), so the launch latency is paid once per step for all points instead
+of once per point. Whole study wall time (compile, nominal run, all points) of a 200-point scan of a Kerr + Raman plate
+(the self-test problem, plate length 3 to 6 mm, 200 points, one run after a 4-point warm-up of the same configuration), measured on
+2026-12-01 (see "Machine" below) with <code>dotnet run -c Release --project tools/bench -- ensemble</code>
+(<code>GpuTests.StudyPoints_AsOneDeviceEnsemble_MatchTheCpuStudy</code> checks the results):</p>
+<table>
+<thead>
+<tr>
+<th>case</th>
+<th>CPU, <code>parallel</code> 4</th>
+<th>CPU, <code>parallel</code> 20</th>
+<th>GPU, a stream per point (<code>ensemble: 0</code>, <code>parallel</code> 4), CUDA / OpenCL</th>
+<th>GPU ensemble, CUDA / OpenCL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>scalar, N = 4096</td>
+<td>4.2 s</td>
+<td>1.7 s</td>
+<td>9.5 s / 17.4 s</td>
+<td>1.7 s / 1.7 s</td>
+</tr>
+<tr>
+<td>vector, N = 4096</td>
+<td>5.6 s</td>
+<td>2.4 s</td>
+<td>5.1 s / 7.8 s</td>
+<td>1.7 s / 1.8 s</td>
+</tr>
+<tr>
+<td>scalar, N = 16384</td>
+<td>18.5 s</td>
+<td>12.4 s</td>
+<td>14.3 s / 33.1 s</td>
+<td>7.6 s / 11.0 s</td>
+</tr>
+</tbody>
+</table>
+<p>The ensemble is 3 to 10 times faster than separate streams at N = 4096 and 1.9 to 3.0 times at N = 16384. On this consumer card it matches a fully
+loaded 20-thread CPU at N = 4096 and is 1.6 times faster than it at N = 16384 (CUDA; 1.1 times with OpenCL). A card with full-rate FP64
+(A100, H100) was not measured.</p>
+<p><strong>Machine (all RTX 3060 Ti figures on this page).</strong> Intel Core i7-12700F (12 cores, 20 threads), 16 GB, Windows 11 Home build 26300,
+NVIDIA GeForce RTX 3060 Ti (8 GB, FP64 at 1/64 of FP32, WDDM, driver 610.88, CUDA 13.3), .NET 10.0.402, 2026-12-01. It was an ordinary
+desktop session: the card also drove the display and other programs (browsers, VS Code, the NVIDIA overlay, a game launcher) were open, using about
+1.8 GB of the card's memory and 1 to 6 % of its compute at rest. Each figure is one measurement and was not repeated; read them as
+orders of magnitude and repeat them with the machine otherwise idle before quoting a ratio to two digits.</p>
+<h4 id="several-devices">Several devices<a class="headerlink" href="#several-devices" title="Permanent link">&para;</a></h4>
+<p><code>compute.devices</code> lists the devices that share one study's ensemble, for example <code>"devices": [0, 1]</code> (indices from
+<code>ultrafast devices</code>; <code>device</code> keeps working and is used when <code>devices</code> is absent; the CLI <code>--device</code> overrides the list).
+The points of an ensemble are cut, in their order, into as many contiguous equal parts as the list has entries (7 points over
+3 entries: 2 + 2 + 3); each part runs on its own stream, at the same time as the others, and the results are put back in the
+points' order. Every member of an ensemble is integrated with its own steps and reductions, so the result does not depend on how
+the points are split: it equals the one-device result bit for bit (<code>GpuTests.StudyEnsemble_SplitOverDevices_EqualsOneDeviceBitForBit</code>).
+An index may appear twice; that device then runs two parts on separate streams (this is how the test runs on a machine with one
+device). Devices that are unusable (no double precision) are skipped.</p>
+<ul>
+<li><strong>A failing device.</strong> When a part fails (a driver or out-of-memory error), its points run again, in the same order, over the
+  devices that did not fail, and on the CPU when none is left; the notes of those points say which device failed and where they ran.</li>
+<li><strong>Limits apply to each device.</strong> <code>gpuMemoryLimitBytes</code> is a cap for every listed device: a part above it runs in smaller launches
+  (<code>... does not fit the compute.gpuMemoryLimitBytes cap ...; run as 32 + 32</code>). <code>deviceSlots</code> counts the propagations on each device
+  separately. <code>gpuUtilisation</code> rests each device after its own busy time, so two devices at 0.5 are both busy half of the time.
+  <code>threads</code> still caps the study's <code>parallel</code>.</li>
+<li>Only study ensembles (1-D envelope points that share a grid) are split; single runs, other elements and instrument read-outs use
+  the first usable device of the list.</li>
+<li>Speed: the points of one device's part are fewer, so a device that already holds the whole ensemble in one launch gains nothing
+  from a second one when launch latency is the limit; it helps with large grids and with devices of similar speed (the parts are
+  equal, so a slow device sets the pace). No timing is claimed here.</li>
+</ul>
+<h3 id="fp32-study-mixed-precision">FP32 study (mixed precision)<a class="headerlink" href="#fp32-study-mixed-precision" title="Permanent link">&para;</a></h3>
+<p>The <code>cpu-fp32</code> back-end rounds the input and the result of every nonlinear-operator evaluation, and the linear rate, to
+single precision; FFTs and the stepper arithmetic stay double, so it is a <em>lower bound</em> of the error of a real
+single-precision kernel. Acceptance: energy 1e-6, spectrum L1 1e-4, contrast floor unchanged. <code>tools/bench</code> case <code>fp32</code>,
+run 2026-11-26 on the Apple M3 above:</p>
+<table>
+<thead>
+<tr>
+<th>case</th>
+<th>energy</th>
+<th>spectrum L1</th>
+<th>max abs(dI) / peak</th>
+<th>floor (10th percentile of I / peak)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>spm-plate</code></td>
+<td>3e-10</td>
+<td>7e-10</td>
+<td>3e-9</td>
+<td>7e-33</td>
+</tr>
+<tr>
+<td><code>mpc-argon</code></td>
+<td>6e-10</td>
+<td>1e-9</td>
+<td>1e-8</td>
+<td>7e-10</td>
+</tr>
+<tr>
+<td><code>spatial-kerr</code></td>
+<td>1e-10</td>
+<td>4e-10</td>
+<td>2e-9</td>
+<td>4e-17</td>
+</tr>
+</tbody>
+</table>
+<p>The operator in FP32 meets the energy criterion by three to four orders of magnitude and the spectrum criterion by about
+five. The <strong>floor criterion fails</strong> wherever the intensity floor (of the double-precision run) is below about 1e-8 of the
+peak, which is all three cases: the rounding noise
+(about −85 dB) fills it. So mixed precision is acceptable for energy, spectrum and pulse shape, and is <strong>refused when a
+contrast or pedestal instrument asks for more than about 70 dB of dynamic range</strong>.</p>
+<h3 id="mixed-precision-on-the-gpu">Mixed precision on the GPU<a class="headerlink" href="#mixed-precision-on-the-gpu" title="Permanent link">&para;</a></h3>
+<p><code>"compute": {"precision": "mixed"}</code> on a GPU back-end runs the nonlinear operator of envelope and χ(2) elements (1-D and spatial),
+<strong>including its FFTs</strong>, in single precision; the state, the linear step and the Runge-Kutta combinations stay double.
+It is off by default. A run whose instruments ask for more than 70 dB of dynamic range (<code>contrast</code> and <code>crossCorrelator</code>
+at their defaults, any <code>dynamicRangeDb</code> or detector above 70 dB) is refused with an error; elements with orientational (gas),
+user-response or plasma kernels or a cubic Kerr anisotropy run in double with a note; the CPU back-end ignores the key with a
+warning; studies do not form device ensembles in mixed precision.</p>
+<p>Against the double-precision CPU run, on the RTX 3060 Ti above (CUDA and OpenCL agree;
+<code>GpuTests.MixedPrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria</code> asserts energy 1e-6 and spectrum L1 1e-4 on any
+device):</p>
+<table>
+<thead>
+<tr>
+<th>case</th>
+<th>energy</th>
+<th>spectrum L1</th>
+<th>max abs(dI) / peak</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>spm-plate</code></td>
+<td>4e-10 to 2e-9</td>
+<td>2e-8</td>
+<td>4e-8</td>
+</tr>
+<tr>
+<td><code>mpc-argon</code> (20 passes)</td>
+<td>6e-9 to 8e-9</td>
+<td>1e-6</td>
+<td>7e-5</td>
+</tr>
+<tr>
+<td>N = 3 soliton with a dispersive wave (1 mm, β2 = −10 ps²/km)</td>
+<td>2e-11 to 2e-10</td>
+<td>2e-9</td>
+<td>4e-9</td>
+</tr>
+<tr>
+<td>BBO type-I SHG (1 mm, 200 fs, 20 µJ)</td>
+<td>5e-8 to 8e-8</td>
+<td>2.5e-7</td>
+<td>7e-7 to 8e-7</td>
+</tr>
+</tbody>
+</table>
+<p>Single-precision FFTs make the error grow with the number of steps: the 20-pass cell reaches 7e-5 of the peak intensity,
+three orders above the operator-only emulation. The double-precision path uses cuFFT, the mixed path the built-in
+single-precision FFT. <strong>cuFFT's single-precision plan</strong> exists and is switched on with <code>ULTRAFAST_CUFFT_SINGLE=1</code>; it stays off by default.
+Measured on the RTX 3060 Ti (2026-12-01, <code>dotnet run -c Release --project tools/bench -- mixed</code>, alternating both variants twice, shared desktop): <code>mpc-argon</code> energy
+1.2e-7 and spectrum L1 9.6e-6 with the plan, 7e-9 and 9.4e-7 with the built-in kernels (both inside the criteria of 1e-6 and 1e-4); the strongly
+driven radial SHG of <code>SpatialReducedPrecision</code> (single) rises from 9e-7 to 2.9e-6 of energy (its guard is 3e-6); the scalar N = 4096 plate runs in 0.042 s against
+0.074 s, vector N = 4096 and N = 16384 are also faster in most repeats, the timings of both variants varied by a factor of 2 to 3 between repeats.
+The built-in kernels round their twiddles once from double, which is why they are the default. The mixed path uses the kernels of the single-precision program (the intensity and index
+change of the B-integral are float as well). Measured on 2026-12-01 (Machine: see "Device ensembles for studies"; accuracy
+<code>dotnet run -c Release --project tools/bench -- mixed</code>, rows <code>spm-plate</code> and <code>mpc-argon</code>: energy 2e-9 / 7e-9 to 9e-9, spectrum L1 1.4e-8 /
+1e-6, the same on CUDA and OpenCL).</p>
+<p>Wall time of one run of the GPU self-test plate (5 mm, Kerr + Raman + self-steepening, 100 fs, 2 µJ, window 2 ps; median of 3 after a
+warm-up), same command; speed-up over the CPU (double, managed FFT) in brackets:</p>
+<table>
+<thead>
+<tr>
+<th>problem</th>
+<th>CPU, double</th>
+<th>CUDA, double</th>
+<th>CUDA, mixed</th>
+<th>OpenCL, double</th>
+<th>OpenCL, mixed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>scalar, N = 4096</td>
+<td>0.081 s</td>
+<td>0.117 s</td>
+<td>0.077 s (×1.05)</td>
+<td>0.115 s</td>
+<td>0.088 s (×0.92)</td>
+</tr>
+<tr>
+<td>scalar, N = 16384</td>
+<td>0.343 s</td>
+<td>0.104 s</td>
+<td>0.094 s (×3.6)</td>
+<td>0.140 s</td>
+<td>0.125 s (×2.7)</td>
+</tr>
+<tr>
+<td>scalar, N = 65536</td>
+<td>2.73 s</td>
+<td>0.494 s</td>
+<td>0.379 s (×7.2)</td>
+<td>0.578 s</td>
+<td>0.391 s (×7.0)</td>
+</tr>
+<tr>
+<td>vector, N = 4096</td>
+<td>0.098 s</td>
+<td>0.050 s</td>
+<td>0.033 s (×2.9)</td>
+<td>0.048 s</td>
+<td>0.038 s (×2.6)</td>
+</tr>
+<tr>
+<td>vector, N = 16384</td>
+<td>0.442 s</td>
+<td>0.069 s</td>
+<td>0.079 s (×5.6)</td>
+<td>0.079 s</td>
+<td>0.062 s (×7.1)</td>
+</tr>
+<tr>
+<td>vector, N = 65536</td>
+<td>3.44 s</td>
+<td>0.458 s</td>
+<td>0.430 s (×8.0)</td>
+<td>0.489 s</td>
+<td>0.262 s (×13)</td>
+</tr>
+</tbody>
+</table>
+<p>Mixed is 0.9 to 1.9 times as fast as double on the same device (1.1 to 1.5 times in most rows; on this card the double-precision path
+is cuFFT, which is hard to beat), and does not pay at N = 4096. The device gains over the CPU from N = 16384 upwards.</p>
+<h3 id="single-precision-on-the-gpu">Single precision on the GPU<a class="headerlink" href="#single-precision-on-the-gpu" title="Permanent link">&para;</a></h3>
+<p><code>"compute": {"precision": "single"}</code> on a GPU back-end runs envelope and χ(2) elements, 1-D and spatial (radial, cartesian), with the state, the linear step and
+the nonlinear operator in single precision (FP32), from the same kernel source as double. This lets devices without double
+precision run them: on a Mac, the Apple GPU through <code>"backend": "opencl"</code> or <code>"backend": "metal"</code>. It is off by default. Three details keep it within the
+FP32 study's criteria:</p>
+<ul>
+<li>the state is kept as a compensated pair of FP32 numbers (hi + lo), updated with error-free sums and products; stored plainly,
+  its rounding at every step is a random walk in the energy (8e-7 after 1200 steps of a Kerr plate whose exact energy is constant);</li>
+<li>the linear propagator exp(L h) carries a correction of its rounded norm, which would otherwise change the energy by the same
+  amount at every step;</li>
+<li>the adaptive step error is computed as (h/10)(k4 − k5) (the exact value of the embedded difference), so tolerances below the
+  1e-7 rounding of the state can still be met; the reductions use Kahan sums.</li>
+</ul>
+<p>As for <code>mixed</code>: a run whose instruments ask for more than 70 dB of dynamic range is refused; every run warns with the expected error;
+studies do not form device ensembles; elements with gas, user-defined or plasma responses or a cubic Kerr anisotropy run in double on a
+device with double precision and on the CPU on an FP32-only device (the notes say so); the CPU back-end ignores the key with a warning.
+Runs in double precision never use an FP32-only device.</p>
+<p>Against the double-precision CPU run, measured 2026-11-29 on an Apple M3 (8-core CPU, 16 GB), macOS 27.2.1, .NET 10.0.402,
+on the Apple GPU (OpenCL) and on PoCL 7.2 (CPU OpenCL device); test <code>GpuTests.SinglePrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria</code>,
+which asserts energy 1e-6, spectrum L1 1e-4 and the B-integral to 1e-3 on every device that runs single precision:</p>
+<table>
+<thead>
+<tr>
+<th>case</th>
+<th>energy</th>
+<th>spectrum L1</th>
+<th>max abs(dI) / peak</th>
+<th>accepted steps (double)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>spm-plate</code></td>
+<td>3e-11 to 2e-9</td>
+<td>2e-8</td>
+<td>4e-8</td>
+<td>11 (11)</td>
+</tr>
+<tr>
+<td><code>mpc-argon</code> (20 passes)</td>
+<td>1e-9 to 5e-9</td>
+<td>1e-6</td>
+<td>9e-5</td>
+<td>3523 (3522)</td>
+</tr>
+<tr>
+<td>N = 3 soliton with a dispersive wave</td>
+<td>2e-11 to 9e-11</td>
+<td>2e-9</td>
+<td>6e-9 to 1e-8</td>
+<td>6 (6)</td>
+</tr>
+<tr>
+<td>BBO type-I SHG</td>
+<td>7e-8 to 8e-8</td>
+<td>3e-7</td>
+<td>7e-7 to 8e-7</td>
+<td>79 (79)</td>
+</tr>
+</tbody>
+</table>
+<p>The errors are those of <code>mixed</code> on the same cases: what is left comes from the operator and its FFTs in FP32, not from the state.</p>
+<p><strong>Spatial elements</strong> (2026-11-30, same machine; test <code>GpuTests.SpatialReducedPrecision_EnvelopeAndChi2_MeetTheFp32Criteria</code>,
+<code>dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll SpatialReducedPrecision</code>): energy and spectrum L1
+against the double-precision CPU run, range over the Apple GPU (single), PoCL (single) and PoCL (mixed); the B-integral agrees to 1e-4
+in every case:</p>
+<table>
+<thead>
+<tr>
+<th>case</th>
+<th>energy</th>
+<th>spectrum L1</th>
+<th>max abs(dI) / peak</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>radial Kerr + Raman plate (24 points, N = 256)</td>
+<td>3e-10 to 8e-10</td>
+<td>7e-9 to 9e-9</td>
+<td>2e-8</td>
+</tr>
+<tr>
+<td>cartesian Kerr + Raman plate (16 x 16, N = 128)</td>
+<td>2e-10 to 1.4e-9</td>
+<td>8e-9 to 1.1e-8</td>
+<td>1e-8 to 2e-8</td>
+</tr>
+<tr>
+<td>BBO SHG 5 µJ, radial 16 points</td>
+<td>9e-9 to 2e-8</td>
+<td>3e-8 to 4e-8</td>
+<td>5e-8 to 8e-8</td>
+</tr>
+<tr>
+<td>BBO SHG 10 µJ, radial 16 points</td>
+<td>4e-7 to 5.5e-7</td>
+<td>5e-7 to 6e-7</td>
+<td>4e-6 to 5e-6</td>
+</tr>
+<tr>
+<td>BBO SHG 20 µJ, radial 16 points (B 1.9 rad, 73 % conversion)</td>
+<td><strong>7e-7 to 1.1e-6</strong></td>
+<td>4e-6 to 5e-6</td>
+<td>2e-5</td>
+</tr>
+<tr>
+<td>BBO SHG 20 µJ, cartesian 16 x 16</td>
+<td>1.1e-7 to 1.7e-7</td>
+<td>1.2e-6 to 1.3e-6</td>
+<td>4e-6</td>
+</tr>
+<tr>
+<td>BBO OPA, radial 16 points</td>
+<td>5e-9 to 5e-8</td>
+<td>4e-7</td>
+<td>6e-6 to 8e-6</td>
+</tr>
+</tbody>
+</table>
+<p>The strongly driven radial SHG is the one case at the 1e-6 limit, in <code>single</code> and <code>mixed</code> alike and on every device. It was not traced:
+it is not the transverse transform (the same with the Hankel product in double, and with the matrix split into two floats), not the step
+control (the same with fixed steps), not a conditioning of the output on the input (d ln E_SH / d ln E_in = 0.9), and the 1-D model stays
+below 4e-7 up to B = 12 rad. The double-precision reference of that case has a step error of its own of 6e-5 (adaptive against fixed
+steps). The test asserts 1e-6 on the other cases and guards this one at 3e-6.</p>
+<p>Wall time of one run of the GPU self-test plate (5 mm, Kerr + Raman + self-steepening, 100 fs, 2 µJ, window 2 ps; median of 3
+after a warm-up), the same machine and date, <code>dotnet run -c Release --project tools/bench -- single</code>. CPU in double precision
+(Accelerate FFT), the Apple GPU and PoCL in single precision; speed-up over the CPU in brackets:</p>
+<table>
+<thead>
+<tr>
+<th>problem</th>
+<th>CPU, double</th>
+<th>Apple GPU, single</th>
+<th>PoCL, single</th>
+<th>PoCL, double</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>scalar, N = 4096</td>
+<td>0.30 s</td>
+<td>0.22 s (×1.4)</td>
+<td>0.26 s</td>
+<td>0.25 s</td>
+</tr>
+<tr>
+<td>scalar, N = 16384</td>
+<td>0.67 s</td>
+<td>0.33 s (×2.0)</td>
+<td>1.0 s</td>
+<td>0.38 s</td>
+</tr>
+<tr>
+<td>scalar, N = 65536</td>
+<td>5.8 s</td>
+<td>2.2 s (×2.7)</td>
+<td>3.3 s</td>
+<td>3.1 s</td>
+</tr>
+<tr>
+<td>vector, N = 4096</td>
+<td>0.075 s</td>
+<td>0.070 s (×1.1)</td>
+<td>0.17 s</td>
+<td>0.16 s</td>
+</tr>
+<tr>
+<td>vector, N = 16384</td>
+<td>0.39 s</td>
+<td>0.13 s (×2.9)</td>
+<td>0.28 s</td>
+<td>0.28 s</td>
+</tr>
+<tr>
+<td>vector, N = 65536</td>
+<td>7.4 s</td>
+<td>1.1 s (×6.6)</td>
+<td>4.4 s</td>
+<td>4.9 s</td>
+</tr>
+</tbody>
+</table>
+<p>These timings varied by up to a factor of 2 between two runs of the bench on the same day (the CPU figures most), so read them as
+orders of magnitude: the Apple GPU gains from N = 16384 upwards and gains most for vector fields, and it does not gain at N = 4096.
+PoCL runs on the same CPU cores and is not a speed-up.</p>
+<p><strong>CUDA and OpenCL on the RTX 3060 Ti</strong> (2026-12-01; Machine: see "Device ensembles for studies"), the same command, run on
+the Windows machine: accuracy of <code>spm-plate</code> (energy 3e-11 CUDA, 2e-9 OpenCL; spectrum L1 1.6e-8) and <code>mpc-argon</code> (energy 1.3e-9 / 2.2e-9;
+spectrum L1 9e-7) agrees with the Apple and PoCL rows above. Wall time (median of 3 after a warm-up; speed-up over the CPU in double in brackets):</p>
+<table>
+<thead>
+<tr>
+<th>problem</th>
+<th>CPU, double</th>
+<th>CUDA, single</th>
+<th>CUDA, double</th>
+<th>OpenCL, single</th>
+<th>OpenCL, double</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>scalar, N = 4096</td>
+<td>0.079 s</td>
+<td>0.071 s (×1.1)</td>
+<td>0.108 s</td>
+<td>0.095 s (×0.83)</td>
+<td>0.091 s</td>
+</tr>
+<tr>
+<td>scalar, N = 16384</td>
+<td>0.311 s</td>
+<td>0.091 s (×3.4)</td>
+<td>0.105 s</td>
+<td>0.119 s (×2.6)</td>
+<td>0.131 s</td>
+</tr>
+<tr>
+<td>scalar, N = 65536</td>
+<td>2.52 s</td>
+<td>0.324 s (×7.8)</td>
+<td>0.476 s</td>
+<td>0.363 s (×6.9)</td>
+<td>0.566 s</td>
+</tr>
+<tr>
+<td>vector, N = 4096</td>
+<td>0.098 s</td>
+<td>0.031 s (×3.2)</td>
+<td>0.051 s</td>
+<td>0.039 s (×2.5)</td>
+<td>0.043 s</td>
+</tr>
+<tr>
+<td>vector, N = 16384</td>
+<td>0.428 s</td>
+<td>0.061 s (×7.0)</td>
+<td>0.074 s</td>
+<td>0.062 s (×6.9)</td>
+<td>0.077 s</td>
+</tr>
+<tr>
+<td>vector, N = 65536</td>
+<td>3.16 s</td>
+<td>0.237 s (×13)</td>
+<td>0.439 s</td>
+<td>0.240 s (×13)</td>
+<td>0.486 s</td>
+</tr>
+</tbody>
+</table>
+<p>Single precision is 1.1 to 2.0 times as fast as double on the same device from N = 16384 upwards and does not pay below that. The
+card's FP64 rate is 1/64 of its FP32 rate, yet the double-precision runs are at most 2 times slower than single. That points to runs limited
+by memory traffic and launches rather than by arithmetic (not profiled), so the gain from single precision on a consumer card is much smaller than the
+FP64 ratio.</p>
+<p><strong>Metal</strong> on the same Apple GPU, the same bench on 2026-11-30 (macOS 27.2.1, .NET 10.0.402), with OpenCL on the same GPU in the same
+run. The accuracy rows equal OpenCL's to the last digit (<code>spm-plate</code> energy 1.7e-11, <code>mpc-argon</code> 4.6e-9):</p>
+<table>
+<thead>
+<tr>
+<th>problem</th>
+<th>CPU, double</th>
+<th>Apple GPU, OpenCL, single</th>
+<th>Apple GPU, Metal, single</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>scalar, N = 4096</td>
+<td>0.058 s</td>
+<td>0.099 s</td>
+<td>0.062 s</td>
+</tr>
+<tr>
+<td>scalar, N = 16384</td>
+<td>0.26 s</td>
+<td>0.11 s (×2.3)</td>
+<td>0.21 s (×1.3)</td>
+</tr>
+<tr>
+<td>scalar, N = 65536</td>
+<td>4.6 s</td>
+<td>0.60 s (×7.6)</td>
+<td>0.59 s (×7.7)</td>
+</tr>
+<tr>
+<td>vector, N = 4096</td>
+<td>0.069 s</td>
+<td>0.037 s (×1.9)</td>
+<td>0.028 s (×2.5)</td>
+</tr>
+<tr>
+<td>vector, N = 16384</td>
+<td>0.35 s</td>
+<td>0.066 s (×5.3)</td>
+<td>0.061 s (×5.8)</td>
+</tr>
+<tr>
+<td>vector, N = 65536</td>
+<td>5.0 s</td>
+<td>1.05 s (×4.7)</td>
+<td>0.50 s (×9.9)</td>
+</tr>
+</tbody>
+</table>
+<p>The two are equally fast within the factor-of-2 spread of these timings. Metal commits and waits once per step, as the OpenCL
+queue does when the step error is read back.</p>
+<h2 id="validation">Validation<a class="headerlink" href="#validation" title="Permanent link">&para;</a></h2>
+<ul>
+<li>FFT: the Stockham FFT against radix-2 and the DFT for every power of two
+  (<code>ComputeTests.Stockham_MatchesRadix2AndTheDft_ForEveryPowerOfTwo</code>); the managed provider always works and a native one
+  passes the 1e-12 self-check or says why (<code>ComputeTests.FftProviders_ManagedAlwaysWorks_NativeOnesPassTheSelfCheckOrSayWhy</code>);
+  <code>compute.fft</code> selects the provider and the results agree (<code>ComputeTests.ComputeFftOption_SelectsTheProvider_AndResultsAgree</code>);
+  <code>auto</code> without devices runs on the CPU (<code>ComputeTests.AutoBackend_WithoutDevices_RunsOnTheCpu</code>).</li>
+<li>Device back-ends against the CPU: <code>ultrafast devices --selftest</code> and <code>GpuTests</code> (study ensembles, compiled responses,
+  mixed and single precision; they run where a usable device exists, on a Mac with PoCL, and the single-precision tests also on
+  the Apple GPU).</li>
+<li>Studies against loops: the bench cases print the outputs' digest; the study and the loop agree to 1e-11 relative on
+  the multipass cell (table above).</li>
+</ul>
+<h2 id="benchmarks">Benchmarks<a class="headerlink" href="#benchmarks" title="Permanent link">&para;</a></h2>
+<p>Wall times of complete runs, with the hardware and date of each measurement. They show the order of magnitude, not a
+promise: they depend on the machine, the load and the problem. <code>ultrafast devices --benchmark</code> times your own devices.</p>
+<p><strong>Apple silicon CPU</strong> (Apple M3, 8 cores, 16 GB, macOS, .NET 10, Accelerate FFT; measured 2026-11-18; no script in the
+repository builds this case). A scalar fibre of 0.5 m with Kerr, self-steepening and Raman (200 fs, 5 nJ); median of 5
+runs, the first run excluded:</p>
+<table>
+<thead>
+<tr>
+<th>grid N</th>
+<th>one run</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1024</td>
+<td>42 ms</td>
+</tr>
+<tr>
+<td>4096</td>
+<td>109 ms</td>
+</tr>
+<tr>
+<td>16384</td>
+<td>0.48 s</td>
+</tr>
+<tr>
+<td>65536</td>
+<td>2.3 s</td>
+</tr>
+</tbody>
+</table>
+<p>A 200-point scan of the fibre length over the same fibre (whole study, compile and nominal run included):</p>
+<table>
+<thead>
+<tr>
+<th>grid N</th>
+<th><code>parallel</code> 1</th>
+<th><code>parallel</code> 4</th>
+<th><code>parallel</code> 8</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4096</td>
+<td>19.8 s</td>
+<td>7.2 s</td>
+<td>5.3 s</td>
+</tr>
+<tr>
+<td>16384</td>
+<td>96 s</td>
+<td>36 s</td>
+<td>30 s</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Spatial, large grid.</strong> A 1920 × 1080 single-frequency panel on a 2048 × 1280 grid (modulator, 0.2 m gap, beam
+profile): 2.2 s, and 260 MB held after the run with <code>keepProfiles: "used"</code>, 491 MB with <code>all</code> (Apple M3, 2026-11-26;
+the slow test <code>SpatialStreamingTests.FullPanel_1920x1080_SingleFrequency_RunsWithinTheSpikeBudget</code> prints these
+figures). The same test on 2026-12-01 on the Windows machine (Machine: see "Device ensembles for studies"): 3.75 s, 260 MB
+and 490 MB held; the 1920 × 1080 8-bit <code>slm</code> panel test <code>AoDeviceTests.Slm_FullPanel_1920x1080_8Bit_RunsWithinTheScaleBudget</code> took 5.2 s.</p>
+<p><strong>Gas lines (hitran plugin).</strong> Real H2O and CO2 lines (202 412) on a 2 ns delayed-light grid: one line sum 3.2 s in the baseline, 0.66 s on
+8 threads, 0.002 s when the same air meets the same grid again (a process-wide cache). A cell of 20 gaps, each with its own air: 74-81 s
+in the baseline, 1.5 s now (Apple M3, 2026-11-30 / 2026-12-01). Table, command and what the cache keys on:
+<a href="../../plugins/hitran/#speed">HITRAN plugin, Speed</a>.</p>
+<p><strong>GPU</strong> (RTX 3060 Ti): <a href="#device-ensembles-for-studies">Device ensembles for studies</a> and
+<a href="#mixed-precision-on-the-gpu">Mixed precision on the GPU</a>. <strong>Apple GPU</strong> (M3, single precision):
+<a href="#single-precision-on-the-gpu">Single precision on the GPU</a>. Not measured: a data-centre GPU (full-rate FP64).</p>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Apple GPUs have no double precision: on a Mac the GPU runs only <code>precision: "single"</code> (<code>opencl</code>: envelope and χ(2) elements, 1-D and
+  spatial, without gas, user-defined or plasma responses or a cubic Kerr anisotropy; <code>metal</code>: the same elements); in double
+  precision the CPU with Accelerate is the fast path.</li>
+<li>The .NET Framework 4.8 build has only the managed FFT and no SIMD kernels.</li>
+<li>Two speed-ups were measured and not built. <strong>A cache for the compiled system:</strong> a trial on a 128 × 128 grid costs
+  10 ms including the compile; revisit if a loop over a much larger system shows the compile taking more than 30 % of a
+  trial. <strong>A fully streaming executor</strong> (never holding all transverse frequency slices): the peak memory of a large pulse
+  run is set by the .NET garbage collector, not the propagator (2.7 to 3.4 GB at 1920 × 1080 with 16 stored
+  frequencies, whatever the block size); revisit if a 4096 × 4096 pulse run is needed, and measure it first. Neither
+  measurement is repeated by a test.</li>
+<li>There is no linear fast path (one transfer function, no integration) and no CPU ensemble dimension: a linear element
+  already costs one FFT pair, and the CPU has no launch latency to hide.</li>
+<li>Practical advice: let the grid planner size the grid; <code>"stepper": {"tolerance": 1e-5}</code> is usually enough (that is what
+  <a href="../fidelity/"><code>fidelity: standard</code></a> sets); install FFTW on Windows and Linux; <code>"compute": {"backend": "auto"}</code> is safe to
+  leave on, since without a GPU or for small elements it runs on the CPU.</li>
+</ul>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../extending/" class="btn btn-neutral float-left" title="Extending"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../memory/" class="btn btn-neutral float-right" title="Memory">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../extending/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../memory/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,1034 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/capabilities/" />
+      <link rel="shortcut icon" href="../img/favicon.ico" />
+  <meta name="description" content="What UltrafastEngine can simulate, what it cannot, and the known limitations of version 1.0.0." />
+
+  <title>Capabilities and limits - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../css/theme.css" />
+    <link rel="stylesheet" href="../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../css/brand.css" rel="stylesheet" />
+        <link href="../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Capabilities and limits";
+        var mkdocs_page_input_path = "capabilities.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/capabilities/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Capabilities and limits - UltrafastEngine" />
+  <meta property="og:description" content="What UltrafastEngine can simulate, what it cannot, and the known limitations of version 1.0.0." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/capabilities/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="Capabilities and limits - UltrafastEngine" />
+  <meta name="twitter:description" content="What UltrafastEngine can simulate, what it cannot, and the known limitations of version 1.0.0." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="..">
+          <img src="../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" href="..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" href="#">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../plugins/installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href=".." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Start</li>
+      <li class="breadcrumb-item active">Capabilities and limits</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/capabilities.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../index.html"><img src="../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="capabilities-and-limitations">Capabilities and limitations<a class="headerlink" href="#capabilities-and-limitations" title="Permanent link">&para;</a></h1>
+<p>What UltrafastEngine models, how each part is validated, and what it does not do. Every option mentioned here is
+listed with its unit and default in the <a href="../reference/options/">option reference</a>.</p>
+<h2 id="scope">Scope<a class="headerlink" href="#scope" title="Permanent link">&para;</a></h2>
+<p>UltrafastEngine is built for <strong>table-top, open-air ultrafast optics</strong>: a pulse that travels through mirrors, gratings,
+prisms, lenses, plates, crystals, gain media, gas-filled paths and optical instruments on an optical table, with some
+support for single-mode fibre. It is not a general waveguide, multimode-fibre or laser-cavity design tool, and it does
+not trace rays (geometry comes from element parameters or from ray-traced data you supply, e.g. a group delay table).</p>
+<p>The pulse is a field resolved in time and frequency (both polarisations). The beam enters in one of three ways: through
+its size (an effective area that follows a beam model or the tracked Gaussian beam), as a carried transverse profile on a
+radial or cartesian grid for the elements that need the transverse structure, or as the real carrier-resolved field
+instead of an envelope on a carrier.</p>
+<p>A system is a <strong>sequence</strong> of elements (the default) or a <strong>branched</strong> graph of elements with named ports
+(<a href="../reference/branches/">Branched systems</a>): beam splitters, parallel arms that recombine with the right phase and mode
+overlap, delays, by-products of a crystal routed onwards, and loops.</p>
+<h2 id="supported-elements">Supported elements<a class="headerlink" href="#supported-elements" title="Permanent link">&para;</a></h2>
+<p>Every element type below is declared in <code>src/UltrafastEngine.Core/Schema/BuiltIn*.cs</code>; all keys, units and defaults are
+in the <a href="../reference/options/#elements">option reference</a>. Aliases in brackets.</p>
+<table>
+<thead>
+<tr>
+<th>Element</th>
+<th>What it models</th>
+<th>Documented in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dispersion</code></td>
+<td>linear dispersion from sampled group delay, spectral phase or Taylor coefficients</td>
+<td><a href="../reference/system-file/">System file</a></td>
+</tr>
+<tr>
+<td><code>bulk</code> (<code>medium</code>), <code>gap</code></td>
+<td>propagation in a material or in air (linear, or with Kerr, Raman, plasma and, with a <code>transverse</code> model, diffraction and self-focusing)</td>
+<td><a href="../reference/system-file/">System file</a>, <a href="../reference/nonlinear/">Nonlinear physics</a>, <a href="../reference/transverse/">Spatial models</a></td>
+</tr>
+<tr>
+<td><code>plate</code> (<code>window</code>)</td>
+<td>plane-parallel plate: two surfaces, bulk dispersion, absorption, nonlinearity, ghost replicas</td>
+<td><a href="../reference/components/#plate">Components</a></td>
+</tr>
+<tr>
+<td><code>interface</code> (<code>surface</code>), <code>mirror</code>, <code>grating</code></td>
+<td>Fresnel or coated surface, curved or off-axis mirror, diffraction grating; angle of incidence, s/p phases, clipping, scatter, damage threshold</td>
+<td><a href="../reference/system-file/">System file</a>, <a href="../reference/coatings/">Coatings</a>, <a href="../reference/components/">Components</a></td>
+</tr>
+<tr>
+<td><code>gratingPair</code></td>
+<td>Treacy grating pair (exact dispersion; negative separation is a stretcher)</td>
+<td><a href="../reference/system-file/">System file</a></td>
+</tr>
+<tr>
+<td><code>prism</code></td>
+<td>prism in air: two faces and the glass on the chief ray; angular dispersion of the tracked beam</td>
+<td><a href="../reference/components/#spatio-temporal-couplings">Components</a></td>
+</tr>
+<tr>
+<td><code>chirpedMirror</code></td>
+<td>GDD, TOD, FOD per bounce, with optional GDD ripple</td>
+<td><a href="../reference/system-file/">System file</a>, <a href="../reference/components/#gdd-ripple">Components</a></td>
+</tr>
+<tr>
+<td><code>lens</code></td>
+<td>thin lens, chromatic with a material; acts on a carried profile</td>
+<td><a href="../reference/system-file/">System file</a></td>
+</tr>
+<tr>
+<td><code>aperture</code>, <code>mask</code></td>
+<td>hard or soft aperture; axicon, zone plate, vortex, slit and file masks on the carried profile</td>
+<td><a href="../reference/transverse/#diffraction-and-apertures">Spatial models</a></td>
+</tr>
+<tr>
+<td><code>wavefront</code> (<code>aberration</code>)</td>
+<td>Zernike or random wavefront error and optional focal power</td>
+<td><a href="../reference/components/#aberrations">Components</a></td>
+</tr>
+<tr>
+<td><code>filter</code>, <code>custom</code></td>
+<td>any spectral filter model (transmission and phase)</td>
+<td><a href="../reference/system-file/">System file</a>, <a href="../reference/models/">Models</a></td>
+</tr>
+<tr>
+<td><code>ndFilter</code></td>
+<td>absorptive or reflective neutral-density filter, substrate, ghosts</td>
+<td><a href="../reference/components/#ndfilter">Components</a></td>
+</tr>
+<tr>
+<td><code>waveplate</code>, <code>polarizer</code>, <code>rotator</code>, <code>thinFilmPolarizer</code> (<code>tfp</code>), <code>faradayRotator</code> (<code>faraday</code>)</td>
+<td>Jones-calculus polarisation optics, multi-order and zero-order waveplates, thin-film polarisers, non-reciprocal rotation</td>
+<td><a href="../reference/components/#waveplates">Components</a>, <a href="../reference/coatings/">Surfaces and polarisation</a></td>
+</tr>
+<tr>
+<td><code>beamSplitter</code>, <code>polarizingSplitter</code>, <code>dichroic</code>, <code>leakMirror</code>, <code>delay</code></td>
+<td>splitting, recombination and delay in a Branched system</td>
+<td><a href="../reference/branches/">Branched systems</a></td>
+</tr>
+<tr>
+<td>calculators</td>
+<td>phase matching (<code>ultrafast crystal</code>), time-bandwidth product / transform limit / chirp (<code>ultrafast pulse</code>, <code>ultrafast.calc</code>), Gaussian-beam / mode-matching and nonlinear estimates (<code>ultrafast.calc.beam</code>, <code>.nonlinear</code>, pure Python)</td>
+<td><a href="../reference/calculators/">Calculators</a>, <a href="../reference/crystals/">Crystals</a>, <a href="../reference/pulse-calculator/">Pulse calculator</a></td>
+</tr>
+<tr>
+<td><code>crystal</code></td>
+<td>χ(2): SHG, SFG, DFG, OPA / OPCPA, collinear and non-collinear, birefringent and quasi-phase matching, χ(3) in the crystal</td>
+<td><a href="../reference/crystals/">Crystals</a></td>
+</tr>
+<tr>
+<td><code>fiber</code> (<code>fibre</code>, <code>waveguide</code>)</td>
+<td>single-mode fibre: Taylor betas or a dispersion curve, γ, loss, gain, Raman, noise, soliton and dispersive-wave diagnostics</td>
+<td><a href="../reference/fibers/">Fibres</a></td>
+</tr>
+<tr>
+<td><code>gain</code>, <code>amplifier</code></td>
+<td>pumped gain media (rate equations, spectral saturation, thermal lens, optional stress birefringence, ASE); multipass and regenerative amplifiers</td>
+<td><a href="../reference/gain/">Gain media</a></td>
+</tr>
+<tr>
+<td><code>oscillator</code>, <code>saturableAbsorber</code> (<code>sesam</code>)</td>
+<td>mode-locked oscillators (parametric, Haus, cavity model); SESAM, fast and Kerr-lens absorbers</td>
+<td><a href="../reference/oscillators/">Oscillators</a></td>
+</tr>
+<tr>
+<td><code>resonator</code></td>
+<td>passive resonator around nested elements: round-trip matrix, stability, eigenmode, Fox-Li mode and loss</td>
+<td><a href="../reference/oscillators/#resonators">Oscillators</a></td>
+</tr>
+<tr>
+<td><code>user</code></td>
+<td>your own function of the main beam's spectrum (Python, C#, C)</td>
+<td><a href="../reference/active-elements/#user-elements">Active elements</a></td>
+</tr>
+<tr>
+<td><code>modulator</code></td>
+<td>pixelated modulator: SLM, deformable-mirror surface or tile mask on a cell grid</td>
+<td><a href="../reference/modulator/">Modulator</a></td>
+</tr>
+<tr>
+<td><code>probe</code> (<code>marker</code>)</td>
+<td>a named place for snapshots and instruments; does nothing to the beam</td>
+<td><a href="../reference/system-file/">System file</a></td>
+</tr>
+<tr>
+<td><code>deformableMirror</code>, <code>slm</code>, <code>spectralShaper</code>, <code>aopdf</code> (ao plugin)</td>
+<td>parametric adaptive-optics devices: a deformable mirror and an SLM (cells, influence, stroke, grey levels, liquid-crystal dispersion), a pixelated spectral shaper and an AOPDF; holograms, wavefront control and sensorless optimisers in Python</td>
+<td><a href="../plugins/ao/">AO plugin</a></td>
+</tr>
+<tr>
+<td><code>transform</code> (fitting plugin)</td>
+<td>fittable spectral phase and amplitude, energy, polarisation, contrast, wavefront</td>
+<td><a href="../plugins/fitting/#transform-elements">Fitting plugin</a></td>
+</tr>
+</tbody>
+</table>
+<p>Instruments (energy meter, spectrometer, scope, autocorrelator, FROG, d-scan, cross-correlator, polarimeter, cameras and
+more) are listed in <a href="../reference/instruments/">Instruments</a>.</p>
+<h2 id="what-is-modelled">What is modelled<a class="headerlink" href="#what-is-modelled" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Capabilities</th>
+<th>Validated by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Materials</strong></td>
+<td>Sellmeier, Cauchy, tabulated, expression and callback indices; absolute (vacuum) indices with Ciddor air; the refractiveindex.info database (all formulas, tabulated n / k, pressure and temperature scaling); birefringent crystals; position-dependent Δn(x, y, z)</td>
+<td>Ciddor air at 633 nm, N-BK7 and fused-silica nd, fused-silica GDD / TOD, argon refractivity (2·10⁻⁵ … 3 %)</td>
+</tr>
+<tr>
+<td><strong>Linear optics</strong></td>
+<td>dispersion to all orders from materials or ray-traced group delay; grating pairs (Treacy), chirped mirrors with GDD ripple, filters, apertures; Gaussian beam tracking through lenses, off-axis mirrors (astigmatic) and thermal lenses; spatio-temporal couplings (angular dispersion, spatial chirp, pulse-front tilt; Kostenbauder) from gratings, prisms and tilted plates</td>
+<td>Treacy GDD, sampled stretcher, chirped-mirror GDD, ABCD focusing and off-axis f_t / f_s (10⁻⁴ … 2 %); grating + gap + grating = Treacy GDD (0.1 %), Hebling pulse-front tilt (0.2 %), 4f stretcher GDD = 0</td>
+</tr>
+<tr>
+<td><strong>Surfaces and losses</strong></td>
+<td>Fresnel, thin-film stacks (transfer matrix), AR / HR / GDD / tabulated coatings, clipping, scatter, absorption, ND filters, thin-film polarisers; exact per-mechanism loss budget; peak fluence and LIDT margins</td>
+<td>R + T = 1, Brewster, TIR, quarter-wave AR, Bragg mirror (10⁻⁹ … 10⁻¹²); loss budget closes exactly</td>
+</tr>
+<tr>
+<td><strong>Polarisation</strong></td>
+<td>Jones calculus with s/p basis transport along folded paths; thin and thick waveplates (multi-order, zero-order, compound, birefringent dispersion), polarisers, rotators, Faraday rotators</td>
+<td>waveplates, polariser leakage, periscope basis transport, Faraday double pass</td>
+</tr>
+<tr>
+<td><strong>Ghosts</strong></td>
+<td>double reflections inside plates, windows, ND filters, rods, crystals, gain media and thick lenses, with mode overlap from walk-off and wedge; the replicas are part of the field, so nonlinear elements downstream act on them</td>
+<td>delay 2 n_g d / c and level R², Kerr-generated pre-pulse ∝ B² (example 22)</td>
+</tr>
+<tr>
+<td><strong>Kerr nonlinearity</strong></td>
+<td>SPM / XPM with the full isotropic χ(3) tensor, delayed Raman response (Blow–Wood, Lin–Agrawal, Hollenbeck–Cantrell, user) as a tensor with isotropic and anisotropic parts (nonlinear ellipse rotation, circular vs linear light), self-steepening, user responses n(t, I) in co-moving and lab time; adaptive interaction-picture Runge–Kutta solver</td>
+<td>SPM vs analytic, fundamental soliton, Raman / steepening directions; NER rotation and circular/linear phase vs analytic (≤ 2 %); <strong>pyNLO</strong>: higher-order soliton with and without Raman (&lt; 0.5 %)</td>
+</tr>
+<tr>
+<td><strong>Liquids and cubic crystals</strong></td>
+<td>built-in CS2 (Kedenburg index, electronic plus orientational n2 with a purely anisotropic delayed response) and BaF2; cubic Kerr anisotropy σ with a cut axis and azimuth for cross-polarised-wave generation; a delayed response of any kind can carry an anisotropic fraction up to 1.5 (purely orientational)</td>
+<td>CS2 index and GDD (0.3 %), circular/linear phase and NER against the Hellwarth tensor, XPW ∝ sin²(4β) in a [001] cut; the CS2 n2 and split and the BaF2 n2 and σ are built-in values (see Numerics and models under <a href="#limitations">Limitations</a>)</td>
+</tr>
+<tr>
+<td><strong>Fibres</strong></td>
+<td>Taylor coefficients or dispersion curves, γ or γ(z), a frequency-dependent effective area (Lægsgaard form) and a set shock time, hollow capillaries and tapers (<code>capillary</code>, <code>taper</code>), loss and gain (flat, spectral, scaled to an output; saturated <code>rateEquations</code>), soliton number, fission length, dispersive-wave resonance; one-photon-per-mode noise and a coherence study</td>
+<td>fundamental soliton, D(λ) = Taylor, loss / gain, tapered B-integral, dispersive-wave phase matching; photon number with A_eff(ω), shock steepening against the kinematic solution; <strong>pyNLO</strong> with Lin–Agrawal Raman and gain (&lt; 0.5 %); supercontinuum benchmark (Dudley 2006)</td>
+</tr>
+<tr>
+<td><strong>Gases</strong></td>
+<td>density-scaled refractivity and n₂; rotational Raman of N₂, O₂, CO₂, H₂ and air (tensor response); photo-ionisation (PPT, ADK, Keldysh, MPI) and Drude plasma with avalanche, recombination and ionisation losses</td>
+<td>impulsive rotational response, PPT multiphoton order and tunnelling limit, electron density = ∫W dt, plasma blue shift</td>
+</tr>
+<tr>
+<td><strong>χ(2) crystals</strong></td>
+<td>SHG, SFG, DFG, OPA / OPCPA; birefringent and quasi-phase matching (averaged or domain-resolved, chirped gratings); non-collinear OPA, DFG and SFG, with crossing beams and recorded output angles; walk-off and spatial depletion on grids; phase-matching calculator</td>
+<td>Armstrong tanh², OPA cosh² and Manley–Rowe, sinc² detuning, handbook angles; <strong>pyNLO</strong> DFG in PPLN (&lt; 0.7 %)</td>
+</tr>
+<tr>
+<td><strong>Gain and lasers</strong></td>
+<td>Yb:YAG, Ti:sapphire, Nd:YAG and user media; rate equations with pumping, spectral Frantz–Nodvik saturation, pulse-train steady state, thermal lens; multipass and regenerative amplifiers; mode-locked oscillators (Haus master equation, Kerr-lens, SESAM)</td>
+<td>small-signal gain, Frantz–Nodvik, soliton area theorem, steady-state energy balance</td>
+</tr>
+<tr>
+<td><strong>Spatial models</strong></td>
+<td>radial (Hankel) and cartesian grids per element: diffraction (exact or paraxial) by round and square apertures with an absorbing boundary; Gaussian, flat-top, tophat, square, Hermite-Gauss, Laguerre-Gauss, Bessel-Gauss, Airy and measured near-field beams; axicon, zone-plate, vortex, slit and file masks; self-focusing, Kerr lensing, Zernike and random wavefront errors, vector (Jones) fields, UPPE coupling, ionisation, spatial gain; profiles carried between elements</td>
+<td>Gaussian w(z), M² = 1, lens focus, thin Kerr lens, UPPE = envelope for paraxial beams; apertures vs the Fresnel integral (&lt; 1 % of the peak), Fresnel zones on the axis, Airy and sinc zeros; mode radii, Bessel core, Airy trajectory, zone-plate gain, Young's fringes</td>
+</tr>
+<tr>
+<td><strong>Pixelated modulators and tiled arrays</strong></td>
+<td><code>modulator</code> element (SLM, deformable-mirror surface, tile mask): cell grid with pitch, offset, rotation, fill factor, gaps, quantisation, wrapping, cross-talk (Gaussian or kernel), zero-order leak; maps as arrays, callbacks (no files; a loop reads the callback each trial) or NPZ; chromatic rules <code>opd</code>, <code>fixedPhase</code>, <code>index</code> (liquid-crystal Δn(λ)); coherent tile source (square, hex, ring, explicit; piston, tilt, delay); wavefront-sensor slope maps; frequency streaming and profile retention for 1920 × 1080 panels (<a href="../reference/modulator/">Modulator</a>)</td>
+<td>tilt f θ, thin-lens focus, N-level blaze [sin(π/N)/(π/N)]², replica orders, grating dispersion x₁ ∝ λ, N × peak of N tiles, |Σ e^{iφ}|²/N², delay overlap, streaming = all at once (10⁻¹²)</td>
+</tr>
+<tr>
+<td><strong>Delayed light</strong></td>
+<td>a second, long linear grid (<code>grid.tail</code>) carrying ghosts, mirror-substrate echoes, coating-ripple pedestals, delayed scatter (analytic surface model) and gas-line ring-down next to the nonlinear grid, energy-exact; window planning that names the satellite that does not fit (<a href="../reference/delayed-light/">Delayed light</a>)</td>
+<td>ledger = one large grid (10⁻³ … 10⁻⁵), echo delay 2 n_g d / c, ripple pedestal statistics</td>
+</tr>
+<tr>
+<td><strong>Contrast</strong></td>
+<td>pedestal models of the input (replicas, pre/post-pulses, ASE, spectral phase noise, exponential, or a measured contrast trace); third-order cross-correlator with noise floor, resolution, SHG acceptance</td>
+<td>correlator artefacts, pedestal levels, measured pedestal reproduced</td>
+</tr>
+<tr>
+<td><strong>Instruments</strong></td>
+<td>energy meter, spectrometer, scope, intensity / interferometric autocorrelator, FROG (SHG, polarisation gate, self-diffraction, XFROG), d-scan, contrast, cross-correlator (with a gate-arm option), single-shot time-to-space cross-correlator, polarimeter, cameras (imaging + sensor), wavefront sensor, ideal compressor, conversion, phase-matching curve, delay scan; virtual Wigner, field and space–time probes. Every instrument has its resolution / range parameters, a spectral <code>filter</code>, a <code>detector</code> (calibration, noise, floor, bit depth) and near / far-field <code>sampling</code> through pinholes, fibres or slits, and reports the settings it used. Detectors have spectral response tables, photon counting, saturation and stitched segments, and reusable presets (<a href="../reference/instruments/#detector-presets">Detector presets</a>)</td>
+<td>AC deconvolution, IAC 8:1, FROG marginals with acceptance and resolution, detector reproducibility, pinhole / slit transmissions</td>
+</tr>
+<tr>
+<td><strong>Measured data</strong></td>
+<td>measured input spectra (CSV or arrays; sorted, repeated wavelengths merged, background and threshold, recording resolution deconvolved, Gaussian tails beyond the recorded range); any instrument compared with a recording (CSV / NPZ / JSON curves, 2-D traces, scalar readings; linear or dB) on the recording's own axis and range, at its resolution</td>
+<td>digitised spectra with out-of-order and repeated rows; floor restores the transform limit; overlap-only comparison; resolution matching</td>
+</tr>
+<tr>
+<td><strong>Branched systems, cavities and coherence</strong></td>
+<td>beam splitters, polarising splitters, dichroics, leaky mirrors, delays; interferometers (Mach-Zehnder, Michelson, f-2f) with the carrier phase and mode overlap of the meeting beams; graph loops (<code>ringDown</code>, <code>steadyState</code>); <code>resonator</code>: round-trip matrix, stability, eigenmode, Fox-Li mode and loss; Gaussian-Schell partial coherence as coherent modes; cw sources</td>
+<td>Michelson dark port and fringe period λ/2, Mach-Zehnder fringes vs path difference, Fabry-Perot loop = Airy function, f-2f fringes vs CEP, Kogelnik &amp; Li eigenmode, Fox-Li vs ABCD, N^(−3/2) loss, M² law</td>
+</tr>
+<tr>
+<td><strong>Analysis</strong></td>
+<td>scans (grid, random, Latin hypercube, Sobol), Nelder–Mead optimisation, local and Sobol sensitivities with a frozen grid and prefix caching; FROG (PCGPA, ePIE; SHG, PG, SD, XFROG; multi-trace double FROG) and d-scan retrieval; the Kerr-matched mode of a multi-pass cell (<code>cellMode</code>); Gerchberg-Saxton wavefront retrieval; fits of transforms and parameters to measured data, backward propagation (fitting plugin)</td>
+<td>B ∝ L scans, elasticities, Sobol indices; retrieval of chirped pulses (duration, GDD)</td>
+</tr>
+</tbody>
+</table>
+<p>Test details: <a href="../contributing/testing/">Testing and validation</a>. Synthetic measurements with known answers to try the analysis
+tools: <a href="../assets/">Assets</a>.</p>
+<h3 id="common-questions">Common questions<a class="headerlink" href="#common-questions" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Free electrons in solids (high-energy lasers in crystals and glass)?</strong> Yes in bulk elements, plates, windows and fibres: Keldysh (or MPI)
+  photo-ionisation across the band gap, avalanche, recombination, and the Drude index with inverse-bremsstrahlung absorption, in the 1-D,
+  carrier-resolved and spatial models (<a href="../reference/ionization/">Ionisation</a>), and in χ(2) crystal elements (one rate per field at its own carrier; CPU only; band gaps
+  of BBO, LBO, KDP, KTP and LiNbO₃ are estimates from the transmission edge). Ionisation that cannot matter is skipped automatically in bulk elements, with a note.</li>
+<li><strong>Does circular light become elliptical on a mirror at an angle?</strong> Yes when the mirror is a real surface: bare glass or metal (a material
+  with n and k), a thin-film stack, or a <code>table</code> coating with s and p phases; checked against the Fresnel equations. An ideal mirror (no
+  coating) and <code>ideal</code> / <code>ar</code> / <code>gdd</code> coatings give s and p the same phase and keep circular light circular. Silver, gold and aluminium are built in (a published table, Rakić 1998);
+  other metals come from refractiveindex.info.</li>
+<li><strong>Self-steepening?</strong> On by default in every nonlinear model (the (1 + Ω/ω₀) factor, shock time 1/ω₀), with a per-element switch.</li>
+<li><strong>Do thick optics add dispersion?</strong> Plates and windows, thick waveplates (different group delay on the two axes), thin-film polariser
+  substrates, Faraday crystals, lenses with <code>thicknessM</code>, and polarisers (Glan prisms) with <code>material</code> and <code>thicknessM</code> do. Ideal polarisers and
+  beam splitters do not: put a <code>plate</code> of their glass in the path (<a href="../reference/components/#glass-in-polarisers-and-lenses">Glass in polarisers and lenses</a>).</li>
+<li><strong>Is the B-integral averaged?</strong> <code>bIntegralRad</code> is the on-axis peak; pulse- and beam-averaged values are reported beside it for 1-D elements
+  (<a href="../reference/nonlinear/">Nonlinear</a>).</li>
+</ul>
+<h2 id="plugins">Plugins<a class="headerlink" href="#plugins" title="Permanent link">&para;</a></h2>
+<p>Capabilities that depend on outside software or are not needed by everyone are plugins, discovered at start-up:</p>
+<ul>
+<li><strong>fitting</strong> — <code>transform</code> elements (fittable spectral phase and amplitude, energy, polarisation, replicas, phase
+  noise, ASE pedestals, wavefront errors, with passivity, causality and smoothness constraints); fits to the
+  instruments' recorded data (the core's <code>measured</code> comparisons) with
+  Levenberg–Marquardt, CMA-ES or MCMC (or your own estimator), priors, instrument-response parameters, three result
+  layers (simulated, inferred, believed), an influence map and provenance; a fitted system file for new inputs; and
+  backward propagation of a measured field to the input.</li>
+<li><strong>zemax</strong> — exports a sequential OpticStudio system to a system file. It needs OpticStudio Professional or Premium on Windows
+  and your own ZOS-API assemblies (<a href="../plugins/zemax/">Zemax plugin</a>).</li>
+<li><strong>coatings</strong> — complex reflection and transmission, group delay, GDD and TOD of multilayer coatings; design generators (Bragg, chirped, double-chirped, Gires-Tournois); Monte Carlo manufacturing tolerances; stack fits to measured reflectance and GDD; the nonlinear levels of a coating (<a href="../plugins/coatings/">Coatings plugin</a>).</li>
+<li><strong>gpu</strong> — CUDA and OpenCL compute back-ends for 1-D and spatial envelope propagation (double precision by default; <code>compute.precision: "mixed"</code> evaluates the nonlinear operator of 1-D envelope and χ(2) elements in single precision, <code>"single"</code> also the state and the linear step, so FP32-only GPUs such as Apple's run them), and native CPU
+  FFTs (Apple Accelerate, FFTW) (<a href="../plugins/gpu/">GPU</a>).</li>
+<li>
+<p><strong>hitran</strong> — gas absorption and dispersion from HITRAN line lists (Voigt lines, TIPS partition sums) in air gaps and
+  <code>environment.air</code>, checked against HAPI for H₂O, CO₂ and O₂ (<a href="../plugins/hitran/">HITRAN</a>).</p>
+</li>
+<li>
+<p><strong>ao</strong> — the parametric adaptive-optics elements <code>deformableMirror</code>, <code>slm</code>, <code>spectralShaper</code> and <code>aopdf</code> and their algorithms (<a href="../plugins/ao/">AO plugin</a>).</p>
+</li>
+<li><strong>twin</strong> — the digital twin of a lab project: a multi-condition fit, validation against held-out conditions and prediction with credible bands (<code>ultrafast twin</code>, the MCP tools <code>twin_init</code>, <code>twin_fit</code>, <code>twin_validate</code>, <code>twin_predict</code>, <code>twin_design</code>, <code>twin_track</code>; <a href="../plugins/twin/">Twin plugin</a>).</li>
+</ul>
+<p>Anyone can add element types, instruments, models, run modes, retrieval methods, compute back-ends and CLI commands
+the same way (<a href="../reference/plugins/">Plugin system</a>).</p>
+<h2 id="customisation">Customisation<a class="headerlink" href="#customisation" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Every physical ingredient is a <strong>model</strong> — data, an expression or a function in C#, Python or C — and can be
+  replaced per material, per element or globally, from the run spec, without editing the system file
+  (<a href="../reference/models/">Models and overrides</a>).</li>
+<li><strong>User elements</strong> and <strong>user responses</strong> are functions that receive the field
+  (<a href="../reference/active-elements/#user-elements">Active elements</a>, <a href="../reference/extending/">Extending</a>).</li>
+<li>The FFT and the compute back-end (where nonlinear segments run) are replaceable (<a href="../reference/speed/">Speed</a>).</li>
+</ul>
+<h2 id="limitations">Limitations<a class="headerlink" href="#limitations" title="Permanent link">&para;</a></h2>
+<p>Each item says what happens, where, and what to do about it. By area: <a href="#optical-layout">optical layout</a>,
+<a href="#physics">physics</a>, <a href="#numerics-and-models">numerics and models</a>, <a href="#data">data</a>, <a href="#software">software</a>, then the
+<a href="#known-limitations">known limitations of version 1.0.0</a> (platforms and hardware, example numbers, physics limits).
+The <a href="../roadmap/">roadmap</a> says which are planned to close.</p>
+<h3 id="optical-layout">Optical layout<a class="headerlink" href="#optical-layout" title="Permanent link">&para;</a></h3>
+<ul>
+<li>No ray tracing. Geometry enters through element parameters or through ray-traced data you supply (traced group delay, angles); prism pairs and Martinez stretchers need traced group delay.</li>
+<li><a href="../reference/branches/">Branched systems</a>: mode overlap of meeting beams assumes simple Gaussian beams at one plane and
+  ignores M²; a linked crystal port takes the strongest packet only; merged carried profiles share one transverse shape
+  per stored frequency; a graph loop has one direction (a linear cavity is written as separate forward and return
+  entries); <code>resonator</code> is a nested sequence, not a graph.</li>
+<li>A crystal makes by-products (the idler of an OPA, for example). In a Sequential system they are recorded but not
+  propagated; in a Branched system each is an output port that can be routed on.</li>
+<li>Partial coherence is one run per coherent mode, with no coupling between modes in nonlinear elements.</li>
+</ul>
+<h3 id="physics">Physics<a class="headerlink" href="#physics" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Beam tracking handles simple astigmatism (principal axes x and y). The tracked beam stays Gaussian: a thermal lens is
+  applied as a graded-index duct per slice, the parabola that fits it best over the beam (its aberration and gain narrowing need a spatial
+  model), and the dispersion of spatio-temporal couplings is applied to fourth order (GDD, TOD, FOD). A multipass amplifier puts its thermal lens on the
+  tracked beam only when given the path between passes; a regenerative amplifier the same way, with an integer <code>roundTrips</code> and the free path
+  between passes (the cavity's own optics are not part of the tracked beam).</li>
+<li>One-dimensional elements do not change the beam shape: self-focusing above the critical power and aberration effects
+  need a spatial model (the engine warns). Carried profiles take angular dispersion only with
+  <code>physics.spatioTemporal</code> = <code>"profile"</code>, on cartesian grids.</li>
+<li>Thermal stress birefringence of a gain rod (<code>thermalLens.stress</code>, cubic hosts such as YAG) is the beam-averaged result
+  for a uniformly heated rod: a depolarised fraction moved between x and y, not the four-lobed pattern. It is off by
+  default, and the thermal lens itself is radial with no end-face bulging.</li>
+<li>Fibres are single-mode. Within one <code>fiber</code> element the dispersion is z-independent; use several elements for a dispersion
+  that changes along z (γ(z) is supported). The bore of a <code>taper</code> is cut into uniform segments. Saturated gain (<code>rateEquations</code>)
+  is checked against the closed form of the integrated rate equations; no measured fibre amplifier is in the test suite.</li>
+<li>The carrier-resolved field mode is scalar (one polarisation; a y component is propagated linearly with a warning).</li>
+<li>ASE in amplifiers is one-dimensional, in the signal polarisation, and covers the simulated time window only.</li>
+<li>The nonlinear coating (the fitting plugin's <code>coating</code> operator) takes its free carriers from the time-resolved internal field of the stack (Level 1.5): within 1.4 % of the 1-D FDTD's density and 5 % of its blue shift from 30 fs up on quarter-wave, double-chirped and Gires-Tournois mirrors. Its Kerr phase still assumes the stack answers at once and is within 10 % of the FDTD only while the stack's largest group delay over the band is below half the pulse duration (1.85 times the FDTD's B for 30 fs on a double-chirped mirror). Against a carrier-resolved first-order reference without the FDTD's period average it is within 0.5 %. The Level 1.5 carriers are first order in the carrier change (5 % low density and 7 % low blue shift at a change of 0.05 of the field; warns above 0.05) and run on the CPU only. It reports chi on every bounce and warns outside the measured ranges and when the time window is too short for the light the stack stores; check such mirrors with <code>coatings.nonlinear_compare</code> (<a href="../plugins/coatings/#where-level-1-holds">Where Level 1 holds</a>).</li>
+<li>The Drude plasma index is applied frequency by frequency in all three models (envelope, carrier-resolved, spatial) as the first-order expansion in the density; a density that changes within an optical cycle is resolved in the ionisation rate, not in the Drude response.</li>
+</ul>
+<h3 id="numerics-and-models">Numerics and models<a class="headerlink" href="#numerics-and-models" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The Kerr-lens beam of a <code>kerrLens</code> element is carried to later 1-D elements, not to active elements (crystals, gain, spatial elements), couplings or an element with its own <code>beam</code>; they keep their compile-time beam. Use <code>transverse: radial</code> where the beam must follow the Kerr lens.</li>
+<li>A lens has dispersion only when it has <code>thicknessM</code>; its glass is a uniform slab (a note warns when a lens has a material but no thickness). Set <code>thicknessM</code> to the centre thickness.</li>
+<li>Domain-resolved QPM at the default stepper tolerance (1e-6) is about 4e-4 from the converged field in a 1 mm PPLN crystal; set <code>stepper.tolerance</code> to 1e-8 for quantitative work. Fixed steps (<code>rk4ip</code>) ignore domain walls and warn.</li>
+<li>Mixed and single precision are refused above 70 dB of instrument dynamic range (FP32 fills the contrast floor below about -85 dB); the run uses double precision with a note. Use <code>compute.precision: "double"</code> for contrast curves below that floor.</li>
+<li>A pulse of about one optical cycle broadened by SPM until its spectrum reaches zero frequency (for example 10 fs at 2 µm, B = 3) is propagated with the positive-frequency equation: the nonlinear drive stops at zero frequency and the energy is kept. The third harmonic and the coupling to the conjugate field are left out, so the shape there depends on how the light near zero frequency is modelled (the projection alone moves the power profile by 6 % of the peak against the envelope formula); the engine warns (<code>zeroFrequency</code>); the spatial models do the same. The carrier-resolved model (<code>physics.fieldMode: "carrier"</code>) keeps them; give the medium its dispersion there, because in a dispersionless medium the full field forms a carrier shock near B = 1/4.</li>
+<li>The transverse profile of a spatial element is stored at <code>spectralSamples</code> frequencies (default 48) on lattice bins. A snapped and an unsnapped lattice put them at different places relative to the pulse, so a long nonlinear cell can differ at the per-cent level between the two (0.4 % in B for the 36-bounce Schulte cell); with every bin stored they agree to 1e-7. Converge <code>spectralSamples</code> (and the stepper tolerance) before you quote 1e-3.</li>
+<li>A continuous-wave source is one frequency-grid line. The engine shifts the lattice so that a bin sits exactly on the requested carrier; writing <code>snapCarrier: true</code> restores the snapped lattice that carrier-resolved models need. A pulse is built at the requested carrier as an offset of the snapped lattice.</li>
+<li>The grid planner adds the memory of Raman and orientational delayed responses to the window; a generic <code>timeResponse</code> or a gas rotational revival is not planned for, so give a window that holds them.</li>
+<li>The 1-D crystal coupling takes one beam radius, at the middle of the crystal. For a beam that diverges inside the crystal the z-averaged overlap differs (2.9 % less gain for a 40 µm seed with its waist at the entrance face, Rayleigh range 5.5 mm, 5 mm crystal); put the waist at mid-crystal (<code>zWaistM</code>) or use a transverse model. The tracked-beam overlap of crossing beams in a non-collinear crystal is a Gaussian-overlap estimate (a 2° crossing at 64 / 150 µm radii costs about half of the collinear gain); use a transverse model when it matters.</li>
+<li>The cubic Kerr anisotropy (cross-polarised waves) runs in the 1-D envelope and spatial models, on the CPU and (double precision) the GPU, and in the carrier-resolved model with Kerr and Raman only (a time response or a rotational response with σ ≠ 0 in carrier mode is a compile error). Single and mixed precision and study ensembles do not take it: the run uses double precision or the CPU with a note. Where <code>σ</code> exceeds 2 the critical-power ratio can come out at or below zero without a message; check <code>peakPowerOverCritical</code> there.</li>
+<li><code>singleShotCorrelator</code> maps position to delay and applies the crossing geometry's window and resolution; with <code>model: "propagated"</code> it propagates the crossed beams through the crystal (conversion efficiency, depletion, walk-off along the depth) with flat-top beams across the overlap (no beam envelope). Air scatter, stripe filters, reflection spikes and fibre-array readout are not modelled.</li>
+<li><code>cellMode</code> handles round beams and peak power; it is a command and Python function, not an element option.</li>
+<li>Built-in values that are not checked against the original sources: CS2 n2, orientational fraction and time constants; BaF2 n2 and σ.</li>
+</ul>
+<h3 id="data">Data<a class="headerlink" href="#data" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Nonlinear coefficients, Raman dephasing times, gain cross sections and ionisation parameters are literature values
+  with typical spreads of 10–30 %; override them for quantitative work. The built-in TGG index and the MgO:LN
+  temperature coefficient are approximate; BiBO has no built-in d tensor.</li>
+<li>No fibre database: give the fibre's dispersion and γ.</li>
+</ul>
+<h3 id="software">Software<a class="headerlink" href="#software" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The Python package is <code>ultrafast-engine</code> (<code>pip install ultrafast-engine</code>; pre-releases of version 1.0.0 are on PyPI, and the final 1.0.0 is published only on the project owner's go-ahead): a platform-independent wheel that runs the managed engine and needs
+  the .NET 10 runtime. A NativeAOT build (no .NET at run time, no plugin folders) is a platform wheel of the release where one is published, and otherwise comes from source (<code>--python-engine native</code>). There is no NuGet package.</li>
+<li>GPU back-ends (<code>gpu</code> plugin: CUDA, OpenCL) run 1-D envelope and spatial envelope propagation (with the rotational Raman
+  of gases and <code>expression</code> / two-photon / extra-Kerr time responses); response callbacks, position-dependent properties, carrier-resolved fields, spatial χ(2) models, amplifiers and ionisation in spatial elements run on the CPU (1-D χ(2) crystals and ionisation in 1-D envelope elements run on the device). Apple GPUs
+  (no double precision) run only with <code>compute.precision: "single"</code>, and only 1-D envelope and χ(2) elements; otherwise macOS uses the Accelerate FFT on the CPU (<a href="../plugins/gpu/">GPU</a>).</li>
+</ul>
+<h2 id="known-limitations">Known limitations<a class="headerlink" href="#known-limitations" title="Permanent link">&para;</a></h2>
+<p>What is open in version 1.0.0, each with what to do about it. The
+<a href="../roadmap/">roadmap</a> says which are planned to close.</p>
+<p><strong>Platforms and hardware outside the routine test runs</strong></p>
+<ul>
+<li><strong>Platforms.</strong> The test suite runs in CI on Linux. It is also run by hand on macOS arm64 (no macOS runner is available to
+  the repository) and on Windows 11, where the <code>net48</code> build runs on the .NET Framework 4.8 and the CUDA and OpenCL tests run on an
+  NVIDIA RTX 3060 Ti. AMD and Intel OpenCL devices and data-centre NVIDIA cards are not covered. Check a GPU run against the CPU
+  (<code>compute</code> back-end off) when the device is new to you.</li>
+<li><strong>Zemax.</strong> The plugin's ZOS-API calls are tested against a fake OpticStudio. The checks that need a licensed OpticStudio are in
+  <code>plugins/zemax/HARDWARE-CHECKLIST.md</code> in the repository: the member names, the layout of the Zernike (ZERN) data, the units of ENPD /
+  EXPD and the sign of the optical path difference (<code>opdSign</code>, default -1). If the sign check (step 4b) gives the opposite sign, set
+  <code>"opdSign": 1</code> and report it (<a href="../plugins/zemax/">Zemax plugin</a>).</li>
+</ul>
+<p><strong>Numbers in the examples</strong></p>
+<ul>
+<li><strong>Example numbers follow three numerical rules of 1.0.0.</strong> The carrier frame follows the pulse carrier, so group delays are referenced to it. The Raman kernel
+  is normalised to unit sum on the time grid, so <code>spatial-kerr</code> gives B = 1.55 rad and a wavefront radius of -70 mm. Free electrons born
+  from a tunnelling rate take their drift energy (the <code>filament</code> example loses 8.1 % of its energy to ionisation in the frequency-resolved model). The
+  <code>contrast-chain</code> curve flattens onto the correlator's own floor of -56.5 dB.</li>
+<li><strong>Chaotic cases differ between machines.</strong> A case with a large B (the <code>supercontinuum</code> example, B = 118 rad) is sensitive to rounding: Linux and macOS differ in the fourth digit. The examples quote fewer digits for such cases; do the same when you compare.</li>
+<li><strong>The shock time of 0.56 fs</strong> in the <code>supercontinuum</code> example is taken from a secondary source that quotes Dudley, Genty and Coen (Rev. Mod. Phys. 78, 2006); the paper itself was not checked. The test checks the engine's own consistency (soliton number, dispersive-wave resonance), not the published spectrum. Leave <code>shockTimeS</code> at its default
+  1/omega0 (0.443 fs at 835 nm) if you do not need to match that paper.</li>
+</ul>
+<p><strong>Physics limits</strong></p>
+<ul>
+<li><strong>Memory estimate.</strong> The estimate counts what a run holds (the state of a nonlinear spatial element as 10 arrays); it is a planning figure. In the tests the memory a finished run retains lies between 0.1 and 1 times the estimate, but the peak during a run can be several times higher and, for some nonlinear spatial elements, up to ten times
+  (the garbage collector releases large arrays late). Size large spatial runs by hand as well, and set <code>compute.memoryLimitBytes</code> (<a href="../reference/memory/">Memory</a>).</li>
+<li><strong>Carrier-resolved Raman.</strong> The delayed (Raman) index follows the cycle-averaged intensity, so the 2 omega0 part of the squared field does not drive it. For an 8 µm
+  carrier in silica that part is about 3 % of the delayed response. The error is smaller for shorter carrier wavelengths; accept the 3 % or use the envelope model when the Raman part must be exact.</li>
+<li><strong><code>selfSteepening: false</code> in the carrier-resolved model.</strong> Every frequency is driven with the prefactor omega0/c, so harmonics come out a third of their
+  physical size (the engine notes it on the element when 3 omega0 is in the band). Leave self-steepening on when harmonics matter (<a href="../reference/nonlinear/">Nonlinear</a>).</li>
+<li><strong>Spatial model at zero frequency.</strong> The spatial (transverse) model keeps its drive off omega &lt;= 0 as the 1-D model does, and raises the <code>zeroFrequency</code> flag when a spectrum reaches there (about one optical
+  cycle, strong broadening). The GPU spatial kernel has no such mask yet: run those cases on the CPU, or use <code>physics.fieldMode: "carrier"</code> (<a href="../reference/nonlinear/">Nonlinear</a>).</li>
+<li><strong>Carrier-resolved ionisation.</strong> Electrons born at the field crests keep an excess of drift energy of about 110 / S² (S samples per cycle; 25 % at 21 samples). The run warns below 33 samples per cycle for argon-like cases; at lower field or higher ionisation potential the 10 % point lies at more samples and no warning is given. Raise <code>physics.fieldHarmonic</code> to 12 or more where the plasma's energy loss matters (<a href="../reference/ionization/">Ionisation</a>).</li>
+<li><strong>Two-trace multiFrog retrieval.</strong> A reference SHG trace plus one XFROG trace can end in a wrong-direction minimum with the default start. Set <code>initialPhaseSpreadRad</code> (default 0.1) wide, run several <code>seed</code>s, or add the SHG-FROG of the test pulse (<a href="../reference/retrieval/">Retrieval</a>).</li>
+</ul>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../concepts/" class="btn btn-neutral float-left" title="Concepts"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../roadmap/" class="btn btn-neutral float-right" title="Roadmap">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../concepts/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../roadmap/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "..";</script>
+    <script src="../js/theme_extra.js"></script>
+    <script src="../js/theme.js"></script>
+      <script src="../search/main.js"></script>
+      <script src="../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

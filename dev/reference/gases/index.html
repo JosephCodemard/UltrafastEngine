@@ -1,0 +1,834 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/reference/gases/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="Gases Gas materials are built-in names (He, Ne, Ar, Kr, Xe, N2, O2, CO2, H2, Air) or a material with a gas block at any pressure and temperature. They carr..." />
+
+  <title>Gases - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Gases";
+        var mkdocs_page_input_path = "reference/gases.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/reference/gases/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Gases - UltrafastEngine" />
+  <meta property="og:description" content="Gases Gas materials are built-in names (He, Ne, Ar, Kr, Xe, N2, O2, CO2, H2, Air) or a material with a gas block at any pressure and temperature. They carr..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/reference/gases/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="Gases - UltrafastEngine" />
+  <meta name="twitter:description" content="Gases Gas materials are built-in names (He, Ne, Ar, Kr, Xe, N2, O2, CO2, H2, Air) or a material with a gas block at any pressure and temperature. They carr..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" >Elements and instruments</a>
+    <ul class="current">
+                <li class="toctree-l2"><a class="reference internal" href="../components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2 current"><a class="reference internal current" href="#">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Reference</li>
+          <li class="breadcrumb-item">Elements and instruments</li>
+      <li class="breadcrumb-item active">Gases</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/reference/gases.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="gases">Gases<a class="headerlink" href="#gases" title="Permanent link">&para;</a></h1>
+<p>Gas materials are built-in names (<code>He</code>, <code>Ne</code>, <code>Ar</code>, <code>Kr</code>, <code>Xe</code>, <code>N2</code>, <code>O2</code>, <code>CO2</code>, <code>H2</code>, <code>Air</code>) or a material with a
+<code>gas</code> block at any pressure and temperature. They carry an index, an electronic n2, the rotational Raman response of
+molecules, and ionisation data. A <code>gap</code> is air by default; this page also describes how the laboratory air reaches it.</p>
+<pre class="highlight"><code class="language-jsonc">"materials": {
+  "argon2bar": { "gas": { "species": "Ar", "pressureBar": 2.0, "temperatureK": 293.15 } },
+  "n2cell":    { "gas": { "species": "N2", "pressureBar": 1.5 }, "rotationalRaman": { "dephasingTimeS": 60e-12 } },
+  "air":       { "gas": { "species": "Air", "pressureBar": 1.01325 } }
+}</code></pre>
+<h2 id="keys">Keys<a class="headerlink" href="#keys" title="Permanent link">&para;</a></h2>
+<p>The keys that matter; every key with its default is in the <a href="../options/">option reference</a>.</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>where</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gas</code></td>
+<td><a href="../options/#material"><code>material</code></a> (<a href="../options/#gas"><code>gas</code></a>)</td>
+<td><code>species</code>, <code>pressureBar</code>, <code>temperatureK</code></td>
+</tr>
+<tr>
+<td><code>rotationalRaman</code></td>
+<td><code>material</code></td>
+<td><code>false</code>, or <code>{species, pressureBar, temperatureK, dephasingTimeS}</code>; on by default for N2, O2, CO2, H2 and air</td>
+</tr>
+<tr>
+<td><code>n2</code>, <code>index</code></td>
+<td><code>material</code></td>
+<td>override the catalogue's electronic n2 or index</td>
+</tr>
+<tr>
+<td><code>environment.air</code></td>
+<td>system file (<a href="../options/#air"><code>air</code></a>)</td>
+<td><code>temperatureC</code>, <code>pressurePa</code>, <code>humidity</code> (0 to 1), <code>co2ppm</code>, <code>applyToGaps</code>, or an index model with <code>kind</code></td>
+</tr>
+<tr>
+<td><code>air</code></td>
+<td><code>gap</code></td>
+<td>this gap's air, overlaid on <code>environment.air</code></td>
+</tr>
+<tr>
+<td><code>gas</code>, <code>pressurePa</code>, <code>temperatureK</code>, <code>relativeHumidity</code> or <code>dewPointK</code>, <code>co2Ppm</code></td>
+<td>system file (<a href="../options/#environment"><code>environment</code></a>)</td>
+<td>the gas of every gap and its state: <a href="#the-environment">The environment</a></td>
+</tr>
+<tr>
+<td><code>regions</code></td>
+<td><code>environment</code> (<a href="../options/#environmentregion"><code>environmentRegion</code></a>)</td>
+<td>places where the state differs (a gas-filled or sealed cell)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="model">Model<a class="headerlink" href="#model" title="Permanent link">&para;</a></h2>
+<h3 id="catalogue">Catalogue<a class="headerlink" href="#catalogue" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>index</th>
+<th>electronic n2 (1 bar, 273 K)</th>
+<th>rotational Raman</th>
+<th>ionisation potential</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>He, Ne, Ar, Kr, Xe</td>
+<td>Börzsönyi 2008 fits</td>
+<td>3.5e-25 ... 8.0e-23 m²/W</td>
+<td>none (atoms)</td>
+<td>24.59 ... 12.13 eV</td>
+</tr>
+<tr>
+<td>N2</td>
+<td>Börzsönyi 2008</td>
+<td>8.0e-24</td>
+<td>B = 1.990 cm⁻¹, Δα = 0.70 Å³, even:odd = 2:1, T2 = 100 ps</td>
+<td>15.58 eV</td>
+</tr>
+<tr>
+<td>O2</td>
+<td>Zhang 2008</td>
+<td>1.03e-23</td>
+<td>B = 1.438 cm⁻¹, Δα = 1.14 Å³, odd J only, T2 = 80 ps</td>
+<td>12.07 eV</td>
+</tr>
+<tr>
+<td>CO2</td>
+<td>Bideau-Mehu 1973</td>
+<td>1.4e-23 (±50 %)</td>
+<td>B = 0.390 cm⁻¹, Δα = 2.10 Å³, even J only, T2 = 50 ps</td>
+<td>13.78 eV</td>
+</tr>
+<tr>
+<td>H2</td>
+<td>Peck &amp; Huang 1977</td>
+<td>6.9e-24 (±30 %)</td>
+<td>B = 59.3 cm⁻¹, Δα = 0.30 Å³, ortho:para = 3:1, T2 = 300 ps</td>
+<td>15.43 eV</td>
+</tr>
+<tr>
+<td>Air</td>
+<td>Ciddor 1996</td>
+<td>8.5e-24</td>
+<td>N2 + O2 by mole fraction</td>
+<td>N2 and O2 channels</td>
+</tr>
+</tbody>
+</table>
+<p>T2 is the dephasing time at 1 bar and 293.15 K. The index and the electronic n2 scale with the density,
+p T_ref / (p_ref T). The values are literature values good to 10-30 %; override any of them in the material (<code>n2</code>,
+<code>index</code>, <code>rotationalRaman</code>). Their sources and status are in the <a href="../materials-catalogue/">material catalogue</a>.</p>
+<h3 id="rotational-raman-molecular-orientation">Rotational Raman (molecular orientation)<a class="headerlink" href="#rotational-raman-molecular-orientation" title="Permanent link">&para;</a></h3>
+<p>Linear molecules align in the field: an index change that builds up over about 100 fs, persists, and revives at the
+rotational period 1/(2Bc) (8.4 ps for N2). The engine computes it from the rigid-rotor density matrix to first order,
+with thermal populations, nuclear-spin weights and centrifugal distortion:</p>
+<p>Δ⟨cos²θ⟩(t) = ∫ χ(t − t') F(t') dt',  χ(τ) = (4/15ħ) Σ_J (J+1)(J+2)/(2J+3) (p_J − p_{J+2}) sin(ω_J τ) e^{−τ/T2},</p>
+<p>with F = Δα I / (2 n₀ c ε₀) and the dephasing time T2 = T2(1 bar) / p[bar] × √(T / 293.15 K) (<code>dephasingTimeS</code>
+replaces it). Light polarised along the field sees Δn_∥ = N Δα Δ⟨cos²θ⟩ / (2 n₀ ε₀), perpendicular light −1/2 of that.
+For arbitrary polarisation the response is a tensor,</p>
+<p>Δn_ij = R ⊛ [ (3/2) Re(A_i A_j*) − (1/2) δ_ij |A|² ],</p>
+<p>so it acts on the polarisation itself (nonlinear ellipse rotation, XPM between x and y) and circular light sees 1/4 of
+the linear response. Its time integral is the adiabatic orientational n2: for N2 at 1 bar and 293 K the
+high-temperature formula N Δα² / (4 c ε0² 15 kT) gives 2.6e-23 m²/W, 3.5 × the electronic n2 at that density. Long
+pulses (≳ 1 ps) see n2_electronic + n2_rotational; femtosecond pulses see mostly the electronic part plus a delayed,
+red-shifting response. <code>ultrafast materials show N2</code> prints both.</p>
+<p>The response is on by default for N2, O2, CO2, H2 and air whenever <code>physics.raman</code> is true (switch it off with the
+material's <code>"rotationalRaman": false</code> or an element's <code>"raman": false</code>). It works in 1-D, on spatial grids (scalar and
+vector) and in carrier-resolved mode (it follows the cycle-averaged intensity).</p>
+<p><strong>Time window.</strong> The kernel R(t) is applied as a zero-padded, linear convolution of the intensity on the window (exact
+bin integrals of every line). Light anywhere in the window sees the whole history of the index change, and nothing
+wraps around, so the grid planner adds no room for the revivals or for T2 (hundreds of ps at 1 bar). A revival acts
+on light that is there at that time: a probe or a satellite at 8.4 ps behind the pulse, which the window holds
+already. The window of a short pulse in air or N2 is therefore the window it would have without the response.</p>
+<h3 id="air-in-the-gaps">Air in the gaps<a class="headerlink" href="#air-in-the-gaps" title="Permanent link">&para;</a></h3>
+<p>A <code>gap</code> is air by default, and "Air" is the Ciddor index at 20 °C, 101 325 Pa, dry, 450 ppm CO2. The system's
+<code>environment.air</code> (temperature, pressure, relative humidity 0 to 1, CO2) by default supplies only the air used for data
+quoted <em>relative to air</em> (OpticStudio exports). To make it the air of <strong>every gap</strong> (and of every other use of the name
+"Air"), switch it on:</p>
+<pre class="highlight"><code class="language-jsonc">"environment": { "air": { "temperatureC": 24, "pressurePa": 100500, "humidity": 0.45, "applyToGaps": true } }</code></pre>
+<p>It is off by default; a note in the result says when it is on. A gap can override it:
+<code>{"id": "g", "type": "gap", "lengthM": 2.0, "air": {"humidity": 0.2}}</code> (the gap's keys overlay the environment's). <code>air</code>
+may also name another index model with <code>"kind"</code>: the <a href="../../plugins/hitran/">hitran plugin</a> adds the absorption lines and
+the dispersion of H2O, CO2 and O2 (a model that provides both an index and an absorption is used for both). Python:
+<code>build.air(...)</code>, <code>build.environment(air=...)</code>, <code>build.gap(..., air=...)</code>.</p>
+<h3 id="the-environment">The environment<a class="headerlink" href="#the-environment" title="Permanent link">&para;</a></h3>
+<p>The <code>environment</code> block can also hold the <strong>state of the gas</strong> in the beam path, which makes the gaps (and every element whose
+material is "Air") that gas:</p>
+<pre class="highlight"><code class="language-jsonc">"environment": {
+  "gas": "air",                    // "air", a species ("N2", "Ar", ...) or a mixture {"N2": 0.8, "O2": 0.2} of mole fractions
+  "pressurePa": 100500, "temperatureK": 295.0,
+  "dewPointK": 283.15,             // humidity of air as a dew point; or "relativeHumidity" (0 to 1): RH = Svp(Td) / Svp(T)
+  "co2Ppm": 420,
+  "regions": [ { "name": "argon cell", "elements": ["cell*"], "gas": "Ar", "pressurePa": 2.0e5 } ]
+}</code></pre>
+<p>Giving any of <code>gas</code>, <code>pressurePa</code>, <code>temperatureK</code>, <code>relativeHumidity</code>, <code>dewPointK</code> or <code>co2Ppm</code> switches it on for every gap; the
+defaults are the built-in air (20 °C, 101 325 Pa, dry, 450 ppm), so the keys you leave out keep that value, and a system without
+the keys does not change. They replace the matching keys of <code>environment.air</code>; giving them <strong>together with</strong> <code>environment.air</code>
+and <code>applyToGaps: true</code> is an error (it would describe the air twice).</p>
+<p>What follows the state, all from one gas material (<code>MaterialLibrary.Gas</code>): the <strong>index</strong> (Ciddor for air, with humidity and CO2;
+Börzsönyi, Zhang or Bideau-Mehu for the others), the <strong>electronic n2</strong> (scaled with the density p T_ref / (p_ref T)) and the
+<strong>rotational Raman response</strong> (Boltzmann populations at T, dephasing time scaled with 1/p and √T), and the <strong>ionisation</strong> data of
+the species. A mixture adds the refractivities and the n2 of its species at their partial pressures (both are linear in the
+density) and takes the rotational response of the whole composition (only the molecular share contributes). The
+<a href="../../plugins/hitran/">hitran plugin</a> follows the state too: put <code>{"kind": "hitran", ...}</code> in <code>environment.air</code> (without
+<code>applyToGaps</code>) and the lines are computed at the environment's temperature, pressure, humidity and CO2, so the water column
+density N_w L = x_w p L / (k T) is what sets the free-induction decay. Lines belong to air: in another gas the plugin is not
+used and a note says so.</p>
+<p><strong>Regions.</strong> A region gives the elements it covers, by <code>elements</code> (ids; a trailing <code>*</code> matches a prefix, as in
+<a href="../models/#overrides">overrides</a>) or by <code>zRangeM</code> <code>[z0, z1]</code> along the beam path (the sum of the <code>lengthM</code> of the elements before an
+element is its z). A <code>zRangeM</code> selects whole elements by their middle; an element that sticks out of the range produces a warning
+(split the element at the boundary). The keys of a region replace the environment's; regions apply in file order, so a later
+region wins; a gap's own <code>air</code> is applied last. A gas-filled cell is a region with its own gas and pressure on the gaps between
+its windows.</p>
+<p><strong>Report.</strong> Each element with an environment gets a run note: the gas, p, T, relative humidity, water mole fraction, CO2, and for
+air the water column density N_w L in m⁻², with the region's name. Python: <code>build.environment(gas=..., pressure_pa=..., regions=[
+build.environment_region(elements=[...], gas=...)])</code>.</p>
+<h3 id="ionisation">Ionisation<a class="headerlink" href="#ionisation" title="Permanent link">&para;</a></h3>
+<p>Gases can ionise: see <a href="../ionization/">Ionisation and plasma</a>.</p>
+<h3 id="refractiveindexinfo-pages">refractiveindex.info pages<a class="headerlink" href="#refractiveindexinfo-pages" title="Permanent link">&para;</a></h3>
+<p>Any gas page of the refractiveindex.info database works as an index (formula 6 pages are scaled to your pressure and
+temperature from the page's SPECS): see <a href="../materials/#refractiveindexinfo-pages">Materials</a>.</p>
+<h2 id="validation">Validation<a class="headerlink" href="#validation" title="Permanent link">&para;</a></h2>
+<p><code>GasTests</code>:</p>
+<ul>
+<li>the adiabatic orientational n2 of N2 and O2 against the isolated-molecule high-temperature limit
+  N Δα² / (4 c ε0² 15 kT), 3 %; for N2 the rotational n2 exceeds 2 × the electronic one
+  (<code>RotationalRaman_AdiabaticLimitMatchesIsolatedMoleculeTheory</code>);</li>
+<li>revivals at the rotational period 1/(2Bc), 5 % (<code>RotationalRaman_RevivalsAtTheRotationalPeriod</code>);</li>
+<li>a weak probe 8.38 ps behind a 100 fs pump in 1 m of N2: its phase across the full revival equals k0 L (R ⊛ I)(t) of
+  the pump to 2 % of the 3 rad swing; a window that ends before the revival (4 ps) gives the same centroid shift and
+  rms broadening as one four times larger, 1e-6
+  (<code>RotationalRaman_RevivalActsOnAProbeAtTheRevival_AndTheWindowNeedsNoRoomForIt</code>);</li>
+<li>long-pulse SPM uses the total n2, and circular light sees 1/4 of the linear rotational n2 (Hellwarth tensor), 3 % and
+  5 % (<code>RotationalRaman_LongPulseSpmUsesTheTotalN2_AndCircularSeesAQuarter</code>);</li>
+<li><code>n2Scale</code> scales the rotational response too, 1e-6 (<code>N2Scale_In1D_ScalesTheRotationalRamanToo</code>);</li>
+<li>the environment (<code>EnvironmentTests</code>): the built-in air reproduced by the default state, 1e-21 s; an N2 gap equals the library's N2 at that
+  p and T in index, n2 and rotational n2, 1e-12; <strong>N2 against air at the same pressure</strong>: refractivity 1.5-2.5 % higher (Börzsönyi 2008
+  against Ciddor 1996), n2 ratio 8.0 / 8.5 (catalogue), both linear in p; the B-integral and delay of an N2 gap in the engine, 1e-3 and 2 %;
+  the dew point against the vapour pressures of water (1228 Pa at 10 °C, 2339 Pa at 20 °C), 0.5 %; mixtures; an argon cell by region and by
+  <code>zRangeM</code>; <strong>water free-induction decay proportional to the water column</strong> (equal columns give equal tails, 1e-3; a doubled column
+  gives four times the tail power, 3 %; the dew point path equals the RH path);</li>
+<li>published refractivities of the gases, 2 % (<code>Gases_IndicesOfNewSpecies</code>); refractiveindex.info formulas and tables
+  (<code>RefractiveIndexInfo_*</code>).</li>
+</ul>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The rotational response is first order in the field (no saturation of the alignment, no rotational heating), with one
+  dephasing time per species.</li>
+<li>The electronic n2 values are good to 10-30 % (CO2 ±50 %, H2 ±30 %).</li>
+<li>Environment: <code>environment.air</code> keys (and its <code>kind</code>) are the base of the state once any state key is given, but a gap's own <code>air</code> <code>kind</code> is not used there; <code>zRangeM</code> and the reported water column use the <code>lengthM</code> written in the file (not sweeps or overrides); the gas is uniform in an element (split an element to change gas inside it); water vapour does not dilute the dry-air n2
+  and Raman (about 2 % at 20 °C and full humidity); the hitran lines exist for air only; a mixture's ionisation uses all its species at
+  their fractions, its n2 the catalogue values (±20 %); humidity is air-only (ignored, with no note, for other gases).</li>
+<li>The built-in air has no absorption lines; use the <a href="../../plugins/hitran/">hitran plugin</a> for them.</li>
+</ul>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../materials-catalogue/" class="btn btn-neutral float-left" title="Material catalogue"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../fibers/" class="btn btn-neutral float-right" title="Fibres and waveguides">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../materials-catalogue/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../fibers/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

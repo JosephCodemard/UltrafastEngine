@@ -1,0 +1,998 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/plugins/hitran/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="HITRAN plugin: gas lines in the air The hitran plugin adds line-by-line absorption and dispersion of air: H2O (required), CO2 and O2 (optional), from HITRA..." />
+
+  <title>HITRAN - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "HITRAN";
+        var mkdocs_page_input_path = "plugins/hitran.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/plugins/hitran/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="HITRAN - UltrafastEngine" />
+  <meta property="og:description" content="HITRAN plugin: gas lines in the air The hitran plugin adds line-by-line absorption and dispersion of air: H2O (required), CO2 and O2 (optional), from HITRA..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/plugins/hitran/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="HITRAN - UltrafastEngine" />
+  <meta name="twitter:description" content="HITRAN plugin: gas lines in the air The hitran plugin adds line-by-line absorption and dispersion of air: H2O (required), CO2 and O2 (optional), from HITRA..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" href="../">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" href="#">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Plugins</li>
+      <li class="breadcrumb-item active">HITRAN</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/plugins/hitran.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="hitran-plugin-gas-lines-in-the-air">HITRAN plugin: gas lines in the air<a class="headerlink" href="#hitran-plugin-gas-lines-in-the-air" title="Permanent link">&para;</a></h1>
+<p>The <code>hitran</code> plugin adds line-by-line <strong>absorption and dispersion</strong> of air: H2O (required), CO2 and O2 (optional), from
+<a href="https://hitran.org">HITRAN</a> line lists, as the air of your system. Water lines near 1 µm are only a few GHz wide, so they
+ring behind a femtosecond pulse for hundreds of picoseconds; with <a href="../../reference/delayed-light/"><code>grid.tail</code></a> that ring-down
+is carried without a nanosecond window on the nonlinear grid.</p>
+<p>The line data are <strong>not</strong> part of the plugin or the engine: HITRAN has its own terms of use. You download them once.</p>
+<h2 id="install-and-get-the-data">Install and get the data<a class="headerlink" href="#install-and-get-the-data" title="Permanent link">&para;</a></h2>
+<p>The plugin ships with the engine packages (<code>--plugins hitran</code>; the NativeAOT C library and the Python hosted engine have it
+compiled in). Download the lines with the HITRAN API (<code>pip install hitran-api</code>; the module is <code>hapi</code>, or <code>hapi2</code> in the newer
+release):</p>
+<pre class="highlight"><code class="language-bash">python -m ultrafast_hitran download H2O                       # 6500-14000 cm-1 (714-1538 nm), main isotopologues
+python -m ultrafast_hitran download H2O CO2 O2 --dir ./hitran --numin 6500 --numax 14000</code></pre>
+<p>(An isotopologue the server has no lines for in the range is skipped with a message; the download fails only when no line is found at all.)</p>
+<pre class="highlight"><code class="language-python">import ultrafast_hitran as hit
+hit.download(["H2O"], numin=6500, numax=14000)                 # writes ~/.ultrafast/hitran/H2O.csv</code></pre>
+<p>The files are looked up in the working directory, <code>dataDir</code>, <code>$ULTRAFAST_HITRAN_DIR</code> and <code>~/.ultrafast/hitran</code>. Both the CSV
+written by the downloader (HAPI column names <code>molec_id, local_iso_id, nu, sw, a, gamma_air, gamma_self, elower, n_air, delta_air</code>)
+and HITRAN's own 160-character <code>.par</code> records are read. Main isotopologues are downloaded: H2O 161, 181, 171, 162; CO2 626,
+636, 628, 627; O2 66, 68, 67. (Whether the HITRAN API's package name and its <code>fetch</code> signature are as assumed here could not
+be checked without a network: the downloader is tested with a fake API, so please report any mismatch.)</p>
+<h2 id="use">Use<a class="headerlink" href="#use" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-jsonc">// system file
+"environment": { "air": { "kind": "hitran", "applyToGaps": true,
+                          "temperatureC": 22, "pressurePa": 101325, "humidity": 0.45, "co2ppm": 420,
+                          "species": { "H2O": true, "CO2": true } } }
+// run spec
+"grid": { "tail": { "windowS": 2e-9 } }          // the carrier is not snapped with a tail: it stays on the line you chose</code></pre>
+<pre class="highlight"><code class="language-python">from ultrafast import build as b
+import ultrafast_hitran as hit
+env = b.environment(air=hit.air(humidity=0.45, temperature_c=22, species=hit.species(h2o=True, co2=True)))
+system = b.system("cell", [b.gap("g1", 10.0)], environment=env)
+spec = b.run_spec(b.pulse(1.03e-6, 150e-15, energy=1e-6), grid=b.grid(tail=b.tail_grid(window_s=2e-9)))</code></pre>
+<p>C and C++ (<code>ultrafast.h</code>) take the same JSON; the plugin is registered when the library loads. A single gap can override the
+air (<code>"air": {"humidity": 0.2}</code> on the <code>gap</code>).</p>
+<table>
+<thead>
+<tr>
+<th>key of the <code>hitran</code> air</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>temperatureC</code>, <code>pressurePa</code>, <code>humidity</code> (0..1), <code>co2ppm</code></td>
+<td>20, 101325, 0, 450</td>
+<td>state of the air: Ciddor index and the number densities</td>
+</tr>
+<tr>
+<td><code>species</code></td>
+<td><code>{"H2O": true}</code></td>
+<td><code>true</code>, a file name, or <code>{file, moleFraction, partitionExponent}</code> per species (H2O, CO2, O2)</td>
+</tr>
+<tr>
+<td><code>rangeCm1</code></td>
+<td><code>[6500, 14000]</code></td>
+<td>lines kept (cm-1)</td>
+</tr>
+<tr>
+<td><code>cutoffCm1</code></td>
+<td>25</td>
+<td>each line is evaluated within this distance of its centre</td>
+</tr>
+<tr>
+<td><code>baseIndex</code></td>
+<td><code>ciddor</code></td>
+<td>the smooth index; <code>vacuum</code> leaves it out (n = 1 + lines)</td>
+</tr>
+<tr>
+<td><code>dataDir</code>, <code>lineScale</code></td>
+<td></td>
+<td>folder of the line files; a factor on all line strengths</td>
+</tr>
+<tr>
+<td><code>applyToGaps</code></td>
+<td>false</td>
+<td>use this air as the "Air" of every gap (<code>environment.air</code> only)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The lines follow the environment.</strong> With the <a href="../../reference/gases/#the-environment">environment keys</a> (<code>pressurePa</code>,
+<code>temperatureK</code>, <code>relativeHumidity</code> or <code>dewPointK</code>, <code>co2Ppm</code>, regions) the plugin's air takes its state from them: write
+<code>"environment": {"relativeHumidity": 0.45, "air": {"kind": "hitran"}}</code> (no <code>applyToGaps</code>). The free-induction decay of the water
+lines is proportional to the water column density N_w L (the run notes give it).</p>
+<p><strong><code>environment.air</code> is opt-in.</strong> Without <code>applyToGaps: true</code> the <code>environment.air</code> block does what it always did (it only
+supplies the air used for data quoted relative to air), so existing results do not change. When it is on, a note in the
+result says so, and <code>gap</code> elements may override it with their own <code>air</code>.</p>
+<h2 id="what-the-model-is">What the model is<a class="headerlink" href="#what-the-model-is" title="Permanent link">&para;</a></h2>
+<p>For each line the complex Voigt line shape <code>F = w(z) / (gamma_D sqrt(pi))</code>, <code>z = (nu - nu0 + i gamma_L) / gamma_D</code>
+(<code>w</code> the Faddeeva function, Weideman's rational approximation) gives <strong>both</strong> parts, so absorption and dispersion are
+Kramers-Kronig consistent by construction (exp(-iωt) convention, n &gt; 1 below a line):</p>
+<pre class="highlight"><code class="language-text">alpha(nu) = n_d S Re F                 intensity absorption, 1/cm            kappa = n_d S Re F / (4 pi nu)
+Dn(nu)    = - n_d S Im F / (4 pi nu)   (nu in cm-1)</code></pre>
+<ul>
+<li>Strength: <code>S(T) = S(296 K) [Q(296)/Q(T)] exp(-c2 E'' (1/T - 1/296)) [1 - exp(-c2 nu/T)] / [1 - exp(-c2 nu/296)]</code>.</li>
+<li>Pressure width (HWHM): <code>gamma_L = (296/T)^n_air [gamma_air (p - p_self) + gamma_self p_self]</code>, pressure in atm. Shift: <code>nu0 = nu + delta_air p</code>.</li>
+<li>Doppler HWHM: <code>nu0 sqrt(2 k T ln2 / (m c^2))</code> (H2O at 1 µm and 296 K: 0.014 cm-1, FWHM 0.85 GHz).</li>
+<li>Number density <code>n_d = x p / (k T)</code>; the water-vapour mole fraction comes from the relative humidity with the CIPM-2007 saturation
+  pressure (the same formula as the Ciddor index).</li>
+<li>The lines are cut at <code>+-cutoffCm1</code>; there is <strong>no continuum absorption</strong>; the smooth Ciddor index stays.</li>
+</ul>
+<p><strong>Approximations to know about.</strong></p>
+<ul>
+<li><strong>Partition sums.</strong> The downloader also writes <code>&lt;NAME&gt;.partition.csv</code> (<code>iso,T,Q</code>, 100-500 K in 1 K steps, the TIPS sums of <code>hapi.partitionSum</code> for
+  each isotopologue it fetched). When that file lies next to the line file (or <code>partitionFile</code> names it) the strengths are scaled with the real
+  <code>Q(296)/Q(T)</code> per isotopologue; the description of the model says "TIPS partition sums". Without it the model falls back to
+  <code>(T/296)^1.5</code> for H2O and <code>(T/296)</code> for CO2 and O2 (or your <code>partitionExponent</code>), which neglects the vibrational part and can be a percent or more off
+  away from 296 K. The tables are not bundled (they are data you generate), and a temperature outside the table is an error.</li>
+<li><code>delta_air</code> is not temperature dependent; widths use a single <code>n_air</code>; no line mixing, no speed dependence.</li>
+<li>Water lines are broader at 1 atm than the Doppler width: the Lorentz half width is about 0.1 cm-1 (3 GHz) for typical lines
+  (check <code>gamma_air</code>, <code>gamma_self</code> of your lines), so the ring-down lasts a few 1/(2 pi gamma) = 50 ps e-folds.</li>
+<li>The frame of a propagation step is referenced to the smooth index, not to the line (<a href="../../reference/delayed-light/#the-frame-of-a-narrow-line">why</a>).</li>
+</ul>
+<h2 id="fid-and-line-response-diagnostics">FID and line-response diagnostics<a class="headerlink" href="#fid-and-line-response-diagnostics" title="Permanent link">&para;</a></h2>
+<p>The command <code>hitran.fid</code> answers the questions behind a pedestal after the pulse: how much energy do the lines put into a time window,
+which band or molecule is responsible, how fast does it decay and how does that change with pressure. It is a linear calculation on its own grid
+(no propagation run): the lines multiply the pulse spectrum by <code>H(w) = exp(i w Dn L / c - alpha L / 2)</code> and the <strong>FID</strong> is the field the lines add,
+<code>fid(t) = IFT[ A(w) (H(w) - 1) ]</code>. The smooth index of the air (Ciddor) is not part of it, so time is measured from the intensity centroid of the
+input pulse. Use it to see which lines matter, then confirm with a full run (<code>grid.tail</code>); the two agree (see Validation).</p>
+<pre class="highlight"><code class="language-python">import ultrafast_hitran as hit
+air = hit.air(humidity=0.45, temperature_c=22, species=hit.species(h2o=True, co2=True), cutoff_cm1=50, apply_to_gaps=False)
+r = hit.fid(air, 10.0, {"centerWavelengthM": 1.03e-6, "durationFwhmS": 100e-15, "energyJ": 1e-6}, window_s=2e-9,
+            windows_s=[(10e-12, 100e-12), (100e-12, 900e-12)],
+            bands=[{"name": "930-980 nm", "rangeNm": [930, 980]}], pressures_pa=[0.5e5, 1e5, 2e5])
+r["windows"], r["components"], r["decay"], r["lines"], r["pressureScan"]</code></pre>
+<p>The same JSON goes to <code>ultrafast.command</code>, the C API (<code>uf_command</code>) and the CLI: <code>{"command": "hitran.fid", "air": {...}, "lengthM": 10, "pulse": {...}, ...}</code>.</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>air</code></td>
+<td>required</td>
+<td>the hitran air block (as in <code>environment.air</code>; <code>applyToGaps</code> is ignored)</td>
+</tr>
+<tr>
+<td><code>lengthM</code>, <code>pulse</code></td>
+<td>required</td>
+<td>path length through the air; the pulse as in the run spec (<code>energyJ</code> only sets the unit of the reported energies, default 1 uJ)</td>
+</tr>
+<tr>
+<td><code>windowS</code>, <code>dtS</code></td>
+<td>1e-9, pulse duration / 6</td>
+<td>the grid: total time window (rounded up to a power of two of steps) and step. Windows must stay inside 95 % of the half window, or the FID wraps round onto the pulse (an error says so)</td>
+</tr>
+<tr>
+<td><code>windowsS</code></td>
+<td>10-100 ps, 100 ps to 0.9 of the half window</td>
+<td><code>[[t0, t1], ...]</code>, seconds after the pulse</td>
+</tr>
+<tr>
+<td><code>fitWindowS</code></td>
+<td>the first window</td>
+<td>where the decay time is fitted (a straight line through ln of the FID power)</td>
+</tr>
+<tr>
+<td><code>bands</code></td>
+<td>none</td>
+<td><code>[{name, rangeNm or rangeCm1}]</code>: only the lines whose centre lies in the band</td>
+</tr>
+<tr>
+<td><code>byMolecule</code></td>
+<td>true</td>
+<td>with more than one species, one component per molecule</td>
+</tr>
+<tr>
+<td><code>pressuresPa</code></td>
+<td>none</td>
+<td>repeats the fit and the first window at other pressures with the same relative humidity (the water partial pressure then stays fixed, so the Lorentz width is proportional to the pressure only when <code>gamma_self</code> equals <code>gamma_air</code>; CO2 and O2 keep their mole fractions)</td>
+</tr>
+<tr>
+<td><code>topLines</code></td>
+<td>10</td>
+<td>how many lines to list</td>
+</tr>
+<tr>
+<td><code>returnTrace</code></td>
+<td>false</td>
+<td>adds <code>traceTimeS</code> and <code>traceFidPowerRelPeak</code> (FID power over the pulse peak power, at most 4096 points)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What comes back.</strong></p>
+<ul>
+<li><code>windows</code>: energy of the FID in each window (<code>energyJ</code>, and <code>energyFraction</code> of the pulse energy), <code>absorbedFraction</code>: the part of the pulse
+  energy the lines remove, <code>sum |A|^2 (1 - exp(-alpha L)) / sum |A|^2</code>, which is the spectral overlap of the pulse with the line set.</li>
+<li><code>components</code>: each band or molecule alone: its window energies and its <strong>share</strong>, the overlap of its FID with the total FID divided by the total
+  FID energy. Fields add, energies do not: shares of a partition (all bands, or all molecules) add to 1 while the lines are optically thin
+  (<code>alpha L &lt;&lt; 1</code>), and the sum drifts from 1 when they are not. A band holds only the lines whose centre is in it, so a strong line just outside
+  the band acts through its wings only if you widen the band.</li>
+<li><code>decay</code>: the fitted e-fold of the power (<code>intensityEfoldS</code>) and of the field (<code>fieldEfoldS</code>, twice that) and the rms of the residual of
+  ln(power). Several lines beat, and the residual then says the fit is not one exponential.</li>
+<li><code>lines</code>: the lines with the largest FID amplitude, strongest first: centre, Lorentz and Doppler half widths (cm-1), strength (cm-2),
+  optical depth at the centre, <code>initialFieldRelPeak</code> (initial FID field over the pulse peak field, from the line strength and the pulse spectrum
+  at the line) and the Lorentz decay times <code>lorentzFieldEfoldS = 1 / Gamma</code> and <code>lorentzPowerEfoldS = 1 / (2 Gamma)</code>, <code>Gamma = 2 pi c gamma_L</code>.</li>
+<li><code>pressureScan</code>: the fitted decay time against pressure, and the Lorentz e-fold of the strongest line (ranked by initial amplitude, not necessarily the line that drives the fitted window).</li>
+</ul>
+<p><strong>The analytic limit.</strong> One Lorentzian line (half width <code>gamma_L</code>, <code>Gamma = 2 pi c gamma_L</code>) in the optically thin limit (<code>alpha0 L &lt;&lt; 1</code>) and a
+pulse much shorter than <code>1 / Gamma</code> give, after the pulse,</p>
+<pre class="highlight"><code class="language-text">|fid(t)| = (alpha0 L Gamma / 2) |A(w0)| exp(-Gamma t),     alpha0 Gamma / 2 = 1e4 c S      (S in cm-2, c in m/s, alpha0 in 1/m)</code></pre>
+<p>with <code>|A(w0)|</code> the amplitude spectrum of the pulse at the line (<code>sqrt(W) s</code>). The field decays with <code>1 / Gamma</code> and the power with <code>1 / (2 Gamma)</code>.
+The initial amplitude depends on the line strength only, not on its width: pressure broadening shortens the FID and does not raise it.
+A Doppler width multiplies the decay by <code>exp(-(Gamma_D t)^2 / (4 ln 2))</code> (<code>Gamma_D = 2 pi c</code> times the Doppler half width, in rad/s; the pulse must also be flat across the Doppler width), which is why air lines (Lorentz half width about 0.1 cm-1, Doppler half width about 0.016 cm-1)
+are not simple exponentials at long times. <code>lorentzFieldEfoldS</code> and <code>opticalDepthAtCentre</code> of the line list ignore the Doppler width.</p>
+<p><strong>What to watch for.</strong></p>
+<ul>
+<li>The default <code>cutoffCm1</code> of 25 truncates the wings of every line, which adds a ripple to the FID, growing relative to the decaying signal at times of several <code>1 / Gamma</code>; raise the cutoff (and keep it inside the grid span) when you compare with analytic values. The reply gives the cutoff used.</li>
+<li>The step must cover the pulse bandwidth: lines outside the grid's band are not seen (the default step is a sixth of the pulse duration).</li>
+<li>The frequency resolution is <code>1 / windowS</code>: a window shorter than a few <code>1 / Gamma</code> does not resolve the narrow lines.</li>
+</ul>
+<h2 id="speed">Speed<a class="headerlink" href="#speed" title="Permanent link">&para;</a></h2>
+<p>The cost of the model is the line sum: one complex Voigt value w(z) per line and frequency bin within <code>cutoffCm1</code> of the line. Kramers-Kronig
+costs nothing extra (the same w(z) gives n and alpha), and building the grid is negligible. With real lines (202 412 H2O and CO2 lines,
+6500-14000 cm-1) a 2 ns delayed-light grid (N = 262 144, step 0.017 cm-1) needs about 3.5 x 10^8 values of w(z).</p>
+<p><strong>What the plugin does about it.</strong></p>
+<ul>
+<li><strong>Parallel sum over frequency bins.</strong> Each block of 512 bins is summed by one thread, over the lines whose cutoff window contains the bin
+  (found by two pointers on the sorted line centres), in the order of the centres. The result does not depend on the number of threads and,
+  on an ascending axis (every engine grid), equals the serial loop over lines bit for bit; an unsorted axis is sorted first. The thread count follows the engine's (<code>ParallelismSettings.MaxDegreeOfParallelism</code>).</li>
+<li><strong>Per-line quantities once per gas state.</strong> Strength, Lorentz and Doppler widths and the Voigt prefactor are computed once per
+  (temperature, pressure, composition, line scale); line files and partition files are parsed once per (path, size, last-write time, range).</li>
+<li><strong>Identical air paths share one line sum.</strong> A multipass, Herriott or MPC cell applies the same air on every pass, and each gap with its
+  own <code>air</code> builds its own model. The result of the line sum is kept in a process-wide cache keyed by the content of the prepared lines,
+  the cutoff and every frequency of the axis. A hash finds the entry; the lines and the axis are then compared value by value, so a hash
+  collision cannot return another key's result. A changed temperature, pressure, humidity, CO2 fraction, line or partition file, range,
+  line scale, cutoff or grid (even one interior frequency) is a new key. The same lines on the same axis are found again in another gap,
+  another run of the same process (a parameter study, a fit, a Python session) or another thread (one computes, the others wait for it).</li>
+<li><strong>Bounded memory.</strong> Results are evicted least recently used beyond <code>ULTRAFAST_HITRAN_CACHE_MB</code> (environment variable, default 256 MiB);
+  an entry counts its axis, its results and the prepared lines it keeps alive (a 2 ns grid 6.3 MB, the 202 412 lines 6.5 MB). At most 8
+  prepared line sets and 8 parsed files are kept besides. Axes shorter than 64 points (the finite-difference probes of the group delay) are summed directly and not
+  kept. <code>ULTRAFAST_HITRAN_CACHE_MB=0</code> turns every hitran cache off: each evaluation is then recomputed, which is slower than before this
+  cache existed; use it only to check a result. A file is recognised by path, size and last-write time: a file replaced by one of the same
+  size and time stamp (<code>cp -p</code>, <code>rsync -t</code>) is not noticed until the process restarts (the line sums themselves are keyed by content).</li>
+</ul>
+<p><strong>Measured</strong> on an Apple M3 (8 cores: 4 performance, 4 efficiency), macOS, .NET 10.0.402, Release, on 2026-11-30 (baseline) and
+2026-12-01 (current), with the real lines above (22 °C, 45 % humidity, 420 ppm CO2, cutoff 25 cm-1), a 1030 nm, 100 fs, 1 µJ pulse and
+<code>grid.tail</code> of 2 ns (main N = 512). Command (the opt-in test prints the rows; the lines are read from <code>ULTRAFAST_HITRAN_DIR</code> or
+<code>~/.ultrafast/hitran</code>):</p>
+<pre class="highlight"><code class="language-bash">ULTRAFAST_HITRAN_BENCH=1 dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll HitranSpeedTests.Benchmark</code></pre>
+<table>
+<thead>
+<tr>
+<th>case</th>
+<th>baseline</th>
+<th>current</th>
+<th>speed-up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>line sum, N = 4096 (10 ps window)</td>
+<td>0.13 s</td>
+<td>0.015 s</td>
+<td>9</td>
+</tr>
+<tr>
+<td>line sum, N = 262 144 (2 ns), 1 thread</td>
+<td>3.2 s</td>
+<td>3.0 s</td>
+<td>1.1</td>
+</tr>
+<tr>
+<td>line sum, N = 262 144 (2 ns), 8 threads</td>
+<td>3.2 s</td>
+<td>0.66 s</td>
+<td>4.8</td>
+</tr>
+<tr>
+<td>the same sum again (cache hit)</td>
+<td>3.2 s</td>
+<td>0.002 s</td>
+<td>1600</td>
+</tr>
+<tr>
+<td>build the model (read and prepare the lines)</td>
+<td>0.25 s</td>
+<td>0.26 s; 0 s for the same air again</td>
+<td></td>
+</tr>
+<tr>
+<td>run: one 10 m gap</td>
+<td>3.7 s</td>
+<td>1.05 s</td>
+<td>3.5</td>
+</tr>
+<tr>
+<td>run: the same system again (new compile)</td>
+<td>3.7-4.1 s</td>
+<td>0.043 s</td>
+<td>90</td>
+</tr>
+<tr>
+<td>run: 20 gaps of 0.5 m, <code>environment.air</code></td>
+<td>10.1-10.6 s</td>
+<td>1.6 s</td>
+<td>6.5</td>
+</tr>
+<tr>
+<td>run: 20 gaps of 0.5 m, each gap its own <code>air</code> (multipass cell)</td>
+<td>74-81 s</td>
+<td>1.5 s</td>
+<td>50</td>
+</tr>
+</tbody>
+</table>
+<p>Where the time went before: in the single gap, 3.2 s in the one sum on the 2 ns grid and 0.2 s in about 400 short probes (each looped
+over all 202 412 lines); with 20 gaps sharing <code>environment.air</code>, about 8000 probes cost 6 s; with a model per gap, 20 full sums cost 72 s
+and the line files were read 20 times (2 s). With <code>ULTRAFAST_HITRAN_CACHE_MB=0</code> the last two runs take 28 s and 35 s.</p>
+<p><strong>Not done.</strong> A GPU line sum: the CPU sum with the cache makes the line sum a small part of a multipass run, and the device code belongs
+to the gpu plugin; it is listed as open in the internal roadmap. A faster w(z) in real arithmetic was measured no faster on .NET 10.</p>
+<h2 id="validation">Validation<a class="headerlink" href="#validation" title="Permanent link">&para;</a></h2>
+<p><code>HitranTests</code>: Faddeeva values (w(0), w(iy), Dawson), continuity at the asymptotic switch; HITRAN <code>.par</code> and CSV round trips;
+Doppler width against the kinetic formula; a pressure-broadened (Lorentz) line against <code>n_d S / (pi gamma_L)</code> and the dispersion
+extremum <code>n_d S / (8 pi^2 nu gamma_L)</code>; <strong>Kramers-Kronig</strong> by a numerical Hilbert transform of a Voigt line; the temperature and
+density scaling; energy lost in a gap against Beer-Lambert <code>sum S (1 - exp(-alpha L))</code>; and the ring-down of three lines in a
+10 m gap on the tail grid (main N = 1024, tail N = 262 144) against the same system on <strong>one 2 ns window (N = 524 288)</strong> --
+total energy to 1e-5, tail power 100-900 ps to 2 %, main peak power to 0.1 %. The same lines in a nonlinear gap, a radial gap and a vector radial gap reach the tail of the linear gap to 2 %. The always-on tests use no HITRAN data (the lines are
+synthetic, written in the HITRAN format).</p>
+<p><code>HitranFidTests</code> (the <code>hitran.fid</code> command): one thin Lorentzian line (HWHM 1.5 cm-1, alpha0 L = 1e-3, 20 fs pulse at the line) gives the analytic
+window energies <code>(alpha0 L Gamma / 2)^2 |A(w0)|^2 (e^{-2 Gamma t0} - e^{-2 Gamma t1}) / (2 Gamma)</code> to 3 %, the power decay <code>1 / (2 Gamma)</code> and field decay
+<code>1 / Gamma</code> to 2 %, and the line list's initial amplitude agrees with the trace; the initial amplitude is the same at 1 and 2 cm-1 at equal <code>S L</code> while the decay
+follows the width; two lines in two bands give each band's analytic energy (with the pulse spectrum weight at 60 cm-1) and shares that add to 1; the
+pressure scan's decay time falls as 1 / p; and the command's energy in 100-800 ps agrees with a full run through the tail ledger to 6 %.</p>
+<p><code>HitranSpeedTests</code>: the parallel bin-major sum equals a line-by-line reference loop bit for bit, on any number of threads and on an
+unsorted axis; cached results equal uncached ones bit for bit; models of the same air share the file read, the prepared lines and the sum;
+a changed temperature, pressure, humidity, cutoff, interior grid frequency, line file or partition file is a new key; the byte bound
+holds; sixteen threads asking for one key compute it once; a cell of eight gaps, each with its own air, gives the same field (main and
+tail) with the cache on and off, bit for bit.</p>
+<p><strong>Real lines against the reference implementation.</strong> <code>plugins/hitran/tools/make_hapi_reference.py DIR</code> downloads real lines (needs the network and
+<code>pip install hitran-api</code>) and lets HAPI -- the HITRAN team's own code, with TIPS partition sums -- compute its Voigt absorption coefficient at 250, 296 and
+350 K; the opt-in test <code>HitranTests.AgainstHapi_RealLines_AgreeWithTheReferenceImplementation</code>
+(<code>ULTRAFAST_HITRAN_VALIDATE_DIR=DIR</code>) compares the plugin with it. With the same wing cutoff as HAPI's default (<code>cutoffCm1: 5</code>, 50 half widths), results of
+the run of 2026-10-29 (repeated on 2026-12-01 for the H2O and CO2 bands, with HAPI 1.3 on the
+tables already downloaded: the same ratios, 0.995 - 1.004 integrated, worst point 1.1 - 3.2 %):</p>
+<table>
+<thead>
+<tr>
+<th>band</th>
+<th>lines (points on a line)</th>
+<th>integrated absorption, plugin / HAPI</th>
+<th>worst point on a line</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>H2O 9690-9730 cm-1 (1 µm)</td>
+<td>1590</td>
+<td>1.002 - 1.004</td>
+<td>1.4 - 3.0 %</td>
+</tr>
+<tr>
+<td>H2O 7180-7200 (1.39 µm)</td>
+<td>1500</td>
+<td>0.995 - 1.004</td>
+<td>1.1 - 3.2 %</td>
+</tr>
+<tr>
+<td>CO2 6970-7000 (1.43 µm)</td>
+<td>5000-6000</td>
+<td>1.002 - 1.004</td>
+<td>1.2 - 2.8 %</td>
+</tr>
+<tr>
+<td>O2 7870-7900 (1.27 µm)</td>
+<td>3500-3900</td>
+<td>1.005 - 1.007</td>
+<td>2.6 - 2.8 %</td>
+</tr>
+<tr>
+<td>O2 13110-13150 (A band, 0.76 µm)</td>
+<td>1850-2500</td>
+<td>1.005 - 1.007</td>
+<td>2.6 - 3.9 %</td>
+</tr>
+</tbody>
+</table>
+<p>The ratio does not change with temperature, so the TIPS scaling is right. With the plugin's default cutoff of 25 cm-1 the integrated absorption is 0.8 - 1.5 %
+higher: the far Lorentz wings of the 300 - 6000 lines add up (no line is accurate that far out; there is no continuum model to correct them). This compares the
+plugin with an independent implementation of the same physics, <strong>not</strong> with a measured spectrum: a comparison with a measured transmission of humid air is
+still open.</p>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../gpu/" class="btn btn-neutral float-left" title="GPU"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../coatings/" class="btn btn-neutral float-right" title="Coatings">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../gpu/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../coatings/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

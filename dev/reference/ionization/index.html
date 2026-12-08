@@ -1,0 +1,941 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/reference/ionization/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="Ionisation and plasma At intensities above about 10¹³ W/cm² gases and dielectrics ionise. The free electrons lower the index (plasma defocusing, blue shift..." />
+
+  <title>Ionisation and plasma - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Ionisation and plasma";
+        var mkdocs_page_input_path = "reference/ionization.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/reference/ionization/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Ionisation and plasma - UltrafastEngine" />
+  <meta property="og:description" content="Ionisation and plasma At intensities above about 10¹³ W/cm² gases and dielectrics ionise. The free electrons lower the index (plasma defocusing, blue shift..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/reference/ionization/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="Ionisation and plasma - UltrafastEngine" />
+  <meta name="twitter:description" content="Ionisation and plasma At intensities above about 10¹³ W/cm² gases and dielectrics ionise. The free electrons lower the index (plasma defocusing, blue shift..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul class="current">
+                  <li class="toctree-l1 current"><a class="reference internal current" >Engine and physics</a>
+    <ul class="current">
+                <li class="toctree-l2"><a class="reference internal" href="../system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2 current"><a class="reference internal current" href="#">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Reference</li>
+          <li class="breadcrumb-item">Engine and physics</li>
+      <li class="breadcrumb-item active">Ionisation and plasma</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/reference/ionization.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="ionisation-and-plasma">Ionisation and plasma<a class="headerlink" href="#ionisation-and-plasma" title="Permanent link">&para;</a></h1>
+<p>At intensities above about 10¹³ W/cm² gases and dielectrics ionise. The free electrons lower the index (plasma
+defocusing, blue shift), absorb (inverse bremsstrahlung), and every ionisation takes its energy from the pulse. The
+<code>ionization</code> key switches this on for one element (<code>bulk</code>, <code>gap</code>, <code>plate</code>, <code>window</code>, <code>ndFilter</code>, a hollow-core <code>fiber</code>,
+which passes it to its inner bulk element, and a <code>crystal</code>), or <code>physics.ionization</code> for every nonlinear bulk element of
+the run:</p>
+<pre class="highlight"><code class="language-jsonc">{ "id": "cell", "type": "bulk", "material": "argon2bar", "lengthM": 0.5, "ionization": true }
+"physics": { "ionization": { "model": "ppt", "avalanche": false } }      // every nonlinear bulk element</code></pre>
+<h2 id="keys">Keys<a class="headerlink" href="#keys" title="Permanent link">&para;</a></h2>
+<p><code>ionization</code> is <code>true</code> or an object; every key with its default is in <a href="../options/#ionization">options: <code>ionization</code></a>.</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>model</code></td>
+<td>rate model: <code>ppt</code> (gases, default), <code>adk</code>, <code>keldysh</code> (solids, default), <code>mpi</code></td>
+</tr>
+<tr>
+<td><code>ionizationEv</code>, <code>zEff</code></td>
+<td>gases: ionisation potential, effective charge (default: the <a href="../gases/">gas table</a>)</td>
+</tr>
+<tr>
+<td><code>bandGapEv</code>, <code>effectiveMass</code>, <code>neutralDensityM3</code></td>
+<td>solids: band gap, reduced mass / m_e, density of valence electrons (1/m³)</td>
+</tr>
+<tr>
+<td><code>sigmaK</code>, <code>photons</code></td>
+<td><code>mpi</code>: cross-section σ_K in (m²/W)^K/s and the order K</td>
+</tr>
+<tr>
+<td><code>collisionTimeS</code>, <code>recombinationTimeS</code>, <code>recombinationBetaM3PerS</code></td>
+<td>electron collision time, recombination (trapping) time, two-body recombination</td>
+</tr>
+<tr>
+<td><code>avalanche</code></td>
+<td>impact ionisation; default on for solids, and on for a gas only when <code>collisionTimeS</code> is given</td>
+</tr>
+<tr>
+<td><code>absorption</code></td>
+<td><code>false</code> removes every energy loss of the plasma: the inverse-bremsstrahlung absorption and the ionisation energy (default <code>true</code>)</td>
+</tr>
+<tr>
+<td><code>electronDensityM3</code></td>
+<td>a plasma present before the pulse (a prepared plasma or a discharge); it decays with the recombination time</td>
+</tr>
+<tr>
+<td><code>frequencyResolved</code></td>
+<td>apply the Drude index at every frequency of the pulse (default <code>true</code>) or at the carrier only</td>
+</tr>
+<tr>
+<td><code>skipNegligible</code></td>
+<td>leave out an element's plasma term when a bound shows it negligible (default <code>true</code>, 1-D elements)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="model">Model<a class="headerlink" href="#model" title="Permanent link">&para;</a></h2>
+<h3 id="rates">Rates<a class="headerlink" href="#rates" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>model</th>
+<th>for</th>
+<th>rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ppt</code> (gases, default)</td>
+<td>atoms and molecules</td>
+<td>Perelomov-Popov-Terent'ev, cycle averaged, ADK coefficients C²_{n<em>l</em>}, Popov's Coulomb correction; multiphoton (γ ≫ 1, W ∝ I^K) to tunnel (γ ≪ 1)</td>
+</tr>
+<tr>
+<td><code>adk</code></td>
+<td>gases, γ ≲ 0.5</td>
+<td>Ammosov-Delone-Krainov tunnel rate, cycle averaged; quasi-static in carrier-resolved mode</td>
+</tr>
+<tr>
+<td><code>keldysh</code> (solids, default)</td>
+<td>dielectrics</td>
+<td>Keldysh 1965 (in the form of Couairon &amp; Mysyrowicz, Phys. Rep. 441, 47 (2007)): band gap, reduced mass, valence density</td>
+</tr>
+<tr>
+<td><code>mpi</code></td>
+<td>any</td>
+<td>σ_K I^K (<code>sigmaK</code>, <code>photons</code>; for a gas the default order is the number of photons that reach Ip)</td>
+</tr>
+</tbody>
+</table>
+<p>γ = ω √(2 m Ip) / (e E) is the Keldysh parameter. Gas data (Ip, l, effective charge) come from the
+<a href="../gases/">gas table</a>; air ionises through N2 and O2 with their own densities. Solids with ionisation data in the
+catalogue (all marked <code>unverified</code>):</p>
+<table>
+<thead>
+<tr>
+<th>material</th>
+<th>band gap</th>
+<th>m*/m_e</th>
+<th>valence density</th>
+<th>τ_c</th>
+<th>τ_rec</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FusedSilica, Quartz</td>
+<td>9.0 eV</td>
+<td>0.635</td>
+<td>2.1e28 m⁻³</td>
+<td>1 fs</td>
+<td>150 fs</td>
+</tr>
+<tr>
+<td>Sapphire</td>
+<td>8.8 eV</td>
+<td>0.5</td>
+<td>2.3e28 m⁻³</td>
+<td>1 fs</td>
+<td>150 fs</td>
+</tr>
+<tr>
+<td>CaF2</td>
+<td>10.0 eV</td>
+<td>0.5</td>
+<td>2.4e28 m⁻³</td>
+<td>1 fs</td>
+<td>150 fs</td>
+</tr>
+<tr>
+<td>MgF2</td>
+<td>10.8 eV</td>
+<td>0.5</td>
+<td>2.0e28 m⁻³</td>
+<td>1 fs</td>
+<td>150 fs</td>
+</tr>
+<tr>
+<td>YAG</td>
+<td>6.5 eV</td>
+<td>0.5</td>
+<td>2.0e28 m⁻³</td>
+<td>1 fs</td>
+<td>150 fs</td>
+</tr>
+<tr>
+<td>N-BK7</td>
+<td>4.2 eV (rough)</td>
+<td>0.5</td>
+<td>2.0e28 m⁻³</td>
+<td>1 fs</td>
+<td>150 fs</td>
+</tr>
+</tbody>
+</table>
+<p>For another solid give at least <code>bandGapEv</code>; the inputs the run does not give come from the generic dielectric entry
+<code>defaults:solidIonization</code> (m* = 0.635, 2.1e28 m⁻³, τ_c = 1 fs, τ_rec = 150 fs: the fused-silica values), and the run
+notes name the fields the run gave and the source of the others. Gases default to τ_c = 350 fs / p[bar] and no
+recombination.</p>
+<h3 id="plasma">Plasma<a class="headerlink" href="#plasma" title="Permanent link">&para;</a></h3>
+<p>The electron density follows, along the pulse at every point (1-D: the on-axis intensity; spatial grids: each point),</p>
+<p>dρ/dt = Σ_s W_s(I) (ρ_s − ρ_s,ionised) + (σ I / U) ρ − ρ/τ_rec − β ρ²,</p>
+<p>and acts as a free-electron (Drude) index, frequency by frequency. At the carrier</p>
+<p>Δn = −(ρ / 2 n₀ ρ_c) (1 − i/(ω₀ τ_c)) / (1 + 1/(ω₀ τ_c)²),  ρ_c = ε₀ m_e ω₀² / e²,</p>
+<p>and across the spectrum of the pulse Δn(ω) = −ρ e² / (2 n₀ ε₀ m_e ω (ω + iν)), ν = 1/τ_c (Couairon &amp; Mysyrowicz, Phys. Rep.
+441, 47 (2007)), the first-order expansion in the density. The propagators apply it as a spectral operator,
+dA/dz(ω) += i (ω/c) R(ω) FFT<a href="ω">Δn_ω₀(t) A(t)</a>, with R(ω) = ω₀ (ω₀ + iν) / (ω (ω + iν)) (R = 1 at the carrier, 0 at
+ω ≤ 0). The blue-shifted leading edge of a broad pulse then sees less plasma than the carrier does, and the electrons
+born in the field take the drift energy they gain from it (see <strong>Birth phase</strong> below; in the loss budget as part of the
+absorption). The operator is the same in the envelope, the carrier-resolved and the spatial models. It treats the
+density as slowly varying against the optical cycle (the product ρ(t) A(t) is formed first, then the 1/(ω + iν) factor).
+<code>"frequencyResolved": false</code> applies the carrier value instead; the difference is first order in the bandwidth, and for
+the filament example (40 fs, 800 nm) it is 2 nm in the centroid and 1 % in the energy. With <code>selfSteepening: false</code> the
+other terms use the carrier value of ω/c; the plasma term always uses ω/c at each frequency, as its current equation does.</p>
+<p><strong>Energy taken by ionisation.</strong> The ionisation loss Im Δn += U W (ρ_n − ρ_ionised) / (2 k₀ I) is a loss at the carrier, not a Drude
+term, and is local in time. σ = k₀ ω₀ τ_c / (n₀ ρ_c (1 + ω₀² τ_c²)) is the avalanche cross-section. The avalanche takes
+its energy from the inverse-bremsstrahlung absorption that the Drude imaginary part already books (σρI per volume, the
+same number), so it adds no second loss to the field (<code>Plasma_Avalanche_DoesNotAbsorbTheFieldASecondTime</code>). With
+<code>absorption: false</code> both the inverse-bremsstrahlung term and the ionisation loss are left out (<code>Physics/Ionization.cs</code>,
+<code>PlasmaResponse.Run</code>): ionisation then takes no energy from the pulse, and only the real part of the Drude index acts.</p>
+<p><strong>Birth phase.</strong> An electron born at rest at phase φ0 of a linearly polarised field E0 cos(ω0 t) keeps the drift
+velocity (e E0 / m ω0) sin φ0, a drift energy 2 U_p sin²φ0, U_p = e² E0² / (4 m ω0²) (Corkum, Phys. Rev. Lett. 71, 1994
+(1993)). The frequency-resolved Drude operator acting on a smooth density gives every electron the mean over a uniform
+birth phase, U_p (with collisions U_p κ (2κ − 1) beside the inverse bremsstrahlung, κ = 1 / (1 + 1/(ω0 τ_c)²); κ = 1 in
+gases at ω0 τ_c ≫ 1). A tunnelling electron is born near a crest of the field, so with the quasi-static rate W(E0 |cos φ|)
+the mean is f U_p,</p>
+<p>f(E0) = ∫ 2 sin²φ W(E0 cos φ) dφ / ∫ W(E0 cos φ) dφ  (φ from 0 to π/2),</p>
+<p>which tends to 3F/κ³ in the tunnel limit (atomic units, F the field, κ = √(2 Ip)). For argon at 10¹⁴ W/cm², f = 0.11 (3F/κ³ = 0.13):
+at 2 µm the electrons keep about 4 eV of the 37 eV U_p. The envelope and spatial models take f from the quasi-static
+rate of the model (ADK; for PPT the same ADK rate that carrier-resolved mode uses) and give the rest, (1 − f) U_p per
+electron (κ (1 − f) U_p with collisions: the birth phase enters as −κ U_p cos 2φ0), back to the field as a term at the carrier (<code>Physics/Ionization.cs</code>, <code>BirthPhase</code> and <code>PlasmaResponse.Run</code>;
+tabulated against ln I once per rate). MPI and Keldysh rates have no static limit: f = 1. With <code>"frequencyResolved":
+false</code> the operator books no drift energy, and nothing is given back. The drift energy comes from the real part of the
+Drude index, so <code>absorption: false</code> keeps it.</p>
+<p>Every element reports <code>peakElectronDensityM3</code> and <code>peakIonizationFraction</code>.</p>
+<p>The Drude term uses the electron mass m_e in ρ_c (the convention of Couairon &amp; Mysyrowicz). The fitting plugin's <code>freeCarriers</code>
+operator, which models carriers in a coating with this plasma, sets a carrier mass m* instead (<code>PlasmaResponse.DrudeMassRatio</code>); it
+scales ρ_c in the Drude index, the inverse bremsstrahlung and the avalanche cross-section, on the CPU and the GPU
+(<a href="../../plugins/fitting/#nonlinear-operators">fitting plugin</a>).</p>
+<p><strong>Negligible ionisation is skipped</strong> (<code>skipNegligible</code>, default <code>true</code>, 1-D elements). Before an element runs, a
+conservative bound is taken from the entry pulse: every rate at 4 × the peak intensity, over 4 × the effective duration
+E / P_peak, with avalanche growth exp(σ 16 I_pk T / U). When the bound keeps the Drude phase below 1e-6 rad and the
+absorbed energy below 1e-9 of the pulse, the plasma term is left out and the note <code>ionization skipped as negligible</code>
+gives the density bound (<code>ionizationDensityBoundM3</code> in the record). The field then differs by less than the stepper's
+tolerance. A prepared plasma is never skipped. In a 46-pass multipass cell with ionisation on every air gap the skip
+removes a 20 × slow-down, with no change in the result.</p>
+<p><strong>On a GPU</strong> (1-D envelope elements) the plasma term runs on the device: the rates are evaluated in parallel from a
+table of ln W against ln I (16384 nodes from 10⁸ to 10²² W/m², cubic between nodes, built once per rate model), then one
+work-item integrates the density along the pulse as the CPU does, and the frequency-resolved Drude term is applied with
+one more FFT. With an MPI rate (a straight line in the table) the device equals the CPU to 1e-16. PPT and Keldysh have
+kinks where a multiphoton channel closes; there the table is off by up to 1e-2 locally and the ionised density of a
+pulse by up to 4e-6, far below the uncertainty of the rate models themselves.</p>
+<p><strong>On a GPU in a χ(2) crystal</strong> (1-D coupled waves) the plasma term runs on the device too. There the rates are not
+tabulated: the kernel evaluates the MPI and the Keldysh formulas themselves (the same arithmetic as the CPU models), so
+the kinks cost nothing and the device equals the CPU to rounding (1e-15 in the field, the same steps). Each field's
+density history is integrated by one work-item, and the Drude index and the loss act on every field at its own carrier,
+as on the CPU. With <code>compute.precision</code> <code>mixed</code> or <code>single</code> such a crystal runs in double (the note says so), and a
+single-precision-only device does not take it.</p>
+<p><strong>On a GPU in a spatial (radial or cartesian) bulk element</strong> the plasma term runs on the device as well: the
+intensity |E|² at every transverse point and time sample, the rate of every channel in parallel, one work-item per
+transverse point integrating that point's density along the pulse (as <code>PlasmaResponse.Run</code> does at each point on the
+CPU), and the Drude term at every frequency with one more batch of row FFTs. The MPI and Keldysh rates (glasses, crystals,
+<code>model: "mpi"</code>) are evaluated in closed form, so the device equals the CPU to rounding (1e-15 in the field, the same
+steps, on PoCL); PPT and ADK (gases) come from the ln W / ln I table of the 1-D path (4e-5 in the field for argon). The
+element runs in double; under <code>mixed</code> or <code>single</code> it says so, and a single-precision-only device (the Apple GPU under
+<code>opencl</code> or <code>metal</code>) leaves it on the CPU with the reason in the notes.</p>
+<p><strong>Carrier-resolved mode</strong> (<code>physics.fieldMode: "carrier"</code>). PPT and ADK use the quasi-static rate at the instantaneous
+field, so the sub-cycle steps of ionisation are resolved, and the birth phase with them: the drift energy comes out of
+the Drude operator, which is the one above. The ionisation energy of these births is made at the crests and is divided by
+the instantaneous intensity, so each electron costs Ip. The bursts of births at the crests are narrow (0.25 rad of the
+cycle for argon at 10¹⁴ W/cm²): on the default grid (<code>physics.fieldHarmonic</code> 3, about 11 samples per cycle in this case) the
+births sit up to half a sample off the crest and keep about twice the drift energy; the error falls as dt², to 7 % of
+it at <code>fieldHarmonic</code> 12 and 2 % at 24 (<code>BirthPhaseTests.CarrierResolvedAdk_TakesTheCorkumDriftEnergyPerElectron</code>). Raise
+<code>fieldHarmonic</code> for a run where the drift energy matters: a carrier-resolved run that makes electrons on fewer than 33
+field samples per optical cycle (<code>fieldSamplesPerCycle</code> in the element's values) warns, with the estimate 110 / S² of the
+excess at S samples per cycle (fitted to the argon case: 25 % at S = 21) (<code>BirthPhaseTests.CarrierResolvedAdk_OnACoarseGrid_WarnsWithTheDriftEnergyExcess</code>). The
+envelope model with f and the carrier-resolved model then agree to 3 % in the energy per electron, also at a finite
+collision time (2 fs at 2 µm) and in air with its two channels (N2, O2); the spatial model books Ip + f U_p at each point
+of the beam (<code>BirthPhaseTests</code>).</p>
+<h3 id="in-2-crystals">In χ(2) crystals<a class="headerlink" href="#in-2-crystals" title="Permanent link">&para;</a></h3>
+<p>A <code>crystal</code> element takes the same <code>ionization</code> key (<code>true</code> or an object). It is <strong>off by default and set per element</strong>:
+the run-level <code>physics.ionization</code> is for bulk elements and does not reach crystals. The coupled-wave solver adds, at
+every step and for every time row (one row in the 1-D model, one per transverse point in a radial or cartesian model):</p>
+<ul>
+<li>one electron density per field, each with its <strong>own rate model built at that field's carrier</strong> (so the photon order is
+  its own: the 800 nm fundamental in BBO is a five-photon process, the 400 nm harmonic a two-photon one), driven by that
+  field's own intensity, I_j = P_j / A_eff,j (1-D; A_eff = π w² / 2 of the assumed Gaussian mode) or the local intensity
+  (spatial models); the densities add;</li>
+<li>the Keldysh (default) or <code>mpi</code> rate with the band gap of the crystal from the catalogue (<code>ionization</code> quantity of the
+  crystal entry; BBO, LBO, KDP, KTP and LiNbO₃), or from <code>bandGapEv</code>, <code>effectiveMass</code>, <code>neutralDensityM3</code> in the object;
+  avalanche, recombination and <code>collisionTimeS</code> as for glasses;</li>
+<li>on <strong>each field at its own carrier</strong>: the Drude index Δn_j = −ρ / (2 n_j ρ_c(ω_j)) / (1 + 1/(ω_j τ)²) and its
+  inverse-bremsstrahlung absorption, and the energy the ionisation takes (U W (ρ_n − ρ_ionised) per volume, shared between
+  the fields in proportion to their intensity).</li>
+</ul>
+<p>The energy budget of the element then has an entry "ionisation and plasma absorption", and <code>peakElectronDensityM3</code> is
+reported. The band gaps of the crystals are estimates from the quoted UV transmission edge, marked <code>unverified</code> in the
+<a href="../materials-catalogue/">material catalogue</a>, and their source is recalled, not checked; replace them with the gap you
+trust in the <code>ionization</code> object.</p>
+<pre class="highlight"><code class="language-jsonc">{ "id": "shg", "type": "crystal", "crystal": "BBO", "lengthM": 2e-3, "cut": { "thetaDeg": 29.2 },
+  "interaction": { "process": "shg", "type": "I" }, "ionization": { "avalanche": false } }</code></pre>
+<h3 id="with-spatial-models-filaments">With spatial models: filaments<a class="headerlink" href="#with-spatial-models-filaments" title="Permanent link">&para;</a></h3>
+<p>On a radial or cartesian grid Kerr self-focusing and plasma defocusing balance (intensity clamping). The UPPE coupling
+(<code>"transverse": {"equation": "uppe"}</code>) gives the correct drive of steep plane-wave components when the beam is tightly
+focused; for paraxial beams it agrees with the envelope model.</p>
+<pre class="highlight"><code class="language-jsonc">{ "id": "fil", "type": "bulk", "material": "air", "lengthM": 1.0, "nonlinear": true, "ionization": true,
+  "beam": { "kind": "gaussian", "w0M": 1e-3 },
+  "transverse": { "model": "radial", "points": 128, "radiusM": 4e-3, "equation": "uppe" } }</code></pre>
+<h2 id="validation">Validation<a class="headerlink" href="#validation" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>IonizationTests</code>: Dawson and elliptic functions; PPT multiphoton order and tunnel limit; Keldysh order; electron
+  density = ρ_n ∫ W dt; blue shift and losses; filament clamping; a prepared plasma of fixed density against the Drude
+  filter exp(i (ω/c) Δn(ω) L) in the envelope, carrier-resolved and radial models to 1e-8, with 15 rad of phase; the
+  narrow-band limit; the drift energy U_p of the electrons born in the field to 2 % (MPI, a uniform birth phase); envelope against carrier-resolved
+  with ionisation for a 10 fs, 2 µm pulse (same MPI rate: 1 % in the energy loss, 2 % in the blue shift,
+  <code>Plasma_EnvelopeAgreesWithCarrierResolved_ForA10FsMidInfraredPulse</code>); the avalanche does not absorb twice
+  (<code>Plasma_Avalanche_DoesNotAbsorbTheFieldASecondTime</code>); the skip leaves the result unchanged
+  (<code>NegligibleIonisation_IsSkipped_AndTheResultDoesNotChange</code>); UPPE against the envelope model for paraxial beams, and
+  plasma clamping of the focus (<code>Uppe_AgreesWithEnvelopeForParaxialBeams_AndPlasmaClampsTheFocus</code>).</li>
+<li><code>BirthPhaseTests</code>: f against its tunnel limit 3F/κ³ and the table against the quadrature (1e-4); carrier-resolved ADK
+  (argon, 2 µm, 30 fs, 10¹⁴ W/cm²) against Corkum's f U_p per electron (3 % at <code>fieldHarmonic</code> 24, the error falling as
+  dt²) and Ip per electron (1 %); the envelope model against the carrier-resolved one (3 % in the energy per electron,
+  2 % in the density) and against Ip + f U_p (2 %).</li>
+<li><code>Chi2IonizationTests</code>: a d = 0 crystal with the default Keldysh plasma equals a bulk element of the same index, gap,
+  mass and density (0.2 %); each field ionises at its own carrier (no plasma from the fundamental at the harmonic's
+  rate); density against ρ_n (1 − exp(−∫ σ_K I^K dt)) to 0.5 %; the Drude phase of a prepared plasma to 0.5 %; the
+  catalogue band gap and the refusal without data; the energy budget of an SHG with a plasma (1e-6); a radial model
+  against the 1-D density (1 %).</li>
+<li><code>GpuTests.Plasma_IonisationDrudeAndAvalanche_MatchTheCpu</code>: the device plasma term against the CPU (1e-16 for MPI,
+  4e-6 in the density for PPT and Keldysh).</li>
+<li><code>GpuTests.SpatialPlasma_IonisationInGlassAndGas_MatchesTheCpu</code>: spatial plates of fused silica (Keldysh with
+  avalanche, radial; Keldysh with recombination, elliptical vector field and UPPE coupling; MPI with a prepared plasma and
+  the Drude term at the carrier, cartesian) on the device against the CPU: field, energy, peak density and B-integral
+  to 1e-9 with the same steps (measured 1e-15 on PoCL); an argon cell with PPT from the table to 1e-4 (measured 4e-5);
+  <code>SpatialPlasma_ChangesTheField_AndRunsInDoubleUnderMixed</code>.</li>
+<li><code>IonizationTests.Keldysh_FusedSilica_AgainstThePublishedRatioToTheKdpRate</code>: the Keldysh rate of fused silica (9 eV,
+  m* = 0.635, 2.1 × 10²² cm⁻³, 800 nm) is on average 64.7 times σ₅ I⁵ (σ₅ = 10⁻⁵⁹ s⁻¹ cm¹⁰ W⁻⁵) over 10-200 TW/cm²;
+  Rolle et al., arXiv:1405.4171 (2014), section II.B, give "about 70" (30 %; m* is not printed there, 0.635 is the value of
+  their ref. 13, Couairon et al., Phys. Rev. B 71, 125435 (2005)).</li>
+<li><code>GpuTests.Chi2Plasma_IonisationDrudeAndLossInCrystals_MatchTheCpu</code>: the six 1-D runs of <code>Chi2IonizationTests</code> and a
+  three-wave OPA with recombination and a prepared absorbing plasma, on the device against the CPU: field, energy, energy
+  taken, conversion, peak density to 1e-9 and the same steps (measured 1e-15, 7e-13 for the OPA, on PoCL); <code>Chi2Plasma_RunsInDoubleUnderReducedPrecision</code>.</li>
+</ul>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The envelope model has no negative frequencies: a pulse broadened to zero frequency is cut (see
+  <a href="../nonlinear/#limits">Nonlinear physics</a>).</li>
+<li>The birth phase uses the quasi-static rate also for PPT at γ ≳ 1, where the electrons of a real atom are born over a
+  wider part of the cycle (non-adiabatic ionisation; Yudin &amp; Ivanov, Phys. Rev. A 64, 013409 (2001)): there f is a lower
+  bound of the drift energy and the old uniform value (f = 1) an upper bound. The electrons' excess energy at birth in
+  the multiphoton regime is not included.</li>
+<li>A density that changes within a cycle (the carrier-resolved ionisation steps) is resolved in the rate, not in the
+  Drude response.</li>
+<li>Carrier-resolved propagation with ionisation runs on the CPU. Spatial bulk elements with ionisation run on a GPU in
+  double precision (not on a single-precision-only device); more than one plasma response in one element stays on the CPU.</li>
+<li>In χ(2) crystals: multiphoton steps that mix colours (one photon of each field) are not included, so the plasma is a
+  lower bound where both fields are strong; each field's avalanche follows its own intensity; a prepared density
+  (<code>electronDensityM3</code>) is counted once; the Drude response is applied at each field's carrier, not frequency by
+  frequency; the plasma is made by the pulse as it is at each z (no memory between steps), as in bulk elements. A 1-D
+  crystal with a plasma runs on a GPU in double precision; a spatial one runs on the CPU (spatial χ(2) is not on the
+  device yet).</li>
+<li>The solid ionisation data (band gaps, masses, densities, times) are <code>unverified</code> catalogue values;
+  <code>physics.strictMaterials</code> refuses them (<a href="../materials/#strict-mode">strict mode</a>).</li>
+</ul>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../nonlinear/" class="btn btn-neutral float-left" title="Nonlinear physics"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../transverse/" class="btn btn-neutral float-right" title="Spatial models">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../nonlinear/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../transverse/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

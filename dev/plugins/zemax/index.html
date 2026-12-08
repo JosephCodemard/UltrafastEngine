@@ -1,0 +1,1068 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/plugins/zemax/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="Zemax plugin: the OpticStudio binding What it needs OpticStudio Professional or Premium on Windows, with the .NET Framework 4.8 program UltrafastEngine.Zem..." />
+
+  <title>Zemax OpticStudio - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Zemax OpticStudio";
+        var mkdocs_page_input_path = "plugins/zemax.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/plugins/zemax/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Zemax OpticStudio - UltrafastEngine" />
+  <meta property="og:description" content="Zemax plugin: the OpticStudio binding What it needs OpticStudio Professional or Premium on Windows, with the .NET Framework 4.8 program UltrafastEngine.Zem..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/plugins/zemax/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="Zemax OpticStudio - UltrafastEngine" />
+  <meta name="twitter:description" content="Zemax plugin: the OpticStudio binding What it needs OpticStudio Professional or Premium on Windows, with the .NET Framework 4.8 program UltrafastEngine.Zem..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" href="../">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" href="#">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Plugins</li>
+      <li class="breadcrumb-item active">Zemax OpticStudio</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/plugins/zemax.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="zemax-plugin-the-opticstudio-binding">Zemax plugin: the OpticStudio binding<a class="headerlink" href="#zemax-plugin-the-opticstudio-binding" title="Permanent link">&para;</a></h1>
+<div class="admonition note">
+<p class="admonition-title">What it needs</p>
+<p>OpticStudio Professional or Premium on Windows, with the .NET Framework 4.8 program <code>UltrafastEngine.Zemax.exe</code>. The ZOS-API
+assemblies are Ansys property: the plugin uses the copies in your own OpticStudio installation and never contains them.
+Nothing else in the engine needs it; it is not part of the Python wheel or of the <code>all</code> extra. The checks that need a licensed
+OpticStudio are listed in <code>plugins/zemax/HARDWARE-CHECKLIST.md</code> in the repository, and the test suite runs the rest against a fake
+OpticStudio (<a href="#what-is-checked">What is checked</a>).</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Plugin</p>
+<p>The Zemax integration is the <strong>zemax plugin</strong> (<code>plugins/zemax</code>): the sampler, system builder, fake OpticStudio
+and record/replay (cross-platform, <code>UltrafastEngine.Zemax.Sampling</code>), the CLI commands <code>zemax-build</code>,
+<code>zemax-replay</code> and <code>zemax-demo</code>, and the OpticStudio program itself in the plugin's <code>tools/net48</code> folder
+(<code>artifacts/plugins/zemax/tools/net48/UltrafastEngine.Zemax.exe</code> after a build). The core engine does not depend
+on it.</p>
+</div>
+<p><code>UltrafastEngine.Zemax.exe</code> (Windows, .NET Framework 4.8, x64) connects to OpticStudio through ZOS-API, samples
+the loaded sequential system by ray tracing and merit-function operands, and writes a <strong>system file</strong>. All
+physics then happens in the engine -- on that PC or anywhere else. OpticStudio Professional or Premium is
+required (ZOS-API).</p>
+<h2 id="commands">Commands<a class="headerlink" href="#commands" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code>UltrafastEngine.Zemax export &lt;export.json&gt; [-o system.ufs] [--save-sample s.ufsample.json] [--record session.json]
+UltrafastEngine.Zemax run &lt;export.json&gt; &lt;run.json&gt; [-o results]       export, then propagate in-process
+UltrafastEngine.Zemax info                                             surfaces, materials, coatings, wavelengths
+UltrafastEngine.Zemax thermal-lens &lt;results&gt; --element ID --surface N  write a gain element's thermal lens as a Gradient 1 surface
+UltrafastEngine.Zemax extension                                        what Programming &gt; User Extensions runs (also: no arguments)
+UltrafastEngine.Zemax install-extension [--target folder] [--dry-run]  copy the program to the folder OpticStudio lists
+UltrafastEngine.Zemax selftest                                         fake systems, no OpticStudio needed
+connection: --interactive (default)          Interactive Extension -- in OpticStudio: Programming &gt; Interactive Extension, then run
+            --instance N                     Interactive Extension instance (default 0)
+            --standalone --file lens.zos     private OpticStudio instance, closed on exit
+            --extension                      started by OpticStudio as a User Extension
+            --opticstudio &lt;install folder&gt;   if the installation is not found
+            --skip-version-check             try an OpticStudio older than 20.1</code></pre>
+<h2 id="connecting-to-opticstudio">Connecting to OpticStudio<a class="headerlink" href="#connecting-to-opticstudio" title="Permanent link">&para;</a></h2>
+<p>The connection is the plugin's own C# code. ZOSPy (MIT) was read as a guide and is neither shipped
+nor needed. It runs these steps, in this order, and stops at the first failure with a message that says what to do
+(exit code 4; 1 for contradictory flags):</p>
+<ol>
+<li><strong>Find OpticStudio.</strong> <code>ZOSAPI_NetHelper.ZOSAPI_Initializer.Initialize()</code> reads the installation folder from the
+   registry (<code>Initialize(dir)</code> with <code>--opticstudio</code>) and hooks the loading of <code>ZOSAPI.dll</code> and <code>ZOSAPI_Interfaces.dll</code>
+   from that folder. It runs at program start, before any code that names a ZOS-API type is compiled.</li>
+<li>
+<p><strong>Connect</strong> in one of three modes:</p>
+<table>
+<thead>
+<tr>
+<th>mode</th>
+<th>flag</th>
+<th>ZOS-API call</th>
+<th>OpticStudio on exit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Interactive Extension</td>
+<td><code>--interactive</code> (default), <code>--instance N</code></td>
+<td><code>ConnectAsExtension(N)</code></td>
+<td>left open</td>
+</tr>
+<tr>
+<td>User Extension</td>
+<td><code>--extension</code></td>
+<td><code>ConnectToApplication()</code></td>
+<td>left open</td>
+</tr>
+<tr>
+<td>standalone</td>
+<td><code>--standalone</code> (or <code>--file</code> alone)</td>
+<td><code>CreateNewApplication()</code></td>
+<td>closed</td>
+</tr>
+</tbody>
+</table>
+<p><code>--file</code> is only allowed in standalone mode: loading a file into your own OpticStudio would replace the system you
+have open.
+3. <strong>Licence.</strong> <code>IsValidLicenseForAPI</code> must be true; otherwise the message names <code>LicenseStatus</code> (the Standard edition
+   has no ZOS-API).
+4. <strong>Version.</strong> <code>ZOSMajorVersion.ZOSMinorVersion.ZOSSPVersion</code> must be at least 20.1 (<code>--skip-version-check</code> continues
+   with a warning).
+5. <strong>Primary system</strong>, then the file (standalone).</p>
+</li>
+</ol>
+<p><strong>Shutdown.</strong> Only a standalone instance is closed (<code>CloseApplication</code>), on normal exit, on an error and on Ctrl+C,
+so no OpticStudio process is left behind. Your own OpticStudio (interactive or user extension) is never closed by
+the program. The sequence, the mode selection and the messages are in
+<code>UltrafastEngine.Zemax.Sampling/ZosConnectionCore.cs</code> and tested on any OS with a fake ZOS-API
+(<code>ZemaxConnectionTests</code>); the ZOS-API calls behind it are in <code>UltrafastEngine.Zemax/ZosConnection.cs</code> and are
+exercised on a licensed OpticStudio by step 3 of <code>HARDWARE-CHECKLIST.md</code>.</p>
+<p>Source layout of the Windows binding: <code>ZosConnection.cs</code> (connection), <code>ZosOpticStudio.cs</code> with <code>ZosSystemAccess.cs</code>
+(system data, Lens Data Editor, write-back) and <code>ZosAnalyses.cs</code> (batch ray trace, merit-function operands).</p>
+<p>Cross-platform companions (<code>ultrafast</code> CLI): <code>zemax-build</code> rebuilds a system file from a saved raw sample with
+different export settings (no OpticStudio); <code>zemax-replay</code> re-runs the sampler on a recorded session;
+<code>zemax-demo</code> exports built-in fake systems.</p>
+<h2 id="what-is-read-and-how">What is read, and how<a class="headerlink" href="#what-is-read-and-how" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>quantity</th>
+<th>source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>surfaces</td>
+<td>LDE rows: material, comment, surface type, coating name, thickness, semi-diameter, ignore flag</td>
+</tr>
+<tr>
+<td>sample wavelengths</td>
+<td>written into the Wavelength Data Editor in batches (OpticStudio's limit), restored afterwards -- also on error</td>
+</tr>
+<tr>
+<td>chief-ray geometry</td>
+<td>batch ray trace (error/vignetting codes, OPL) + global positions/directions from <strong>RAGX/RAGY/RAGZ, RAGA/RAGB/RAGC</strong> (cross-checked against <code>GetGlobalMatrix</code>)</td>
+</tr>
+<tr>
+<td>angle of incidence</td>
+<td><strong>RAID</strong> per surface and wavelength</td>
+</tr>
+<tr>
+<td>surface normals</td>
+<td><strong>RENA/RENB/RENC</strong> (rotated to global coordinates)</td>
+</tr>
+<tr>
+<td>index of each medium</td>
+<td><code>ILensDataEditor.GetIndex</code> (relative to air)</td>
+</tr>
+<tr>
+<td>Gaussian beam</td>
+<td><strong>GBPS</strong> (radius) and <strong>GBPW</strong> (waist) at every surface via temporary merit-function rows (removed again)</td>
+</tr>
+<tr>
+<td>wavefront (optional)</td>
+<td><strong>ZERN</strong> (Zernike Standard, one temporary row per term) at the carrier, <strong>ENPD</strong> / <strong>EXPD</strong> pupil diameters (<code>zernike</code>, see <a href="#zernike-aberrations">Zernike aberrations</a>)</td>
+</tr>
+<tr>
+<td>paraxial rays (optional)</td>
+<td><strong>PARX</strong> / <strong>PARY</strong> (height), <strong>PARA</strong> / <strong>PARB</strong> / <strong>PARC</strong> (direction cosines) of a marginal and a chief ray at every surface, at the carrier (<code>paraxial</code>, see <a href="#paraxial-abcd-matrices">Paraxial ABCD matrices</a>)</td>
+</tr>
+<tr>
+<td>coatings (optional)</td>
+<td>merit operand (<code>coatingSource: "zemaxOperand"</code>, see below) or rules</td>
+</tr>
+<tr>
+<td>environment</td>
+<td>System &gt; Environment temperature and pressure</td>
+</tr>
+</tbody>
+</table>
+<p>Operands are evaluated with <code>GetOperandValue</code> -- your merit function is not modified (except the temporary
+GBPS/GBPW rows, appended and removed in one go).</p>
+<h2 id="from-samples-to-a-system-file">From samples to a system file<a class="headerlink" href="#from-samples-to-a-system-file" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Group delay, not phase.</strong> tau(omega) = sum n_g(omega) L(omega) / c over the gaps, with L the geometric
+  length along that wavelength's own chief ray and n_g from a polynomial fit of OpticStudio's index. This is
+  exact through diffraction gratings (Fermat's principle with the grating phase), where a phase-path model
+  (omega x OPL / c) gets even the sign of the GDD wrong; both are reported in <code>source.dispersionSummary</code>.</li>
+<li><strong>Media.</strong> Coordinate breaks and MIRROR rows inherit the medium before them (OpticStudio semantics).
+  <code>media</code> rules (by material, comment or surface type) say which media are nonlinear and what the engine should
+  know about them (gas pressure, n2, Raman...).</li>
+<li><strong>Elements.</strong> Consecutive linear gaps become one <code>dispersion</code> element (with <code>airPathM</code> for the absolute-index
+  correction); each pass through a nonlinear medium becomes a <code>bulk</code> element with its traced group delay and a
+  sampled Gaussian beam profile w(z) reconstructed from GBPS at both ends and GBPW (waist position solved
+  analytically; reported per pass); every surface that does something -- index step, mirror, grating, coating
+  rule, aperture that clips -- becomes an <code>interface</code> with per-wavelength AOI, ray vectors (<code>kIn</code>, <code>kOut</code>,
+  <code>normal</code>) for exact polarisation basis tracking, semi-diameter and beam radius (clipping, fluence).
+  Wavelengths vignetted on the chief ray are blocked at the vignetting surface.</li>
+<li><strong>Materials.</strong> Non-air media get OpticStudio's own index at the sampled wavelengths (<code>table</code>, relative to
+  air) and, when the glass is a known built-in (F_SILICA, N-BK7...), the library's n2 and Raman via <code>base</code>.</li>
+</ul>
+<h2 id="opticstudio-menu-entry-user-extension">OpticStudio menu entry (User Extension)<a class="headerlink" href="#opticstudio-menu-entry-user-extension" title="Permanent link">&para;</a></h2>
+<p>With <strong>Programming &gt; User Extensions</strong> the export is one click away. OpticStudio lists every program in
+<code>&lt;Documents&gt;\Zemax\ZOS-API\Extensions</code> there (the menu text is the program's file name) and starts the one you pick <strong>without
+arguments</strong>; <code>UltrafastEngine.Zemax.exe</code> then connects with <code>ConnectToApplication()</code> (the <code>--extension</code> mode) and exports the system that is
+open. Nothing is typed.</p>
+<ol>
+<li>Build the plugin (<code>dotnet build UltrafastEngine.sln -c Release</code>), then run <code>artifacts\plugins\zemax\tools\net48\UltrafastEngine.Zemax.exe install-extension</code>.
+   It copies the program to <code>&lt;Documents&gt;\Zemax\ZOS-API\Extensions\UltrafastEngine</code> (<code>--target</code> for another folder, <code>--dry-run</code> to see
+   what would be copied). It <strong>never copies a <code>ZOSAPI*.dll</code></strong> (Ansys property): copy <code>ZOSAPI_NetHelper.dll</code> from
+   <code>&lt;OpticStudio folder&gt;\ZOS-API\Libraries</code> into that folder yourself, as for any ZOS-API extension.</li>
+<li>Restart OpticStudio; the entry appears under Programming &gt; User Extensions.</li>
+<li>Save your lens, and put an <code>export.json</code> next to it. The extension looks, in this order, for <code>&lt;lens&gt;.export.json</code> and <code>export.json</code> beside
+   the lens file, then <code>export.json</code> beside the program. <code>UltrafastEngine.Zemax.extension.json</code> (beside the lens, else beside the program)
+   changes the defaults:</li>
+</ol>
+<pre class="highlight"><code class="language-json">{ "exportConfig": "export.json", "runSpec": "run.json", "outputDir": "UltrafastEngine", "saveSample": true, "pause": true }</code></pre>
+<p>Relative paths are relative to that file. With a <code>runSpec</code> the system is also propagated and the results written to <code>&lt;outputDir&gt;\results</code>.
+4. Run the entry. A console window shows the same log as <code>export</code>; the output is <code>&lt;lens folder&gt;\UltrafastEngine\&lt;lens&gt;.ufs</code> (and
+   <code>.ufsample.json</code>). OpticStudio stays open with your system; with <code>"pause": true</code> (default) the window waits for a key.</p>
+<p>A missing <code>export.json</code>, an unsaved lens or a failed connection ends with a message that says what to do (exit codes as for <code>export</code>;
+the list of places searched is in the message). Why the settings come from files: OpticStudio passes no arguments to a user
+extension. The decisions are in <code>ExtensionPlan</code> and are unit-tested (<code>ZemaxConnectionTests.Extension_*</code>); that OpticStudio lists
+and starts the program like this is exercised by step 3c of <code>HARDWARE-CHECKLIST.md</code>, on a licensed OpticStudio.</p>
+<h2 id="exportjson"><code>export.json</code><a class="headerlink" href="#exportjson" title="Permanent link">&para;</a></h2>
+<p>See <code>plugins/zemax/src/UltrafastEngine.Zemax/examples/export.json</code> (fully commented) and <code>docs/examples/Interop/zemax-workflow</code>.</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pulse</code></td>
+<td>optional run-spec pulse: sets the carrier and the auto sampling range</td>
+</tr>
+<tr>
+<td><code>sampling.mode</code></td>
+<td><code>auto</code> (pulse spectrum above <code>thresholdDb</code>, widened by <code>margin</code>), <code>explicit</code> (<code>minWavelengthM</code>, <code>maxWavelengthM</code>), <code>zemax</code> (the WDE as is)</td>
+</tr>
+<tr>
+<td><code>sampling.count</code>, <code>batchSize</code>, <code>geometry</code> (<code>operands</code> / <code>batchRayTrace</code>), <code>carrierWavelengthM</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>beam</code></td>
+<td><code>waistRadiusM</code>, <code>waistToSurface1M</code>, <code>m2</code> -- the input beam for GBPS/GBPW. OpticStudio treats the waist as the embedded Gaussian waist and scales by M</td>
+</tr>
+<tr>
+<td><code>media[]</code></td>
+<td><code>matchMaterial</code> / <code>matchComment</code> / <code>matchType</code>, <code>material</code> (name in the system file), <code>nonlinear</code>, <code>definition</code> (material JSON), <code>beam</code> (fallback)</td>
+</tr>
+<tr>
+<td><code>coatings[]</code></td>
+<td><code>matchComment</code> / <code>matchCoating</code> / <code>matchMaterial</code> / <code>matchType</code>, <code>coating</code> (coating JSON), <code>lidt</code>, <code>roughnessRmsM</code></td>
+</tr>
+<tr>
+<td><code>coatingSource</code></td>
+<td><code>rules</code> (default) or <code>zemaxOperand</code></td>
+</tr>
+<tr>
+<td><code>coatingOperand</code></td>
+<td><code>type</code> (default <code>CODA</code>), <code>codes</code> {Rs, Rp, Ts, Tp, PhaseRs...}, <code>dataArgument</code>, <code>phaseInDegrees</code> -- <strong>verify the data codes against your OpticStudio's operand help before use</strong>; a sanity check (R + T &lt;= 1) disables it if the values look wrong</td>
+</tr>
+<tr>
+<td><code>zernike</code></td>
+<td>optional: <code>field</code> (1), <code>maxTerm</code> (37), <code>sampling</code> (64), <code>position</code> (<code>end</code> / <code>start</code>), <code>radiusM</code>, <code>opdSign</code> (-1), <code>removePiston</code> (true), <code>removeTilt</code> (false); see <a href="#zernike-aberrations">Zernike aberrations</a></td>
+</tr>
+<tr>
+<td><code>paraxial</code></td>
+<td>optional: <code>true</code> or <code>{ "field": 1 }</code> (normalised field of the chief ray, nonzero); see <a href="#paraxial-abcd-matrices">Paraxial ABCD matrices</a></td>
+</tr>
+<tr>
+<td><code>stages[]</code></td>
+<td>optional: <code>id</code>, <code>fromSurface</code>, <code>toSurface</code>, <code>fitDegree</code> (5), <code>replace</code> (true): the stretch of the system summarised as one dispersive element; see <a href="#dispersion-stages-prism-pairs-and-stretchers">Dispersion stages</a></td>
+</tr>
+<tr>
+<td><code>crystals[]</code></td>
+<td>optional: <code>matchMaterial</code> / <code>matchComment</code> / <code>matchType</code>, <code>crystal</code>, <code>interaction</code> (required), <code>orientation</code> or <code>cut</code>, any other crystal-element key; see <a href="#crystal-surfaces">Crystal surfaces</a></td>
+</tr>
+<tr>
+<td><code>apertures</code>, <code>vectors</code>, <code>mergeLinear</code>, <code>vignetting</code></td>
+<td>switches (all true by default)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="zernike-aberrations">Zernike aberrations<a class="headerlink" href="#zernike-aberrations" title="Permanent link">&para;</a></h2>
+<p>With a <code>zernike</code> block in <code>export.json</code>, the export reads OpticStudio's Zernike Standard Coefficients of one field at
+the carrier wavelength and writes them as one <a href="../../reference/components/#aberrations"><code>wavefront</code></a> element:</p>
+<pre class="highlight"><code class="language-jsonc">"zernike": { "field": 1, "maxTerm": 37, "sampling": 64, "position": "end" }</code></pre>
+<p>The exported element looks like this (the numbers are an example):</p>
+<pre class="highlight"><code class="language-jsonc">{ "id": "zemax_wavefront", "type": "wavefront",
+  "zernikeNollWaves": [0, 0, 0, -0.25, 0, 0.1],   // Noll order from Z1, waves at referenceWavelengthM
+  "radiusM": 5.0e-3,                              // entrance pupil radius (ENPD / 2)
+  "referenceWavelengthM": 1.03e-6 }</code></pre>
+<p>How the coefficients are read: the Wavelength Data Editor is set to the carrier alone (and restored afterwards), and
+one temporary <code>ZERN</code> merit-function row per term (Type 1 = Standard, referenced to the chief ray) is evaluated, then
+removed. <code>ZERN</code> gives the same fit as the Zernike Standard Coefficients analysis with typed numbers; the analysis
+window only returns a text file to parse. A failed read is a warning, and the export continues without the element.</p>
+<p>Conversion from OpticStudio to the engine:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>OpticStudio Zernike Standard</th>
+<th>engine <code>zernikeNollWaves</code></th>
+<th>conversion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ordering, normalisation</td>
+<td>Noll: Z4 = √3 (2ρ² − 1), Z5 = √6 ρ² sin 2θ, Z6 = √6 ρ² cos 2θ, rms 1 over the unit disc</td>
+<td>the same (<code>Optics/ComponentTerms.cs</code>, <code>Zernike</code>)</td>
+<td>none</td>
+</tr>
+<tr>
+<td>units</td>
+<td>waves at the analysis wavelength</td>
+<td>waves at <code>referenceWavelengthM</code></td>
+<td><code>referenceWavelengthM</code> = the carrier</td>
+</tr>
+<tr>
+<td>radius</td>
+<td>ρ = 1 at the pupil edge</td>
+<td>ρ = r / <code>radiusM</code></td>
+<td><code>radiusM</code> = entrance pupil radius (ENPD / 2), because the engine's beam is the input beam; <code>zernike.radiusM</code> overrides it</td>
+</tr>
+<tr>
+<td>sign</td>
+<td>positive OPD taken as a wavefront ahead of the reference sphere</td>
+<td>W &gt; 0 is extra optical path (phase exp(+iωW/c))</td>
+<td>coefficient × <code>opdSign</code> (default −1)</td>
+</tr>
+<tr>
+<td>piston, tilt</td>
+<td>relative to the chief ray</td>
+<td>Z1 would act as a group delay</td>
+<td>Z1 dropped (<code>removePiston</code>); Z2, Z3 kept unless <code>removeTilt</code></td>
+</tr>
+</tbody>
+</table>
+<p>Limits:</p>
+<ul>
+<li><strong>The sign of the optical path difference</strong> is set by <code>opdSign</code> (default -1). <code>HARDWARE-CHECKLIST.md</code> step 4b checks it on
+  OpticStudio with a defocused paraxial lens; if that check gives the opposite sign, set <code>"opdSign": 1</code>.</li>
+<li>The wavefront is OpticStudio's at the carrier only. The engine applies it as a non-dispersive optical path at every
+  frequency, so chromatic aberration across the pulse spectrum is not exported.</li>
+<li>The pupil axes are assumed to be the engine's beam axes. A fold that mirrors or rotates the image changes the sign
+  of the sine (or cosine) terms.</li>
+<li>A radial transverse grid keeps only the rotationally symmetric terms (defocus, spherical). Use a cartesian
+  transverse model for astigmatism and coma. A 1-D run only reports the Maréchal Strehl estimate (<code>beamRadiusM</code> is set
+  from GBPS at surface 1 when the export has a <code>beam</code>).</li>
+</ul>
+<h2 id="paraxial-abcd-matrices">Paraxial ABCD matrices<a class="headerlink" href="#paraxial-abcd-matrices" title="Permanent link">&para;</a></h2>
+<p>With <code>"paraxial": true</code> (or <code>{ "field": 1 }</code>) in <code>export.json</code>, the export reads two paraxial rays at the carrier, through the
+operands <code>PARX</code> / <code>PARY</code> (height) and <code>PARA</code> / <code>PARB</code> / <code>PARC</code> (direction cosines): a <strong>marginal</strong> ray (field 0, pupil edge)
+and a <strong>chief</strong> ray (field <code>field</code>, pupil centre), for the x and the y axis. They are independent points of the ray space at
+every surface, so with <code>R_s = [[y_m, y_c], [n u_m, n u_c]]</code> (height in lens units, reduced slope n u after the surface, u the
+cosine over |PARC|, n the absolute index after the surface) the matrix between two planes is <code>M = R_b R_a^-1</code>.</p>
+<ul>
+<li>The rays are written to the sample file (<code>paraxial</code>), so <code>zemax-build</code> and replay reproduce them without OpticStudio.</li>
+<li><code>ParaxialData.Matrix(axis, first, last)</code> (C#, <code>plugins/zemax/src/UltrafastEngine.Zemax.Sampling/Paraxial.cs</code>) returns the
+  reduced matrix in SI units (A and D dimensionless, B in m, C in 1/m) from just <strong>before</strong> surface <code>first</code> to just <strong>after</strong>
+  surface <code>last</code>, with both refractions and every gap in between. It has the engine's convention (reduced slope, so a gap
+  of length L in index n has B = L / n and the determinant is 1 in equal media). <code>Abcd.EffectiveFocalLengthM</code> is −1 / C and
+  <code>BackFocalDistanceM</code> is −A / C (reduced; multiply by the index of the last medium for a geometric distance).</li>
+<li>The export log and notes print the matrix of surfaces 2 to last − 1 per axis, with the focal length.</li>
+<li>No engine element is created: the engine has no ABCD element, and the beam tracker takes its matrices from the
+  elements themselves (lens, mirror, gap). The numbers are for checking a model and for sizing lenses by hand.</li>
+</ul>
+<p>Limits:</p>
+<ul>
+<li><strong>A nonzero field point is needed.</strong> With one on-axis field the chief ray is the optical axis and the two rays are
+  dependent; the matrix call says so. Define a small field (for example 1 degree) in OpticStudio, or give <code>paraxial.field</code> accordingly.</li>
+<li><code>first</code> must be at least 2: the ray before surface 1 is not read (the object may be at infinity).</li>
+<li>Rotationally symmetric systems: each axis uses its own plane (field and pupil along that axis only). Tilted and decentred
+  surfaces, and anamorphic surfaces, are not covered by the x / y pair; coordinate breaks fold the local axes of the operands.</li>
+<li>Step 4c of <code>HARDWARE-CHECKLIST.md</code> checks the direction-cosine convention after mirrors and the units of the paraxial operands. A failed read is a warning and the export goes on without the matrices.</li>
+</ul>
+<h2 id="dispersion-stages-prism-pairs-and-stretchers">Dispersion stages: prism pairs and stretchers<a class="headerlink" href="#dispersion-stages-prism-pairs-and-stretchers" title="Permanent link">&para;</a></h2>
+<p>A prism pair or a Martinez stretcher is smooth in frequency, so a few Taylor coefficients describe it, and those are the numbers one
+quotes. With <code>stages</code> in <code>export.json</code> the export fits the <strong>traced group delay</strong> of a stretch of the system and writes it as one
+<code>dispersion</code> element (<code>gddS2</code>, <code>todS3</code>, <code>fodS4</code>, <code>groupDelayAtCarrierS</code>, <code>referenceWavelengthM</code>):</p>
+<pre class="highlight"><code class="language-json">"stages": [ { "id": "stretcher", "fromSurface": 2, "toSurface": 9, "fitDegree": 5 } ]</code></pre>
+<ul>
+<li><strong>What is fitted.</strong> The group delay tau(omega) of the gaps <code>fromSurface + 1</code> to <code>toSurface</code> at every sampled wavelength, from each
+  wavelength's own chief ray (the group-path model of <a href="#from-samples-to-a-system-file">From samples to a system file</a>: exact through
+  prisms and gratings, spatial chirp measured to a plane perpendicular to the output ray). A polynomial of degree <code>fitDegree</code> (3 to 7)
+  in the scaled frequency about the carrier is fitted; GD, GDD, TOD and FOD are its derivatives at the carrier. The note and
+  <code>source.stages</code> carry the numbers, the fit residual and the band.</li>
+<li><strong>What changes in the system file.</strong> The stage's gap elements become one <code>stage_&lt;id&gt;</code> element at the place of the first of them.
+  Interfaces (losses, coatings, polarisation vectors, apertures) and vignetting elements stay. Gap elements never merge across a
+  stage border. <code>"replace": false</code> only reports the numbers.</li>
+<li><strong>Why not the table.</strong> The table form is zero outside the sampled band and carries the sampling noise; the Taylor element has
+  neither, and a prism pair or a stretcher is wanted as GDD and TOD anyway. Use the table when the group delay is not smooth (a
+  resonant coating, a grating with a cut-off).</li>
+<li><strong>Limits.</strong> The element carries the temporal phase only: the spatial chirp and the angular dispersion of the stretch are
+  not modelled in it (the interface elements keep the AOI). A nonlinear (<code>bulk</code>) element inside a stage is an error. The fit needs
+  at least <code>fitDegree + 2</code> wavelengths; a residual above 0.1 % of the delay spread is reported (narrow the band or raise the
+  degree). FOD is the least accurate coefficient (about 9 % for a 3 % band in the stretcher test).</li>
+<li><strong>Checked against.</strong> A fake prism pair (fused-silica Brewster prisms, <code>FakeOpticStudio("prisms", L)</code>) gives the Fork phase path
+  <code>P = L cos(beta)</code>: GDD = lambda^3 P'' / (2 pi c^2) and TOD agree to 1e-4 and 1e-3 (at the carrier GDD = -4 L n'^2 lambda^3 / (2 pi c^2),
+  -542 fs^2 for L = 500 mm at 800 nm). A fake Martinez stretcher (two gratings, two facing concave mirrors,
+  <code>FakeOpticStudio("martinez", a)</code>) gives the Treacy pair of separation (a + b - 2 f) cos(theta_d): GDD to 1e-5, TOD to 1e-4, and no
+  dispersion at a = b = f. Tests <code>ZemaxTests.Stage_*</code>. The operand reads are the ones of the plain export; a check on a real OpticStudio is
+  step 4d of <code>HARDWARE-CHECKLIST.md</code>.</li>
+</ul>
+<h2 id="crystal-surfaces">Crystal surfaces<a class="headerlink" href="#crystal-surfaces" title="Permanent link">&para;</a></h2>
+<p>A crystal in the lens data editor is a glass row (or several) with a thickness; OpticStudio does not know what the crystal is <em>for</em>. With
+<code>crystals</code> in <code>export.json</code> the rows you name become an engine <strong><code>crystal</code> element</strong> (chi(2) frequency conversion, <a href="../../reference/crystals/">Crystals</a>)
+instead of a <code>bulk</code> element, with the length, the orientation and the beam taken from the traced system:</p>
+<pre class="highlight"><code class="language-json">"crystals": [ { "matchMaterial": "BBO_O", "interaction": { "process": "shg", "type": "I" },
+                "orientation": { "surface": 2, "axis": [0.4226, 0, 0.9063], "xAxis": [1, 0, 0] } } ]</code></pre>
+<ul>
+<li><strong>Material.</strong> <code>crystal</code> names the engine crystal (BBO, LBO, KTP, KDP, LiNbO3, MgO:LiNbO3, BiBO, AgGaSe2). Without it the name is mapped from
+  the Zemax material: case and punctuation are ignored and an ordinary / extraordinary / axis tag is dropped (<code>BBO_O</code>, <code>bbo-e</code>, <code>LBO (X)</code> map to
+  BBO and LBO). A glass that is not a crystal (<code>F_SILICA</code>) is an error that lists the names. OpticStudio models the two polarisations of a
+  crystal as separate glasses; the engine's crystal carries all its indices, so one entry covers both.</li>
+<li><strong>Length.</strong> The geometric length of the chief ray inside the crystal at the carrier (not the thickness: a tilted plate is longer along the ray).
+  The refraction at the faces, the angle of incidence and the Fresnel losses stay with the <code>interface</code> elements around it; the crystal
+  element propagates along the refracted ray. The crystal's own dispersion comes from the engine's crystal model, not from the sampled table.</li>
+<li><strong>Orientation.</strong> The engine's cut is the direction of the refracted chief ray in the crystal's principal frame: <code>thetaDeg</code> from the crystal z axis
+  (the optic axis of a uniaxial crystal), <code>phiDeg</code> from the crystal x axis towards y. The frame is the local frame of an LDE row (<code>surface</code>;
+  default: the entry surface, so a tilt made with coordinate breaks before it is included), with the crystal axes given in that frame by <code>axis</code>
+  and <code>xAxis</code> (default z and x; <code>xAxis</code> is made perpendicular to <code>axis</code>; a uniaxial crystal does not need it). For a uniaxial crystal cut at
+  an angle <code>a</code> to the face normal, <code>axis</code> is <code>[sin a, 0, cos a]</code>. The local-to-global matrices come from <code>GetGlobalMatrix</code> and are kept in the
+  sample file (<code>frames</code>). Instead of <code>orientation</code> give <code>cut</code> (<code>"auto"</code> or <code>{ "thetaDeg", "phiDeg" }</code>, as in the crystal element), or leave both
+  out: the cut is then <code>"auto"</code>, the phase-matching angle.</li>
+<li><strong>Everything else</strong> in the entry (<code>temperatureC</code>, <code>deffPmPerV</code>, <code>aux</code>, <code>beam</code>, <code>output</code>, ...) is copied to the element unchanged; <code>beam</code>
+  replaces the sampled beam. The pump or signal of a parametric process is yours to add (<code>aux</code>), as is the run's pulse.</li>
+<li><strong>Limits.</strong> The entry decides what is a crystal: the export does not read the optic axis from OpticStudio's surface parameters (a <em>Birefringent In</em>
+  surface, a gradient or a biaxial glass), so give <code>axis</code> yourself. Walk-off between polarisations is not traced by OpticStudio's
+  chief ray (it follows the ordinary ray in a standard glass row) and is left to the engine. A crystal inside a <code>stages</code> stretch is an error.</li>
+<li><strong>Checked against.</strong> The fake slab (a tilted plate, Snell refraction) gives <code>theta</code> and <code>phi</code> from the direction cosines of the refracted ray in
+  a rotated crystal frame to 1e-9 degrees, the ray-path length, the faces as interfaces, the sampled beam, the mapping of material names and the
+  config errors; the exported element compiles and propagates in the engine; the sample file and a recorded session keep the frames
+  (<code>ZemaxTests.CrystalSurface_*</code>). Step 4e of <code>HARDWARE-CHECKLIST.md</code> compares the frames OpticStudio returns with the engine's.</li>
+</ul>
+<h2 id="debugging-without-opticstudio">Debugging without OpticStudio<a class="headerlink" href="#debugging-without-opticstudio" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>--save-sample</code> writes the raw sampled data; <code>ultrafast zemax-build sample.json export.json</code> rebuilds the
+  system file anywhere (e.g. on a Mac) -- iterate on media/coating rules without re-tracing.</li>
+<li><code>--record session.json</code> records every ZOS-API call; <code>ultrafast zemax-replay session.json export.json</code> replays
+  the sampler bit for bit.</li>
+<li><code>plugins/zemax/tools/ZosApiStubs</code> lets the binding compile without OpticStudio (<code>-p:UseZosApiStubs=true</code>; automatic when
+  ZOS-API is not found, with a warning).</li>
+</ul>
+<h2 id="building">Building<a class="headerlink" href="#building" title="Permanent link">&para;</a></h2>
+<p>The project compiles against the ZOS-API of your OpticStudio installation (default
+<code>C:\Program Files\Ansys Zemax OpticStudio 2025 R1</code>; pass <code>-p:ZosApiDir="..."</code> for another one). The assemblies are
+Ansys property and are not part of this repository. You may copy <code>ZOSAPI.dll</code>, <code>ZOSAPI_Interfaces.dll</code> and
+<code>ZOSAPI_NetHelper.dll</code> from your installation into <code>plugins/zemax/src/UltrafastEngine.Zemax/lib</code> (git-ignored) to
+build elsewhere.
+ZOSAPI and ZOSAPI_Interfaces are resolved from the installation at run time by ZOSAPI_NetHelper (not copied).</p>
+<h2 id="conventions-of-the-zos-api-calls">Conventions of the ZOS-API calls<a class="headerlink" href="#conventions-of-the-zos-api-calls" title="Permanent link">&para;</a></h2>
+<p>All operand names and interface members used by the binding exist in the ZOS-API assemblies (checked at compile
+time against OpticStudio 2025 R1). The binding follows the ZOS-API documentation, and the hardware checklist confirms the run-time behaviour on your installation. The conventions are:</p>
+<ul>
+<li>GBPW uses the parameter layout of GBPS, [Surf, Wave, UseX, Waist, S1toW, M2]; this is an assumption until the hardware checklist has been run on your installation.</li>
+<li>RENA/RENB/RENC return the local surface normal; RAID returns degrees. If an operand is missing the export
+  continues without that quantity and says so.</li>
+<li>The coating operand codes (only with <code>coatingSource: "zemaxOperand"</code>).</li>
+<li>The <code>ZERN</code> parameter layout [Term, Wave, Samp, Field, Type, Epsilon, Vertex], ENPD / EXPD as diameters, and the OPD sign
+  (only with <code>zernike</code>).</li>
+</ul>
+<h2 id="thermal-lens-back-to-opticstudio">Thermal lens back to OpticStudio<a class="headerlink" href="#thermal-lens-back-to-opticstudio" title="Permanent link">&para;</a></h2>
+<p><code>thermal-lens &lt;results folder&gt; --element rod --surface 5 [--dry-run]</code> reads the gain element's
+<code>thermalGrinNr2PerM2</code>, <code>thermalDnOnAxis</code> and <code>hostIndex</code> from <code>summary.json</code>. It converts surface 5 (the crystal,
+whose thickness is the crystal length) into a <strong>Gradient 1</strong> surface, n(r) = n0 + Nr2·r², with
+n0 = n_host + Δn(0) and Nr2 converted to lens units (z-averaged; ΔT step = thickness/50). It uses the typed
+ZOS-API <code>ISurfaceGradient1</code> (DeltaT, n0, Nr2, Nr1), checked against the supplied assemblies. A Gradient 1 surface takes
+n0 at the primary wavelength and the glass dispersion from the catalogue; confirm this on your installation. The change is not saved; save the lens file yourself.</p>
+<h2 id="active-elements">Active elements<a class="headerlink" href="#active-elements" title="Permanent link">&para;</a></h2>
+<p>The binding exports passive optics (surfaces, gaps, gratings, coatings, beam sizes). Crystals are recognised only when you name them
+(<a href="#crystal-surfaces">Crystal surfaces</a>); lenses acting on transverse profiles and user elements are not recognised from OpticStudio:
+add them to the exported system file.</p>
+<h2 id="what-is-checked">What is checked<a class="headerlink" href="#what-is-checked" title="Permanent link">&para;</a></h2>
+<p>CI cannot run OpticStudio, so the binding is checked against a fake ZOS-API (<code>FakeOpticStudio</code>, <code>UltrafastEngine.Zemax.exe selftest</code>):
+a Treacy prism or grating pair sampled through the fake equals the analytic Treacy result, the argon multipass cell gives the
+right passes, mirrors, coating rules, waist and per-pass B-integral, a tilted slab gives the right angle of incidence and Fresnel
+losses, Zernike export recovers pure defocus and astigmatism, and the connection core picks the mode and reports a missing
+licence, version or installation correctly. The hardware checklist compares the numbers with OpticStudio's own results; it needs a Windows machine with OpticStudio (<a href="../../contributing/testing/">Testing</a>).</p>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../twin/" class="btn btn-neutral float-left" title="Digital twin"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../gpu/" class="btn btn-neutral float-right" title="GPU">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../twin/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../gpu/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

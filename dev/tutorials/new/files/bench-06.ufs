@@ -1,0 +1,301 @@
+{
+  "$schema": "../../../../schemas/ufs.schema.json",
+  "format": "ultrafast-system",
+  "version": 2,
+  "name": "bench-06",
+  "description": "20-pass Herriott cell, 0.55 m, Ar 2 bar, w0 = 150 um, -30 fs^2 per bounce; passes are sameAs copies",
+  "materials": {
+    "Ar2bar": {
+      "gas": {
+        "species": "Ar",
+        "pressureBar": 2.0,
+        "temperatureK": 293.15
+      }
+    }
+  },
+  "coatings": {
+    "mpc_mirror": {
+      "kind": "gdd",
+      "R": 0.999,
+      "gddS2": -3e-29,
+      "lidt": {
+        "fluenceJPerCm2": 0.3,
+        "pulseDurationS": 1e-12
+      }
+    },
+    "ar": {
+      "kind": "ar",
+      "R": 0.002
+    }
+  },
+  "elements": [
+    {
+      "id": "win_in_front",
+      "type": "interface",
+      "mode": "refract",
+      "before": "Air",
+      "after": "FusedSilica",
+      "aoiDeg": 0.0,
+      "coating": "ar"
+    },
+    {
+      "id": "win_in",
+      "type": "bulk",
+      "material": "FusedSilica",
+      "lengthM": 0.003,
+      "nonlinear": false
+    },
+    {
+      "id": "win_in_back",
+      "type": "interface",
+      "mode": "refract",
+      "before": "FusedSilica",
+      "after": "Ar2bar",
+      "aoiDeg": 0.0,
+      "coating": "ar"
+    },
+    {
+      "id": "to_cell",
+      "type": "gap",
+      "material": "Ar2bar",
+      "lengthM": 0.1
+    },
+    {
+      "id": "pass01",
+      "type": "bulk",
+      "material": "Ar2bar",
+      "lengthM": 0.55,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00015,
+        "zWaistM": 0.275,
+        "m2": 1.1
+      }
+    },
+    {
+      "id": "m01",
+      "type": "mirror",
+      "before": "Ar2bar",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0006779841762727892
+    },
+    {
+      "id": "pass02",
+      "sameAs": "pass01",
+      "label": "pass 2"
+    },
+    {
+      "id": "m02",
+      "sameAs": "m01",
+      "label": "mirror 2"
+    },
+    {
+      "id": "pass03",
+      "sameAs": "pass01",
+      "label": "pass 3"
+    },
+    {
+      "id": "m03",
+      "sameAs": "m01",
+      "label": "mirror 3"
+    },
+    {
+      "id": "pass04",
+      "sameAs": "pass01",
+      "label": "pass 4"
+    },
+    {
+      "id": "m04",
+      "sameAs": "m01",
+      "label": "mirror 4"
+    },
+    {
+      "id": "pass05",
+      "sameAs": "pass01",
+      "label": "pass 5"
+    },
+    {
+      "id": "m05",
+      "sameAs": "m01",
+      "label": "mirror 5"
+    },
+    {
+      "id": "pass06",
+      "sameAs": "pass01",
+      "label": "pass 6"
+    },
+    {
+      "id": "m06",
+      "sameAs": "m01",
+      "label": "mirror 6"
+    },
+    {
+      "id": "pass07",
+      "sameAs": "pass01",
+      "label": "pass 7"
+    },
+    {
+      "id": "m07",
+      "sameAs": "m01",
+      "label": "mirror 7"
+    },
+    {
+      "id": "pass08",
+      "sameAs": "pass01",
+      "label": "pass 8"
+    },
+    {
+      "id": "m08",
+      "sameAs": "m01",
+      "label": "mirror 8"
+    },
+    {
+      "id": "pass09",
+      "sameAs": "pass01",
+      "label": "pass 9"
+    },
+    {
+      "id": "m09",
+      "sameAs": "m01",
+      "label": "mirror 9"
+    },
+    {
+      "id": "pass10",
+      "sameAs": "pass01",
+      "label": "pass 10"
+    },
+    {
+      "id": "m10",
+      "sameAs": "m01",
+      "label": "mirror 10"
+    },
+    {
+      "id": "pass11",
+      "sameAs": "pass01",
+      "label": "pass 11"
+    },
+    {
+      "id": "m11",
+      "sameAs": "m01",
+      "label": "mirror 11"
+    },
+    {
+      "id": "pass12",
+      "sameAs": "pass01",
+      "label": "pass 12"
+    },
+    {
+      "id": "m12",
+      "sameAs": "m01",
+      "label": "mirror 12"
+    },
+    {
+      "id": "pass13",
+      "sameAs": "pass01",
+      "label": "pass 13"
+    },
+    {
+      "id": "m13",
+      "sameAs": "m01",
+      "label": "mirror 13"
+    },
+    {
+      "id": "pass14",
+      "sameAs": "pass01",
+      "label": "pass 14"
+    },
+    {
+      "id": "m14",
+      "sameAs": "m01",
+      "label": "mirror 14"
+    },
+    {
+      "id": "pass15",
+      "sameAs": "pass01",
+      "label": "pass 15"
+    },
+    {
+      "id": "m15",
+      "sameAs": "m01",
+      "label": "mirror 15"
+    },
+    {
+      "id": "pass16",
+      "sameAs": "pass01",
+      "label": "pass 16"
+    },
+    {
+      "id": "m16",
+      "sameAs": "m01",
+      "label": "mirror 16"
+    },
+    {
+      "id": "pass17",
+      "sameAs": "pass01",
+      "label": "pass 17"
+    },
+    {
+      "id": "m17",
+      "sameAs": "m01",
+      "label": "mirror 17"
+    },
+    {
+      "id": "pass18",
+      "sameAs": "pass01",
+      "label": "pass 18"
+    },
+    {
+      "id": "m18",
+      "sameAs": "m01",
+      "label": "mirror 18"
+    },
+    {
+      "id": "pass19",
+      "sameAs": "pass01",
+      "label": "pass 19"
+    },
+    {
+      "id": "m19",
+      "sameAs": "m01",
+      "label": "mirror 19"
+    },
+    {
+      "id": "pass20",
+      "sameAs": "pass01",
+      "label": "pass 20"
+    },
+    {
+      "id": "from_cell",
+      "type": "gap",
+      "material": "Ar2bar",
+      "lengthM": 0.1
+    },
+    {
+      "id": "win_out_front",
+      "type": "interface",
+      "mode": "refract",
+      "before": "Ar2bar",
+      "after": "FusedSilica",
+      "aoiDeg": 0.0,
+      "coating": "ar"
+    },
+    {
+      "id": "win_out",
+      "type": "bulk",
+      "material": "FusedSilica",
+      "lengthM": 0.003,
+      "nonlinear": false
+    },
+    {
+      "id": "win_out_back",
+      "type": "interface",
+      "mode": "refract",
+      "before": "FusedSilica",
+      "after": "Air",
+      "aoiDeg": 0.0,
+      "coating": "ar"
+    }
+  ]
+}

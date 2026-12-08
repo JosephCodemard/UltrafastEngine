@@ -1,0 +1,18 @@
+{
+  // Tutorial 8: a grid of 5 x 5 runs of the bench-06 cell: argon pressure and pulse energy, four at a time
+  "$schema": "../../../../schemas/study.schema.json",
+  "format": "ultrafast-study",
+  "system": "bench-06.ufs", "run": "run-06.json",
+  "mode": "scan",
+  "sampling": "grid",
+  "parallel": 4,
+  "parameters": [
+    { "path": "system/materials/Ar2bar/gas/pressureBar", "min": 1.5, "max": 3.5, "points": 5 },
+    { "path": "pulse/energyJ", "min": 100e-6, "max": 300e-6, "points": 5 }
+  ],
+  "outputs": [
+    "instrument:ideal_compressor/compressedFwhmS",
+    "instrument:ideal_compressor/compressedPeakPowerW",
+    "record:pass20/cumulativeBIntegralRad"
+  ]
+}

@@ -1,0 +1,1794 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/plugins/coatings/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="Coatings plugin: linear analysis of multilayer coatings The coatings plugin analyses a dielectric multilayer (a mirror, an anti-reflection coat, a chirped ..." />
+
+  <title>Coatings - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Coatings";
+        var mkdocs_page_input_path = "plugins/coatings.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/plugins/coatings/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Coatings - UltrafastEngine" />
+  <meta property="og:description" content="Coatings plugin: linear analysis of multilayer coatings The coatings plugin analyses a dielectric multilayer (a mirror, an anti-reflection coat, a chirped ..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/plugins/coatings/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="Coatings - UltrafastEngine" />
+  <meta name="twitter:description" content="Coatings plugin: linear analysis of multilayer coatings The coatings plugin analyses a dielectric multilayer (a mirror, an anti-reflection coat, a chirped ..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" href="../">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" href="#">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Plugins</li>
+      <li class="breadcrumb-item active">Coatings</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/plugins/coatings.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="coatings-plugin-linear-analysis-of-multilayer-coatings">Coatings plugin: linear analysis of multilayer coatings<a class="headerlink" href="#coatings-plugin-linear-analysis-of-multilayer-coatings" title="Permanent link">&para;</a></h1>
+<p>The <code>coatings</code> plugin analyses a dielectric multilayer (a mirror, an anti-reflection coat, a chirped or Gires-Tournois
+mirror) before it is used in a propagation. It reads a stack, computes the complex reflection and transmission, the
+group delay and its derivatives, the field inside every layer, the stored energy, and what a spectrophotometer or a
+white-light interferometer would report. Design generators, manufacturing tolerances, reverse engineering of a measured mirror (an ensemble of stacks
+with the spread of its nonlinear coefficient), calculators, the Level 1 nonlinear coating (the <code>coating</code>
+operator of a <code>transform</code> element) and the two slower levels that validate it (a quasi-static nonlinear transfer matrix and a 1-D nonlinear FDTD) are
+described below.</p>
+<p>The plugin is compiled into the NativeAOT library (<code>UF_WITH_COATINGS</code>) and ships as a plugin folder for the hosted
+engine. Its functions are JSON commands (<code>coatings.*</code>) reached from the CLI (<code>ultrafast command &lt;name&gt; request.json</code>, see <a href="#from-the-command-line">below</a>), the C API (<code>uf_command</code>) and Python
+(<code>ultrafast.command</code>); the Python module <code>ultrafast_coatings</code> wraps them and returns NumPy arrays. Tests: <code>CoatingsTests</code>
+(C#), <code>test_coatings_plugin.py</code>. Worked examples: <a href="#worked-examples">below</a>.</p>
+<h2 id="what-is-in-the-plugin">What is in the plugin<a class="headerlink" href="#what-is-in-the-plugin" title="Permanent link">&para;</a></h2>
+<p>| need | where |
+|---|---|---|
+| thin-film materials (Ta2O5, SiO2, ... with Sellmeier fits, n2 and a status for each value) | <a href="../../reference/materials/#thin-film-materials">Materials</a> |
+| response, group delay, GDD, field map, stored energy, measurement emulation, causal completion | <a href="#functions">Functions</a> |
+| a starting design (Bragg, chirped, double-chirped, Gires-Tournois), manufacturing tolerances | <a href="#design-generators">Design generators</a>, <a href="#tolerances-monte-carlo-and-the-delta-method">Tolerances</a> |
+| reverse engineering of a measured mirror, with the spread of gamma_c | <a href="#reverse-engineering-an-ensemble-of-stacks">Reverse engineering</a> |
+| first design numbers: B against air, damage margin, carriers | <a href="#calculators">Calculators</a>, <code>n2_leff</code> and <code>mirror_report</code> in <a href="#functions">Functions</a> |
+| the nonlinear coating in a propagation (Level 1) | <a href="#level-1-nonlinear-coating">Level 1 nonlinear coating</a> | K8a, K8b |
+| validation of Level 1 against a nonlinear transfer matrix (Level 2) and a 1-D FDTD (Level 3), <code>nonlinear_compare</code> | <a href="#validation-levels-2-and-3">Validation levels 2 and 3</a> | K9 |</p>
+<p>A route through them for a new mirror: generate or fit a stack, look at its <code>response</code> and <code>field_map</code>, take gamma_c(lambda) from <code>n2_leff</code>, read the
+<code>mirror_report</code> for the B of the bounce next to the rest of the pass and the damage margin, check the pulse against the stack's group delay with
+<code>nonlinear_compare</code>, and only then put the <code>coating</code> operator into a multipass cell. Two assumptions run through all of it. The standing wave is
+that of the carrier. And the layers of a reverse-engineered mirror are not unique: the data fix gamma_c and its spread, not the thicknesses.</p>
+<h2 id="worked-examples">Worked examples<a class="headerlink" href="#worked-examples" title="Permanent link">&para;</a></h2>
+<p>Both are Python scripts in <code>docs/examples/Components/</code> with a README, a figure and the output they print (checked against fresh runs by <code>build/example_check.py</code>).</p>
+<ul>
+<li><a href="../../examples/Components/chirped-mirror-nonlinear/">A chirped mirror from design to nonlinear numbers</a>: a 60-layer double-chirped mirror, its GDD, the
+  field map at the carrier, gamma_c(lambda), the per-mirror report (0.011 rad per bounce for 40 uJ, 300 fs on a 0.7 mm beam, a quarter of the B of the 1.3 m of
+  air next to it) and the three levels. They agree to 2 % at 300 fs; at 30 fs, shorter than the stack's group delay, Level 1 is 1.86 times the FDTD and
+  <code>nonlinear_compare</code> flags the case. Run <code>nonlinear_compare</code> before trusting a Level 1 B for a pulse of a few tens of fs on a chirped mirror.</li>
+<li><a href="../../examples/Components/coatings-reverse-engineering/">Reverse engineering a mirror</a>: synthetic R and GDD of a hidden 36-layer mirror, an ensemble of
+  17 accepted stacks with 34 to 38 layers, gamma_c within 0.8 standard deviations of the hidden value over 840 to 1000 nm (relative spread 7 to 26 %) while the layers differ by 15 nm rms.</li>
+</ul>
+<p>Digitised vendor curves (reflectance and GDD of a chirped mirror, 800 to 1199 nm) are not in the repository yet; the reverse-engineering example runs on synthetic data, so the answer is known.</p>
+<h2 id="the-stack">The stack<a class="headerlink" href="#the-stack" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-python">import numpy as np
+import ultrafast_coatings as co
+
+stack = co.quarter_wave("(HL)^12 H", design_wavelength_m=1.03e-6, high="Ta2O5_film", low="SiO2_film")
+# or layer by layer: thickness in metres, or quarter-waves at the design wavelength
+stack = co.stack([co.layer("Ta2O5_film", qwot=1), co.layer("SiO2_film", thickness_m=180e-9)],
+                 incident="Air", substrate="FusedSilica", design_wavelength_m=1.03e-6)</code></pre>
+<p>A material is a catalogue name (including the thin-film materials of <a href="../../reference/materials/#thin-film-materials">Materials</a>) or
+<code>{"n": 2.1, "k": 0.001}</code> for a constant index. Layers are listed from the incident medium. The incident medium must be lossless.</p>
+<h2 id="conventions">Conventions<a class="headerlink" href="#conventions" title="Permanent link">&para;</a></h2>
+<p>The conventions are those of the core transfer-matrix code (<code>ThinFilm</code>): time dependence exp(-i omega t), the
+characteristic matrix of each layer, r = (eta0 B - C)/(eta0 B + C), r_s = r_p at normal incidence. A positive
+d(phase)/d(omega) is a delay. The group delay, GDD and TOD are the first three derivatives of the phase of r with respect
+to omega, taken at <strong>fixed angle</strong> (what an instrument sweeping wavelength reports). With <code>hold_kx=True</code> they are taken at
+fixed transverse wavenumber, the variable for which the Wigner relation below holds. The derivatives use five-point stencils on
+phase differences (no unwrapping), step 1e-4 of omega.</p>
+<p>Fields are relative to an incident field of unit vector amplitude, so |E|^2 is the intensity enhancement. Inside a layer
+the tangential fields are exact sums of forward and backward waves; integrals over a layer use closed forms, not sampling.</p>
+<h2 id="functions">Functions<a class="headerlink" href="#functions" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>returns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>response(stack, wavelengths_m, aoi_deg, pol)</code></td>
+<td>per polarisation: <code>reflectance</code>, <code>transmittance</code>, <code>absorptance</code>, complex r and t (<code>r_re</code>, <code>r_im</code>), <code>phase_rad</code>, <code>group_delay_fs</code>, <code>gdd_fs2</code>, <code>tod_fs3</code>; <code>sp_phase_rad</code> = phase of r_s minus r_p</td>
+</tr>
+<tr>
+<td><code>field_map(stack, wavelength_m, ...)</code></td>
+<td>per layer: depth <code>z_m</code>, <code>intensity_rel</code>, <code>integral_intensity_m</code> (the integral of |E|^2 dz, not a Kerr weight), <code>stored_energy_fs</code>, <code>absorbed_fraction</code>, <code>kerr_weight_m</code> (the <a href="#level-1-nonlinear-coating">Level 1</a> weight per unit n2, m; absent when the stack reflects nothing) and <code>peak_local_intensity_rel</code>; optional samples of the standing wave in the incident medium</td>
+</tr>
+<tr>
+<td><code>n2_leff(stack, wavelength_m, aoi_deg, pol, n2_m2_per_w=, wavelengths_m=, carriers=)</code></td>
+<td>command <code>coatings.n2leff</code>: <code>n2_leff_at_carrier_m3_per_w</code>, n2 Leff(lambda) on <code>wavelengths_m</code>, per layer <code>n2_leff_m3_per_w</code>, <code>peak_local_enhancement</code>, <code>peak_field_enhancement</code>, <code>kerr_path_m</code>; <code>reflectance</code>; <code>unset_n2</code>; with <code>carriers={material, order}</code> the effective enhancement, path and Drude index of the carrier layers. The numbers the <code>coating</code> operator uses; B of a bounce = (2 pi / lambda) n2 Leff I0</td>
+</tr>
+<tr>
+<td><code>mirror_report(stack, wavelength_m, pulse_energy_j=, ...)</code></td>
+<td>the per-mirror report (<a href="../../reference/calculators/#per-mirror-report">Calculators</a>) from the two above</td>
+</tr>
+<tr>
+<td><code>penetration(stack, wavelength_m, ...)</code></td>
+<td>per material: stored energy, <code>effective_depth_m</code> (centroid of the stored energy, from the top surface), <code>intensity_weighted_path_m</code> (integral of n |E|^2 dz); the Wigner delay next to the group delay</td>
+</tr>
+<tr>
+<td><code>emulate_measurement(stack, wavelengths_m, ..., resolution_m, window_fs, smoothing_m)</code></td>
+<td>spectrophotometer R and T at a slit width; interferometer group delay and GDD after a phase-retrieval window</td>
+</tr>
+<tr>
+<td><code>causal_complete(wavelengths_m, reflectance)</code></td>
+<td>minimum-phase <code>phase_rad</code>, <code>group_delay_fs</code>, <code>gdd_fs2</code> by Kramers-Kronig</td>
+</tr>
+</tbody>
+</table>
+<h3 id="stored-energy-and-the-wigner-relation">Stored energy and the Wigner relation<a class="headerlink" href="#stored-energy-and-the-wigner-relation" title="Permanent link">&para;</a></h3>
+<p>The energy per unit area stored in a layer is U = (eps0/4) integral [ n (2 n_g - n) |E|^2 + |H/Y0|^2 ] dz, with n_g the group index
+(the dispersive energy density of a transparent medium). <code>stored_energy_fs</code> is U divided by the incident power flux, a time. For a
+lossless stack with |r| = 1 the group delay of the reflection at fixed transverse wavenumber equals</p>
+<pre class="highlight"><code>tau = ( U_layers + U_substrate tail + U_interference ) / P_incident ,</code></pre>
+<p>where the substrate tail is the evanescent field beyond total internal reflection and U_interference is the regularised
+interference term of the standing wave in the incident medium (it vanishes for a real r). <code>penetration</code> returns all
+three and their sum as <code>wigner_delay_fs</code>. With transmission the stored energy is only part of the delay; the relation is a check
+for lossless total reflection and a way to see where in the stack the delay is spent.</p>
+<h3 id="measurement-emulation">Measurement emulation<a class="headerlink" href="#measurement-emulation" title="Permanent link">&para;</a></h3>
+<p>The spectrophotometer smooths R(lambda) and T(lambda) with a Gaussian slit of FWHM <code>resolution_m</code>. The white-light interferometer
+retrieves the phase by keeping the part of the spectral interferogram within a time window around the main delay. In the spectral
+domain that smooths the complex r with a Gaussian of width 1/sigma_t (<code>window_fs</code> is the FWHM of the amplitude window); a pure delay
+is returned unchanged, structure narrower than 1/window is averaged out. <code>smoothing_m</code> smooths the retrieved group delay and
+GDD curves. Fit measured data with the emulated curves, never with the ideal ones: a resonance the instrument cannot resolve must
+not be fitted.</p>
+<h3 id="causal-completion">Causal completion<a class="headerlink" href="#causal-completion" title="Permanent link">&para;</a></h3>
+<p><code>causal_complete</code> returns the phase of the minimum-phase response with the given |r| = sqrt(R):
+phi(omega) = -(2 omega / pi) PV integral from 0 to infinity of ln|r(omega')| / (omega'^2 - omega^2) d omega'. Assumptions: |r| = 1
+outside the table; no zeros of r in the upper half plane. A real coating can add a non-minimum-phase part (a pure delay, an all-pass
+phase) that no reflectance table can reveal, so treat the result as the part of the phase that the magnitude forces.</p>
+<h2 id="from-the-command-line">From the command line<a class="headerlink" href="#from-the-command-line" title="Permanent link">&para;</a></h2>
+<p><code>ultrafast command &lt;name&gt; &lt;request.json&gt;</code> runs any of these commands and prints the JSON reply (<a href="../../reference/cli/#json-commands">CLI reference</a>).
+With <code>stack.json</code> holding <code>{"stack": {"kind": "quarterWave", "design": "(HL)^10 H", "H": "Ta2O5_film", "L": "SiO2_film", "designWavelengthM": 1.03e-6}, "wavelengthsM": [1.0e-6, 1.03e-6, 1.06e-6]}</code>:</p>
+<pre class="highlight"><code class="language-bash">ultrafast command coatings.response stack.json</code></pre>
+<pre class="highlight"><code class="language-text">{
+  "wavelengthsM": [1E-06, 1.03E-06, 1.06E-06],
+  "s": {
+    "reflectance": [0.9985818754311051, 0.9988515308267445, 0.9985884884491364],
+    ...
+    "groupDelayFs": [2.9644708472705035, 2.8228155574174387, 2.9596858525536427],
+    "gddFs2": [5.579216312119065, -0.10804554131044636, -5.451515061219962],
+    ...
+  },
+  "p": { ... },
+  "spPhaseRad": [0, 0, 0]
+}</code></pre>
+<p>(abridged: the reply also holds <code>transmittance</code>, <code>absorptance</code>, <code>rRe</code>, <code>rIm</code>, <code>tRe</code>, <code>tIm</code>, <code>phaseRad</code> and <code>todFs3</code> for each polarisation.)
+<code>ultrafast command --list</code> names every command.</p>
+<h2 id="design-generators">Design generators<a class="headerlink" href="#design-generators" title="Permanent link">&para;</a></h2>
+<p>Each generator returns a <strong>design</strong>: <code>stack</code> (an ordinary stack that every function above accepts) and <code>info</code> (numbers evaluated by the core,
+so a generated stack is always judged by the code that analyses it). The commands are <code>coatings.bragg</code>, <code>coatings.chirped</code>,
+<code>coatings.double_chirped</code> and <code>coatings.gti</code>; Python has <code>bragg</code>, <code>chirped</code>, <code>double_chirped</code> and <code>gti</code>.</p>
+<pre class="highlight"><code class="language-python">d = co.double_chirped(0.9e-6, 1.1e-6, 250, coupling_start=0.3, coupling_ramp_fraction=0.15, pair=True,
+                      high={"n": 1.8}, low={"n": 1.45}, substrate={"n": 1.45})
+r = co.response(d["stack"], wl);  r2 = co.response(d["partner"], wl)</code></pre>
+<p>Geometry: a layer has the phase thickness delta = k0 d sqrt(n^2 - xi^2), xi = n0 sin(theta), so d = delta lambda_B / (2 pi sqrt(n^2 - xi^2)); n is the
+catalogue index at the layer's own Bragg wavelength. A Bragg period has delta_H + delta_L = pi; the H share f = delta_H / pi is 0.5 for a quarter-wave pair.
+<code>aoi_deg</code> designs for oblique incidence.</p>
+<table>
+<thead>
+<tr>
+<th>generator</th>
+<th>what it builds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bragg(pairs, lambda0_m)</code></td>
+<td>(HL)^N H, every layer a quarter wave. <code>info</code> has the peak R, the Macleod closed form and the stop band edges (normal incidence)</td>
+</tr>
+<tr>
+<td><code>chirped(lambda_start_m, lambda_end_m, layers)</code></td>
+<td>pairs of quarter-wave layers whose Bragg wavelength runs from <code>lambda_start_m</code> (incident side) to <code>lambda_end_m</code>; <code>law</code> linear, or quadratic (g(u) = (1 - q) u + q u^2, <code>chirp_quadratic_fraction</code> q); <code>matching_pairs</code> switches the H share on smoothly in the first pairs; <code>ar_layers</code> (up to 4, thickness <code>ar_qwot</code> quarter-waves at the band centre, L outermost)</td>
+</tr>
+<tr>
+<td><code>double_chirped(...)</code></td>
+<td>as <code>chirped</code>, and the H share f runs from <code>coupling_start</code> to <code>coupling_end</code> (profile <code>linear</code> or <code>sin2</code>, over the first <code>coupling_ramp_fraction</code> of the pairs). <code>pair=True</code> adds a complementary <code>partner</code></td>
+</tr>
+<tr>
+<td><code>gti(lambda0_m, spacer_m, top_reflectance)</code></td>
+<td>top partial reflector, spacer (<code>"L"</code> or <code>"H"</code> material), <code>back_pairs</code> Bragg mirror</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Complementary pair.</strong> The partner is the same layer sequence with every thickness scaled by (1 + <code>thickness_scale_shift</code>) and <code>front_layer_extra_m</code> added to the
+outermost layer. Both numbers are searched (coarse grid, then refined) to minimise the rms of the summed GDD about its straight-line trend in the inner 80 % of the
+band. The search includes the identical pair, so the result is never worse than twice the single-mirror ripple; <code>info["pair"]</code> reports both. How much the ripple
+cancels depends on the design: for the low-contrast example above (H 1.8, L 1.45, 250 layers) the pair ripple is 5.1e3 fs^2 against 9.1e3 fs^2 for one mirror and
+1.8e4 fs^2 for two identical ones. A uniform scaling shifts the ripple pattern by a fixed fraction of the wavelength; the ripple period changes across the band, so
+the cancellation is partial.</p>
+<p><strong>Gires-Tournois.</strong> The top reflector is a stack of quarter-wave layers (the layer next to the spacer is of the other kind than the spacer) whose outermost layer is
+thinned until the reflector alone, in front of an infinite spacer medium, has the intensity reflectance <code>top_reflectance</code> at <code>lambda0_m</code> and the design angle (bisection
+on the core evaluation; the fewest layers that can reach the target are used, at most 41). <code>info</code> lists the achieved value, the spacer round trip, the free
+spectral range and the Airy group-delay extremes T (1 -+ rho)/(1 +- rho), which neglect the dispersion of the two reflectors.</p>
+<p>Limits: these are parametrised starting designs, not optimised ones (no needle or gradient optimisation, no merit function); the chirped-mirror numbers depend strongly on
+contrast, layer count and matching, and a high-contrast mirror with few layers has large GDD oscillations. The group delay of an un-matched chirped mirror oscillates by
+hundreds of fs, so compare band averages. Absorbing materials are designed with their real index.</p>
+<h2 id="tolerances-monte-carlo-and-the-delta-method">Tolerances: Monte Carlo and the delta method<a class="headerlink" href="#tolerances-monte-carlo-and-the-delta-method" title="Permanent link">&para;</a></h2>
+<p><code>coatings.monte_carlo</code> (Python <code>monte_carlo(stack, wavelengths_m, ...)</code>) draws n stacks. Layer j gets a thickness error with standard deviation
+sqrt((<code>thickness_error_rel</code> d_j)^2 + <code>thickness_error_abs_m</code>^2) and an index n (1 + eps), eps with standard deviation <code>index_error_rel</code>, independent per layer
+(<code>index_error_mode="layer"</code>) or one value per material name (<code>"material"</code>, a systematic run error). Substrate and incident medium are exact. The generator is
+SplitMix64 with Box-Muller, seeded by <code>seed</code>, so a result is the same on every runtime.</p>
+<p>Per wavelength it returns mean, std and percentiles (<code>percentiles</code>, default 5, 50, 95) of the reflectance, group delay and GDD, and with <code>field_enhancement=True</code>
+the largest |E|^2 in the stack (nine points per layer). <code>resonances</code> gives, per sample, the number of peaks of the group delay (prominence of at least
+<code>resonance_min_fs</code>) and the height and full width at half prominence of the tallest, as distributions next to the nominal value; the same for the field-enhancement
+peaks (<code>enhancement_min</code>). <code>max_deviation</code> is the distribution of the largest departure from the nominal group delay and GDD over the band. That answers
+"is a 700 fs^2 GDD resonance a plausible manufacturing defect?": compare it with the 95th percentile of <code>max_deviation["gdd_fs2"]</code>.</p>
+<p><code>delta_method</code> is the first-order standard deviation, sqrt(sum_p (dQ/dp)^2 sigma_p^2) from central differences of the nominal stack. For small errors the
+Monte Carlo <code>std</code> equals it; the difference grows when the response is no longer linear in the errors (resonances, large sigma), which is itself the sign that
+the delta method must not be used.</p>
+<h2 id="reverse-engineering-an-ensemble-of-stacks">Reverse engineering: an ensemble of stacks<a class="headerlink" href="#reverse-engineering-an-ensemble-of-stacks" title="Permanent link">&para;</a></h2>
+<p>A vendor gives R(lambda) and a GDD curve, not the layers. <code>coatings.fit_stack</code> (Python <code>fit_stack(wavelengths_m, reflectance=, gdd_fs2=, ...)</code>)
+finds stacks that reproduce them and returns the nonlinear numbers of each: gamma_c(lambda) = n2 Leff(lambda) of the
+<a href="#level-1-nonlinear-coating">Level 1 coating</a>, the peak field enhancement and the damage-limiting layer.</p>
+<p><strong>The inverse problem is not unique.</strong> Many layer sequences give the same R and GDD within the noise and the resolution of the instruments.
+The fit therefore returns an ensemble. Read gamma_c and its spread; do not read the thicknesses as the vendor's design. In one run of the synthetic test below,
+the six accepted members have 35 to 38 layers, while the hidden mirror has 36 with random errors. Their gamma_c still agrees with the hidden one within the
+spread (3-5 % rms).</p>
+<p><strong>Objective.</strong> For a candidate stack, the reflection on a fine frequency grid passes through the same instrument model as
+<a href="#measurement-emulation"><code>emulate_measurement</code></a>: the spectrophotometer slit <code>resolution_m</code> and the interferometer window <code>window_fs</code>.
+The result is compared with the data:</p>
+<p>χ² = sum ((R_e - R_d) / sigma_R)^2 + sum ((GDD_e - GDD_d) / sigma_GDD)^2 [+ sum ((GD_e - GD_d - c) / sigma_GD)^2],</p>
+<ul>
+<li>c is the mean group-delay difference: a white-light interferometer gives the group delay only up to a constant.</li>
+<li>Ripple narrower than the instrument can resolve is never fitted.</li>
+<li>A soft penalty <code>min_layer_weight</code> (d_min - d) / d_min acts on layers thinner than <code>min_layer_m</code> (default 10 nm).</li>
+<li>In the free-thickness stage the manufacturability prior ((d - d_prior) / (<code>thickness_prior_rel</code> d_ref))^2 is added (default 5 %).</li>
+<li>The sigmas default to 0.005 (R), 20 fs^2 (GDD) and 2 fs (group delay). Give your instrument's values.</li>
+</ul>
+<p><strong>Families.</strong></p>
+<ul>
+<li><code>family="chirped"</code>: the chirp law of <a href="#design-generators"><code>double_chirped</code></a>, fitted from a random start inside <code>bounds</code>. Its parameters are
+  <code>lambdaStartM</code>, <code>lambdaEndM</code>, <code>chirpQuadraticFraction</code> and the H share of the period at both ends (<code>couplingStart</code>, <code>couplingEnd</code>). The layer count is drawn
+  from <code>layers=(min, max)</code>; <code>matching_pairs</code> and <code>ar_layers</code> are fixed. With <code>refine</code> (default), every thickness is then refined from that design
+  (free-thickness refinement).</li>
+<li><code>family="free"</code>: every thickness of <code>stack</code> (the starting design) is free. The first start is the design itself; the other starts are scattered by
+  <code>thickness_prior_rel</code>.</li>
+</ul>
+<p><strong>Ensemble.</strong> Each of the <code>starts</code> (default 24) is an independent start; the run is deterministic in <code>seed</code>. With <code>rml</code> (default), the free-thickness problem
+of each member is randomised maximum likelihood (Oliver, He and Reynolds 1996; Bardsley et al., SIAM J. Sci. Comput. 36, A1895, 2014). Its prior mean
+and its data are perturbed by draws of their own sigmas, so the members spread over the stacks that the data allow instead of all converging on one optimum.
+The prior mean is each member's own chirped design, fitted to the same data, so the ensemble is a heuristic spread, not exact posterior samples: read its
+std as an estimate, and the 5 / 95 % points as rough with a few members. The data are perturbed with the stated sigmas even when the family cannot reach them
+(s^2 &gt; 1), so the spread is then too small. A member is accepted when its χ² (original data, no prior) satisfies</p>
+<p>χ² &lt;= χ²_min + s^2 Delta,  s^2 = max(1, χ²_min / (N - p)),  Delta = p + 3 sqrt(2 p)   (<code>ensemble_delta_chi2</code> overrides Delta),</p>
+<p>where N is the number of data points and p the number of free parameters (the mean layer count, or 5 without refinement; plus 1 for the profiled group-delay
+offset). The prior lowers the effective number of parameters, so the rule is on the loose side. For a linear Gaussian problem, posterior
+samples have χ² - χ²_min distributed as χ² with p degrees of freedom: Delta is its mean plus three standard deviations. s^2 scales the threshold
+when the family cannot reach the noise. A warning says so when the best reduced χ² exceeds 4, and another when fewer than three members pass.</p>
+<p><strong>Output.</strong></p>
+<ul>
+<li><code>members</code> (best first): <code>stack</code> (ready for every other function), <code>chi2</code>, <code>accepted</code>, the <code>model</code> curves, the fitted chirp law.
+  For accepted members also <code>n2_leff_m3_per_w</code> on the output axis (<code>output_wavelengths_m</code>, default the measured grid), <code>n2_leff_at_carrier_m3_per_w</code>,
+  <code>peak_field_enhancement</code>, per-layer <code>n2_leff_m3_per_w</code> and <code>peak_local_enhancement</code>, <code>damage_limiting_layer</code> and <code>penetration</code> at the carrier.</li>
+<li><code>gamma</code>: mean, std, min, max and the 5 / 50 / 95 % points of n2 Leff per wavelength; the same statistics at the carrier and for the peak field enhancement;
+  the damage-limiting layers with their member counts.</li>
+<li><code>gamma_table</code>: the ensemble median as {wavelengthsNm, n2LeffM3PerW}, the <code>gammaTable</code> of the <code>coating</code> operator.</li>
+</ul>
+<p>The carrier (<code>carrier_wavelength_m</code>, default the band centre, with a warning) sets the standing-wave pattern of the Kerr index, as in the operator. The
+operator reads the table at the run's carrier but keeps the pattern of the fit's carrier: give the laser's carrier here. Outside the measured band gamma_c is not
+constrained (warning); n2 per layer comes from
+<code>n2_m2_per_w</code> (by layer name <code>H</code> / <code>L</code> or material name), else from the catalogue (<code>unset_n2</code> names the materials with n2 = 0).</p>
+<p><strong>Damage-limiting layer.</strong> It is the layer with the largest peak local intensity eta = (n / n0) |E|^2 at the carrier, divided by <code>relative_threshold[material]</code>
+when given. The catalogue's damage thresholds are not applied by default; for a margin in fluence use the
+<a href="../../reference/calculators/#coatings-calccoatings">calculators</a>.</p>
+<p><strong>Synthetic test</strong> (<code>CoatingFitTests</code>):</p>
+<ul>
+<li>The hidden mirror is a double-chirped mirror with 36 layers (Bragg wavelengths 780-1060 nm) and 4 % rms random thickness errors.</li>
+<li>It is measured at 820-1000 nm with a 2 nm slit, a 400 fs interferometer window and noise (R 0.002, GDD 10 fs^2).</li>
+<li>It is fitted with the chirped family, 34-38 layers and 24 starts; the fit took about 3 s on an Apple M3.</li>
+<li>At 840-1000 nm the hidden gamma_c lies within two standard deviations of the ensemble mean at every wavelength (asserted for seed 1; seeds 1-8 were checked
+  by hand when the test was written, 16 starts failed one seed in six). The relative spread is below 10 % (asserted; 3-5 % in that run).</li>
+<li>No accepted member has the hidden layers, and the members differ in layer count.</li>
+<li>Negative control: the gamma_c of the same hidden mirror for a carrier 60 nm away lies outside the ensemble spread.</li>
+<li>Limits of the test: the hidden mirror uses the same chirp law, materials and n2 as the fit, so there is no index or model error.</li>
+</ul>
+<pre class="highlight"><code class="language-python">import numpy as np, ultrafast_coatings as co
+wl = np.linspace(0.82e-6, 1.0e-6, 91)
+fit = co.fit_stack(wl, reflectance=R, gdd_fs2=gdd, reflectance_sigma=0.002, gdd_sigma_fs2=10.0, resolution_m=2e-9, window_fs=400.0,
+                   family="chirped", layers=(34, 38), carrier_wavelength_m=0.92e-6, n2_m2_per_w={"H": 6.2e-19, "L": 2.5e-20})
+g = fit["gamma"]; print(g["mean_m3_per_w"], g["std_m3_per_w"])     # gamma_c(lambda) and its spread
+table = fit["gamma_table"]                                         # for the `coating` transform: {"wavelengths_nm", "n2_leff_m3_per_w"}</code></pre>
+<p>The fitter is a bounded Levenberg-Marquardt inside the plugin. A plugin does not reference another plugin, so the coatings folder loads without
+<code>fitting</code>, and the fitting plugin's CMA-ES and MCMC estimators are not used. Multistart plus randomised maximum likelihood gives the ensemble.</p>
+<h2 id="calculators">Calculators<a class="headerlink" href="#calculators" title="Permanent link">&para;</a></h2>
+<p><code>ultrafast.calc.coatings</code> (pure Python) turns the field map into the first design numbers: B of a bounce against air, damage margin, carrier
+density and blue shift. See <a href="../../reference/calculators/#coatings-calccoatings">Calculators</a>.</p>
+<h3 id="design-calculators-in-the-plugin">Design calculators in the plugin<a class="headerlink" href="#design-calculators-in-the-plugin" title="Permanent link">&para;</a></h3>
+<p>Pure-Python functions in <code>ultrafast_coatings</code> (module <code>analysis</code>), built on <code>response</code> and <code>field_map</code>; they return NumPy arrays and need the
+built engine. Worked numbers are for <code>m = co.quarter_wave("(HL)^12 H", design_wavelength_m=1.03e-6)</code> (Ta2O5 / SiO2 films on fused silica)
+unless stated.</p>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>what it gives</th>
+<th>worked example (real output)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>admittance_locus(stack, wavelength_m, aoi_deg, pol)</code></td>
+<td>Macleod admittance Y = C / B traced layer by layer from the substrate; <code>interface_admittance</code>, <code>locus</code>, <code>r</code></td>
+<td>the 25-layer mirror ends at Y = 1.43e4 (real) from eta_s = 1.4504, R = 0.99972 (equal to <code>response</code>)</td>
+</tr>
+<tr>
+<td><code>phase_thickness_table(stack, wavelength_m, aoi_deg, pol)</code></td>
+<td>per layer n, k, thickness, <code>qwot</code>, <code>delta_rad</code> = 2 pi N t cos(theta) / lambda, 2 x 2 matrix, total matrix</td>
+<td>at 45 degrees (s) the first two layers have qwot 0.940 (Ta2O5, 124.4 nm) and 0.874 (SiO2, 177.2 nm), delta 1.476 and 1.372 rad</td>
+</tr>
+<tr>
+<td><code>ellipsometry(stack, wavelengths_m, aoi_deg, time_convention)</code></td>
+<td>psi, Delta (degrees) of rho = r_p / r_s</td>
+<td>bare fused silica: psi = 0.645 degrees at 55 degrees (Brewster 55.4), Delta = 180 degrees below and 0 above (psi = 0.934 at 56 degrees)</td>
+</tr>
+<tr>
+<td><code>angle_wavelength_map(stack, wavelengths_m, aoi_degs, quantities, pol)</code></td>
+<td>arrays (angles, wavelengths) of R, T, A, GD, GDD, TOD for s, p or avg</td>
+<td>at 1030 nm, s: R = 0.99972 / 0.99979 / 0.99973, GD = 2.82 / 2.61 / 2.49 fs, GDD = -0.11 / -3.13 / -11.7 fs^2 at 0 / 20 / 40 degrees</td>
+</tr>
+<tr>
+<td><code>band_average(...)</code>, <code>bandwidth_above(stack, threshold, wavelengths_m, ...)</code></td>
+<td>weighted mean over a band (trapezoid, optional spectral weights); width and edges of the band around a centre where R &gt; x</td>
+<td>mean R over 950-1110 nm = 0.99934; the R &gt; 0.99 band is 937.1 to 1142.2 nm, 205.1 nm wide</td>
+</tr>
+<tr>
+<td><code>cone_average(stack, wavelengths_m, aoi_deg, half_angle_deg, pol, n_angles, weight)</code></td>
+<td>R, GD, GDD averaged over a cone of rays (<code>uniform</code> in solid angle or <code>gaussian</code>, 1/e^2 half angle)</td>
+<td>45 degrees, 3 degrees half angle: R = 0.99958 (centre 0.99959), GD = 2.600 fs (2.593), GDD = -17.09 fs^2 (-16.87)</td>
+</tr>
+<tr>
+<td><code>layer_loss_budget(stack, wavelength_m, aoi_deg, pol)</code></td>
+<td>absorbed fraction per layer from the field map, share, closure against the <code>response</code> absorptance</td>
+<td>layers n = 2.0 + 0.002i, SiO2, Ta2O5 at 40 degrees: 2.802e-3 in the lossy layer, none in the others, total 2.802e-3, closure -1.7e-16</td>
+</tr>
+<tr>
+<td><code>lidt_ranking(stack, wavelength_m, aoi_deg, pol, pulse_s, ...)</code></td>
+<td>layers ranked by the incident fluence at which they would reach a band-gap-scaled threshold</td>
+<td>(HL)^4 H at 1030 nm, 100 fs: the first Ta2O5 layer limits (peak local intensity 1.86), the third follows at 2.03 times the limit, the first SiO2 layer at 3.05</td>
+</tr>
+</tbody>
+</table>
+<p>Conventions. The admittance functions use the core's: exp(-i omega t), N = n + i k, eta = N cos(theta) (s) or N / cos(theta) (p), r = (eta0 - Y) /
+(eta0 + Y). Catalogue indices are interpolated from the tabulated values and a catalogue layer has k = 0 there (give <code>layer(n=, k=)</code> for an absorbing
+layer); the absorbed fractions of the loss budget come from the engine and do include k. <code>ellipsometry</code> uses the ellipsometry sign of r_p (rho = -1
+at normal incidence), opposite to the engine's r_p = r_s there; <code>time_convention="exp(+iwt)"</code> conjugates rho. The cone average assumes the s and p
+labels of the central ray for every ray (skew-ray mixing neglected). The LIDT ranking uses F_th = c Eg^p (tau / tau_ref)^0.3 (Mero et al. 2005,
+Phys. Rev. B 71, 115109) with a linear band-gap law (p = 1) and an arbitrary scale c: <strong>it is a ranking tool, not a damage prediction</strong>. The
+catalogue has no band gaps for films, so <code>BANDGAP_EV_UNVERIFIED</code> holds typical literature values (flagged <code>"table (unverified)"</code> in the result); give
+<code>bandgap_ev={"Ta2O5": 3.8}</code> or measured <code>damage_fluence_j_cm2</code> to replace them, and a layer without either is listed under <code>unranked</code>.
+Substrate and back-side (incoherent) analysis need a change of <code>coatings.response</code> in C# and are not available yet.</p>
+<h2 id="level-1-nonlinear-coating">Level 1 nonlinear coating<a class="headerlink" href="#level-1-nonlinear-coating" title="Permanent link">&para;</a></h2>
+<p>The <code>coating</code> operator of a <a href="../fitting/#operators">transform element</a> (fitting plugin) puts the Kerr effect and the free carriers of a stack's layers into a
+propagation, at the physical intensity I = P / A on the mirror. It is meant for the mirrors of a multipass cell: one <code>transform</code> per bounce, the copies
+written as <code>sameAs</code>.</p>
+<pre class="highlight"><code class="language-jsonc">{ "id": "m0", "type": "transform", "beam": { "kind": "constant", "radiusM": 0.68e-3 },
+  "operators": [ { "kind": "coating", "stack": { "incident": "Air", "substrate": "FusedSilica", "layers": [ ... ] },
+                   "n2M2PerW": { "Ta2O5": 7e-19 },
+                   "carriers": { "material": "Ta2O5", "order": 4, "sigmaK": 1e-56, "effectiveMass": 0.5 } } ] },
+{ "id": "m1", "sameAs": "m0" }</code></pre>
+<p><strong>Equations.</strong> An index change dn(z) inside a lossless stack moves the phase of the reflection at frequency omega by</p>
+<p>d phi(omega) = (omega / c) integral w(z, omega) dn(z) dz,  w = n Re[ E . E_rev / r ] / (n0 cos theta0),</p>
+<p>the first-order perturbation d r = (i k0 / (2 n0 cos theta0)) integral d eps E . E_rev dz (reciprocity; E_rev = (Ex, -Ez); fields relative to an incident field
+of unit amplitude). For |r| = 1 and s light, w = n |E|^2 / (n0 cos theta0). The Kerr index of a layer is dn = n2 I eta(z), with eta = (n / n0) |E(z, omega_c)|^2 the
+local intensity over the incident intensity at the carrier omega_c. The stack therefore acts as a thin path with the frequency-dependent coefficient</p>
+<p>n2 Leff(omega) = sum over layers of n2 integral eta(z, omega_c) w(z, omega) dz   (m^3/W),</p>
+<p>evaluated in closed form per layer at every frequency of the grid (<code>CoatingNonlinearity</code> in the core, <code>Physics/ThinFilmFields.cs</code>). Note the two field factors:
+the local intensity and the weight of the reflected wave. The calculators (<code>b_coating_vs_air</code>) and <code>field_map</code> (<code>kerr_weight_m</code>) use the same weight. The single factor (integral of n2 |E|^2 dz) is not used: it is about 3 times too low for a layer in front of a perfect mirror. A stack that reflects nothing (r = 0) has no Level 1 weight.</p>
+<p>The pulse sees</p>
+<p>dA = (i omega / c) (G M + M G) / 2 A / A_eff,  G = n2 Leff(omega) in frequency, M = |A(t)|^2 in time,</p>
+<p>over one reflection, with the omega factor (self-steepening) unless <code>selfSteepening</code> is false. The Hermitian form (G M + M G) / 2 gives the phase
+n2 Leff(omega) I(t) omega / c at each frequency to first order in the variation of n2 Leff over the pulse band and conserves the pulse energy exactly; weighting
+only the output of the drive, i F^-1[gamma(omega) F[|A|^2 A]], changed the energy by 1.3e-2 per bounce for a 30 fs pulse on a chirped stack. It runs as a
+dispersionless core segment (n2 = n2 Leff(omega_c) / 1 um over 1 um) on the run's compute back-end; the frequency dependence is a spectral weight of the core's
+envelope problem (<code>NonlinearMedium.SpectralWeight</code>), mirrored on the GPU for one polarisation (two polarisations or a Raman response fall back to the CPU with a note).</p>
+<p><strong>Beam area and a carried profile.</strong> A_eff follows the <a href="../fitting/#nonlinear-operators">transform's beam area</a> (peak intensity = power / A_eff, πw²/2 for a
+Gaussian), so the reported B is the on-axis peak B. Level 1 applies this one Kerr phase (and one carrier density) to the whole beam. In a radial or cartesian run
+the coating Kerr lens and the radial variation of B are therefore not applied to the carried transverse profile: the operator marks the profile as not exact, with
+a note, and the next spatial element rescales it, as after a 1-D element with a length.</p>
+<p><strong>Free carriers.</strong> <code>carriers</code> names the absorbing layers: a layer name (<code>H</code>), a material name (<code>Ta2O5_film</code>), a catalogue alias of the material or a layer index (from 0, or a list of them); the same rule addresses the keys of <code>n2M2PerW</code>, and an unknown name is an error that lists the valid layer and material names. <code>carriers</code> also takes the keys of the <a href="../fitting/#nonlinear-operators">freeCarriers</a>
+operator (<code>order</code>, <code>sigmaK</code>, <code>neutralDensityM3</code>, <code>effectiveMass</code>, <code>recombinationS</code>, <code>collisionTimeS</code>, <code>avalanche</code>, <code>absorption</code>, <code>frequencyResolved</code>) and
+<code>model</code>, which chooses one of two carrier models. With Level 1.5, <code>collisionTimeS</code> may also be an object keyed by layer or material name
+(<code>{"H": 2e-15, "M": 1e-14}</code>): each carrier layer then has its own collision time (Drude absorption, born-at-rest read-out, avalanche); a key missing for
+a carrier layer is an error, and Level 1 (one carrier segment) takes a number only.</p>
+<ul>
+<li><strong><code>"level1.5"</code> (default with a <code>stack</code>): the time-resolved internal field.</strong> In every carrier layer the operator takes Gauss-Legendre sample depths z_j
+  (6 points on panels of half a standing-wave half period at the top of the solved band). The fields are solved on the pulse's band, not on the whole
+  grid: the bins where the spectral intensity exceeds 1e-10 of its peak, widened to about nine times that width (in steps of 1/64 of the grid), so that
+  a spectrum that broadens from bounce to bounce keeps its solution until it outgrows it. A band three times the pulse's gives the same density and blue
+  shift as the whole grid to 1e-6 (quarter-wave mirror at 120 fs). At each depth the linear internal field of the pulse is
+  e_j(t) = F^-1[S(omega) E(z_j, omega)], with S the pulse's spectrum and E(z, omega) the transfer-matrix field of each frequency, so each spectral slice
+  arrives at its own depth with its own delay. The local intensity (n / n0) |e_j|^2 / A drives the core rate equation of the depth: K-photon generation with
+  depletion, avalanche at the local intensity and the layer's index, recombination. The density at each sample is the mean of the rate equation's values
+  before and after the step: the core's forward-Euler value alone is the density before the step, half a step late. On an envelope grid with one sample
+  per optical period that is half a period, and it moved the change of the reflected field by up to 6 % from the carrier-resolved reference (0.24 % with
+  the mean). The index change at each depth (the Drude index with its inverse
+  bremsstrahlung, and the K-photon loss) is read out at every frequency with the field of that frequency, the first-order reflection of a time-varying index:
+  dA(omega) = (i / (2 c n0 cos theta0)) sum_j W_j E(z_j, omega) [omega R_D(omega) F[d eps_D e_j] + omega_c F[d eps_ion e_j]]. Here R_D is the 1 / omega^2 law of
+  electrons born at rest (<code>frequencyResolved</code>, default) or omega_c / omega (Drude at the carrier). The K-photon loss acts as a real current J = alpha E, whose
+  polarisation J / (-i omega) cancels the omega of the read-out: a flat weight. Each carrier layer has its own plasma (its index and collision time).
+  The pulse leaves as A = a + delta + a (e^zc - 1 - zc), with delta = F^-1[dA / r] and zc(t) the local exponent of the carrier standing wave,
+  (i omega_c / (2 c n0 cos theta0 r_c)) sum_j W_j E(z_j, omega_c)^2 d eps_j(t): first order in the time-resolved part, with Level 1's exponential for the
+  higher orders. (Before 2026-12-08 the exponent was delta / a, which is large where the stack still sends out stored light after the pulse; on the
+  Gires-Tournois mirror at 30 fs it added 1.1 % of the change.) The model costs one inverse FFT and two FFTs per depth (about 6 to 12 depths per layer).
+  The rate equation is integrated on a finer time grid when the avalanche, recombination or ionisation (depletion) rate times the envelope step exceeds
+  0.004; the operator warns where 256 sub-steps per step do not reach that.</li>
+<li>
+<p><strong><code>"level1"</code>: the carrier standing wave.</strong> The operator runs the K3 carrier segment (the only model for a <code>gammaTable</code>). Without depletion the density in a
+  layer is rho_1 eta(z)^K, with rho_1 the density at the incident intensity. The segment has</p>
+<ul>
+<li>path L / cos theta0 (L the total thickness of the carrier layers; the footprint of a beam of area A is A / cos theta0) and enhancement
+  eta_eff = (integral eta^K dz / L)^(1/K): the number of carriers and the K-photon energy (K hbar omega0 A integral rho dz / cos theta0) are exact;</li>
+<li>the Drude index n_eff = n integral eta^K dz / (cos theta0 integral eta^K w dz) in place of the layer index: the Drude phase k0 integral dn(z) w(z) dz at
+  the carrier is exact as well (the frequency-resolved Drude term keeps its 1 / omega^2 law, not the stack's weight at other frequencies).</li>
+</ul>
+<p>The inverse bremsstrahlung scales like the Drude phase (both come from the same index). The avalanche cross-section of the core scales with 1 / n as
+well, so with <code>avalanche</code> the impact ionisation is driven by the incident intensity times the ratio n / n_eff (a K-photon-weighted mean of the dwell),
+not by the local intensity of each layer: an approximation (on a quarter-wave mirror with a 1 fs collision time it gave 0.48 of the density of the exact
+per-depth rate equation, Level 1.5 0.99: <code>CoatingLevelOneAndAHalfTests</code>).</p>
+</li>
+</ul>
+<p>Both models run after the Kerr segment (they nearly commute over a dispersionless path of a few um). In a stack that answers at once both give the same
+pulse: with the field of every frequency replaced by the carrier standing wave, Level 1.5 equals Level 1 on a 40-layer mirror to 4e-6 of the carrier change,
+once the time step goes to 0. At a finite step they differ by Level 1's half-step lag: 5 % of the change at 10 fs steps for a 200 fs pulse, halving with the
+step. The reported <code>peakCarrierDensityM3</code> is the largest mean density over the carrier layers; <code>peakLayerCarrierDensityM3</code> is the largest density of any
+sample depth (Level 1.5) or the mean scaled to the most loaded layer by (eta_max / eta_eff)^K (Level 1).</p>
+<p><strong>Inputs.</strong> <code>stack</code> takes the coatings plugin's stack (a design generator's <code>stack</code> works); material names are looked up in the system's <code>materials</code>, then in the
+catalogue. The n2 of a layer is the catalogue's (<code>Ta2O5</code>, 6.2e-19 m^2/W, from Jung 2021) unless <code>n2M2PerW</code> gives it by material or layer name; the
+note names the materials whose n2 is 0. <code>aoiDeg</code> and <code>polarization</code> (<code>s</code>, <code>p</code>) set the geometry. With <code>linear</code> (default true) the stack's reflection r(omega)
+follows the nonlinear part as an ordinary linear term (grid planner, transfer cache, backward propagation). For fitting, give tables instead of a stack:
+<code>gammaTable</code> {wavelengthsNm, n2LeffM3PerW} and in <code>carriers</code> <code>leffM</code>, <code>layerIndex</code> and <code>enhancement</code> (or <code>enhancementTable</code> {wavelengthsNm, enhancement}, read at
+the carrier); the linear part then comes from another operator (<code>coatingTable</code>, <code>resonance</code>).</p>
+<p><strong>Readings.</strong> <code>kerrBRad</code> (B at the carrier, also added to the element's B-integral), <code>coatingN2LeffM3PerW</code>, <code>coatingPeakEnhancement</code>, <code>coatingChi</code> (chi =
+largest |group delay| of the stack over the pulse's band / transform-limited duration of the pulse on this bounce) and <code>coatingBandwidthRatio</code> (the pulse's
+bandwidth / carrier frequency), see <a href="#where-level-1-holds">Where Level 1 holds</a> (with a stack only); the carrier readings <code>peakCarrierDensityM3</code>,
+<code>peakLayerCarrierDensityM3</code>, <code>criticalDensityFraction</code>, <code>freeCarrierAbsorbedJ</code>; with Level 1.5 also <code>coatingQ</code> (the time-resolved standing-wave weight Q,
+below), <code>coatingCarrierChange</code> (the largest carrier change over the largest field), <code>coatingReflectedLossJ</code> (the drop of the reflected energy, r applied),
+<code>coatingTransmittedChangeJ</code> and <code>coatingWindowEdgeFraction</code> (below). With Level 1.5, <code>freeCarrierAbsorbedJ</code> is the energy the carriers take from the field:
+the work of the induced current, K photons per carrier plus the drift energy of electrons born at rest (and inverse bremsstrahlung with collisions). The
+rest of the drop of the reflected energy is the first-order change of the transmitted energy, <code>coatingTransmittedChangeJ</code>: 0.11 % of the absorbed
+energy on the 20-layer quarter-wave mirror at 120 fs, below 1e-4 on a 40-layer mirror. The loss budget books the first as <code>absorption</code> and the second as
+<code>transmitted (free carriers)</code>. The note gives R, chi, the time to solve the stack and where the
+segments ran. When the Kerr part or the chosen carrier model is outside the range where it was measured within 10 % of the FDTD, the operator warns, once
+per run for the identical copies of a mirror and the same pulse duration (to 10 %). The stack (and the depth fields of Level 1.5) is solved once per grid
+and compile: the 46 copies of a mirror share one solution.</p>
+<p><strong>Speed.</strong> A 46-pass 1-D cell (air gaps of 1.3 m, 175 fs, 40 uJ, a 48-layer chirped stack with Kerr and carriers on every mirror, 8192 points) ran in 4.9 s on
+the CPU with Level 1.5 carriers (2.65 s with <code>"level1"</code>: Level 1.5 adds about 50 ms per bounce) and 4.9 s on OpenCL (PoCL on the CPU of an
+Apple M3; <code>GpuTests.CoatingCell_46Passes_UnderThirtySecondsOnTheDevice</code>). The Kerr segment and the Level 1 carrier segment run on the compute back-end.
+The Level 1.5 carriers run on the CPU only, also when the run uses a GPU; the Kerr part stays Level 1 in both carrier models. The CUDA back-end shares the
+kernels and the stepper but was not run here.</p>
+<p><strong>Guards of Level 1.5.</strong></p>
+<ul>
+<li><em>Time window.</em> The internal field of light that the stack still stores at the window's end wraps to the window's start. The operator reports the share
+  of the internal field's energy in the first and last 1/32 of the window (<code>coatingWindowEdgeFraction</code>). It warns above 1e-4 (and above ten times the
+  incident pulse's share): widen <code>grid.windowS</code>. A Gires-Tournois mirror with a group delay of 4.2 ps at its resonance, hit by a 50 fs pulse in a 2 ps window,
+  gives 4.7e-2 and a density 7 % low; a 32 ps window gives 4e-7.</li>
+<li><em>Weak reflection.</em> The change is divided by r; where |r|^2 &lt; 1e-3 it is dropped. A note counts these bins; a warning follows when they hold more than
+  1e-3 of the first-order change.</li>
+<li><em>Memory.</em> The depth fields take 16 bytes per depth and bin (twice for p light). Above 1 GiB they are solved again at every reflection, with a note. Above
+  4 GiB the run stops with an error that gives the size and what to reduce.</li>
+<li><em>Carrier change.</em> Above 0.05 of the field the operator warns: Level 1.5 makes the carriers from the linear field, and the error grows with the change
+  (see below).</li>
+</ul>
+<p><strong>Assumptions.</strong> Of the Kerr part (Level 1 in both carrier models): first order in the index change (the field pattern does not change during the pulse);
+no dispersion inside the stack while the nonlinear phase builds up (the linear reflection is applied after it); the standing-wave pattern of the carrier
+frequency sets the local intensity at every frequency. Of the Level 1 carriers: the same carrier standing wave, set up at once. Of the Level 1.5
+carriers: first order in the carrier change at each depth (the field pattern and the generating field are linear: the carriers do not deplete the pulse
+inside the stack), the cycle-averaged intensity of the envelope drives the rate. Against the 1-D FDTD on the quarter-wave mirror at 120 fs, at a carrier change
+of 0.05 (0.1) of the field the density is 5 % (10 %) low, the blue shift 7 % (15 %) and the reflected-energy loss 7 % (13 %); without the higher orders the loss
+is 13 % (24 %) low. The FDTD's density grows faster than sigma_K (2.11 times for twice sigma_K), which a model that generates from the linear field does
+not have. Common to all: exact for s light, while for p light the isotropic Kerr index is taken as n2 |E|^2 although Ex and Ez of a standing wave are out of
+phase; one carrier spec per operator (Level 1.5: several carrier materials, each with its own index and, optionally, collision time); two polarisations only
+at near-normal incidence (|<code>aoiDeg</code>| &lt;= 5, see below); the spectrum inside the high-reflection band (out of band the weight grows like 1 / |r| and the
+nonlinear change of |r| is not modelled: the operator warns when more than 1e-3 of the energy sits where n2 Leff exceeds 3 times its carrier value; Level 1.5
+drops its change where |r|^2 &lt; 1e-3). Level 1 also needs a positive carrier phase path, the integral of eta^K Re(E^2 / r) over the carrier layers: on a weak
+reflector it can be negative, and then only Level 1.5 runs. How good these assumptions are is measured against Levels 2 and 3 in the next section: the carrier standing wave and the
+instantaneous stack fail when the stack's group delay is not small against the pulse, and for the Level 1 carriers also for short pulses on any mirror
+(<a href="#where-level-1-holds">Where Level 1 holds</a>).</p>
+<h3 id="two-polarisations-ner-with-a-coating">Two polarisations (NER with a coating)<a class="headerlink" href="#two-polarisations-ner-with-a-coating" title="Permanent link">&para;</a></h3>
+<p>A pulse with both components (Ex, Ey) runs through the <code>coating</code> operator at near-normal incidence, so the coating's Kerr effect combines with nonlinear
+ellipse rotation (NER), cross-phase modulation and elliptical or circular light. At 0 degrees s and p are the same wave, so one n2 Leff(omega) acts on both
+components through the core's vector Kerr term for an isotropic medium (the films have no cubic anisotropy):</p>
+<p>dA = (i omega / c) (G M + M G) / 2 A / A_eff,  M A_x = (|Ax|^2 + 2/3 |Ay|^2) Ax + 1/3 Ay^2 Ax*  (y: swap x and y),</p>
+<p>the same cross-phase (2/3) and coherent (1/3) factors as a core <code>bulk</code> element. M is a Hermitian 2x2 matrix at each time (n2 [I - (S3 / 3) sigma_y] / A_eff,
+S3 = 2 Im(Ax* Ay)), so the form keeps the energy of both components exactly. The linear part is diag(r_x, r_y) with x = <code>polarization</code> (<code>s</code> by default) and y the
+other one; at 0 degrees r_s = r_p and it is the Jones matrix r 1 of a core <code>mirror</code> with the same stack. Free carriers are made by the total intensity
+|Ax|^2 + |Ay|^2 (a 45-degree linear pulse makes the carriers of the x-polarised pulse with the same total power, to 1e-9). The sense of the nonlinear ellipse rotation is that of the
+field's own turning: with E = Re{A exp(-i omega t)} the ellipse turns by B S3 / (3 P) (S3 = 2 Im(Ax* Ay)), from x towards y when S3 &gt; 0; in the circular basis a+- = (Ax -+ i Ay) / sqrt 2 the
+component with the larger power gets the smaller phase, (2/3)(p+- + 2 p-+). With self-steepening and a non-flat n2 Leff(omega) the photon number sum |A|^2 / omega is conserved (to 1e-13), the energy changes by 3e-4 in the
+30 fs test; without it the energy is conserved to 1e-14. The reported B follows the core: circular light has 2/3 of the B of linear light at the same power.</p>
+<ul>
+<li><code>aoiDeg</code> = 0: exact within Level 1.</li>
+<li>0 &lt; |<code>aoiDeg</code>| &lt;= 5: the run goes on with the n2 Leff of <code>polarization</code> for both components and warns with the s-p difference of n2 Leff and of r at
+  the carrier, computed from the stack (for the 12-pair quarter-wave test stack at 1030 nm: |r_p - r_s| / |r_s| = 2.2e-7, 8.4e-6, 6.3e-5 at 1, 3, 5 degrees; n2 Leff
+  p / s - 1 = 5e-4, 4.3e-3, 1.2e-2; tested against <code>coatings.response</code> and <code>coatings.n2leff</code>). The stack is solved and the warning stated once per
+  run for all identical copies of the operator (a 46-bounce mirror warns once).</li>
+<li>|<code>aoiDeg</code>| &gt; 5 with a y component: an error. Use a single polarisation (a polariser before the mirror, or light polarised along x) or reduce the angle.
+  Oblique incidence with two polarisations (an s-p Jones coating with its own n2 Leff for each) is planned.</li>
+<li>Against a core <code>bulk</code> plate 12 m or 24 m long (glass) the coating differs by 7e-7 or 1.4e-6 of the field, independent of the stepper tolerance: it is the arithmetic of the plate's
+  linear phase of 1e8 to 2e8 rad (a delay of the output of about 1e-18 s), not the Kerr term; with a short plate the two agree to 1e-12.</li>
+<li>GPU: two polarisations with the spectral weight run on the CPU with a note; one polarisation stays on the device.</li>
+</ul>
+<p>Four bounces off the 12-pair quarter-wave mirror of the tests (H: n = 2.1, n2 = 7e-19 m^2/W; L: n = 1.45, n2 = 2.5e-20 m^2/W; substrate 1.45; n2 Leff at the
+carrier 1.548e-25 m^3/W) with a 1 ps pulse at 1030 nm whose ellipse sits at 45 degrees with tan chi = tan 0.25 (ellipticity 0.255):</p>
+<pre class="highlight"><code class="language-jsonc">// system: one transform per bounce
+{ "id": "m0", "type": "transform",
+  "operators": [ { "kind": "coating", "aoiDeg": 0, "areaM2": 1e-8, "selfSteepening": false,
+                   "n2M2PerW": { "H": 7e-19, "L": 2.5e-20 },
+                   "stack": { "incident": { "n": 1.0 }, "substrate": { "n": 1.45 }, "designWavelengthM": 1030e-9,
+                              "layers": [ { "n": 2.1, "name": "H", "qwot": 1 }, { "n": 1.45, "name": "L", "qwot": 1 }, "... 25 layers, H first and last ..." ] } } ] },
+{ "id": "m1", "sameAs": "m0" }, { "id": "m2", "sameAs": "m0" }, { "id": "m3", "sameAs": "m0" }
+// run: "pulse": { "shape": "gaussian", "centerWavelengthM": 1030e-9, "durationFwhmS": 1e-12, "peakPowerW": 5.293e9,
+//                 "polarization": { "angleDeg": 45, "ellipticity": 0.2553 } }</code></pre>
+<p>The peak power 5.293 GW on 1e-8 m^2 gives B = 0.5 rad per bounce for linear light (B_lin = 2.0 rad in all); the ellipse turns by 0.3195 rad at the pulse peak; the
+isotropic-Kerr result B_lin sin(2 chi) / 3 is 0.3195 rad (agreement 1e-4). The reported B is 1.846 rad = (1 - sin^2(2 chi) / 3) B_lin. Circular light keeps its
+state to 1e-9, and at 1.5 times the power its spectrum equals that of linear light to 1e-6. The r of the stack is a common factor of both components at 0
+degrees and does not turn the ellipse. Tests: <code>CoatingTwoPolarisationTests</code>.</p>
+<h2 id="validation-levels-2-and-3">Validation levels 2 and 3<a class="headerlink" href="#validation-levels-2-and-3" title="Permanent link">&para;</a></h2>
+<p>Level 1 is first order in the index change and ignores the time the stack needs to respond. Two slower models check it. Both are JSON commands of this
+plugin and Python functions of <code>ultrafast_coatings</code>; they are validation tools, not elements of a propagation.</p>
+<table>
+<thead>
+<tr>
+<th>command (Python)</th>
+<th>what it solves</th>
+<th>cost (Apple M3, 20-layer mirror, 300 fs)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>coatings.nonlinear_tmm</code> (<code>nonlinear_tmm</code>)</td>
+<td>Level 2: quasi-static nonlinear transfer matrix</td>
+<td>0.1-0.3 s</td>
+</tr>
+<tr>
+<td><code>coatings.fdtd</code> (<code>fdtd</code>)</td>
+<td>Level 3: 1-D carrier-resolved FDTD of the stack</td>
+<td>0.8 s (2.1 s for the Gires-Tournois mirror below): a nonlinear and a linear run of the lattice</td>
+</tr>
+<tr>
+<td><code>coatings.nonlinear_compare</code> (<code>nonlinear_compare</code>)</td>
+<td>Levels 1, 1.5, 2 and 3 on one pulse, B of each and their ratios</td>
+<td>the sum</td>
+</tr>
+</tbody>
+</table>
+<pre class="highlight"><code class="language-python">c = co.nonlinear_compare(stack, 1.03e-6, 300.0, 3e15, n2_m2_per_w={"H": 7e-19, "L": 2.5e-20},
+                         carriers={"material": "H", "order": 3, "sigmaK": 2e-38, "neutralDensityM3": 2e28, "effectiveMass": 0.5})
+c["b_rad"]                      # level1_reported, level1, level2, level3
+c["level1_over_level3"], c["quasi_static_ratio"]</code></pre>
+<p><strong>Request.</strong> <code>stack</code>, <code>wavelengthM</code> (carrier), <code>n2M2PerW</code> (by layer or material name; otherwise the catalogue n2), <code>carriers</code> (<code>material</code>, <code>order</code>,
+<code>sigmaK</code> in (m^2/W)^K / s per neutral, <code>neutralDensityM3</code>, <code>effectiveMass</code> = 1, <code>collisionTimeS</code> = none), <code>pulse</code> (<code>shape</code> <code>gaussian</code> or <code>sech2</code>,
+<code>durationFwhmFs</code>, <code>peakIntensityWM2</code> incident, <code>gddFs2</code>), <code>grid</code> (<code>windowFs</code>, <code>points</code>; by default 12 pulse widths plus 8 times the largest group delay of the
+stack over the pulse band, one sample per optical period or finer; <code>points</code> must be even), <code>pointsPerWavelength</code> (FDTD, default 96). <code>coatings.fdtd</code> and <code>coatings.nonlinear_compare</code> take
+every material at its carrier index (the same stack for every level; a note says so when a material is dispersive); <code>coatings.nonlinear_tmm</code> keeps the
+dispersion unless <code>nondispersive</code> is true.</p>
+<p><strong>Read-outs.</strong> All levels give the reflected envelope at the top surface on the same time grid (<code>reflectedIntensityWM2</code>, <code>nonlinearPhaseRad</code>), <code>bRad</code> = the
+phase of the nonlinear over the linear reflected field at the peak of the linear one, <code>centroidShiftRadPerS</code> (spectral centroid against the linear reflection),
+<code>reflectedFraction</code> and the carrier densities. Level 1 here is the carrier-weight form, exp(i k_c n2Leff(omega_c) I(t)) times the carrier phase
+k_c dn_D(rho_1(t)) integral eta^K w dz and the K-photon loss (taken from the incident field, so the reflected fraction is R (1 - X), not R - X: right for
+R near 1, as Level 1 assumes), then r(omega); its <code>bReportedRad</code> is the operator's <code>kerrBRad</code>. The operator itself also has the spectral
+weight and self-steepening (the tests run it). Every reply also has <code>groupDelayFs</code> (the stack's group delay at the carrier), <code>levelOneChi</code> = the largest |group delay| over the
+pulse's band / transform-limited duration, <code>bandGroupDelayFs</code>, <code>bandwidthRatio</code> (bandwidth / carrier frequency) and the limits <code>kerrChiLimit</code> (0.5),
+<code>levelOneChiLimit</code> (0.1) and <code>levelOneBandwidthLimit</code> (0.033), with a warning when its Level 1 numbers are outside them (<a href="#where-level-1-holds">Where Level 1 holds</a>).
+<code>coatings.nonlinear_compare</code> also gives <code>level15</code> (the Kerr of Level 1 and the Level 1.5 carriers of the <code>coating</code> operator's default) and, with carriers,
+<code>centroidShiftRadPerS</code> and <code>meanCarrierDensityM3</code> per level.</p>
+<h3 id="level-2-quasi-static-nonlinear-transfer-matrix">Level 2: quasi-static nonlinear transfer matrix<a class="headerlink" href="#level-2-quasi-static-nonlinear-transfer-matrix" title="Permanent link">&para;</a></h3>
+<p>At every time sample t each layer is cut into sublayers (<code>slicesPerWavelength</code>, default 64 per optical wavelength) with the complex index</p>
+<p>N(z, t, omega) = N_layer(omega) + n2 I(t) eta(z, t) + (rho(z, t) / n) D(omega) + i K hbar omega_c sigma_K rho_n (eta I)^(K-1) / (2 k_c),</p>
+<p>eta = (n / n0) |E(z, omega_c)|^2 the local intensity over the incident intensity, recomputed from the nonlinear stack until it settles (<code>selfConsistent</code>,
+default true; false keeps the linear pattern), rho = integral sigma_K rho_n (eta I)^K dt the density of each sublayer (no depletion or recombination), D(omega) the
+Drude index per unit density of the core plasma model (frequency-resolved, with the collision time), and the last term the K-photon loss (its absorbed power
+2 k_c Im(n) eta I equals K hbar omega_c sigma_K rho_n (eta I)^K). The reflection r(omega; t) is recomputed at every frequency of the pulse band and</p>
+<p>a_out(t) = (1 / (N dt)) sum_k r(omega_k; t) S_k exp(-i Omega_k t),  S = spectrum of the incident envelope,</p>
+<p>a time-varying transfer function: exact for a static stack, quasi-static otherwise. It holds while the stack follows the pulse, so the reply gives
+<code>quasiStaticRatio</code> = |group delay at the carrier| / pulse FWHM and warns above 0.2. Level 2 keeps what Level 1 drops (the field pattern changes with the
+index, the Drude index at every frequency, absorption in the pattern) and adds nothing for a slow stack.</p>
+<h3 id="level-3-1-d-nonlinear-fdtd">Level 3: 1-D nonlinear FDTD<a class="headerlink" href="#level-3-1-d-nonlinear-fdtd" title="Permanent link">&para;</a></h3>
+<p>A Yee scheme at normal incidence for E_x, H_y with</p>
+<p>dD/dt = -dH/dz - J - J_ion,  D = eps0 (n^2 E + chi3 E^3),  chi3 = (4/3) n^2 eps0 c n2,</p>
+<p>so that dn = n2 I with I = (1/2) n eps0 c |E0|^2 (the instantaneous chi3 also makes a third harmonic; it leaves the envelope band). Free carriers: a Drude
+current dJ/dt = -J / tau_c + eps0 omega_p^2 E with omega_p^2 = rho omega_c^2 / rho_c(omega_c) (the core critical density with the effective mass), generation
+d rho / dt = sigma_K rho_n I_loc^K with I_loc = n eps0 c <E^2> averaged over the last optical period, and the ionisation loss current J_ion =
+K hbar omega_c sigma_K rho_n I_loc^(K-1) n eps0 c E, whose mean power is K hbar omega_c d rho / dt.</p>
+<p>The lattice is built for accuracy. c dt = lambda_c / <code>pointsPerWavelength</code>. Cells of the incident medium and the substrate are c dt / n long (Courant number
+1): there a wave moves exactly one cell per step, so the total-field / scattered-field source and the first-order Mur boundaries are exact. A layer of
+optical thickness n d gets floor(0.95 n d / (c dt)) cells (Courant number up to 0.95; at exactly 1 a Kerr run grew without bound after about 1e5 steps), and
+every interface sits on an E node with the thickness-weighted mean of n^2, chi3 and the carrier fraction of its two half cells. A layer thinner than one
+cell is an error that names the <code>pointsPerWavelength</code> needed. The optical period is a whole number of steps and the envelope step a whole number of periods,
+so the reflected field is demodulated exactly onto the envelope grid of the other levels. B is measured against the linear run of the same lattice (two runs),
+so the discretisation error of the linear reflection does not enter it; <code>linearRunPhaseErrorRad</code> reports that error. <code>linearCheck</code> returns the complex r of
+the FDTD next to the transfer matrix. The energy balance (reflected + transmitted fluence + integral J . E, over the incident fluence, minus 1) is
+<code>energyBalance</code>. Limits: normal incidence, one polarisation, nondispersive lossless layers (the carrier index), no depletion of the neutrals.</p>
+<h3 id="what-the-levels-show">What the levels show<a class="headerlink" href="#what-the-levels-show" title="Permanent link">&para;</a></h3>
+<p>On a 20-layer mirror (quarter-waves of n 2.1 and 1.45 at 1000 nm, used at 1030 nm, group delay 2.7 fs) and a Gires-Tournois mirror (top reflector R = 0.3,
+an L spacer of three half-waves, 10 back pairs; group delay 33 fs), 300 fs Gaussian pulses, <code>CoatingValidationTests</code>:</p>
+<table>
+<thead>
+<tr>
+<th>case</th>
+<th>B Level 1</th>
+<th>Level 2 / Level 3</th>
+<th>Level 1 / Level 3</th>
+<th>K8a operator / Level 3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>20 layers, I = 3e15 W/m^2</td>
+<td>3.46e-3 rad</td>
+<td>1.002</td>
+<td>1.008</td>
+<td>1.009</td>
+</tr>
+<tr>
+<td>20 layers, I = 3e16 W/m^2</td>
+<td>3.46e-2 rad</td>
+<td>1.023</td>
+<td>1.082</td>
+<td></td>
+</tr>
+<tr>
+<td>GTI, I = 2e14 W/m^2</td>
+<td>3.60e-3 rad</td>
+<td>0.962</td>
+<td>0.972</td>
+<td>0.993</td>
+</tr>
+<tr>
+<td>GTI, I = 2e15 W/m^2</td>
+<td>3.60e-2 rad</td>
+<td>0.967</td>
+<td>0.936</td>
+<td></td>
+</tr>
+<tr>
+<td>GTI, 60 fs (ratio 0.55, flagged)</td>
+<td>3.27e-3 rad</td>
+<td>0.475</td>
+<td>0.974</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>At first order (B of a few mrad per bounce) Level 1 and the operator agree with the FDTD to 1-3 %.</li>
+<li>The departure grows with the index change: the field pattern moves with the index (Levels 2 and 3 agree on it). Here it was 8 % at 3e16 W/m^2, where
+  n2 I in the H layers reaches 2e-2. For a strongly driven mirror, take the relative error of the Level 1 B to be about 2 B (B in rad), and run
+  <code>nonlinear_compare</code> for the mirror in question.</li>
+<li>Level 2 fails when the stack is slow (60 fs on the GTI: half the FDTD's B). It applies the instantaneous index to every frequency at once. Level 1
+  does better there: it builds the phase and then applies the dispersion of the stack. Both remain approximations at that ratio.</li>
+<li>Free carriers on the 20-layer mirror only (K = 3 in the H layers, 200 fs, group delay 2.7 fs, so chi = 0.013; <code>Carriers_DensityEnergyAndBlueShift_AgreeWithTheAnalyticValues</code>):
+  this is a stack that answers at once, and the agreement below says nothing about chirped or resonant stacks or short pulses (see
+  <a href="#where-level-1-holds">Where Level 1 holds</a>). The mean density of all three levels is within 0.3 % of
+  sigma_K rho_n I0^K T sqrt(pi / (4 K ln 2)) integral eta^K dz / L_H. The FDTD's K-photon energy is within 2 % of K hbar omega_c rho L_H. The Drude blue shift is within 1 %
+  of k_c |dn_D / rho| P sigma_K rho_n I0^K / sqrt(K + 1), with P = integral eta^K w dz. The carrier phase at the peak of Level 1 is within 3 % and that of Level 2 within 8 % of the FDTD (the read-out depends on when each level applies rho(t) against
+  the stack delay: Level 2 at the output time, Level 1 before r(omega), the FDTD with a lag of half a period; the blue shift does not, and all three are within 1.2 % there), and the
+  absorbed energy of Level 1 within 1e-5 of it.</li>
+<li>The FDTD's linear reflection converges at second order: |r_FDTD - r_TMM| = 2e-4 (20 layers) and 6e-4 (GTI) at 192 cells per wavelength. A bare surface is exact to 1e-13. R + T = 1 to 1e-9 (the ring-down beyond the window); a Kerr run keeps the energy to 5e-9 at
+  B = 3.5e-3 rad and 4e-7 at 3.5e-2 rad.</li>
+</ul>
+<h3 id="where-level-1-holds">Where Level 1 holds<a class="headerlink" href="#where-level-1-holds" title="Permanent link">&para;</a></h3>
+<p>Level 1 takes the field inside the stack as E(z, omega_c) A(t): the standing wave of the carrier frequency, set up at once. In a chirped mirror each
+spectral slice turns at its own depth and comes back with its own delay; in a Gires-Tournois mirror the light is stored for about the group delay. When that
+time is not small against the pulse, the pulse inside the stack is stretched and its local peak intensity is lower than eta(z, omega_c) I(t). Multiphoton
+generation goes as I^K, so Level 1 over-estimates the carriers, and it also mis-states when and at which frequencies the index change is read out. The
+<code>coating</code> operator therefore takes its free carriers from the time-resolved internal field by default (Level 1.5, <a href="#level-1-nonlinear-coating">above</a>); its
+Kerr part stays Level 1.</p>
+<p><strong>The measurement.</strong> Three stacks at normal incidence, s light, every material at its carrier index, Gaussian transform-limited pulses of 20 to 600 fs at a fixed
+peak intensity, first order in the nonlinearity (Kerr B 3e-3 rad; a carrier density of 1e23 m^-3 at 300 fs), the FDTD at 96 to 384 cells per wavelength (the
+density and the blue shift move by less than 0.8 % between 96 and 384): (A) the 20-layer quarter-wave mirror above (group delay 2.7 fs at 1030 nm); (B) the
+60-layer double-chirped mirror of the <a href="../../examples/Components/chirped-mirror-nonlinear/">chirped-mirror example</a> (34 fs at 920 nm); (C) the
+Gires-Tournois mirror above (33 fs at 1030 nm). Free carriers K = 3 in the H layers with Kerr off, then Kerr alone. The deviation is d = |model / FDTD - 1|.
+Level 1 over the FDTD:</p>
+<table>
+<thead>
+<tr>
+<th>tau (fs)</th>
+<th>A density</th>
+<th>A blue shift</th>
+<th>A Kerr B</th>
+<th>B density</th>
+<th>B blue shift</th>
+<th>B Kerr B</th>
+<th>C density</th>
+<th>C blue shift</th>
+<th>C Kerr B</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>20</td>
+<td>0.94</td>
+<td>0.67</td>
+<td>0.87</td>
+<td>6.8</td>
+<td>6.0</td>
+<td>2.42</td>
+<td>4.4</td>
+<td>-0.94</td>
+<td>2.22</td>
+</tr>
+<tr>
+<td>30</td>
+<td>0.97</td>
+<td>0.84</td>
+<td>0.94</td>
+<td>3.0</td>
+<td>2.9</td>
+<td>1.85</td>
+<td>2.0</td>
+<td>-0.60</td>
+<td>1.33</td>
+</tr>
+<tr>
+<td>50</td>
+<td>0.99</td>
+<td>0.94</td>
+<td>0.99</td>
+<td>1.62</td>
+<td>1.52</td>
+<td>1.43</td>
+<td>1.13</td>
+<td>-0.73</td>
+<td>1.02</td>
+</tr>
+<tr>
+<td>80</td>
+<td>1.00</td>
+<td>0.98</td>
+<td>1.00</td>
+<td>1.22</td>
+<td>1.17</td>
+<td>1.20</td>
+<td>0.95</td>
+<td>-3.3</td>
+<td>0.92</td>
+</tr>
+<tr>
+<td>120</td>
+<td>1.00</td>
+<td>0.99</td>
+<td>1.00</td>
+<td>1.10</td>
+<td>1.07</td>
+<td>1.09</td>
+<td>0.94</td>
+<td>2.6</td>
+<td>0.92</td>
+</tr>
+<tr>
+<td>180</td>
+<td>1.00</td>
+<td>0.99</td>
+<td>1.01</td>
+<td>1.04</td>
+<td>1.03</td>
+<td>1.04</td>
+<td>0.97</td>
+<td>1.37</td>
+<td>0.95</td>
+</tr>
+<tr>
+<td>300</td>
+<td>1.00</td>
+<td>1.00</td>
+<td>1.01</td>
+<td>1.02</td>
+<td>1.01</td>
+<td>1.02</td>
+<td>0.99</td>
+<td>1.11</td>
+<td>0.98</td>
+</tr>
+<tr>
+<td>600</td>
+<td>1.00</td>
+<td>1.00</td>
+<td>1.01</td>
+<td>1.01</td>
+<td>1.00</td>
+<td>1.01</td>
+<td>1.00</td>
+<td>1.03</td>
+<td>0.99</td>
+</tr>
+</tbody>
+</table>
+<p>The <code>coating</code> operator with Level 1.5 carriers over the FDTD (96 cells per wavelength; loss = the reflected energy taken, 1 - R_nl / R_lin; the Kerr B of the
+operator is that of Level 1 with its spectral weight: 1.40 times the FDTD's on B at 30 fs, 1.08 at 80 fs):</p>
+<table>
+<thead>
+<tr>
+<th>tau (fs)</th>
+<th>Q of B</th>
+<th>A density</th>
+<th>A blue shift</th>
+<th>A loss</th>
+<th>B density</th>
+<th>B blue shift</th>
+<th>B loss</th>
+<th>C density</th>
+<th>C blue shift</th>
+<th>C loss</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>20</td>
+<td>0.15</td>
+<td>1.014</td>
+<td>1.029</td>
+<td>1.028</td>
+<td>1.007</td>
+<td>1.021</td>
+<td>1.014</td>
+<td>1.006</td>
+<td>0.934</td>
+<td>1.001</td>
+</tr>
+<tr>
+<td>30</td>
+<td>0.33</td>
+<td>1.006</td>
+<td>1.016</td>
+<td>1.012</td>
+<td>1.006</td>
+<td>0.989</td>
+<td>1.010</td>
+<td>1.003</td>
+<td>0.951</td>
+<td>0.997</td>
+</tr>
+<tr>
+<td>50</td>
+<td>0.62</td>
+<td>1.002</td>
+<td>1.006</td>
+<td>1.005</td>
+<td>1.006</td>
+<td>1.001</td>
+<td>1.007</td>
+<td>1.001</td>
+<td>0.954</td>
+<td>0.997</td>
+</tr>
+<tr>
+<td>120</td>
+<td>0.91</td>
+<td>1.000</td>
+<td>1.000</td>
+<td>1.001</td>
+<td>1.006</td>
+<td>1.006</td>
+<td>1.006</td>
+<td>1.000</td>
+<td>1.015</td>
+<td>0.998</td>
+</tr>
+<tr>
+<td>300</td>
+<td>0.99</td>
+<td>1.000</td>
+<td>0.998</td>
+<td>0.999</td>
+<td>1.006</td>
+<td>1.005</td>
+<td>1.005</td>
+<td>1.000</td>
+<td>0.999</td>
+<td>1.000</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Density.</strong> Level 1's density error follows the time-resolved intensity inside the stack: Level 1 / FDTD = 1 / Q to 1-3 % on all three stacks and for K = 1
+  to 4, with Q = sum over the carrier layers of integral dz integral dt I_loc(z, t)^K / (integral eta(z, omega_c)^K dz integral I(t)^K dt) and I_loc from the
+  linear internal field F^-1[S(omega) E(z, omega)]. On the double-chirped mirror at 30 fs, Q = 0.33 for K = 3 (Level 1 3.0 times the FDTD) and 0.20 for K = 4
+  (5.1 times; K = 1 and 2: 1.12 and 1.83 times): the error grows with K. Level 1.5 makes the carriers from that field and is within 1.4 % of the FDTD's
+  density at every point (K = 1 to 4; <code>coatingQ</code> reports Q).</li>
+<li><strong>Blue shift.</strong> Making the carriers from the time-resolved field is not enough: the read-out must use the field of each frequency too (generation alone
+  gives 0.49 times the FDTD's shift on the double-chirped mirror at 30 fs, read-out alone -1.5 times). Two more terms matter for short pulses on every stack.
+  The K-photon loss is a real current J = alpha E in the FDTD: its polarisation J / (-i omega) cancels the omega of the read-out, so the loss has a flat
+  spectral weight; written as an imaginary index at the carrier it absorbs more on the blue side and moves the shift by 6 % at 20 fs (K = 1). The Drude
+  1 / omega^2 placement moves it by 0.5 to 1.5 %. Level 1.5 uses both FDTD forms. What is left between Level 1.5 and the FDTD (up to 5 % at 30 fs on C, 6.6 %
+  at 20 fs) is how the FDTD defines the cycle-averaged intensity: the mean of E^2 over the last optical period, which lags by half a period and keeps a
+  2 omega_c ripple when the envelope changes within a period. A carrier-resolved first-order model with that same average equals the FDTD to 0.5 % on all
+  three stacks at 20-50 fs.</li>
+<li><strong>Two mechanisms.</strong> On the double-chirped and Gires-Tournois mirrors Q is below 1: the light is delayed and spread inside the stack. On the quarter-wave
+  mirror (group delay 2.7 fs) Q is above 1 (1.04 at 30 fs, 1.08 at 20 fs) and Level 1's error at 20 to 30 fs (blue shift 0.67 and 0.84 of the FDTD's) comes
+  from the bandwidth against the carrier frequency (the internal field over the band and the loss weight above), not from a delay in the stack: Level 1
+  leaves the 10 % band on a mirror with almost no delay. Level 1.5 is within 3 % there.</li>
+<li><strong>The Gires-Tournois mirror</strong> gives a red shift below about 100 fs where Level 1 predicts a blue shift: the light stored in the resonator leaves after the
+  carriers have been made. Level 1.5 gives the red shift (0.93 to 0.95 of the FDTD's at 20 to 50 fs).</li>
+<li><strong>Kerr and carriers together.</strong> The FDTD adds them (the shift with both equals the sum of each alone to 0.2-1.7 %). A first-order model that reads the shift
+  of |r S + dA|^2 keeps the square of the Kerr change but not the Kerr change of second order; as the first-order Kerr shift is small (it vanishes for a
+  symmetric pulse on a stack that answers at once), at B = 3.5e-3 rad that square is 25-50 % of it, which made such a model 17 % and 31 % off on A and B at
+  30 fs. Its first-order Kerr shift equals the FDTD's to 0.3 %. The operator's Kerr part is the exponential of Level 1 and has no such term.</li>
+<li><strong>Not the cause.</strong> Dispersion of the film materials (Level 2 with and without it differs by about 1 %); the size of the density (the ratios move by
+  less than 2 % between 1e23 and 1e24 m^-3, except on the Gires-Tournois mirror: 4 to 6 % at 300 to 600 fs); the envelope grid (a 4 times finer grid
+  changes the shift by less than 0.6 %). Pre-chirping the pulse by the stack's GDD (the same peak intensity) changes Level 1's ratios but does not remove
+  them (double-chirped mirror at 30 fs: blue shift 2.9 to 2.0 or 2.1).</li>
+</ul>
+<p><strong>Criterion.</strong> Two numbers of the pulse on the stack: chi = the stack's largest |group delay| over the pulse's intensity FWHM band / transform-limited duration,
+and x = bandwidth / carrier frequency. Both durations come from the rms spectral width (Gaussian-equivalent: the FWHM for a Gaussian, and the full band of a
+spectrum with several peaks). The width ignores noise and far wings: it is taken over the span of the bins above 1e-2 of the peak, widened by that span on each side, and there
+over the bins above 1e-4 of the peak and ten times the noise floor, the floor subtracted. A 120 fs Gaussian with a noise floor at 3e-5 of the peak on a
+16384-point grid gives x = 0.0127 (the Gaussian's 0.0126); the full-grid rms gave 0.056 and a false Level 1 warning. The largest delay over the band, not the delay at the carrier, catches a mirror whose carrier sits at a group-delay minimum
+(a Gires-Tournois mirror at its minimum: chi 0.38 at the carrier, 41 over the band of a 30 fs pulse). The limits for d up to 10 %:</p>
+<table>
+<thead>
+<tr>
+<th>part</th>
+<th>within 10 % of the FDTD for</th>
+<th>measured at the limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kerr B (Level 1, the operator's Kerr)</td>
+<td>chi up to 0.5</td>
+<td>B at 80 fs: chi 0.50, d 8 %; at 50 fs chi 0.82, d 20 %</td>
+</tr>
+<tr>
+<td>Level 1 carriers (<code>carriers.model: "level1"</code>)</td>
+<td>chi up to 0.1 and x up to 0.033</td>
+<td>C at 300 fs: chi 0.12, blue shift d 10 %; A: d about 68 x^2 (6.5 % at x = 0.030, 16 % (K = 3) and 21 % (K = 1) at x = 0.050)</td>
+</tr>
+<tr>
+<td>Level 1.5 carriers (default)</td>
+<td>the measured range: chi up to 3.0, x up to 0.076</td>
+<td>worst d 6.6 % (C at 20 fs); 4.9 % from 30 fs up</td>
+</tr>
+</tbody>
+</table>
+<p>The operator reports chi and x on every bounce (<code>coatingChi</code>, <code>coatingBandwidthRatio</code>); the three validation commands report them for their Level 1 numbers
+(<code>levelOneChi</code>, <code>bandwidthRatio</code>, the limits). A warning names the part outside its range, once per run for the identical copies of an operator and the same
+pulse duration; <code>coatings.nonlinear_compare</code> at that pulse duration tells how far off it is. A stack that differs from all three (a much longer chirp, a narrow
+resonance) is not covered by the measurement.</p>
+<p>Tests: <code>CoatingStackTimeTests</code>, <code>CoatingLevelOneAndAHalfTests</code>, <code>CoatingCarrierReferenceTests</code>; the experiment itself (all tables, the FDTD resolution check, K, input chirp, Level 2) runs with
+<code>ULTRAFAST_B3_NOTE=&lt;file&gt;</code> (<code>CoatingStackTimeTests.Item3Experiment_WritesTheTables</code>, about 15 minutes).</p>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The derivative stencils step 1e-4 of omega: a group delay above about 4 ps at 1 µm, or a feature narrower than about 0.4 nm, is not resolved.</li>
+<li>An exactly matched coating (r = 0) has no phase; the delay there is meaningless and may return NaN.</li>
+<li><code>emulate_measurement</code> samples a fixed grid; for a thick plate with fringes finer than a few samples per fringe, narrow the wavelength range.</li>
+<li>The stored-energy formula uses Re n and the group index: exact for transparent layers, approximate in absorbing ones. The incident medium must be lossless.</li>
+</ul>
+<h2 id="validation">Validation<a class="headerlink" href="#validation" title="Permanent link">&para;</a></h2>
+<p>Each analytic item has its own test in <code>CoatingsTests</code>:</p>
+<table>
+<thead>
+<tr>
+<th>item</th>
+<th>reference</th>
+<th>tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bragg peak reflectance</td>
+<td>R = ((n0 - Y)/(n0 + Y))^2, Y = (nH/nL)^(2N) ns (Macleod)</td>
+<td>1e-12</td>
+</tr>
+<tr>
+<td>band edges</td>
+<td>half-width (2/pi) asin((nH-nL)/(nH+nL)); Bloch condition at the edge</td>
+<td>1e-12</td>
+</tr>
+<tr>
+<td>quarter-wave group delay at the centre</td>
+<td>admittance recursion of the quarter-wave layers</td>
+<td>1e-6</td>
+</tr>
+<tr>
+<td>Wigner relation</td>
+<td>stored energy / power = group delay, s and p, 50 and 62 degrees</td>
+<td>1e-6</td>
+</tr>
+<tr>
+<td>Gires-Tournois GD, GDD and r</td>
+<td>Airy formula (Kuhl and Heppner 1986)</td>
+<td>1e-6, 1e-5, 1e-10</td>
+</tr>
+<tr>
+<td>s-p phase difference at 45 degrees</td>
+<td>Fresnel (bare surface, above and below Brewster), single-layer Airy formula</td>
+<td>1e-12</td>
+</tr>
+<tr>
+<td>node and antinode positions</td>
+<td>standing wave in front of a near-perfect mirror</td>
+<td>1e-3 wavelength</td>
+</tr>
+<tr>
+<td>energy</td>
+<td>R + T + A = 1; A from the flux drop equals A from the field integral</td>
+<td>1e-13, 1e-9</td>
+</tr>
+<tr>
+<td>spectrophotometer</td>
+<td>incoherent Fabry-Perot average of a thick plate</td>
+<td>1e-4</td>
+</tr>
+<tr>
+<td>Bragg generator</td>
+<td>closed-form R at normal and oblique incidence (s), thickness lambda/(4 sqrt(n^2 - xi^2))</td>
+<td>1e-12</td>
+</tr>
+<tr>
+<td>chirp law</td>
+<td>layer thicknesses of linear and quadratic chirps; mean group delay grows with wavelength</td>
+<td>1e-15 m</td>
+</tr>
+<tr>
+<td>Gires-Tournois generator</td>
+<td>single-layer Airy formula for the top reflector; Airy group-delay extremes</td>
+<td>1e-12, 3 %</td>
+</tr>
+<tr>
+<td>Monte Carlo</td>
+<td>delta-method standard deviation of R, GD, GDD (layer and material index errors), Gaussian peak prominence and FWHM, seed determinism</td>
+<td>4 %, 1e-3</td>
+</tr>
+<tr>
+<td>causal completion</td>
+<td>phase of H = (w0^2 - w^2 - i w ga)/(w0^2 - w^2 - i w gb) from</td>
+<td>H</td>
+</tr>
+</tbody>
+</table>
+<p>Reverse engineering has its tests in <code>CoatingFitTests</code>:</p>
+<table>
+<thead>
+<tr>
+<th>item</th>
+<th>reference</th>
+<th>tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>fast reflection of the fit</td>
+<td>core transfer matrix, s and p at 45 degrees, with an absorbing layer</td>
+<td>1e-12</td>
+</tr>
+<tr>
+<td>own data</td>
+<td>data emulated from a stack and fitted from it: χ² = 0 and the stack's own n2 Leff (<code>n2leff</code>); a 250 fs group-delay offset changes nothing</td>
+<td>1e-12; 1e-6</td>
+</tr>
+<tr>
+<td>synthetic chirped mirror</td>
+<td>hidden gamma_c within 2 std of the ensemble mean (840-1000 nm), within [min, max] at 80 % of the wavelengths, relative std below 10 %; layers not recovered</td>
+<td>as stated</td>
+</tr>
+<tr>
+<td>acceptance rule, inputs</td>
+<td>threshold and flags; seed determinism; input errors</td>
+<td>exact</td>
+</tr>
+</tbody>
+</table>
+<p>The Level 1 nonlinear coating has its tests in <code>CoatingNonlinearTests</code> and <code>GpuTests</code>; the field-map weight, <code>n2_leff</code> and the report are tested in <code>python/tests/test_calc_coatings.py</code>
+(layer in front of a conductor: <code>16 n2 ∫ sin⁴</code>, n2 Leff(lambda) closed form, report equals the calculators):</p>
+<table>
+<thead>
+<tr>
+<th>item</th>
+<th>reference</th>
+<th>tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Level 1 weight</td>
+<td>brute-force sliced transfer matrix (400 sublayers per layer, dn = n2 I eta(z)); quarter-wave, chirped and conductor-backed stacks; s at 0 and 30 degrees, p at 30 degrees; at and 3 % off the carrier</td>
+<td>2e-4 (measured below 5e-5)</td>
+</tr>
+<tr>
+<td>thick layer on a perfect conductor</td>
+<td>B = 6 k0 n2 I L (two passes of SPM, each with twice the counter-propagating cross-phase); closed-form n2 Leff(omega); flat n2 Leff equals a core bulk element</td>
+<td>1e-6; 1e-6; 1e-8</td>
+</tr>
+<tr>
+<td>carriers from a stack</td>
+<td>K-photon density and absorbed energy of a flat-top pulse with integral eta^K dz from direct quadrature</td>
+<td>3e-3</td>
+</tr>
+<tr>
+<td>stack and table routes</td>
+<td>the same field; the Hermitian table stepper of <code>kerr</code></td>
+<td>1e-6; 2e-5</td>
+</tr>
+<tr>
+<td>energy</td>
+<td>a lossless reflection conserves the energy for any n2 Leff(omega)</td>
+<td>1e-9</td>
+</tr>
+<tr>
+<td>CPU and GPU</td>
+<td>the same field, density and B on OpenCL (PoCL)</td>
+<td>1e-9</td>
+</tr>
+<tr>
+<td>speed</td>
+<td>46-pass 1-D cell with Kerr and carriers on every mirror</td>
+<td>under 30 s</td>
+</tr>
+</tbody>
+</table>
+<p>The Level 1.5 carriers have their references in <code>CoatingCarrierReferenceTests</code> (besides the FDTD comparisons of <code>CoatingLevelOneAndAHalfTests</code>):</p>
+<table>
+<thead>
+<tr>
+<th>item</th>
+<th>reference</th>
+<th>tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>carrier-resolved reference</td>
+<td>first-order reflection of the real field (16 samples per envelope step), born-at-rest Drude current, K-photon current, generation from the cycle-averaged envelope intensity; quarter-wave, double-chirped and Gires-Tournois mirrors at 30 and 120 fs; a half-period lag of the generation moves the field change by 2.2 to 10.6 %</td>
+<td>0.5 % (measured 0.37 % or less)</td>
+</tr>
+<tr>
+<td>uniform thin layer</td>
+<td>Airy standing wave, the core bulk rate equation at the local intensity, the Drude change (i k0 / (2 n0 r)) int d eps E^2 dy; absorbed = K hbar omega per carrier + U_p per electron born at rest</td>
+<td>1e-4, 0.5 %, 0.5 % (measured 1e-6, 0.12 %, 1e-6)</td>
+</tr>
+<tr>
+<td>p light with Ez, absorbing layer, two carrier materials with their own collision times</td>
+<td>sliced transfer matrix (400 sublayers per layer with the Drude index of each depth)</td>
+<td>1 %, 1 %, 0.5 % (measured 0.25 %, 0.28 %, 0.2 %)</td>
+</tr>
+<tr>
+<td>Poynting budget</td>
+<td>reflected drop = absorbed energy on a 40-layer mirror; loss budget books absorption and transmitted</td>
+<td>0.2 % (measured 6e-5); 1e-9</td>
+</tr>
+<tr>
+<td>time window, weak bins, sub-steps, memory, band</td>
+<td>wrap-around warning (2 ps against 32 ps window); dropped bins; the 256 cap; the memory limits; band against whole grid</td>
+<td>as stated in the tests</td>
+</tr>
+<tr>
+<td>carrier change 0.05 and 0.1</td>
+<td>the 1-D FDTD</td>
+<td>7 % / 13 % density, 10 % / 20 % shift (measured 5 % / 10 %, 7 % / 15 %)</td>
+</tr>
+<tr>
+<td>bandwidth of a noisy spectrum</td>
+<td>Gaussian with a noise floor and a far pedestal</td>
+<td>1 %</td>
+</tr>
+</tbody>
+</table>
+<p>Levels 2 and 3 have their tests in <code>CoatingValidationTests</code> (summary in <a href="#what-the-levels-show">What the levels show</a>):</p>
+<table>
+<thead>
+<tr>
+<th>item</th>
+<th>reference</th>
+<th>tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FDTD, linear</td>
+<td>complex r of the transfer matrix (bare surface, one layer, 20 layers, GTI) on the probe band; second-order convergence; R + T = 1</td>
+<td>1e-3 at 192 cells per wavelength; 1e-8</td>
+</tr>
+<tr>
+<td>Level 1 against Level 3</td>
+<td>B at the peak of the reflected pulse, 20 layers and GTI, two intensities; the K8a operator itself; phase odd in n2</td>
+<td>10 %; 10 %; 2 % even part</td>
+</tr>
+<tr>
+<td>Level 2</td>
+<td>against Level 3 (quasi-static range); equal to Level 1 at low intensity; the quasi-static flag on a 60 fs pulse on the GTI</td>
+<td>5 %; 2e-3; flag</td>
+</tr>
+<tr>
+<td>free carriers</td>
+<td>closed-form K-photon density and energy of a Gaussian pulse; Drude blue shift; carrier phase and absorption across the levels</td>
+<td>1 %, 2 %, 3 %, 10 %, 1e-4</td>
+</tr>
+<tr>
+<td>energy</td>
+<td>FDTD reflected + transmitted + J . E against the incident fluence, Kerr and carriers</td>
+<td>1e-5</td>
+</tr>
+</tbody>
+</table>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../hitran/" class="btn btn-neutral float-left" title="HITRAN"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../../reference/system-file/" class="btn btn-neutral float-right" title="System file">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../hitran/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../../reference/system-file/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

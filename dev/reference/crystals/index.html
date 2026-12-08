@@ -1,0 +1,1252 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/dev/reference/crystals/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="χ(2) crystals A crystal element mixes the main beam with up to two other fields inside a nonlinear crystal: second-harmonic generation (SHG), sum-frequency..." />
+
+  <title>Crystals (chi2) - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Crystals (chi2)";
+        var mkdocs_page_input_path = "reference/crystals.md";
+        var mkdocs_page_url = "/UltrafastEngine/dev/reference/crystals/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Crystals (chi2) - UltrafastEngine" />
+  <meta property="og:description" content="χ(2) crystals A crystal element mixes the main beam with up to two other fields inside a nonlinear crystal: second-harmonic generation (SHG), sum-frequency..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/dev/reference/crystals/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/devimg/logo/social-preview.png" />
+  <meta name="twitter:title" content="Crystals (chi2) - UltrafastEngine" />
+  <meta name="twitter:description" content="χ(2) crystals A crystal element mixes the main beam with up to two other fields inside a nonlinear crystal: second-harmonic generation (SHG), sum-frequency..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install-windows/">Install on Windows</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-first-run/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-diagnostics/">2. Diagnostics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-larger-systems/">3. Larger systems</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-measured-data/">4. Measured data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-contrast/">5. Amplifier contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-diffraction/">6. Iris diffraction</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/installing/">Installing plugins</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../studies/">Parameter studies</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" >Elements and instruments</a>
+    <ul class="current">
+                <li class="toctree-l2"><a class="reference internal" href="../components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2 current"><a class="reference internal current" href="#">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../extending/">Extending</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Reference</li>
+          <li class="breadcrumb-item">Elements and instruments</li>
+      <li class="breadcrumb-item active">Crystals (chi2)</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/reference/crystals.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="2-crystals">χ(2) crystals<a class="headerlink" href="#2-crystals" title="Permanent link">&para;</a></h1>
+<p>A <code>crystal</code> element mixes the main beam with up to two other fields inside a nonlinear crystal: second-harmonic
+generation (SHG), sum-frequency generation (SFG), optical parametric amplification (OPA) and difference-frequency
+generation (DFG). It is an <strong>active element</strong> (see <a href="../active-elements/">Active elements</a>): it follows one main beam
+in, picks one field to continue as the main beam out, and keeps the other fields as by-products.</p>
+<pre class="highlight"><code class="language-jsonc">{ "id": "nopa", "type": "crystal",
+  "crystal": "BBO",                         // built-in name or a user crystal (below)
+  "lengthM": 2e-3,
+  "interaction": { "process": "opa", "type": "I", "noncollinearDeg": "magic" },
+  "cut": "auto",                            // phase-match at the nominal wavelengths, or {"thetaDeg":..,"phiDeg":..}
+  "beam": { "kind": "gaussian", "w0M": 0.55e-3 },     // the main beam inside the crystal
+  "aux": [ { "role": "pump", "from": "../shg-lbo/results",
+             "beam": { "kind": "gaussian", "radiusM": 0.6e-3 }, "delayS": "auto" } ],
+  "output": "signal",                       // which field continues as the main beam
+  "record": ["idler", "pump"] }             // by-products to keep (default: all others)</code></pre>
+<p>Worked examples: <a href="../../examples/LaserSystems/shg-lbo/">08 SHG in LBO</a>, <a href="../../examples/LaserSystems/nopcpa-bbo/">09 NOPCPA in BBO</a>,
+<a href="../../examples/Nonlinear/ppln-dfg/">10 DFG in MgO:PPLN</a>.</p>
+<h2 id="keys">Keys<a class="headerlink" href="#keys" title="Permanent link">&para;</a></h2>
+<p>The keys that matter; every key with its default is in the generated reference: <a href="../options/#crystal"><code>crystal</code></a>,
+<a href="../options/#interaction"><code>interaction</code></a>, <a href="../options/#auxbeam"><code>auxBeam</code></a>.</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>unit</th>
+<th>what it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>crystal</code></td>
+<td></td>
+<td>a built-in name, a <code>materials</code> entry or an inline object (<a href="#user-crystals">User crystals</a>); required</td>
+</tr>
+<tr>
+<td><code>lengthM</code></td>
+<td>m</td>
+<td>crystal length; required</td>
+</tr>
+<tr>
+<td><code>interaction</code></td>
+<td></td>
+<td><code>process</code> (<code>shg</code>, <code>sfg</code>, <code>opa</code>, <code>dfg</code>), <code>type</code>, <code>plane</code>, <code>polarizations</code>, <code>noncollinearDeg</code>, <code>externalAngleDeg</code>, <code>qpm</code>; <code>process</code> defaults to <code>shg</code></td>
+</tr>
+<tr>
+<td><code>cut</code>, <code>detuneDeg</code></td>
+<td>deg</td>
+<td><code>"auto"</code> or <code>{thetaDeg, phiDeg, detuneDeg}</code> (<a href="#geometry-cut-type-planes-non-collinear">Geometry</a>)</td>
+</tr>
+<tr>
+<td><code>beam</code>, <code>aux</code>, <code>inputs</code></td>
+<td></td>
+<td>the main beam's size, the aux beams (<a href="../active-elements/#auxiliary-beams">Active elements</a>), virtual beams on fed ports (<a href="#non-collinear-opa-and-dfg">below</a>)</td>
+</tr>
+<tr>
+<td><code>mainRole</code>, <code>output</code>, <code>record</code></td>
+<td></td>
+<td>the main beam's role, the field that continues, the by-products kept</td>
+</tr>
+<tr>
+<td><code>overlap</code>, <code>transverse</code></td>
+<td></td>
+<td>1-D coupling model or a spatial model (<a href="#beams-and-coupling">Beams and coupling</a>)</td>
+</tr>
+<tr>
+<td><code>temperatureC</code></td>
+<td>°C</td>
+<td>crystal temperature: used by the temperature-dependent e-ray indices of <code>LiNbO3</code> and <code>MgO:LiNbO3</code> (20 °C when not given); for the other crystals a value more than 5 °C from 20 °C is ignored with a note (a user crystal without <code>base</code> ignores it without a note)</td>
+</tr>
+<tr>
+<td><code>deffPmPerV</code></td>
+<td>pm/V</td>
+<td>effective nonlinearity; replaces the tensor contraction</td>
+</tr>
+<tr>
+<td><code>chi3</code>, <code>n2</code></td>
+<td>m²/W (<code>n2</code>)</td>
+<td>χ(3) of the crystal on (default) or off; <code>n2</code> replaces the catalogue value</td>
+</tr>
+<tr>
+<td><code>seedNoise</code>, <code>noiseSeed</code></td>
+<td></td>
+<td>vacuum-noise seeding of the generated fields (off by default; seed 12345)</td>
+</tr>
+<tr>
+<td><code>ionization</code></td>
+<td></td>
+<td>photo-ionisation and plasma per field: <code>true</code> or an <a href="../ionization/">ionisation</a> object; needs a band gap in the catalogue or <code>ionization.bandGapEv</code>; off by default</td>
+</tr>
+<tr>
+<td><code>spectralMargin</code></td>
+<td></td>
+<td>internal spectral span factor (2.5; at least 1.2) (<a href="#internal-grid-and-spectral-margin">Internal grid</a>)</td>
+</tr>
+<tr>
+<td><code>polarizationAxisDeg</code></td>
+<td>deg</td>
+<td>angle of the crystal's slow axis in the lab x-y plane</td>
+</tr>
+<tr>
+<td><code>ghosts</code></td>
+<td></td>
+<td>double reflections at the end faces (<a href="../components/#ghost-reflections">Ghost reflections</a>)</td>
+</tr>
+</tbody>
+</table>
+<p><code>seedNoise</code> is off unless set, and the generated reference lists <code>false</code>.</p>
+<h2 id="processes-and-roles">Processes and roles<a class="headerlink" href="#processes-and-roles" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th><code>process</code></th>
+<th>main beam</th>
+<th>aux beam(s)</th>
+<th>generated</th>
+<th>fields (<code>output</code>, <code>record</code> names)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>shg</code></td>
+<td>fundamental</td>
+<td>--</td>
+<td>SH</td>
+<td><code>fundamental</code>, <code>sh</code> (type II: <code>fundamental_slow</code>, <code>fundamental_fast</code>, <code>sh</code>)</td>
+</tr>
+<tr>
+<td><code>sfg</code></td>
+<td>one input (<code>a</code>)</td>
+<td>the other (<code>role: "b"</code>)</td>
+<td>sum</td>
+<td><code>a</code>, <code>b</code>, <code>sum</code></td>
+</tr>
+<tr>
+<td><code>opa</code></td>
+<td>signal (default), idler or pump</td>
+<td>pump (if main is signal/idler); signal or idler (if main is pump)</td>
+<td>the third</td>
+<td><code>signal</code>, <code>idler</code>, <code>pump</code></td>
+</tr>
+<tr>
+<td><code>dfg</code></td>
+<td>as <code>opa</code></td>
+<td>as <code>opa</code></td>
+<td>as <code>opa</code>; default <code>output</code> is <code>idler</code></td>
+<td><code>signal</code>, <code>idler</code>, <code>pump</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>mainRole</code> sets which role the main beam plays; if omitted it is inferred from the aux roles (an aux pump makes the
+main beam the signal; an aux pump and signal make it the idler; otherwise it is the pump). Default <code>output</code>: <code>sh</code>,
+<code>sum</code>, the main role (<code>opa</code>) or <code>idler</code> (<code>dfg</code>).</p>
+<p>Signal and idler are named by role, not by frequency: in <code>opa</code>/<code>dfg</code> the <code>signal</code> is the field given that role (main beam or
+aux), and the idler is always at ω_i = ω_p − ω_s, whether it lies above or below the signal in frequency. Inside the
+element the waves are ordered by frequency (lowest first); the order does not change the names.</p>
+<h2 id="built-in-crystals">Built-in crystals<a class="headerlink" href="#built-in-crystals" title="Permanent link">&para;</a></h2>
+<p>The indices, d tensors and n2 of the built-in crystals are catalogue files (<code>Data/materials/crystals</code>), each quantity with its source and status; see <a href="../materials/#the-material-catalogue">the material catalogue</a> and the generated list <a href="../materials-catalogue/#chi2-crystals">Material catalogue</a>. The index sets of BBO, KTP, KDP, LiNbO3 (o-ray), BiBO and AgGaSe2 are verified against the refractiveindex.info pages; LBO (Kato 1994), the temperature-dependent LiNbO3 / MgO:LiNbO3 e-ray forms, the d tensors and the n2 values are not. A crystal element that uses an unverified value says so in the run notes.</p>
+<table>
+<thead>
+<tr>
+<th>name</th>
+<th>class / point group</th>
+<th>indices</th>
+<th>d (pm/V)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BBO</code></td>
+<td>uniaxial (negative), 3m</td>
+<td>Tamosauskas et al. 2018</td>
+<td>d22 = 2.2, d31 = 0.04</td>
+</tr>
+<tr>
+<td><code>LBO</code></td>
+<td>biaxial, mm2 (polar axis Y)</td>
+<td>Kato 1994</td>
+<td>d31 = −0.67, d32 = 0.85, d33 = 0.04</td>
+</tr>
+<tr>
+<td><code>KTP</code> (<code>PPKTP</code>)</td>
+<td>biaxial, mm2</td>
+<td>Kato &amp; Takaoka 2002</td>
+<td>d31 = 1.95, d32 = 3.9, d33 = 15.3</td>
+</tr>
+<tr>
+<td><code>KDP</code></td>
+<td>uniaxial (negative), −42m</td>
+<td>Zernike 1964</td>
+<td>d36 = 0.39</td>
+</tr>
+<tr>
+<td><code>LiNbO3</code> (<code>PPLN</code>)</td>
+<td>uniaxial (negative), 3m</td>
+<td>o: Zelmon et al. 1997; e: Jundt 1997 (temperature dependent)</td>
+<td>d33 = 25, d31 = 4.6, d22 = 2.1</td>
+</tr>
+<tr>
+<td><code>MgO:LiNbO3</code></td>
+<td>uniaxial (negative), 3m</td>
+<td>o: congruent LN (Zelmon); e: Gayer et al. 2008 (temperature dependent)</td>
+<td>d33 = 25, d31 = 4.4, d22 = 2.1</td>
+</tr>
+<tr>
+<td><code>BiBO</code></td>
+<td>biaxial, 2 (monoclinic)</td>
+<td>Umemura et al. 2007</td>
+<td>not built in: give <code>deffPmPerV</code></td>
+</tr>
+<tr>
+<td><code>AgGaSe2</code></td>
+<td>uniaxial (negative), −42m</td>
+<td>Kato &amp; Shirahata 1996</td>
+<td>d36 = 33</td>
+</tr>
+</tbody>
+</table>
+<p><code>ultrafast info</code> lists them; <code>provenance.json</code> of every run records the index source, the d tensor and the angle the
+cut was solved for. Each crystal carries its Sellmeier validity range: using it outside adds a note. The values and their
+references are in the catalogue files <code>src/UltrafastEngine.Core/Data/materials/crystals/*.json</code>; <code>Crystals/Crystal.cs</code> holds
+only the loader and the point-group tensors. Names are case-insensitive. Aliases: <code>PPLN</code>, <code>LN</code>, <code>CLN</code> (congruent LiNbO3); <code>MgLN</code>, <code>MgO:LN</code>, <code>MgO:PPLN</code>,
+<code>PPMgLN</code>, <code>MgO:CLN</code>; <code>PPKTP</code>; <code>BaB2O4</code>, <code>b-BaB2O4</code>, <code>beta-BBO</code>; <code>LiB3O5</code>; <code>KTiOPO4</code>; <code>KH2PO4</code>; <code>BiB3O6</code>.</p>
+<div class="admonition note">
+<p class="admonition-title">Data choices</p>
+<p>LBO uses Kato (1994), which reproduces the handbook XY-plane SHG angles (11.6° at 1064 nm, 13.8° at 1030 nm,
+31.7° at 800 nm); the Chen/Hanson–Dick fit gives angles up to 2.5° larger at short wavelengths.
+The MgO:LN temperature coefficient b4 = 1.516e-4 (as published by Gayer) is not cross-checked; pyNLO uses
+1.526e-5. It has no effect at the reference temperature 24.5 °C.</p>
+</div>
+<h3 id="user-crystals">User crystals<a class="headerlink" href="#user-crystals" title="Permanent link">&para;</a></h3>
+<p>Anywhere a crystal name is accepted you can give an object, or define one under <code>materials</code> and use its name:</p>
+<pre class="highlight"><code class="language-jsonc">"materials": {
+  "myBBO": { "crystal": { "base": "BBO", "deffPmPerV": 2.0 } },          // modify a built-in one
+  "ideal": { "crystal": {
+      "name": "dispersion-free test crystal",
+      "no": { "kind": "constant", "value": 1.8 },                           // any index model (materials.md)
+      "ne": { "kind": "sellmeier", "B": [...], "C": [...] },
+      "pointGroup": "3m", "d": { "d22": 2.2, "d31": 0.04 },                 // or "deffPmPerV": ... directly
+      "n2": 3e-20, "absorption": { "kind": "constant", "alphaPerM": 1.0 } } }
+}</code></pre>
+<p><code>no</code> and <code>ne</code> give the ordinary and extraordinary index of a uniaxial crystal; <code>nx</code>, <code>ny</code>, <code>nz</code> (nx &lt; ny &lt; nz) those of a biaxial one.
+Without <code>"class"</code> the engine infers it: <strong>biaxial</strong> when <code>ny</code> is given, or when <code>nx</code> and <code>nz</code> are given without <code>no</code> / <code>ne</code>; otherwise
+uniaxial. An explicit <code>"class"</code> always wins, and a note says so when the keys disagree with it (<code>"uniaxial"</code> with <code>ny</code>, or <code>"biaxial"</code>
+with only <code>no</code> / <code>ne</code>). A crystal built on a <code>base</code> keeps the base's class unless <code>"class"</code> is given
+(<code>ReferenceAuditTests.UserCrystal_ClassIsInferredFromTheIndexKeys</code>).</p>
+<pre class="highlight"><code class="language-jsonc">"myLBO": { "crystal": { "class": "biaxial", "nx": {...}, "ny": {...}, "nz": {...}, "pointGroup": "mm2:y",
+                        "d": { "d31": -0.67, "d32": 0.85, "d33": 0.04 } } }</code></pre>
+<p>Point groups: <code>3m</code>, <code>mm2</code> (polar axis Z), <code>mm2:y</code> (polar axis Y, LBO convention), <code>-42m</code>, <code>general</code> (give any <code>dij</code>,
+Voigt notation; the default when <code>d</code> is given without <code>pointGroup</code>). <code>deffPmPerV</code> on the element (or the crystal)
+overrides the tensor contraction. Other keys of a user crystal: <code>name</code>, <code>n2</code> (m²/W), <code>absorption</code> (an attenuation model),
+<code>references</code>.</p>
+<h2 id="geometry-cut-type-planes-non-collinear">Geometry: cut, type, planes, non-collinear<a class="headerlink" href="#geometry-cut-type-planes-non-collinear" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Eigenmodes.</strong> For a propagation direction the two allowed polarisations are found from the index ellipsoid
+  (uniaxial or biaxial alike), called <code>slow</code> (higher index) and <code>fast</code>. In a uniaxial crystal they are the
+  ordinary and extraordinary waves (o = slow for negative crystals). The walk-off angle of each wave is computed.</li>
+<li><strong><code>type</code></strong>: <code>I</code> (slow, slow → fast: e.g. ooe in BBO), <code>II</code>/<code>IIa</code> (slow, fast → fast), <code>IIb</code> (fast, slow → fast),
+  <code>0</code> (all the same: QPM). Waves are ordered by frequency (lowest first). Default: <code>I</code>, or <code>0</code> if <code>qpm</code> is set.
+  <code>interaction.polarizations</code> (<code>{"signal": "o", "idler": "o", "pump": "e"}</code>) sets them explicitly.</li>
+<li><strong><code>cut</code></strong>: <code>"auto"</code> solves the phase-matching angle for the <strong>nominal</strong> wavelengths (the run pulse carrier and the
+  aux carriers). In a biaxial crystal it tries the planes <code>XY</code>, <code>XZ</code> and <code>YZ</code> (or only <code>interaction.plane</code>); in a uniaxial
+  crystal it solves θ at φ = 0°, 15°, ..., 90°. Of the solutions it keeps the one with the largest |deff|.
+  <code>{"thetaDeg": .., "phiDeg": ..}</code> fixes the angles; <code>"detuneDeg"</code> (in <code>cut</code> or on the element) adds to the tuning angle: <strong>θ</strong>, or <strong>φ</strong> in the <code>XY</code> plane of a biaxial crystal (as <code>phaseMatchingCurve</code> does), tilting the cut away from
+  phase matching, for scans. A fixed cut that phase-matches nothing is kept as given (mismatched), in <code>interaction.plane</code>
+  or, without it, in the uniaxial geometry or the <code>XZ</code> plane.</li>
+<li><strong>Non-collinear</strong> (<code>opa</code>, <code>dfg</code> and <code>sfg</code>: see <a href="#non-collinear-opa-and-dfg">OPA and DFG</a> and <a href="#non-collinear-sum-frequency">sum frequency</a>; <code>shg</code> refuses it, since one beam cannot cross itself): <code>noncollinearDeg</code> is the angle between pump and signal inside the crystal, <code>externalAngleDeg</code> the angle outside, or the arms' tilts give it;
+  <code>"magic"</code> solves for the angle at which the idler's group velocity projected on the signal equals the signal's
+  (broadest gain bandwidth). The cut is then the pump's angle to the optic axis (reported as <code>pumpThetaDeg</code>).</li>
+<li><strong>Main-beam polarisation.</strong> The main beam's Jones vector is projected on the crystal's axis for its role
+  (<code>polarizationAxisDeg</code> sets the angle of the crystal's slow axis in the lab x-y plane; default: aligned with the
+  beam's dominant polarisation). Type-II SHG splits a single beam at 45°. The component on the other axis is
+  propagated linearly (with that axis' index) and recombined.</li>
+</ul>
+<h2 id="quasi-phase-matching">Quasi-phase matching<a class="headerlink" href="#quasi-phase-matching" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-jsonc">"interaction": { "process": "dfg",
+  "qpm": { "periodM": 30.6e-6,             // omit to solve it for the nominal wavelengths
+           "model": "averaged",            // or "domains"
+           "phaseDeg": 0,                  // grating phase at z = 0 (domains model)
+           "periodExpr": "30.6e-6 + 0.5e-6*z/L" } }   // chirped / fan-out gratings: period(z), L = length</code></pre>
+<ul>
+<li><code>averaged</code>: first-order QPM, d → (2/π) d with the grating phase K_G z subtracted from the mismatch. Fast.</li>
+<li><code>domains</code>: the sign of d flips domain by domain (d ∝ sign cos(K_G z − phase)); the integrator lands exactly on
+  every domain wall, so each step sees a smooth right-hand side. A step that would end within 10 % of a step before a wall is
+  stretched onto it, so no sliver step is left: runs at tolerances 1e-7 relative apart give the same field to 2.8e-8. At the default
+  tolerance (1e-6) the field of 1 mm of MgO:PPLN (SHG at 1550 nm, about 100 walls) is 4.1e-4 from the converged one; at
+  <code>stepper.tolerance</code> 1e-8 it is 3.6e-6, so use 1e-8 for quantitative domain-resolved work
+  (<code>Chi2Tests.Qpm_DomainResolved_NoSliverSteps_ResultDoesNotDependOnTheLastBitsOfTheStep</code>, which asserts 1e-7 and 1e-5).
+  The model captures higher QPM orders and end effects of the last domain and is 3-5 × slower. <code>phaseDeg: 90</code> starts with
+  a full positive domain (pyNLO's convention).</li>
+</ul>
+<p><code>qpm: true</code> with <code>cut: "auto"</code> uses θ = 90°, φ = 0 (propagation along X, polarisations along Z: d33 for LN/KTP).</p>
+<h2 id="beams-and-coupling">Beams and coupling<a class="headerlink" href="#beams-and-coupling" title="Permanent link">&para;</a></h2>
+<p>The main beam's size comes from <code>beam</code> (or a carried transverse profile, or the run's <code>inputBeam</code>). Each aux beam
+has its own <code>beam</code>. Generated fields get 1/w² = Σ 1/w²(drivers).</p>
+<p><strong>1-D model</strong> (no <code>transverse</code>): the fields are coupled through an overlap factor <code>"overlap"</code>:</p>
+<table>
+<thead>
+<tr>
+<th><code>overlap</code></th>
+<th>coupling</th>
+<th>use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"gaussian"</code> (default)</td>
+<td>exact overlap integral of the three Gaussian modes, O = (2/π)^{3/2}/(w1 w2 w3) · π/Σ(1/w²)</td>
+<td>low to moderate conversion; Gaussian beams</td>
+</tr>
+<tr>
+<td><code>"planeWave"</code> / <code>{"model": "planeWave", "radiusM": r}</code></td>
+<td>plane wave at the on-axis intensity of a Gaussian of radius r (default: the highest-frequency input), O = √(2/(π r²))</td>
+<td>textbook estimates; matching pyNLO</td>
+</tr>
+<tr>
+<td><code>{"areaM2": A}</code></td>
+<td>one mode area for all fields, O = 1/√A</td>
+<td>waveguides</td>
+</tr>
+</tbody>
+</table>
+<p>The 1-D overlap model is exact at low conversion. At high conversion the centre of a Gaussian beam converts more
+than its wings; use a transverse model for that.</p>
+<p><strong>Transverse models</strong> (<code>"transverse": {"model": "radial"}</code> or <code>"cartesian"</code>, see <a href="../transverse/">Spatial models</a>):
+every field is resolved across the beam and coupled locally (O = 1), with diffraction of each field at its own
+index, walk-off and non-collinear drift (cartesian), beam-quality changes and spatial depletion. Low-conversion
+results agree with the 1-D Gaussian overlap to 1 % (<code>Chi2Tests.Shg_RadialModelAgreesWithGaussianOverlapAtLowConversion</code>);
+at 60-70 % conversion the two differ by 10-15 % (a one-off comparison, not a test).</p>
+<h2 id="equations">Equations<a class="headerlink" href="#equations" title="Permanent link">&para;</a></h2>
+<p>Amplitudes A_j (√W in 1-D, √(W/m²) in transverse models) on a common co-moving time grid, each field on its own
+carrier ω_j (snapped to the grid so that ω3 = ω1 + ω2 exactly):</p>
+<pre class="highlight"><code>dA1/dz = L1 A1 + i ω1 Γ O A3 A2* e^{-iφ}
+dA2/dz = L2 A2 + i ω2 Γ O A3 A1* e^{-iφ}
+dA3/dz = L3 A3 + i ω3 Γ O A1 A2  e^{+iφ}          Γ = deff √(2 / (ε0 c³ n1 n2 n3)),  φ = Δk0 z − Φ_QPM(z)
+SHG:  dAF/dz = LF AF + i ωF Γ O AH AF* e^{-iφ},  dAH/dz = LH AH + i ωF Γ O AF² e^{+iφ},  Γ = deff √(2/(ε0 c³ nF² nH))
+L_j(ω) = i [kz_j(ω) − kz_j(ω_j) − (ω − ω_j)/v_ref] − α_j(ω)/2   (+ diffraction and drift in transverse models)</code></pre>
+<ul>
+<li>Exact dispersion of every field (no Taylor expansion): group-velocity mismatch, GVD and higher orders, the
+  frequency dependence of the phase mismatch (acceptance bandwidths) all follow from kz(ω).</li>
+<li>The ω factors are applied per frequency (self-steepening of the χ(2) terms) when <code>physics.selfSteepening</code> is on.</li>
+<li>χ(3): SPM and XPM of all fields with the crystal's n2 (<code>"n2"</code> overrides it). <code>"chi3": false</code> switches it off, and so
+  does <code>physics.nonlinear: false</code> in the run spec.</li>
+<li>These equations conserve photon numbers exactly; <code>values.manleyRoweResidual</code> reports the spectrally resolved
+  photon bookkeeping (below 1e-9 in the collinear OPA test).</li>
+<li><strong>Noise seeding</strong>: <code>"seedNoise": true</code> adds one photon per mode (random phase, <code>noiseSeed</code>, default 12345) to the
+  generated field: parametric superfluorescence, OPG from noise. Off by default.</li>
+</ul>
+<h3 id="internal-grid-and-spectral-margin">Internal grid and spectral margin<a class="headerlink" href="#internal-grid-and-spectral-margin" title="Permanent link">&para;</a></h3>
+<p>The crystal works on its own grid: the window holds the main beam, the aux beams (with delays) and the group-delay
+walk-off over the length; the time step resolves the widest of the input and generated spectra times
+<code>"spectralMargin"</code> (default 2.5). The outer 10 % of the internal spectral window is an absorbing boundary, so content
+that reaches it cannot alias. Energy absorbed there is booked as "numerical" in the energy budget; above 0.1 % the
+engine warns ("raise spectralMargin"). Strong back-conversion with group-velocity mismatch broadens spectra a lot
+(example 10 uses 5). The output field is resampled onto a grid planned for the rest of the system.</p>
+<h2 id="outputs">Outputs<a class="headerlink" href="#outputs" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>res.Records[i].Values</code> / <code>summary.json → elements[i].values</code>: <code>thetaDeg</code>, <code>phiDeg</code>, <code>noncollinearDeg</code>,
+  <code>deffPmPerV</code> (incl. the 2/π for averaged QPM), <code>deltaK0PerM</code> (carrier mismatch before QPM), <code>qpmPeriodM</code>,
+  <code>conversionEfficiency</code> (main out / all energy in), <code>energy_&lt;field&gt;_J</code>, <code>manleyRoweResidual</code>.</li>
+<li>By-products: <code>res.At["&lt;id&gt;#&lt;field&gt;"]</code>, snapshots <code>probe_&lt;id&gt;_&lt;field&gt;_*</code> in <code>result.npz</code>, summaries in
+  <code>elements[i].byproducts</code>.</li>
+<li>Energy budget: <code>from &lt;role&gt; (aux)</code> (negative: energy brought in), <code>to &lt;field&gt;</code> (energy leaving as by-products), and the
+  rest as <code>absorption</code> (with a crystal absorption model), <code>ionisation and plasma absorption</code> (with <code>ionization</code>) or <code>numerical</code>.</li>
+<li><code>carrierWavelengthM</code> changes when the output is a different field; a note says so, and the system dispersion
+  starts afresh for the new field.</li>
+</ul>
+<h2 id="instruments-for-crystals">Instruments for crystals<a class="headerlink" href="#instruments-for-crystals" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>kind</th>
+<th>what it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>conversion</code></td>
+<td>energies and photon numbers of every field leaving the crystal, aux energy in, efficiencies</td>
+</tr>
+<tr>
+<td><code>phaseMatchingCurve</code></td>
+<td>low-conversion sinc²(ΔkL/2) of the crystal's own geometry vs <code>scan</code> (<code>points</code>, default 201): <code>angle</code> (<code>rangeDeg</code>, default 1°; moves φ in the <code>XY</code> plane, θ otherwise), <code>wavelength</code> of the main beam (<code>rangeM</code>, 20 nm), <code>temperature</code> (<code>rangeK</code>, 20 K; <code>LiNbO3</code> and <code>MgO:LiNbO3</code> only), <code>period</code> (<code>rangeM</code>, 0.2 µm; QPM); reports peak and FWHM</td>
+</tr>
+<tr>
+<td><code>delayScan</code></td>
+<td>re-runs the crystal on the pulse that entered it for aux delays <code>fromS</code>..<code>toS</code> (<code>points</code>): the OPCPA timing curve</td>
+</tr>
+<tr>
+<td><code>beamProfile</code></td>
+<td>fluence vs radius (radial) or x/y cuts (cartesian), radius, M² -- after a transverse crystal</td>
+</tr>
+</tbody>
+</table>
+<p>See <a href="../instruments/">Instruments</a> for the common options.</p>
+<h2 id="phase-matching-calculator">Phase-matching calculator<a class="headerlink" href="#phase-matching-calculator" title="Permanent link">&para;</a></h2>
+<p>The same solver is available on its own:</p>
+<pre class="highlight"><code class="language-bash">ultrafast crystal BBO --process shg --fundamental 1030e-9
+ultrafast crystal BBO --process opa --pump 515e-9 --signal 800e-9 --nc magic --length 2e-3
+ultrafast crystal MgO:LiNbO3 --process dfg --pump 1064e-9 --signal 1550e-9 --qpm --temperature 24.5 --json</code></pre>
+<pre class="highlight"><code class="language-python">import ultrafast as uf
+r = uf.calc.crystal.phase_match("LBO", "shg", fundamental_m=1030e-9)   # also uf.crystal.phase_match
+r["best"]["phiDeg"], r["best"]["deffPmPerV"], r["best"]["acceptance"]</code></pre>
+<p>C API: <code>uf_crystal_phase_match(request_json, &amp;result_json)</code>. The result lists all solutions (planes, types) and for
+the best one: angles, deff, indices, group indices and walk-off of every wave, GVM, acceptance bandwidths (spectral,
+angular, thermal; FWHM for the given length), the small-signal OPA gain spectrum (if <code>pumpIntensityWPerM2</code> is
+given), the magic angle, and the QPM period.</p>
+<h2 id="phase-matching-and-bandwidth">Phase matching and bandwidth<a class="headerlink" href="#phase-matching-and-bandwidth" title="Permanent link">&para;</a></h2>
+<p>Each wave has its own k(ω) from the Sellmeier equations at the crystal's angle, so the limits below follow from the solver rather than from a formula. They are tested in <code>Chi2Tests.Shg_AngleDetuning_FollowsSincSquared</code>, <code>CrystalChainTests.Conversion_GrowsAsLengthSquared_ThenLinearlyOnceWalkOffLimitsIt</code> (Weiner, <em>Ultrafast Optics</em>) and <code>CrystalChainTests.SecondHarmonicBandwidth_IsSetByTheCrystal</code>.</p>
+<table>
+<thead>
+<tr>
+<th>quantity</th>
+<th>behaviour</th>
+<th>checked against</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>angle</td>
+<td>efficiency follows sinc²(Δk L / 2); <code>detuneDeg</code> moves θ (φ in the <code>XY</code> plane; <code>ReferenceAuditTests.Crystal_DetuneInTheXyPlane_MovesPhi</code>)</td>
+<td>sinc², and Δk from independent Sellmeier arithmetic</td>
+</tr>
+<tr>
+<td>narrowband, L much less than τ / GVM</td>
+<td>efficiency grows as L²</td>
+<td>L² to 2 %</td>
+</tr>
+<tr>
+<td>broadband, L much more than τ / GVM</td>
+<td>efficiency grows as L: extra length only adds walk-off</td>
+<td>L to 2 %</td>
+</tr>
+<tr>
+<td>acceptance</td>
+<td>SH bandwidth 0.886 / (GVM L)</td>
+<td>to 3 %</td>
+</tr>
+</tbody>
+</table>
+<p>So a thick crystal suits a narrow spectrum, and a broad spectrum needs a thin one. The walk-off length τ / GVM is about 0.3 mm for 30 fs in BBO at 1030 nm.</p>
+<h2 id="non-collinear-sum-frequency">Non-collinear sum frequency<a class="headerlink" href="#non-collinear-sum-frequency" title="Permanent link">&para;</a></h2>
+<p>Crossing beams are <code>sfg</code>. Non-collinear SHG is two beams, so it is <code>sfg</code> with one colour on both. Give the angle in one of three ways:</p>
+<table>
+<thead>
+<tr>
+<th>where</th>
+<th>key</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the arms</td>
+<td><code>tiltXRad</code> on a linked <code>delay</code></td>
+<td>the angle follows from the two beams' tilts</td>
+</tr>
+<tr>
+<td>the interaction</td>
+<td><code>externalAngleDeg</code></td>
+<td>the angle outside the crystal</td>
+</tr>
+<tr>
+<td>the interaction</td>
+<td><code>noncollinearDeg</code></td>
+<td>the angle inside the crystal</td>
+</tr>
+</tbody>
+</table>
+<pre class="highlight"><code class="language-jsonc">{ "id": "x", "type": "crystal", "crystal": "BBO", "lengthM": 20e-6, "cut": "auto", "output": "sum",
+  "interaction": { "process": "sfg", "type": "I", "externalAngleDeg": 3 },
+  "beam": { "kind": "gaussian", "w0M": 200e-6 },
+  "aux": [ { "role": "b", "fromPort": true, "beam": { "kind": "gaussian", "radiusM": 200e-6 } } ] }</code></pre>
+<p>The sum wave lies along the crystal's axis, and the inputs lie either side of it in the tuning plane. Transverse momentum balances, k_a sin a = k_b sin b, and outside the crystal Snell's law gives ω_a sin e_a = ω_b sin e_b. For equal colours in type I this reduces to n_e(2ω, θ) = n_o(ω) cos(α/2), and <code>cut: "auto"</code> solves for it.</p>
+<p><strong>Overlap.</strong> The beams cross at mid-crystal. The 1-D model scales the coupling by exp(−d²/(w_a² + w_b²)), with d their separation at z, so a thick crystal stops contributing once they part.</p>
+<p><strong>Smearing.</strong> The beams meet at a different time at each point across them. A delay scan broadens by the geometric smearing, FWHM = w √(ln 2) · 2 sin(φ/2) / c for equal beams at external angle φ. The 1-D model has one point across the beam, so it leaves this out: it reports <code>geometricSmearingS</code>, and warns above 0.3 of the pulse length. A Cartesian grid carries the pulse-front tilt and the lateral walk of each beam, so the broadening comes out of the propagation. There, <code>ny: 1</code> gives the shape of a trace but not its energy.</p>
+<p><strong>Recorded angles.</strong> <code>elements[i].values</code> holds:</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>noncollinearDeg</code>, <code>externalAngleDeg</code></td>
+<td>the angle between the inputs, inside and outside</td>
+</tr>
+<tr>
+<td><code>angleToSumDeg_a</code>, <code>angleToSumDeg_b</code></td>
+<td>each input's internal angle to the sum wave</td>
+</tr>
+<tr>
+<td><code>outputTiltDeg_a</code>, <code>_b</code>, <code>_sum</code></td>
+<td>where each beam leaves, in the lab</td>
+</tr>
+</tbody>
+</table>
+<p>Inputs keep their direction. The sum leaves at ω₃ sin t₃ = ω₁ sin t₁ + ω₂ sin t₂, and its path carries that tilt onward, as each port's does.</p>
+<p>Example <a href="../../examples/Diagnostics/noncollinear-correlators/">40</a>.</p>
+<h2 id="non-collinear-opa-and-dfg">Non-collinear OPA and DFG<a class="headerlink" href="#non-collinear-opa-and-dfg" title="Permanent link">&para;</a></h2>
+<p>In <code>opa</code> and <code>dfg</code> the signal lies along the crystal's axis, and the crystal's face is normal to it. The pump is at α from the signal in the tuning plane, positive towards larger θ. Give the angle in one of three ways, as for <code>sfg</code>:</p>
+<table>
+<thead>
+<tr>
+<th>where</th>
+<th>key</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the arms</td>
+<td><code>tiltXRad</code> on the arms into the crystal</td>
+<td>E = tilt of the pump − tilt of the signal</td>
+</tr>
+<tr>
+<td>the interaction</td>
+<td><code>externalAngleDeg</code></td>
+<td>E, the pump's angle to the signal outside the crystal</td>
+</tr>
+<tr>
+<td>the interaction</td>
+<td><code>noncollinearDeg</code></td>
+<td>α, the same angle inside the crystal, or <code>"magic"</code></td>
+</tr>
+</tbody>
+</table>
+<p>The pump refracts at the face, n_p(α) sin α = sin E. For an extraordinary pump n_p depends on its direction, so <code>cut: "auto"</code> solves the cut and α together. A stated angle or <code>"magic"</code> wins over the arms. The angle from the arms needs the signal and the pump as the two inputs; if the seeded wave is the idler, call it <code>signal</code>. A virtual beam on a fed port (below) enters along the lab axis, tilt 0.</p>
+<pre class="highlight"><code class="language-jsonc">{ "id": "nopa", "type": "crystal", "crystal": "BBO", "lengthM": 2e-3, "cut": "auto",
+  "interaction": { "process": "opa", "type": "I" }, "mainRole": "pump", "output": "signal",
+  "beam": { "kind": "gaussian", "w0M": 400e-6 },
+  "aux": [ { "role": "signal", "fromPort": true, "beam": { "kind": "gaussian", "radiusM": 400e-6 } } ],
+  "inputs": { "signal": { "pulse": { "shape": "gaussian", "centerWavelengthM": 800e-9, "durationFwhmS": 100e-15, "energyJ": 10e-9 },
+                          "delayS": "auto" } } }</code></pre>
+<p><strong>The idler.</strong> Momentum gives k_i = k_p − k_s. Its transverse part is the pump's, k_i sin β = k_p sin α, so the idler lies on the pump's side, beyond it (β &gt; α). Along z each idler frequency has k_z = √(k_i² − (k_p sin α)²).</p>
+<p><strong>Overlap and smearing.</strong> As for <code>sfg</code>, the 1-D model scales the coupling by exp(−d²/(w_s² + w_p²)), with d the distance between pump and signal at z, crossing at mid-crystal. With <code>planeWave</code> or <code>area</code> overlap the beams never part. <code>geometricSmearingS</code> is the delay spread across the overlap of pump and signal. A Cartesian grid carries the pump's pulse-front tilt and its lateral walk; a radial grid has no x axis, so it keeps the internal angles but neither of these.</p>
+<p><strong>Recorded values.</strong> <code>elements[i].values</code> holds:</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>noncollinearDeg</code>, <code>externalAngleDeg</code></td>
+<td>α and E, signed</td>
+</tr>
+<tr>
+<td><code>angleToSignalDeg_pump</code>, <code>angleToSignalDeg_idler</code></td>
+<td>internal angles to the signal</td>
+</tr>
+<tr>
+<td><code>outputTiltDeg_signal</code>, <code>_idler</code>, <code>_pump</code></td>
+<td>where each wave leaves, in the lab</td>
+</tr>
+<tr>
+<td><code>wavelengthM_signal</code>, <code>_idler</code>, <code>_pump</code></td>
+<td>the carriers these angles were computed for</td>
+</tr>
+</tbody>
+</table>
+<p>Each wave leaves at Snell's angle of its internal direction, sin t = n sin(angle to the signal), measured from the face normal. The tilts then obey ω_p sin t_p = ω_s sin t_s + ω_i sin t_i. Each port's path carries its tilt onward, and so does the compiled system, so a crystal linked to the idler port sees the idler's direction.</p>
+<p>Checked against the mismatched parametric gain G = 1 + (Γ/g)² sinh²(gL), g² = Γ² − (Δk/2)² (Cerullo &amp; De Silvestri, Rev. Sci. Instrum. 74, 1 (2003)), transverse momentum, and Manley-Rowe in DFG (<code>NoncollinearOpaTests</code>). Example <a href="../../examples/LaserSystems/noncollinear-opa/">42</a>.</p>
+<p><strong>Virtual beams on fed ports.</strong> In a Branched system, a fed port (<code>aux</code> with <code>fromPort: true</code>) with no link can hold a beam: <code>"inputs": {"&lt;role&gt;": {"pulse": ..., "delayS": ...}}</code>, the keys of a <a href="../branches/#virtual-inputs">virtual input</a>. The beam keeps its own carrier, on a grid with the run's spacing. <code>delayS</code> is measured from the run's source, or <code>"auto"</code> centres it on the main beam in the crystal.</p>
+<h2 id="validation">Validation<a class="headerlink" href="#validation" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>check</th>
+<th>result</th>
+<th>test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SHG vs Armstrong tanh² (dispersion-free crystal, plane wave)</td>
+<td>&lt; 2e-4 from 0.02 % to 85 % conversion</td>
+<td><code>Chi2Tests.Shg_PlaneWave_MatchesArmstrongTanhSquared</code></td>
+</tr>
+<tr>
+<td>OPA vs cosh² small-signal gain</td>
+<td>&lt; 1e-3 at gain 34</td>
+<td><code>Chi2Tests.Opa_SmallSignalGain_*</code></td>
+</tr>
+<tr>
+<td>angle detuning vs sinc²</td>
+<td>&lt; 1 %</td>
+<td><code>Chi2Tests.Shg_AngleDetuning_FollowsSincSquared</code></td>
+</tr>
+<tr>
+<td>cascaded χ(2) phase vs κ²P/Δk (L − sin ΔkL/Δk)</td>
+<td>&lt; 2 %</td>
+<td><code>Chi2Tests.CascadedChi2_*</code></td>
+</tr>
+<tr>
+<td>QPM averaged vs domain-resolved</td>
+<td>&lt; 2 %</td>
+<td><code>Chi2Tests.Qpm_AveragedAndDomainResolvedModelsAgree</code></td>
+</tr>
+<tr>
+<td>calculator vs literature angles: BBO type-I SHG 29.2° / 23.4° (800 / 1030 nm, SNLO), KDP 41.2° (1064 nm), LBO φ 11.6° / 13.8° / 31.7° (1064 / 1030 / 800 nm), KTP type-II φ 24.0°, BBO NOPA magic angle 2.55° and pump angle 24.6°, MgO:PPLN periods 19.4 / 6.95 µm</td>
+<td>0.15° (BBO, LBO at 1064 / 1030 nm, magic angle), 0.2° (KDP, LBO at 800 nm), 0.3° (pump angle), 0.8° (KTP); 1 % (periods); LBO and KTP deff 5 % and 10 %</td>
+<td><code>Chi2Tests.PhaseMatchCalculator_ReproducesLiteratureAngles</code></td>
+</tr>
+<tr>
+<td>radial vs 1-D Gaussian overlap, low conversion</td>
+<td>&lt; 1 %</td>
+<td><code>Chi2Tests.Shg_RadialModelAgrees*</code></td>
+</tr>
+<tr>
+<td>DFG in MgO:PPLN vs pyNLO</td>
+<td>0.1-0.7 % (small signal), 0.5 % at gain 50</td>
+<td><code>python/tests/test_pynlo_dfg.py</code></td>
+</tr>
+<tr>
+<td>non-collinear OPA vs the mismatched parametric gain (Cerullo &amp; De Silvestri 2003), transverse momentum, Manley-Rowe</td>
+<td>see <a href="#non-collinear-opa-and-dfg">Non-collinear OPA and DFG</a></td>
+<td><code>NoncollinearOpaTests</code></td>
+</tr>
+<tr>
+<td>photon bookkeeping <code>manleyRoweResidual</code></td>
+<td>&lt; 1e-9 (OPA)</td>
+<td><code>Chi2Tests.Opa_SmallSignalGain_MatchesCoshSquared_AndConservesPhotons</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>An input's own second harmonic in non-collinear SHG.</strong> Each beam also makes a collinear second harmonic in a real crystal, if the cut suits. The model has only the cross term, which is the background-free signal.</li>
+<li><strong>Angular spread of the sum at each frequency.</strong> In 1-D the sum wave stays on the axis for every frequency. This matters for spectra a large fraction of the carrier wide at large angles.</li>
+<li><strong>Depletion across the beam in 1-D.</strong> Conversion is uniform across it. Use a spatial model near depletion.</li>
+<li><strong>A tilt out of the tuning plane.</strong> The angle is taken from the x tilts; a y tilt raises a warning. The x axis is taken to lie in the tuning plane.</li>
+<li><strong>A radial grid.</strong> Crossing beams need <code>cartesian</code>.</li>
+<li><strong>Polarisation between crystals.</strong> Each wave takes the role its process needs. The waveplate between type I stages is assumed.</li>
+</ul>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../fibers/" class="btn btn-neutral float-left" title="Fibres and waveguides"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../gain/" class="btn btn-neutral float-right" title="Gain and amplifiers">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../fibers/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../gain/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

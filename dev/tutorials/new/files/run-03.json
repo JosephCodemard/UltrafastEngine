@@ -1,0 +1,15 @@
+{
+  // Tutorial 3: the same pulse, measured after the glass (probe "stretched") and at the end of the system.
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "bench-03",
+  "pulse": { "shape": "sech2", "centerWavelengthM": 1.03e-6, "durationFwhmS": 220e-15,
+             "energyJ": 200e-6, "repRateHz": 10e3, "polarization": "x" },
+  "probes": ["stretched"],
+  "instruments": [
+    { "kind": "autocorrelator", "name": "ac_stretched", "at": "stretched" },
+    { "kind": "pulseSummary", "name": "pulse_stretched", "at": "stretched" },
+    { "kind": "autocorrelator", "name": "ac_end" },
+    { "kind": "pulseSummary", "name": "pulse_end" }
+  ]
+}
