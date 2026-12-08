@@ -1,32 +1,27 @@
 # Tutorial 1 -- Your first simulation
 
-**Goal:** send a 220 fs pulse at 1030 nm through one pass of argon, and read the spectrum, the pulse and the nonlinear phase it picks up.
+**Goal:** send a 220 fs pulse through one pass of argon and read, from a single output line, how long the pulse is, how much energy it kept and how much nonlinear phase it picked up.
 
-You need the engine built ([Getting started](../../getting-started.md)). The files are in `docs/tutorials/new/files/`. Run the commands from that folder.
+That nonlinear phase is the B-integral. It decides whether a pulse can be broadened and compressed later, and the whole series builds on it. Here you meet it once, with a number you can predict before you run.
 
-## What you will learn
+You need the engine built ([Getting started](../../getting-started.md)). The files are in `docs/tutorials/new/files/`. Run the commands from that folder. You get two files: `bench-01.ufs`, the system (one argon cell), and `run-01.json`, the pulse and three instruments.
 
-* how a system file describes the optics and a run spec describes the pulse and the measurements;
-* how to read the summary of a run: energy, pulse width, spectrum and B-integral;
-* how one number changes the nonlinear phase.
+## 1. The bench and its words
 
-## Files you get
-
-* `bench-01.ufs`: the system file, one argon cell.
-* `run-01.json`: the run spec, a 220 fs pulse and three instruments.
-
-## 1. The bench and its concepts
-
-The bench of this series is the output of a Yb amplifier: 1030 nm, 220 fs sech² pulses, 200 µJ per pulse, 10 kHz. The first element is one pass through a 0.55 m argon cell at 2 bar. It is one of the twenty passes of the [argon multipass cell](../../examples/Nonlinear/mpc-argon/README.md).
+The bench of this series is the output of a Yb amplifier: 1030 nm, 220 fs sech² pulses, 200 µJ per pulse, 10 kHz. Its first element is one pass through a 0.55 m argon cell at 2 bar. It is one of the twenty passes of the [argon multipass cell](../../examples/Nonlinear/mpc-argon/README.md).
 
 Four words recur in every tutorial. Each is defined here once.
 
 * **System file** (`.ufs`): the optics in beam-path order, one element per entry, written as JSON with comments ([System file](../../reference/system-file.md)).
-* **Run spec** (`run.json`): the pulse you send in, the instruments you measure with, and the numerical settings ([Run spec](../../reference/run-spec.md)).
-* **Envelope**: the engine carries the slowly varying complex amplitude of the pulse on the carrier at 1030 nm. It does not resolve the optical cycles ([The pulse](../../concepts.md#the-pulse)).
+* **Run spec** (`run.json`): the pulse you send in, the instruments you read it with, and the numerical settings ([Run spec](../../reference/run-spec.md)).
+* **Envelope**: the engine does not follow the optical oscillation at 1030 nm (the carrier). It follows the slowly varying complex amplitude that multiplies it, the envelope of the pulse ([The pulse](../../concepts.md#the-pulse)).
 * **Units**: everything is SI, and the key name carries the unit. `lengthM` is in metres and `energyJ` in joules ([Units](../../concepts.md#units)).
 
+Two more terms appear in the output. The **FWHM** is the full width at half maximum of the pulse intensity in time (or of the spectrum in wavelength). The **B-integral** is the nonlinear phase, in radians, that the peak of the pulse collects along its path. A large B means strong self-phase modulation: the pulse changes its own spectrum ([Nonlinear physics](../../reference/nonlinear.md#b-integral)).
+
 ## 2. The system file
+
+This file describes the optics: one cell of argon. Read it first, then the notes below it.
 
 `bench-01.ufs`:
 
@@ -48,11 +43,13 @@ Four words recur in every tutorial. Each is defined here once.
 }
 ```
 
-* `materials` names the gas. The engine works out the refractive index and the nonlinear index n2 of argon from its species, pressure and temperature ([Materials](../../reference/materials.md)).
-* `elements` is the beam path. Each element has an `id`, which you use to place instruments, and a `type`.
-* `bulk` is a piece of material of length `lengthM`. Its `beam` makes it nonlinear: a Gaussian with a 1/e² radius `w0M` of 150 µm at `zWaistM` = 0.275 m, the centre of the cell. The beam quality `m2` is 1.1.
+* `materials` names the gas. The engine takes the refractive index and the nonlinear index n2 of argon from its species, pressure and temperature ([Materials](../../reference/materials.md)).
+* `elements` is the beam path, in order. Each element has an `id`, which you use later to place instruments, and a `type`.
+* `bulk` is a piece of material of length `lengthM`. Its `beam` makes it nonlinear, because the intensity sets the Kerr phase. The beam is a Gaussian with a 1/e² intensity radius `w0M` of 150 µm at `zWaistM` = 0.275 m, the centre of the cell. The beam quality `m2` is 1.1 (1 is a perfect Gaussian).
 
 ## 3. The run spec
+
+This file describes the light that enters the system and the instruments that read it.
 
 `run-01.json`:
 
@@ -72,12 +69,12 @@ Four words recur in every tutorial. Each is defined here once.
 }
 ```
 
-* `pulse` is the light you send in: a sech² pulse of 220 fs FWHM, 1030 nm, 200 µJ, 10 kHz, polarised along x. Other shapes and chirps are in [Run spec](../../reference/run-spec.md#pulse).
-* `instruments` are what you measure. Without `at` they sit at the end of the system. `pulseSummary` reports every pulse metric.
+* `pulse` is the light you send in: a sech² pulse of 220 fs FWHM at 1030 nm, 200 µJ, 10 kHz, polarised along x. Other shapes and chirps are in [Run spec](../../reference/run-spec.md#pulse).
+* `instruments` are models of lab devices. Each reads the pulse and does not change it. Without an `at` key an instrument reads the end of the system. `spectrometer` gives the spectrum, `autocorrelator` the intensity autocorrelation, and `pulseSummary` the pulse width, peak power and transform limit ([Instruments](../../reference/instruments.md)).
 
 ## 4. Run it
 
-Both tabs run the same simulation and print the same line.
+`validate` checks both files against the schema and prints what it will do, without simulating. `run` simulates and writes the results to a folder. The run ends with one summary line. The two tabs print the same line.
 
 === "CLI"
 
@@ -86,13 +83,17 @@ Both tabs run the same simulation and print the same line.
     ultrafast run bench-01.ufs run-01.json -o results-01
     ```
 
+    The line:
+
     ```
     energy 0.0002 J (T = 100.00 %), FWHM 220.2 fs (TL 187.4 fs), peak 8.009E+08 W, B = 0.433 rad
     ```
 
-    `validate` checks both files and prints the plan without running. `run` writes the results to `results-01/`.
+    `validate` should finish without an error. `run -o results-01` writes `summary.json`, `result.npz` and the CSV files to `results-01/`.
 
 === "Python"
+
+    The builders of `ultrafast.build` write the same two files in memory. Your editor completes every key, because they return typed dictionaries. `uf.run` simulates, and the last lines print the same summary line from `res.summary`.
 
     <!-- snippet -->
     ```python
@@ -113,15 +114,23 @@ Both tabs run the same simulation and print the same line.
           f"(TL {out['transformLimitFwhmS'] * 1e15:.4G} fs), peak {out['peakPowerW']:.4G} W, B = {tot['bIntegralRad']:.3G} rad")
     ```
 
+    The line:
+
     ```
     energy 0.0002 J (T = 100.00 %), FWHM 220.2 fs (TL 187.4 fs), peak 8.009E+08 W, B = 0.433 rad
     ```
 
-    The builders of `ultrafast.build` return typed dictionaries, so your editor completes every key. `b.run_spec` writes the same `run.json` as the CLI file.
-
 ## 5. Read the output
 
-The line is the summary of the pulse at the end of the system. The same numbers are in `results-01/summary.json`:
+Read the line from left to right.
+
+* `energy 0.0002 J (T = 100.00 %)`: 200 µJ left the cell, as much as entered. The transmission T is 100 %, because the cell has no loss in this model. A lower value would mean the system has a loss.
+* `FWHM 220.2 fs`: the pulse intensity width at the end. It is almost the 220 fs you sent in, because 0.55 m of argon adds almost no dispersion.
+* `TL 187.4 fs`: the transform limit, the shortest pulse the output spectrum could support. A pulse with no nonlinear phase has TL equal to its FWHM. Here TL is shorter than the FWHM, because self-phase modulation has added spectral content that the pulse cannot yet use. This gap is what a later compressor can recover.
+* `peak 8.009E+08 W`: the peak power, 0.8 GW. It is about 0.88 × energy / FWHM for a sech² pulse.
+* `B = 0.433 rad`: the nonlinear phase of the cell. This is the number to remember. At 0.43 rad the spectrum has broadened by under 1 % (see `fwhmM` below).
+
+The same numbers are in `results-01/summary.json`:
 
 | key | value | what it is |
 |---|---|---|
@@ -131,29 +140,31 @@ The line is the summary of the pulse at the end of the system. The same numbers 
 | `bIntegralRad` | 0.433 rad | the B-integral of the cell: its nonlinear phase |
 | `fwhmM` | 5.12 nm | FWHM of the spectrum from `spectrometer` (input: 5.08 nm) |
 
-The energy is unchanged (T = 100.00 %): the cell has no loss in this model.
+Tutorial 2 defines B in a formula and checks 0.433 rad by hand. For now, know that the engine takes the n2 of argon from an approximate catalogue value, uncertain by about 20 %. Keep that in mind when you quote an absolute B.
 
-The B-integral is the number to remember. It is the nonlinear phase the pulse collects along the path. At 0.43 rad the spectrum has broadened by under 1 %. Tutorial 2 defines B and checks it by hand.
+## 6. Change one thing: predict, then run
 
-The engine also reports the argon n2 as an approximate catalogue value, uncertain by about 20 %. Keep that in mind when you quote an absolute B.
+The rule: n2 of a gas is proportional to its density, and the density is proportional to the pressure. B is proportional to n2. So B is proportional to the pressure.
 
-## 6. Change one thing
+**Predict** B at 4 bar, twice the pressure of the run you just did. Write the number down.
 
-Open `bench-01.ufs` and set `pressureBar` to 4.0. Run it again.
+Now open `bench-01.ufs`, set `pressureBar` to 4.0 and run it again.
 
 ```text
 energy 0.0002 J (T = 100.00 %), FWHM 220.6 fs (TL 151.7 fs), peak 7.998E+08 W, B = 0.866 rad
 ```
 
-The B-integral doubles. The nonlinear index of a gas is proportional to its density, and the density is proportional to the pressure. The spectrometer FWHM grows from 5.12 nm to 5.24 nm.
+B is 0.866 rad, twice 0.433 rad, as the rule says. Look at the other numbers too. The FWHM hardly moves (220.6 fs), the peak power drops a little (8.009E+08 to 7.998E+08 W), but TL falls from 187.4 fs to 151.7 fs: the extra nonlinear phase has created more bandwidth. The spectrometer FWHM grows from 5.12 nm to 5.24 nm.
 
 ## 7. Try next
 
-* Set `energyJ` in `run-01.json` to 400e-6. The peak power doubles, and so does the B-integral.
-* Set `pressureBar` to 8.0. The B-integral reaches 1.73 rad and the engine prints a warning. Tutorial 2 explains it.
+Predict first, then run.
+
+* Set `energyJ` in `run-01.json` to 400e-6 (put `pressureBar` back to 2.0). B is proportional to the peak intensity, and the peak intensity is proportional to the energy at a fixed duration. Predict B. The peak power doubles, and so does B.
+* Set `pressureBar` to 8.0. B should reach 1.73 rad, and the engine prints a warning. Tutorial 2 explains it.
 
 ## Reference and example
 
 [System file](../../reference/system-file.md) for every element type, [Run spec](../../reference/run-spec.md) for the pulse and the instruments, [Results](../../reference/results.md) for what `summary.json` holds. The nearest example is the [argon multipass cell](../../examples/Nonlinear/mpc-argon/README.md), with twenty passes.
 
-Next: [Tutorial 2 -- Units, grids and what the engine checks](02-units-grids-checks.md).
+Where this series goes next: [Tutorial 2 -- Units, grids and what the engine checks](02-units-grids-checks.md) explains the numerical grid behind these runs and checks B by hand.

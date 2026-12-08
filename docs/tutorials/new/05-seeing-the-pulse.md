@@ -2,29 +2,21 @@
 
 **Goal:** measure the pulse that leaves the argon cell of tutorial 4 with an autocorrelator, a FROG and a d-scan, and read what each one can and cannot tell you.
 
-Tutorials 1 to 4 are needed. The files are in `docs/tutorials/new/files/`. Run the commands from that folder.
+A lab never sees the electric field of a pulse. It sees what a device reports: a trace, a spectrum, a number. Each device answers one question and hides others, and a wrong reading of a trace gives a wrong pulse width. After this tutorial you know what each of the three common diagnostics measures, which assumption each one needs, and how to tell a good retrieval from a good-looking one.
 
-## What you will learn
-
-* what an intensity autocorrelator reports, and the shape it assumes;
-* what a FROG trace holds that an autocorrelation does not, and how a retrieval recovers the pulse from it;
-* how the error of a retrieval (G) and the error of the pulse width differ, and why both matter;
-* how a d-scan finds the glass or dispersion that makes the pulse shortest.
-
-## Files you get
-
-* `bench-01.ufs`: the argon cell of tutorial 1, unchanged.
-* `run-05.json`: the pulse of tutorial 4 at the end of the cell, with an autocorrelator, a FROG trace, a d-scan and a pulse summary.
+You need tutorials 1 to 4. The files are in `docs/tutorials/new/files/`. Run the commands from that folder. You use `bench-01.ufs`, the argon cell of tutorial 1 (unchanged), and `run-05.json`, the pulse of tutorial 4 at the end of the cell, with an autocorrelator, a FROG trace, a d-scan and a pulse summary.
 
 ## 1. Three instruments, three questions
 
-An instrument in the engine is a model of a device. It reads the pulse and does not change it. It reports what the device would show, with the device's own resolution ([Instruments](../../reference/instruments.md)).
+An instrument in the engine is a model of a lab device. It reads the pulse and does not change it. It reports what the device would show, with the device's own resolution ([Instruments](../../reference/instruments.md)). The three devices below all use second-harmonic generation (SHG): a crystal that turns two photons at 1030 nm into one at 515 nm, so that the signal depends on the intensity.
 
-* **Autocorrelator.** It sends the pulse against a delayed copy of itself in a second-harmonic crystal and records the signal against the delay. The result is the intensity autocorrelation: it has the width of the pulse, but not its phase. The width of the pulse follows only with an assumed shape, here a sech² (factor 1.5427) or a Gaussian (factor √2).
-* **FROG (frequency-resolved optical gating).** It records the same delay scan, but with a spectrometer behind the crystal. The trace is a function of the delay and the frequency. A retrieval algorithm (PCGPA here) finds the electric field that reproduces the trace, phase included ([Pulse retrieval](../../reference/retrieval.md)).
-* **d-scan.** It inserts a known dispersion (here an ideal GDD, in fs²) in front of a fixed SHG crystal and records the SHG for each value. The SHG is largest, and the trace shortest, where the added dispersion cancels the pulse's own chirp.
+* **Autocorrelator.** It sends the pulse against a delayed copy of itself in an SHG crystal and records the signal against the delay. The result is the intensity autocorrelation. It has the width of the pulse but not its phase. The width of the pulse follows only if you assume a shape: a sech² (divide the autocorrelation width by 1.5427) or a Gaussian (divide by √2).
+* **FROG (frequency-resolved optical gating).** It records the same delay scan, but with a spectrometer behind the crystal. The trace is a function of the delay and the frequency. A retrieval algorithm (here PCGPA, an iterative method) finds the electric field that reproduces the trace, phase included ([Pulse retrieval](../../reference/retrieval.md)). The retrieval error G is the rms difference between the measured trace and the trace of the retrieved field.
+* **d-scan.** It inserts a known dispersion (here an ideal GDD, in fs², as in tutorial 3) in front of a fixed SHG crystal and records the SHG signal for each value. The signal is largest, and the trace shortest, where the added dispersion cancels the chirp of the pulse.
 
 ## 2. The run spec
+
+The pulse is the one of tutorial 4. The four instruments read it at the end of the cell.
 
 `run-05.json`:
 
@@ -46,15 +38,17 @@ An instrument in the engine is a model of a device. It reads the pulse and does 
 }
 ```
 
-* `frog` with `type` `shg` is the common SHG-FROG. `points` is the number of delay and frequency samples of the trace. 256 is the default; 64 and 128 are tried in section 6.
-* `dscan` takes `gddRangeS2`, the range of the added GDD. The engine adds an ideal dispersion, so the scan does not need a glass wedge or a prism. A ±20000 fs² range is far more than glass gives: fused silica adds about 19 fs² per millimetre (tutorial 3), so a ±50 mm insertion covers only ±950 fs² (section 5). The ideal GDD covers the range in one run ([Instruments](../../reference/instruments.md#dscan)).
+* `frog` with `type` `shg` is the common SHG-FROG. `points` is the number of delay samples and of frequency samples in the trace. 256 is the default. Section 6 tries 64 and 128.
+* `dscan` takes `gddRangeS2`, the range of the added GDD, from −20000 fs² to +20000 fs² in 41 steps, so the step is 1000 fs². The engine adds an ideal dispersion, so the scan needs no glass wedge or prism. A ±20000 fs² range is far more than glass offers: fused silica adds about 19 fs² per millimetre (tutorial 3), so ±50 mm of insertion covers only ±950 fs² (section 5). The ideal GDD covers the range in one run ([Instruments](../../reference/instruments.md#dscan)).
 * Each instrument has a `name`. The names are the keys of the arrays in `result.npz` (`frog_trace`, `frog_delay_s`, ...).
 
 ## 3. Run it
 
-Both tabs run the same simulation and the same retrieval. The Python tab keeps the trace in memory and prints the retrieval error and the width. The CLI tab writes the results to a folder first.
+Both tabs run the same simulation and the same retrieval. The CLI tab writes the results to a folder, then retrieves the pulse from the FROG trace in a second command. The Python tab keeps everything in memory.
 
 === "CLI"
+
+    `run` simulates and writes the instrument results. `retrieve pcgpa` reads the FROG trace from `result.npz` and runs the retrieval.
 
     ```bash
     ultrafast validate bench-01.ufs run-05.json
@@ -67,9 +61,11 @@ Both tabs run the same simulation and the same retrieval. The Python tab keeps t
     pcgpa: error 9.59E-06 after 151 iterations, FWHM 221.4 fs
     ```
 
-    The second line is the retrieval. `retrieve` reads the FROG arrays of `result.npz`, finds the trace kind from `summary.json`, and writes `retrieved-05/` with the retrieved spectrum (`retrieved_spectrum.csv`) and `retrieval.json`.
+    The first line is the usual summary of the pulse. The second line is the retrieval. `retrieve` finds the kind of trace in `summary.json` and writes `retrieved-05/`, with the retrieved spectrum (`retrieved_spectrum.csv`) and `retrieval.json`.
 
 === "Python"
+
+    The snippet runs the system, prints one line for each of the autocorrelator, the pulse summary and the d-scan, then passes the FROG trace to `uf.retrieve`. The retrieval takes a dictionary with the delay, the angular frequency and the trace of the FROG, and its kind. The result has the same keys as `retrieval.json` of the CLI.
 
     <!-- snippet -->
     ```python
@@ -101,6 +97,8 @@ Both tabs run the same simulation and the same retrieval. The Python tab keeps t
     print(f"retrieved minus simulated FWHM: {100 * (out['fwhmS'] / pulse['fwhmS'] - 1):+.2f} %")
     ```
 
+    The output:
+
     ```
     autocorrelator: AC FWHM 339.6 fs, sech2 pulse FWHM 220.1 fs, Gaussian guess 240.1 fs
     pulse: FWHM 220.2 fs, temporal Strehl 0.892, transform limit 187.4 fs
@@ -108,8 +106,6 @@ Both tabs run the same simulation and the same retrieval. The Python tab keeps t
     FROG retrieval: error G 9.59E-06 after 151 iterations, FWHM 221.4 fs
     retrieved minus simulated FWHM: +0.53 %
     ```
-
-    The retrieval takes a dictionary of arrays: the delay, the angular frequency and the trace of the FROG instrument, with its kind. The result has the same keys as the CLI's `retrieval.json`.
 
 ## 4. Read the output
 
@@ -122,13 +118,22 @@ The autocorrelator and the pulse summary are in `results-05/summary.json`, under
 | `pulseFwhmGaussianS` | 240.1 fs | the pulse width if the pulse is a Gaussian (AC FWHM / √2) |
 | `temporalStrehl` | 0.892 | Strehl ratio of the pulse: 1 for a transform-limited pulse |
 
-The autocorrelator gives 220.1 fs for the sech² assumption, which is the true intensity width of 220.2 fs to 0.05 %. A Gaussian assumption gives 240.1 fs, 9 % wrong. The shape of the pulse is not in the trace. The sech² width is right here because the input is a sech². The autocorrelator cannot see the phase: a Strehl ratio of 0.892 means the pulse carries a chirp, and the intensity autocorrelation does not show its sign and changes only weakly with a small chirp.
+**Autocorrelator.** The trace is 339.6 fs wide. With the sech² assumption the pulse is 220.1 fs, which matches the true intensity width of 220.2 fs to 0.05 %. With the Gaussian assumption it is 240.1 fs, 9 % too long. The trace does not say which shape is right. The sech² answer is correct here only because the input is a sech². The autocorrelator also cannot see the phase. The Strehl ratio of 0.892 says the pulse carries a chirp, but the autocorrelation hides its sign and changes only a little for a small chirp.
 
-The FROG keeps the phase. The retrieval reaches a trace error G of 9.6e-6. The width of the retrieved pulse is 221.4 fs, 0.53 % above the simulated 220.2 fs. The two numbers answer different questions: G says the retrieved field reproduces the trace; the width says whether the retrieved field is the right pulse. A small G does not guarantee a correct width, as section 6 shows.
+**FROG.** The FROG keeps the phase. The retrieval reaches a trace error G of 9.59e-6 after 151 iterations, and it stops there because G has fallen below its tolerance of 1e-5. The retrieved width is 221.4 fs, 0.53 % above the simulated 220.2 fs. The two numbers answer different questions. G says the retrieved field reproduces the trace. The width says whether the retrieved field is the right pulse. A small G does not guarantee a correct width, as section 6 shows.
 
-The d-scan reports the dispersion that gives the highest SHG (`optimalGddS2`, -5000 fs²) and the shortest trace (`shortestFwhmS`, 190.6 fs, at about -3000 fs²). The two criteria differ by 2000 fs² here: the SHG energy is a broad maximum, and the scan step is 1000 fs². The pulse itself has a transform limit of 187.4 fs, so the shortest trace is close to what the spectrum allows. The chirp of the cell (its Strehl of 0.892) is what a negative GDD of a few thousand fs² removes.
+**d-scan.** The d-scan reports two optima.
 
-## 5. Change one thing
+* `optimalGddS2` = −5000 fs²: the added GDD that gives the highest SHG.
+* `shortestFwhmS` = 190.6 fs: the shortest trace, at about −3000 fs².
+
+The two criteria differ by 2000 fs². The SHG signal is a broad maximum, and the scan step is 1000 fs². The shortest trace, 190.6 fs, is close to the transform limit of 187.4 fs, so the scan finds a nearly ideal compression. The sign is physical: the chirp the cell added (Strehl 0.892) is removed by a negative GDD of a few thousand fs².
+
+## 5. Change one thing: predict, then run
+
+The rule: a d-scan can only find an optimum inside the range of dispersion it scans.
+
+**Predict.** Fused silica adds about 19 fs² per millimetre. If you scan ±50 mm of silica instead of an ideal GDD, can the scan reach the optimum of −5000 fs²? Where will the optimum be reported? Write it down.
 
 In `run-05.json`, replace the d-scan line by a glass insertion over ±50 mm:
 
@@ -136,22 +141,26 @@ In `run-05.json`, replace the d-scan line by a glass insertion over ±50 mm:
     { "kind": "dscan", "name": "dscan", "material": "FusedSilica", "insertionM": [-0.05, 0.05], "steps": 41 },
 ```
 
-Run it again. The engine reports the optimum at the edge of the range, `optimalInsertionM` = -0.05 m, and the shortest trace is 205.5 fs there, against 220.2 fs with no insertion. Glass adds a positive GDD, so a glass insertion can only move the scan towards positive dispersion, and the range of ±50 mm covers only ±950 fs². The optimum found in section 3 lies outside that range. A d-scan that finds it needs a dispersion that goes negative, such as a prism pair, a grating pair or chirped mirrors ([Components](../../reference/components.md)).
+Run it again. The engine reports the optimum at the end of the range, `optimalInsertionM` = −0.05 m, and the shortest trace is 205.5 fs there, against 220.2 fs with no insertion. The range of ±50 mm covers only ±950 fs², and the optimum found in section 3 lies far outside it. The scan runs into its limit, and the report is the best point it can reach, not the best point there is. To find the true optimum, scan a range that includes it: use the ideal GDD, or a dispersion that goes negative in practice, such as a prism pair, a grating pair or chirped mirrors ([Components](../../reference/components.md)).
 
 ## 6. Try next
 
-* Set `points` to 64 in `run-05.json`. The FROG's delay step grows to 125 fs, and the retrieval gives a different width:
+Predict first, then run.
+
+* Set `points` to 64 in `run-05.json`. The FROG's delay step grows to 125 fs. Predict whether G and the retrieved width get worse. Then run the retrieval.
 
 ```text
 pcgpa: error 9.68E-06 after 142 iterations, FWHM 215.2 fs
 ```
 
-The error G stays at 1e-5, but the width moves by -2.3 %. With 128 points the width is 222.4 fs (+1.0 %), and with 256 it is 221.4 fs (+0.5 %). The retrieved field is sampled at the delay step, so a coarse trace limits the width you can recover. Use 256 points, the default, unless the run is too slow.
+G stays at 1e-5, but the width moves by −2.3 %. With 128 points the width is 222.4 fs (+1.0 %), and with 256 points it is 221.4 fs (+0.5 %). A coarse trace limits the width you can recover, and G does not warn you of it. Use 256 points, the default, unless the run is too slow.
 
-* Set `steps` of the d-scan to 81. The GDD step falls to 500 fs². The SHG optimum moves to -4500 fs², and the shortest trace stays at 190.6 fs, at about -3000 fs². The two criteria still differ, so a d-scan result is a pair of numbers, not one.
+* Set `steps` of the d-scan to 81. The GDD step falls to 500 fs². Predict whether the two optima converge. The SHG optimum moves to −4500 fs², and the shortest trace stays at 190.6 fs, at about −3000 fs². The two criteria still differ, so a d-scan result is a pair of numbers, not one.
 
 ## Reference and example
 
 [Instruments](../../reference/instruments.md) for the autocorrelator, FROG, d-scan and sampling keys, [Pulse retrieval](../../reference/retrieval.md) for the methods and the command line. The nearest example is the [instrument tour](../../examples/Diagnostics/instrument-tour/README.md), which uses every kind of instrument once.
 
-Previous: [Tutorial 4 -- Self-phase modulation](04-self-phase-modulation.md). Next: [Tutorial 6 -- A multipass cell](06-a-multipass-cell.md).
+Previous: [Tutorial 4 -- Self-phase modulation](04-self-phase-modulation.md).
+
+Where this series goes next: [Tutorial 6 -- A multipass cell](06-a-multipass-cell.md) repeats the argon cell twenty times to compress the pulse.

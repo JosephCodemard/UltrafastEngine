@@ -1,23 +1,16 @@
 # Tutorial 3 -- Glass and dispersion
 
-**Goal:** stretch the pulse in a metre of fused silica, compress it again with a dispersive element, and see what is left over.
+**Goal:** stretch the pulse in a metre of fused silica, compress it again with a dispersive element, and read what is left over.
 
-Tutorials 1 and 2 are needed. The files are in `docs/tutorials/new/files/`. Run the commands from that folder.
+Every pulse that passes through glass is lengthened, and every chirped-pulse amplifier is built to undo that lengthening. After this tutorial you can predict, from the sign and size of the group-delay dispersion (GDD), whether a piece of glass stretches a pulse and what must follow it to restore the original duration. You also learn why a compressor tuned only to GDD leaves a small error behind.
 
-## What you will learn
-
-* what group-delay dispersion (GDD) does to a pulse, and why its sign matters;
-* how a probe places a measurement between two elements of the system;
-* how a compressor cancels the GDD of glass, and why a third-order term is left over.
-
-## Files you get
-
-* `bench-03.ufs`: 1 m of fused silica, a probe, and an ideal dispersive compressor.
-* `run-03.json`: the same pulse as tutorial 1, measured at the probe and at the end.
+You need tutorials 1 and 2. The files are in `docs/tutorials/new/files/`. Run the commands from that folder. You use `bench-03.ufs`, 1 m of fused silica, a probe and an ideal dispersive compressor, and `run-03.json`, the pulse of tutorial 1 measured at the probe and at the end.
 
 ## 1. Glass as a dispersive medium
 
-**Group-delay dispersion** (GDD) is the second derivative of the spectral phase with respect to frequency. It is measured in fs² here. Positive GDD is normal dispersion, as in glass: the blue part of the pulse is delayed more than the red, so the red leads and the pulse gets a positive chirp ([The pulse](../../concepts.md#the-pulse)).
+The **group-delay dispersion** (GDD) is the second derivative of the spectral phase with respect to angular frequency. It is measured in fs² here. Positive GDD is normal dispersion, as in glass: the blue part of the pulse is delayed more than the red, so the red leads and the pulse acquires a positive chirp ([The pulse](../../concepts.md#the-pulse)). A negative GDD does the opposite, and the two add up, so a negative GDD can cancel a positive one.
+
+This file has three elements in beam-path order.
 
 `bench-03.ufs`:
 
@@ -37,11 +30,13 @@ Tutorials 1 and 2 are needed. The files are in `docs/tutorials/new/files/`. Run 
 }
 ```
 
-* `glass` is a bulk element of fused silica, 1 m long. `nonlinear: false` makes it a linear medium. At 200 µJ the peak power is far above the critical power, and a one-dimensional model cannot follow the self-focusing that would follow ([tutorial 2](02-units-grids-checks.md)). For this tutorial the glass only disperses.
-* `stretched` is a `probe`. It does not change the light. It names a place in the path, where the run can measure the pulse.
-* `compressor` is a `dispersion` element with a GDD of −19000 fs². It is the ideal version of a compressor: a pure, lossless GDD. A real compressor is a grating pair or a chirped mirror ([Components](../../reference/components.md)); the element gives the same GDD without the geometry.
+* `glass` is a bulk element of fused silica, 1 m long. `nonlinear: false` makes it a linear medium. At 200 µJ the peak power is about 190 times the critical power of silica ([tutorial 2](02-units-grids-checks.md)), and a one-dimensional model cannot follow the self-focusing that would result. Here the glass only disperses.
+* `stretched` is a `probe`. It does not change the light. It names a place in the path where the run can measure the pulse.
+* `compressor` is a `dispersion` element with a GDD of −19000 fs². It is an ideal compressor: a pure, lossless GDD, with no geometry. A real compressor is a grating pair or a chirped mirror ([Components](../../reference/components.md)).
 
 ## 2. The run spec
+
+The pulse is the one of tutorial 1. The new keys place instruments at the probe.
 
 `run-03.json`:
 
@@ -63,12 +58,12 @@ Tutorials 1 and 2 are needed. The files are in `docs/tutorials/new/files/`. Run 
 }
 ```
 
-* `probes` lists the places the run stores the pulse for. `at` on an instrument names one of them, or `end`.
+* `probes` lists the places where the run stores the pulse. `at` on an instrument names one of them, or `end`, the default.
 * Each instrument has a `name`. The names are the keys of its results in `summary.json`.
 
 ## 3. Run it
 
-Both tabs run the same simulation. The CLI tab prints the pulse at the end; the Python tab also prints the pulse at the probe.
+The CLI tab prints the pulse at the end of the system, after the compressor. The Python tab also prints the pulse at the probe, between the glass and the compressor. Each tab then shows how to read the stretched pulse.
 
 === "CLI"
 
@@ -77,13 +72,17 @@ Both tabs run the same simulation. The CLI tab prints the pulse at the end; the 
     ultrafast run bench-03.ufs run-03.json -o results-03
     ```
 
+    The line:
+
     ```
     energy 0.0002 J (T = 100.00 %), FWHM 220.3 fs (TL 220 fs), peak 8.007E+08 W, B = 0 rad
     ```
 
-    `B = 0 rad` is right: the glass is linear, so it adds no nonlinear phase.
+    Look at `TL 220 fs` and `B = 0 rad`. The FWHM is 220.3 fs: the pulse has the duration it started with, so the compressor cancelled the glass. The transform limit is 220 fs, the input value. `B = 0 rad` is right, because the glass is linear and adds no nonlinear phase. The pulse at the probe is in `results-03/summary.json`, under `pulse_stretched` (see section 4).
 
 === "Python"
+
+    The first snippet runs the system and prints the end of the system and the probe. The second computes the GDD of fused silica from its Sellmeier equation, as an independent check of the engine.
 
     <!-- snippet -->
     ```python
@@ -113,10 +112,14 @@ Both tabs run the same simulation. The CLI tab prints the pulse at the end; the 
     print(f"stretched: FWHM {st['fwhmS'] * 1e15:.1f} fs, GDD {st['pulseGddS2'] * 1e30:.0f} fs^2, strehl {st['temporalStrehl']:.3f}")
     ```
 
+    The output:
+
     ```
     energy 0.0002 J (T = 100.00 %), FWHM 220.3 fs (TL 220 fs), peak 8.007E+08 W, B = 0 rad
     stretched: FWHM 368.5 fs, GDD 18997 fs^2, strehl 0.659
     ```
+
+    The first line is the end of the system, as in the CLI tab. The second line is the pulse at the probe: 368.5 fs long, with a GDD of 18997 fs² (the glass) and a temporal Strehl ratio of 0.659. The Strehl ratio measures how close a pulse is to its transform limit: 1 for a transform-limited pulse, smaller for a chirped one.
 
     <!-- snippet -->
     ```python
@@ -139,9 +142,13 @@ Both tabs run the same simulation. The CLI tab prints the pulse at the end; the 
     print(f"Sellmeier GDD of 1 m of fused silica at 1030 nm: {gdd_fs2_per_m:.0f} fs^2")
     ```
 
+    The output:
+
     ```
     Sellmeier GDD of 1 m of fused silica at 1030 nm: 18973 fs^2
     ```
+
+    The Sellmeier equation gives 18973 fs² per metre. The engine's value is 18997 fs², so they agree to 0.13 %.
 
 ## 4. Read the output
 
@@ -154,25 +161,37 @@ The pulse after the glass is stretched, and the GDD of the glass is positive. Th
 | `pulseGddS2` | 1.8997e-26 s^2 | GDD after the glass: +18997 fs², red first |
 | `fwhmS` | 220.3 fs | FWHM at the end, after the compressor (`pulse_end`) |
 
-The compressor's GDD is −19000 fs². The pulse at the end has a residual GDD of −2.7 fs²: the compressor cancels the glass.
+Read the table from top to bottom.
 
-The GDD of the glass can be checked by hand. The Sellmeier equation of fused silica (Malitson, 1965) gives its second derivative in wavelength. The Python tab computes it: the engine's 18 997 fs² per metre agrees with the Sellmeier value to 0.1 %.
+* The glass stretches the pulse from 220 fs to 368.5 fs, a factor of 1.67, and its Strehl ratio falls to 0.659.
+* The GDD after the glass is +18997 fs². The engine agrees with the Sellmeier value of section 3, and the sign says red first.
+* The compressor has −19000 fs². The pulse at the end has a residual GDD of −2.7 fs² and a FWHM of 220.3 fs: the compressor cancels the glass.
 
-## 5. Change one thing
+A small residual remains, because glass also has third-order dispersion (TOD, the next term of the spectral phase, in fs³) and the compressor, a pure GDD, does not cancel it. The first exercise below removes it.
 
-Open `bench-03.ufs` and change the sign of the compressor: `"gddFs2": 19000`. Run it again.
+## 5. Change one thing: predict, then run
+
+The rule: GDDs add along the path. The pulse at the end has the GDD of the glass plus the GDD of the compressor.
+
+**Predict** the GDD at the end if you flip the sign of the compressor to +19000 fs², and say whether the pulse gets longer or shorter than at the probe (368.5 fs). Write it down.
+
+Open `bench-03.ufs` and set `"gddFs2": 19000`. Run it again.
 
 ```text
 energy 0.0002 J (T = 100.00 %), FWHM 528.2 fs (TL 220 fs), peak 3.663E+08 W, B = 0 rad
 ```
 
-The GDD adds to the glass instead of cancelling it, and the pulse is stretched to 528 fs. This is the sign check: a compressor for normal dispersion has a negative GDD. The Strehl ratio falls to 0.457 and the GDD at the end is +37 997 fs².
+The GDD at the end is +37 997 fs², twice the glass, and the pulse stretches to 528 fs. Its peak power falls to 3.663E+08 W, because the same energy is spread over a longer pulse. The Strehl ratio is 0.457. This is the sign check: a compressor for normal dispersion has a negative GDD.
 
 ## 6. Try next
 
-* Restore the right sign, and add the third-order dispersion of the glass to the compressor: `"todFs3": -41172`. The end pulse is 220.0 fs with a Strehl ratio of 1.0000. The glass has a TOD of +41 172 fs³ per metre (`totals` → `systemTodS3`), and the compressor cancels it too.
-* Set `"material": "BK7"` in `bench-03.ufs` and keep the compressor at −19000 fs². BK7 has more dispersion than silica: the stretched pulse is 421.3 fs long with a GDD of 25 149 fs², and the end pulse is 254.4 fs with a Strehl ratio of 0.903. Set the compressor to −25149 fs² and the pulse comes back to 220.3 fs, with a Strehl ratio of 0.999.
+Predict first, then run.
+
+* Restore the sign (−19000 fs²) and add the TOD of the glass to the compressor: `"todFs3": -41172`. The rule: the compressor cancels the terms you give it. The glass has a TOD of +41 172 fs³ per metre (`totals` → `systemTodS3`). The end pulse becomes 220.0 fs with a Strehl ratio of 1.0000.
+* Set `"material": "BK7"` in `bench-03.ufs` and keep the compressor at −19000 fs². BK7 has more dispersion than silica, so the residual GDD is positive. Predict whether the end pulse is longer or shorter than 220 fs. The stretched pulse is 421.3 fs long with a GDD of 25 149 fs². The end pulse is 254.4 fs with a Strehl ratio of 0.903. Now set the compressor to −25149 fs², the BK7 value: the pulse returns to 220.3 fs with a Strehl ratio of 0.999.
 
 ## Reference and example
 
 [System file](../../reference/system-file.md) for the elements, [Materials](../../reference/materials.md) for the glasses, [Results](../../reference/results.md) for `summary.json`. The nearest example is the [stretcher and compressor](../../examples/LaserSystems/stretcher-compressor/README.md), which uses grating pairs.
+
+Where this series goes next: [Tutorial 4 -- Self-phase modulation](04-self-phase-modulation.md) turns the nonlinearity back on and studies how the B-integral broadens the spectrum.
