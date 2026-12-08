@@ -2,6 +2,9 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Grid warning with `grid.auto: false`**
+- **Changed**: a manual time window between the pulse's bare spread and the planner's recommended window (spread plus a 25 % margin) now gets a recommendation ("Time window ... is below the recommended ...; check edge_energy_fraction") instead of "Grid looks too small ... expect wrap-around". A window below the bare spread, or a time step that is too coarse, keeps the old warning. New test `Planner_FixedWindow_BetweenTheSpreadAndTheMargin_IsARecommendationNotAWrapWarning`.
+
 **Coatings: Level 1.5 hardening (WP B3c)**
 - **Changed result**: the Level 1.5 density at each sample is the mean of the rate equation's values before and after the step. The core's forward-Euler value is the density before the step, half a step (about half an optical period on the envelope grid) late: against a carrier-resolved first-order reference without the FDTD's period average, the change of the reflected field moved from up to 6.2 % off to 0.24 %. Density, blue shift and loss are within 0.5 % of that reference on the three stacks at 30 and 120 fs; the FDTD comparisons are unchanged within their tolerances.
 - **Changed result**: the higher orders of the Level 1.5 change use Level 1's local exponent of the carrier standing wave, a (e^zc - 1 - zc), instead of z = delta / a (large where the stack sends out stored light after the pulse: 1.1 % of the change on the Gires-Tournois mirror at 30 fs even at a change of 1e-4).

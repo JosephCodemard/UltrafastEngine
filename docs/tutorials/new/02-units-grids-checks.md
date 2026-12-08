@@ -49,7 +49,7 @@ ultrafast run bench-01.ufs run-02.json -o results-02
 
 ```
 note: Required window ~1.246 ps (configured 1 ps); required dt <= 15.62 fs (configured 3.906 fs).
-WARNING: Grid looks too small (time window) and grid.auto is false -- expect wrap-around/aliasing; check edge_energy_fraction in the results.
+WARNING: Time window 1 ps is below the recommended 1.246 ps (the spread of the pulse plus a 25 % margin) and grid.auto is false -- the pulse may reach the window edge; check edge_energy_fraction in the results (above 1e-3 means wrap-around).
 energy 0.0002 J (T = 100.00 %), FWHM 220.1 fs (TL 183.5 fs), peak 8.014E+08 W, B = 0.433 rad
 ```
 
@@ -57,7 +57,7 @@ Read the output in this order.
 
 * `Required window ~1.246 ps (configured 1 ps)`: the engine says the window should be at least 1.246 ps, and you gave 1 ps. This is the problem.
 * `required dt <= 15.62 fs (configured 3.906 fs)`: the step is fine. It is even four times finer than needed.
-* `WARNING: Grid looks too small ...`: the engine warns, and it does not correct the grid because you switched `auto` off. The run goes ahead.
+* `WARNING: Time window 1 ps is below the recommended ...`: the engine warns, and it does not correct the grid because you switched `auto` off. The run goes ahead. The recommendation includes a 25 % margin; a window below the bare spread of the pulse gets `Grid looks too small ... expect wrap-around/aliasing` instead.
 * The last line is the usual summary. It looks almost normal (FWHM 220.1 fs against 220.2 fs, the same B), because the window is only 20 % too short. A warning does not mean the answer is useless. It means you must check.
 
 The check is the energy that reaches the edge of the window, because light that leaves one edge re-enters at the other. It is in `summary.json`:

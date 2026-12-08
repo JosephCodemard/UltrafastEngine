@@ -94,6 +94,15 @@ namespace UltrafastEngine.Engine
             if (windowOk && dtOk && !wasteful) { plan.Notes.Add("Configured grid is adequate."); return plan; }
             if (!autoSize)
             {
+                // the required window carries a 1.25 margin on the spread; a window between the bare need and the margined need is
+                // below the recommendation, not below what the pulse needs: say so (the measured edge energy decides)
+                if (!windowOk && dtOk && configuredWindowS >= plan.RequiredWindowS / 1.25)
+                {
+                    plan.Warnings.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "Time window {0:G4} ps is below the recommended {1:G4} ps (the spread of the pulse plus a 25 % margin) and grid.auto is false -- the pulse may reach the window edge; check edge_energy_fraction in the results (above 1e-3 means wrap-around).",
+                        configuredWindowS * 1e12, plan.RequiredWindowS * 1e12));
+                    return plan;
+                }
                 plan.Warnings.Add("Grid looks too small (" + (!windowOk ? "time window" : "") + (!windowOk && !dtOk ? " and " : "") + (!dtOk ? "time step" : "") +
                     ") and grid.auto is false -- expect wrap-around/aliasing; check edge_energy_fraction in the results.");
                 return plan;
