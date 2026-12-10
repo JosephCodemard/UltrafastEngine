@@ -224,6 +224,8 @@ Each folder under `plugins/` holds a `plugin.json` (id, entry class, `requires`)
 | `Tolerances.cs` | manufacturing tolerances by Monte Carlo and by the delta method |
 | `Measurement.cs` | what instruments would report for a coating, and the minimum-phase completion of a reflectance table |
 | `FitStack.cs` | reverse engineering of a multilayer from reflectance and GDD, as an ensemble of stacks |
+| `SubstrateAnalysis.cs` | thick substrate between a front stack and a back face: incoherent sum (`substrateSlab` of `coatings.response`) |
+| `CalculatorCommands.cs` | `coatings.material` and the calculator commands (admittance, ellipsometry, map, band average, loss budget, LIDT ranking) |
 | `NonlinearProblem.cs` | shared set-up of the nonlinear validation levels, the Level 1 and Level 1.5 read-outs, the validity numbers |
 | `QuasiStaticTmm.cs` | Level 2: the quasi-static sliced transfer matrix (`SlicedTmm`) |
 | `Fdtd1D.cs` | Level 3: one-dimensional FDTD |

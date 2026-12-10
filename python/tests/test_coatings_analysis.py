@@ -146,7 +146,7 @@ def test_lidt_ranking_orders_layers_and_flags_missing_band_gaps():
     r = co.lidt_ranking(s, L0, 0.0, "s", 1e-12)
     assert r["ranking"] and r["limiting"] is r["ranking"][0] and "Mero" in r["model_source"] and "not a damage prediction" in r["disclaimer"]
     ta = next(e for e in r["ranking"] if e["name"] == "H" or "Ta2O5" in e["name"])
-    assert ta["bandgap_status"] == "table (unverified)" and ta["bandgap_ev"] == 4.2
+    assert ta["bandgap_status"] == "catalogue (unverified)" and ta["bandgap_ev"] == co.material("Ta2O5_film", [L0])["bandgap"]["value_ev"]
     allowed = [e["allowed_incident_fluence_j_cm2"] for e in r["ranking"]]
     assert allowed == sorted(allowed) and r["ranking"][0]["relative_to_limit"] == 1.0
     # tau^0.3 and linear band gap: threshold of a given layer scales as given, the ranking number as peak-field^-1

@@ -24,6 +24,7 @@ guide ([Install](../install.md)) says how to choose plugins. Its functions are J
 |---|---|
 | thin-film materials (Ta2O5, SiO2, ... with Sellmeier fits, n2 and a status for each value) | [Materials](../reference/materials.md#thin-film-materials) |
 | response, group delay, GDD, field map, stored energy, measurement emulation, causal completion | [Functions](#functions) |
+| a thick substrate with a back coating (incoherent), the calculators without Python | [A thick substrate](#a-thick-substrate-and-a-coating-on-the-back), [Calculators from the command line](#calculators-from-the-command-line) |
 | a starting design (Bragg, chirped, double-chirped, Gires-Tournois), manufacturing tolerances | [Design generators](#design-generators), [Tolerances](#tolerances-monte-carlo-and-the-delta-method) |
 | reverse engineering of a measured mirror, with the spread of gamma_c | [Reverse engineering](#reverse-engineering-an-ensemble-of-stacks) |
 | first design numbers: B against air, damage margin, carriers | [Calculators](#calculators), `n2_leff` and `mirror_report` in [Functions](#functions) |
@@ -86,6 +87,7 @@ the tangential fields are exact sums of forward and backward waves; integrals ov
 | `mirror_report(stack, wavelength_m, pulse_energy_j=, ...)` | the per-mirror report ([Calculators](../reference/calculators.md#per-mirror-report)) from the two above |
 | `penetration(stack, wavelength_m, ...)` | per material: stored energy, `effective_depth_m` (centroid of the stored energy, from the top surface), `intensity_weighted_path_m` (integral of n \|E\|^2 dz); the Wigner delay next to the group delay |
 | `emulate_measurement(stack, wavelengths_m, ..., resolution_m, window_fs, smoothing_m)` | spectrophotometer R and T at a slit width; interferometer group delay and GDD after a phase-retrieval window |
+| `material(name, wavelengths_m, epsilon=False)` | command `coatings.material`: `n`, `k` (and `epsilon_re`, `epsilon_im`) of a catalogue material, `n2_m2_per_w`, and its `bandgap` (`value_ev`, `status`, `source`, `uncertainty`; `None` when the catalogue has none) |
 | `causal_complete(wavelengths_m, reflectance)` | minimum-phase `phase_rad`, `group_delay_fs`, `gdd_fs2` by Kramers-Kronig |
 
 #### Stored energy and the Wigner relation
@@ -315,9 +317,52 @@ layer); the absorbed fractions of the loss budget come from the engine and do in
 at normal incidence), opposite to the engine's r_p = r_s there; `time_convention="exp(+iwt)"` conjugates rho. The cone average assumes the s and p
 labels of the central ray for every ray (skew-ray mixing neglected). The LIDT ranking uses F_th = c Eg^p (tau / tau_ref)^0.3 (Mero et al. 2005,
 Phys. Rev. B 71, 115109) with a linear band-gap law (p = 1) and an arbitrary scale c: **it is a ranking tool, not a damage prediction**. The
-catalogue has no band gaps for films, so `BANDGAP_EV_UNVERIFIED` holds typical literature values (flagged `"table (unverified)"` in the result); give
-`bandgap_ev={"Ta2O5": 3.8}` or measured `damage_fluence_j_cm2` to replace them, and a layer without either is listed under `unranked`.
-Substrate and back-side (incoherent) analysis need a change of `coatings.response` in C# and are not available.
+film materials of the catalogue carry a band gap (SiO2, Al2O3, HfO2, Ta2O5, Nb2O5, TiO2 films), flagged `unverified` there: the ranking reads it
+from the catalogue (`bandgap_status` is `"catalogue (unverified)"`, using the catalogue's own status word) and the numbers are to be checked against
+your film's data. `BANDGAP_EV_UNVERIFIED` holds typical literature values only for materials the catalogue lacks (ZrO2, Sc2O3, Y2O3; flagged `"table (unverified)"`).
+Give `bandgap_ev={"Ta2O5": 3.8}` (status `"user"`) or measured `damage_fluence_j_cm2` to replace them; a layer without either is listed under `unranked`.
+
+#### A thick substrate and a coating on the back
+
+The stack of `response` is coherent: its substrate is a half-space. A real plate is millimetres thick, far beyond the coherence length of a pulse or a
+lamp, so the light that bounces between the front stack and the back face adds in intensity. Pass `substrate_slab` to `response` (key `substrateSlab`
+of the command):
+
+```python
+r = co.response(stack, wavelengths_m, aoi_deg=30, pol="both",
+                substrate_slab={"thicknessM": 2e-3,                                   # bare back face into the incident medium
+                                "back": {"layers": [...], "designWavelengthM": 1.03e-6, "medium": "Air"}})   # optional back coating
+r["s"]["incoherent"]["reflectance"]   # also transmittance, absorptance and the pieces below
+```
+
+Each polarisation then holds `incoherent`. With R1, T1 the reflectance and transmittance of the front stack from outside, R1', T1' the same from inside the
+substrate (the reversed stack), R2, T2 those of the back face from inside and tau = exp(-4 pi k d / (lambda cos theta_s)) the single pass through a
+substrate of extinction coefficient k and thickness d:
+
+    R = R1 + T1 T1' R2 tau^2 / (1 - R1' R2 tau^2),   T = T1 T2 tau / (1 - R1' R2 tau^2),   A = 1 - R - T.
+
+The pieces are returned too (`front_reflectance`, `front_transmittance`, `front_reflectance_from_substrate`, `front_transmittance_from_substrate`,
+`back_reflectance`, `back_transmittance`, `single_pass_transmission`). The back layers are listed from the substrate side; the interface coefficients use the
+real index of the substrate (the absorption is in tau, valid for k much below n). The phases and group delay of the usual keys stay those of the coherent
+front stack. Checks: a bare lossless plate gives T = (1 - R)^2 / (1 - R^2) with R = ((n - 1) / (n + 1))^2; an absorbing plate T = (1 - R)^2 tau / (1 - R^2 tau^2);
+a quarter-wave anti-reflection layer on the front leaves only the reflection of the back face; R + T + A = 1.
+
+#### Calculators from the command line
+
+The calculators are also JSON commands, so `ultrafast command coatings.<name> request.json` and `uf_command` run them without Python. Numbers equal
+those of the Python functions (the commands read the extinction coefficient k of the catalogue, the Python admittance functions take k = 0 for a catalogue layer).
+
+| command | request | reply |
+|---|---|---|
+| `coatings.material` | `name`, `wavelengthsM`, `epsilon` | `n`, `k`, `epsilonRe`, `epsilonIm`, `n2M2PerW`, `bandgap` (`valueEv`, `status`, `source`, `uncertainty`, or null) |
+| `coatings.admittance` | `stack`, `wavelengthM`, `aoiDeg`, `pol`, `pointsPerLayer` | `interfaceAdmittanceRe` / `Im`, `stackAdmittanceRe` / `Im`, `rRe`, `rIm`, `reflectance`, per layer `qwot`, `deltaRad`, and with `pointsPerLayer` the locus `locusRe` / `locusIm` |
+| `coatings.ellipsometry` | `stack`, `wavelengthsM`, `aoiDeg`, `timeConvention` | `psiDeg`, `deltaDeg` |
+| `coatings.map` | `stack`, `wavelengthsM`, `aoiDegs`, `quantities` (R, T, A, GD, GDD, TOD), `pol` (s, p, avg) | one array [angle][wavelength] per quantity |
+| `coatings.band_average` | `stack`, `wavelengthsM`, `aoiDeg`, `pol`, `quantity`, `weights`, `threshold`, `centreM` | `mean`, `minimum`, `maximum`, `values`; with `threshold` also `bandAboveThreshold` (`widthM`, `lowerM`, `upperM`) |
+| `coatings.loss_budget` | `stack`, `wavelengthM`, `aoiDeg`, `pol` | per layer `absorbedFraction` and `share`, `totalAbsorbed`, `absorptance`, `closure` |
+| `coatings.lidt_ranking` | `stack`, `wavelengthM`, `aoiDeg`, `pol`, `pulseS`, `bandgapEv`, `damageFluenceJPerCm2` | `ranking`, `limiting`, `unranked`, `modelSource`, `disclaimer` |
+
+The cone average and the phase-thickness matrices are Python only.
 
 ## Use in a propagation
 

@@ -2,6 +2,9 @@
 //
 //   coatings.response            {stack, wavelengthsM, aoiDeg = 0, pol = "both" | "s" | "p", holdKx = false}
 //                                -> per polarisation: reflectance, transmittance, absorptance, phaseRad, groupDelayFs, gddFs2, todFs3, reRe/reIm, spPhaseRad
+//                                optional "substrateSlab": {thicknessM, back?: {layers | quarterWave design, medium?}}: also per polarisation "incoherent": {reflectance,
+//                                transmittance, absorptance, frontReflectance, ..., singlePassTransmission} with the substrate as a thick slab (incoherent sum, SubstrateAnalysis.cs)
+// Calculators (CalculatorCommands.cs): coatings.material, .admittance, .ellipsometry, .map, .band_average, .loss_budget, .lidt_ranking.
 //   coatings.field_map           {stack, wavelengthM, aoiDeg, pol, pointsPerLayer = 64, incidentPoints = 0}
 //                                -> layers[]: material, thicknessM, zM[] (depth from the top), intensityRel[], integralIntensityM, storedEnergyS, absorbedFraction,
 //                                   kerrWeightM, peakLocalIntensityRel (the Level 1 Kerr weight int eta w dz per unit n2 and the largest local intensity eta; WP K8b; absent for r = 0)
@@ -34,7 +37,8 @@ namespace UltrafastEngine.Plugins.Coatings
     {
         public static readonly string[] Names = { "coatings.response", "coatings.field_map", "coatings.n2leff", "coatings.penetration", "coatings.emulate_measurement", "coatings.causal_complete",
             "coatings.bragg", "coatings.chirped", "coatings.double_chirped", "coatings.gti", "coatings.monte_carlo",
-            "coatings.nonlinear_tmm", "coatings.fdtd", "coatings.nonlinear_compare", "coatings.fit_stack" };
+            "coatings.nonlinear_tmm", "coatings.fdtd", "coatings.nonlinear_compare", "coatings.fit_stack",
+            "coatings.material", "coatings.admittance", "coatings.ellipsometry", "coatings.map", "coatings.band_average", "coatings.loss_budget", "coatings.lidt_ranking" };
         private const double C = PhysicalConstants.SpeedOfLightMPerS;
 
         public static JsonObject Run(string name, JsonObject req)
@@ -56,6 +60,13 @@ namespace UltrafastEngine.Plugins.Coatings
                 case "coatings.nonlinear_tmm":
                 case "coatings.fdtd":
                 case "coatings.nonlinear_compare": return NonlinearValidationCommands.Run(name, req);
+                case "coatings.material":
+                case "coatings.admittance":
+                case "coatings.ellipsometry":
+                case "coatings.map":
+                case "coatings.band_average":
+                case "coatings.loss_budget":
+                case "coatings.lidt_ranking": return CalculatorCommands.Run(name, req);
                 default: throw new JsonException("unknown coatings command " + name);
             }
         }
@@ -75,10 +86,11 @@ namespace UltrafastEngine.Plugins.Coatings
             double th = req.GetDouble("aoiDeg", 0) * Math.PI / 180;
             bool hold = req.GetBool("holdKx", false);
             var o = new JsonObject().Set("wavelengthsM", JsonValue.FromArray(wl));
+            var slab = req.GetObject("substrateSlab") is JsonObject so ? SubstrateSlab.Parse(so, stack) : null;
             foreach (var (pn, p) in Pols(req))
             {
                 var pts = wl.Select(l => StackAnalysis.Response(stack, l, th, p, hold)).ToArray();
-                o.Set(pn, new JsonObject()
+                var po = new JsonObject()
                     .Set("reflectance", JsonValue.FromArray(pts.Select(x => x.Reflectance)))
                     .Set("transmittance", JsonValue.FromArray(pts.Select(x => x.Transmittance)))
                     .Set("absorptance", JsonValue.FromArray(pts.Select(x => x.Absorptance)))
@@ -87,7 +99,23 @@ namespace UltrafastEngine.Plugins.Coatings
                     .Set("phaseRad", JsonValue.FromArray(pts.Select(x => x.PhaseRad)))
                     .Set("groupDelayFs", JsonValue.FromArray(pts.Select(x => x.GroupDelayS * 1e15)))
                     .Set("gddFs2", JsonValue.FromArray(pts.Select(x => x.GddS2 * 1e30)))
-                    .Set("todFs3", JsonValue.FromArray(pts.Select(x => x.TodS3 * 1e45))));
+                    .Set("todFs3", JsonValue.FromArray(pts.Select(x => x.TodS3 * 1e45)));
+                if (slab != null)
+                {
+                    var sp = wl.Select(l => slab.Evaluate(l, th, p)).ToArray();
+                    po.Set("incoherent", new JsonObject()
+                        .Set("reflectance", JsonValue.FromArray(sp.Select(x => x.Reflectance)))
+                        .Set("transmittance", JsonValue.FromArray(sp.Select(x => x.Transmittance)))
+                        .Set("absorptance", JsonValue.FromArray(sp.Select(x => x.Absorptance)))
+                        .Set("frontReflectance", JsonValue.FromArray(sp.Select(x => x.FrontReflectance)))
+                        .Set("frontTransmittance", JsonValue.FromArray(sp.Select(x => x.FrontTransmittance)))
+                        .Set("frontReflectanceFromSubstrate", JsonValue.FromArray(sp.Select(x => x.FrontReflectanceFromSubstrate)))
+                        .Set("frontTransmittanceFromSubstrate", JsonValue.FromArray(sp.Select(x => x.FrontTransmittanceFromSubstrate)))
+                        .Set("backReflectance", JsonValue.FromArray(sp.Select(x => x.BackReflectance)))
+                        .Set("backTransmittance", JsonValue.FromArray(sp.Select(x => x.BackTransmittance)))
+                        .Set("singlePassTransmission", JsonValue.FromArray(sp.Select(x => x.SinglePassTransmission))));
+                }
+                o.Set(pn, po);
             }
             if (Pols(req).Count() == 2) o.Set("spPhaseRad", JsonValue.FromArray(wl.Select(l => StackAnalysis.SpPhaseDifference(stack, l, th))));
             return o;

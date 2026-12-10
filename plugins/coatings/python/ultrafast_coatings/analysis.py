@@ -360,11 +360,21 @@ def layer_loss_budget(stack: StackSpec, wavelength_m: float, aoi_deg: float = 0.
 # ----------------------------------------------------------------------------------------------------------------------------------
 # (7) LIDT ranking
 
-#: Typical literature band gaps (eV) of common film materials. NOT in the engine catalogue and NOT verified against a primary source for the
+#: Typical literature band gaps (eV) of common film materials, used only where the materials catalogue has no band gap. NOT verified against a primary source for the
 #: films of any particular deposition process (amorphous films differ by up to ~1 eV from the crystal); replace them with your own values through
 #: ``bandgap_ev`` for anything but a first look.
 BANDGAP_EV_UNVERIFIED: Dict[str, float] = {"SiO2": 9.0, "MgF2": 11.0, "Al2O3": 7.0, "HfO2": 5.5, "ZrO2": 5.0, "Ta2O5": 4.2, "Nb2O5": 3.4, "TiO2": 3.2,
                                            "Sc2O3": 6.0, "Y2O3": 5.6}
+
+
+@functools.lru_cache(maxsize=64)
+def _catalogue_bandgap(name: str) -> Optional[Dict[str, Any]]:
+    """The band gap of a catalogue material (``value_ev``, ``status``, ...) from ``coatings.material``, or None when the catalogue has none."""
+    import ultrafast_coatings as co
+    try:
+        return co.material(name, [1.0e-6])["bandgap"]
+    except Exception:
+        return None
 
 
 def lidt_ranking(stack: StackSpec, wavelength_m: float, aoi_deg: float = 0.0, pol: str = "s", pulse_s: float = 1e-12, *,
@@ -379,8 +389,9 @@ def lidt_ranking(stack: StackSpec, wavelength_m: float, aoi_deg: float = 0.0, po
     wavelength shift absolute values by factors of several). The scale ``c`` (``fluence_scale_j_cm2_per_ev``, default 1) is arbitrary: only ratios
     between layers are meaningful until you calibrate it. A layer's ``damage_fluence_j_cm2`` entry (by layer name or material name) replaces the model.
     The field of each layer is ``peak_local_intensity_rel`` of :func:`field_map` (largest local |E|^2 over the incident one), so the incident fluence
-    at which the layer reaches its threshold is ``F_th / peak``. Band gaps come from ``bandgap_ev`` (a mapping of layer or material name, in eV),
-    else from the unverified table :data:`BANDGAP_EV_UNVERIFIED` (flagged ``"table (unverified)"``); a layer with neither is flagged ``"missing"``
+    at which the layer reaches its threshold is ``F_th / peak``. Band gaps come from ``bandgap_ev`` (a mapping of layer or material name, in eV, status ``"user"``),
+    else from the materials catalogue (status ``"catalogue (unverified)"`` etc., as the catalogue flags it), else from the table
+    :data:`BANDGAP_EV_UNVERIFIED` of materials the catalogue lacks (flagged ``"table (unverified)"``); a layer with neither is flagged ``"missing"``
     and left out of the ranking.
 
     Returns ``ranking`` (layers, lowest allowed incident fluence first: ``index``, ``name``, ``peak_local_intensity_rel``, ``bandgap_ev``,
@@ -405,6 +416,10 @@ def lidt_ranking(stack: StackSpec, wavelength_m: float, aoi_deg: float = 0.0, po
                 if k in bg:
                     eg, status = float(bg[k]), "user"
                     break
+            if eg is None and isinstance(mat, str):
+                cat = _catalogue_bandgap(mat)
+                if cat is not None:
+                    eg, status = cat["value_ev"], "catalogue (%s)" % cat["status"]
             if eg is None:
                 for k in keys:
                     if k in BANDGAP_EV_UNVERIFIED:

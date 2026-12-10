@@ -2,6 +2,13 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Coatings: thick substrate, material command, calculator commands**
+- New: `coatings.response` takes `substrateSlab` (`thicknessM`, optional `back` coating and `medium`): each polarisation also returns `incoherent` (reflectance, transmittance, absorptance and the front, back and single-pass pieces) from the incoherent sum of the front stack, the absorbing substrate and the back face. Python: `response(..., substrate_slab=)`.
+- New: `coatings.material` (Python `material`): n, k, epsilon, n2 and the band gap with its catalogue status of a catalogue material.
+- New: the calculators run as `ultrafast command coatings.<name>`: `coatings.admittance`, `coatings.ellipsometry`, `coatings.map`, `coatings.band_average`, `coatings.loss_budget`, `coatings.lidt_ranking` (same numbers as the Python functions; no Python needed).
+- **Changed**: `lidt_ranking` reads the band gaps of the materials catalogue (status `catalogue (unverified)`), the explicit `bandgap_ev` still wins and the small literature table is used only for materials the catalogue lacks (ZrO2, Sc2O3, Y2O3).
+- New tests `CoatingCalculatorTests` (10), `python/tests/test_coatings_commands.py` (8). Docs: `docs/plugins/coatings.md#a-thick-substrate-and-a-coating-on-the-back`, `#calculators-from-the-command-line`.
+
 **Small fixes**
 - **Changed**: a cubic crystal with sigma above 2 can have a negative n2 along the pulse's polarisation (the beam defocuses): `criticalPowerRatio` / `peakPowerOverCritical` is 0 there, with a warning, where it used to be a negative number without a message.
 - **Changed**: the carrier-resolved solver with `physics.selfSteepening: false` and the third harmonic inside the grid now warns (it was a note on the element): the third harmonic is a third of its physical value.

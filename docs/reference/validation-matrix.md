@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1114 tests** in 124 classes. **800** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1124 tests** in 125 classes. **810** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -24,6 +24,7 @@ Every C# test of the engine: **1114 tests** in 124 classes. **800** of them chec
 | [Ionisation in chi(2) crystals](#chi2ionizationtests) | `Chi2IonizationTests` | 7 | 7 |
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#chi2tests) | `Chi2Tests` | 16 | 8 |
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
+| [Coatings plugin: substrate and calculators](#coatingcalculatortests) | `CoatingCalculatorTests` | 10 | 10 |
 | [Coatings: Level 1.5 free carriers against independent references](#coatingcarrierreferencetests) | `CoatingCarrierReferenceTests` | 11 | 11 |
 | [Coatings plugin: design generators and tolerances (K6)](#coatingdesigntests) | `CoatingDesignTests` | 8 | 8 |
 | [Coatings plugin: reverse engineering of a stack (K10)](#coatingfittests) | `CoatingFitTests` | 4 | 4 |
@@ -447,6 +448,23 @@ Retrieval from the command line.
 | `Cli_MultiFrog_RetrievesTwoPulsesFromASpecFile` | Kida et al. 2014 double FROG; known GDD +195 and +580 fs^2 | trace errors 1.5e-2, GDD 6 % with sign |
 | `Cli_Pcgpa_And_Epie_RetrieveAnShgFrogFile` | known chirped pulse (the FROG of the engine's own frog instrument) | FROG error 5e-3, duration 3 % |
 | `Cli_Xfrog_UsesAMeasuredReferenceFile` | known chirped pulse, reference given as a spectrum file | FROG error 1e-2, duration 3 %, GDD 8 % with its sign |
+
+## CoatingCalculatorTests
+
+Coatings plugin: substrate and calculators.
+
+| test | reference | tolerance |
+|---|---|---|
+| `AbsorbingSlab_FollowsBeerLambert_AndClosesEnergy` | Absorbing slab, incoherent sum: T = (1-R)^2 tau/(1-R^2 tau^2), R_total = R + (1-R)^2 R tau^2/(1-R^2 tau^2), tau = exp(-alpha d), alpha = 4 pi k / lambda (normal incidence, k << n) | 1e-12 (the interface R uses n only) |
+| `Admittance_QuarterWaveLayer_EndsAtNSquaredOverSubstrate` | Macleod admittance diagram: a quarter-wave layer of index n on a substrate of admittance eta_s ends at Y = n^2 / eta_s; r = (eta0 - Y)/(eta0 + Y) | 1e-12 |
+| `AntiReflectionFront_LeavesTheBackFaceReflection` | A quarter-wave layer n = sqrt(n_s) on a substrate removes the front reflection at the design wavelength (Macleod ch. 3): R1 = R1' = 0, T1 = T1' = 1, so R_total = R of the bare back face = 0.04 and T = 0.96 | 1e-12 |
+| `BareSlab_Lossless_MatchesTheIncoherentClosedForm` | Bare lossless slab (Born and Wolf 7.6, incoherent sum of the multiple reflections): R_total = 2R/(1+R), T = (1-R)^2/(1-R^2) = (1-R)/(1+R), R = ((n-1)/(n+1))^2 | 1e-12 |
+| `BareSlab_Oblique_UsesTheFresnelCoefficientOfEachFace` | Fresnel equations for s polarisation at 40 degrees in the incoherent slab formula: T = (1-R)^2/(1-R^2) with R = rs^2 | 1e-12 |
+| `Ellipsometry_BareSubstrate_HasZeroPsiAtBrewster` | Brewster angle atan(n2/n1): r_p = 0 so psi = 0; the ellipsometry sign has Delta = 180 degrees below and 0 above (Azzam and Bashara) | 1e-9 |
+| `FrontAndBackStacks_ConserveEnergy` | Energy conservation R + T + A = 1 of the incoherent sum for lossless front and back quarter-wave mirrors, and A > 0 when the back stack has an absorbing layer | 1e-12 |
+| `LidtRanking_ReadsCatalogueBandGaps_AndExplicitOnesWin` | F_th = c Eg^p (tau/tau_ref)^0.3 (Mero et al., PRB 71, 115109, 2005): the ranking sorts layers by F_th over the peak local intensity; band gaps come from the request, else the catalogue (status kept), else an unverified table | 1e-12 |
+| `MapBandLossBudget_AgreeWithClosedForms` | Fresnel reflectance of one interface; R + T = 1; the map of a single interface equals the closed form at every angle; flat band average equals R; closure of the loss budget with a lossy layer | 1e-9 |
+| `MaterialCommand_ReturnsIndexEpsilonAndBandGap` | Sellmeier fused silica catalogue index through ThinFilm.ComplexIndex; epsilon = (n + ik)^2 = n^2 - k^2 + 2 i n k; the catalogue band gap with its status | 1e-12 |
 
 ## CoatingCarrierReferenceTests
 

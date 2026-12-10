@@ -9,7 +9,7 @@ descriptions (typed dictionaries, so editors complete the keys) and returns NumP
 >>> r["s"]["gdd_fs2"].shape
 (200,)
 
-Functions: :func:`response` (R, T, A, phase, group delay, GDD, TOD, s-p phase), :func:`field_map` (|E|^2 per layer, stored energy, Level 1 Kerr weight, see :func:`n2_leff` and :func:`mirror_report`,
+Functions: :func:`response` (R, T, A, phase, group delay, GDD, TOD, s-p phase; ``substrate_slab=`` adds the incoherent thick-substrate sum), :func:`material` (n, k, epsilon, band gap of a catalogue material), :func:`field_map` (|E|^2 per layer, stored energy, Level 1 Kerr weight, see :func:`n2_leff` and :func:`mirror_report`,
 absorbed fraction), :func:`penetration` (effective depth per material, Wigner delay), :func:`emulate_measurement` (spectrophotometer and
 white-light interferometer at a stated resolution), :func:`causal_complete` (minimum phase from a reflectance table).
 Design generators (each returns a :class:`Design` with an ordinary ``stack`` that every analysis function accepts, plus an ``info`` dictionary of
@@ -31,7 +31,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, TypedDict, Unio
 import numpy as np
 
 __all__ = ["Layer", "StackSpec", "Design", "layer", "stack", "quarter_wave", "response", "field_map", "n2_leff", "mirror_report", "penetration",
-           "emulate_measurement", "causal_complete", "bragg", "chirped", "double_chirped", "gti", "monte_carlo", "register",
+           "emulate_measurement", "causal_complete", "material", "bragg", "chirped", "double_chirped", "gti", "monte_carlo", "register",
            "Carriers", "nonlinear_tmm", "fdtd", "nonlinear_compare", "fit_stack"]
 
 Material = Union[str, Mapping[str, float]]
@@ -134,12 +134,29 @@ def _snake_keys(d: Any) -> Any:
     return d
 
 
-def response(stack: StackSpec, wavelengths_m: Sequence[float], aoi_deg: float = 0.0, pol: str = "both", hold_kx: bool = False) -> Dict[str, Any]:
+def response(stack: StackSpec, wavelengths_m: Sequence[float], aoi_deg: float = 0.0, pol: str = "both", hold_kx: bool = False, *,
+             substrate_slab: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
     """Reflectance, transmittance, absorptance, phase, ``group_delay_fs``, ``gdd_fs2``, ``tod_fs3`` per polarisation (keys ``"s"`` / ``"p"``),
-    plus ``sp_phase_rad`` (phase of r_s minus r_p) for ``pol="both"``. ``hold_kx`` takes the derivatives at fixed transverse wavenumber."""
-    r = _cmd({"command": "coatings.response", "stack": stack, "wavelengthsM": [float(x) for x in wavelengths_m], "aoiDeg": aoi_deg,
-              "pol": pol, "holdKx": hold_kx})
-    return _arrays(_snake_keys(r))
+    plus ``sp_phase_rad`` (phase of r_s minus r_p) for ``pol="both"``. ``hold_kx`` takes the derivatives at fixed transverse wavenumber.
+
+    ``substrate_slab`` treats the substrate as a thick plate whose multiple reflections add in intensity (no interference inside it):
+    ``{"thicknessM": 1e-3}`` for a bare back face, or ``{"thicknessM": 1e-3, "back": {"layers": [...], "designWavelengthM": ..., "medium": "Air"}}``
+    for a coating on the back (layers listed from the substrate side; ``medium`` defaults to the incident medium). Each polarisation then also
+    holds ``incoherent``: ``reflectance``, ``transmittance``, ``absorptance`` (the substrate's k gives the absorption exp(-4 pi k d / lambda cos theta)),
+    and the pieces ``front_reflectance``, ``front_transmittance``, ``front_reflectance_from_substrate``, ``front_transmittance_from_substrate``,
+    ``back_reflectance``, ``back_transmittance`` and ``single_pass_transmission``."""
+    req: Dict[str, Any] = {"command": "coatings.response", "stack": stack, "wavelengthsM": [float(x) for x in wavelengths_m], "aoiDeg": aoi_deg,
+                           "pol": pol, "holdKx": hold_kx}
+    if substrate_slab is not None:
+        req["substrateSlab"] = dict(substrate_slab)
+    return _arrays(_snake_keys(_cmd(req)))
+
+
+def material(name: str, wavelengths_m: Sequence[float], *, epsilon: bool = False) -> Dict[str, Any]:
+    """Refractive index of a catalogue material: ``n`` and ``k`` (extinction) at ``wavelengths_m``, with ``epsilon_re`` / ``epsilon_im`` when
+    ``epsilon=True`` (epsilon = (n + i k)^2), ``n2_m2_per_w``, ``index_model`` and ``bandgap`` (``None`` or ``{"value_ev", "status", "source",
+    "uncertainty"}``; film band gaps are flagged unverified in the catalogue). The command ``coatings.material``."""
+    return _arrays(_snake_keys(_cmd({"command": "coatings.material", "name": name, "wavelengthsM": [float(x) for x in wavelengths_m], "epsilon": epsilon})))
 
 
 def field_map(stack: StackSpec, wavelength_m: float, aoi_deg: float = 0.0, pol: str = "s", points_per_layer: int = 64, incident_points: int = 0) -> Dict[str, Any]:
