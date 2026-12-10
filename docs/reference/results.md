@@ -34,7 +34,7 @@ Top-level keys of `summary.json`:
 
 ## Pulse metrics (`input`, `output`, and per element `pulse`)
 
-energyJ, peakPowerW, fwhmS, rmsWidthS, transformLimitFwhmS, temporalStrehl (peak / TL peak), spectralFwhmM,
+energyJ, peakPowerW, fwhmS, rmsWidthS, transformLimitFwhmS (the shortest pulse the pulse's own spectrum allows: after a nonlinear stage that broadened the spectrum it is shorter than the input's limit, so a pulse can be longer than its limit while the limit itself fell), temporalStrehl (peak / TL peak), spectralFwhmM,
 spectralRmsWidthM, centroidWavelengthM, peakWavelengthM, timeBandwidthProduct, pulseGddS2 / pulseTodS3 (cubic
 fit of the spectral phase above -10 dB), centroidTimeS, edgeEnergyFraction (energy in the outer 5 % of the samples at each end of
 the window, 10 % in total: wrap-around check), peakCount (separate intervals above half maximum: 1 for a single pulse; above 1 the FWHM spans several

@@ -393,6 +393,12 @@ after blurring the simulation to the recording's resolution when the recording i
 elements and other parameters against it, and instrument-response parameters (`instrument:NAME/resolutionM`) can be
 fitted too.
 
+### d-scan: optimum and shortest pulse
+
+The d-scan reports two optima that need not agree. `optimalInsertionM` (glass) or `optimalGddS2` (GDD scan) is the scan value where the integrated SHG
+signal (`shg_total`) is largest; `fwhmAtOptimumS` is the pulse FWHM there. `shortestFwhmS` is the smallest FWHM anywhere in the scan (`fwhm_s`). The
+two are different quantities (the largest signal against the smallest width) and can differ, most when the pulse is not a clean single peak. Use `optimalGddS2` to set the compressor and `shortestFwhmS` as a check on it.
+
 ## Camera
 
 One instrument, `camera`, images the beam. `imaging` says **what** the sensor sees, `sensor` describes the

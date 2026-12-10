@@ -145,7 +145,7 @@ Options and defaults:
 
 ## What to expect
 
-* The FROG error G is the rms difference of the normalised traces on the retrieval grid; below ~5·10⁻³ on clean data.
+* The FROG error G is the rms difference of the normalised traces on the retrieval grid; below ~5·10⁻³ on clean data. It is not a check of the pulse width: a retrieval with G of 10⁻⁵ can still move the retrieved FWHM by a few per cent between restarts or noise seeds. Compare the retrieved FWHM across restarts, and against an independent measure (autocorrelator, spectrum), before quoting it.
 * SHG-FROG cannot tell E(t) from E*(-t): the sign of the spectral phase (the direction of the chirp) is ambiguous.
   PG-FROG and d-scan are not.
 * d-scan needs the fundamental spectrum (the measured spectrum, or `FundamentalOmega` / `FundamentalIntensity` in code).
