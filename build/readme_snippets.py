@@ -1,4 +1,4 @@
-"""Find the runnable Python blocks ("snippets") of a Markdown page: the Python tab of an example's "Run it" section (WP D1).
+"""Find the runnable Python blocks ("snippets") of a Markdown page: the Python tab of an example's "Run it" section.
 
 A snippet is a ```python fence directly preceded by a marker line, at the same indentation (inside a content tab, four spaces)::
 

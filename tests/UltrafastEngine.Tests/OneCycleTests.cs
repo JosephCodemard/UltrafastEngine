@@ -196,7 +196,7 @@ namespace UltrafastEngine.Tests
             // observed 5e-4 (carrier) and 0.70 (envelope)
             var lj = r.Records[0].LossJ;
             Assert.True(lj.TryGetValue("harmonics (out of band)", out double hb) && hb > 0, "the 5th and higher harmonics leave the band and are booked");
-            Assert.True(!lj.TryGetValue("numerical", out double nb) || Math.Abs(nb) < 1e-3 * hb, "booked once, not again as numerical (it was booked twice before WP P11)");
+            Assert.True(!lj.TryGetValue("numerical", out double nb) || Math.Abs(nb) < 1e-3 * hb, "booked once, not again as numerical (it was booked twice before the drive was projected onto positive frequencies)");
             Assert.Less(errCarrier, 0.02, "carrier-resolved field = simple wave (relative to the nonlinear change)");
             Assert.Greater(errEnvelope, 0.2, "the envelope model (no third harmonic) fails the same check");
         }

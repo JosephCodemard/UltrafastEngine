@@ -72,7 +72,7 @@
     },
     "bandgapEv": {
       "valueEv": 3.3,
-      "source": "indicative range 3.2-3.4 eV, indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read)",
+      "source": "indicative range 3.2-3.4 eV, to be checked against the literature; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read)",
       "status": "unverified",
       "uncertainty": "about 0.2 eV; depends on the film's structure (amorphous or crystalline) and on how the gap is defined (Tauc, absorption edge)"
     },
@@ -87,7 +87,7 @@
     },
     "n2Indicative": {
       "valueM2PerW": 1e-18,
-      "source": "Amotchkina et al. (arXiv:1711.08192) remark that the n2 of TiO2 'of 1e-14 cm^2/W' is reported in the literature, citing R. Adair, Phys. Rev. B 39, 3337 (1989) (a paper on crystals; that paper was not read); the work-package note gives 1-2e-18 m^2/W",
+      "source": "Amotchkina et al. (arXiv:1711.08192) remark that the n2 of TiO2 'of 1e-14 cm^2/W' is reported in the literature, citing R. Adair, Phys. Rev. B 39, 3337 (1989) (a paper on crystals; that paper was not read); an indicative order of 1-2e-18 m^2/W is on record",
       "status": "unverified",
       "uncertainty": "order of magnitude; not used by the engine (`n2` stays 0, not set)"
     }

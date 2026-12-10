@@ -1,4 +1,4 @@
-"""Check the structure and metadata of the example folders that have an ``example.json`` (WP9). It does not run the examples.
+"""Check the structure and metadata of the example folders that have an ``example.json``. It does not run the examples.
 
     python build/example_lint.py            # every docs/examples/**/example.json; exit 1 on any problem
     python build/example_lint.py PATH ...   # only these example folders
@@ -13,7 +13,7 @@ For each converted folder the linter checks:
   label (``**The story.**``, ``**Layout**``, ``**Run it**``, ``**What it shows.**``, ``**Limits.**``, ``Story:``);
 * it has the headings ``## What it models``, ``## Run it``, ``## What you get`` and ``## Limits`` in this order;
 * it has a ``bash`` block that runs the script, and every relative link and image of the README exists;
-* with ``"python": true`` in ``example.json`` (optional key, default false; set it when the README gets its Python tab, WP D1): the
+* with ``"python": true`` in ``example.json`` (optional key, default false; set it when the README gets its Python tab): the
   a content tab ``=== "CLI"`` followed by a tab
   ``=== "Python"``, and in the Python tab at least one snippet (a ```python fence directly after the line ``<!-- snippet -->``;
   ``build/readme_snippets.py``). ``python/tests/test_readme_snippets.py`` runs the snippets.

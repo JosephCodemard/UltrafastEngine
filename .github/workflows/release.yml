@@ -185,7 +185,7 @@ jobs:
           # run a copy outside the checkout: the script prefers python/src next to it, which has no engine library; a user runs it against the installed wheel
           cp docs/examples/GettingStarted/quickstart/quickstart.py "$RUNNER_TEMP/quickstart.py"
           "$RUNNER_TEMP/venv/bin/python" "$RUNNER_TEMP/quickstart.py"
-      - name: "Collect the wheels for PyPI and check them with twine (wheels only, decision E5)"
+      - name: "Collect the wheels for PyPI and check them with twine (wheels only)"
         run: |
           set -e
           python -m pip install twine

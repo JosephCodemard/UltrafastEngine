@@ -1,4 +1,4 @@
-"""The pure-Python coating calculators (``ultrafast_coatings.analysis``, work package B13): analytic references (quarter-wave admittance,
+"""The pure-Python coating calculators (``ultrafast_coatings.analysis``): analytic references (quarter-wave admittance,
 Fresnel and Brewster for the ellipsometry, a single interface, flat averages, closure of the loss budget) and the structure of the results."""
 import sys
 from pathlib import Path

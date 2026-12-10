@@ -1,4 +1,4 @@
-"""WP-3: one version everywhere, the release workflow's gates, the example lint and the public roadmap. No engine, no network."""
+"""One version everywhere, the release workflow's gates, the example lint and the public roadmap. No engine, no network."""
 import importlib
 import json
 import re
@@ -102,7 +102,7 @@ def test_workflow_runs_only_on_tags_and_by_hand():
 # ----------------------------------------------------------------- example lint
 def test_wave_one_examples_pass_the_lint():
     folders = example_lint.find_folders([])
-    assert len(folders) >= 16                      # 14 of wave 1, quickstart and spm-plate (WP D1); the D2 WPs add the rest
+    assert len(folders) >= 16                      # 14 of wave 1, quickstart and spm-plate; later examples add the rest
     assert {"AdaptiveOptics", "Branched", "DigitalTwin", "Fibres", "GettingStarted"} <= {f.parent.name for f in folders}
     for f in folders:
         assert example_lint.lint_folder(f) == []

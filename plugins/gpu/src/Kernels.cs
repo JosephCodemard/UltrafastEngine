@@ -11,7 +11,7 @@ namespace UltrafastEngine.Plugins.Gpu
     public static class Kernels
     {
         /// <summary>The whole kernel source (header + body), compiled once per device context.</summary>
-        public const string Source = Header + Body + RateKernels.Body;   // RateKernels.cs: the rate-equation gain kernels (double only, WP G5)
+        public const string Source = Header + Body + RateKernels.Body;   // RateKernels.cs: the rate-equation gain kernels (double only)
 
         /// <summary>Suffix of the kernels of the single-precision program (the same <see cref="Body"/> compiled with -D UF_SINGLE:
         /// real = float, no double anywhere, so it builds on FP32-only devices such as Apple GPUs).</summary>
@@ -375,7 +375,7 @@ KERNEL void UF(uf_env_raman_mul)(G cplx* C, G const cplx* K, G const cplx* Kb, i
    raman: 0 none, 1 scalar (C0), 2 vector (C0..C4); C already convolved (multiply by dt).
    rot: 0 none, 1 scalar, 2 vector -- the orientational index changes (EnvelopeProblem.Nonlinear), Q already convolved
    (centred order, padded length m): dnx += Q0, dny += Q1, coupling dnxy = Q2.
-   Cubic (m3m) Kerr anisotropy (WP X3, EnvelopeProblem.AddCubicTerm): sg = sigma scales the isotropic electronic share by 1 - sigma,
+   Cubic (m3m) Kerr anisotropy (EnvelopeProblem.AddCubicTerm): sg = sigma scales the isotropic electronic share by 1 - sigma,
    kc = k0 n2 (1 - fR) sigma / Aeff (0 = off) and cu = the transverse components of the three cubic axes (ux0, uy0, ux1, uy1, ux2, uy2). */
 KERNEL void UF(uf_env_kerr)(G const cplx* T, G const cplx* C, int n, int scalar, int raman, real invA, real k0, real n2,
                         real fR, real dt, real cc, G cplx* R, G real* P, G real* D, G real* part, int po,
@@ -454,7 +454,7 @@ KERNEL void UF(uf_env_kerr)(G const cplx* T, G const cplx* C, int n, int scalar,
     if (LID == 0) part[po + GRP] = sm[0];
 }
 
-/* WP K8a, the second half of the Hermitian weighted Kerr term (EnvelopeProblem.WeightedHalf), one polarisation: R[i] = i k0 dn T2[i] / 2 with
+/* The second half of the Hermitian weighted Kerr term (EnvelopeProblem.WeightedHalf), one polarisation: R[i] = i k0 dn T2[i] / 2 with
    dn = n2 |T[i]|^2 invA from the unweighted field T and T2 = F^-1[g A]. */
 KERNEL void UF(uf_env_kerr_w)(G const cplx* T, G const cplx* T2, int n, real invA, real k0, real n2, G cplx* R)
 {
@@ -551,8 +551,8 @@ KERNEL void UF(uf_scale_real_mod)(G cplx* a, G const real* f, int flen, int len)
 }
 
 /* ---------------------------------------------------------------- spatial (SpatialEnvelopeProblem; Crystals.Chi2Problem on a transverse basis) */
-/* layout: component c, transverse point m, sample i at c * block + m * n + i (block = M n). In both programs since WP G7 (spatial
-   mixed / single precision); the double program computes exactly what it did before. */
+/* layout: component c, transverse point m, sample i at c * block + m * n + i (block = M n). In both programs (the spatial
+   mixed / single precision one too); the double program computes exactly what it did before. */
 
 /* a[idx] *= scale[row mod M] (or / scale when inv), row = idx / n */
 KERNEL void UF(uf_rowscale)(G cplx* a, G const real* scale, int n, int M, int len, int inv)
@@ -603,7 +603,7 @@ KERNEL void UF(uf_sp_kerr)(G const cplx* T, G const cplx* C, int block, int vect
                        G const cplx* U, int user, real sg, real kc, G const real* cu, G const cplx* Dd, int disp)
 {
     int h = n >> 1;
-    real el = (RL(1.0) - fR) * (RL(1.0) - sg);   /* isotropic share of the electronic Kerr response (WP X3: sg = cubic anisotropy sigma) */
+    real el = (RL(1.0) - fR) * (RL(1.0) - sg);   /* isotropic share of the electronic Kerr response (sg = cubic anisotropy sigma) */
     for (int i = GID; i < block; i += GSZ) {
         cplx ax = T[i];
         cplx ay = vector ? T[block + i] : C2(RL(0.0), RL(0.0));
@@ -657,7 +657,7 @@ KERNEL void UF(uf_sp_kerr)(G const cplx* T, G const cplx* C, int block, int vect
         }
         R[i] = nx;
         real p = ix + iy;
-        /* the peak index change includes the frequency-resolved Drude term (WP MB4; applied to the rate in the spectral domain) */
+        /* the peak index change includes the frequency-resolved Drude term (applied to the rate in the spectral domain) */
         cplx nxp = nx, nyp = ny;
         if (disp) { cplx dd = Dd[i]; cplx f = C2(-k0 * dd.y, k0 * dd.x); nxp = cadd(nx, cmul(f, ax)); if (vector) nyp = cadd(ny, cmul(f, ay)); }
         cplx sx = cmul(cconj(ax), nxp);
@@ -985,7 +985,7 @@ KERNEL void uf_chi2_plasma_add(G const cplx* T, int n, int K, G const double* pr
     if (LID == 0) part[GRP] = sm[0];
 }
 
-/* ---- plasma in spatial envelope elements (WP MB4; Transverse.SpatialEnvelopeProblem.Nonlinear with PlasmaResponse.Run per transverse point;
+/* ---- plasma in spatial envelope elements (Transverse.SpatialEnvelopeProblem.Nonlinear with PlasmaResponse.Run per transverse point;
    Physics.PlasmaDeviceSpec). Layout: point m, sample i at m n + i (block = M n); the intensity is |Ex|^2 + |Ey|^2 (W/m^2, no area).
    uf_sp_plasma_rate: per (point, sample) the intensity and the rate of each channel: closed form for MPI and Keldysh (uf_ion_rate, prm: 24
    doubles per channel, slot 0 = kind 0 MPI / 1 Keldysh / 2 table), else the ln W / ln I table (Catmull-Rom, as uf_plasma_rate); with drift

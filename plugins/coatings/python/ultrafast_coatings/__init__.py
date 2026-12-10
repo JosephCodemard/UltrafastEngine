@@ -16,11 +16,11 @@ Design generators (each returns a :class:`Design` with an ordinary ``stack`` tha
 numbers evaluated by the core): :func:`bragg`, :func:`chirped`, :func:`double_chirped` (``pair=True`` adds a complementary ``partner``), :func:`gti`.
 :func:`monte_carlo` draws manufacturing errors (thickness, index) and returns statistics of R, group delay and GDD, the group-delay resonances and
 the delta-method standard deviation.
-Calculators (work package B13, module ``analysis``): :func:`admittance_locus`, :func:`phase_thickness_table`, :func:`ellipsometry`, :func:`angle_wavelength_map`,
+Calculators (module ``analysis``): :func:`admittance_locus`, :func:`phase_thickness_table`, :func:`ellipsometry`, :func:`angle_wavelength_map`,
 :func:`band_average`, :func:`bandwidth_above`, :func:`cone_average`, :func:`layer_loss_budget`, :func:`lidt_ranking`.
-Reverse engineering (work package K10): :func:`fit_stack` fits a measured R(lambda) and GDD with an ensemble of stacks and returns the spread of
+Reverse engineering: :func:`fit_stack` fits a measured R(lambda) and GDD with an ensemble of stacks and returns the spread of
 gamma_c(lambda) = n2 Leff, the peak field enhancement and the damage-limiting layer (the layers themselves are not unique).
-Nonlinear validation levels (work package K9): :func:`nonlinear_tmm` (Level 2, quasi-static nonlinear transfer matrix), :func:`fdtd` (Level 3, 1-D
+Nonlinear validation levels: :func:`nonlinear_tmm` (Level 2, quasi-static nonlinear transfer matrix), :func:`fdtd` (Level 3, 1-D
 nonlinear FDTD) and :func:`nonlinear_compare` (Levels 1, 1.5, 2 and 3 on one pulse).
 Units: metres, degrees, femtoseconds in the key names (``group_delay_fs``, ``gdd_fs2``, ``tod_fs3``).
 """
@@ -309,7 +309,7 @@ def fit_stack(wavelengths_m: Sequence[float], *, reflectance: Optional[Sequence[
               carrier_wavelength_m: Optional[float] = None, output_wavelengths_m: Optional[Sequence[float]] = None,
               n2_m2_per_w: Optional[Mapping[str, float]] = None, relative_threshold: Optional[Mapping[str, float]] = None) -> Dict[str, Any]:
     """Reverse engineering: an ensemble of stacks that reproduce a measured reflectance and GDD (and / or group delay), with the spread of the
-    Level 1 coefficient gamma_c(lambda) = n2 Leff (m^3/W) of each member (work package K10).
+    Level 1 coefficient gamma_c(lambda) = n2 Leff (m^3/W) of each member.
 
     The candidates are compared with the data after the instrument (``resolution_m``: spectrophotometer slit FWHM; ``window_fs``: white-light
     interferometer window; as :func:`emulate_measurement`), so unresolved ripple is never fitted; the group delay is compared up to a constant.

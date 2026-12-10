@@ -367,7 +367,7 @@ def test_tiled_array_lobe_fractions_match_the_array_factor_for_in_phase_and_chec
         assert got["central_lobe_fraction"] + got["grating_lobe_fraction"] <= 1 + 1e-9
 
 
-# ----------------------------------------------------------------------------------------------- SLM pixels on the engine grid (WP7)
+# ----------------------------------------------------------------------------------------------- SLM pixels on the engine grid
 def _blaze_total(period, offset_m, n=64, dx=40e-6, lam=800e-9, f=0.2, w=0.5e-3):
     """Total focal-plane fluence of an ideal sawtooth of ``period`` pixels, over that of a flat phase map, and the run's warnings."""
     from ultrafast_ao import Slm
@@ -389,7 +389,7 @@ def _blaze_total(period, offset_m, n=64, dx=40e-6, lam=800e-9, f=0.2, w=0.5e-3):
 @pytest.mark.parametrize("period", [8, 16])
 def test_slm_pixels_on_the_grid_points_keep_all_the_light_of_a_blaze_and_half_a_pixel_off_keeps_cos_squared(period):
     """The engine grid has a sample on the axis; an even panel has a pixel edge there, so with pitch = grid step every grid cell averages two pixels and a blaze of P pixels
-    per period keeps cos^2(pi / P) of its light (0.854 at 8, 0.962 at 16: the SLM-against-Fourier finding of WP7). Shifted by half a pixel the cell centres sit on the grid
+    per period keeps cos^2(pi / P) of its light (0.854 at 8, 0.962 at 16: the SLM-against-Fourier finding). Shifted by half a pixel the cell centres sit on the grid
     points and no light is lost (1e-6); the unaligned case warns."""
     dx = 40e-6
     straddled, warn = _blaze_total(period, 0.0)
@@ -414,7 +414,7 @@ def _tile_axis_fluences(n, f):
 
 
 def test_tiled_array_identical_tiles_reach_the_axis_alike_only_when_the_lens_is_resolved():
-    """WP7 (SPGD ended at 1.02 of the in-phase value): the 7 tiles are identical, so their axis fluences must be equal. On 128 cells over 10 mm at f = 0.5 m the lens phase at a
+    """(SPGD ended at 1.02 of the in-phase value): the 7 tiles are identical, so their axis fluences must be equal. On 128 cells over 10 mm at f = 0.5 m the lens phase at a
     tile 3 mm out changes by 3.7 rad per cell (more than pi): the lens is aliased and the axis fluences differ by a factor of 56, so the zero-piston sum is not the maximum. With
     f = 1 m on 128 cells (1.9 rad per cell) or 256 cells at f = 0.5 m they agree to 1e-3."""
     assert _tile_axis_fluences(128, 0.5).max() / _tile_axis_fluences(128, 0.5).min() > 10

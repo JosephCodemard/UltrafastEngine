@@ -55,12 +55,12 @@ namespace UltrafastEngine.Tests
             Assert.Greater(offset, 0.3, "the default lattice is snapped away from the carrier (fraction of a step), so the test means something");
             Assert.Close(W(lam), g.ReportOmega, 1e-15, 0, "the requested carrier is the grid's carrier (FrameOmega)");
             double tc = TemporalCentroid(r.Output);
-            Assert.Less(Math.Abs(tc), 1e-18, "the soliton stays at T = 0 (before WP P9: 1.13 fs)");
+            Assert.Less(Math.Abs(tc), 1e-18, "the soliton stays at T = 0 (before the frame followed the pulse carrier: 1.13 fs)");
             var pw = PulseMetrics.TemporalPower(r.Output);
             double num = 0, den = 0;
             for (int i = 0; i < g.N; i++) { double s = 1 / Math.Cosh(g.Time[i] / t0), d = pw[i] - p0 * s * s; num += d * d; den += p0 * p0 * s * s * s * s; }
             Assert.Less(Math.Sqrt(num / den), 1e-4, "|A|^2 = P0 sech^2(T/T0) after 5 L_D (relative L2)");
-            Assert.Close(p0, pw.Max(), 1e-4, 0, "peak power kept (before WP P9: 0.27 % low)");
+            Assert.Close(p0, pw.Max(), 1e-4, 0, "peak power kept (before the frame followed the pulse carrier: 0.27 % low)");
             var u = Run(false);
             var pu = PulseMetrics.TemporalPower(u.Output);
             Assert.Close(pu.Max(), pw.Max(), 1e-5, 0, "snapped and unsnapped lattices give the same peak");

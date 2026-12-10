@@ -140,7 +140,7 @@
    "key": "autoGridTau18psVsModelTV",
    "expected": 0,
    "tolerance": 0.002,
-   "source": "regression of the 2026-11 grid-planner fix (was repro_1.py)"
+   "source": "regression of the grid-planner fix"
   },
   {
    "id": "a fixed 120 ps window too short for tau = 18 ps now gives the 'Grid looks too small' warning",
@@ -148,7 +148,7 @@
    "key": "fixedShortWindowWarns",
    "expected": 1,
    "tolerance": 0.01,
-   "source": "regression of the 2026-11 grid-planner fix"
+   "source": "regression of the grid-planner fix"
   },
   {
    "id": "built-in CS2: low-frequency side carries about 90 % of the energy (ps pulse, 90 % delayed response)",

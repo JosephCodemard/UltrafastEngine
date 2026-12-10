@@ -1,4 +1,4 @@
-"""``ultrafast-mcp``: a local MCP server on stdio (decision E8: workspace-sandboxed, hand-written JSON-RPC 2.0, no ``mcp`` package).
+"""``ultrafast-mcp``: a local MCP server on stdio (workspace-sandboxed, hand-written JSON-RPC 2.0, no ``mcp`` package).
 
 Run it with ``ultrafast-mcp --workspace DIR`` (or ``python -m ultrafast.mcp``). It reads one JSON-RPC message per line from stdin and writes one per
 line to stdout; nothing else is ever written to stdout (logs go to stderr). Speaks both protocol eras: the stateless revision 2026-07-28

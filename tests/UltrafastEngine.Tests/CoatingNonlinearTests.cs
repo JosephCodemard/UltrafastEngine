@@ -132,7 +132,7 @@ namespace UltrafastEngine.Tests
         }
         private static JsonObject Conductor() => O("n", 1e-3, "k", 1e7);
 
-        [Test(Category = "transform", Reference = "WP K8a acceptance: one thick layer matched to the incident medium in front of a perfect conductor is bulk SPM: B = 6 k0 n2 I L (two passes of SPM, each with twice the cross-phase of the counter-propagating wave of the standing wave; Agrawal, Nonlinear Fiber Optics, XPM factor 2), and the output field equals a core bulk element of length L with n2 x 6, with and without self-steepening", Tolerance = "1e-6 (n2 Leff, B); 2e-4 of the peak field (the standing-wave overlap of omega and omega_c changes by 1e-4 over the 1 ps pulse's band)")]
+        [Test(Category = "transform", Reference = "acceptance: one thick layer matched to the incident medium in front of a perfect conductor is bulk SPM: B = 6 k0 n2 I L (two passes of SPM, each with twice the cross-phase of the counter-propagating wave of the standing wave; Agrawal, Nonlinear Fiber Optics, XPM factor 2), and the output field equals a core bulk element of length L with n2 x 6, with and without self-steepening", Tolerance = "1e-6 (n2 Leff, B); 2e-4 of the peak field (the standing-wave overlap of omega and omega_c changes by 1e-4 over the 1 ps pulse's band)")]
         public void ThickLayerOnAConductor_IsBulkSpm()
         {
             // L = 14 half-waves in the layer: the standing wave fills whole periods, so int |E|^4 dz = 6 L exactly

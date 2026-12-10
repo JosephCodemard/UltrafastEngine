@@ -103,7 +103,7 @@ def system_1d(nb=NBOUNCE, gdd=GDD_MIRROR):
     return b.system("schulte-mpc-1d", els, coatings=co)
 
 
-SNAP_CARRIER = False      # carrier exactly at the requested 1030 nm; the snapped default differs by 1.4 % in the bandwidth through the transverse spectral sampling, not the carrier (README, WP P9)
+SNAP_CARRIER = False      # carrier exactly at the requested 1030 nm; the snapped default differs by 1.4 % in the bandwidth through the transverse spectral sampling, not the carrier (README)
 
 
 def spec(e_j, snap=None):

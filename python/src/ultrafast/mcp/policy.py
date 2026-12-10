@@ -1,4 +1,4 @@
-"""What the MCP server refuses (decision E8: local, workspace-sandboxed, no code from the agent).
+"""What the MCP server refuses (local, workspace-sandboxed, no code from the agent).
 
 Every refusal is a :class:`Refused` with a message that says what to do instead; the server returns it as a tool result with
 ``isError: true`` (not as a protocol error), so the agent reads it and corrects the call.

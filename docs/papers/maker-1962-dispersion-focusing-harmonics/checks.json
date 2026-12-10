@@ -65,7 +65,7 @@
    "key": "kdpPhiLaw_fractionOffBy1pct",
    "expected": 0,
    "tolerance": 0.05,
-   "source": "p. 21 (symmetry); fixed in the engine 2026-11 (B8)"
+   "source": "p. 21 (symmetry); fixed in the engine"
   },
   {
    "id": "a focused beam is broader in angle than a collimated one",

@@ -7,7 +7,7 @@
 Chain (Fig. 1 of the paper): linear x input -> QWP1 (axis alpha) -> CS2 Kerr cell -> QWP2 (axis perpendicular to QWP1)
 -> crossed polariser.  All of it runs as engine elements (waveplate, bulk, waveplate, polarizer); no Jones shortcut.
 
-CS2 (since 2026-11 a built-in material, used in section 4 of main()).  The paper's Eq. (1) model (instantaneous Kerr effect only) is run with a user material:
+CS2 (now a built-in material, used in section 4 of main()).  The paper's Eq. (1) model (instantaneous Kerr effect only) is run with a user material:
   * index: Sellmeier-type formula of Kedenburg et al., Opt. Mater. Express 2, 1588 (2012), 20 C, 0.5-1.6 um, as published on
     refractiveindex.info (CC0): n^2 = 1 + 1.50387 l^2 / (l^2 - 0.03049), l in um.  NOT from either paper.
   * n2 = 3e-19 m^2/W: the value the paper quotes (p. 1838, "n2 = (3 +- 0.6) 1e-19 m^2/W", citing Ganeev 2004), used as an
@@ -145,7 +145,7 @@ def split_step_check(ch, b, steps=400):
 
 
 def anisotropic_fraction_check():
-    """Regression of the 2026-11 fix (old repro_1.py): the NER chain with a user delayed response of kind 'expression' must depend on
+    """Regression of the fix: the NER chain with a user delayed response of kind 'expression' must depend on
     anisotropicFraction (it was silently ignored), and the value 1.5 of a purely orientational response must be accepted (was an error)."""
     lam = 800e-9
     def t(b):
@@ -330,7 +330,7 @@ def main():
     # grid adequacy at the highest intensity of the sweep (Chain.run drops the summary, so look directly)
     rg = uf.run(system(12.5, 808e-9, 2e-3, builtin=True), spec(808e-9, 70e-15, k_n2 * ints_b.max() * 1e13 / bi.b_per_j, bi.n, bi.window))
     num["builtinGridWarningsAtTopIntensity"] = float(sum("Grid" in w for w in rg.summary["warnings"]))
-    # anisotropicFraction acts on a delayed response of kind 'expression', and 1.5 (purely orientational) is accepted (was repro_1.py, fixed 2026-11)
+    # anisotropicFraction acts on a delayed response of kind 'expression', and 1.5 (purely orientational) is accepted (fixed)
     num.update(anisotropic_fraction_check())
     num["curveBuiltinSweep"] = {"x": ints_b, "y": tb_bi}
     num["curveEng"] = {"x": alphas, "y": eng[:, int(np.argmin(np.abs(bs - 4 * math.pi)))]}

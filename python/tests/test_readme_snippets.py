@@ -1,4 +1,4 @@
-"""The Python tabs of the example READMEs run (WP D1).
+"""The Python tabs of the example READMEs run.
 
 Every ``docs/examples/<Group>/<name>/README.md`` is searched for snippets: a ```python fence directly after a line ``<!-- snippet -->``
 (``<!-- snippet slow -->``: only with ``ULTRAFAST_SLOW=1``); the parser and the convention are in ``build/readme_snippets.py``.

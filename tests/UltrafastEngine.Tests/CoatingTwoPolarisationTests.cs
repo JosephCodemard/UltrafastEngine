@@ -66,7 +66,7 @@ namespace UltrafastEngine.Tests
 
         // ------------------------------------------------------------------ (5) regression: one polarisation is unchanged
 
-        [Test(Category = "transform", Reference = "regression: a single-polarisation run (12-pair stack at 2 deg, Kerr + 4-photon carriers + linear r, self-steepening, two bounces) gives the numbers the code gave before WP B1 (stored 2026-12-07; Level 1 carriers, the model of that code)", Tolerance = "1e-10 relative")]
+        [Test(Category = "transform", Reference = "regression: a single-polarisation run (12-pair stack at 2 deg, Kerr + 4-photon carriers + linear r, self-steepening, two bounces) gives the numbers the code gave before two polarisations were supported (stored values; Level 1 carriers, the model of that code)", Tolerance = "1e-10 relative")]
         public void OnePolarisation_IsUnchangedByTheTwoPolarisationPath()
         {
             JsonObject Op() => O("kind", "coating", "stack", QwStack(), "n2M2PerW", QwN2(), "aoiDeg", 2.0, "areaM2", Area,
@@ -271,7 +271,7 @@ namespace UltrafastEngine.Tests
 
         // ------------------------------------------------------------------ (2b) the long bulk plate
 
-        [Test(Category = "transform", Reference = "VERIFIED 2026-12-07: the 1e-6 difference to a LONG core bulk plate (12 m, 24 m of n = 1.45) is the arithmetic of the plate's huge linear phase, not the Kerr term or the stepper: at 24 m the field differs by 1.52e-6 (tolerance 1e-6), 1.39e-6 (1e-8), 1.40e-6 (1e-10); at 12 m 8.8e-7, 7.0e-7, 7.0e-7; the floor follows n L (n = 1 at 24 m: 7.4e-7; 10 um: 1.2e-12) and is a phase ramp in time of 9.2e-6 rad/ps at 24 m (4.6e-6 at 12 m, linear in L; a common phase of 1e-7 rad only): a delay of the output of about 1e-18 s in a 116 ns frame, i.e. rounding of the carrier / group-delay terms (2e8 rad) of the bulk element's frame. No core change", Tolerance = "3e-6 at 12 m (floor 7e-7, equal for tolerance 1e-8 and 1e-10 to 1 %)")]
+        [Test(Category = "transform", Reference = "Checked: the 1e-6 difference to a LONG core bulk plate (12 m, 24 m of n = 1.45) is the arithmetic of the plate's huge linear phase, not the Kerr term or the stepper: at 24 m the field differs by 1.52e-6 (tolerance 1e-6), 1.39e-6 (1e-8), 1.40e-6 (1e-10); at 12 m 8.8e-7, 7.0e-7, 7.0e-7; the floor follows n L (n = 1 at 24 m: 7.4e-7; 10 um: 1.2e-12) and is a phase ramp in time of 9.2e-6 rad/ps at 24 m (4.6e-6 at 12 m, linear in L; a common phase of 1e-7 rad only): a delay of the output of about 1e-18 s in a 116 ns frame, i.e. rounding of the carrier / group-delay terms (2e8 rad) of the bulk element's frame. No core change", Tolerance = "3e-6 at 12 m (floor 7e-7, equal for tolerance 1e-8 and 1e-10 to 1 %)")]
         public void LongBulkPlate_DifferenceDoesNotFollowTheStepperTolerance()
         {
             const int N = 3; const double n2Leff = 2e-19, L = 12.0, fwhm = 200e-15;

@@ -1,4 +1,4 @@
-"""Design calculators of the coatings plugin in pure Python (work package B13): admittance locus and phase-thickness table, ellipsometry,
+"""Design calculators of the coatings plugin in pure Python: admittance locus and phase-thickness table, ellipsometry,
 angle x wavelength maps, band averages and bandwidth, cone averages, per-layer loss budget and a LIDT ranking.
 
 Everything is built on :func:`ultrafast_coatings.response` and :func:`ultrafast_coatings.field_map` (the engine does the transfer matrices);

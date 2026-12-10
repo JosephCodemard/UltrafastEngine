@@ -9,7 +9,7 @@
     paper's 13.9 um (theory) and 14 um (experiment). A tilted plate is modelled by the path d / cos(theta_r) (the engine has no
     oblique incidence); the exact oblique formula dk_z = (4 pi / lambda)(sqrt(n_b^2 - s^2) - sqrt(n_r^2 - s^2)) is shown next to it.
 (2) KDP (Fig. 2): phase-matching angle theta_0 = 52 +- 2 deg, phi_0 = 45 deg, deff ~ sin 2 phi, angular width.
-    (2026-11: the engine's d_eff with an explicit cut now follows sin 2 phi; the old erratic behaviour was fixed, repro_1.py deleted.)
+    (The engine's d_eff with an explicit cut follows sin 2 phi; an earlier erratic behaviour is fixed.)
 (3) Focusing (p. 22): conversion of a focused vs a collimated beam in 1.5 mm KDP (cartesian model, walk-off included).
     The beam sizes are ASSUMPTIONS (the paper gives none): the 'ratio of photon numbers' is compared with the 1/area law only.
 """
@@ -64,7 +64,7 @@ def vals(res):
 def quartz(L):
     el = b.crystal("q", "quartz", float(L), process="shg", type="0", cut={"thetaDeg": 90, "phiDeg": 0},
                    overlap={"model": "planeWave", "radiusM": 1e-3}, chi3=False, deff_pm_per_v=0.3)
-    # default stepper tolerance: since 2026-11 the step is capped by the phase mismatch (<= 0.5 rad per step), so a thick plate
+    # default stepper tolerance: the step is capped by the phase mismatch (<= 0.5 rad per step), so a thick plate
     # (delta k L = 370 rad) is resolved; before, tolerance 1e-11 was needed (old repro_2.py, deleted)
     r = uf.run(b.system("q", [el], materials={"quartz": QUARTZ}), b.run_spec(b.pulse(LAM, 5e-12, energy=1e-6)))
     return vals(r)

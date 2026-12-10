@@ -62,7 +62,7 @@
     },
     "bandgapEv": {
       "valueEv": 6.5,
-      "source": "typical amorphous alumina film, no source fetched (the work-package note lists no value for Al2O3); the Franta et al. table in `indexDatabase` shows the absorption edge in the ultraviolet",
+      "source": "typical amorphous alumina film, no source fetched (no value for Al2O3 is on record); the Franta et al. table in `indexDatabase` shows the absorption edge in the ultraviolet",
       "status": "unverified",
       "uncertainty": "about 1 eV"
     },

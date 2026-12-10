@@ -157,7 +157,7 @@ namespace UltrafastEngine.Tests
         /// Every sample of A_x and A_y agrees within 1e-6 of the peak field (observed 3.6e-7; the XPW peak is 1.2e-2 of it), the XPW
         /// energy (8.3e-5 of the output) within 1e-4 relative (observed 1.5e-5), the B-integral within 1e-3 (observed 5e-4: the field
         /// form takes the cycle-averaged index from the instantaneous one).</summary>
-        [Test(Category = "physics", Reference = "cross-model: the 1-D vector envelope model with the cubic chi(3) term (WP G1)", Tolerance = "1e-6 of the peak field; XPW energy 1e-4 relative; B 1e-3")]
+        [Test(Category = "physics", Reference = "cross-model: the 1-D vector envelope model with the cubic chi(3) term", Tolerance = "1e-6 of the peak field; XPW energy 1e-4 relative; B 1e-3")]
         public void FieldXpw_LongPulse_EqualsTheEnvelopeResult()
         {
             double L = 0.01, e = EnergyForB(0.04, L, 200e-15);

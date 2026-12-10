@@ -1,4 +1,4 @@
-"""Release system (WP8): component resolution, install.py against a local fake release, the ZOS-API gate, the git sparse path.
+"""Release system: component resolution, install.py against a local fake release, the ZOS-API gate, the git sparse path.
 
 Everything runs on small synthetic releases in a temporary folder (no network, no .NET): the assets are written by the real
 ``build/release_components.py`` writer, the manifest by its ``manifest()``, and the installer is the real ``install.py``.

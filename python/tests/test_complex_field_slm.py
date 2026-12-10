@@ -1,4 +1,4 @@
-"""Complex-field shaping with a phase-only SLM, end to end (WP D4): the example docs/examples/AdaptiveOptics/complex-field-slm.
+"""Complex-field shaping with a phase-only SLM, end to end: the example docs/examples/AdaptiveOptics/complex-field-slm.
 
 A target with amplitude and phase (a Laguerre-Gauss vortex, a Hermite-Gauss pi-step) is written on the `slm` element (256 grey levels) with a Bolduc or a double-phase
 hologram, passed through a 4f relay with a Fourier-plane iris, and compared with the target by a matched filter made of engine elements (a cell map carrying the conjugate

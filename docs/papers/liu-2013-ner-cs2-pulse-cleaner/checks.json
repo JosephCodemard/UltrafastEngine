@@ -108,7 +108,7 @@
    "a": "anisotropicExprT_b0",
    "b": "anisotropicExprT_b1",
    "margin": 0.1,
-   "source": "regression of the 2026-11 fix (old repro_1.py)"
+   "source": "regression of the fix"
   },
   {
    "id": "built-in CS2 sweep ran on an adequate grid (no grid warning at 900 GW/cm2)",

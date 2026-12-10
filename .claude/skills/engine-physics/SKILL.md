@@ -31,7 +31,7 @@ dn_x = n2[(1−fR)(I_x + ⅔ I_y) + fR(h_a ∗ I + h_b ∗ I_x)] (+ user Δn). y
   spectrum (Raman off). Pulse-averaged (polarimeter) azimuth ≈ θ_peak/√2 for a Gaussian.
 * B-integral reported per element = k0 ∫ max_t Δn_eff dz with Δn_eff = Im(Σ A_c* N_c)/(k0 Σ|A_c|²) over samples
   with power > 1e-6 × peak (all χ(3) terms; circular = ⅔ linear).
-* Carrier-resolved field mode (`fieldMode`) is scalar, except in a cubic (σ ≠ 0) crystal: there it is vector (x, y; WP X2) with
+* Carrier-resolved field mode (`fieldMode`) is scalar, except in a cubic (σ ≠ 0) crystal: there it is vector (x, y) with
   P_i = n2(1−fR)(2/3)[(1−σ)(e·e)e_i + σ Σ_a u_a,i (u_a·e)³]/A_eff + cycle-averaged Hellwarth Raman. Its B uses the cycle-averaged index.
 * Steppers: ERK4(3)-IP adaptive (default, tol 1e-6), RK4IP fixed; the step count follows the peak nonlinear rate.
 

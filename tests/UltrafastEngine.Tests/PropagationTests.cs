@@ -187,7 +187,7 @@ namespace UltrafastEngine.Tests
             double t0 = 200e-15, expected = t0 * Math.Sqrt(1 + Math.Pow(4 * Math.Log(2) * gdd / (t0 * t0), 2));
             var outS = PulseMetrics.Summarize(r.Output);
             Assert.Close(expected, outS.FwhmS, 0.01, 0, "stretched FWHM");
-            Assert.Close(tau0, r.FinalArrivalS, 1e-9, 0, "arrival time: the group delay at the pulse carrier (the frame, WP P9), not at the snapped lattice centre");
+            Assert.Close(tau0, r.FinalArrivalS, 1e-9, 0, "arrival time: the group delay at the pulse carrier (the frame), not at the snapped lattice centre");
             Assert.Close(gdd, r.FinalSystem.GddS2, 1e-3, 0, "system GDD");
             Assert.Close(gdd, outS.PulseGddS2, 0.02, 0, "pulse GDD fit");
             Assert.Less(outS.EdgeEnergyFraction, 1e-6, "auto-sized window holds the pulse");

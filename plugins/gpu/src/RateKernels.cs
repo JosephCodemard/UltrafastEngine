@@ -1,4 +1,4 @@
-// RateKernels.cs -- device kernels and host side of the rate-equation gain jobs (WP G5; core: Numerics/RateEquationDevice.cs).
+// RateKernels.cs -- device kernels and host side of the rate-equation gain jobs (core: Numerics/RateEquationDevice.cs).
 //
 // What it does. The jobs of FiberRateEquations and GainCrystal run here with the same arithmetic as the CPU code, in double precision
 // (the block is compiled only into the default program, not the single-precision one, so FP32-only devices and Metal never see it):
@@ -25,7 +25,7 @@ namespace UltrafastEngine.Plugins.Gpu
         /// <summary>The kernels (appended to <see cref="Kernels.Source"/>; double precision only).</summary>
         public const string Body = @"
 #ifndef UF_SINGLE
-/* ---------------------------------------------------------------- rate-equation gain (WP G5): double precision only */
+/* ---------------------------------------------------------------- rate-equation gain: double precision only */
 #ifdef UF_OPENCL
 #define LPTR __local
 #define GSYNC() barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE)

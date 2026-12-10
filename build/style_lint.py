@@ -1,4 +1,4 @@
-"""Lint the docs prose against docs/contributing/style.md (WP B2). The word list, the banned filler and the term list are read from the
+"""Lint the docs prose against docs/contributing/style.md. The word list, the banned filler and the term list are read from the
 tables in that file, never copied here.
 
     python build/style_lint.py                  # scan docs/**/*.md; exit 1 on any hit not in the baseline
@@ -295,7 +295,7 @@ def new_hits(hits: Sequence[Hit], baseline: "Counter[Tuple[str, ...]]") -> List[
 
 
 def write_baseline(hits: Sequence[Hit], path: Path = BASELINE) -> None:
-    head = ("# Hits of build/style_lint.py that exist today (docs/contributing/style.md, WP B2): path, rule, match, hash of the line.\n"
+    head = ("# Hits of build/style_lint.py that exist today (docs/contributing/style.md): path, rule, match, hash of the line.\n"
             "# Do not add to this file by hand: fix the prose, then run `python build/style_lint.py --update-baseline`.\n")
     path.write_text(head + "".join("\t".join(k) + "\n" for k in sorted(h.key() for h in hits)), encoding="utf-8")
 

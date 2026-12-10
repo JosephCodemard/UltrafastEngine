@@ -80,7 +80,7 @@ namespace UltrafastEngine.Tests
             Assert.Less(GpuSelfTest.StridedFftCheck(s), 1e-13, "strided axis (cartesian transverse FFT)");
         }
 
-        [Test(Category = "gpu", Reference = "WP G3: cuFFT C2C plan for single and mixed precision, cross-check against the double-precision FFT of the same (float-rounded) input", Tolerance = "5e-6 (float rounding)")]
+        [Test(Category = "gpu", Reference = "cuFFT C2C plan for single and mixed precision, cross-check against the double-precision FFT of the same (float-rounded) input", Tolerance = "5e-6 (float rounding)")]
         public void Fft_SinglePrecision_UsesTheVendorPlanWhereThereIsOne_AndIsAsAccurateAsTheBuiltInKernels()
         {
             foreach (var b in AllDevices())
@@ -282,7 +282,7 @@ namespace UltrafastEngine.Tests
             }
         }
 
-        [Test(Category = "gpu", Reference = "WP K1: a linear transform (fitting plugin) between Kerr plates is a spectral multiply between the device runs, not a reason for the CPU fall-back; the result equals the CPU run", Tolerance = "1e-9")]
+        [Test(Category = "gpu", Reference = "a linear transform (fitting plugin) between Kerr plates is a spectral multiply between the device runs, not a reason for the CPU fall-back; the result equals the CPU run", Tolerance = "1e-9")]
         public void LinearTransformBetweenPlates_KeepsThePlatesOnTheDevice()
         {
             var lam = Enumerable.Range(0, 41).Select(i => 400e-9 + i * 90e-9).ToArray();
@@ -300,7 +300,7 @@ namespace UltrafastEngine.Tests
             }
         }
 
-        [Test(Category = "gpu", Reference = "WP K3: the kerr + freeCarriers transform operators run as a thin core segment (Kerr, K-photon plasma with an effective Drude mass) on the device; the result equals the CPU run", Tolerance = "1e-9")]
+        [Test(Category = "gpu", Reference = "the kerr + freeCarriers transform operators run as a thin core segment (Kerr, K-photon plasma with an effective Drude mass) on the device; the result equals the CPU run", Tolerance = "1e-9")]
         public void NonlinearTransformOperators_RunOnTheDevice()
         {
             var tr = O("id", "mirror", "type", "transform");
@@ -331,7 +331,7 @@ namespace UltrafastEngine.Tests
             return O("incident", O("n", 1.0), "substrate", O("n", 1.45), "layers", new JsonArray(layers.ToArray()));
         }
 
-        [Test(Category = "gpu", Reference = "WP K8a acceptance: the Level 1 coating operator (frequency-dependent n2 Leff(omega) of a chirped stack as a spectral weight of the rate, then K-photon carriers (carriers.model \"level1\"), then the stack's reflection) runs both segments on the device; the result equals the CPU run; with the default Level 1.5 carriers (computed on the CPU) the Kerr segment runs on the device and the result equals the CPU run too", Tolerance = "1e-9")]
+        [Test(Category = "gpu", Reference = "acceptance: the Level 1 coating operator (frequency-dependent n2 Leff(omega) of a chirped stack as a spectral weight of the rate, then K-photon carriers (carriers.model \"level1\"), then the stack's reflection) runs both segments on the device; the result equals the CPU run; with the default Level 1.5 carriers (computed on the CPU) the Kerr segment runs on the device and the result equals the CPU run too", Tolerance = "1e-9")]
         public void CoatingOperator_RunsOnTheDevice_AndMatchesTheCpu()
         {
             var tr = O("id", "mirror", "type", "transform");
@@ -373,7 +373,7 @@ namespace UltrafastEngine.Tests
             }
         }
 
-        [Test(Category = "gpu", Slow = true, Reference = "WP K8a acceptance: a 46-pass 1-D multipass cell (air gaps of 1.3 m, beam radius 0.68 mm, 175 fs, 40 uJ at 1030 nm) with the coating operator (chirped stack, Kerr and K-photon carriers, Level 1.5 by default, linear reflection) on every mirror runs in under 30 s on the device; the stack and its depth fields are solved once; the device equals the CPU; Level 1.5 costs at most about 3 times the Level 1 carriers (WP B3b)", Tolerance = "30 s; 1e-9 against the CPU; time ratio 3.5")]
+        [Test(Category = "gpu", Slow = true, Reference = "acceptance: a 46-pass 1-D multipass cell (air gaps of 1.3 m, beam radius 0.68 mm, 175 fs, 40 uJ at 1030 nm) with the coating operator (chirped stack, Kerr and K-photon carriers, Level 1.5 by default, linear reflection) on every mirror runs in under 30 s on the device; the stack and its depth fields are solved once; the device equals the CPU; Level 1.5 costs at most about 3 times the Level 1 carriers", Tolerance = "30 s; 1e-9 against the CPU; time ratio 3.5")]
         public void CoatingCell_46Passes_UnderThirtySecondsOnTheDevice()
         {
             const int passes = 46;
@@ -659,7 +659,7 @@ namespace UltrafastEngine.Tests
             };
         }
 
-        [Test(Category = "gpu", Reference = "WP MB4: cross-check against the CPU solver (SpatialEnvelopeProblem.Nonlinear with PlasmaResponse.Run at every transverse point, DispersiveResponses.AddRate); the device evaluates MPI and Keldysh in closed form, PPT from the ln W / ln I table", Tolerance = "1e-9 (MPI, Keldysh; 1e-15 typical); 1e-4 field, 3e-3 peak density for PPT (table at channel kinks, as the 1-D device path; one step more or less)")]
+        [Test(Category = "gpu", Reference = "cross-check against the CPU solver (SpatialEnvelopeProblem.Nonlinear with PlasmaResponse.Run at every transverse point, DispersiveResponses.AddRate); the device evaluates MPI and Keldysh in closed form, PPT from the ln W / ln I table", Tolerance = "1e-9 (MPI, Keldysh; 1e-15 typical); 1e-4 field, 3e-3 peak density for PPT (table at channel kinks, as the 1-D device path; one step more or less)")]
         public void SpatialPlasma_IonisationInGlassAndGas_MatchesTheCpu()
         {
             // a plate with ionization in the radial model used to run on the CPU (hours for a converged grid)
@@ -689,7 +689,7 @@ namespace UltrafastEngine.Tests
             }
         }
 
-        [Test(Category = "gpu", Reference = "WP MB4: the plasma changes the spatial result (so the parity test checks the plasma kernels), and with compute.precision mixed the element runs in double with a note (the plasma kernels exist in double only)", Tolerance = "1e-9")]
+        [Test(Category = "gpu", Reference = "the plasma changes the spatial result (so the parity test checks the plasma kernels), and with compute.precision mixed the element runs in double with a note (the plasma kernels exist in double only)", Tolerance = "1e-9")]
         public void SpatialPlasma_ChangesTheField_AndRunsInDoubleUnderMixed()
         {
             var devices = AllDevices();
@@ -1197,7 +1197,7 @@ namespace UltrafastEngine.Tests
             Assert.True(OnDevice(one) && Notes(one).Contains("single precision only, used because compute.precision is \"single\""), "a single run uses it and says so: " + Notes(one));
             var (rsys, _) = GpuSelfTest.Problem("radial", 1024, 16, null);
             var sp = Simulation.Run(rsys, Specs.RunSpec.FromJson(Run("single")));
-            Assert.True(OnDevice(sp) && Notes(sp).Contains(GpuBackend.SingleNote), "a spatial Kerr element runs in single precision on it (WP G7): " + Notes(sp));
+            Assert.True(OnDevice(sp) && Notes(sp).Contains(GpuBackend.SingleNote), "a spatial Kerr element runs in single precision on it: " + Notes(sp));
             var gas = SpatialGas(O("backend", "opencl", "device", dev, "gpuMinPoints", 1, "precision", "single"));
             Assert.False(OnDevice(gas), "a spatial element with an orientational response needs double precision on the device: " + Notes(gas));
             Assert.True(Notes(gas).Contains("does not have"), "the note says why: " + Notes(gas));
@@ -1372,7 +1372,7 @@ namespace UltrafastEngine.Tests
                 "grid", O("auto", false, "n", 512, "windowS", 1.2e-12), "compute", compute)));
         }
 
-        [Test(Category = "gpu", Reference = "cross-check: the CPU solver (EnvelopeProblem / SpatialEnvelopeProblem with the cubic chi(3) term, WP X1); XPW efficiency above 1e-4 so that the term matters", Tolerance = "1e-09")]
+        [Test(Category = "gpu", Reference = "cross-check: the CPU solver (EnvelopeProblem / SpatialEnvelopeProblem with the cubic chi(3) term); XPW efficiency above 1e-4 so that the term matters", Tolerance = "1e-09")]
         public void CubicKerrXpw_OneDimensionalAndSpatial_MatchTheCpu()
         {
             var devices = AllDevices();

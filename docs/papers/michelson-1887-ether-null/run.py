@@ -55,7 +55,7 @@ def scan_b(system, run, values):
 
 
 def carrier(system, run, pulse=False):
-    """Carrier angular frequency and input energy. A pulse is built at the requested carrier (since the 2026-11 grid fix), reported as
+    """Carrier angular frequency and input energy. A pulse is built at the requested carrier (since the grid fix), reported as
     outputGrid.reportOmega0; a cw source still sits on a grid line (outputGrid.omega0)."""
     r = uf.run(system, run).summary
     return r["outputGrid"]["reportOmega0" if pulse else "omega0"], r["graph"]["energyInJ"]
