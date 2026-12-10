@@ -210,8 +210,8 @@ The last recorded runs, which the README badges follow:
 
 | check | result |
 |---|---|
-| C# tests (`--slow`, net10.0) | 1131 passed, 0 failed, 2 skipped (no usable second GPU back-end on the test machine) |
-| Python tests (`python/tests`, with pyNLO) | 726 passed, 0 failed (7 skipped: optional cross-checks) |
+| C# tests (`--slow`, net10.0) | 1131 passed, 0 failed, 2 skipped (two HITRAN checks that need ULTRAFAST_HITRAN_BENCH or ULTRAFAST_HITRAN_VALIDATE_DIR); net48 on Mono is run in CI only |
+| Python tests (`python/tests`, with pyNLO) | 791 passed, 0 failed (2 skipped: Windows-only install check, native-library check) |
 | component checks (`tests/components/`) | 1695 of 1695 |
 | paper replications (`docs/papers/`) | 12 paper folders, each with its `paper.json` and comparison |
 | platforms | macOS arm64 (Apple M3, OpenCL and Metal devices), Windows with an NVIDIA RTX 3060 Ti (CUDA and OpenCL), Linux CI (PoCL) |
