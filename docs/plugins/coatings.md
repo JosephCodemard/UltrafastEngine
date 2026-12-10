@@ -693,6 +693,51 @@ resonance) is not covered by the measurement.
 Tests: `CoatingStackTimeTests`, `CoatingLevelOneAndAHalfTests`, `CoatingCarrierReferenceTests`; the experiment itself (all tables, the FDTD resolution check, K, input chirp, Level 2) runs with
 `ULTRAFAST_B3_NOTE=<file>` (`CoatingStackTimeTests.Item3Experiment_WritesTheTables`, about 15 minutes).
 
+## Physical effects: what is modelled and what is not
+
+Effects of the nonlinear coating (the `coating` operator and the validation levels), by level. "Level 1" and "Level 1.5" are the operator's two carrier
+models; "Level 2" is the quasi-static transfer matrix and "Level 3" the 1-D FDTD (see [Validation levels 2 and 3](#validation-levels-2-and-3)).
+
+| effect | modelled? | where and how |
+|---|---|---|
+| Instantaneous Kerr effect (n2) | yes | Levels 1, 2, 3; the weight of the standing wave, a spectral weight and self-steepening |
+| Two polarisations at normal incidence, s and p light at oblique incidence | yes | Level 1 / 1.5 (vector Kerr and the Raman / NER response of the core); oblique incidence with the Jones form of the weights is not yet there |
+| K-photon (multiphoton) ionisation, `order` K and `sigmaK` | yes | Levels 1, 1.5, 2, 3 (Level 2 and 3 without depletion) |
+| K-photon loss (the energy the ionisation takes from the field) | yes | all levels |
+| Depletion of the neutrals | yes | Levels 1 and 1.5; not in Levels 2 and 3 |
+| Avalanche (impact) ionisation | yes | Levels 1 and 1.5 (per depth in Level 1.5); not in Levels 2 and 3 |
+| Recombination / trapping with one rate | yes | Levels 1 and 1.5; not in Levels 2 and 3 |
+| Drude index of the free carriers (phase, blue shift) | yes | all levels; frequency-resolved (1 / omega^2) by default |
+| Inverse bremsstrahlung (free-carrier absorption with a collision time) | yes | Drude with `collisionTimeS`, also one time per layer in Level 1.5; Level 3 has the Drude current with its collision time |
+| Third-harmonic generation by the film's chi3 | Level 3 only | the instantaneous chi3 of the FDTD; the envelope levels do not carry harmonics |
+| Standing-wave enhancement and the time the stack needs to respond (group delay) | yes | Level 1.5 (time-resolved internal field), Levels 2 and 3 |
+| Energy budget (absorption, change of the transmitted light, loss to carriers) | yes | `freeCarrierAbsorbedJ`, `coatingReflectedLossJ`, `coatingTransmittedChangeJ` |
+
+Not modelled today (each is a work package; the table says what happens instead):
+
+| effect | what happens now |
+|---|---|
+| Fluorescence and photoluminescence: absorption into an excited state, then emission over picoseconds to nanoseconds | not modelled; the carriers only decay with one recombination time, and the energy they take is booked as absorbed, not re-emitted |
+| Self-trapped excitons and defect-state trapping (relaxation of the carriers over 100 fs to ps into a state with its own absorption) | not modelled; one recombination rate stands in for it |
+| Keldysh photo-ionisation rate in films (the band gap sets the rate; tunnelling regime) | the K-photon law with a user `sigmaK` (the core's Keldysh rate exists for bulk elements) |
+| Two-photon absorption of a layer without carriers (a standalone absorption) | give it as a K = 2 carrier law |
+| Delayed (Raman / orientational) Kerr response of a film | not modelled; the film's Kerr effect is instantaneous |
+| Saturation of the Kerr effect (n4, n6) and higher-order Kerr terms | not modelled |
+| Chi2 of a film or of an interface (second-harmonic generation, a Pockels effect) | not modelled |
+| Heating and thermal effects (absorbed power, heat diffusion, dn/dT, thermal lens, damage) | not modelled; the calculators rank layers by a band-gap law for the damage threshold only |
+| Electrons and holes with separate densities, hot-electron temperature, carrier diffusion | not modelled; one density per layer, no transport |
+| Externally applied fields (a voltage over a layer: the Pockels, Kerr and carrier-injection effects) | no input for it yet (see below) |
+| Oblique-incidence Jones form of the nonlinear weights, Levels 2 and 3 at oblique incidence | normal incidence only |
+| Level 3 with dispersive layers, with depletion, avalanche or recombination | nondispersive layers at the carrier index; no depletion |
+
+### Adding your own index change (a voltage over a layer)
+
+The engine does not yet take an externally computed index change for a layer. Today you can do two things. For a static change (a bias that is
+constant over the pulse), give the stack a material whose index you computed yourself (`n` plus the change; a `materials` entry of the system file or a
+table), and every level sees it. For a change that follows the pulse or a drive signal, there is no input yet: it needs a per-layer, time-dependent
+complex index term that is added to the engine's own index, n = n_engine + n_extra(t), at every level. This is a planned extension, not a
+current feature.
+
 ## Limits
 
 * The derivative stencils step 1e-4 of omega: a group delay above about 4 ps at 1 µm, or a feature narrower than about 0.4 nm, is not resolved.
