@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Free carriers: warning for the slow frequency-resolved Drude term on long windows (same results)**
+- New: when `frequencyResolved` is on (the default), no `collisionTimeS` is set and the time window exceeds 10 ps, the `freeCarriers` operator and the Level 1 carriers of a `coating` warn once per run: the explicit stepper needs steps in proportion to the window (4 times the time at 6 ps, 8.5 at 12 ps, 17 at 24 ps, 38 at 48 ps) and can end with a non-finite density from 96 ps. The warning names the element and the fixes: set `collisionTimeS` (for example 1e-15 s), shorten the window, or set `frequencyResolved` to false. A run that does end with a NaN or infinite peak density from this operator now says so, with the same fixes. No number changes.
+- New tests `FreeCarrierWindowWarningTests` (4). Docs: `docs/plugins/fitting.md#nonlinear-operators`, `docs/plugins/coatings.md`.
+
 **Faster compile with many nonlinear elements (same results)**
 - **Changed**: the grid planner's B-integral estimate evaluated the group delay of every earlier element again for each nonlinear element, so the compile time grew with the square of the element count, and each probe of an air gap with a hitran model is a line sum. Each element's group delay is now evaluated once per frequency and reused. The grid, the B estimate, the margin, the notes and the run output are identical bit for bit. The 47-element multipass cell with hitran air compiles and runs in about 10 s instead of 72 s; the pedestal decomposition, which compiles each run again, gains the same factor.
 - New tests `GroupDelayPlanningTests` (3). Details: `docs/plugins/hitran.md#speed`.

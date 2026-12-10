@@ -267,6 +267,7 @@ namespace UltrafastEngine.Plugins.Fitting
                 if (Math.Abs(kArea / area - 1) > 1e-12) throw new Models.ModelException("transform '" + tc.ElementId + "': a kerr and a freeCarriers next to each other share one segment and need the same beam area (give areaM2 / beamRadiusM on both or on neither)");
                 n2 = kerr.N2L / L; b = PeakB(p, kerr.N2L, area);
             }
+            WarnLongWindow(p, plasma, fc, tc);
             var med = Medium(n2, kerr?.SelfSteepening ?? false);   // freeCarriers alone: the plasma term carries its own omega dependence (frequencyResolved)
             med.ExtraResponses.Add(plasma);
             double e0 = p.TotalEnergyJ();
@@ -280,6 +281,11 @@ namespace UltrafastEngine.Plugins.Fitting
             tc.Notes.Add(string.Format(CultureInfo.InvariantCulture, "operator #{0} (freeCarriers): A_eff = {1:G4} m^2 from {2}; peak carrier density {3:G3} m^-3 ({4:G3} of the critical density {5:G3} m^-3); absorbed {6:G3} J ({7:G3} of the pulse)",
                 fc.Index, area, src, rho, rho / rhoC, rhoC, e0 - q.TotalEnergyJ(), e0 > 0 ? (e0 - q.TotalEnergyJ()) / e0 : 0));
             if (kerr != null) { tc.AddValue("kerrBRad", b); tc.BIntegralRad += b; }
+            if (double.IsNaN(rho) || double.IsInfinity(rho))
+                tc.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "Element '{0}' operator #{1} (freeCarriers): the peak carrier density is not finite (NaN or infinite) and the result is not usable{2}", tc.ElementId, fc.Index,
+                    plasma.FrequencyResolved && double.IsInfinity(plasma.CollisionTimeS)
+                        ? ": frequencyResolved is on with no collisionTimeS, and the explicit stepper cannot resolve the 1 / omega^2 term at the lowest frequency of a " + (p.Grid.N * p.Grid.DTime * 1e12).ToString("G3", CultureInfo.InvariantCulture) + " ps window ('tolerance not met at minimum step'). Set collisionTimeS (for example 1e-15 s), shorten the time window, or set frequencyResolved to false"
+                        : ": check sigmaK, enhancement and the pulse energy (the density is far above the critical density)"));
             if (rho >= FreeCarriersOperator.WarnDensityM3)
             {
                 string msg = string.Format(CultureInfo.InvariantCulture, "Element '{0}': the free-carrier density in the coating reaches {1:G3} m^-3 ({2:G3} of the critical density); dielectric coatings damage with femtosecond pulses at 1e26-1e27 m^-3, and the first-order Drude model is no longer accurate there -- check the fluence, the enhancement and sigmaK.", tc.ElementId, rho, rho / rhoC);
@@ -287,6 +293,28 @@ namespace UltrafastEngine.Plugins.Fitting
                 else tc.Warnings.Add(msg);
             }
             return q;
+        }
+
+        /// <summary>Window above which the frequency-resolved Drude term with no collision time makes the explicit stepper slow (s).</summary>
+        public const double LongWindowS = 10e-12;
+        /// <summary>Test hook: when true on the current thread the long-window warning is not issued (to compare a run with and without it).</summary>
+        [ThreadStatic] public static bool SkipLongWindowWarning;
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, HashSet<string>> PerCompileLongWindow = new System.Runtime.CompilerServices.ConditionalWeakTable<object, HashSet<string>>();
+
+        /// <summary>Warn (once per compile and spec) when the frequency-resolved Drude term runs with no collision time on a long window. Changes no number.</summary>
+        private static void WarnLongWindow(PulseField p, PlasmaResponse plasma, FreeCarriersOperator fc, TransformContext tc)
+        {
+            double window = p.Grid.N * p.Grid.DTime;
+            if (SkipLongWindowWarning || !plasma.FrequencyResolved || !double.IsInfinity(plasma.CollisionTimeS) || !(window > LongWindowS)) return;
+            object owner = tc.CompileKey ?? (object)tc.Registry;
+            if (owner != null)
+            {
+                var d = PerCompileLongWindow.GetOrCreateValue(owner);
+                lock (d) { if (!d.Add(fc.Spec.ToString() + "#" + p.Grid.N.ToString(CultureInfo.InvariantCulture) + "#" + p.Grid.DTime.ToString("R", CultureInfo.InvariantCulture))) return; }
+            }
+            tc.Warnings.Add(string.Format(CultureInfo.InvariantCulture,
+                "Element '{0}' operator #{1} (freeCarriers, also the Level 1 carriers of a coating): frequencyResolved is on, no collisionTimeS is set and the time window is {2:G3} ps (above {3:G2} ps). The Drude term grows as 1 / omega^2 towards the lowest frequency of the grid, so the explicit stepper needs steps in proportion to the window (about 4 times the steps and time at 6 ps, 8.5 at 12 ps, 17 at 24 ps, 38 at 48 ps), and it can end with 'tolerance not met at minimum step' and a NaN density at 96 ps or more. The results are not changed. Set collisionTimeS (for example 1e-15 s), shorten the time window, or set frequencyResolved to false. (Stated once for all identical copies of this operator in the run.)",
+                tc.ElementId, fc.Index, window * 1e12, LongWindowS * 1e12));
         }
 
         /// <summary>Propagate through a dispersionless core segment (constant area, no Raman) with the run's stepper and compute back-end.</summary>

@@ -1945,7 +1945,7 @@ One transform operator (kind + parameters; numbers may be fit objects). More: [p
 | `layerIndex` | number or fit object |  | 1 | freeCarriers: linear index n0 of the layer in the Drude term |
 | `avalanche` | boolean |  | false | freeCarriers: impact ionisation (needs collisionTimeS) |
 | `absorption` | boolean |  | true | freeCarriers: K-photon and inverse-bremsstrahlung absorption |
-| `frequencyResolved` | boolean |  | true | freeCarriers: Drude index at every frequency (else at the carrier) |
+| `frequencyResolved` | boolean |  | true | freeCarriers, and the Level 1 carriers of a coating: Drude index at every frequency (else at the carrier). With no collisionTimeS and a time window above 10 ps the explicit stepper needs steps in proportion to the window (4 times the time at 6 ps, 8.5 at 12 ps, 17 at 24 ps, 38 at 48 ps) and can end with a NaN density at 96 ps or more; the run warns. Set collisionTimeS (for example 1e-15 s), shorten the window, or set this to false |
 | `stack` | object |  |  | coating: the multilayer, as the coatings plugin reads it: {incident, substrate, layers: [{material \| n, k; thicknessM \| qwot}], designWavelengthM} or {kind: quarterWave, design, H, L} |
 | `n2M2PerW` | object |  |  | coating: n2 (m^2/W) by material or layer name, overriding the catalogue n2 (values may be fit objects) |
 | `aoiDeg` | number or fit object | deg | 0 | coating: angle of incidence on the stack |

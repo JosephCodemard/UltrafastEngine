@@ -444,6 +444,8 @@ Gaussian), so the reported B is the on-axis peak B. Level 1 applies this one Ker
 the coating Kerr lens and the radial variation of B are therefore not applied to the carried transverse profile: the operator marks the profile as not exact, with
 a note, and the next spatial element rescales it, as after a 1-D element with a length.
 
+**Slow Level 1 carriers on a long window.** With `carriers.model` `"level1"`, `frequencyResolved` on and no `collisionTimeS`, the carrier segment costs 4 times as many steps at a 6 ps window, 8.5 at 12 ps, 17 at 24 ps and 38 at 48 ps (against `frequencyResolved: false`), and ends with a non-finite density from 96 ps (or above about 5e26 m⁻³). The run warns once. Set `collisionTimeS` (for example 1e-15 s), shorten the window or set `frequencyResolved` to false; Level 1.5 is not affected. Table and detail: [fitting plugin](fitting.md#nonlinear-operators).
+
 **Free carriers.** `carriers` names the absorbing layers: a layer name (`H`), a material name (`Ta2O5_film`), a catalogue alias of the material or a layer index (from 0, or a list of them); the same rule addresses the keys of `n2M2PerW`, and an unknown name is an error that lists the valid layer and material names. `carriers` also takes the keys of the [freeCarriers](fitting.md#nonlinear-operators)
 operator (`order`, `sigmaK`, `neutralDensityM3`, `effectiveMass`, `recombinationS`, `collisionTimeS`, `avalanche`, `absorption`, `frequencyResolved`) and
 `model`, which chooses one of two carrier models. With Level 1.5, `collisionTimeS` may also be an object keyed by layer or material name

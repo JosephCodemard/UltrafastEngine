@@ -230,6 +230,19 @@ plasma terms (as in the core's bulk elements). The element reports `peakCarrierD
 from 1e26 m⁻³, where dielectric coatings damage with femtosecond pulses. A `kerr` with a number next to a `freeCarriers` shares
 its segment (n2 = n2LeffM3PerW / leffM), so both act at once.
 
+**Long windows and `frequencyResolved`.** With `frequencyResolved` on (the default) and no `collisionTimeS`, the Drude term of an electron born at rest grows as 1 / ω² towards the lowest frequency of the grid, whose size is 1 / window, and the explicit stepper must resolve it although the pulse has no light there. The number of steps then grows in proportion to the window:
+
+| time window | steps and time against `frequencyResolved: false` (measured, 5.6e25 m⁻³, one coating, Level 1) |
+|---|---|
+| 6 ps | 4.2 times (56 steps against 19) |
+| 12 ps | 8.5 times (113 against 19) |
+| 24 ps | 17 times (234 against 19) |
+| 48 ps | 38 times (468 against 19) |
+| 96 ps or more, or a density above about 5e26 m⁻³ | `tolerance not met at minimum step` and a non-finite peak density |
+
+With `collisionTimeS` set the penalty is 1.4 to 1.5 times (the extra transform per step) at every window: 1e-15 s and 1e-14 s give the same step count as `frequencyResolved: false`; 1e-12 s still costs 4 times the steps at 48 ps. The run warns once (element, window, fix) when the key is on, no collision time is set and the window exceeds 10 ps, and again when the density ends non-finite; the numbers are not changed by the warning.
+Fixes, in order of preference: set `collisionTimeS` (for example 1e-15 s; the factor then saturates), shorten the time window, or set `frequencyResolved` to false (Drude at the carrier). This acts in the `freeCarriers` operator and in the Level 1 carriers of a `coating`; the Level 1.5 carriers (the default with a stack) only change a spectral weight and cost the same on and off.
+
 **Speed.** Both run as a short core segment: on the GPU when the run's compute back-end takes it (`compute.backend`, `gpuMinPoints`),
 else on the CPU. The coating's linear transfer (`coatingTable`, `resonance`) stays outside the segment, as an ordinary linear term
 before or after it: the few-µm path is treated as having no dispersion, so the linear operators never enter the solver's
