@@ -173,6 +173,11 @@ The cost of the model is the line sum: one complex Voigt value w(z) per line and
 costs nothing extra (the same w(z) gives n and alpha), and building the grid is negligible. With real lines (202 412 H2O and CO2 lines,
 6500-14000 cm-1) a 2 ns delayed-light grid (N = 262 144, step 0.017 cm-1) needs about 3.5 x 10^8 values of w(z).
 
+**Many elements.** The grid planner estimates the B-integral from the group delay of the elements before each nonlinear element. Each element's
+group delay is evaluated once per frequency and reused, so the compile time grows in proportion to the number of elements. A 47-element multipass cell
+in hitran air (24 gaps, 12 nonlinear plates, N = 16 384) compiled and ran in 72 s before this and takes 10 s now; with the pedestal decomposition
+(each run compiles again) 739 s became 83 s (Apple M3, line subset in `docs/assets/hitran`; the results are identical).
+
 **What the plugin does about it.**
 
 * **Parallel sum over frequency bins.** Each block of 512 bins is summed by one thread, over the lines whose cutoff window contains the bin

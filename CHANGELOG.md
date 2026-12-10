@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Faster compile with many nonlinear elements (same results)**
+- **Changed**: the grid planner's B-integral estimate evaluated the group delay of every earlier element again for each nonlinear element, so the compile time grew with the square of the element count, and each probe of an air gap with a hitran model is a line sum. Each element's group delay is now evaluated once per frequency and reused. The grid, the B estimate, the margin, the notes and the run output are identical bit for bit. The 47-element multipass cell with hitran air compiles and runs in about 10 s instead of 72 s; the pedestal decomposition, which compiles each run again, gains the same factor.
+- New tests `GroupDelayPlanningTests` (3). Details: `docs/plugins/hitran.md#speed`.
+
 **Pedestal decomposition: ghosts inside a window, scale not available**
 - New: a window that holds ghost energy gets `ghostInWindow: true` and the result warns (window, ghost energy, the fix: choose windows that no ghost reaches and list every source of ghosts), because the ghost interferes with the other light there and `interactionJ` becomes large.
 - **Changed**: a source that adds no energy to the fitted window samples is left out of the trace fit and its scale in `fit.scales` is `null` (n/a) with a note, instead of a meaningless number such as 1E9.

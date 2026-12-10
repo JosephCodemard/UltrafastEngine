@@ -125,6 +125,8 @@ namespace UltrafastEngine.Engine
         public List<string> Warnings { get; } = new List<string>();
         public Dictionary<string, Material> Materials { get; } = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
         public GridPlanner.GridPlan GridPlan { get; set; }
+        /// <summary>The planner's estimate of the total B-integral (rad), NaN if the system has no nonlinear element planned for.</summary>
+        internal double BIntegralEstimateRad { get; set; } = double.NaN;
         public double RequestedOmega0 { get; set; }
         /// <summary>Tracked Gaussian beam at the system input (null when beam tracking is off).</summary>
         public Optics.BeamState BeamAtInput { get; set; }
@@ -1736,6 +1738,55 @@ namespace UltrafastEngine.Engine
             return false;
         }
 
+        /// <summary>Test switch (this thread): evaluate the group delays of all earlier elements again for every nonlinear element (the original
+        /// quadratic loop) instead of once per element and frequency. The results are identical; the tests compare the two.</summary>
+        [ThreadStatic] internal static bool LegacyGroupDelayLoop;
+        /// <summary>Number of element group-delay evaluations made by the B-integral estimate on this thread (a test counter).</summary>
+        [ThreadStatic] internal static long GroupDelayEvaluations;
+
+        /// <summary>One element's group delay (s) at the frequencies of the provisional grid, evaluated once per frequency. A frequency at
+        /// which the element threw is remembered as such and throws again, so the caller's NaN handling is unchanged.</summary>
+        internal sealed class GroupDelayMemo
+        {
+            private readonly Func<double, double> _e;
+            private readonly Dictionary<double, (double Value, bool Threw)> _cache = new Dictionary<double, (double, bool)>();
+            internal GroupDelayMemo(Func<double, double> groupDelay) { _e = groupDelay; }
+            internal double At(double omega)
+            {
+                if (!_cache.TryGetValue(omega, out var r))
+                {
+                    GroupDelayEvaluations++;
+                    try { r = (_e(omega), false); } catch { r = (double.NaN, true); }
+                    _cache[omega] = r;
+                }
+                if (r.Threw) throw new InvalidOperationException("group delay failed at this frequency");
+                return r.Value;
+            }
+        }
+
+        /// <summary>Estimated total B-integral (rad) of the enabled elements: at each nonlinear element the peak power of the provisional
+        /// pulse after the group delays of the elements before it, times k0 n2 and the integral of 1/area over its length. Each element's
+        /// group delay is evaluated once per frequency and reused by every later nonlinear element (the work grows with the number of
+        /// elements, not with its square); <see cref="LegacyGroupDelayLoop"/> restores the original loop for comparison.</summary>
+        internal static double EstimateBIntegral(PulseField p0, IList<CompiledElement> enabled, double k0)
+        {
+            double bEst = 0;
+            var memos = LegacyGroupDelayLoop ? null : enabled.Select(e => new GroupDelayMemo(e.GroupDelayAt)).ToList();
+            for (int ei = 0; ei < enabled.Count; ei++)
+            {
+                var x = enabled[ei];
+                if (x.Nonlinear == null || x.Nonlinear.Medium.ReplaceKerr) continue;
+                IList<Func<double, double>> taus = memos != null
+                    ? memos.Take(ei).Select(m => (Func<double, double>)m.At).ToList()
+                    : enabled.Take(ei).Select(e => (Func<double, double>)(w => { GroupDelayEvaluations++; return e.GroupDelayAt(w); })).ToList();
+                double pw = PeakPowerAfter(p0, taus);
+                double inv = 0; int ns = 200;
+                for (int k = 0; k < ns; k++) inv += x.Nonlinear.LengthM / ns / x.Nonlinear.Beam.EffectiveArea(x.Nonlinear.LengthM * (k + 0.5) / ns);
+                bEst += k0 * x.Nonlinear.Medium.N2 * pw * inv;
+            }
+            return bEst;
+        }
+
         /// <summary>Peak power of the provisional pulse after the group delays of the given elements (their spectral
         /// phase integrated from the carrier). Used only for the B-integral estimate of the grid planner.</summary>
         internal static double PeakPowerAfter(PulseField p0, IList<Func<double, double>> taus)
@@ -1922,17 +1973,10 @@ namespace UltrafastEngine.Engine
             // spectral margin: nonlinear broadening scales with the B-integral (estimated from the input peak power)
             // the peak power at each nonlinear element follows the dispersion of the elements before it (a stretched pulse
             // in an amplifier has a much lower peak power than the input), so the B estimate applies their group delays
-            double bEst = 0, k0 = c.Omega0 / PhysicalConstants.SpeedOfLightMPerS;
+            double k0 = c.Omega0 / PhysicalConstants.SpeedOfLightMPerS;
             var enabled = c.Out.Elements.Where(x => x.Enabled).ToList();
-            for (int ei = 0; ei < enabled.Count; ei++)
-            {
-                var x = enabled[ei];
-                if (x.Nonlinear == null || x.Nonlinear.Medium.ReplaceKerr) continue;
-                double pw = PeakPowerAfter(p0, enabled.Take(ei).Select(e => (Func<double, double>)e.GroupDelayAt).ToList());
-                double inv = 0; int ns = 200;
-                for (int k = 0; k < ns; k++) inv += x.Nonlinear.LengthM / ns / x.Nonlinear.Beam.EffectiveArea(x.Nonlinear.LengthM * (k + 0.5) / ns);
-                bEst += k0 * x.Nonlinear.Medium.N2 * pw * inv;
-            }
+            double bEst = EstimateBIntegral(p0, enabled, k0);
+            c.Out.BIntegralEstimateRad = bEst;
             double margin = double.IsNaN(run.Grid.SpectralMargin) ? (anyNl ? Math.Max(3.0, 1.0 + bEst) : 1.3) : run.Grid.SpectralMargin;
             if (anyNl) c.Out.Notes.Add(string.Format(CultureInfo.InvariantCulture, "Estimated total B-integral (peak power after the dispersion before each element, no losses): {0:G3} rad; spectral margin {1:G3}.", bEst, margin));
             // a delayed response (Raman, orientational) keeps the index changed for its memory after the pulse; the window must hold it or it wraps around
