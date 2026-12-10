@@ -66,7 +66,7 @@ The check is the energy that reaches the edge of the window, because light that 
 |---|---|---|
 | `edgeEnergyFraction` | 7.4e-4 | energy at the window edge, `results-02` (the auto grid of tutorial 1: 2.9e-21) |
 
-The value is 7.4e-4. The auto grid of tutorial 1 gives 2.9e-21, so the small window puts about 3e17 times more light at the edge. The engine warns above 1e-3 and asks for about 1e-6. The fix is the automatic grid: leave `auto` on, and the engine sizes the window itself.
+The value is 7.4e-4. The auto grid of tutorial 1 gives 2.9e-21, so the small window puts about 3e17 times more light at the edge. The engine warns above 1e-3 and asks for about 1e-6. The fix is the automatic grid: leave `auto` on, and the engine sizes the window itself. With `auto` on, the engine enlarges the window and the warning goes away. A window of 1 ps with `auto` on gives N = 128 and a window of 2.0 ps. A manual `n` of 128 is overridden the same way: the engine returns to N = 512 and 7.996 ps, because the step must be 15.6 fs for this spectrum.
 
 ## 3. The B-integral and the critical power
 
