@@ -1,34 +1,36 @@
-# Coatings plugin: linear analysis of multilayer coatings
+# Coatings plugin: multilayer coatings, stand-alone and in a propagation
 
 The `coatings` plugin analyses a dielectric multilayer (a mirror, an anti-reflection coat, a chirped or Gires-Tournois
-mirror) before it is used in a propagation. It reads a stack, computes the complex reflection and transmission, the
-group delay and its derivatives, the field inside every layer, the stored energy, and what a spectrophotometer or a
-white-light interferometer would report. Design generators, manufacturing tolerances, reverse engineering of a measured mirror (an ensemble of stacks
-with the spread of its nonlinear coefficient), calculators, the Level 1 nonlinear coating (the `coating`
-operator of a `transform` element) and the two slower levels that validate it (a quasi-static nonlinear transfer matrix and a 1-D nonlinear FDTD) are
-described below.
+mirror) before it is used in a propagation, and puts its nonlinear response into a propagation. This page has four parts:
 
-The plugin is compiled into the NativeAOT library (`UF_WITH_COATINGS`) and ships as a plugin folder for the hosted
-engine. Its functions are JSON commands (`coatings.*`) reached from the CLI (`ultrafast command <name> request.json`, see [below](#from-the-command-line)), the C API (`uf_command`) and Python
-(`ultrafast.command`); the Python module `ultrafast_coatings` wraps them and returns NumPy arrays. Tests: `CoatingsTests`
-(C#), `test_coatings_plugin.py`. Worked examples: [below](#worked-examples).
+1. [What is in the plugin](#what-is-in-the-plugin): installation, the commands and where each is described.
+2. [Stand-alone use](#stand-alone-use): the complex reflection and transmission, the group delay and its derivatives, the field inside every layer,
+   the stored energy, what a spectrophotometer or a white-light interferometer would report, design generators, manufacturing tolerances, reverse
+   engineering of a measured mirror (an ensemble of stacks with the spread of its nonlinear coefficient) and calculators. Python, the CLI and the C API.
+3. [Use in a propagation](#use-in-a-propagation): stacks on the elements, the Level 1 and Level 1.5 nonlinear coating (the `coating` operator of a `transform`
+   element), two polarisations, and the two slower levels that validate it (a quasi-static nonlinear transfer matrix and a 1-D nonlinear FDTD).
+4. [Physical effects](#physical-effects-what-is-modelled-and-what-is-not), [Limits](#limits) and [Validation](#validation).
 
 ## What is in the plugin
 
+**Installation.** The plugin is compiled into the NativeAOT library (`UF_WITH_COATINGS`) and ships as a plugin folder for the hosted engine; the install
+guide ([Install](../install.md)) says how to choose plugins. Its functions are JSON commands (`coatings.*`) reached from the CLI
+(`ultrafast command <name> request.json`, see [From the command line](#from-the-command-line)), the C API (`uf_command`) and Python
+(`ultrafast.command`); the Python module `ultrafast_coatings` wraps them and returns NumPy arrays. Tests: `CoatingsTests`
+(C#), `test_coatings_plugin.py`. Worked examples: [below](#worked-examples). The `coating` operator of a `transform` element belongs to the
+[fitting plugin](fitting.md#operators); it reads the stacks of this plugin.
+
 | need | where |
-|---|---|---|
+|---|---|
 | thin-film materials (Ta2O5, SiO2, ... with Sellmeier fits, n2 and a status for each value) | [Materials](../reference/materials.md#thin-film-materials) |
 | response, group delay, GDD, field map, stored energy, measurement emulation, causal completion | [Functions](#functions) |
 | a starting design (Bragg, chirped, double-chirped, Gires-Tournois), manufacturing tolerances | [Design generators](#design-generators), [Tolerances](#tolerances-monte-carlo-and-the-delta-method) |
 | reverse engineering of a measured mirror, with the spread of gamma_c | [Reverse engineering](#reverse-engineering-an-ensemble-of-stacks) |
 | first design numbers: B against air, damage margin, carriers | [Calculators](#calculators), `n2_leff` and `mirror_report` in [Functions](#functions) |
-| the nonlinear coating in a propagation (Level 1) | [Level 1 nonlinear coating](#level-1-nonlinear-coating) | K8a, K8b |
-| validation of Level 1 against a nonlinear transfer matrix (Level 2) and a 1-D FDTD (Level 3), `nonlinear_compare` | [Validation levels 2 and 3](#validation-levels-2-and-3) | K9 |
+| a stack as the coating of an element | [Linear stacks on elements](#linear-stacks-on-elements) |
+| the nonlinear coating in a propagation (Level 1 and Level 1.5) | [Level 1 nonlinear coating](#level-1-nonlinear-coating) |
+| validation of Level 1 against a nonlinear transfer matrix (Level 2) and a 1-D FDTD (Level 3), `nonlinear_compare` | [Validation levels 2 and 3](#validation-levels-2-and-3) |
 
-A route through them for a new mirror: generate or fit a stack, look at its `response` and `field_map`, take gamma_c(lambda) from `n2_leff`, read the
-`mirror_report` for the B of the bounce next to the rest of the pass and the damage margin, check the pulse against the stack's group delay with
-`nonlinear_compare`, and only then put the `coating` operator into a multipass cell. Two assumptions run through all of it. The standing wave is
-that of the carrier. And the layers of a reverse-engineered mirror are not unique: the data fix gamma_c and its spread, not the thicknesses.
 
 ## Worked examples
 
@@ -41,9 +43,13 @@ Both are Python scripts in `docs/examples/Components/` with a README, a figure a
 * [Reverse engineering a mirror](../examples/Components/coatings-reverse-engineering/README.md): synthetic R and GDD of a hidden 36-layer mirror, an ensemble of
   17 accepted stacks with 34 to 38 layers, gamma_c within 0.8 standard deviations of the hidden value over 840 to 1000 nm (relative spread 7 to 26 %) while the layers differ by 15 nm rms.
 
-Digitised vendor curves (reflectance and GDD of a chirped mirror, 800 to 1199 nm) are not in the repository yet; the reverse-engineering example runs on synthetic data, so the answer is known.
+Digitised vendor curves (reflectance and GDD of a chirped mirror, 800 to 1199 nm) are not in the repository; the reverse-engineering example runs on synthetic data, so the answer is known.
 
-## The stack
+## Stand-alone use
+
+Everything in this part runs without a propagation: from Python (`ultrafast_coatings`), from the CLI (`ultrafast command coatings.<name>`) and from the C API.
+
+### The stack
 
 ```python
 import numpy as np
@@ -58,7 +64,7 @@ stack = co.stack([co.layer("Ta2O5_film", qwot=1), co.layer("SiO2_film", thicknes
 A material is a catalogue name (including the thin-film materials of [Materials](../reference/materials.md#thin-film-materials)) or
 `{"n": 2.1, "k": 0.001}` for a constant index. Layers are listed from the incident medium. The incident medium must be lossless.
 
-## Conventions
+### Conventions
 
 The conventions are those of the core transfer-matrix code (`ThinFilm`): time dependence exp(-i omega t), the
 characteristic matrix of each layer, r = (eta0 B - C)/(eta0 B + C), r_s = r_p at normal incidence. A positive
@@ -70,7 +76,7 @@ phase differences (no unwrapping), step 1e-4 of omega.
 Fields are relative to an incident field of unit vector amplitude, so |E|^2 is the intensity enhancement. Inside a layer
 the tangential fields are exact sums of forward and backward waves; integrals over a layer use closed forms, not sampling.
 
-## Functions
+### Functions
 
 | function | returns |
 |---|---|
@@ -82,7 +88,7 @@ the tangential fields are exact sums of forward and backward waves; integrals ov
 | `emulate_measurement(stack, wavelengths_m, ..., resolution_m, window_fs, smoothing_m)` | spectrophotometer R and T at a slit width; interferometer group delay and GDD after a phase-retrieval window |
 | `causal_complete(wavelengths_m, reflectance)` | minimum-phase `phase_rad`, `group_delay_fs`, `gdd_fs2` by Kramers-Kronig |
 
-### Stored energy and the Wigner relation
+#### Stored energy and the Wigner relation
 
 The energy per unit area stored in a layer is U = (eps0/4) integral [ n (2 n_g - n) |E|^2 + |H/Y0|^2 ] dz, with n_g the group index
 (the dispersive energy density of a transparent medium). `stored_energy_fs` is U divided by the incident power flux, a time. For a
@@ -95,7 +101,7 @@ interference term of the standing wave in the incident medium (it vanishes for a
 three and their sum as `wigner_delay_fs`. With transmission the stored energy is only part of the delay; the relation is a check
 for lossless total reflection and a way to see where in the stack the delay is spent.
 
-### Measurement emulation
+#### Measurement emulation
 
 The spectrophotometer smooths R(lambda) and T(lambda) with a Gaussian slit of FWHM `resolution_m`. The white-light interferometer
 retrieves the phase by keeping the part of the spectral interferogram within a time window around the main delay. In the spectral
@@ -104,14 +110,14 @@ is returned unchanged, structure narrower than 1/window is averaged out. `smooth
 GDD curves. Fit measured data with the emulated curves, never with the ideal ones: a resonance the instrument cannot resolve must
 not be fitted.
 
-### Causal completion
+#### Causal completion
 
 `causal_complete` returns the phase of the minimum-phase response with the given |r| = sqrt(R):
 phi(omega) = -(2 omega / pi) PV integral from 0 to infinity of ln|r(omega')| / (omega'^2 - omega^2) d omega'. Assumptions: |r| = 1
 outside the table; no zeros of r in the upper half plane. A real coating can add a non-minimum-phase part (a pure delay, an all-pass
 phase) that no reflectance table can reveal, so treat the result as the part of the phase that the magnitude forces.
 
-## From the command line
+### From the command line
 
 `ultrafast command <name> <request.json>` runs any of these commands and prints the JSON reply ([CLI reference](../reference/cli.md#json-commands)).
 With `stack.json` holding `{"stack": {"kind": "quarterWave", "design": "(HL)^10 H", "H": "Ta2O5_film", "L": "SiO2_film", "designWavelengthM": 1.03e-6}, "wavelengthsM": [1.0e-6, 1.03e-6, 1.06e-6]}`:
@@ -138,7 +144,7 @@ ultrafast command coatings.response stack.json
 (abridged: the reply also holds `transmittance`, `absorptance`, `rRe`, `rIm`, `tRe`, `tIm`, `phaseRad` and `todFs3` for each polarisation.)
 `ultrafast command --list` names every command.
 
-## Design generators
+### Design generators
 
 Each generator returns a **design**: `stack` (an ordinary stack that every function above accepts) and `info` (numbers evaluated by the core,
 so a generated stack is always judged by the code that analyses it). The commands are `coatings.bragg`, `coatings.chirped`,
@@ -177,7 +183,7 @@ Limits: these are parametrised starting designs, not optimised ones (no needle o
 contrast, layer count and matching, and a high-contrast mirror with few layers has large GDD oscillations. The group delay of an un-matched chirped mirror oscillates by
 hundreds of fs, so compare band averages. Absorbing materials are designed with their real index.
 
-## Tolerances: Monte Carlo and the delta method
+### Tolerances: Monte Carlo and the delta method
 
 `coatings.monte_carlo` (Python `monte_carlo(stack, wavelengths_m, ...)`) draws n stacks. Layer j gets a thickness error with standard deviation
 sqrt((`thickness_error_rel` d_j)^2 + `thickness_error_abs_m`^2) and an index n (1 + eps), eps with standard deviation `index_error_rel`, independent per layer
@@ -194,7 +200,7 @@ peaks (`enhancement_min`). `max_deviation` is the distribution of the largest de
 Monte Carlo `std` equals it; the difference grows when the response is no longer linear in the errors (resonances, large sigma), which is itself the sign that
 the delta method must not be used.
 
-## Reverse engineering: an ensemble of stacks
+### Reverse engineering: an ensemble of stacks
 
 A vendor gives R(lambda) and a GDD curve, not the layers. `coatings.fit_stack` (Python `fit_stack(wavelengths_m, reflectance=, gdd_fs2=, ...)`)
 finds stacks that reproduce them and returns the nonlinear numbers of each: gamma_c(lambda) = n2 Leff(lambda) of the
@@ -262,9 +268,9 @@ when given. The catalogue's damage thresholds are not applied by default; for a 
 
 * The hidden mirror is a double-chirped mirror with 36 layers (Bragg wavelengths 780-1060 nm) and 4 % rms random thickness errors.
 * It is measured at 820-1000 nm with a 2 nm slit, a 400 fs interferometer window and noise (R 0.002, GDD 10 fs^2).
-* It is fitted with the chirped family, 34-38 layers and 24 starts; the fit took about 3 s on an Apple M3.
+* It is fitted with the chirped family, 34-38 layers and 24 starts; the fit takes about 3 s on an Apple M3.
 * At 840-1000 nm the hidden gamma_c lies within two standard deviations of the ensemble mean at every wavelength (asserted for seed 1; seeds 1-8 were checked
-  by hand when the test was written, 16 starts failed one seed in six). The relative spread is below 10 % (asserted; 3-5 % in that run).
+  by hand; with 16 starts one seed in six fails). The relative spread is below 10 % (asserted; 3-5 % in that run).
 * No accepted member has the hidden layers, and the members differ in layer count.
 * Negative control: the gamma_c of the same hidden mirror for a carrier 60 nm away lies outside the ensemble spread.
 * Limits of the test: the hidden mirror uses the same chirp law, materials and n2 as the fit, so there is no index or model error.
@@ -281,12 +287,12 @@ table = fit["gamma_table"]                                         # for the `co
 The fitter is a bounded Levenberg-Marquardt inside the plugin. A plugin does not reference another plugin, so the coatings folder loads without
 `fitting`, and the fitting plugin's CMA-ES and MCMC estimators are not used. Multistart plus randomised maximum likelihood gives the ensemble.
 
-## Calculators
+### Calculators
 
 `ultrafast.calc.coatings` (pure Python) turns the field map into the first design numbers: B of a bounce against air, damage margin, carrier
 density and blue shift. See [Calculators](../reference/calculators.md#coatings-calccoatings).
 
-### Design calculators in the plugin
+#### Design calculators in the plugin
 
 Pure-Python functions in `ultrafast_coatings` (module `analysis`), built on `response` and `field_map`; they return NumPy arrays and need the
 built engine. Worked numbers are for `m = co.quarter_wave("(HL)^12 H", design_wavelength_m=1.03e-6)` (Ta2O5 / SiO2 films on fused silica)
@@ -311,9 +317,25 @@ labels of the central ray for every ray (skew-ray mixing neglected). The LIDT ra
 Phys. Rev. B 71, 115109) with a linear band-gap law (p = 1) and an arbitrary scale c: **it is a ranking tool, not a damage prediction**. The
 catalogue has no band gaps for films, so `BANDGAP_EV_UNVERIFIED` holds typical literature values (flagged `"table (unverified)"` in the result); give
 `bandgap_ev={"Ta2O5": 3.8}` or measured `damage_fluence_j_cm2` to replace them, and a layer without either is listed under `unranked`.
-Substrate and back-side (incoherent) analysis need a change of `coatings.response` in C# and are not available yet.
+Substrate and back-side (incoherent) analysis need a change of `coatings.response` in C# and are not available.
 
-## Level 1 nonlinear coating
+## Use in a propagation
+
+A stack enters a propagation in two ways. As the coating of an element it gives the linear complex reflection and transmission
+([Linear stacks on elements](#linear-stacks-on-elements)). As the `coating` operator of a `transform` element it also gives the nonlinear
+response of the layers ([Level 1 nonlinear coating](#level-1-nonlinear-coating)). The slower levels in
+[Validation levels 2 and 3](#validation-levels-2-and-3) check the operator and are not elements of a propagation.
+
+### Linear stacks on elements
+
+The `coating` key of an `interface`, `mirror`, `grating` or `plate` element (and `coatingFront` / `coatingBack` of a plate) takes a name from the system
+file's `coatings` or an inline coating of kind `stack` or `quarterWave`. The element applies the stack's complex s and p reflection and transmission
+at the angle of incidence of each wavelength as a Jones matrix, with the transfer-matrix code that `coatings.response` uses (same conventions as
+[Conventions](#conventions)). Kinds, keys, substrate echoes, ripple and the damage report are in
+[Surfaces: coatings, losses and polarisation](../reference/coatings.md). The nonlinear response needs the `coating` operator below, one `transform` per
+bounce.
+
+### Level 1 nonlinear coating
 
 The `coating` operator of a [transform element](fitting.md#operators) (fitting plugin) puts the Kerr effect and the free carriers of a stack's layers into a
 propagation, at the physical intensity I = P / A on the mirror. It is meant for the mirrors of a multipass cell: one `transform` per bounce, the copies
@@ -370,7 +392,7 @@ a carrier layer is an error, and Level 1 (one carrier segment) takes a number on
   arrives at its own depth with its own delay. The local intensity (n / n0) |e_j|^2 / A drives the core rate equation of the depth: K-photon generation with
   depletion, avalanche at the local intensity and the layer's index, recombination. The density at each sample is the mean of the rate equation's values
   before and after the step: the core's forward-Euler value alone is the density before the step, half a step late. On an envelope grid with one sample
-  per optical period that is half a period, and it moved the change of the reflected field by up to 6 % from the carrier-resolved reference (0.24 % with
+  per optical period that is half a period, and it moves the change of the reflected field by up to 6 % from the carrier-resolved reference (0.24 % with
   the mean). The index change at each depth (the Drude index with its inverse
   bremsstrahlung, and the K-photon loss) is read out at every frequency with the field of that frequency, the first-order reflection of a time-varying index:
   dA(omega) = (i / (2 c n0 cos theta0)) sum_j W_j E(z_j, omega) [omega R_D(omega) F[d eps_D e_j] + omega_c F[d eps_ion e_j]]. Here R_D is the 1 / omega^2 law of
@@ -378,11 +400,11 @@ a carrier layer is an error, and Level 1 (one carrier segment) takes a number on
   polarisation J / (-i omega) cancels the omega of the read-out: a flat weight. Each carrier layer has its own plasma (its index and collision time).
   The pulse leaves as A = a + delta + a (e^zc - 1 - zc), with delta = F^-1[dA / r] and zc(t) the local exponent of the carrier standing wave,
   (i omega_c / (2 c n0 cos theta0 r_c)) sum_j W_j E(z_j, omega_c)^2 d eps_j(t): first order in the time-resolved part, with Level 1's exponential for the
-  higher orders. (Before 2026-12-08 the exponent was delta / a, which is large where the stack still sends out stored light after the pulse; on the
-  Gires-Tournois mirror at 30 fs it added 1.1 % of the change.) The model costs one inverse FFT and two FFTs per depth (about 6 to 12 depths per layer).
+  higher orders. (The exponent is not delta / a: that is large where the stack still sends out stored light after the pulse, and on the
+  Gires-Tournois mirror at 30 fs it would add 1.1 % of the change.) The model costs one inverse FFT and two FFTs per depth (about 6 to 12 depths per layer).
   The rate equation is integrated on a finer time grid when the avalanche, recombination or ionisation (depletion) rate times the envelope step exceeds
   0.004; the operator warns where 256 sub-steps per step do not reach that.
-* **`"level1"`: the carrier standing wave.** The operator runs the K3 carrier segment (the only model for a `gammaTable`). Without depletion the density in a
+* **`"level1"`: the carrier standing wave.** The operator runs the Level 1 carrier segment (the only model for a `gammaTable`). Without depletion the density in a
   layer is rho_1 eta(z)^K, with rho_1 the density at the incident intensity. The segment has
     * path L / cos theta0 (L the total thickness of the carrier layers; the footprint of a beam of area A is A / cos theta0) and enhancement
       eta_eff = (integral eta^K dz / L)^(1/K): the number of carriers and the K-photon energy (K hbar omega0 A integral rho dz / cos theta0) are exact;
@@ -391,7 +413,7 @@ a carrier layer is an error, and Level 1 (one carrier segment) takes a number on
 
     The inverse bremsstrahlung scales like the Drude phase (both come from the same index). The avalanche cross-section of the core scales with 1 / n as
     well, so with `avalanche` the impact ionisation is driven by the incident intensity times the ratio n / n_eff (a K-photon-weighted mean of the dwell),
-    not by the local intensity of each layer: an approximation (on a quarter-wave mirror with a 1 fs collision time it gave 0.48 of the density of the exact
+    not by the local intensity of each layer: an approximation (on a quarter-wave mirror with a 1 fs collision time it gives 0.48 of the density of the exact
     per-depth rate equation, Level 1.5 0.99: `CoatingLevelOneAndAHalfTests`).
 
 Both models run after the Kerr segment (they nearly commute over a dispersionless path of a few um). In a stack that answers at once both give the same
@@ -421,11 +443,11 @@ segments ran. When the Kerr part or the chosen carrier model is outside the rang
 per run for the identical copies of a mirror and the same pulse duration (to 10 %). The stack (and the depth fields of Level 1.5) is solved once per grid
 and compile: the 46 copies of a mirror share one solution.
 
-**Speed.** A 46-pass 1-D cell (air gaps of 1.3 m, 175 fs, 40 uJ, a 48-layer chirped stack with Kerr and carriers on every mirror, 8192 points) ran in 4.9 s on
+**Speed.** A 46-pass 1-D cell (air gaps of 1.3 m, 175 fs, 40 uJ, a 48-layer chirped stack with Kerr and carriers on every mirror, 8192 points) takes 4.9 s on
 the CPU with Level 1.5 carriers (2.65 s with `"level1"`: Level 1.5 adds about 50 ms per bounce) and 4.9 s on OpenCL (PoCL on the CPU of an
 Apple M3; `GpuTests.CoatingCell_46Passes_UnderThirtySecondsOnTheDevice`). The Kerr segment and the Level 1 carrier segment run on the compute back-end.
 The Level 1.5 carriers run on the CPU only, also when the run uses a GPU; the Kerr part stays Level 1 in both carrier models. The CUDA back-end shares the
-kernels and the stepper but was not run here.
+kernels and the stepper and has not been run on a device.
 
 **Guards of Level 1.5.**
 
@@ -452,7 +474,7 @@ phase; one carrier spec per operator (Level 1.5: several carrier materials, each
 at near-normal incidence (|`aoiDeg`| <= 5, see below); the spectrum inside the high-reflection band (out of band the weight grows like 1 / |r| and the
 nonlinear change of |r| is not modelled: the operator warns when more than 1e-3 of the energy sits where n2 Leff exceeds 3 times its carrier value; Level 1.5
 drops its change where |r|^2 < 1e-3). Level 1 also needs a positive carrier phase path, the integral of eta^K Re(E^2 / r) over the carrier layers: on a weak
-reflector it can be negative, and then only Level 1.5 runs. How good these assumptions are is measured against Levels 2 and 3 in the next section: the carrier standing wave and the
+reflector it can be negative, and then only Level 1.5 runs. How good these assumptions are is measured against Levels 2 and 3 in [Validation levels 2 and 3](#validation-levels-2-and-3): the carrier standing wave and the
 instantaneous stack fail when the stack's group delay is not small against the pulse, and for the Level 1 carriers also for short pulses on any mirror
 ([Where Level 1 holds](#where-level-1-holds)).
 
@@ -478,7 +500,7 @@ component with the larger power gets the smaller phase, (2/3)(p+- + 2 p-+). With
   p / s - 1 = 5e-4, 4.3e-3, 1.2e-2; tested against `coatings.response` and `coatings.n2leff`). The stack is solved and the warning stated once per
   run for all identical copies of the operator (a 46-bounce mirror warns once).
 * |`aoiDeg`| > 5 with a y component: an error. Use a single polarisation (a polariser before the mirror, or light polarised along x) or reduce the angle.
-  Oblique incidence with two polarisations (an s-p Jones coating with its own n2 Leff for each) is planned.
+  Oblique incidence with two polarisations (an s-p Jones coating with its own n2 Leff for each) is not available.
 * Against a core `bulk` plate 12 m or 24 m long (glass) the coating differs by 7e-7 or 1.4e-6 of the field, independent of the stepper tolerance: it is the arithmetic of the plate's
   linear phase of 1e8 to 2e8 rad (a delay of the output of about 1e-18 s), not the Kerr term; with a short plate the two agree to 1e-12.
 * GPU: two polarisations with the spectral weight run on the CPU with a note; one polarisation stays on the device.
@@ -503,7 +525,7 @@ isotropic-Kerr result B_lin sin(2 chi) / 3 is 0.3195 rad (agreement 1e-4). The r
 state to 1e-9, and at 1.5 times the power its spectrum equals that of linear light to 1e-6. The r of the stack is a common factor of both components at 0
 degrees and does not turn the ellipse. Tests: `CoatingTwoPolarisationTests`.
 
-## Validation levels 2 and 3
+### Validation levels 2 and 3
 
 Level 1 is first order in the index change and ignores the time the stack needs to respond. Two slower models check it. Both are JSON commands of this
 plugin and Python functions of `ultrafast_coatings`; they are validation tools, not elements of a propagation.
@@ -539,7 +561,7 @@ pulse's band / transform-limited duration, `bandGroupDelayFs`, `bandwidthRatio` 
 `coatings.nonlinear_compare` also gives `level15` (the Kerr of Level 1 and the Level 1.5 carriers of the `coating` operator's default) and, with carriers,
 `centroidShiftRadPerS` and `meanCarrierDensityM3` per level.
 
-### Level 2: quasi-static nonlinear transfer matrix
+#### Level 2: quasi-static nonlinear transfer matrix
 
 At every time sample t each layer is cut into sublayers (`slicesPerWavelength`, default 64 per optical wavelength) with the complex index
 
@@ -556,7 +578,7 @@ a time-varying transfer function: exact for a static stack, quasi-static otherwi
 `quasiStaticRatio` = |group delay at the carrier| / pulse FWHM and warns above 0.2. Level 2 keeps what Level 1 drops (the field pattern changes with the
 index, the Drude index at every frequency, absorption in the pattern) and adds nothing for a slow stack.
 
-### Level 3: 1-D nonlinear FDTD
+#### Level 3: 1-D nonlinear FDTD
 
 A Yee scheme at normal incidence for E_x, H_y with
 
@@ -577,12 +599,12 @@ so the discretisation error of the linear reflection does not enter it; `linearR
 the FDTD next to the transfer matrix. The energy balance (reflected + transmitted fluence + integral J . E, over the incident fluence, minus 1) is
 `energyBalance`. Limits: normal incidence, one polarisation, nondispersive lossless layers (the carrier index), no depletion of the neutrals.
 
-### What the levels show
+#### What the levels show
 
 On a 20-layer mirror (quarter-waves of n 2.1 and 1.45 at 1000 nm, used at 1030 nm, group delay 2.7 fs) and a Gires-Tournois mirror (top reflector R = 0.3,
 an L spacer of three half-waves, 10 back pairs; group delay 33 fs), 300 fs Gaussian pulses, `CoatingValidationTests`:
 
-| case | B Level 1 | Level 2 / Level 3 | Level 1 / Level 3 | K8a operator / Level 3 |
+| case | B Level 1 | Level 2 / Level 3 | Level 1 / Level 3 | operator / Level 3 |
 |---|---|---|---|---|
 | 20 layers, I = 3e15 W/m^2 | 3.46e-3 rad | 1.002 | 1.008 | 1.009 |
 | 20 layers, I = 3e16 W/m^2 | 3.46e-2 rad | 1.023 | 1.082 | |
@@ -591,7 +613,7 @@ an L spacer of three half-waves, 10 back pairs; group delay 33 fs), 300 fs Gauss
 | GTI, 60 fs (ratio 0.55, flagged) | 3.27e-3 rad | 0.475 | 0.974 | |
 
 * At first order (B of a few mrad per bounce) Level 1 and the operator agree with the FDTD to 1-3 %.
-* The departure grows with the index change: the field pattern moves with the index (Levels 2 and 3 agree on it). Here it was 8 % at 3e16 W/m^2, where
+* The departure grows with the index change: the field pattern moves with the index (Levels 2 and 3 agree on it). It is 8 % at 3e16 W/m^2, where
   n2 I in the H layers reaches 2e-2. For a strongly driven mirror, take the relative error of the Level 1 B to be about 2 B (B in rad), and run
   `nonlinear_compare` for the mirror in question.
 * Level 2 fails when the stack is slow (60 fs on the GTI: half the FDTD's B). It applies the instantaneous index to every frequency at once. Level 1
@@ -606,7 +628,7 @@ an L spacer of three half-waves, 10 back pairs; group delay 33 fs), 300 fs Gauss
 * The FDTD's linear reflection converges at second order: |r_FDTD - r_TMM| = 2e-4 (20 layers) and 6e-4 (GTI) at 192 cells per wavelength. A bare surface is exact to 1e-13. R + T = 1 to 1e-9 (the ring-down beyond the window); a Kerr run keeps the energy to 5e-9 at
   B = 3.5e-3 rad and 4e-7 at 3.5e-2 rad.
 
-### Where Level 1 holds
+#### Where Level 1 holds
 
 Level 1 takes the field inside the stack as E(z, omega_c) A(t): the standing wave of the carrier frequency, set up at once. In a chirped mirror each
 spectral slice turns at its own depth and comes back with its own delay; in a Gires-Tournois mirror the light is stored for about the group delay. When that
@@ -701,7 +723,7 @@ models; "Level 2" is the quasi-static transfer matrix and "Level 3" the 1-D FDTD
 | effect | modelled? | where and how |
 |---|---|---|
 | Instantaneous Kerr effect (n2) | yes | Levels 1, 2, 3; the weight of the standing wave, a spectral weight and self-steepening |
-| Two polarisations at normal incidence, s and p light at oblique incidence | yes | Level 1 / 1.5 (vector Kerr and the Raman / NER response of the core); oblique incidence with the Jones form of the weights is not yet there |
+| Two polarisations at normal incidence, s and p light at oblique incidence | yes | Level 1 / 1.5 (vector Kerr and the Raman / NER response of the core); oblique incidence with the Jones form of the weights is not available |
 | K-photon (multiphoton) ionisation, `order` K and `sigmaK` | yes | Levels 1, 1.5, 2, 3 (Level 2 and 3 without depletion) |
 | K-photon loss (the energy the ionisation takes from the field) | yes | all levels |
 | Depletion of the neutrals | yes | Levels 1 and 1.5; not in Levels 2 and 3 |
@@ -713,9 +735,9 @@ models; "Level 2" is the quasi-static transfer matrix and "Level 3" the 1-D FDTD
 | Standing-wave enhancement and the time the stack needs to respond (group delay) | yes | Level 1.5 (time-resolved internal field), Levels 2 and 3 |
 | Energy budget (absorption, change of the transmitted light, loss to carriers) | yes | `freeCarrierAbsorbedJ`, `coatingReflectedLossJ`, `coatingTransmittedChangeJ` |
 
-Not modelled today (each is a work package; the table says what happens instead):
+Not modelled (the table says what happens instead):
 
-| effect | what happens now |
+| effect | what happens instead |
 |---|---|
 | Fluorescence and photoluminescence: absorption into an excited state, then emission over picoseconds to nanoseconds | not modelled; the carriers only decay with one recombination time, and the energy they take is booked as absorbed, not re-emitted |
 | Self-trapped excitons and defect-state trapping (relaxation of the carriers over 100 fs to ps into a state with its own absorption) | not modelled; one recombination rate stands in for it |
@@ -726,17 +748,16 @@ Not modelled today (each is a work package; the table says what happens instead)
 | Chi2 of a film or of an interface (second-harmonic generation, a Pockels effect) | not modelled |
 | Heating and thermal effects (absorbed power, heat diffusion, dn/dT, thermal lens, damage) | not modelled; the calculators rank layers by a band-gap law for the damage threshold only |
 | Electrons and holes with separate densities, hot-electron temperature, carrier diffusion | not modelled; one density per layer, no transport |
-| Externally applied fields (a voltage over a layer: the Pockels, Kerr and carrier-injection effects) | no input for it yet (see below) |
+| Externally applied fields (a voltage over a layer: the Pockels, Kerr and carrier-injection effects) | no input for it (see below) |
 | Oblique-incidence Jones form of the nonlinear weights, Levels 2 and 3 at oblique incidence | normal incidence only |
 | Level 3 with dispersive layers, with depletion, avalanche or recombination | nondispersive layers at the carrier index; no depletion |
 
 ### Adding your own index change (a voltage over a layer)
 
-The engine does not yet take an externally computed index change for a layer. Today you can do two things. For a static change (a bias that is
+The engine does not take an externally computed index change for a layer. Two things are possible. For a static change (a bias that is
 constant over the pulse), give the stack a material whose index you computed yourself (`n` plus the change; a `materials` entry of the system file or a
-table), and every level sees it. For a change that follows the pulse or a drive signal, there is no input yet: it needs a per-layer, time-dependent
-complex index term that is added to the engine's own index, n = n_engine + n_extra(t), at every level. This is a planned extension, not a
-current feature.
+table), and every level sees it. For a change that follows the pulse or a drive signal, there is no input for it: it needs a per-layer, time-dependent
+complex index term that is added to the engine's own index, n = n_engine + n_extra(t), at every level. This is not a current feature.
 
 ## Limits
 
@@ -744,6 +765,7 @@ current feature.
 * An exactly matched coating (r = 0) has no phase; the delay there is meaningless and may return NaN.
 * `emulate_measurement` samples a fixed grid; for a thick plate with fringes finer than a few samples per fringe, narrow the wavelength range.
 * The stored-energy formula uses Re n and the group index: exact for transparent layers, approximate in absorbing ones. The incident medium must be lossless.
+* The Level 1 and Level 1.5 limits are in [Where Level 1 holds](#where-level-1-holds) and the assumptions at the end of [Level 1 nonlinear coating](#level-1-nonlinear-coating); the Level 2 and 3 limits are in their sections; the effects that are not modelled are listed in [Physical effects](#physical-effects-what-is-modelled-and-what-is-not).
 
 ## Validation
 
@@ -805,7 +827,7 @@ Levels 2 and 3 have their tests in `CoatingValidationTests` (summary in [What th
 | item | reference | tolerance |
 |---|---|---|
 | FDTD, linear | complex r of the transfer matrix (bare surface, one layer, 20 layers, GTI) on the probe band; second-order convergence; R + T = 1 | 1e-3 at 192 cells per wavelength; 1e-8 |
-| Level 1 against Level 3 | B at the peak of the reflected pulse, 20 layers and GTI, two intensities; the K8a operator itself; phase odd in n2 | 10 %; 10 %; 2 % even part |
+| Level 1 against Level 3 | B at the peak of the reflected pulse, 20 layers and GTI, two intensities; the operator itself; phase odd in n2 | 10 %; 10 %; 2 % even part |
 | Level 2 | against Level 3 (quasi-static range); equal to Level 1 at low intensity; the quasi-static flag on a 60 fs pulse on the GTI | 5 %; 2e-3; flag |
 | free carriers | closed-form K-photon density and energy of a Gaussian pulse; Drude blue shift; carrier phase and absorption across the levels | 1 %, 2 %, 3 %, 10 %, 1e-4 |
 | energy | FDTD reflected + transmitted + J . E against the incident fluence, Kerr and carriers | 1e-5 |
