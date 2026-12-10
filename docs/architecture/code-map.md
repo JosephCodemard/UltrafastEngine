@@ -117,6 +117,8 @@ The sections above describe the main flow. These tables name the remaining files
 | `Physics/Interfaces.cs` | surface coatings: `ICoating` (power-normalised s and p amplitudes), `ThinFilm` (the multilayer matrix), `CoatingFactory` (builds a coating from a system's `coatings` or an inline object), `InterfaceTerm` (the Jones term of a surface) |
 | `Physics/JonesSpectrum.cs` | the uniform angular-frequency axis on which linear terms are evaluated |
 | `Physics/KerrLens.cs` | self-focusing of the Gaussian beam of a 1-D element (`kerrLens`) |
+| `Physics/IdealCoating.cs` | the `ideal` coating with a reflectance band and minimum phase, and the single-layer `ar` coating at a design angle (`IdealCoating.Build`, `SingleLayerAr`) |
+| `Numerics/KramersKronig.cs` | minimum phase from ln\|r\| (`KramersKronig.MinimumPhase`, `CompleteTable`), shared by the coating kinds and `coatings.causal_complete` |
 | `Physics/FilmLayerSelector.cs` | how a layer of a thin-film stack is named (by name, material, alias or index), shared by the coatings plugin and the fitting plugin's `coating` operator |
 
 ### Pulses and results
@@ -219,10 +221,11 @@ Each folder under `plugins/` holds a `plugin.json` (id, entry class, `requires`)
 |---|---|
 | `CoatingsPlugin.cs` | registers the `coatings.*` JSON commands |
 | `CoatingsCommands.cs` | the JSON face: request in, reply out |
+| `CoatingExchange.cs` | `coatings.to_coating` / `coatings.from_coating`: a stack to and from a core `coating` of kind `stack` |
 | `StackAnalysis.cs` | linear analysis of a multilayer: reflectance, transmittance, phase, GDD, field maps |
 | `Design.cs` | design generators: Bragg, chirped and double-chirped mirrors, Gires-Tournois mirror |
 | `Tolerances.cs` | manufacturing tolerances by Monte Carlo and by the delta method |
-| `Measurement.cs` | what instruments would report for a coating, and the minimum-phase completion of a reflectance table |
+| `Measurement.cs` | what instruments would report for a coating (the minimum-phase integral is `Numerics/KramersKronig.cs` in the core) |
 | `FitStack.cs` | reverse engineering of a multilayer from reflectance and GDD, as an ensemble of stacks |
 | `SubstrateAnalysis.cs` | thick substrate between a front stack and a back face: incoherent sum (`substrateSlab` of `coatings.response`) |
 | `CalculatorCommands.cs` | `coatings.material` and the calculator commands (admittance, ellipsometry, map, band average, loss budget, LIDT ranking) |

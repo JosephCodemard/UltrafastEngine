@@ -23,7 +23,7 @@ guide ([Install](../install.md)) says how to choose plugins. Its functions are J
 | need | where |
 |---|---|
 | thin-film materials (Ta2O5, SiO2, ... with Sellmeier fits, n2 and a status for each value) | [Materials](../reference/materials.md#thin-film-materials) |
-| response, group delay, GDD, field map, stored energy, measurement emulation, causal completion | [Functions](#functions) |
+| response, group delay, GDD, field map, stored energy, measurement emulation, causal completion, stack to and from a core coating | [Functions](#functions) |
 | a thick substrate with a back coating (incoherent), the calculators without Python | [A thick substrate](#a-thick-substrate-and-a-coating-on-the-back), [Calculators from the command line](#calculators-from-the-command-line) |
 | a starting design (Bragg, chirped, double-chirped, Gires-Tournois), manufacturing tolerances | [Design generators](#design-generators), [Tolerances](#tolerances-monte-carlo-and-the-delta-method) |
 | reverse engineering of a measured mirror, with the spread of gamma_c | [Reverse engineering](#reverse-engineering-an-ensemble-of-stacks) |
@@ -89,6 +89,8 @@ the tangential fields are exact sums of forward and backward waves; integrals ov
 | `emulate_measurement(stack, wavelengths_m, ..., resolution_m, window_fs, smoothing_m)` | spectrophotometer R and T at a slit width; interferometer group delay and GDD after a phase-retrieval window |
 | `material(name, wavelengths_m, epsilon=False)` | command `coatings.material`: `n`, `k` (and `epsilon_re`, `epsilon_im`) of a catalogue material, `n2_m2_per_w`, and its `bandgap` (`value_ev`, `status`, `source`, `uncertainty`; `None` when the catalogue has none) |
 | `causal_complete(wavelengths_m, reflectance)` | minimum-phase `phase_rad`, `group_delay_fs`, `gdd_fs2` by Kramers-Kronig |
+| `to_coating(stack_or_design, name=)` | command `coatings.to_coating`: the core `coating` object (kind `stack`) of a stack or a design, for the `coatings` section of a system file |
+| `from_coating(coating, coatings=, incident=, substrate=, carrier_wavelength_m=)` | command `coatings.from_coating`: a stack from a core coating (inline, or a name that is a key of `coatings`) of kind `stack` or `quarterWave` |
 
 #### Stored energy and the Wigner relation
 
@@ -111,6 +113,26 @@ domain that smooths the complex r with a Gaussian of width 1/sigma_t (`window_fs
 is returned unchanged, structure narrower than 1/window is averaged out. `smoothing_m` smooths the retrieved group delay and
 GDD curves. Fit measured data with the emulated curves, never with the ideal ones: a resonance the instrument cannot resolve must
 not be fitted.
+
+#### Stack and core coating
+
+A designed stack goes into a system file as a core [`stack` coating](../reference/coatings.md#coating-kinds), and a coating of the system file
+comes back as a stack for analysis:
+
+```python
+import ultrafast_coatings as co
+d = co.chirped(0.9e-6, 1.2e-6, 24)
+system["coatings"]["CM1"] = co.to_coating(d)            # {"kind": "stack", "name": ..., "layers": [{"material": ..., "thicknessM": ...}, ...]}
+s = co.from_coating("CM1", coatings=system["coatings"],  # or an inline coating object
+                    incident="Air", substrate="FusedSilica")
+```
+
+Every layer is written with its physical `thicknessM` (a `qwot` layer or a `quarterWave` design is resolved first), a catalogue material by
+name and a constant-index layer as `n` and `k`, so the imported stack has the same R, T, group delay and GDD to 1e-12. The incident medium and the
+substrate are not part of a core coating (the element's media are); `from_coating` takes them as arguments and `to_coating` leaves them in
+`stack["incident"]` and `stack["substrate"]` (the command `coatings.to_coating` also returns them). Coatings of the kinds `ideal`, `ar` (residual),
+`gdd`, `table` and `efficiency` have no layers: `from_coating` raises for them. The same two commands run from the command line
+(`ultrafast command coatings.to_coating`).
 
 #### Causal completion
 

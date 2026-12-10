@@ -12,6 +12,7 @@
 //   coatings.penetration         {stack, wavelengthM, aoiDeg, pol} -> per material: storedEnergyFs, effectiveDepthM, intensityWeightedPathM; wignerDelayFs, groupDelayFs
 //   coatings.emulate_measurement {stack, wavelengthsM, aoiDeg, pol, instrument: {resolutionM, windowFs, smoothingM}}
 //   coatings.causal_complete     {wavelengthsM, reflectance} -> phaseRad, groupDelayFs, gddFs2 (minimum phase by Kramers-Kronig)
+//   coatings.to_coating, .from_coating   a stack <-> a core `coating` of kind `stack` (CoatingExchange.cs)
 // WP K6 (Design.cs, Tolerances.cs): design generators and tolerances; each design returns {stack, info} with a stack that the commands above read.
 //   coatings.bragg               {H, L, pairs, lambda0M, aoiDeg, pol, endWithH = true, incident, substrate}
 //   coatings.chirped             {H, L, lambdaStartM, lambdaEndM, layers, law = "linear" | "quadratic", chirpQuadraticFraction = 0.5, matchingPairs = 0, arLayers = 0, arQwot[], aoiDeg, pol, ...}
@@ -38,7 +39,8 @@ namespace UltrafastEngine.Plugins.Coatings
         public static readonly string[] Names = { "coatings.response", "coatings.field_map", "coatings.n2leff", "coatings.penetration", "coatings.emulate_measurement", "coatings.causal_complete",
             "coatings.bragg", "coatings.chirped", "coatings.double_chirped", "coatings.gti", "coatings.monte_carlo",
             "coatings.nonlinear_tmm", "coatings.fdtd", "coatings.nonlinear_compare", "coatings.fit_stack",
-            "coatings.material", "coatings.admittance", "coatings.ellipsometry", "coatings.map", "coatings.band_average", "coatings.loss_budget", "coatings.lidt_ranking" };
+            "coatings.material", "coatings.admittance", "coatings.ellipsometry", "coatings.map", "coatings.band_average", "coatings.loss_budget", "coatings.lidt_ranking",
+            "coatings.to_coating", "coatings.from_coating" };
         private const double C = PhysicalConstants.SpeedOfLightMPerS;
 
         public static JsonObject Run(string name, JsonObject req)
@@ -51,6 +53,8 @@ namespace UltrafastEngine.Plugins.Coatings
                 case "coatings.penetration": return Penetration(req);
                 case "coatings.emulate_measurement": return Emulate(req);
                 case "coatings.causal_complete": return CausalComplete(req);
+                case "coatings.to_coating": return CoatingExchange.ToCoating(req);
+                case "coatings.from_coating": return CoatingExchange.FromCoating(req);
                 case "coatings.bragg": return Design.Bragg(req);
                 case "coatings.chirped": return Design.Chirped(req, false);
                 case "coatings.double_chirped": return Design.Chirped(req, true);

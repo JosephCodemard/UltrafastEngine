@@ -33,13 +33,13 @@ is delayed) and a positive d²φ/dω² is positive GDD (red first, like glass).
 | kind | keys and defaults | what it is |
 |---|---|---|
 | `none` (also `bare`) | | bare Fresnel interface with the complex indices of both media, so total internal reflection and metals work |
-| `stack` | `layers: [{material, thicknessM}` or `{material, qwot}]` (`qwot` in quarter waves, default 1), `designWavelengthM` (default the carrier), `name` | physical multilayer, transfer-matrix method |
+| `stack` | `layers: [{material, thicknessM}` or `{material, qwot}]` (`qwot` in quarter waves, default 1; `{n, k, thicknessM}` instead of `material` gives a constant-index layer), `designWavelengthM` (default the carrier), `name` | physical multilayer, transfer-matrix method |
 | `quarterWave` | `design: "(HL)^12 H 2L"`, `designWavelengthM` (default the carrier), `H` (default `Ta2O5`), `L` (default `SiO2_film`), `M` (no default) | quarter-wave notation expanded to a `stack`: a letter is one quarter wave, a numeric prefix multiplies it, `(...)^n` repeats |
-| `ideal` | `R` (default 1) or `Rs`, `Rp`; `T` (default 1 − R) or `Ts`, `Tp`; `phaseRad` (default 0) | wavelength-independent; `phaseRad` is added to the **reflection** only (the transmission phase is 0) |
-| `ar` | `R` (default 0.0025), and the other keys of `ideal` | residual reflectance per surface |
+| `ideal` | `R` (default 1) or `Rs`, `Rp`; `T` (default 1 − R) or `Ts`, `Tp`; `phaseRad` (default 0); a reflectance band: `bandwidthThz`, `bandShape` (`gaussian` default, or `lorentzian`), `centreWavelengthM` (default the carrier), `RoutOfBand` (default 0); `minimumPhase` (default false) | without `bandwidthThz`: wavelength-independent; `phaseRad` is added to the **reflection** only (the transmission phase is 0). With `bandwidthThz`: R(ω) = `RoutOfBand` + (R − `RoutOfBand`) S(ω), S = 1 at the centre and falls with the full width at half maximum `bandwidthThz` in frequency (Gaussian exp(−4 ln 2 x²), Lorentzian 1/(1 + 4x²), x = Δν/FWHM), T = 1 − R(ω). `minimumPhase` gives the reflection the causal phase of that |r| ([Minimum phase](#minimum-phase)); it needs `RoutOfBand` above 0. The reflectance is what the surface shows at its angle of incidence, so `ideal` has no design angle |
+| `ar` | `R` (default 0.0025), and the other keys of `ideal` (constant reflectance); or `layers: 1` with `designWavelengthM` (default the carrier), `designAngleRad` (default 0), `incident` (default `Air`), `substrate` (default `FusedSilica`), `layerIndex`, `name` | `layers` 0 (default): residual reflectance per surface, as `ideal`. `layers: 1`: one lossless quarter-wave layer, a `stack` of one layer ([Single-layer anti-reflection](#single-layer-anti-reflection)) |
 | `gdd` | `R` (default 0.999), `gddS2`, `todS3`, `fodS4`, `referenceWavelengthM` (default the carrier) | ideal dispersive mirror: φ(ω) = gddS2 Δω²/2 + todS3 Δω³/6 + fodS4 Δω⁴/24 on the reflection, Δω = ω − ω_ref; T = 1 − R |
 | `gddRipple` (also `chirped`) | `R` (default 0.998), `gddS2` or `gddFs2`, `todS3` or `todFs3`, `rippleGddS2` or `rippleGddFs2`, `ripplePeriodNm`, `ripplePeriodThz` or `ripplePeriodRadPerS` (one is required with a ripple), `ripplePhaseRad`, `reflectanceRipple`, `referenceWavelengthM` | dispersive mirror with a sinusoidal GDD ripple: φ = gdd Δω²/2 + tod Δω³/6 − A (Ω/2π)² sin(2π Δω/Ω + φ₀), and R(ω) = R (1 + `reflectanceRipple` sin(2π Δω/Ω + φ₀)); the same law as the [`chirpedMirror` element](components.md#gdd-ripple) |
-| `table` | `wavelengthsM`, `wavelengthsNm` or `wavelengthsUm`; `R` / `Rs` / `Rp`; `T` / `Ts` / `Tp` (default 1 − R); phases `phaseR`, `phaseRs`, `phaseRp`, `phaseT`, `phaseTs`, `phaseTp` (rad), or group delays `groupDelayRS`, `groupDelayRsS`, ... (s, integrated to a phase) | measured or vendor data; exported OpticStudio coatings. R and T are interpolated linearly in ω and held at the end values; phases use a natural cubic spline (four or more points) with linear extrapolation |
+| `table` | `wavelengthsM`, `wavelengthsNm` or `wavelengthsUm`; `R` / `Rs` / `Rp`; `T` / `Ts` / `Tp` (default 1 − R); phases `phaseR`, `phaseRs`, `phaseRp`, `phaseT`, `phaseTs`, `phaseTp` (rad), or group delays `groupDelayRS`, `groupDelayRsS`, ... (s, integrated to a phase) | measured or vendor data; exported OpticStudio coatings. R and T are interpolated linearly in ω and held at the end values; phases use a natural cubic spline (four or more points) with linear extrapolation; `minimumPhase: true` (eight or more points) takes the reflection phases from the reflectance table ([Minimum phase](#minimum-phase)) unless the table gives them |
 | `efficiency` | `s`, `p`, or one `efficiency` for both (default 1) | grating diffraction efficiency: power only, phase 0 |
 
 All kinds take an optional `lidt`. Example:
@@ -53,6 +53,28 @@ All kinds take an optional `lidt`. Example:
 
 The design wavelength of `HR1030@45` (1130 nm) is above 1030 nm because the band of a stack moves to shorter wavelengths
 at 45° (the phase thickness of each layer scales with cos θ inside it); `designWavelengthM` is the normal-incidence centre.
+
+### Single-layer anti-reflection
+
+`{"kind": "ar", "layers": 1}` designs one quarter-wave layer for the medium it comes from (`incident`) and the one it lies on (`substrate`),
+with indices n0 and ns at the design wavelength λ0 and the design angle θ0 (`designAngleRad`, in the incident medium). With
+n0 sin θ0 = ns sin θs, the layer index is n1² = n0² sin² θ0 + n0 ns cos θ0 cos θs and its thickness d = λ0 / (4 √(n1² − n0² sin² θ0)),
+that is a quarter wave of optical thickness along the ray inside the layer. This matches the s admittance, η1² = η0 ηs with η = n cos θ, so
+**the s reflectance is exactly 0 at λ0 and θ0**; the p reflectance is not 0 at an oblique design angle. At normal incidence n1 = √(n0 ns) for
+both polarisations. `layerIndex` replaces n1 by the index of a real film (for example 1.38); the reflectance at λ0 is then
+((n1² − n0 ns) / (n1² + n0 ns))² at normal incidence. The kind is the physical alternative to the residual reflectance `R`; a broadband
+anti-reflection coating with a stated residual is `ar` with `R`, and a designed stack comes from the coatings plugin and goes in with
+`to_coating` ([plugin page](../plugins/coatings.md#stack-and-core-coating)).
+
+### Minimum phase
+
+An `ideal` coating with `minimumPhase` and a `table` with `minimumPhase` give the reflection the phase that causality forces on a response
+with the given |r| = √R and no zeros in the upper half plane (E ~ exp(−iωt)): φ(ω) = −(2ω/π) PV ∫₀^∞ ln|r(ω′)| / (ω′² − ω²) dω′. The group delay
+dφ/dω is the delay the magnitude alone requires; a reflectance peak delays the light at its centre. The
+transmission phase stays 0. For `ideal` the integral is done on 4096 points over ±8 band widths (±100 for the Lorentzian) with ln|r| = ½ ln(R(ω)/`RoutOfBand`), so
+the far wings carry no phase and the group delay stays at its edge value outside that range. For a `table` the reflectance is taken as 1 outside the table.
+A real coating can add a non-minimum-phase part (a pure delay or an all-pass phase) that no reflectance can reveal. Checked against the exact phase of
+H = (ω0² − ω² − iωγa)/(ω0² − ω² − iωγb) and an independent quadrature for a Gaussian band ([testing](../contributing/testing.md)).
 
 ## Substrate echoes
 

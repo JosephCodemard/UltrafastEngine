@@ -11,7 +11,8 @@ descriptions (typed dictionaries, so editors complete the keys) and returns NumP
 
 Functions: :func:`response` (R, T, A, phase, group delay, GDD, TOD, s-p phase; ``substrate_slab=`` adds the incoherent thick-substrate sum), :func:`material` (n, k, epsilon, band gap of a catalogue material), :func:`field_map` (|E|^2 per layer, stored energy, Level 1 Kerr weight, see :func:`n2_leff` and :func:`mirror_report`,
 absorbed fraction), :func:`penetration` (effective depth per material, Wigner delay), :func:`emulate_measurement` (spectrophotometer and
-white-light interferometer at a stated resolution), :func:`causal_complete` (minimum phase from a reflectance table).
+white-light interferometer at a stated resolution), :func:`causal_complete` (minimum phase from a reflectance table),
+:func:`to_coating` / :func:`from_coating` (a stack or design to and from a core ``coating`` of kind ``stack`` for the system file).
 Design generators (each returns a :class:`Design` with an ordinary ``stack`` that every analysis function accepts, plus an ``info`` dictionary of
 numbers evaluated by the core): :func:`bragg`, :func:`chirped`, :func:`double_chirped` (``pair=True`` adds a complementary ``partner``), :func:`gti`.
 :func:`monte_carlo` draws manufacturing errors (thickness, index) and returns statistics of R, group delay and GDD, the group-delay resonances and
@@ -31,7 +32,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, TypedDict, Unio
 import numpy as np
 
 __all__ = ["Layer", "StackSpec", "Design", "layer", "stack", "quarter_wave", "response", "field_map", "n2_leff", "mirror_report", "penetration",
-           "emulate_measurement", "causal_complete", "material", "bragg", "chirped", "double_chirped", "gti", "monte_carlo", "register",
+           "emulate_measurement", "causal_complete", "to_coating", "from_coating", "material", "bragg", "chirped", "double_chirped", "gti", "monte_carlo", "register",
            "Carriers", "nonlinear_tmm", "fdtd", "nonlinear_compare", "fit_stack"]
 
 Material = Union[str, Mapping[str, float]]
@@ -233,6 +234,30 @@ def causal_complete(wavelengths_m: Sequence[float], reflectance: Sequence[float]
     """Minimum-phase completion by Kramers-Kronig of a reflectance table: ``phase_rad``, ``group_delay_fs``, ``gdd_fs2``."""
     r = _cmd({"command": "coatings.causal_complete", "wavelengthsM": [float(x) for x in wavelengths_m], "reflectance": [float(x) for x in reflectance]})
     return _arrays(_snake_keys(r))
+
+
+def to_coating(stack_or_design: Union[StackSpec, "Design"], *, name: Optional[str] = None) -> Dict[str, Any]:
+    """The core ``coating`` object (kind ``stack``) of a stack or of a :class:`Design`, ready for the ``coatings`` section of a system file.
+    Every layer is written with its physical ``thicknessM`` (``qwot`` layers and ``quarterWave`` designs are resolved), a catalogue material by
+    name and a constant-index layer as ``n`` / ``k``, so :func:`from_coating` returns a stack with the same R, T and group delay. The incident
+    medium and the substrate are not part of a core coating (the element's media are): read them from ``stack["incident"]`` and ``stack["substrate"]``."""
+    spec = stack_or_design["stack"] if isinstance(stack_or_design, dict) and "stack" in stack_or_design else stack_or_design
+    req: Dict[str, Any] = {"command": "coatings.to_coating", "stack": spec}
+    if name is not None:
+        req["name"] = name
+    return _cmd(req)["coating"]
+
+
+def from_coating(coating: Union[str, Mapping[str, Any]], *, coatings: Optional[Mapping[str, Any]] = None, incident: Material = "Air",
+                 substrate: Material = "FusedSilica", carrier_wavelength_m: float = 1.0e-6) -> StackSpec:
+    """A stack for the analysis functions from a core ``coating`` of kind ``stack`` or ``quarterWave``: an inline object, or a name that is a key of
+    ``coatings`` (the system file's ``coatings`` section). ``incident`` and ``substrate`` are the media around it; ``carrier_wavelength_m`` is the
+    default design wavelength of a coating that gives none. Other kinds (``ideal``, ``gdd``, ``table`` ...) have no layers and raise."""
+    req: Dict[str, Any] = {"command": "coatings.from_coating", "coating": coating, "incident": incident, "substrate": substrate,
+                           "carrierWavelengthM": float(carrier_wavelength_m)}
+    if coatings is not None:
+        req["coatings"] = dict(coatings)
+    return _cmd(req)["stack"]
 
 
 def _design(command: str, request: Dict[str, Any]) -> Design:

@@ -2,6 +2,13 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Coatings: `ar` and `ideal` kinds, stack and core coating**
+- New: `ar` with `layers: 1` is a single quarter-wave layer for a design wavelength and angle (`designWavelengthM`, `designAngleRad`, `incident`, `substrate`, optional `layerIndex`); its s reflectance is exactly 0 at the design point. `ar` without `layers` is the residual reflectance as before.
+- New: `ideal` takes a reflectance band (`bandwidthThz`, `bandShape`, `centreWavelengthM`, `RoutOfBand`) and `minimumPhase`, the causal phase from the Kramers-Kronig integral; `table` takes `minimumPhase` too. The integral moved to the core (`Numerics/KramersKronig.cs`).
+- New: a core `stack` coating accepts constant-index layers `{n, k, thicknessM}`.
+- New: `coatings.to_coating` / `coatings.from_coating` (Python `to_coating`, `from_coating`) convert a stack or design to a core `coating` of kind `stack` and back; R, T, group delay and GDD agree to 1e-12.
+- New tests `CoatingKindsTests` (7), `python/tests/test_coatings_exchange.py` (4). Docs: `docs/reference/coatings.md#single-layer-anti-reflection`, `#minimum-phase`, `docs/plugins/coatings.md#stack-and-core-coating`.
+
 **Coatings: thick substrate, material command, calculator commands**
 - New: `coatings.response` takes `substrateSlab` (`thicknessM`, optional `back` coating and `medium`): each polarisation also returns `incoherent` (reflectance, transmittance, absorptance and the front, back and single-pass pieces) from the incoherent sum of the front stack, the absorbing substrate and the back face. Python: `response(..., substrate_slab=)`.
 - New: `coatings.material` (Python `material`): n, k, epsilon, n2 and the band gap with its catalogue status of a catalogue material.

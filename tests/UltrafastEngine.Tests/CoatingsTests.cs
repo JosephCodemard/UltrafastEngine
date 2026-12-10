@@ -8,6 +8,7 @@
 using System;
 using System.Linq;
 using System.Numerics;
+using UltrafastEngine.Numerics;
 using UltrafastEngine.Plugins.Coatings;
 using UltrafastEngine.Physics;
 using UltrafastEngine.Serialization;

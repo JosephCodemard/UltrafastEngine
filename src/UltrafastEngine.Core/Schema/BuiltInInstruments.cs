@@ -201,16 +201,23 @@ namespace UltrafastEngine.Schema
             const string C = "reference/coatings.md#coating-kinds";
             add(new ComponentSpec("model:coating", "none", "Bare surface (Fresnel only); also \"bare\".").DocAt(C));
             add(new ComponentSpec("model:coating", "stack", "A thin-film stack from explicit layers (transfer matrix).").DocAt(C)
-                .P("layers", ParamType.Array, "", "List of {material, thicknessM | qwot}; qwot = optical thickness in quarter waves at the design wavelength", required: true)
+                .P("layers", ParamType.Array, "", "List of {material | n (and k), thicknessM | qwot}; qwot = optical thickness in quarter waves at the design wavelength; n and k give a constant-index layer", required: true)
                 .Num("designWavelengthM", "m", "Design wavelength for qwot (default: the carrier)").Str("name", "Label").P("lidt", ParamType.Any, "", "Damage threshold {fluenceJPerCm2, pulseDurationS}"));
             add(new ComponentSpec("model:coating", "quarterWave", "A stack from a design string such as \"(HL)^14 H\".").DocAt(C)
                 .Str("design", "Design string: H, L, M layers, groups and powers", required: true).Num("designWavelengthM", "m", "Design wavelength (default: the carrier)")
                 .Str("H", "High-index material", "Ta2O5").Str("L", "Low-index material", "SiO2_film").Str("M", "Medium-index material").Str("name", "Label").P("lidt", ParamType.Any, "", "Damage threshold"));
-            add(new ComponentSpec("model:coating", "ideal", "A specified coating: reflectance R (default 1), equal for s and p unless Rs / Rp are given.").DocAt(C)
-                .Num("R", "", "Reflectance", "1").Num("Rs", "", "s reflectance").Num("Rp", "", "p reflectance").Num("T", "", "Transmittance (default 1 - R)").Num("Ts", "", "s transmittance").Num("Tp", "", "p transmittance")
-                .Num("phaseRad", "rad", "Reflection phase", "0").P("lidt", ParamType.Any, "", "Damage threshold"));
-            add(new ComponentSpec("model:coating", "ar", "An anti-reflection coating: as ideal with R = 0.0025.").DocAt(C)
-                .Num("R", "", "Reflectance", "0.0025").Num("Rs", "", "s reflectance").Num("Rp", "", "p reflectance").Num("T", "", "Transmittance (default 1 - R)").P("lidt", ParamType.Any, "", "Damage threshold"));
+            add(new ComponentSpec("model:coating", "ideal", "A specified coating: reflectance R (default 1), equal for s and p unless Rs / Rp are given; optionally a reflectance band with a causal (minimum) phase.").DocAt(C)
+                .Num("R", "", "Reflectance (the peak of the band when bandwidthThz is given)", "1").Num("Rs", "", "s reflectance").Num("Rp", "", "p reflectance").Num("T", "", "Transmittance (default 1 - R)").Num("Ts", "", "s transmittance").Num("Tp", "", "p transmittance")
+                .Num("phaseRad", "rad", "Reflection phase (added to the minimum phase)", "0")
+                .Num("bandwidthThz", "THz", "Full width at half maximum of a reflectance band in frequency; the reflectance then follows the band and T = 1 - R")
+                .Enum("bandShape", new[] { "gaussian", "lorentzian" }, "Shape of the reflectance band", "gaussian").Num("centreWavelengthM", "m", "Centre of the band (default: the carrier)")
+                .Num("RoutOfBand", "", "Reflectance far from the band (must be above 0 for minimumPhase)", "0")
+                .Bool("minimumPhase", "Reflection phase from the Kramers-Kronig integral of ln|r| (needs bandwidthThz and RoutOfBand > 0)", "false").P("lidt", ParamType.Any, "", "Damage threshold"));
+            add(new ComponentSpec("model:coating", "ar", "An anti-reflection coating: a residual reflectance R (default 0.0025), or with layers = 1 a single quarter-wave layer designed for a wavelength and angle.").DocAt(C)
+                .Num("R", "", "Residual reflectance (layers = 0)", "0.0025").Num("Rs", "", "s reflectance").Num("Rp", "", "p reflectance").Num("T", "", "Transmittance (default 1 - R)")
+                .Int("layers", "0 = residual reflectance R, 1 = one quarter-wave layer", "0").Num("designWavelengthM", "m", "Design wavelength of the layer (default: the carrier)")
+                .Num("designAngleRad", "rad", "Design angle of incidence in the incident medium", "0").Str("incident", "Incident medium used to design the layer", "Air").Str("substrate", "Substrate used to design the layer", "FusedSilica")
+                .Num("layerIndex", "", "Index of the layer (default: sqrt(n0 ns) at normal incidence; the exact s-matching value at the design angle)").Str("name", "Label").P("lidt", ParamType.Any, "", "Damage threshold"));
             add(new ComponentSpec("model:coating", "gdd", "A dispersive mirror: reflectance and a polynomial phase about a reference wavelength.").DocAt(C)
                 .Num("R", "", "Reflectance", "0.999").Num("gddS2", "s^2", "GDD", "0").Num("todS3", "s^3", "TOD", "0").Num("fodS4", "s^4", "FOD", "0")
                 .Num("referenceWavelengthM", "m", "Wavelength of the expansion (default: the carrier)").P("lidt", ParamType.Any, "", "Damage threshold"));
@@ -220,7 +227,7 @@ namespace UltrafastEngine.Schema
                 .Num("ripplePeriodNm", "nm", "Ripple period in wavelength").Num("ripplePeriodThz", "THz", "Ripple period in frequency").Num("ripplePeriodRadPerS", "rad/s", "Ripple period in angular frequency")
                 .Num("ripplePhaseRad", "rad", "Ripple phase").Num("referenceWavelengthM", "m", "Reference wavelength (default: the carrier)").P("lidt", ParamType.Any, "", "Damage threshold"));
             add(new ComponentSpec("model:coating", "table", "Tabulated reflectance / transmittance / phase against wavelength (keys as in docs/reference/coatings.md).").DocAt(C)
-                .Arr("wavelengthsM", "m", "Wavelengths").Arr("wavelengthsNm", "nm", "Wavelengths (alternative)").Arr("wavelengthsUm", "um", "Wavelengths (alternative)").Str("name", "Label").P("lidt", ParamType.Any, "", "Damage threshold"));
+                .Arr("wavelengthsM", "m", "Wavelengths").Arr("wavelengthsNm", "nm", "Wavelengths (alternative)").Arr("wavelengthsUm", "um", "Wavelengths (alternative)").Bool("minimumPhase", "Reflection phases from the Kramers-Kronig integral of the tabulated reflectance (at least 8 points; |r| = 1 outside the table)", "false").Str("name", "Label").P("lidt", ParamType.Any, "", "Damage threshold"));
             add(new ComponentSpec("model:coating", "efficiency", "A power efficiency for s and p (gratings, special surfaces), used in reflect and diffract modes.").DocAt(C)
                 .Num("efficiency", "", "Efficiency of both polarisations", "1").Num("s", "", "s efficiency").Num("p", "", "p efficiency").P("lidt", ParamType.Any, "", "Damage threshold"));
             // spatial field kinds (Models/SpatialFields.cs): indexProfile, absorptionProfile, n2Scale, dopingProfile

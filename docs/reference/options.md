@@ -2598,14 +2598,21 @@ Beam radii sampled along z (e.g. from OpticStudio).
 
 ### coating / `ar`
 
-An anti-reflection coating: as ideal with R = 0.0025. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+An anti-reflection coating: a residual reflectance R (default 0.0025), or with layers = 1 a single quarter-wave layer designed for a wavelength and angle. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `R` | number |  | 0.0025 | Reflectance |
+| `R` | number |  | 0.0025 | Residual reflectance (layers = 0) |
 | `Rs` | number |  |  | s reflectance |
 | `Rp` | number |  |  | p reflectance |
 | `T` | number |  |  | Transmittance (default 1 - R) |
+| `layers` | integer |  | 0 | 0 = residual reflectance R, 1 = one quarter-wave layer |
+| `designWavelengthM` | number | m |  | Design wavelength of the layer (default: the carrier) |
+| `designAngleRad` | number | rad | 0 | Design angle of incidence in the incident medium |
+| `incident` | string |  | Air | Incident medium used to design the layer |
+| `substrate` | string |  | FusedSilica | Substrate used to design the layer |
+| `layerIndex` | number |  |  | Index of the layer (default: sqrt(n0 ns) at normal incidence; the exact s-matching value at the design angle) |
+| `name` | string |  |  | Label |
 | `lidt` | any |  |  | Damage threshold |
 
 ### coating / `efficiency`
@@ -2655,17 +2662,22 @@ A dispersive mirror with a sinusoidal GDD (and reflectance) ripple; also "chirpe
 
 ### coating / `ideal`
 
-A specified coating: reflectance R (default 1), equal for s and p unless Rs / Rp are given. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+A specified coating: reflectance R (default 1), equal for s and p unless Rs / Rp are given; optionally a reflectance band with a causal (minimum) phase. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `R` | number |  | 1 | Reflectance |
+| `R` | number |  | 1 | Reflectance (the peak of the band when bandwidthThz is given) |
 | `Rs` | number |  |  | s reflectance |
 | `Rp` | number |  |  | p reflectance |
 | `T` | number |  |  | Transmittance (default 1 - R) |
 | `Ts` | number |  |  | s transmittance |
 | `Tp` | number |  |  | p transmittance |
-| `phaseRad` | number | rad | 0 | Reflection phase |
+| `phaseRad` | number | rad | 0 | Reflection phase (added to the minimum phase) |
+| `bandwidthThz` | number | THz |  | Full width at half maximum of a reflectance band in frequency; the reflectance then follows the band and T = 1 - R |
+| `bandShape` | `"gaussian"` \| `"lorentzian"` |  | gaussian | Shape of the reflectance band |
+| `centreWavelengthM` | number | m |  | Centre of the band (default: the carrier) |
+| `RoutOfBand` | number |  | 0 | Reflectance far from the band (must be above 0 for minimumPhase) |
+| `minimumPhase` | boolean |  | false | Reflection phase from the Kramers-Kronig integral of ln\|r\| (needs bandwidthThz and RoutOfBand > 0) |
 | `lidt` | any |  |  | Damage threshold |
 
 ### coating / `none`
@@ -2694,7 +2706,7 @@ A thin-film stack from explicit layers (transfer matrix). More: [coatings.md#coa
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `layers` | array |  |  | List of {material, thicknessM \| qwot}; qwot = optical thickness in quarter waves at the design wavelength **Required.** |
+| `layers` | array |  |  | List of {material \| n (and k), thicknessM \| qwot}; qwot = optical thickness in quarter waves at the design wavelength; n and k give a constant-index layer **Required.** |
 | `designWavelengthM` | number | m |  | Design wavelength for qwot (default: the carrier) |
 | `name` | string |  |  | Label |
 | `lidt` | any |  |  | Damage threshold {fluenceJPerCm2, pulseDurationS} |
@@ -2708,6 +2720,7 @@ Tabulated reflectance / transmittance / phase against wavelength (keys as in doc
 | `wavelengthsM` | number or array | m |  | Wavelengths |
 | `wavelengthsNm` | number or array | nm |  | Wavelengths (alternative) |
 | `wavelengthsUm` | number or array | um |  | Wavelengths (alternative) |
+| `minimumPhase` | boolean |  | false | Reflection phases from the Kramers-Kronig integral of the tabulated reflectance (at least 8 points; \|r\| = 1 outside the table) |
 | `name` | string |  |  | Label |
 | `lidt` | any |  |  | Damage threshold |
 

@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1124 tests** in 125 classes. **810** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1131 tests** in 126 classes. **815** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -28,6 +28,7 @@ Every C# test of the engine: **1124 tests** in 125 classes. **810** of them chec
 | [Coatings: Level 1.5 free carriers against independent references](#coatingcarrierreferencetests) | `CoatingCarrierReferenceTests` | 11 | 11 |
 | [Coatings plugin: design generators and tolerances (K6)](#coatingdesigntests) | `CoatingDesignTests` | 8 | 8 |
 | [Coatings plugin: reverse engineering of a stack (K10)](#coatingfittests) | `CoatingFitTests` | 4 | 4 |
+| [Coating kinds: ar, ideal (minimum phase) and stack export / import](#coatingkindstests) | `CoatingKindsTests` | 7 | 5 |
 | [Coatings: addressing layers by name, material, alias or index; ultrafast command](#coatinglayerselectiontests) | `CoatingLayerSelectionTests` | 3 | 3 |
 | [Coatings: Level 1.5 free carriers (time-resolved internal field) and where the levels hold](#coatingleveloneandahalftests) | `CoatingLevelOneAndAHalfTests` | 13 | 13 |
 | [Coatings: Level 1 nonlinear coating (K8a)](#coatingnonlineartests) | `CoatingNonlinearTests` | 7 | 7 |
@@ -509,6 +510,20 @@ Coatings plugin: reverse engineering of a stack (K10).
 | `FitStack_Determinism_AndInputChecks` | Input checks and determinism | exact |
 | `FreeFamily_OwnData_ZeroChi2_OwnGamma_AndGroupDelayOffsetIgnored` | Consistency: data emulated from a stack and fitted with that stack as the start (no noise, no prior draws) give chi2 = 0 and the stack's own n2 Leff (coatings.n2leff); the white-light interferometer reports the group delay up to a constant, which the fit profiles out | chi2 < 1e-12; n2 Leff 1e-12 relative; chi2 with a 250 fs offset equal to 1e-6 (rounding of the offset, carried through three LM steps) |
 | `SyntheticChirpedMirror_GammaRecoveredWithinTheEnsembleSpread_LayersNot` | acceptance (synthetic): a double-chirped mirror with 4 % rms thickness errors, measured with a 2 nm slit, a 400 fs interferometer window and noise (R 0.002, GDD 10 fs^2); the chirped family plus free-thickness refinement (randomised maximum likelihood, Oliver et al. 1996) contains the hidden gamma_c = n2 Leff within the ensemble spread, although no member has the hidden layers | at 840-1000 nm: true gamma_c within 2 std of the ensemble mean everywhere and within [min, max] of the members at 80 % of the wavelengths (few members: the range is a noisy estimate); relative std < 10 %; the gamma_c of a carrier 60 nm away outside 2 std at half the wavelengths or more (negative control); passes for seeds 1-8 at 24 starts (16 starts failed one seed in six) |
+
+## CoatingKindsTests
+
+Coating kinds: ar, ideal (minimum phase) and stack export / import.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Ar_SingleLayerAtADesignAngle_HasZeroSReflectanceThere` | Single quarter-wave layer with admittance matching eta1^2 = eta0 eta_s (s polarisation, eta = n cos theta): R_s = 0 at the design angle | 1e-12 |
+| `Ar_SingleLayerAtNormalIncidence_HasZeroReflectanceAtTheDesignWavelength` | Quarter-wave anti-reflection layer, n1 = sqrt(n0 ns): R = ((n1^2 - n0 ns) / (n1^2 + n0 ns))^2 = 0 (Macleod, Thin-Film Optical Filters, ch. 3) | 1e-12 |
+| `ExportThenImport_ReproducesRTAndGroupDelay` | Round trip stack -> core coating -> stack leaves the layer list unchanged, so R, T and group delay agree | 1e-12 |
+| `Ideal_GaussianBand_HasTheKramersKronigPhaseAndGroupDelay` | Kramers-Kronig (Hilbert-transform) relation for a minimum-phase reflector: phase and group delay of a Gaussian reflectance band against an independent symmetric-offset principal-value quadrature | 1e-3 rad; GD 1 % of its maximum |
+| `Ideal_MinimumPhase_NeedsABandAndAPositiveOutOfBandReflectance` | -- | -- |
+| `Import_ByName_QuarterWaveAndOtherKinds` | -- | -- |
+| `Table_MinimumPhase_RecoversTheAnalyticPhaseAndGroupDelay` | Analytic minimum-phase pair H = (w0^2 - w^2 - i w ga)/(w0^2 - w^2 - i w gb): phase and group delay recovered from \|H\|^2 given as a `table` with minimumPhase | 1e-3 rad; GD 1 % |
 
 ## CoatingLayerSelectionTests
 

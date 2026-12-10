@@ -171,7 +171,7 @@ namespace UltrafastEngine.Physics
                     foreach (var lv in arr)
                     {
                         var lo = lv.AsObject();
-                        var m = materials(lo.GetRequiredString("material", origin + " layer"));
+                        var m = lo.Has("material") ? materials(lo.GetRequiredString("material", origin + " layer")) : FilmStack.Constant(lo.GetRequiredDouble("n", origin + " layer (material or n)"), lo.GetDouble("k", 0));
                         double d = lo.Has("thicknessM") ? lo.GetDouble("thicknessM", 0) : lo.GetDouble("qwot", 1.0) * designL / (4 * m.IndexAt(2 * Math.PI * c / designL));
                         layers.Add(new FilmLayer { Material = m, ThicknessM = d });
                     }
@@ -192,14 +192,18 @@ namespace UltrafastEngine.Physics
                     break;
                 }
                 case "ideal":
+                    result = IdealCoating.Build(o, defaultOmega0, origin);
+                    break;
                 case "ar":
                 {
-                    double R = o.GetDouble("R", kind == "ar" ? 0.0025 : 1.0);
+                    // layers: 1 = a physical single quarter-wave layer at the design angle; otherwise a residual reflectance (ideal with R = 0.0025)
+                    if ((int)o.GetDouble("layers", 0) == 1) { result = IdealCoating.SingleLayerAr(o, materials, defaultOmega0, origin); break; }
+                    if ((int)o.GetDouble("layers", 0) != 0) throw new JsonException(origin + ": an ar coating has layers 0 (residual reflectance R) or 1 (single quarter-wave layer).");
+                    double R = o.GetDouble("R", 0.0025);
                     double Rs = o.GetDouble("Rs", R), Rp = o.GetDouble("Rp", R);
                     double Ts = o.GetDouble("Ts", o.GetDouble("T", 1 - Rs)), Tp = o.GetDouble("Tp", o.GetDouble("T", 1 - Rp));
                     double ph = o.GetDouble("phaseRad", 0);
-                    result = new SpecCoating(kind == "ar" ? "AR coating R = " + R.ToString("G3", System.Globalization.CultureInfo.InvariantCulture) : "ideal coating R = " + R.ToString("G6", System.Globalization.CultureInfo.InvariantCulture),
-                        w => (Rs, Rp, Ts, Tp, ph, ph, 0, 0));
+                    result = new SpecCoating("AR coating R = " + R.ToString("G3", System.Globalization.CultureInfo.InvariantCulture), w => (Rs, Rp, Ts, Tp, ph, ph, 0, 0));
                     break;
                 }
                 case "gdd":
@@ -265,6 +269,13 @@ namespace UltrafastEngine.Physics
                         double f = (x - ws[k - 1]) / (ws[k] - ws[k - 1]); return y[k - 1] + f * (y[k] - y[k - 1]);
                     };
                     // phases: cubic spline (smooth GD), clamped linear continuation outside
+                    if (o.GetBool("minimumPhase", false))
+                    {
+                        // reflection phases from the reflectance table (Kramers-Kronig), unless the table gives them itself
+                        if (n < 8) throw new JsonException(origin + ": minimumPhase needs at least 8 table points.");
+                        if (!o.Has("phaseR") && !o.Has("phaseRs") && !o.Has("groupDelayRS") && !o.Has("groupDelayRsS")) I[4] = KramersKronig.CompleteTable(ws, I[0]);
+                        if (!o.Has("phaseR") && !o.Has("phaseRp") && !o.Has("groupDelayRS") && !o.Has("groupDelayRpS")) I[5] = KramersKronig.CompleteTable(ws, I[1]);
+                    }
                     var phSpl = I.Skip(4).Select(y => ws.Length >= 4 ? new NaturalCubicSpline(ws, y) : null).ToArray();
                     Func<int, double, double> ph = (k, x) => phSpl[k] != null ? phSpl[k].EvaluateLinearExtrapolate(x) : interp(I[4 + k], x);
                     result = new SpecCoating(o.GetString("name") ?? ("tabulated coating (" + n + " wavelengths)"),
