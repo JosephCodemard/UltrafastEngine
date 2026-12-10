@@ -17,17 +17,23 @@ You need tutorial 6 for the bench pulse and the run. Tutorial 8 is not needed. T
 ## Requirements
 
 * **The hitran plugin.** `ultrafast plugins list` must show `hitran`. The plugin is part of a source build made with `./setup.sh --cli --python --plugins hitran`, or of a release install ([Install](../../install.md)).
-* **The line files.** The plugin reads the HITRAN line lists of H2O and CO2 from `~/.ultrafast/hitran` (or from `$ULTRAFAST_HITRAN_DIR`). They are not part of the engine: HITRAN has its own terms of use.
+* **The line files.** The plugin reads the HITRAN line lists of H2O and CO2 from `$ULTRAFAST_HITRAN_DIR` or `~/.ultrafast/hitran`. The repository holds a small subset for this page (1008 to 1053 nm); the full lists are not part of the engine, because HITRAN has its own terms of use.
 
-### 0. The line files (optional download)
+### 0. The line files
 
-The line files are downloaded once with the HITRAN API ([HITRAN plugin](../../plugins/hitran.md#install-and-get-the-data)):
+The subset in `docs/assets/hitran` has everything this page needs. Point the plugin at it, from `docs/tutorials/new/files`:
+
+```bash
+export ULTRAFAST_HITRAN_DIR=../../../assets/hitran
+```
+
+(For the Python track, set it in the shell before you start Python: the engine reads it once at start-up.) For other bands, download the full lists once with the HITRAN API ([HITRAN plugin](../../plugins/hitran.md#install-and-get-the-data)):
 
 ```bash
 python -m ultrafast_hitran download H2O CO2 --numin 6500 --numax 14000   # optional: needs the HITRAN download
 ```
 
-The numbers on this page come from the files in `~/.ultrafast/hitran`. Steps 1 to 6 need those files and nothing else; they run with no network.
+The numbers on this page come from the subset ([its README](../../assets/hitran/README.md)); the full lists give the same numbers to four digits. Steps 1 to 6 need those files and nothing else; they run with no network.
 
 ## Files you get
 
@@ -249,7 +255,7 @@ Predict first, then run.
 
 * **Switch the ghosts off.** Set `"ghosts": false` on the window (a copy of `bench-10.ufs`) and run again. Predict what the contrast trace shows at 29 ps and what `postPulseContrastDb` reads. The 29 ps peak falls to -115.9 dB. The post-pulse beyond 100 ps stays at -120.1 dB: it never contained the ghost, which lies inside 100 ps. The largest value beyond 5 ps is -106.9 dB at 7.5 ps, the start of the ring-down next to the pulse; this page does not examine it.
 * **Move the first window to 20 to 100 ps.** Predict the sign and size of the interaction term. The decomposition then reports the interaction term of step 5. Use it to see the cross term, then move the window back.
-* **Compare with the FID command (optional).** `ultrafast command hitran.fid fid-10.json -o results-10/fid-10.json` computes the field the lines add to the pulse, without a propagation run, on the same lines. Its windows agree with the full run: 1.8698E-10 against 1.8675E-10 in 40 to 100 ps (0.1 %), and 3.8000E-11 against 3.7987E-11 in 100 to 400 ps (0.03 %). It fits an intensity e-fold of 38.5 ps, and its residual of 0.71 in ln(power) says the decay is not one exponential. The strongest line is at 1027.58 nm, 2.4 nm from the carrier. This command needs the line files of step 0: `# optional: needs the HITRAN download` applies to it.
+* **Compare with the FID command (optional).** `ultrafast command hitran.fid fid-10.json -o results-10/fid-10.json` computes the field the lines add to the pulse, without a propagation run, on the same lines. Its windows agree with the full run: 1.8698E-10 against 1.8675E-10 in 40 to 100 ps (0.1 %), and 3.8000E-11 against 3.7987E-11 in 100 to 400 ps (0.03 %). It fits an intensity e-fold of 38.5 ps, and its residual of 0.71 in ln(power) says the decay is not one exponential. The strongest line is at 1027.58 nm, 2.4 nm from the carrier. This command needs the line files of step 0.
 
 ## Reference and example
 
