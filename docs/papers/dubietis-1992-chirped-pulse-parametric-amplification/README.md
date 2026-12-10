@@ -77,10 +77,10 @@ field; the mode area; the quoted "4.5 kW" and "9 GW/cm^2" belong to the input in
 The model was not tuned to the paper's numbers.
 
 **Gain and pump energy.** The pump energy at the crystal is not given. 100 uJ out of a pump that fills a 0.3 mm spot needs at least 200 uJ of pump
-photons; in the engine about 0.55-0.76 mJ is needed, because the signal (radius 64 um) only samples the centre of the pump. That is a peak intensity of 180-250 GW/cm^2, well
+photons; in the engine about 0.75 mJ (fast tier) to 0.86 mJ (full tier) is needed, because the signal (radius 64 um) only samples the centre of the pump. That is a peak intensity of 250-290 GW/cm^2, well
 above what BBO survives with 8 ps pulses, so the real pump was surely larger or weaker than "0.3 mm waist" and the engine cannot say which.
-At this level of saturation the 1-D Gaussian-overlap model is not reliable: the left plot is not monotonic (for example 50 uJ gives
-more signal than 100 uJ), as the strongly depleted pump and signal back-convert; the crystals documentation says high conversion
+At this level of saturation the 1-D Gaussian-overlap model is not reliable: the left plot is not monotonic (for example 220 uJ gives
+45 uJ of signal and 274 uJ only 30 uJ), as the strongly depleted pump and signal back-convert; the crystals documentation says high conversion
 needs a transverse model. The output pulse in this regime is distorted (duration 1.6 ps, shifted centroid), so the bandwidth and compression
 numbers use the lower-gain stage (gain 6.9 with the 2 degree crossing, pump depletion 4.7 %; see "Gain and the crossing angle"). A transverse (cartesian, non-collinear) run at 100 uJ is the next step and was not done.
 ## Gain and the crossing angle
