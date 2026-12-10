@@ -1571,6 +1571,18 @@ Spectral phase coefficients about the carrier.
 | `todFs3` | number | fs^3 |  | TOD in fs^3 |
 | `fodFs4` | number | fs^4 |  | FOD in fs^4 |
 
+### `coatingLayer`
+
+One layer of a stack coating: a catalogue material or a constant index, with a physical or an optical thickness. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `material` | string |  |  | Catalogue material name (alternative to n) |
+| `n` | number |  |  | Constant refractive index (alternative to material) |
+| `k` | number |  | 0 | Constant extinction coefficient (with n) |
+| `thicknessM` | number | m |  | Physical thickness |
+| `qwot` | number |  | 1 | Optical thickness in quarter waves at designWavelengthM (alternative to thicknessM) |
+
 ### `coherence`
 
 A Gaussian-Schell beam as an incoherent sum of Hermite-Gauss modes (docs/reference/transverse.md#partial-coherence).
@@ -2706,7 +2718,7 @@ A thin-film stack from explicit layers (transfer matrix). More: [coatings.md#coa
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `layers` | array |  |  | List of {material \| n (and k), thicknessM \| qwot}; qwot = optical thickness in quarter waves at the design wavelength; n and k give a constant-index layer **Required.** |
+| `layers` | array of `coatingLayer` |  |  | List of {material \| n (and k), thicknessM \| qwot}; qwot = optical thickness in quarter waves at the design wavelength; n and k give a constant-index layer **Required.** |
 | `designWavelengthM` | number | m |  | Design wavelength for qwot (default: the carrier) |
 | `name` | string |  |  | Label |
 | `lidt` | any |  |  | Damage threshold {fluenceJPerCm2, pulseDurationS} |
@@ -2717,6 +2729,24 @@ Tabulated reflectance / transmittance / phase against wavelength (keys as in doc
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
+| `R` | number or array |  |  | Reflectance (both polarisations) |
+| `Rs` | number or array |  |  | s reflectance |
+| `Rp` | number or array |  |  | p reflectance |
+| `T` | number or array |  |  | Transmittance (default 1 - R) |
+| `Ts` | number or array |  |  | s transmittance |
+| `Tp` | number or array |  |  | p transmittance |
+| `phaseR` | number or array | rad |  | Reflection phase |
+| `phaseRs` | number or array | rad |  | s reflection phase |
+| `phaseRp` | number or array | rad |  | p reflection phase |
+| `phaseT` | number or array | rad |  | Transmission phase |
+| `phaseTs` | number or array | rad |  | s transmission phase |
+| `phaseTp` | number or array | rad |  | p transmission phase |
+| `groupDelayRS` | number or array | s |  | Reflection group delay, integrated to a phase (alternative to phaseR) |
+| `groupDelayRsS` | number or array | s |  | s reflection group delay |
+| `groupDelayRpS` | number or array | s |  | p reflection group delay |
+| `groupDelayTS` | number or array | s |  | Transmission group delay |
+| `groupDelayTsS` | number or array | s |  | s transmission group delay |
+| `groupDelayTpS` | number or array | s |  | p transmission group delay |
 | `wavelengthsM` | number or array | m |  | Wavelengths |
 | `wavelengthsNm` | number or array | nm |  | Wavelengths (alternative) |
 | `wavelengthsUm` | number or array | um |  | Wavelengths (alternative) |

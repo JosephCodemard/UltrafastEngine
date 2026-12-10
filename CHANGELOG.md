@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Python: every coating and operator key has a builder**
+- New: typed builders for every coating kind (`coating_stack`, `coating_layer`, `coating_ar`, `coating_ideal`, `coating_gdd_ripple`, `coating_efficiency`, `coating_table`; `coating_gdd` and `coating_quarter_wave` take all their keys) and TypedDicts per kind (`CoatingArModel`, ...); `plate`, `nd_filter` and `thin_film_polarizer` take `coating_front` / `coating_back`; the `table` kind declares its `R`, `T`, phase and group-delay keys; `stack` layers are declared.
+- New: operator builders `nonlinear_phase`, `resonance`, `gd_spline`, `coating_table_operator`, `kerr`, `free_carriers`, `coating_operator` in the fitting plugin; every operator takes `enabled` and `hold`; every element builder without `**extra` now has it.
+- New test `python/tests/test_key_parity.py` (60) fails when a schema key, coating kind, operator key or `coatings.*` command has no Python counterpart.
+
 **Coatings: `ar` and `ideal` kinds, stack and core coating**
 - New: `ar` with `layers: 1` is a single quarter-wave layer for a design wavelength and angle (`designWavelengthM`, `designAngleRad`, `incident`, `substrate`, optional `layerIndex`); its s reflectance is exactly 0 at the design point. `ar` without `layers` is the residual reflectance as before.
 - New: `ideal` takes a reflectance band (`bandwidthThz`, `bandShape`, `centreWavelengthM`, `RoutOfBand`) and `minimumPhase`, the causal phase from the Kramers-Kronig integral; `table` takes `minimumPhase` too. The integral moved to the core (`Numerics/KramersKronig.cs`).

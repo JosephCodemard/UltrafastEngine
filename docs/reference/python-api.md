@@ -236,13 +236,13 @@ A reflecting surface. ``substrate``: a name ("FS-12.7mm", or one defined with ``
 
 ### `dispersion(id: str, gdd_s2: float = 0.0, tod_s3: float = 0.0, fod_s4: float = 0.0, **extra) -> 'T.DispersionElement'`
 
-### `grating_pair(id: str, lines_per_mm: float, aoi_deg: float, separation_m: float, order: int = -1, passes: int = 2, efficiency: float = 1.0) -> 'T.GratingPairElement'`
+### `grating_pair(id: str, lines_per_mm: float, aoi_deg: float, separation_m: float, order: int = -1, passes: int = 2, efficiency: float = 1.0, **extra) -> 'T.GratingPairElement'`
 
 ### `chirped_mirror(id: str, gdd_s2: float, bounces: int = 1, reflectance: float = 0.999, tod_s3: float = 0.0, **extra) -> 'T.ChirpedMirrorElement'`
 
 Dispersive mirror (GDD/TOD per bounce). ``extra``: e.g. ``rippleGddFs2=30, ripplePeriodNm=25, complementaryPairs=True``.
 
-### `aperture(id: str, radius_m: Optional[float] = None, beam_radius_m: Optional[float] = None, *, half_width_x_m: Optional[float] = None, half_width_y_m: Optional[float] = None, decenter_x_m: Optional[float] = None, decenter_y_m: Optional[float] = None) -> 'T.ApertureElement'`
+### `aperture(id: str, radius_m: Optional[float] = None, beam_radius_m: Optional[float] = None, *, half_width_x_m: Optional[float] = None, half_width_y_m: Optional[float] = None, decenter_x_m: Optional[float] = None, decenter_y_m: Optional[float] = None, **extra) -> 'T.ApertureElement'`
 
 A hard aperture: round (``radius_m``) or rectangular (``half_width_x_m``, ``half_width_y_m``), optionally decentred. On a carried transverse profile it masks the field (edge cells transmit their area fraction) and the light diffracts in the spatial elements after it (docs/reference/transverse.md#diffraction-and-apertures); without one it clips the beam model of radius ``beam_radius_m``.
 
@@ -262,7 +262,7 @@ A coherent tiled-aperture source for ``transverse(initial_profile=...)`` (docs/r
 
 A prism: two refracting faces and ``path_m`` of glass on the carrier's ray. ``aoi_deg`` is signed in the unfolded beam; a second prism that undoes the angular dispersion takes the first's exit angle (see the note it writes) as its ``aoi_deg``. Disperses the tracked beam (docs/reference/components.md#spatio-temporal-couplings).
 
-### `resonator(id: str, elements: Sequence[Mapping[str, Any]], geometry: str = 'ring', *, transverse: Optional[Mapping[str, Any]] = None, round_trips: Optional[Mapping[str, Any]] = None) -> dict`
+### `resonator(id: str, elements: Sequence[Mapping[str, Any]], geometry: str = 'ring', *, transverse: Optional[Mapping[str, Any]] = None, round_trips: Optional[Mapping[str, Any]] = None, **extra) -> dict`
 
 A passive resonator around ``elements`` (docs/reference/oscillators.md#resonators): round-trip matrix, stability, eigenmode on the tracked beam; with a ``transverse`` grid, the Fox-Li mode and its round-trip loss. ``geometry`` "ring" or "linear" (forward and back, end elements once).
 
@@ -274,25 +274,25 @@ A partially coherent source (``run_spec(coherence=...)``; docs/reference/transve
 
 Where does the energy before and behind the pulse come from (``run_spec(analysis=...)``; docs/reference/run-spec.md#pedestal-decomposition)? The engine reruns the system with each of ``sources`` ("input", "ghosts", "hitran", "raman", "nonlinear") off and alone and reports the energy per window (``windows_s``: ``[t0, t1]`` in s from the pulse peak, or ``{"name", "fromS", "toS"}``), the interaction and a non-negative least-squares fit of the traces to ``target`` (``{"timesS", "relativeIntensities"}``, a measured pedestal; default the simulated one). Use as ``analysis={"pedestalDecomposition": pedestal_decomposition(...)}``.
 
-### `grating(id: str, lines_per_mm: float, aoi_deg: float, order: int = -1, efficiency: Optional[float] = None, **extra) -> 'T.GratingElement'`
+### `grating(id: str, lines_per_mm: float, aoi_deg: float, order: int = -1, efficiency: Optional[float] = None, coating: Any = None, **extra) -> 'T.GratingElement'`
 
 One diffraction grating. With the beam tracked (an ``inputBeam``) it disperses the beam: sin(theta_out) = sin(theta_in) + m lambda / period with signed angles in the unfolded beam (a second grating that undoes it has ``aoi_deg`` = the first's diffraction angle and the opposite order), anamorphic magnification, angular dispersion, pulse-front tilt, and the group-delay dispersion of the spatio-temporal couplings (docs/reference/components.md#spatio-temporal-couplings).
 
-### `waveplate(id: str, plate: str = 'half', axis_deg: float = 0.0, design_wavelength_m: Optional[float] = None, *, material: Optional[str] = None, order: Optional[int] = None, thickness_m: Optional[float] = None, construction: Optional[str] = None, plate_thickness_m: Optional[float] = None) -> 'T.WaveplateElement'`
+### `waveplate(id: str, plate: str = 'half', axis_deg: float = 0.0, design_wavelength_m: Optional[float] = None, *, material: Optional[str] = None, order: Optional[int] = None, thickness_m: Optional[float] = None, construction: Optional[str] = None, plate_thickness_m: Optional[float] = None, **extra) -> 'T.WaveplateElement'`
 
 Waveplate: dispersionless design model, or with ``material`` (Quartz, MgF2, ...) a thick plate with full dispersion (multi-order ``order`` / ``thickness_m``, or ``construction="compound"`` zero-order).
 
-### `plate(id: str, material: str, thickness_m: float, aoi_deg: float = 0.0, ghosts: Any = False, coating: Any = None, wedge_deg: float = 0.0, beam: Optional[Mapping[str, Any]] = None, delayed_scatter: Optional[Mapping[str, Any]] = None, **extra) -> 'T.PlateElement'`
+### `plate(id: str, material: str, thickness_m: float, aoi_deg: float = 0.0, ghosts: Any = False, coating: Any = None, wedge_deg: float = 0.0, beam: Optional[Mapping[str, Any]] = None, delayed_scatter: Optional[Mapping[str, Any]] = None, coating_front: Any = None, coating_back: Any = None, **extra) -> 'T.PlateElement'`
 
-Plane-parallel plate / window: surfaces, bulk (dispersion, nonlinearity with a beam), optional ghost replicas. The ghosts use the reflectance of ``coating`` at each wavelength (a ``table`` coating or a stack), not a flat value. ``delayed_scatter``: bulk back-scatter returned as delayed light (:func:`delayed_scatter`; the default delay is 0 .. 2 n_g d / c).
+Plane-parallel plate / window: surfaces, bulk (dispersion, nonlinearity with a beam), optional ghost replicas. The ghosts use the reflectance of ``coating`` at each wavelength (a ``table`` coating or a stack), not a flat value. ``delayed_scatter``: bulk back-scatter returned as delayed light (:func:`delayed_scatter`; the default delay is 0 .. 2 n_g d / c). ``coating`` coats both surfaces; ``coating_front`` / ``coating_back`` override it per surface (the coating kinds: :func:`coating_ar`, :func:`coating_stack`, ...).
 
-### `nd_filter(id: str, od: Any, kind: str = 'absorptive', material: Optional[str] = None, thickness_m: Optional[float] = None, wavelengths_m: Optional[Sequence[float]] = None, aoi_deg: float = 0.0, ghosts: Any = False, **extra) -> 'T.NdFilterElement'`
+### `nd_filter(id: str, od: Any, kind: str = 'absorptive', material: Optional[str] = None, thickness_m: Optional[float] = None, wavelengths_m: Optional[Sequence[float]] = None, aoi_deg: float = 0.0, ghosts: Any = False, coating: Any = None, coating_front: Any = None, coating_back: Any = None, **extra) -> 'T.NdFilterElement'`
 
-Neutral-density filter: OD (or OD per wavelength with ``wavelengths_m``), absorptive or reflective.
+Neutral-density filter: OD (or OD per wavelength with ``wavelengths_m``), absorptive or reflective. ``coating`` / ``coating_front`` / ``coating_back``: coatings of both surfaces or of one (see :func:`plate`).
 
-### `thin_film_polarizer(id: str, output: str = 'transmitted', axis_deg: float = 0.0, aoi_deg: float = 56.0, model: str = 'stack', **extra) -> 'T.ThinFilmPolarizerElement'`
+### `thin_film_polarizer(id: str, output: str = 'transmitted', axis_deg: float = 0.0, aoi_deg: float = 56.0, model: str = 'stack', coating_back: Any = None, **extra) -> 'T.ThinFilmPolarizerElement'`
 
-Thin-film polariser (physical quarter-wave stack or ideal); ``output`` "transmitted" (p) or "reflected" (s).
+Thin-film polariser (physical quarter-wave stack or ideal); ``output`` "transmitted" (p) or "reflected" (s). ``coating_back``: coating of the back surface of the substrate.
 
 ### `faraday_rotator(id: str, rotation_deg: float = 45.0, material: Optional[str] = None, length_m: Optional[float] = None, **extra) -> 'T.FaradayRotatorElement'`
 
@@ -366,13 +366,13 @@ One delay range of a cross-correlator scan measured through an attenuation (a po
 
 A pedestal / contrast component for ``pulse(..., pedestal=[...])``: kind replica | prePulse | postPulse | ase | phaseNoise | exponential (docs/reference/run-spec.md#pedestal); parameters in the engine's spelling (``delayS``, ``relativeIntensity``, ``rmsRad``, ...).
 
-### `polarizer(id: str, axis_deg: float = 0.0, extinction_ratio: float = 100000.0, material: Optional[str] = None, thickness_m: float = 0.0) -> 'T.PolarizerElement'`
+### `polarizer(id: str, axis_deg: float = 0.0, extinction_ratio: float = 100000.0, material: Optional[str] = None, thickness_m: float = 0.0, **extra) -> 'T.PolarizerElement'`
 
 A linear polariser. ``material`` with ``thickness_m`` adds the glass path of a real one (a Glan prism: its dispersion).
 
-### `filter_element(id: str, model: Mapping[str, Any]) -> dict`
+### `filter_element(id: str, model: Mapping[str, Any], **extra) -> dict`
 
-### `probe(id: str) -> 'T.ProbeElement'`
+### `probe(id: str, **extra) -> 'T.ProbeElement'`
 
 ### `measured_field(id: str, spectrum: Optional[Mapping[str, Any]] = None, *, phase: Optional[str] = None, gdd_s2: Optional[float] = None, tod_s3: Optional[float] = None, fod_s4: Optional[float] = None, phase_csv: Optional[str] = None, phase_wavelengths_m: Optional[Sequence[float]] = None, phase_rad: Optional[Sequence[float]] = None, energy: Optional[float] = None, polarization: Any = None, reference_wavelength_m: Optional[float] = None, delay_s: Optional[float] = None, **extra) -> 'T.MeasuredFieldElement'`
 
@@ -430,11 +430,11 @@ A multipass amplifier (1-D): ``between_passes`` = {"loss": 0.02, "gddFs2": .., "
 
 A regenerative amplifier (1-D): ``round_trips`` = N or "auto" (eject at the energy maximum); ``cavity`` = {"lossPerRoundTrip": .., "gddFs2": .., "todFs3": .., "materials": [...]}.
 
-### `saturable_absorber(id: str, kind: str = 'slow', modulation_depth: float = 0.02, nonsaturable_loss: float = 0.0, recovery_time_s: Optional[float] = None, saturation_fluence_j_per_m2: Optional[float] = None, spot_radius_m: Optional[float] = None, saturation_energy_j: Optional[float] = None, saturation_power_w: Optional[float] = None, kappa_per_w: Optional[float] = None) -> 'T.SaturableAbsorberElement'`
+### `saturable_absorber(id: str, kind: str = 'slow', modulation_depth: float = 0.02, nonsaturable_loss: float = 0.0, recovery_time_s: Optional[float] = None, saturation_fluence_j_per_m2: Optional[float] = None, spot_radius_m: Optional[float] = None, saturation_energy_j: Optional[float] = None, saturation_power_w: Optional[float] = None, kappa_per_w: Optional[float] = None, **extra) -> 'T.SaturableAbsorberElement'`
 
 A saturable absorber element: kind "slow" (SESAM), "fast" or "kerrLens".
 
-### `soft_aperture(id: str, radius_m: float, order: int = 1) -> dict`
+### `soft_aperture(id: str, radius_m: float, order: int = 1, **extra) -> dict`
 
 A soft (Gaussian, or super-Gaussian of ``order``) aperture acting on a carried transverse profile.
 
@@ -450,9 +450,41 @@ A soft (Gaussian, or super-Gaussian of ``order``) aperture acting on a carried t
 
 ### `gas(species: str, pressure_bar: float = 1.0, temperature_k: float = 293.15) -> dict`
 
-### `coating_gdd(R: float, gdd_s2: float, tod_s3: float = 0.0) -> dict`
+### `coating_layer(material: Optional[str] = None, *, n: Optional[float] = None, k: Optional[float] = None, thickness_m: Optional[float] = None, qwot: Optional[float] = None) -> 'T.CoatingLayer'`
 
-### `coating_quarter_wave(design: str, design_wavelength_m: float, H: str = 'Ta2O5', L: str = 'SiO2_film') -> dict`
+One layer of a :func:`coating_stack`: a catalogue ``material`` or a constant index ``n`` (with extinction ``k``), and a physical thickness ``thickness_m`` or an optical thickness ``qwot`` in quarter waves at the stack's design wavelength (default 1).
+
+### `coating_stack(layers: Sequence[Mapping[str, Any]], design_wavelength_m: Optional[float] = None, *, name: Optional[str] = None, lidt: Any = None) -> 'T.CoatingStackModel'`
+
+A thin-film stack from explicit layers (transfer matrix), listed from the incident medium to the substrate. ``design_wavelength_m`` fixes the ``qwot`` thicknesses (default: the carrier). ``lidt``: damage threshold ``{fluenceJPerCm2, pulseDurationS}``.
+
+### `coating_quarter_wave(design: str, design_wavelength_m: Optional[float] = None, H: str = 'Ta2O5', L: str = 'SiO2_film', *, M: Optional[str] = None, name: Optional[str] = None, lidt: Any = None) -> 'T.CoatingQuarterWaveModel'`
+
+A stack from a design string such as ``"(HL)^14 H"``: H, L (and optional M) are catalogue materials, ``design_wavelength_m`` the wavelength of the quarter waves (default: the carrier).
+
+### `coating_ar(R: Optional[float] = None, *, Rs: Optional[float] = None, Rp: Optional[float] = None, T: Optional[float] = None, layers: Optional[int] = None, design_wavelength_m: Optional[float] = None, design_angle_rad: Optional[float] = None, incident: Optional[str] = None, substrate: Optional[str] = None, layer_index: Optional[float] = None, name: Optional[str] = None, lidt: Any = None) -> 'T.CoatingArModel'`
+
+An anti-reflection coating. ``layers=0`` (default): a residual reflectance ``R`` (default 0.0025, ``Rs`` / ``Rp`` per polarisation, ``T`` default 1 - R). ``layers=1``: one quarter-wave layer designed for ``design_wavelength_m`` and ``design_angle_rad`` (angle of incidence in the ``incident`` medium) on ``substrate``; ``layer_index`` overrides the designed layer index.
+
+### `coating_ideal(R: Optional[float] = None, *, Rs: Optional[float] = None, Rp: Optional[float] = None, T: Optional[float] = None, Ts: Optional[float] = None, Tp: Optional[float] = None, phase_rad: Optional[float] = None, bandwidth_thz: Optional[float] = None, band_shape: Optional[str] = None, centre_wavelength_m: Optional[float] = None, R_out_of_band: Optional[float] = None, minimum_phase: Optional[bool] = None, lidt: Any = None) -> 'T.CoatingIdealModel'`
+
+A specified coating: reflectance ``R`` (default 1; ``Rs`` / ``Rp``, ``T`` default 1 - R). With ``bandwidth_thz`` the reflectance is a band (``band_shape`` ``"gaussian"`` or ``"lorentzian"``) about ``centre_wavelength_m`` with ``R_out_of_band`` far from it; ``minimum_phase`` gives it the causal phase (needs ``bandwidth_thz`` and ``R_out_of_band`` > 0). ``phase_rad`` is added to the phase.
+
+### `coating_gdd(R: float, gdd_s2: float, tod_s3: float = 0.0, *, fod_s4: Optional[float] = None, reference_wavelength_m: Optional[float] = None, lidt: Any = None) -> 'T.CoatingGddModel'`
+
+A dispersive mirror: reflectance ``R`` and the polynomial phase GDD, TOD, FOD about ``reference_wavelength_m`` (default: the carrier).
+
+### `coating_gdd_ripple(R: Optional[float] = None, *, gdd_s2: Optional[float] = None, gdd_fs2: Optional[float] = None, tod_s3: Optional[float] = None, tod_fs3: Optional[float] = None, ripple_gdd_s2: Optional[float] = None, ripple_gdd_fs2: Optional[float] = None, reflectance_ripple: Optional[float] = None, ripple_period_nm: Optional[float] = None, ripple_period_thz: Optional[float] = None, ripple_period_rad_per_s: Optional[float] = None, ripple_phase_rad: Optional[float] = None, reference_wavelength_m: Optional[float] = None, lidt: Any = None) -> 'T.CoatingGddRippleModel'`
+
+A dispersive mirror with a sinusoidal GDD (and reflectance) ripple; the ripple period is given in nm, THz or rad/s.
+
+### `coating_efficiency(efficiency: Optional[float] = None, *, s: Optional[float] = None, p: Optional[float] = None, lidt: Any = None) -> 'T.CoatingEfficiencyModel'`
+
+A power efficiency for s and p (gratings, special surfaces), used in the reflect and diffract modes.
+
+### `coating_table(wavelengths_m: Optional[Sequence[float]] = None, *, wavelengths_nm: Optional[Sequence[float]] = None, wavelengths_um: Optional[Sequence[float]] = None, R: Optional[Sequence[float]] = None, Rs: Optional[Sequence[float]] = None, Rp: Optional[Sequence[float]] = None, T: Optional[Sequence[float]] = None, Ts: Optional[Sequence[float]] = None, Tp: Optional[Sequence[float]] = None, phase_R: Optional[Sequence[float]] = None, phase_Rs: Optional[Sequence[float]] = None, phase_Rp: Optional[Sequence[float]] = None, phase_T: Optional[Sequence[float]] = None, phase_Ts: Optional[Sequence[float]] = None, phase_Tp: Optional[Sequence[float]] = None, group_delay_R_s: Optional[Sequence[float]] = None, group_delay_Rs_s: Optional[Sequence[float]] = None, group_delay_Rp_s: Optional[Sequence[float]] = None, group_delay_T_s: Optional[Sequence[float]] = None, group_delay_Ts_s: Optional[Sequence[float]] = None, group_delay_Tp_s: Optional[Sequence[float]] = None, minimum_phase: Optional[bool] = None, name: Optional[str] = None, lidt: Any = None) -> 'T.CoatingTableModel'`
+
+A coating tabulated against wavelength (one of ``wavelengths_m`` / ``_nm`` / ``_um``): reflectance ``R`` (or ``Rs`` / ``Rp``), transmittance ``T`` (default 1 - R), phases in rad or group delays in s (integrated to a phase). ``minimum_phase=True`` (eight or more points) takes the reflection phases from the reflectance by the Kramers-Kronig integral unless the table gives them.
 
 ### `cw(wavelength_m: float, power_w: float) -> dict`
 

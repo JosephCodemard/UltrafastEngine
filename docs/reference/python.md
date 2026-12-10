@@ -127,7 +127,7 @@ spec = b.run_spec(b.pulse(1.03e-6, 220e-15, energy=200e-6),
 
 Helpers: `system, bulk, gap, interface, mirror, dispersion, grating, grating_pair, mask, chirped_mirror, aperture, waveplate,
 polarizer, filter_element, probe, delay, beam_splitter, polarizing_splitter, leak_mirror, dichroic, gaussian_beam, constant_beam, sampled_beam, material, sellmeier, gas,
-coating_gdd, coating_quarter_wave, pulse, instrument, override, run_spec, save`, and for active elements:
+coating_gdd, coating_quarter_wave, coating_stack, coating_layer, coating_ar, coating_ideal, coating_gdd_ripple, coating_efficiency, coating_table, pulse, instrument, override, run_spec, save`, and for active elements:
 `crystal` (χ(2) element: `process`, `type`, `cut`, `noncollinear`, `qpm`, `aux`, `output`, `main_role`, `record`,
 `overlap`, `chi3`, `deff_pm_per_v`, `temperature_c`, `transverse`, ...), `aux_beam(role, pulse | from_results=,
 radius_m=, delay_s="auto")`, `transverse(model, points=, radius_m=, absorbing_boundary=, spectral_samples=, ...)`,

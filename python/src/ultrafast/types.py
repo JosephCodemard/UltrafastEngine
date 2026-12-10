@@ -3850,6 +3850,273 @@ class XfrogInstrument(TypedDict, total=False):
     """Free text."""
 
 
+class CoatingArModel(TypedDict, total=False):
+    """An anti-reflection coating: a residual reflectance R (default 0.0025), or with layers = 1 a single quarter-wave layer designed for a wavelength and angle. (docs/reference/coatings.md#coating-kinds)"""
+    R: float
+    """Residual reflectance (layers = 0) Default: 0.0025."""
+    Rs: float
+    """s reflectance"""
+    Rp: float
+    """p reflectance"""
+    T: float
+    """Transmittance (default 1 - R)"""
+    layers: int
+    """0 = residual reflectance R, 1 = one quarter-wave layer Default: 0."""
+    designWavelengthM: float
+    """Design wavelength of the layer (default: the carrier) [m]"""
+    designAngleRad: float
+    """Design angle of incidence in the incident medium [rad] Default: 0."""
+    incident: str
+    """Incident medium used to design the layer Default: Air."""
+    substrate: str
+    """Substrate used to design the layer Default: FusedSilica."""
+    layerIndex: float
+    """Index of the layer (default: sqrt(n0 ns) at normal incidence; the exact s-matching value at the design angle)"""
+    name: str
+    """Label"""
+    lidt: Any
+    """Damage threshold"""
+    kind: Literal["ar"]
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingEfficiencyModel(TypedDict, total=False):
+    """A power efficiency for s and p (gratings, special surfaces), used in reflect and diffract modes. (docs/reference/coatings.md#coating-kinds)"""
+    efficiency: float
+    """Efficiency of both polarisations Default: 1."""
+    s: float
+    """s efficiency"""
+    p: float
+    """p efficiency"""
+    lidt: Any
+    """Damage threshold"""
+    kind: Literal["efficiency"]
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingGddModel(TypedDict, total=False):
+    """A dispersive mirror: reflectance and a polynomial phase about a reference wavelength. (docs/reference/coatings.md#coating-kinds)"""
+    R: float
+    """Reflectance Default: 0.999."""
+    gddS2: float
+    """GDD [s^2] Default: 0."""
+    todS3: float
+    """TOD [s^3] Default: 0."""
+    fodS4: float
+    """FOD [s^4] Default: 0."""
+    referenceWavelengthM: float
+    """Wavelength of the expansion (default: the carrier) [m]"""
+    lidt: Any
+    """Damage threshold"""
+    kind: Literal["gdd"]
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingGddRippleModel(TypedDict, total=False):
+    """A dispersive mirror with a sinusoidal GDD (and reflectance) ripple; also "chirped". (docs/reference/coatings.md#coating-kinds)"""
+    R: float
+    """Reflectance Default: 0.998."""
+    gddS2: float
+    """GDD [s^2]"""
+    gddFs2: float
+    """GDD (alternative) [fs^2]"""
+    todS3: float
+    """TOD [s^3]"""
+    todFs3: float
+    """TOD (alternative) [fs^3]"""
+    rippleGddS2: float
+    """GDD ripple amplitude [s^2]"""
+    rippleGddFs2: float
+    """GDD ripple amplitude (alternative) [fs^2]"""
+    reflectanceRipple: float
+    """Reflectance ripple amplitude"""
+    ripplePeriodNm: float
+    """Ripple period in wavelength [nm]"""
+    ripplePeriodThz: float
+    """Ripple period in frequency [THz]"""
+    ripplePeriodRadPerS: float
+    """Ripple period in angular frequency [rad/s]"""
+    ripplePhaseRad: float
+    """Ripple phase [rad]"""
+    referenceWavelengthM: float
+    """Reference wavelength (default: the carrier) [m]"""
+    lidt: Any
+    """Damage threshold"""
+    kind: Literal["gddRipple"]
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingIdealModel(TypedDict, total=False):
+    """A specified coating: reflectance R (default 1), equal for s and p unless Rs / Rp are given; optionally a reflectance band with a causal (minimum) phase. (docs/reference/coatings.md#coating-kinds)"""
+    R: float
+    """Reflectance (the peak of the band when bandwidthThz is given) Default: 1."""
+    Rs: float
+    """s reflectance"""
+    Rp: float
+    """p reflectance"""
+    T: float
+    """Transmittance (default 1 - R)"""
+    Ts: float
+    """s transmittance"""
+    Tp: float
+    """p transmittance"""
+    phaseRad: float
+    """Reflection phase (added to the minimum phase) [rad] Default: 0."""
+    bandwidthThz: float
+    """Full width at half maximum of a reflectance band in frequency; the reflectance then follows the band and T = 1 - R [THz]"""
+    bandShape: Literal["gaussian", "lorentzian"]
+    """Shape of the reflectance band Default: gaussian."""
+    centreWavelengthM: float
+    """Centre of the band (default: the carrier) [m]"""
+    RoutOfBand: float
+    """Reflectance far from the band (must be above 0 for minimumPhase) Default: 0."""
+    minimumPhase: bool
+    """Reflection phase from the Kramers-Kronig integral of ln|r| (needs bandwidthThz and RoutOfBand > 0) Default: false."""
+    lidt: Any
+    """Damage threshold"""
+    kind: Literal["ideal"]
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingNoneModel(TypedDict, total=False):
+    """Bare surface (Fresnel only); also "bare". (docs/reference/coatings.md#coating-kinds)"""
+    kind: Literal["none"]
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingQuarterWaveModel(TypedDict, total=False):
+    """A stack from a design string such as "(HL)^14 H". (docs/reference/coatings.md#coating-kinds)"""
+    design: str
+    """Design string: H, L, M layers, groups and powers"""
+    designWavelengthM: float
+    """Design wavelength (default: the carrier) [m]"""
+    H: str
+    """High-index material Default: Ta2O5."""
+    L: str
+    """Low-index material Default: SiO2_film."""
+    M: str
+    """Medium-index material"""
+    name: str
+    """Label"""
+    lidt: Any
+    """Damage threshold"""
+    kind: Literal["quarterWave"]
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingStackModel(TypedDict, total=False):
+    """A thin-film stack from explicit layers (transfer matrix). (docs/reference/coatings.md#coating-kinds)"""
+    layers: List["CoatingLayer"]
+    """List of {material | n (and k), thicknessM | qwot}; qwot = optical thickness in quarter waves at the design wavelength; n and k give a constant-index layer"""
+    designWavelengthM: float
+    """Design wavelength for qwot (default: the carrier) [m]"""
+    name: str
+    """Label"""
+    lidt: Any
+    """Damage threshold {fluenceJPerCm2, pulseDurationS}"""
+    kind: Literal["stack"]
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingTableModel(TypedDict, total=False):
+    """Tabulated reflectance / transmittance / phase against wavelength (keys as in docs/reference/coatings.md). (docs/reference/coatings.md#coating-kinds)"""
+    R: Union[float, List[float]]
+    """Reflectance (both polarisations)"""
+    Rs: Union[float, List[float]]
+    """s reflectance"""
+    Rp: Union[float, List[float]]
+    """p reflectance"""
+    T: Union[float, List[float]]
+    """Transmittance (default 1 - R)"""
+    Ts: Union[float, List[float]]
+    """s transmittance"""
+    Tp: Union[float, List[float]]
+    """p transmittance"""
+    phaseR: Union[float, List[float]]
+    """Reflection phase [rad]"""
+    phaseRs: Union[float, List[float]]
+    """s reflection phase [rad]"""
+    phaseRp: Union[float, List[float]]
+    """p reflection phase [rad]"""
+    phaseT: Union[float, List[float]]
+    """Transmission phase [rad]"""
+    phaseTs: Union[float, List[float]]
+    """s transmission phase [rad]"""
+    phaseTp: Union[float, List[float]]
+    """p transmission phase [rad]"""
+    groupDelayRS: Union[float, List[float]]
+    """Reflection group delay, integrated to a phase (alternative to phaseR) [s]"""
+    groupDelayRsS: Union[float, List[float]]
+    """s reflection group delay [s]"""
+    groupDelayRpS: Union[float, List[float]]
+    """p reflection group delay [s]"""
+    groupDelayTS: Union[float, List[float]]
+    """Transmission group delay [s]"""
+    groupDelayTsS: Union[float, List[float]]
+    """s transmission group delay [s]"""
+    groupDelayTpS: Union[float, List[float]]
+    """p transmission group delay [s]"""
+    wavelengthsM: Union[float, List[float]]
+    """Wavelengths [m]"""
+    wavelengthsNm: Union[float, List[float]]
+    """Wavelengths (alternative) [nm]"""
+    wavelengthsUm: Union[float, List[float]]
+    """Wavelengths (alternative) [um]"""
+    minimumPhase: bool
+    """Reflection phases from the Kramers-Kronig integral of the tabulated reflectance (at least 8 points; |r| = 1 outside the table) Default: false."""
+    name: str
+    """Label"""
+    lidt: Any
+    """Damage threshold"""
+    kind: Literal["table"]
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 class Aberration(TypedDict, total=False):
     """Wavefront error of a surface (docs/reference/components.md#aberrations)."""
     zernikeNollWaves: Union[float, List[float]]
@@ -3991,6 +4258,26 @@ class Chirp(TypedDict, total=False):
     """TOD in fs^3 [fs^3]"""
     fodFs4: float
     """FOD in fs^4 [fs^4]"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingLayer(TypedDict, total=False):
+    """One layer of a stack coating: a catalogue material or a constant index, with a physical or an optical thickness. (docs/reference/coatings.md#coating-kinds)"""
+    material: str
+    """Catalogue material name (alternative to n)"""
+    n: float
+    """Constant refractive index (alternative to material)"""
+    k: float
+    """Constant extinction coefficient (with n) Default: 0."""
+    thicknessM: float
+    """Physical thickness [m]"""
+    qwot: float
+    """Optical thickness in quarter waves at designWavelengthM (alternative to thicknessM) Default: 1."""
     comment: Any
     """Free text."""
     description: Any
@@ -5799,4 +6086,4 @@ class ScanOptions(TypedDict, total=False):
     """Free text."""
 
 
-__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']
+__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'CoatingArModel', 'CoatingEfficiencyModel', 'CoatingGddModel', 'CoatingGddRippleModel', 'CoatingIdealModel', 'CoatingLayer', 'CoatingNoneModel', 'CoatingQuarterWaveModel', 'CoatingStackModel', 'CoatingTableModel', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']

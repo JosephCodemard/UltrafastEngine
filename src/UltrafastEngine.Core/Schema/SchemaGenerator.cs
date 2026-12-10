@@ -263,12 +263,31 @@ namespace UltrafastEngine.Schema
                     var kinds = p.ModelCategory != null ? ModelKinds(p.ModelCategory) : new List<string>();
                     var mobj = new JsonObject().Set("type", "object").Set("properties", new JsonObject().Set("kind", kinds.Count > 0 ? new JsonObject().Set("type", "string").Set("enum", JsonValue.FromArray(kinds)) : new JsonObject().Set("type", "string")));
                     o.Set("anyOf", new JsonArray(new JsonValue[] { new JsonObject().Set("type", "number"), new JsonObject().Set("type", "string"), mobj, new JsonObject().Set("type", "array") }));
+                    if (p.ModelCategory != null && TypedModelCategories.Contains(p.ModelCategory)) AddKindDefinitions(p.ModelCategory, defs);
                     desc += " A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\"" + (kinds.Count > 0 ? " (" + string.Join(", ", kinds) + ")" : "") + ".";
                     break;
             }
             o.Set("description", desc.Trim());
             if (p.DeprecatedBy != null) o.Set("deprecated", true);
             return o;
+        }
+
+        /// <summary>Model categories whose kinds also get an object definition each ("model.coatingAr", ...), so the Python types
+        /// have a TypedDict per kind. The definitions are not referenced by the schema (any kind object is still accepted).</summary>
+        private static readonly HashSet<string> TypedModelCategories = new HashSet<string>(StringComparer.Ordinal) { "coating" };
+
+        private static void AddKindDefinitions(string category, JsonObject defs)
+        {
+            foreach (var spec in OptionRegistry.InCategory("model:" + category))
+            {
+                if (spec.Name == "") continue;
+                string dn = "model." + category + char.ToUpperInvariant(spec.Name[0]) + spec.Name.Substring(1);
+                if (defs.Has(dn)) continue;
+                defs.Set(dn, new JsonObject());
+                var o = Component(spec, defs, new string[0], "kind", spec.Name);
+                o.GetObject("properties").Set("kind", new JsonObject().Set("const", spec.Name));
+                defs.Set(dn, o);
+            }
         }
 
         private static List<string> ModelKinds(string category)

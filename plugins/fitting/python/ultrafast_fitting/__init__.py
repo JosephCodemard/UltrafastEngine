@@ -6,7 +6,8 @@ The engine side (C#) adds the ``transform`` element and the ``"fit"`` and ``"bac
 This package adds:
 
 * builders: :func:`transform` with its operators (:func:`spectral_phase`, :func:`spectral_amplitude`, :func:`energy`,
-  :func:`delay`, :func:`jones`, :func:`replica`, :func:`phase_noise`, :func:`pedestal`, :func:`wavefront`),
+  :func:`delay`, :func:`jones`, :func:`replica`, :func:`phase_noise`, :func:`pedestal`, :func:`wavefront`, :func:`nonlinear_phase`,
+  :func:`resonance`, :func:`gd_spline`, :func:`coating_table_operator`, :func:`kerr`, :func:`free_carriers`, :func:`coating_operator`),
   :func:`fit_value`, :func:`fit`, :func:`fit_parameter`, :func:`shape_term`, :func:`shape_constraint`, :func:`backward` (and :func:`measured`, the core builder,
   re-exported);
 * the ``fit`` figure of ``ultrafast-plot`` / :func:`ultrafast.plotting.report`;
@@ -19,11 +20,12 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from .build import (backward, delay, energy, fit, fit_parameter, fit_value, jones, measured, pedestal, phase_noise, replica, shape_constraint, shape_term,
+from .build import (backward, coating_operator, coating_table_operator, delay, energy, fit, fit_parameter, fit_value, free_carriers, gd_spline,
+                    jones, kerr, measured, nonlinear_phase, pedestal, phase_noise, replica, resonance, shape_constraint, shape_term,
                     spectral_amplitude, spectral_phase, transform, wavefront)
 
 __all__ = ["transform", "spectral_phase", "spectral_amplitude", "energy", "delay", "jones", "replica", "phase_noise", "pedestal",
-           "wavefront", "fit_value", "fit", "fit_parameter", "shape_term", "shape_constraint", "backward", "measured", "comparisons", "fit_report",
+           "wavefront", "nonlinear_phase", "resonance", "gd_spline", "coating_table_operator", "kerr", "free_carriers", "coating_operator", "fit_value", "fit", "fit_parameter", "shape_term", "shape_constraint", "backward", "measured", "comparisons", "fit_report",
            "fitted_system", "reconstructed_pulse", "register"]
 
 

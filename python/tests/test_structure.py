@@ -64,7 +64,8 @@ def test_every_builder_is_grouped_or_listed_as_build_only():
     import ultrafast.components as c, ultrafast.instruments as ins, ultrafast.sources as s, ultrafast.system as sy
     grouped = set(c.__all__) | set(ins.__all__) | set(s.__all__) | set(sy.__all__)
     build_only = {"run_spec", "physics", "grid", "tail_grid", "compute", "sampling", "save", "override", "environment", "air", "transverse",
-                  "environment_region", "material", "sellmeier", "gas", "coating_gdd", "coating_quarter_wave", "coherence", "pedestal_decomposition", "delay_uniform", "delay_exponential",
+                  "environment_region", "material", "sellmeier", "gas", "coating_gdd", "coating_quarter_wave", "coating_layer", "coating_stack", "coating_ar", "coating_ideal", "coating_gdd_ripple",
+                  "coating_efficiency", "coating_table", "coherence", "pedestal_decomposition", "delay_uniform", "delay_exponential",
                   "delay_table", "delayed_scatter"}
     public = [n for n in dir(b) if not n.startswith("_") and callable(getattr(b, n)) and getattr(getattr(b, n), "__module__", "") == b.__name__]
     ungrouped = sorted(n for n in public if n not in grouped and n not in build_only)
