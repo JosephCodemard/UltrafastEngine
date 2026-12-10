@@ -237,6 +237,16 @@ times the simulated source must be scaled to explain the measurement (0.5: the r
 as 0.5 times the input source plus 2 times the ghosts is recovered as 0.5 and 2 to 1e-6. The relative weights keep the weak far pedestal from being
 ignored next to the strong near one; `weightFloor` (default 1e-3) stops noise-level samples from dominating.
 
+**Scale not available.** A source whose alone trace adds no energy to the fitted samples (for example the ghosts when no ghost reaches a window) has
+no defined scale: any value fits equally well. The engine leaves it out of the fit and writes `null` in `fit.scales` (shown as n/a) with a note, instead of a
+huge arbitrary number. Python reads it as `None`; test `scales[source] is None` before dividing by it.
+
+**Ghost inside a window.** A ghost that arrives inside a window interferes with the other light there (the FID of the air lines, a pre-pulse). Their
+cross term lands in `interactionJ` and can be several times the share of the weaker source (with the ghost of a 3 mm plate at 29 ps in a window of 20 to 100 ps,
+2.5 times the water share), so the shares of the other sources in that window are not reliable. The window gets `ghostInWindow: true` in its output when the
+ghost's alone energy there exceeds 1e-6 of the window's energy, and the run warns with the window and the fix: choose windows that no ghost reaches, and
+list every source of ghosts (plate faces, filters, windows) so none is missed.
+
 **Limits.**
 
 * Sources that overlap in time interfere in amplitude; their cross term is the interaction and is not shared among them. The fit then has residual.

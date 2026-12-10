@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Pedestal decomposition: ghosts inside a window, scale not available**
+- New: a window that holds ghost energy gets `ghostInWindow: true` and the result warns (window, ghost energy, the fix: choose windows that no ghost reaches and list every source of ghosts), because the ghost interferes with the other light there and `interactionJ` becomes large.
+- **Changed**: a source that adds no energy to the fitted window samples is left out of the trace fit and its scale in `fit.scales` is `null` (n/a) with a note, instead of a meaningless number such as 1E9.
+- New tests `PedestalDecompositionTests` (2). Docs: `docs/reference/run-spec.md#pedestal-decomposition`.
+
 **Python: every coating and operator key has a builder**
 - New: typed builders for every coating kind (`coating_stack`, `coating_layer`, `coating_ar`, `coating_ideal`, `coating_gdd_ripple`, `coating_efficiency`, `coating_table`; `coating_gdd` and `coating_quarter_wave` take all their keys) and TypedDicts per kind (`CoatingArModel`, ...); `plate`, `nd_filter` and `thin_film_polarizer` take `coating_front` / `coating_back`; the `table` kind declares its `R`, `T`, phase and group-delay keys; `stack` layers are declared.
 - New: operator builders `nonlinear_phase`, `resonance`, `gd_spline`, `coating_table_operator`, `kerr`, `free_carriers`, `coating_operator` in the fitting plugin; every operator takes `enabled` and `hold`; every element builder without `**extra` now has it.
