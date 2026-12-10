@@ -71,6 +71,8 @@ jobs:
           python -m pytest -q python/tests/test_public_docs.py python/tests/test_mcp.py
           python -m pytest -q python/tests/test_release.py -k zosapi
         env: { PYTHONDONTWRITEBYTECODE: "1" }
+      - name: Plugin Python modules import from a fresh environment
+        run: python build/smoke_plugin_wheels.py
 
   managed:
     name: Managed components and source folders

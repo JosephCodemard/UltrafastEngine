@@ -69,6 +69,8 @@ jobs:
       - name: Type check
         working-directory: python
         run: pip install mypy && python -m mypy
+      - name: Plugin Python modules import from a fresh environment (no engine needed)
+        run: python build/smoke_plugin_wheels.py
       - name: Build the engine for Python
         run: python python/tools/build_engine.py
       - name: Python tests (not slow, no pyNLO or LightPipes)

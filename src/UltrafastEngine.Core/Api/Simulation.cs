@@ -31,7 +31,7 @@ namespace UltrafastEngine
                 foreach (var mode in Plugins.PluginManager.Modes)
                     if (run.Raw.Has(mode.Key)) return mode.Run(system, run, registry, progress, cancel);
                 foreach (var k in new[] { "fit", "backward" })
-                    if (run.Raw.Has(k)) throw new JsonException("the run spec has \"" + k + "\", which needs the fitting plugin (not installed: see `ultrafast plugins list` and docs/plugins/installing.md).");
+                    if (run.Raw.Has(k)) throw new JsonException("the run spec has \"" + k + "\", which needs the fitting plugin (not installed: see `ultrafast plugins list` and docs/install.md).");
             }
             if (run.Raw != null && PedestalDecomposition.Requested(run)) return PedestalDecomposition.Run(system, run, registry, progress, cancel);
             if (run.Raw != null && run.Raw.Has("coherence")) return PartialCoherence.Run(system, run, registry, progress, cancel);

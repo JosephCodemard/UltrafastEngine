@@ -6,6 +6,7 @@
 - New: `coatings.response` takes `substrateSlab` (`thicknessM`, optional `back` coating and `medium`): each polarisation also returns `incoherent` (reflectance, transmittance, absorptance and the front, back and single-pass pieces) from the incoherent sum of the front stack, the absorbing substrate and the back face. Python: `response(..., substrate_slab=)`.
 - New: `coatings.material` (Python `material`): n, k, epsilon, n2 and the band gap with its catalogue status of a catalogue material.
 - New: the calculators run as `ultrafast command coatings.<name>`: `coatings.admittance`, `coatings.ellipsometry`, `coatings.map`, `coatings.band_average`, `coatings.loss_budget`, `coatings.lidt_ranking` (same numbers as the Python functions; no Python needed).
+- New: `build/smoke_plugin_wheels.py` installs the Python package and each plugin's Python module into a fresh environment and imports every module with `python -I`; it runs in the fast CI tier and before release publishing.
 - **Changed**: `lidt_ranking` reads the band gaps of the materials catalogue (status `catalogue (unverified)`), the explicit `bandgap_ev` still wins and the small literature table is used only for materials the catalogue lacks (ZrO2, Sc2O3, Y2O3).
 - New tests `CoatingCalculatorTests` (10), `python/tests/test_coatings_commands.py` (8). Docs: `docs/plugins/coatings.md#a-thick-substrate-and-a-coating-on-the-back`, `#calculators-from-the-command-line`.
 
