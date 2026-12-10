@@ -91,7 +91,7 @@ Build a system in Python, run it and read the numbers: two 3 mm fused-silica pla
 | correct a wavefront, shape a beam with a DM or SLM, combine tiled apertures | [Adaptive optics plugin](plugins/ao.md), [AdaptiveOptics examples](examples/AdaptiveOptics/README.md) |
 | optical computing (correlator, convolution, matrix-vector) | [Computing examples](examples/Computing/README.md) |
 | a worked example for each topic | [Examples](examples/README.md), [gallery](gallery.md) |
-| install or check plugins | [Installing plugins](plugins/installing.md) |
+| install or check plugins | [Installing plugins](install.md#plugin-folders-check-install-find) |
 | scan, optimise, retrieve a pulse | [Studies](reference/studies.md), [Pulse retrieval](reference/retrieval.md) |
 | plug in my own function or element | [Extending](reference/extending.md), [Python](reference/python.md), [C API](reference/c-api.md) |
 | check the validation | [Testing and validation](contributing/testing.md), [paper replications](papers/README.md) |

@@ -30,7 +30,6 @@ nav:
   - Start:
       - Home: index.md
       - Install and build: install.md
-      - Install on Windows: install-windows.md
       - Getting started: getting-started.md
       - Concepts: concepts.md
       - Capabilities and limits: capabilities.md
@@ -134,7 +133,6 @@ nav:
           - Zemax workflow: examples/Interop/zemax-workflow/README.md
   - Plugins:
       - Overview: plugins/index.md
-      - Installing plugins: plugins/installing.md
       - Fitting: plugins/fitting.md
       - Adaptive optics: plugins/ao.md
       - Digital twin: plugins/twin.md

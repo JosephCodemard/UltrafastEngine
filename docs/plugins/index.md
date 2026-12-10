@@ -14,5 +14,5 @@ ship as **plugins**: installed separately, loaded through public interfaces, nev
 | `hitran` | the air index model `"kind": "hitran"`: Voigt absorption lines and Kramers-Kronig-consistent dispersion of H2O, CO2 and O2 from HITRAN data you download (`python -m ultrafast_hitran download H2O`); with `grid.tail` the ring-down of the lines is carried on a long linear grid | [HITRAN](hitran.md) |
 
 All six ship with the engine and are installed in the CLI's and the Python package's `plugins/` folders by every build.
-How to install plugins elsewhere, check them and fix loading problems: [Installing plugins](installing.md). How
+How to install plugins elsewhere, check them and fix loading problems: [Installing plugins](../install.md#plugin-folders-check-install-find). How
 plugins are written: [Plugin system](../reference/plugins.md).

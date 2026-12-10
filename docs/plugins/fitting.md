@@ -3,7 +3,7 @@
 !!! note "Plugin"
     These features come from the **fitting plugin** (`plugins/fitting`). It ships with the engine and is loaded
     automatically when installed (check with `ultrafast plugins list`; installing plugins is described in
-    [Installing plugins](installing.md)). The core engine works without it.
+    [Installing plugins](../install.md#plugin-folders-check-install-find)). The core engine works without it.
 
 A model of an optical system is only as good as what it knows. The design says the compressor matches the stretcher;
 the lab says the pulse has 800 fs² left over, the amplifier narrowed the spectrum and an etalon added a post-pulse.

@@ -11,7 +11,7 @@ A plugin is a folder with a `plugin.json` ([below](#plugin-folder-layout)); the 
 
 ## Using plugins
 
-Installing, checking and troubleshooting plugins is described step by step in [Installing plugins](../plugins/installing.md).
+Installing, checking and troubleshooting plugins is described step by step in [Installing plugins](../install.md#plugin-folders-check-install-find).
 
 ```bash
 ultrafast plugins list              # installed plugins, versions, where they were found, load errors

@@ -6,8 +6,7 @@ Start with docs/contributing/agents.md (how to drive the engine) and AGENTS.md (
 
 ## Guides
 - [Home](docs/index.md)
-- [Install and build](docs/install.md): which command for which goal (release install, source build, Python, C API, plugins), AI-agent steps
-- [Installing on Windows](docs/install-windows.md): pip, release install, setup.bat, NativeAOT with the Visual C++ tools and vswhere, GPU, Zemax
+- [Install and build](docs/install.md): which command for which goal (pip, pipx, release scripts, source build, C API, plugins), Windows, plugin folders and where they are found, AI-agent steps
 - [Getting started](docs/getting-started.md)
 - [Capabilities and limitations: supported elements, what is modelled, what is not, known limitations](docs/capabilities.md#known-limitations)
 
@@ -80,7 +79,7 @@ Start with docs/contributing/agents.md (how to drive the engine) and AGENTS.md (
 
 ## Plugins
 - [Overview](docs/plugins/index.md)
-- [Installing plugins](docs/plugins/installing.md)
+- [Installing plugins](docs/install.md#plugin-folders-check-install-find)
 - [Fitting (transforms, measured data, fitting, backward propagation)](docs/plugins/fitting.md)
 - [Adaptive optics: deformable mirror, SLM, tiled apertures, spectral shaper, AOPDF, holograms, sensorless optimisers](docs/plugins/ao.md)
 - [Digital twin: projects, fit across conditions, validation, experiment design, drift tracking](docs/plugins/twin.md)
