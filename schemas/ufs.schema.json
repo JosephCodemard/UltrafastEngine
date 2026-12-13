@@ -532,6 +532,901 @@
       },
       "additionalProperties": false
     },
+    "obj.faces": {
+      "type": "object",
+      "description": "The two end faces of an element, flat and at normal incidence (docs/reference/components.md#faces). front / back: one face each; coating / fresnel at this level: the same face on both sides (front / back override it). A face not given is bare Fresnel.",
+      "properties": {
+        "front": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.face"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Entrance face: \"fresnel\", a coating name, or a face object"
+        },
+        "back": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.face"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Exit face: \"fresnel\", a coating name, or a face object"
+        },
+        "coating": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["ar", "efficiency", "gdd", "gddRipple", "ideal", "none", "quarterWave", "stack", "table"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Coating of both faces (name from coatings, or inline); layers listed from the outside medium inward A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
+        },
+        "fresnel": {
+          "type": "boolean",
+          "description": "Both faces: false = ideal faces that do not reflect (no coating) Default: true."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.face": {
+      "type": "object",
+      "description": "One end face of an element (docs/reference/components.md#faces).",
+      "properties": {
+        "coating": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["ar", "efficiency", "gdd", "gddRipple", "ideal", "none", "quarterWave", "stack", "table"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Coating name (from coatings) or inline coating; layers listed from the outside medium inward; none = bare Fresnel A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
+        },
+        "fresnel": {
+          "type": "boolean",
+          "description": "false: an ideal face that does not reflect (index-matched or perfectly anti-reflecting); not with a coating Default: true."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "model.coatingAr": {
+      "type": "object",
+      "description": "An anti-reflection coating: a residual reflectance R (default 0.0025), or with layers = 1 a single quarter-wave layer designed for a wavelength and angle. (docs/reference/coatings.md#coating-kinds)",
+      "properties": {
+        "R": {
+          "type": "number",
+          "description": "Residual reflectance (layers = 0) Default: 0.0025."
+        },
+        "Rs": {
+          "type": "number",
+          "description": "s reflectance"
+        },
+        "Rp": {
+          "type": "number",
+          "description": "p reflectance"
+        },
+        "T": {
+          "type": "number",
+          "description": "Transmittance (default 1 - R)"
+        },
+        "layers": {
+          "type": "integer",
+          "description": "0 = residual reflectance R, 1 = one quarter-wave layer Default: 0."
+        },
+        "designWavelengthM": {
+          "type": "number",
+          "description": "Design wavelength of the layer (default: the carrier) [m]"
+        },
+        "designAngleRad": {
+          "type": "number",
+          "description": "Design angle of incidence in the incident medium [rad] Default: 0."
+        },
+        "incident": {
+          "type": "string",
+          "description": "Incident medium used to design the layer Default: Air."
+        },
+        "substrate": {
+          "type": "string",
+          "description": "Substrate used to design the layer Default: FusedSilica."
+        },
+        "layerIndex": {
+          "type": "number",
+          "description": "Index of the layer (default: sqrt(n0 ns) at normal incidence; the exact s-matching value at the design angle)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Label"
+        },
+        "lidt": {
+          "description": "Damage threshold"
+        },
+        "kind": {
+          "const": "ar"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "model.coatingEfficiency": {
+      "type": "object",
+      "description": "A power efficiency for s and p (gratings, special surfaces), used in reflect and diffract modes. (docs/reference/coatings.md#coating-kinds)",
+      "properties": {
+        "efficiency": {
+          "type": "number",
+          "description": "Efficiency of both polarisations Default: 1."
+        },
+        "s": {
+          "type": "number",
+          "description": "s efficiency"
+        },
+        "p": {
+          "type": "number",
+          "description": "p efficiency"
+        },
+        "lidt": {
+          "description": "Damage threshold"
+        },
+        "kind": {
+          "const": "efficiency"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "model.coatingGdd": {
+      "type": "object",
+      "description": "A dispersive mirror: reflectance and a polynomial phase about a reference wavelength. (docs/reference/coatings.md#coating-kinds)",
+      "properties": {
+        "R": {
+          "type": "number",
+          "description": "Reflectance Default: 0.999."
+        },
+        "gddS2": {
+          "type": "number",
+          "description": "GDD [s^2] Default: 0."
+        },
+        "todS3": {
+          "type": "number",
+          "description": "TOD [s^3] Default: 0."
+        },
+        "fodS4": {
+          "type": "number",
+          "description": "FOD [s^4] Default: 0."
+        },
+        "referenceWavelengthM": {
+          "type": "number",
+          "description": "Wavelength of the expansion (default: the carrier) [m]"
+        },
+        "lidt": {
+          "description": "Damage threshold"
+        },
+        "kind": {
+          "const": "gdd"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "model.coatingGddRipple": {
+      "type": "object",
+      "description": "A dispersive mirror with a sinusoidal GDD (and reflectance) ripple; also \"chirped\". (docs/reference/coatings.md#coating-kinds)",
+      "properties": {
+        "R": {
+          "type": "number",
+          "description": "Reflectance Default: 0.998."
+        },
+        "gddS2": {
+          "type": "number",
+          "description": "GDD [s^2]"
+        },
+        "gddFs2": {
+          "type": "number",
+          "description": "GDD (alternative) [fs^2]"
+        },
+        "todS3": {
+          "type": "number",
+          "description": "TOD [s^3]"
+        },
+        "todFs3": {
+          "type": "number",
+          "description": "TOD (alternative) [fs^3]"
+        },
+        "rippleGddS2": {
+          "type": "number",
+          "description": "GDD ripple amplitude [s^2]"
+        },
+        "rippleGddFs2": {
+          "type": "number",
+          "description": "GDD ripple amplitude (alternative) [fs^2]"
+        },
+        "reflectanceRipple": {
+          "type": "number",
+          "description": "Reflectance ripple amplitude"
+        },
+        "ripplePeriodNm": {
+          "type": "number",
+          "description": "Ripple period in wavelength [nm]"
+        },
+        "ripplePeriodThz": {
+          "type": "number",
+          "description": "Ripple period in frequency [THz]"
+        },
+        "ripplePeriodRadPerS": {
+          "type": "number",
+          "description": "Ripple period in angular frequency [rad/s]"
+        },
+        "ripplePhaseRad": {
+          "type": "number",
+          "description": "Ripple phase [rad]"
+        },
+        "referenceWavelengthM": {
+          "type": "number",
+          "description": "Reference wavelength (default: the carrier) [m]"
+        },
+        "lidt": {
+          "description": "Damage threshold"
+        },
+        "kind": {
+          "const": "gddRipple"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "model.coatingIdeal": {
+      "type": "object",
+      "description": "A specified coating: reflectance R (default 1), equal for s and p unless Rs / Rp are given; optionally a reflectance band with a causal (minimum) phase. (docs/reference/coatings.md#coating-kinds)",
+      "properties": {
+        "R": {
+          "type": "number",
+          "description": "Reflectance (the peak of the band when bandwidthThz is given) Default: 1."
+        },
+        "Rs": {
+          "type": "number",
+          "description": "s reflectance"
+        },
+        "Rp": {
+          "type": "number",
+          "description": "p reflectance"
+        },
+        "T": {
+          "type": "number",
+          "description": "Transmittance (default 1 - R)"
+        },
+        "Ts": {
+          "type": "number",
+          "description": "s transmittance"
+        },
+        "Tp": {
+          "type": "number",
+          "description": "p transmittance"
+        },
+        "phaseRad": {
+          "type": "number",
+          "description": "Reflection phase (added to the minimum phase) [rad] Default: 0."
+        },
+        "bandwidthThz": {
+          "type": "number",
+          "description": "Full width at half maximum of a reflectance band in frequency; the reflectance then follows the band and T = 1 - R [THz]"
+        },
+        "bandShape": {
+          "type": "string",
+          "enum": ["gaussian", "lorentzian"],
+          "description": "Shape of the reflectance band Default: gaussian."
+        },
+        "centreWavelengthM": {
+          "type": "number",
+          "description": "Centre of the band (default: the carrier) [m]"
+        },
+        "RoutOfBand": {
+          "type": "number",
+          "description": "Reflectance far from the band (must be above 0 for minimumPhase) Default: 0."
+        },
+        "minimumPhase": {
+          "type": "boolean",
+          "description": "Reflection phase from the Kramers-Kronig integral of ln|r| (needs bandwidthThz and RoutOfBand > 0) Default: false."
+        },
+        "lidt": {
+          "description": "Damage threshold"
+        },
+        "kind": {
+          "const": "ideal"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "model.coatingNone": {
+      "type": "object",
+      "description": "Bare surface (Fresnel only); also \"bare\". (docs/reference/coatings.md#coating-kinds)",
+      "properties": {
+        "kind": {
+          "const": "none"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "model.coatingQuarterWave": {
+      "type": "object",
+      "description": "A stack from a design string such as \"(HL)^14 H\". (docs/reference/coatings.md#coating-kinds)",
+      "properties": {
+        "design": {
+          "type": "string",
+          "description": "Design string: H, L, M layers, groups and powers"
+        },
+        "designWavelengthM": {
+          "type": "number",
+          "description": "Design wavelength (default: the carrier) [m]"
+        },
+        "H": {
+          "type": "string",
+          "description": "High-index material Default: Ta2O5."
+        },
+        "L": {
+          "type": "string",
+          "description": "Low-index material Default: SiO2_film."
+        },
+        "M": {
+          "type": "string",
+          "description": "Medium-index material"
+        },
+        "name": {
+          "type": "string",
+          "description": "Label"
+        },
+        "lidt": {
+          "description": "Damage threshold"
+        },
+        "kind": {
+          "const": "quarterWave"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["design"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "model.coatingStack": {
+      "type": "object",
+      "description": "A thin-film stack from explicit layers (transfer matrix). (docs/reference/coatings.md#coating-kinds)",
+      "properties": {
+        "layers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/obj.coatingLayer"
+          },
+          "description": "List of {material | n (and k), thicknessM | qwot}; qwot = optical thickness in quarter waves at the design wavelength; n and k give a constant-index layer"
+        },
+        "designWavelengthM": {
+          "type": "number",
+          "description": "Design wavelength for qwot (default: the carrier) [m]"
+        },
+        "name": {
+          "type": "string",
+          "description": "Label"
+        },
+        "lidt": {
+          "description": "Damage threshold {fluenceJPerCm2, pulseDurationS}"
+        },
+        "kind": {
+          "const": "stack"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["layers"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.coatingLayer": {
+      "type": "object",
+      "description": "One layer of a stack coating: a catalogue material or a constant index, with a physical or an optical thickness. (docs/reference/coatings.md#coating-kinds)",
+      "properties": {
+        "material": {
+          "type": "string",
+          "description": "Catalogue material name (alternative to n)"
+        },
+        "n": {
+          "type": "number",
+          "description": "Constant refractive index (alternative to material)"
+        },
+        "k": {
+          "type": "number",
+          "description": "Constant extinction coefficient (with n) Default: 0."
+        },
+        "thicknessM": {
+          "type": "number",
+          "description": "Physical thickness [m]"
+        },
+        "qwot": {
+          "type": "number",
+          "description": "Optical thickness in quarter waves at designWavelengthM (alternative to thicknessM) Default: 1."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "model.coatingTable": {
+      "type": "object",
+      "description": "Tabulated reflectance / transmittance / phase against wavelength (keys as in docs/reference/coatings.md). (docs/reference/coatings.md#coating-kinds)",
+      "properties": {
+        "R": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Reflectance (both polarisations)"
+        },
+        "Rs": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "s reflectance"
+        },
+        "Rp": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "p reflectance"
+        },
+        "T": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Transmittance (default 1 - R)"
+        },
+        "Ts": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "s transmittance"
+        },
+        "Tp": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "p transmittance"
+        },
+        "phaseR": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Reflection phase [rad]"
+        },
+        "phaseRs": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "s reflection phase [rad]"
+        },
+        "phaseRp": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "p reflection phase [rad]"
+        },
+        "phaseT": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Transmission phase [rad]"
+        },
+        "phaseTs": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "s transmission phase [rad]"
+        },
+        "phaseTp": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "p transmission phase [rad]"
+        },
+        "groupDelayRS": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Reflection group delay, integrated to a phase (alternative to phaseR) [s]"
+        },
+        "groupDelayRsS": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "s reflection group delay [s]"
+        },
+        "groupDelayRpS": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "p reflection group delay [s]"
+        },
+        "groupDelayTS": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Transmission group delay [s]"
+        },
+        "groupDelayTsS": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "s transmission group delay [s]"
+        },
+        "groupDelayTpS": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "p transmission group delay [s]"
+        },
+        "wavelengthsM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Wavelengths [m]"
+        },
+        "wavelengthsNm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Wavelengths (alternative) [nm]"
+        },
+        "wavelengthsUm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Wavelengths (alternative) [um]"
+        },
+        "minimumPhase": {
+          "type": "boolean",
+          "description": "Reflection phases from the Kramers-Kronig integral of the tabulated reflectance (at least 8 points; |r| = 1 outside the table) Default: false."
+        },
+        "name": {
+          "type": "string",
+          "description": "Label"
+        },
+        "lidt": {
+          "description": "Damage threshold"
+        },
+        "kind": {
+          "const": "table"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "obj.pump": {
       "type": "object",
       "description": "A pump for gain media.",
@@ -976,6 +1871,17 @@
             }
           ],
           "description": "Yb:YAG, Ti:sapphire, Nd:YAG, a materials entry, or an object A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\"."
+        },
+        "faces": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.faces"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "End faces (flat, normal incidence): \"fresnel\", a coating name, {front, back} or {coating} for both; each face is \"fresnel\", a coating name or a face object (components.md#faces); index of the host; an amplifier crosses them on every pass"
         },
         "lengthM": {
           "type": "number",
@@ -1966,6 +2872,17 @@
         },
         "ghosts": {
           "description": "Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) Default: false."
+        },
+        "faces": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.faces"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "End faces (flat, normal incidence): \"fresnel\", a coating name, {front, back} or {coating} for both; each face is \"fresnel\", a coating name or a face object (components.md#faces)"
         },
         "beam": {
           "anyOf": [
@@ -3048,6 +3965,17 @@
             }
           ],
           "description": "Spatial model"
+        },
+        "faces": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.faces"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "End faces (flat, normal incidence): \"fresnel\", a coating name, {front, back} or {coating} for both; each face is \"fresnel\", a coating name or a face object (components.md#faces); one isotropic index (the crystal's x / ordinary index)"
         },
         "id": {
           "type": "string",
@@ -4267,6 +5195,17 @@
         "transmission": {
           "type": "number",
           "description": "Power transmission Default: 1."
+        },
+        "faces": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.faces"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "End faces (flat, normal incidence): \"fresnel\", a coating name, {front, back} or {coating} for both; each face is \"fresnel\", a coating name or a face object (components.md#faces); needs material"
         },
         "beam": {
           "anyOf": [
@@ -5581,6 +6520,17 @@
           ],
           "description": "Yb:YAG, Ti:sapphire, Nd:YAG, a materials entry, or an object A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\"."
         },
+        "faces": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.faces"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "End faces (flat, normal incidence): \"fresnel\", a coating name, {front, back} or {coating} for both; each face is \"fresnel\", a coating name or a face object (components.md#faces); index of the host; an amplifier crosses them on every pass"
+        },
         "lengthM": {
           "type": "number",
           "description": "Crystal length [m]"
@@ -6188,787 +7138,6 @@
         }
       },
       "required": ["lengthM"],
-      "patternProperties": {
-        "^_": {}
-      },
-      "additionalProperties": false
-    },
-    "model.coatingAr": {
-      "type": "object",
-      "description": "An anti-reflection coating: a residual reflectance R (default 0.0025), or with layers = 1 a single quarter-wave layer designed for a wavelength and angle. (docs/reference/coatings.md#coating-kinds)",
-      "properties": {
-        "R": {
-          "type": "number",
-          "description": "Residual reflectance (layers = 0) Default: 0.0025."
-        },
-        "Rs": {
-          "type": "number",
-          "description": "s reflectance"
-        },
-        "Rp": {
-          "type": "number",
-          "description": "p reflectance"
-        },
-        "T": {
-          "type": "number",
-          "description": "Transmittance (default 1 - R)"
-        },
-        "layers": {
-          "type": "integer",
-          "description": "0 = residual reflectance R, 1 = one quarter-wave layer Default: 0."
-        },
-        "designWavelengthM": {
-          "type": "number",
-          "description": "Design wavelength of the layer (default: the carrier) [m]"
-        },
-        "designAngleRad": {
-          "type": "number",
-          "description": "Design angle of incidence in the incident medium [rad] Default: 0."
-        },
-        "incident": {
-          "type": "string",
-          "description": "Incident medium used to design the layer Default: Air."
-        },
-        "substrate": {
-          "type": "string",
-          "description": "Substrate used to design the layer Default: FusedSilica."
-        },
-        "layerIndex": {
-          "type": "number",
-          "description": "Index of the layer (default: sqrt(n0 ns) at normal incidence; the exact s-matching value at the design angle)"
-        },
-        "name": {
-          "type": "string",
-          "description": "Label"
-        },
-        "lidt": {
-          "description": "Damage threshold"
-        },
-        "kind": {
-          "const": "ar"
-        },
-        "comment": {
-          "description": "Free text."
-        },
-        "description": {
-          "description": "Free text."
-        },
-        "notes": {
-          "description": "Free text."
-        }
-      },
-      "patternProperties": {
-        "^_": {}
-      },
-      "additionalProperties": false
-    },
-    "model.coatingEfficiency": {
-      "type": "object",
-      "description": "A power efficiency for s and p (gratings, special surfaces), used in reflect and diffract modes. (docs/reference/coatings.md#coating-kinds)",
-      "properties": {
-        "efficiency": {
-          "type": "number",
-          "description": "Efficiency of both polarisations Default: 1."
-        },
-        "s": {
-          "type": "number",
-          "description": "s efficiency"
-        },
-        "p": {
-          "type": "number",
-          "description": "p efficiency"
-        },
-        "lidt": {
-          "description": "Damage threshold"
-        },
-        "kind": {
-          "const": "efficiency"
-        },
-        "comment": {
-          "description": "Free text."
-        },
-        "description": {
-          "description": "Free text."
-        },
-        "notes": {
-          "description": "Free text."
-        }
-      },
-      "patternProperties": {
-        "^_": {}
-      },
-      "additionalProperties": false
-    },
-    "model.coatingGdd": {
-      "type": "object",
-      "description": "A dispersive mirror: reflectance and a polynomial phase about a reference wavelength. (docs/reference/coatings.md#coating-kinds)",
-      "properties": {
-        "R": {
-          "type": "number",
-          "description": "Reflectance Default: 0.999."
-        },
-        "gddS2": {
-          "type": "number",
-          "description": "GDD [s^2] Default: 0."
-        },
-        "todS3": {
-          "type": "number",
-          "description": "TOD [s^3] Default: 0."
-        },
-        "fodS4": {
-          "type": "number",
-          "description": "FOD [s^4] Default: 0."
-        },
-        "referenceWavelengthM": {
-          "type": "number",
-          "description": "Wavelength of the expansion (default: the carrier) [m]"
-        },
-        "lidt": {
-          "description": "Damage threshold"
-        },
-        "kind": {
-          "const": "gdd"
-        },
-        "comment": {
-          "description": "Free text."
-        },
-        "description": {
-          "description": "Free text."
-        },
-        "notes": {
-          "description": "Free text."
-        }
-      },
-      "patternProperties": {
-        "^_": {}
-      },
-      "additionalProperties": false
-    },
-    "model.coatingGddRipple": {
-      "type": "object",
-      "description": "A dispersive mirror with a sinusoidal GDD (and reflectance) ripple; also \"chirped\". (docs/reference/coatings.md#coating-kinds)",
-      "properties": {
-        "R": {
-          "type": "number",
-          "description": "Reflectance Default: 0.998."
-        },
-        "gddS2": {
-          "type": "number",
-          "description": "GDD [s^2]"
-        },
-        "gddFs2": {
-          "type": "number",
-          "description": "GDD (alternative) [fs^2]"
-        },
-        "todS3": {
-          "type": "number",
-          "description": "TOD [s^3]"
-        },
-        "todFs3": {
-          "type": "number",
-          "description": "TOD (alternative) [fs^3]"
-        },
-        "rippleGddS2": {
-          "type": "number",
-          "description": "GDD ripple amplitude [s^2]"
-        },
-        "rippleGddFs2": {
-          "type": "number",
-          "description": "GDD ripple amplitude (alternative) [fs^2]"
-        },
-        "reflectanceRipple": {
-          "type": "number",
-          "description": "Reflectance ripple amplitude"
-        },
-        "ripplePeriodNm": {
-          "type": "number",
-          "description": "Ripple period in wavelength [nm]"
-        },
-        "ripplePeriodThz": {
-          "type": "number",
-          "description": "Ripple period in frequency [THz]"
-        },
-        "ripplePeriodRadPerS": {
-          "type": "number",
-          "description": "Ripple period in angular frequency [rad/s]"
-        },
-        "ripplePhaseRad": {
-          "type": "number",
-          "description": "Ripple phase [rad]"
-        },
-        "referenceWavelengthM": {
-          "type": "number",
-          "description": "Reference wavelength (default: the carrier) [m]"
-        },
-        "lidt": {
-          "description": "Damage threshold"
-        },
-        "kind": {
-          "const": "gddRipple"
-        },
-        "comment": {
-          "description": "Free text."
-        },
-        "description": {
-          "description": "Free text."
-        },
-        "notes": {
-          "description": "Free text."
-        }
-      },
-      "patternProperties": {
-        "^_": {}
-      },
-      "additionalProperties": false
-    },
-    "model.coatingIdeal": {
-      "type": "object",
-      "description": "A specified coating: reflectance R (default 1), equal for s and p unless Rs / Rp are given; optionally a reflectance band with a causal (minimum) phase. (docs/reference/coatings.md#coating-kinds)",
-      "properties": {
-        "R": {
-          "type": "number",
-          "description": "Reflectance (the peak of the band when bandwidthThz is given) Default: 1."
-        },
-        "Rs": {
-          "type": "number",
-          "description": "s reflectance"
-        },
-        "Rp": {
-          "type": "number",
-          "description": "p reflectance"
-        },
-        "T": {
-          "type": "number",
-          "description": "Transmittance (default 1 - R)"
-        },
-        "Ts": {
-          "type": "number",
-          "description": "s transmittance"
-        },
-        "Tp": {
-          "type": "number",
-          "description": "p transmittance"
-        },
-        "phaseRad": {
-          "type": "number",
-          "description": "Reflection phase (added to the minimum phase) [rad] Default: 0."
-        },
-        "bandwidthThz": {
-          "type": "number",
-          "description": "Full width at half maximum of a reflectance band in frequency; the reflectance then follows the band and T = 1 - R [THz]"
-        },
-        "bandShape": {
-          "type": "string",
-          "enum": ["gaussian", "lorentzian"],
-          "description": "Shape of the reflectance band Default: gaussian."
-        },
-        "centreWavelengthM": {
-          "type": "number",
-          "description": "Centre of the band (default: the carrier) [m]"
-        },
-        "RoutOfBand": {
-          "type": "number",
-          "description": "Reflectance far from the band (must be above 0 for minimumPhase) Default: 0."
-        },
-        "minimumPhase": {
-          "type": "boolean",
-          "description": "Reflection phase from the Kramers-Kronig integral of ln|r| (needs bandwidthThz and RoutOfBand > 0) Default: false."
-        },
-        "lidt": {
-          "description": "Damage threshold"
-        },
-        "kind": {
-          "const": "ideal"
-        },
-        "comment": {
-          "description": "Free text."
-        },
-        "description": {
-          "description": "Free text."
-        },
-        "notes": {
-          "description": "Free text."
-        }
-      },
-      "patternProperties": {
-        "^_": {}
-      },
-      "additionalProperties": false
-    },
-    "model.coatingNone": {
-      "type": "object",
-      "description": "Bare surface (Fresnel only); also \"bare\". (docs/reference/coatings.md#coating-kinds)",
-      "properties": {
-        "kind": {
-          "const": "none"
-        },
-        "comment": {
-          "description": "Free text."
-        },
-        "description": {
-          "description": "Free text."
-        },
-        "notes": {
-          "description": "Free text."
-        }
-      },
-      "patternProperties": {
-        "^_": {}
-      },
-      "additionalProperties": false
-    },
-    "model.coatingQuarterWave": {
-      "type": "object",
-      "description": "A stack from a design string such as \"(HL)^14 H\". (docs/reference/coatings.md#coating-kinds)",
-      "properties": {
-        "design": {
-          "type": "string",
-          "description": "Design string: H, L, M layers, groups and powers"
-        },
-        "designWavelengthM": {
-          "type": "number",
-          "description": "Design wavelength (default: the carrier) [m]"
-        },
-        "H": {
-          "type": "string",
-          "description": "High-index material Default: Ta2O5."
-        },
-        "L": {
-          "type": "string",
-          "description": "Low-index material Default: SiO2_film."
-        },
-        "M": {
-          "type": "string",
-          "description": "Medium-index material"
-        },
-        "name": {
-          "type": "string",
-          "description": "Label"
-        },
-        "lidt": {
-          "description": "Damage threshold"
-        },
-        "kind": {
-          "const": "quarterWave"
-        },
-        "comment": {
-          "description": "Free text."
-        },
-        "description": {
-          "description": "Free text."
-        },
-        "notes": {
-          "description": "Free text."
-        }
-      },
-      "required": ["design"],
-      "patternProperties": {
-        "^_": {}
-      },
-      "additionalProperties": false
-    },
-    "model.coatingStack": {
-      "type": "object",
-      "description": "A thin-film stack from explicit layers (transfer matrix). (docs/reference/coatings.md#coating-kinds)",
-      "properties": {
-        "layers": {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/obj.coatingLayer"
-          },
-          "description": "List of {material | n (and k), thicknessM | qwot}; qwot = optical thickness in quarter waves at the design wavelength; n and k give a constant-index layer"
-        },
-        "designWavelengthM": {
-          "type": "number",
-          "description": "Design wavelength for qwot (default: the carrier) [m]"
-        },
-        "name": {
-          "type": "string",
-          "description": "Label"
-        },
-        "lidt": {
-          "description": "Damage threshold {fluenceJPerCm2, pulseDurationS}"
-        },
-        "kind": {
-          "const": "stack"
-        },
-        "comment": {
-          "description": "Free text."
-        },
-        "description": {
-          "description": "Free text."
-        },
-        "notes": {
-          "description": "Free text."
-        }
-      },
-      "required": ["layers"],
-      "patternProperties": {
-        "^_": {}
-      },
-      "additionalProperties": false
-    },
-    "obj.coatingLayer": {
-      "type": "object",
-      "description": "One layer of a stack coating: a catalogue material or a constant index, with a physical or an optical thickness. (docs/reference/coatings.md#coating-kinds)",
-      "properties": {
-        "material": {
-          "type": "string",
-          "description": "Catalogue material name (alternative to n)"
-        },
-        "n": {
-          "type": "number",
-          "description": "Constant refractive index (alternative to material)"
-        },
-        "k": {
-          "type": "number",
-          "description": "Constant extinction coefficient (with n) Default: 0."
-        },
-        "thicknessM": {
-          "type": "number",
-          "description": "Physical thickness [m]"
-        },
-        "qwot": {
-          "type": "number",
-          "description": "Optical thickness in quarter waves at designWavelengthM (alternative to thicknessM) Default: 1."
-        },
-        "comment": {
-          "description": "Free text."
-        },
-        "description": {
-          "description": "Free text."
-        },
-        "notes": {
-          "description": "Free text."
-        }
-      },
-      "patternProperties": {
-        "^_": {}
-      },
-      "additionalProperties": false
-    },
-    "model.coatingTable": {
-      "type": "object",
-      "description": "Tabulated reflectance / transmittance / phase against wavelength (keys as in docs/reference/coatings.md). (docs/reference/coatings.md#coating-kinds)",
-      "properties": {
-        "R": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "Reflectance (both polarisations)"
-        },
-        "Rs": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "s reflectance"
-        },
-        "Rp": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "p reflectance"
-        },
-        "T": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "Transmittance (default 1 - R)"
-        },
-        "Ts": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "s transmittance"
-        },
-        "Tp": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "p transmittance"
-        },
-        "phaseR": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "Reflection phase [rad]"
-        },
-        "phaseRs": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "s reflection phase [rad]"
-        },
-        "phaseRp": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "p reflection phase [rad]"
-        },
-        "phaseT": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "Transmission phase [rad]"
-        },
-        "phaseTs": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "s transmission phase [rad]"
-        },
-        "phaseTp": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "p transmission phase [rad]"
-        },
-        "groupDelayRS": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "Reflection group delay, integrated to a phase (alternative to phaseR) [s]"
-        },
-        "groupDelayRsS": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "s reflection group delay [s]"
-        },
-        "groupDelayRpS": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "p reflection group delay [s]"
-        },
-        "groupDelayTS": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "Transmission group delay [s]"
-        },
-        "groupDelayTsS": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "s transmission group delay [s]"
-        },
-        "groupDelayTpS": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "p transmission group delay [s]"
-        },
-        "wavelengthsM": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "Wavelengths [m]"
-        },
-        "wavelengthsNm": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "Wavelengths (alternative) [nm]"
-        },
-        "wavelengthsUm": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "Wavelengths (alternative) [um]"
-        },
-        "minimumPhase": {
-          "type": "boolean",
-          "description": "Reflection phases from the Kramers-Kronig integral of the tabulated reflectance (at least 8 points; |r| = 1 outside the table) Default: false."
-        },
-        "name": {
-          "type": "string",
-          "description": "Label"
-        },
-        "lidt": {
-          "description": "Damage threshold"
-        },
-        "kind": {
-          "const": "table"
-        },
-        "comment": {
-          "description": "Free text."
-        },
-        "description": {
-          "description": "Free text."
-        },
-        "notes": {
-          "description": "Free text."
-        }
-      },
       "patternProperties": {
         "^_": {}
       },
@@ -8395,6 +8564,17 @@
           ],
           "description": "Wavefront error"
         },
+        "faces": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.faces"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "End faces (flat, normal incidence): \"fresnel\", a coating name, {front, back} or {coating} for both; each face is \"fresnel\", a coating name or a face object (components.md#faces); needs material; outside medium: medium"
+        },
         "id": {
           "type": "string",
           "description": "Unique id"
@@ -9802,7 +9982,7 @@
               "type": "array"
             }
           ],
-          "description": "Coating of both surfaces A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
+          "description": "Coating of both surfaces (old key: the faces' layers are evaluated in the order given) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
         },
         "coatingFront": {
           "anyOf": [
@@ -9825,7 +10005,7 @@
               "type": "array"
             }
           ],
-          "description": "Front coating A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
+          "description": "Front coating (old key) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
         },
         "coatingBack": {
           "anyOf": [
@@ -9848,7 +10028,18 @@
               "type": "array"
             }
           ],
-          "description": "Back coating A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
+          "description": "Back coating (old key) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
+        },
+        "faces": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.faces"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "End faces (flat, normal incidence): \"fresnel\", a coating name, {front, back} or {coating} for both; each face is \"fresnel\", a coating name or a face object (components.md#faces)"
         },
         "wedgeDeg": {
           "type": "number",
@@ -10492,7 +10683,7 @@
               "type": "array"
             }
           ],
-          "description": "Coating of both surfaces A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
+          "description": "Coating of both surfaces (old key: the faces' layers are evaluated in the order given) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
         },
         "coatingFront": {
           "anyOf": [
@@ -10515,7 +10706,7 @@
               "type": "array"
             }
           ],
-          "description": "Front coating A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
+          "description": "Front coating (old key) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
         },
         "coatingBack": {
           "anyOf": [
@@ -10538,7 +10729,18 @@
               "type": "array"
             }
           ],
-          "description": "Back coating A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
+          "description": "Back coating (old key) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
+        },
+        "faces": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.faces"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "End faces (flat, normal incidence): \"fresnel\", a coating name, {front, back} or {coating} for both; each face is \"fresnel\", a coating name or a face object (components.md#faces)"
         },
         "wedgeDeg": {
           "type": "number",
@@ -10905,6 +11107,17 @@
         "thicknessM": {
           "type": "number",
           "description": "Glass path length through the polariser (adds the material's dispersion) [m] Default: 0."
+        },
+        "faces": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.faces"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "End faces (flat, normal incidence): \"fresnel\", a coating name, {front, back} or {coating} for both; each face is \"fresnel\", a coating name or a face object (components.md#faces); needs material"
         },
         "id": {
           "type": "string",
@@ -14742,6 +14955,17 @@
         "plateThicknessM": {
           "type": "number",
           "description": "Thickness of the thicker plate (compound) [m] Default: 1e-3."
+        },
+        "faces": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.faces"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "End faces (flat, normal incidence): \"fresnel\", a coating name, {front, back} or {coating} for both; each face is \"fresnel\", a coating name or a face object (components.md#faces); needs the thick-plate model (material)"
         },
         "id": {
           "type": "string",

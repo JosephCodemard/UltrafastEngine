@@ -116,8 +116,27 @@ def system(name: str, elements: Sequence[Mapping[str, Any]], materials: Optional
     return d
 
 
-def bulk(id: str, material: str, length_m: float, beam: Optional[Mapping[str, Any]] = None, nonlinear: Optional[bool] = None, **extra) -> "T.BulkElement":
-    return _clean({"id": id, "type": "bulk", "material": material, "lengthM": length_m, "beam": beam, "nonlinear": nonlinear, **extra})
+def bulk(id: str, material: str, length_m: float, beam: Optional[Mapping[str, Any]] = None, nonlinear: Optional[bool] = None, *,
+         faces: Any = None, **extra) -> "T.BulkElement":
+    """A piece of material of length ``length_m``. ``faces``: its two end faces (:func:`faces`, ``"fresnel"`` or a coating name); without
+    ``faces`` the element has no surfaces (no reflection loss)."""
+    return _clean({"id": id, "type": "bulk", "material": material, "lengthM": length_m, "beam": beam, "nonlinear": nonlinear, "faces": faces, **extra})
+
+
+def face(coating: Any = None, *, fresnel: Optional[bool] = None) -> "T.Face":
+    """One end face of an element (docs/reference/components.md#faces): a ``coating`` (a name from the system's coatings or a coating
+    object such as :func:`coating_stack`, layers listed from the outside medium inward), or bare Fresnel (no coating).
+    ``fresnel=False`` without a coating: an ideal face that does not reflect."""
+    return _clean({"coating": coating, "fresnel": fresnel})
+
+
+def faces(front: Any = None, back: Any = None, *, coating: Any = None, fresnel: Optional[bool] = None) -> "T.Faces":
+    """The two end faces of an element (flat, at normal incidence; docs/reference/components.md#faces), for ``faces=`` of
+    :func:`bulk`, :func:`crystal`, :func:`gain`, the amplifiers, :func:`lens`, :func:`waveplate`, :func:`faraday_rotator`,
+    :func:`polarizer`, :func:`plate` and :func:`nd_filter`. ``front`` / ``back``: :func:`face`, ``"fresnel"`` or a coating name;
+    ``coating`` / ``fresnel``: the same face on both sides (``front`` / ``back`` override it). A face not given is bare Fresnel.
+    The reflection of each face is booked in the loss budget; ghosts (``ghosts=True``) reflect from the faces."""
+    return _clean({"front": front, "back": back, "coating": coating, "fresnel": fresnel})
 
 
 def fiber(id: str, length_m: float, betas: Optional[Sequence[float]] = None, gamma: Any = None, *,
@@ -272,34 +291,37 @@ def grating(id: str, lines_per_mm: float, aoi_deg: float, order: int = -1, effic
 
 def waveplate(id: str, plate: str = "half", axis_deg: float = 0.0, design_wavelength_m: Optional[float] = None, *,
               material: Optional[str] = None, order: Optional[int] = None, thickness_m: Optional[float] = None,
-              construction: Optional[str] = None, plate_thickness_m: Optional[float] = None, **extra) -> "T.WaveplateElement":
+              construction: Optional[str] = None, plate_thickness_m: Optional[float] = None, faces: Any = None, **extra) -> "T.WaveplateElement":
     """Waveplate: dispersionless design model, or with ``material`` (Quartz, MgF2, ...) a thick plate with full dispersion
-    (multi-order ``order`` / ``thickness_m``, or ``construction="compound"`` zero-order)."""
+    (multi-order ``order`` / ``thickness_m``, or ``construction="compound"`` zero-order). ``faces`` (thick plate only): :func:`faces`."""
     return _clean({"id": id, "type": "waveplate", "plate": plate, "axisDeg": axis_deg, "designWavelengthM": design_wavelength_m,
-                   "material": material, "order": order, "thicknessM": thickness_m, "construction": construction, "plateThicknessM": plate_thickness_m, **extra})
+                   "material": material, "order": order, "thicknessM": thickness_m, "construction": construction, "plateThicknessM": plate_thickness_m,
+                   "faces": faces, **extra})
 
 
 def plate(id: str, material: str, thickness_m: float, aoi_deg: float = 0.0, ghosts: Any = False, coating: Any = None,
           wedge_deg: float = 0.0, beam: Optional[Mapping[str, Any]] = None, delayed_scatter: Optional[Mapping[str, Any]] = None,
-          coating_front: Any = None, coating_back: Any = None, **extra) -> "T.PlateElement":
+          coating_front: Any = None, coating_back: Any = None, faces: Any = None, **extra) -> "T.PlateElement":
     """Plane-parallel plate / window: surfaces, bulk (dispersion, nonlinearity with a beam), optional ghost replicas. The ghosts
     use the reflectance of ``coating`` at each wavelength (a ``table`` coating or a stack), not a flat value. ``delayed_scatter``:
     bulk back-scatter returned as delayed light (:func:`delayed_scatter`; the default delay is 0 .. 2 n_g d / c). ``coating`` coats both
-    surfaces; ``coating_front`` / ``coating_back`` override it per surface (the coating kinds: :func:`coating_ar`, :func:`coating_stack`, ...)."""
+    surfaces; ``coating_front`` / ``coating_back`` override it per surface (the coating kinds: :func:`coating_ar`, :func:`coating_stack`, ...).
+    ``faces`` (:func:`faces`) is the newer form: its stacks list their layers from the outside medium inward (the old keys evaluate a back
+    stack in the order given); a face set both ways is an error."""
     return _clean({"id": id, "type": "plate", "material": material, "thicknessM": thickness_m, "aoiDeg": aoi_deg or None,
                    "ghosts": ghosts or None, "coating": coating, "wedgeDeg": wedge_deg or None, "beam": beam,
-                   "delayedScatter": delayed_scatter, "coatingFront": coating_front, "coatingBack": coating_back, **extra})
+                   "delayedScatter": delayed_scatter, "coatingFront": coating_front, "coatingBack": coating_back, "faces": faces, **extra})
 
 
 def nd_filter(id: str, od: Any, kind: str = "absorptive", material: Optional[str] = None, thickness_m: Optional[float] = None,
               wavelengths_m: Optional[Sequence[float]] = None, aoi_deg: float = 0.0, ghosts: Any = False, coating: Any = None, coating_front: Any = None,
-              coating_back: Any = None, **extra) -> "T.NdFilterElement":
+              coating_back: Any = None, faces: Any = None, **extra) -> "T.NdFilterElement":
     """Neutral-density filter: OD (or OD per wavelength with ``wavelengths_m``), absorptive or reflective. ``coating`` / ``coating_front`` /
-    ``coating_back``: coatings of both surfaces or of one (see :func:`plate`)."""
+    ``coating_back``: coatings of both surfaces or of one; ``faces``: :func:`faces` (see :func:`plate`)."""
     return _clean({"id": id, "type": "ndFilter", "od": list(od) if isinstance(od, (list, tuple)) else od, "kind": kind,
                    "material": material, "thicknessM": thickness_m, "wavelengthsM": list(wavelengths_m) if wavelengths_m else None,
                    "aoiDeg": aoi_deg or None, "ghosts": ghosts or None, "coating": coating, "coatingFront": coating_front,
-                   "coatingBack": coating_back, **extra})
+                   "coatingBack": coating_back, "faces": faces, **extra})
 
 
 def thin_film_polarizer(id: str, output: str = "transmitted", axis_deg: float = 0.0, aoi_deg: float = 56.0, model: str = "stack", coating_back: Any = None,
@@ -310,9 +332,11 @@ def thin_film_polarizer(id: str, output: str = "transmitted", axis_deg: float = 
                    "coatingBack": coating_back, **extra})
 
 
-def faraday_rotator(id: str, rotation_deg: float = 45.0, material: Optional[str] = None, length_m: Optional[float] = None, **extra) -> "T.FaradayRotatorElement":
-    """Faraday rotator (non-reciprocal, Verdet ~ 1/(lambda^2 - lambda0^2)); with a crystal ``material`` and ``length_m``."""
-    return _clean({"id": id, "type": "faradayRotator", "rotationDeg": rotation_deg, "material": material, "lengthM": length_m, **extra})
+def faraday_rotator(id: str, rotation_deg: float = 45.0, material: Optional[str] = None, length_m: Optional[float] = None, *,
+                    faces: Any = None, **extra) -> "T.FaradayRotatorElement":
+    """Faraday rotator (non-reciprocal, Verdet ~ 1/(lambda^2 - lambda0^2)); with a crystal ``material`` and ``length_m``.
+    ``faces`` (with a material): :func:`faces`."""
+    return _clean({"id": id, "type": "faradayRotator", "rotationDeg": rotation_deg, "material": material, "lengthM": length_m, "faces": faces, **extra})
 
 
 def wavefront(id: str, zernike_noll_waves: Optional[Sequence[float]] = None, radius_m: Optional[float] = None,
@@ -459,12 +483,15 @@ def pedestal(kind: str, **params) -> dict:
 
 
 def polarizer(id: str, axis_deg: float = 0.0, extinction_ratio: float = 1e5, material: Optional[str] = None,
-              thickness_m: float = 0.0, **extra) -> "T.PolarizerElement":
-    """A linear polariser. ``material`` with ``thickness_m`` adds the glass path of a real one (a Glan prism: its dispersion)."""
+              thickness_m: float = 0.0, *, faces: Any = None, **extra) -> "T.PolarizerElement":
+    """A linear polariser. ``material`` with ``thickness_m`` adds the glass path of a real one (a Glan prism: its dispersion).
+    ``faces`` (with a material): :func:`faces`."""
     el: Dict[str, Any] = {"id": id, "type": "polarizer", "axisDeg": axis_deg, "extinctionRatio": extinction_ratio}
     if material is not None:
         el["material"] = material
         el["thicknessM"] = thickness_m
+    if faces is not None:
+        el["faces"] = faces
     el.update(extra)
     return el
 
@@ -506,10 +533,12 @@ def measured_field(id: str, spectrum: Optional[Mapping[str, Any]] = None, *, pha
                    "referenceWavelengthM": reference_wavelength_m, "delayS": delay_s, **extra})
 
 
-def lens(id: str, focal_length_m: float, material: Optional[str] = None, thickness_m: float = 0.0, medium: str = "Air") -> "T.LensElement":
-    """Thin lens acting on a carried transverse profile (chromatic if a lens material is given)."""
+def lens(id: str, focal_length_m: float, material: Optional[str] = None, thickness_m: float = 0.0, medium: str = "Air", *,
+         faces: Any = None) -> "T.LensElement":
+    """Thin lens acting on a carried transverse profile (chromatic if a lens material is given). ``faces`` (with a material):
+    :func:`faces`, against ``medium``."""
     return _clean({"id": id, "type": "lens", "focalLengthM": focal_length_m, "material": material,
-                   "thicknessM": thickness_m or None, "medium": medium})
+                   "thicknessM": thickness_m or None, "medium": medium, "faces": faces})
 
 
 def user(id: str, callback: str, params: Optional[Mapping[str, Any]] = None, length_m: float = 0.0) -> "T.UserElement":
@@ -587,20 +616,21 @@ def crystal(id: str, crystal: Any, length_m: float, process: str = "shg", type: 
             noncollinear: Any = None, external_angle_deg: Optional[float] = None, qpm: Any = None, aux: Optional[list] = None, output: Optional[str] = None,
             main_role: Optional[str] = None, record: Optional[list] = None, beam: Optional[Mapping[str, Any]] = None,
             transverse: Optional[Mapping[str, Any]] = None, deff_pm_per_v: Optional[float] = None, seed_noise: Optional[bool] = None,
-            temperature_c: Optional[float] = None, overlap: Any = None, chi3: Optional[bool] = None, **extra) -> "T.CrystalElement":
+            temperature_c: Optional[float] = None, overlap: Any = None, chi3: Optional[bool] = None, faces: Any = None, **extra) -> "T.CrystalElement":
     """A chi(2) crystal element (docs/reference/crystals.md).
 
     ``cut`` = "auto" (phase matched at the nominal wavelengths) or {"thetaDeg": .., "phiDeg": ..}; ``noncollinear`` in
     degrees (inside the crystal) or "magic"; ``external_angle_deg`` the angle outside (sfg: between the inputs; opa / dfg: the
     pump's to the signal); with neither, the arms' ``tiltXRad`` give it in a Branched system; ``qpm`` = True / a period in m / {"periodM": .., "model": "averaged"|"domains", "phaseDeg": ..};
     ``type`` defaults to "I" (birefringent) or "0" (QPM); ``overlap`` = "gaussian" (default) | "planeWave" |
-    {"model": "planeWave", "radiusM": ..} | {"areaM2": ..} (1-D coupling model); ``chi3=False`` switches SPM/XPM off."""
+    {"model": "planeWave", "radiusM": ..} | {"areaM2": ..} (1-D coupling model); ``chi3=False`` switches SPM/XPM off; ``faces``: the
+    end faces (:func:`faces`; one isotropic index, the crystal's x / ordinary index)."""
     inter = _clean({"process": process, "type": type, "noncollinearDeg": noncollinear, "externalAngleDeg": external_angle_deg,
                     "qpm": qpm if (qpm is None or isinstance(qpm, (bool, dict))) else {"periodM": qpm}})
     return _clean({"id": id, "type": "crystal", "crystal": crystal, "lengthM": length_m, "cut": cut, "interaction": inter,
                    "aux": aux, "output": output, "mainRole": main_role, "record": record, "beam": beam,
                    "transverse": transverse, "deffPmPerV": deff_pm_per_v, "seedNoise": seed_noise,
-                   "temperatureC": temperature_c, "overlap": overlap, "chi3": chi3, **extra})
+                   "temperatureC": temperature_c, "overlap": overlap, "chi3": chi3, "faces": faces, **extra})
 
 
 # gain media (docs/reference/gain.md)
@@ -615,13 +645,14 @@ def pump(kind: str = "cw", wavelength_m: float = 940e-9, radius_m: float = 0.5e-
 
 def gain(id: str, medium: Any, length_m: float, pump: Optional[Mapping[str, Any]] = None, inversion: Optional[Mapping[str, Any]] = None,
          beam: Optional[Mapping[str, Any]] = None, mode_radius_m: Optional[float] = None, transverse: Optional[Mapping[str, Any]] = None,
-         thermal_lens: Any = None, slices: Optional[int] = None, steady_state: Any = None, **extra) -> "T.GainElement":
+         thermal_lens: Any = None, slices: Optional[int] = None, steady_state: Any = None, faces: Any = None, **extra) -> "T.GainElement":
     """A pumped gain medium crossed once (docs/reference/gain.md). ``medium`` = "Yb:YAG" | "Ti:sapphire" | "Nd:YAG" or a
     gain-medium object ({"base": "Yb:YAG", "dopingDensityM3": ...} or a full definition); ``inversion`` =
-    {"fraction": b} or {"smallSignalGain": G} instead of / on top of a pump; ``transverse`` for spatial gain."""
+    {"fraction": b} or {"smallSignalGain": G} instead of / on top of a pump; ``transverse`` for spatial gain; ``faces``: the end
+    faces (:func:`faces`, index of the host)."""
     return _clean({"id": id, "type": "gain", "medium": medium, "lengthM": length_m, "pump": pump, "inversion": inversion,
                    "beam": beam, "modeRadiusM": mode_radius_m, "transverse": transverse, "thermalLens": thermal_lens,
-                   "slices": slices, "steadyState": steady_state, **extra})
+                   "slices": slices, "steadyState": steady_state, "faces": faces, **extra})
 
 
 def thermal_lens(*, rod_radius_m: Optional[float] = None, heat_fraction: Optional[float] = None, apply: Optional[bool] = None,
@@ -637,21 +668,24 @@ def thermal_lens(*, rod_radius_m: Optional[float] = None, heat_fraction: Optiona
 
 def multipass_amplifier(id: str, medium: Any, length_m: float, passes: int, pump: Optional[Mapping[str, Any]] = None,
                         between_passes: Optional[Mapping[str, Any]] = None, mode_radius_m: Optional[float] = None,
-                        beam: Optional[Mapping[str, Any]] = None, inversion: Optional[Mapping[str, Any]] = None, **extra) -> dict:
-    """A multipass amplifier (1-D): ``between_passes`` = {"loss": 0.02, "gddFs2": .., "materials": [{"name", "lengthM"}]}."""
+                        beam: Optional[Mapping[str, Any]] = None, inversion: Optional[Mapping[str, Any]] = None, faces: Any = None, **extra) -> dict:
+    """A multipass amplifier (1-D): ``between_passes`` = {"loss": 0.02, "gddFs2": .., "materials": [{"name", "lengthM"}]}; ``faces``
+    (:func:`faces`): the crystal's end faces, crossed on every pass."""
     return _clean({"id": id, "type": "amplifier", "geometry": "multipass", "passes": passes, "medium": medium,
                    "lengthM": length_m, "pump": pump, "betweenPasses": between_passes, "modeRadiusM": mode_radius_m,
-                   "beam": beam, "inversion": inversion, **extra})
+                   "beam": beam, "inversion": inversion, "faces": faces, **extra})
 
 
 def regenerative_amplifier(id: str, medium: Any, length_m: float, round_trips: Any = "auto", pump: Optional[Mapping[str, Any]] = None,
                            cavity: Optional[Mapping[str, Any]] = None, mode_radius_m: Optional[float] = None, beam: Optional[Mapping[str, Any]] = None,
-                           inversion: Optional[Mapping[str, Any]] = None, passes_per_round_trip: Optional[int] = None, **extra) -> dict:
+                           inversion: Optional[Mapping[str, Any]] = None, passes_per_round_trip: Optional[int] = None, faces: Any = None,
+                           **extra) -> dict:
     """A regenerative amplifier (1-D): ``round_trips`` = N or "auto" (eject at the energy maximum);
-    ``cavity`` = {"lossPerRoundTrip": .., "gddFs2": .., "todFs3": .., "materials": [...]}."""
+    ``cavity`` = {"lossPerRoundTrip": .., "gddFs2": .., "todFs3": .., "materials": [...]}; ``faces`` (:func:`faces`): the crystal's end
+    faces, crossed on every pass."""
     return _clean({"id": id, "type": "amplifier", "geometry": "regenerative", "roundTrips": round_trips, "medium": medium,
                    "lengthM": length_m, "pump": pump, "cavity": cavity, "modeRadiusM": mode_radius_m, "beam": beam,
-                   "inversion": inversion, "passesPerRoundTrip": passes_per_round_trip, **extra})
+                   "inversion": inversion, "passesPerRoundTrip": passes_per_round_trip, "faces": faces, **extra})
 
 
 # lasers (docs/reference/oscillators.md; ultrafast.laser.Oscillator builds whole oscillators)

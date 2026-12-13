@@ -279,6 +279,7 @@ Also accepts: `nonlinearMedium` (see *Common key groups*).
 | `airPathM` | number | m |  | Air path whose data are relative to air |
 | `air` | any |  |  | gap only: this gap's air (temperatureC, pressurePa, humidity, co2ppm, and the keys of environment.air), overriding the system's environment.air (docs/reference/gases.md#air-in-the-gaps) |
 | `ghosts` | any |  | false | Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) |
+| `faces` | object (`faces`) |  |  | End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces) |
 
 ### `chirpedMirror`
 
@@ -331,6 +332,7 @@ Chi(2) frequency conversion and parametric amplification (SHG, SFG, OPA, DFG). M
 | `spectralMargin` | number |  |  | Spectral span factor |
 | `polarizationAxisDeg` | number | deg |  | Angle of the crystal's slow axis in the lab x-y plane |
 | `transverse` | object (`transverse`) |  |  | Spatial model |
+| `faces` | object (`faces`) |  |  | End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); one isotropic index (the crystal's x / ordinary index) |
 
 ### `custom`
 
@@ -435,6 +437,7 @@ Also accepts: `nonlinearMedium` (see *Common key groups*).
 | `verdetPoleWavelengthM` | number | m | 258e-9 | lambda0 |
 | `direction` | number |  | 1 | +1 forward, -1 backward (non-reciprocal) |
 | `transmission` | number |  | 1 | Power transmission |
+| `faces` | object (`faces`) |  |  | End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs material |
 
 ### `fiber` (also `fibre`, `waveguide`)
 
@@ -627,6 +630,7 @@ Thin lens on a carried transverse profile (chromatic with a material). More: [sy
 | `focalLengthXM` | number | m |  | Focal length in x (cylindrical / astigmatic) |
 | `focalLengthYM` | number | m |  | Focal length in y |
 | `aberration` | object (`aberration`) |  |  | Wavefront error |
+| `faces` | object (`faces`) |  |  | End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs material; outside medium: medium |
 
 ### `mask`
 
@@ -745,9 +749,10 @@ Also accepts: `nonlinearMedium`, `beamSize` (see *Common key groups*).
 | `aoiRad` | number | rad |  | Angle of incidence |
 | `planeOfIncidenceDeg` | number | deg | 90 | s-direction angle from x |
 | `medium` | string |  | Air | Surrounding medium |
-| `coating` | model (coating) |  |  | Coating of both surfaces |
-| `coatingFront` | model (coating) |  |  | Front coating |
-| `coatingBack` | model (coating) |  |  | Back coating |
+| `coating` | model (coating) |  |  | Coating of both surfaces (old key: the faces' layers are evaluated in the order given) |
+| `coatingFront` | model (coating) |  |  | Front coating (old key) |
+| `coatingBack` | model (coating) |  |  | Back coating (old key) |
+| `faces` | object (`faces`) |  |  | End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces) |
 | `wedgeDeg` | number | deg | 0 | Wedge angle (tilts the ghosts) |
 | `ghosts` | any |  | false | true / false or a ghosts object |
 | `delayedScatter` | any |  |  | Bulk back-scatter returned as delayed light: {fraction, delay: {kind: uniform, maxS (default 2 n_g d cos(theta)/c)}, spectralExponent, seed}, or the analytic surface model {model: "surface", roughnessRmsM, correlationLengthM, beamRadiusM, surfaces (default 2), delay} (docs/reference/coatings.md#delayed-scatter) |
@@ -800,9 +805,10 @@ Also accepts: `nonlinearMedium`, `beamSize` (see *Common key groups*).
 | `aoiRad` | number | rad |  | Angle of incidence |
 | `planeOfIncidenceDeg` | number | deg | 90 | s-direction angle from x |
 | `medium` | string |  | Air | Surrounding medium |
-| `coating` | model (coating) |  |  | Coating of both surfaces |
-| `coatingFront` | model (coating) |  |  | Front coating |
-| `coatingBack` | model (coating) |  |  | Back coating |
+| `coating` | model (coating) |  |  | Coating of both surfaces (old key: the faces' layers are evaluated in the order given) |
+| `coatingFront` | model (coating) |  |  | Front coating (old key) |
+| `coatingBack` | model (coating) |  |  | Back coating (old key) |
+| `faces` | object (`faces`) |  |  | End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces) |
 | `wedgeDeg` | number | deg | 0 | Wedge angle (tilts the ghosts) |
 | `ghosts` | any |  | false | true / false or a ghosts object |
 | `delayedScatter` | any |  |  | Bulk back-scatter returned as delayed light: {fraction, delay: {kind: uniform, maxS (default 2 n_g d cos(theta)/c)}, spectralExponent, seed}, or the analytic surface model {model: "surface", roughnessRmsM, correlationLengthM, beamRadiusM, surfaces (default 2), delay} (docs/reference/coatings.md#delayed-scatter) |
@@ -821,6 +827,7 @@ A linear polariser. More: [system-file.md](system-file.md)
 | `transmission` | number |  | 1 | Transmission along the axis |
 | `material` | string |  |  | Glass or crystal of the polariser (a Glan prism: e.g. calcite or a-BBO; a film polariser's substrate); with thicknessM its dispersion is applied |
 | `thicknessM` | number | m | 0 | Glass path length through the polariser (adds the material's dispersion) |
+| `faces` | object (`faces`) |  |  | End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs material |
 
 ### `polarizingSplitter`
 
@@ -1030,6 +1037,7 @@ A waveplate: dispersionless design model, or a thick birefringent plate (multi-o
 | `thicknessM` | number | m |  | Plate thickness (single) |
 | `order` | integer |  | 0 | Order m: retardance = m + retardanceWaves (single, when no thickness) |
 | `plateThicknessM` | number | m | 1e-3 | Thickness of the thicker plate (compound) |
+| `faces` | object (`faces`) |  |  | End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs the thick-plate model (material) |
 
 ## Instruments
 
@@ -1380,6 +1388,7 @@ Keys of gain and amplifier elements.
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `medium` | model (gainMedium) |  |  | Yb:YAG, Ti:sapphire, Nd:YAG, a materials entry, or an object **Required.** |
+| `faces` | object (`faces`) |  |  | End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); index of the host; an amplifier crosses them on every pass |
 | `lengthM` | number | m |  | Crystal length **Required.** |
 | `pump` | object (`pump`) |  |  | kind, powerW / energyJ, wavelengthM, radiusM, profile, order, passes, delayS |
 | `inversion` | object (`inversion`) |  |  | fraction or smallSignalGain (instead of / before a pump) |
@@ -1660,6 +1669,26 @@ One region of the environment: the elements it covers and the gas state there.
 | `relativeHumidity` | number |  |  | Relative humidity of air, 0..1 |
 | `dewPointK` | number | K |  | Dew point of air |
 | `co2Ppm` | number | ppm |  | CO2 of air |
+
+### `face`
+
+One end face of an element (docs/reference/components.md#faces).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `coating` | model (coating) |  |  | Coating name (from coatings) or inline coating; layers listed from the outside medium inward; none = bare Fresnel |
+| `fresnel` | boolean |  | true | false: an ideal face that does not reflect (index-matched or perfectly anti-reflecting); not with a coating |
+
+### `faces`
+
+The two end faces of an element, flat and at normal incidence (docs/reference/components.md#faces). front / back: one face each; coating / fresnel at this level: the same face on both sides (front / back override it). A face not given is bare Fresnel.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `front` | object (`face`) |  |  | Entrance face: "fresnel", a coating name, or a face object |
+| `back` | object (`face`) |  |  | Exit face: "fresnel", a coating name, or a face object |
+| `coating` | model (coating) |  |  | Coating of both faces (name from coatings, or inline); layers listed from the outside medium inward |
+| `fresnel` | boolean |  | true | Both faces: false = ideal faces that do not reflect (no coating) |
 
 ### `fiberCapillary`
 

@@ -844,6 +844,8 @@ namespace UltrafastEngine.Crystals
             var pol = it.GetObject("polarizations");
             // beam
             ce.TrackingIndex = CrystalModel.Idx(crystal.Nx, c.Omega0);
+            // faces and their ghost: one isotropic index; the crystal's absorption attenuates the ghost's two extra passes (and gives the faces k)
+            ce.InsideMaterial = new Material { Name = crystal.Name + " (x index)", Index = crystal.Nx, Attenuation = crystal.Absorption };
             var tracked = j.Has("beam") ? null : c.TrackedBeam(ce.TrackingIndex);
             if (tracked != null) { el.Beam = tracked; ce.Notes.Add("beam: the tracked Gaussian beam (" + tracked.Description + ")"); }
             var bspec = j.Has("beam") ? ModelSpec.FromJson(j["beam"], ModelSource.SystemData, "element " + e.Id + ".beam") : tracked == null && (c.Run.InputBeam ?? c.System.InputBeam) != null ? ModelSpec.FromJson(c.Run.InputBeam ?? c.System.InputBeam, ModelSource.SystemData, "inputBeam") : null;

@@ -35,6 +35,8 @@ class AmplifierElement(TypedDict, total=False):
     """lossPerRoundTrip, gddFs2, todFs3, materials"""
     medium: Union[float, str, Dict[str, Any], List[Any]]
     """Yb:YAG, Ti:sapphire, Nd:YAG, a materials entry, or an object A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    faces: Union["Faces", str]
+    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); index of the host; an amplifier crosses them on every pass"""
     lengthM: float
     """Crystal length [m]"""
     pump: Union["Pump", str]
@@ -301,6 +303,8 @@ class BulkElement(TypedDict, total=False):
     """gap only: this gap's air (temperatureC, pressurePa, humidity, co2ppm, and the keys of environment.air), overriding the system's environment.air (docs/reference/gases.md#air-in-the-gaps)"""
     ghosts: Any
     """Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) Default: false."""
+    faces: Union["Faces", str]
+    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
     """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
     nonlinear: bool
@@ -481,6 +485,8 @@ class CrystalElement(TypedDict, total=False):
     """Angle of the crystal's slow axis in the lab x-y plane [deg]"""
     transverse: Union["Transverse", str]
     """Spatial model"""
+    faces: Union["Faces", str]
+    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); one isotropic index (the crystal's x / ordinary index)"""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -815,6 +821,8 @@ class FaradayRotatorElement(TypedDict, total=False):
     """+1 forward, -1 backward (non-reciprocal) Default: 1."""
     transmission: float
     """Power transmission Default: 1."""
+    faces: Union["Faces", str]
+    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs material"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
     """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
     nonlinear: bool
@@ -1022,6 +1030,8 @@ class GainElement(TypedDict, total=False):
     """Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) Default: false."""
     medium: Union[float, str, Dict[str, Any], List[Any]]
     """Yb:YAG, Ti:sapphire, Nd:YAG, a materials entry, or an object A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    faces: Union["Faces", str]
+    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); index of the host; an amplifier crosses them on every pass"""
     lengthM: float
     """Crystal length [m]"""
     pump: Union["Pump", str]
@@ -1512,6 +1522,8 @@ class LensElement(TypedDict, total=False):
     """Focal length in y [m]"""
     aberration: Union["Aberration", str]
     """Wavefront error"""
+    faces: Union["Faces", str]
+    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs material; outside medium: medium"""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -1868,11 +1880,13 @@ class NdFilterElement(TypedDict, total=False):
     medium: str
     """Surrounding medium Default: Air."""
     coating: Union[float, str, Dict[str, Any], List[Any]]
-    """Coating of both surfaces A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    """Coating of both surfaces (old key: the faces' layers are evaluated in the order given) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     coatingFront: Union[float, str, Dict[str, Any], List[Any]]
-    """Front coating A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    """Front coating (old key) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     coatingBack: Union[float, str, Dict[str, Any], List[Any]]
-    """Back coating A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    """Back coating (old key) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    faces: Union["Faces", str]
+    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces)"""
     wedgeDeg: float
     """Wedge angle (tilts the ghosts) [deg] Default: 0."""
     ghosts: Any
@@ -2060,11 +2074,13 @@ class PlateElement(TypedDict, total=False):
     medium: str
     """Surrounding medium Default: Air."""
     coating: Union[float, str, Dict[str, Any], List[Any]]
-    """Coating of both surfaces A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    """Coating of both surfaces (old key: the faces' layers are evaluated in the order given) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     coatingFront: Union[float, str, Dict[str, Any], List[Any]]
-    """Front coating A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    """Front coating (old key) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     coatingBack: Union[float, str, Dict[str, Any], List[Any]]
-    """Back coating A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    """Back coating (old key) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    faces: Union["Faces", str]
+    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces)"""
     wedgeDeg: float
     """Wedge angle (tilts the ghosts) [deg] Default: 0."""
     ghosts: Any
@@ -2164,6 +2180,8 @@ class PolarizerElement(TypedDict, total=False):
     """Glass or crystal of the polariser (a Glan prism: e.g. calcite or a-BBO; a film polariser's substrate); with thicknessM its dispersion is applied"""
     thicknessM: float
     """Glass path length through the polariser (adds the material's dispersion) [m] Default: 0."""
+    faces: Union["Faces", str]
+    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs material"""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -2935,6 +2953,8 @@ class WaveplateElement(TypedDict, total=False):
     """Order m: retardance = m + retardanceWaves (single, when no thickness) Default: 0."""
     plateThicknessM: float
     """Thickness of the thicker plate (compound) [m] Default: 1e-3."""
+    faces: Union["Faces", str]
+    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs the thick-plate model (material)"""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -4386,6 +4406,38 @@ class EnvironmentRegion(TypedDict, total=False):
     """Dew point of air [K]"""
     co2Ppm: float
     """CO2 of air [ppm]"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class Face(TypedDict, total=False):
+    """One end face of an element (docs/reference/components.md#faces)."""
+    coating: Union[float, str, Dict[str, Any], List[Any]]
+    """Coating name (from coatings) or inline coating; layers listed from the outside medium inward; none = bare Fresnel A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    fresnel: bool
+    """false: an ideal face that does not reflect (index-matched or perfectly anti-reflecting); not with a coating Default: true."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class Faces(TypedDict, total=False):
+    """The two end faces of an element, flat and at normal incidence (docs/reference/components.md#faces). front / back: one face each; coating / fresnel at this level: the same face on both sides (front / back override it). A face not given is bare Fresnel."""
+    front: Union["Face", str]
+    """Entrance face: "fresnel", a coating name, or a face object"""
+    back: Union["Face", str]
+    """Exit face: "fresnel", a coating name, or a face object"""
+    coating: Union[float, str, Dict[str, Any], List[Any]]
+    """Coating of both faces (name from coatings, or inline); layers listed from the outside medium inward A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    fresnel: bool
+    """Both faces: false = ideal faces that do not reflect (no coating) Default: true."""
     comment: Any
     """Free text."""
     description: Any
@@ -6086,4 +6138,4 @@ class ScanOptions(TypedDict, total=False):
     """Free text."""
 
 
-__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'CoatingArModel', 'CoatingEfficiencyModel', 'CoatingGddModel', 'CoatingGddRippleModel', 'CoatingIdealModel', 'CoatingLayer', 'CoatingNoneModel', 'CoatingQuarterWaveModel', 'CoatingStackModel', 'CoatingTableModel', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']
+__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'CoatingArModel', 'CoatingEfficiencyModel', 'CoatingGddModel', 'CoatingGddRippleModel', 'CoatingIdealModel', 'CoatingLayer', 'CoatingNoneModel', 'CoatingQuarterWaveModel', 'CoatingStackModel', 'CoatingTableModel', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'Face', 'Faces', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']

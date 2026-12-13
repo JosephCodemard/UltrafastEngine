@@ -591,6 +591,8 @@ namespace UltrafastEngine.Gain
         public int RoundTrips;              // 0 = auto
         public int PassesPerRoundTrip = 2, MaxRoundTrips = 300;
         public PassOperation Between = new PassOperation();
+        /// <summary>The crystal's end faces, crossed on every pass (null: no faces; Engine/CompilerCoatedFace.cs).</summary>
+        public Optics.FacePasses Faces;
         /// <summary>Thin-lens-equivalent and effective focal length (m) of the thermal lens put on the tracked beam, NaN if none.</summary>
         public (double ThinM, double EffectiveM) TrackedLens = (double.NaN, double.NaN);
         public string Kind => "amplifier";
@@ -604,6 +606,8 @@ namespace UltrafastEngine.Gain
             var g = p.Grid; int n = g.N; var notes = ctx.Record.Notes; var r = ctx.Record;
             double w0 = g.OmegaCenter, wmode = GainRun.ModeRadius(S, p, notes, ctx.Element.BeamIn), e0 = p.TotalEnergyJ();
             var axis = OmegaAxis.FromGrid(g);
+            Faces?.Prepare(axis);
+            if (Faces != null) { _faceT = new double[4]; for (int k = 0; k < 4; k++) _faceT[k] = Faces.PowerTransmission(w0, k / 2 == 1, k % 2 == 0); }
             var bulk = new BulkTerm(S.Host, S.LengthM);
             // the host's carrier phase and delay, per pass; a regenerative amplifier's count is not known yet, so its phase is not stated
             { var host = Executor.Reported(bulk, p.Grid); ctx.Own = new DispersionPoint { FramePhaseRad = host.FramePhaseRad * Passes, FrameDelayS = host.FrameDelayS * Passes }; ctx.PhaseLost = Geometry == "regenerative"; }
@@ -662,7 +666,14 @@ namespace UltrafastEngine.Gain
             var history = new List<double> { e0 };
             double En() => EnergyNormalization.ComputeEnergyJFromFreqDomain(ax, ay, g);
             double aseJ = 0;
-            void CrystalPass(bool rev) { var stp = gc.Pass1D(ax, ay, gd, S.Spm ? S.N2 : 0, K, rev); B += stp.BIntegralRad; gained += stp.EnergyGainedJ; aseJ += stp.AseSeedJ; }
+            // the faces of the crystal on every pass: entry face, crystal, exit face (losses by mechanism)
+            var faceLoss = new Dictionary<string, double>();
+            void Face(bool rev, bool entry)
+            {
+                if (Faces == null) return;
+                foreach (var kv in Faces.Apply(ax, ay, g, rev, entry)) faceLoss[kv.Key] = (faceLoss.TryGetValue(kv.Key, out var v) ? v : 0) + kv.Value;
+            }
+            void CrystalPass(bool rev) { Face(rev, true); var stp = gc.Pass1D(ax, ay, gd, S.Spm ? S.N2 : 0, K, rev); B += stp.BIntegralRad; gained += stp.EnergyGainedJ; aseJ += stp.AseSeedJ; Face(rev, false); }
             void Op() { double a = En(); B += Between.Apply(ax, hasY ? ay : null, g, area); betweenLoss += a - En(); }
             if (!regen)
             {
@@ -679,6 +690,7 @@ namespace UltrafastEngine.Gain
             {
                 int maxRt = RoundTrips > 0 ? RoundTrips : MaxRoundTrips;
                 Complex[] bx = null, by = null; double best = -1; int bestRt = 0; double[] bestN2 = null; double bestB = 0, bestGain = 0, bestLoss = 0;
+                Dictionary<string, double> bestFace = null;
                 for (int rt = 1; rt <= maxRt; rt++)
                 {
                     for (int k = 0; k < PassesPerRoundTrip; k++) CrystalPass(k % 2 == 1);
@@ -686,13 +698,13 @@ namespace UltrafastEngine.Gain
                     double e = En(); history.Add(e);
                     if (RoundTrips == 0)
                     {
-                        if (e > best) { best = e; bestRt = rt; bx = (Complex[])ax.Clone(); by = (Complex[])ay.Clone(); bestN2 = gc.SaveN2(); bestB = B; bestGain = gained; bestLoss = betweenLoss; }
+                        if (e > best) { best = e; bestRt = rt; bx = (Complex[])ax.Clone(); by = (Complex[])ay.Clone(); bestN2 = gc.SaveN2(); bestB = B; bestGain = gained; bestLoss = betweenLoss; bestFace = new Dictionary<string, double>(faceLoss); }
                         else if (e < 0.97 * best) break;
                     }
                 }
                 if (RoundTrips == 0 && bx != null)
                 {
-                    ax = bx; ay = by; gc.RestoreN2(bestN2); B = bestB; gained = bestGain; betweenLoss = bestLoss; roundTripsUsed = bestRt;
+                    ax = bx; ay = by; gc.RestoreN2(bestN2); B = bestB; gained = bestGain; betweenLoss = bestLoss; roundTripsUsed = bestRt; faceLoss = bestFace;
                     notes.Add("auto round trips: ejected at the energy maximum after " + bestRt + " round trips");
                 }
                 else roundTripsUsed = RoundTrips;
@@ -710,9 +722,21 @@ namespace UltrafastEngine.Gain
             ctx.Energy("gain (from inversion)", -gained);
             if (aseJ != 0) { ctx.Energy("ASE (spontaneous emission)", -aseJ); r.Values["aseSeedEnergyJ"] = aseJ; }
             ctx.Energy(regen ? "cavity loss" : "between-pass loss", betweenLoss);
-            ctx.Energy("numerical", e0 - e1 + gained + aseJ - betweenLoss);
+            foreach (var kv in faceLoss) ctx.Energy(kv.Key, kv.Value);
+            ctx.Energy("numerical", e0 - e1 + gained + aseJ - betweenLoss - faceLoss.Values.Sum());
             { var dn = RateEquationDevices.Note(); if (dn != null) notes.Add(dn); }   // where the rate equations ran (WP G5)
             return q;
+        }
+
+        /// <summary>Power transmission of the faces at the carrier for the energy model: [forward entry, forward exit, reverse entry, reverse exit].</summary>
+        private double[] _faceT;
+
+        /// <summary>The energy model crosses a face: every bin is scaled by the face's power transmission at the carrier.</summary>
+        private void FaceEnergy(double[] e, bool reverse, bool entry)
+        {
+            if (_faceT == null) return;
+            double t = _faceT[(reverse ? 2 : 0) + (entry ? 0 : 1)];
+            for (int i = 0; i < e.Length; i++) e[i] *= t;
         }
 
         /// <summary>The energy model of the whole amplifier for one pulse; returns the output energy (in the bins' units).</summary>
@@ -721,14 +745,14 @@ namespace UltrafastEngine.Gain
             rtUsed = 0;
             if (Geometry != "regenerative")
             {
-                for (int k = 0; k < Passes; k++) { c.FastPass(e, b, 0, area, k % 2 == 1); if (k < Passes - 1) Between.ApplyEnergy(e); }
+                for (int k = 0; k < Passes; k++) { FaceEnergy(e, k % 2 == 1, true); c.FastPass(e, b, 0, area, k % 2 == 1); FaceEnergy(e, k % 2 == 1, false); if (k < Passes - 1) Between.ApplyEnergy(e); }
                 return e.Sum();
             }
             int maxRt = RoundTrips > 0 ? RoundTrips : MaxRoundTrips;
             double best = -1; double[] bestE = null, bestN2 = null;
             for (int rt = 1; rt <= maxRt; rt++)
             {
-                for (int k = 0; k < PassesPerRoundTrip; k++) c.FastPass(e, b, 0, area, k % 2 == 1);
+                for (int k = 0; k < PassesPerRoundTrip; k++) { FaceEnergy(e, k % 2 == 1, true); c.FastPass(e, b, 0, area, k % 2 == 1); FaceEnergy(e, k % 2 == 1, false); }
                 Between.ApplyEnergy(e);
                 if (RoundTrips == 0)
                 {
@@ -773,6 +797,7 @@ namespace UltrafastEngine.Gain
             if (s.Pump.Kind != "none" && inv != null) c.Warnings.Add(origin + ": both pump and inversion given -- the inversion is the starting state, the pump acts on top");
             s.Host = c.GetMaterial(j.GetString("host", s.Medium.Host));
             s.N2 = j.Has("n2") ? c.Num(e, "n2", s.Host.N2) : s.Host.N2;
+            ce.InsideMaterial = s.Host;   // the index the end faces see from inside
             s.Spm = j.GetBool("spm", true) && c.Run.Physics.Nonlinear;
             s.Segments = j.Has("segments") && j["segments"].Kind == JsonKind.Number ? Math.Max(1, j.GetInt("segments", 0)) : 0;
             s.ModeRadiusM = c.Num(e, "modeRadiusM", double.NaN);

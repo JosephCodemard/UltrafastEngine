@@ -105,6 +105,11 @@ namespace UltrafastEngine.Engine
         /// <summary>Passes through <see cref="TrackLenses"/> (a multipass amplifier) and the free path between them.</summary>
         public int TrackPasses { get; set; } = 1;
         public double TrackPassGapM { get; set; }
+        /// <summary>The material inside the element (the index its end faces see from inside), set by the element's compiler; null
+        /// when the element has no material of its own (Engine/CompilerCoatedFace.cs).</summary>
+        public Material InsideMaterial { get; set; }
+        /// <summary>The element's end faces ("faces", or a plate's coatings); null when it has none (Engine/CompilerCoatedFace.cs).</summary>
+        public Optics.FaceSet Faces { get; set; }
 
         public IEnumerable<LinearTerm> AllLinear => Pre.Concat(Nonlinear?.Background ?? Enumerable.Empty<LinearTerm>()).Concat(Post);
 
@@ -711,6 +716,7 @@ namespace UltrafastEngine.Engine
                 {
                     // the glass of a real polariser (a Glan prism, a crystal or film polariser) adds its dispersion before the polarising action
                     double pth = Num(c, e, "thicknessM", 0);
+                    if (e.Json.Has("material")) ce.InsideMaterial = GetMaterial(c, Str(c, e, "material", null));
                     if (e.Json.Has("material") && pth > 0)
                     {
                         var pm = GetMaterial(c, Str(c, e, "material", null));
@@ -750,6 +756,7 @@ namespace UltrafastEngine.Engine
                     if (double.IsNaN(f) || f == 0) throw new JsonException("lens needs a non-zero focalLengthM.");
                     var medium = GetMaterial(c, Str(c, e, "medium", "Air"));
                     Material lm = e.Json.Has("material") ? GetMaterial(c, Str(c, e, "material", null)) : null;
+                    ce.InsideMaterial = lm;
                     double fxl = Num(c, e, "focalLengthXM", f), fyl = Num(c, e, "focalLengthYM", f);
                     var lensAb = AberrationFrom(c, e, lm != null ? lm.IndexAt(c.Omega0) - medium.IndexAt(c.Omega0) : 0.5);
                     ce.Active = new Optics.SurfaceOpticsElement("thin lens", fxl, fyl, lm, medium, c.Omega0, lensAb);
@@ -805,8 +812,10 @@ namespace UltrafastEngine.Engine
                         throw new JsonException("element '" + e.Id + "' is a \"transform\", which needs the fitting plugin (not installed: see `ultrafast plugins list` and docs/install.md).");
                     throw new JsonException(UnknownElementMessage(e.Type, e.Id));
             }
-            if ((type == "bulk" || type == "crystal" || type == "gain" || type == "amplifier" || type == "lens") && e.Json.Has("ghosts"))
-                AddElementGhosts(c, e, ce, type);
+            // end faces (flat, normal incidence): before the ghosts, which reflect from them
+            if (FaceElementTypes.Contains(type)) AddFaceTerms(c, e, ce, type);
+            if ((type == "bulk" || type == "medium" || type == "crystal" || type == "gain" || type == "amplifier" || type == "lens") && e.Json.Has("ghosts"))
+                AddElementGhosts(c, e, ce, type == "medium" ? "bulk" : type);
             // additive filters on any element ("property": "filter", "mode": "add")
             foreach (var r in c.Ov.FindAdditive("element", e.Id, e.Type, "filter"))
             {
@@ -1165,6 +1174,7 @@ namespace UltrafastEngine.Engine
             }
             ce.LengthM = Num(c, e, "lengthM", double.NaN, out var lenSrc);
             if (double.IsNaN(ce.LengthM) || ce.LengthM < 0) throw new JsonException("needs a non-negative \"lengthM\".");
+            ce.InsideMaterial = m;
 
             var background = new List<LinearTerm>();
             var gd = c.Sys.PerWavelength(e, "groupDelayS");

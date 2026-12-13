@@ -11,6 +11,7 @@ file's `coatings` (or inline on the element). This page also lists the loss mech
 | key | where | what it does |
 |---|---|---|
 | `coating` | `interface`, `mirror`, `grating`, `plate` (also `coatingFront` / `coatingBack`) | a coating name from `coatings`, or an inline coating ([Coating kinds](#coating-kinds)); none = bare Fresnel |
+| `faces` | `bulk`, `crystal`, `gain`, `amplifier`, `lens`, `waveplate`, `faradayRotator`, `polarizer`, `plate`, `ndFilter` | the two end faces of the element, each a coating or bare Fresnel, at normal incidence; layers listed from the outside medium inward ([Faces](components.md#faces)) |
 | `substrate` | `mirror` | the substrate behind the coating ([Substrate echoes](#substrate-echoes)) |
 | `ripple` | `mirror`, `interface` | random phase and amplitude ripple of the coating ([Coating ripple](#coating-ripple)) |
 | `delayedScatter` | `mirror`, `interface`, `plate` | scattered light returned late ([Delayed scatter](#delayed-scatter)) |
@@ -178,6 +179,8 @@ so circular light sees 2/3 of the linear SPM ([Nonlinear physics](nonlinear.md))
 
 ## Limits
 
+* Faces (`faces`) are flat and at normal incidence; one isotropic index inside (a crystal's x index); the old plate keys
+  evaluate a back-face stack in the order given ([Faces](components.md#faces)).
 * `ideal`, `ar`, `gdd` and `gddRipple` coatings do not depend on the angle of incidence; use `stack`, `quarterWave` or a
   `table` for that.
 * A `table` coating is held at its end values outside its wavelength range (the phase is extrapolated linearly).

@@ -402,6 +402,12 @@ at the angle of incidence of each wavelength as a Jones matrix, with the transfe
 [Surfaces: coatings, losses and polarisation](../reference/coatings.md). The nonlinear response needs the `coating` operator below, one `transform` per
 bounce.
 
+The end faces of a `bulk` piece, `crystal`, `gain` medium, `amplifier`, `lens`, `waveplate`, `faradayRotator`, `polarizer`, `plate` or `ndFilter`
+take a stack through `faces` (`{"front": "AR1030", "back": "AR1030"}`, or `{"coating": "AR1030"}` for both): the stack lists its layers from
+the outside medium inward, and the engine reverses them for light arriving from inside. Each face is evaluated at normal incidence, linear, and
+its reflection is booked in the loss budget; ghosts of the element reflect from the faces ([Faces](../reference/components.md#faces)). The
+faces are part of the core engine: they need no plugin.
+
 ### Level 1 nonlinear coating
 
 The `coating` operator of a [transform element](fitting.md#operators) (fitting plugin) puts the Kerr effect and the free carriers of a stack's layers into a

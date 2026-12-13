@@ -18,6 +18,7 @@ Every key with its default is in the generated [option reference](options.md#ele
 | [Gaussian beam tracking](#gaussian-beam-tracking) | q parameters (x and y) through the whole system, so later elements get the right beam |
 | [Spatio-temporal couplings](#spatio-temporal-couplings) | angular dispersion, spatial chirp and pulse-front tilt from gratings, prisms and tilted plates, carried with the tracked beam, and the dispersion they add |
 | [`mirror`](#curved-and-off-axis-mirrors) with `radiusOfCurvatureM` | focusing with off-axis astigmatism; `aberration`: Zernike / figure |
+| [Faces](#faces) (`faces`) | the coated or bare end faces of a bulk piece, crystal, gain medium, amplifier, lens, waveplate, Faraday rotator, polariser or plate |
 | [`plate`](#plate) (`window`) | a plane-parallel plate: two surfaces, the bulk, optional ghost replicas |
 | [`ndFilter`](#ndfilter) | neutral density, absorptive or reflective, OD or OD(λ) |
 | [`waveplate`](#waveplates) with `material` | thick multi-order, true zero-order and compound zero-order plates with full dispersion |
@@ -201,6 +202,55 @@ element reports the wavefront rms over the beam (piston and tilt removed) and th
 ratio, `strehlEstimate` = exp(-(2π σ / λ)²), for the tracked beam (or `beamRadiusM`). The Zernike polynomials are
 evaluated beyond `radiusM` too, so choose a radius that covers the beam.
 
+## Faces
+
+`faces` gives an element its two end faces: the entrance (`front`) and the exit (`back`). Each face is a coating or a bare
+Fresnel interface, flat and at normal incidence. It is accepted by `bulk` (`medium`), `crystal`, `gain`, `amplifier`, `lens`,
+`waveplate` (thick plate, with `material`), `faradayRotator` and `polarizer` (with `material`), and by `plate`, `window` and
+`ndFilter`.
+
+```jsonc
+"coatings": { "AR1030": { "kind": "stack", "layers": [ { "material": "MgF2", "qwot": 1 } ] } },
+"elements": [
+  { "id": "rod", "type": "bulk", "material": "YAG", "lengthM": 0.02, "faces": { "coating": "AR1030" } },
+  { "id": "bbo", "type": "crystal", "crystal": "BBO", "lengthM": 2e-3, "interaction": { "process": "shg" },
+    "faces": { "front": "AR1030", "back": { "coating": { "kind": "ar", "R": 0.002 } } }, "ghosts": true },
+  { "id": "slab", "type": "bulk", "material": "FusedSilica", "lengthM": 5e-3, "faces": "fresnel" }
+]
+```
+
+| form | meaning |
+|---|---|
+| `"faces": "fresnel"` | both faces bare (Fresnel reflection against the outside medium) |
+| `"faces": "AR1030"` or `{ "coating": "AR1030" }` | the same coating on both faces |
+| `"faces": { "front": ..., "back": ... }` | one value per face; a face not given is bare Fresnel |
+| a face: `"fresnel"`, a coating name, or `{ "coating": ..., "fresnel": false }` | `"fresnel": false` without a coating is an ideal face that does not reflect |
+
+**What the engine does.** The front face is the first linear term of the element (outside → inside), the back face the
+last (inside → outside). Each is the transfer-matrix (Abeles) result of its coating, power-normalised, for s and p, at every
+frequency of the grid. The light the faces reflect or absorb leaves the beam and is booked in the loss budget as
+`fresnel` (bare face) or `coating`, so input − output = Σ losses still holds exactly. The outside medium is air (`medium`
+for a lens); the inside index is the element's material: the host of a gain medium, the ordinary index of a thick waveplate,
+and the x (ordinary) index of a crystal for every wave. A wave generated in a crystal leaves through the back face at its own
+frequency. An `amplifier` crosses both faces on every pass: a forward pass enters through the front face and leaves through
+the back face, a reverse pass the other way; its energy model (the steady state of the pulse train) scales each crossing by
+the face transmission at the carrier.
+
+**Layer order.** A face lists its layers **from the outside medium inward**, as a coating is usually written (the outermost
+layer first). Light arriving from inside (the back face in transmission, both faces for a ghost) sees them in reverse order;
+the engine reverses them. The old plate keys `coating`, `coatingFront` and `coatingBack` keep their former evaluation: the
+layers in the order given from whichever side the light comes from. For a single layer and for lossless transmission the two
+agree; for the ghost of a multilayer and for absorbing stacks they differ ([Limits](#limits)).
+Giving a face both ways (`coatingFront` and `faces.front`, `coating` and `faces`) is an error that names both keys.
+
+**Ghosts.** With `ghosts` the round trip reflects from the faces seen from inside: g = r_back r_front exp(i 2 n(ω) ω L / c),
+times exp(−α L) in amplitude for the material's absorption over the two extra passes (a crystal's `absorption`), so an
+AR-coated crystal has the ghost level R_front R_back of its coatings. `ghosts.frontReflectance` / `backReflectance` still set the ghost of a face that `faces` does not describe; on a
+face that `faces` describes they are an error (the coating already says it).
+
+Without `faces` an element has no end faces at all (a `bulk` piece has no Fresnel loss), exactly as before. Faces are flat
+and normal to the beam: tilted (Brewster) faces, wedges and nonlinear coatings on faces are not part of this model yet.
+
 ## Plate
 
 ```jsonc
@@ -209,7 +259,8 @@ evaluated beyond `radiusM` too, so choose a radius that covers the beam.
 ```
 
 Front surface → bulk over the internal path d / cos θ_t (dispersion, absorption, and with a beam its nonlinearity or a
-spatial model) → back surface. `coatingFront` / `coatingBack` override `coating`.
+spatial model) → back surface. `coatingFront` / `coatingBack` override `coating`; [`faces`](#faces) is the newer form
+(layers listed from the outside inward).
 
 **Tilted plates and their phase.** At an angle every colour refracts at its own internal angle, so the phase through the
 plate is the plane-wave phase k_z(ω) d = (ω/c) d √(n² − n_o² sin²θ) (n_o: the surrounding medium), plus the air path each
@@ -381,6 +432,7 @@ holds at the peak); instantaneous Kerr effect, no dispersion, ionisation or loss
 | tilted plate | plane-wave phase k_z d plus the air path, 1e-4 | `OpenBugRegressionTests.TiltedPlate_WithoutBeam_HasTheRefractedColoursGdd_AndMatchesTheTrackedBeam` |
 | plate ghosts | delay 2 n_g d cos θ_t / c and level \|g\|²; wedge tilt | `ComponentTests.Plate_GhostReplicaDelayAndIntensity`, `ComponentTests.Plate_GhostTiltedOutOfTheBeamByAWedge`, `ComponentTests.Ghosts_OfBulkCrystalAndLensEndFaces` |
 | ghost turned into a pre-pulse by a Kerr medium | intensity ∝ B² | `ComponentTests.Ghost_KerrMediumCreatesPrePulsePartner` |
+| faces | out / in = \|t_f\|² \|t_b\|² from the transfer matrix, 1e-12; (1 − R)² on every element kind, 1e-12; loss budget closes, 1e-12; ghost level R_f R_b, 1e-12; amplifier (T_f T_b)^passes, 1e-10; layer order of the old keys and of faces; errors | `FaceTests` |
 | ND filter | 10^−OD, OD(λ) | `ComponentTests.NdFilter_AbsorptiveAndReflectiveOd`, `ComponentTests.NdFilter_OdPerWavelengthShapesTheSpectrum` |
 | thick waveplates | retardance from Δn(λ); group-delay split \|Δn_g\| d / c | `ComponentTests.ThickWaveplate_RetardanceFromMaterialDispersion`, `ComponentTests.ThickWaveplate_SplitsPulseByGroupDelayDifference` |
 | glass in polarisers and lenses | GDD = β₂ L | `ComponentTests.ThickPolarizerAndLens_AddTheirGlassDispersion` |
@@ -399,4 +451,14 @@ holds at the peak); instantaneous Kerr effect, no dispersion, ionisation or loss
 * Aberrations on a 1-D beam only report the rms and the Strehl estimate; the field changes only on a spatial grid (radial
   grids keep the axisymmetric terms).
 * Beam splitters have no glass: put a `plate` in the arm that crosses it.
+* Faces (`faces`) are flat, at normal incidence and linear, with one isotropic index inside (a crystal's x index for every
+  wave). An `amplifier` crosses its faces on every pass but gets one ghost per element (`ghosts`: one round trip between
+  its faces, not one per pass), and the ghost of a `gain` or `amplifier` medium sees the host's absorption only, not the
+  gain or the dopant absorption of its two extra passes. `ghosts.material` replaces the element's material in the ghost only (the
+  faces' reflection seen from inside, the index, delay and absorption of the round trip); the transmission of the faces
+  keeps the element's own material.
+  `ghosts` on a `waveplate`, `faradayRotator` or `polarizer` is not modelled: the key is an unknown parameter (a warning, an
+  error with `ULTRAFAST_STRICT_OPTIONS=1`) and no ghost is added. The group delay of a coated face (a few fs for a dispersive
+  stack) is not added to the time window that the grid planner sizes. The old plate keys `coating` / `coatingFront` / `coatingBack` evaluate a stack in the order given from either side,
+  so a back-face multilayer is read as the mirror image of a stack listed from the outside inward: use `faces` for new files.
 * `cellMode`: round beams, the peak power only, instantaneous Kerr effect, mirrors at normal incidence ([above](#multipass-cell-mode-cellmode)).

@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1149 tests** in 129 classes. **831** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1165 tests** in 130 classes. **847** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -46,6 +46,7 @@ Every C# test of the engine: **1149 tests** in 129 classes. **831** of them chec
 | [Cameras, wavefront sensor, Wigner and space-time probes](#diagnosticstests) | `DiagnosticsTests` | 5 | 4 |
 | [Diffraction by apertures](#diffractiontests) | `DiffractionTests` | 8 | 6 |
 | [Environment setting: gas, pressure, humidity, regions](#environmenttests) | `EnvironmentTests` | 9 | 3 |
+| [Element faces: coated and bare end faces of bulk pieces, crystals, gain media, amplifiers, lenses, waveplates, Faraday rotators, polarisers and plates](#facetests) | `FaceTests` | 16 | 16 |
 | [Fibres: frequency-dependent effective area and shock time](#fibermodeareatests) | `FiberModeAreaTests` | 7 | 7 |
 | [Fibre rate-equation gain with forward and backward ASE](#fiberrateequationtests) | `FiberRateEquationTests` | 10 | 6 |
 | [Fibres: capillary tapers and gradient fill](#fibertapertests) | `FiberTaperTests` | 5 | 5 |
@@ -828,6 +829,29 @@ Environment setting: gas, pressure, humidity, regions.
 | `StateKeysAtTheBuiltInAirDefaults_ReproduceTheBuiltInAir` | -- | -- |
 | `StateKeysTogetherWithApplyToGaps_AreAnErrorThatSaysHowToFixIt` | -- | -- |
 | `WaterFid_FollowsTheWaterColumn_AndNotTheHumidityOrTheLengthAlone` | linear response of a thin absorber: FID field proportional to the column density; power ratio 4 for a doubled column | 3 % of the power ratio; 1e-3 for equal columns |
+
+## FaceTests
+
+Element faces: coated and bare end faces of bulk pieces, crystals, gain media, amplifiers, lenses, waveplates, Faraday rotators, polarisers and plates.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Amplifier_WithAsymmetricAbsorbingFaces_ForwardAndReversePassesMatchTheTransferMatrix` | amplifier faces per direction: forward pass T_f(outside -> inside) T_b(inside -> outside), reverse T_b(outside -> inside) T_f(inside -> outside), explicit layer lists; out / in = product over the passes at small signal | 1e-10 (saturation of a 1e-15 J seed) |
+| `Amplifier_WithFaces_ScalesBy_TfTb_ToThePowerOfThePasses` | faces crossed on every pass: out / in = (T_f T_b)^passes at small signal (the face transfer commutes with linear gain) | 1e-10 (saturation of a 1e-15 J seed) |
+| `Bulk_AbsorbingFrontFace_BooksOneMinusT_IncludingTheAbsorption` | booked loss of each face = sum over the spectrum of S(w) (1 - T(w)), T from the transfer matrix; R + T + A = 1 with A > 0 for the absorbing stack | 1e-12 |
+| `Bulk_WithAbsorbingCoatedFace_LossBudgetCloses` | energy conservation: input - output = sum of the booked losses | 1e-12 |
+| `CrystalWithArFaces_GhostLevelIsProductOfInternalReflectances` | ghost level R_f R_b with R from the transfer-matrix reflection of each face seen from inside (layers reversed) | 1e-12 |
+| `Crystal_SecondHarmonic_LeavesThroughTheBackFaceWithItsTransmissionAtTwoOmega` | the second harmonic generated inside leaves through the back face with T_b(2w) (transfer matrix, layers reversed, inside index n_o(2w)); with a bare front face SH(W) scales by T_f(W / 2)^2 | 1e-12 (ideal front), 1e-6 (bare front: second order in the slope of T_f and depletion at 1e-13 J) |
+| `Crystal_WithArFaces_SpectrumIsTheProductOfTheFaceTransmissions` | transfer-matrix (Abeles) transmission of each face, ThinFilm.Evaluate; layers from the outside inward, reversed for the exit face | 1e-12 |
+| `Crystal_WithAsymmetricAbsorbingFaces_TransmissionAndGhostFollowTheLayerOrder` | transfer-matrix (Abeles) transmission per direction with explicit layer lists: outside -> inside (front, layers as given), inside -> outside (back, reversed); ghost R_f R_b seen from inside | 1e-12 |
+| `Faces_Errors_NameTheKeys` | an old key and faces on one face are an error naming both; contradictory or impossible faces are errors | exact (messages) |
+| `Faces_OfUniaxialCrystalAndThickWaveplate_UseTheOrdinaryIndex` | Fresnel transmission (1 - R(n_o))^2 with the ordinary index (constant indices; library n_o of BBO and quartz), not the extraordinary | 1e-12 |
+| `FresnelFaces_OnEveryElementKind_TransmitOneMinusRSquared` | Fresnel transmission 1 - ((n - 1) / (n + 1))^2 of each face at normal incidence | 1e-12 |
+| `Ghost_OfBareAndArSlabs_MatchesTheClosedForm_ForBulkLensGainAndCrystal` | slab ghost in closed form: r_f r_b exp(i 2 n w L / c) exp(-alpha L) (bare Fresnel or single-layer Airy reflection, exp(-i w t)); delay 2 n_g L / c | 1e-12 (field), 1e-9 (delay), 1e-3 (phase slope) |
+| `Ghosts_OnWaveplateFaradayOrPolariserWithFaces_Warn` | ghosts are modelled for bulk, crystal, gain, amplifier and lens only: on a waveplate, Faraday rotator or polariser with faces the key is an unknown parameter: a warning (an error under ULTRAFAST_STRICT_OPTIONS), no ghost term | exact (messages) |
+| `IdealFaces_LeaveTheElementUnchanged` | a face with fresnel: false does nothing: the output equals the element without faces bit for bit | exact |
+| `Plate_FacesWithSingleLayer_EqualTheOldCoatingKeys` | a single layer has one order: faces and the old plate keys give the same plate | 1e-12 |
+| `Plate_GhostOfAbsorbingStack_OldKeysAndFacesFollowTheirLayerOrder` | old plate keys keep their evaluation (layers in the order given from both sides); faces reverse them for light from inside | 1e-12 |
 
 ## FiberModeAreaTests
 

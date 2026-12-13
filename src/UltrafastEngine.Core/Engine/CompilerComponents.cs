@@ -54,6 +54,13 @@ namespace UltrafastEngine.Engine
         {
             var cr = Find(c, e, key);
             JsonValue cv = cr != null ? cr.RawValue : e.Json[key];
+            return CoatingFromValue(c, e, cv, key, cr);
+        }
+
+        /// <summary>A coating from a value (a name in the file's coatings, "none" / "bare", or an inline object), or null; <paramref name="key"/>
+        /// names it in messages and provenance, <paramref name="cr"/> is the override that supplied it (or null).</summary>
+        private static ICoating CoatingFromValue(Ctx c, SystemElement e, JsonValue cv, string key, OverrideRule cr)
+        {
             if (cv == null || cv.IsNull) return null;
             JsonObject co;
             if (cv.Kind == JsonKind.String)
@@ -112,11 +119,14 @@ namespace UltrafastEngine.Engine
             double tt0 = thetaT(c.Omega0);
             double L = d / Math.Cos(tt0);
             var basis = BasisTracker.FromPsi(Angle(c, e, "planeOfIncidence", Math.PI / 2));
-            var front = CoatingFrom(c, e, "coatingFront") ?? CoatingFrom(c, e, "coating");
-            var back = CoatingFrom(c, e, "coatingBack") ?? CoatingFrom(c, e, "coating");
-            ce.Surface = new SurfaceInfo { AoiRad = aoi, Coating = front?.Description ?? "bare" };
+            // the two faces: "faces" (layers from the outside inward) or the old keys coating / coatingFront / coatingBack
+            var faces = ReadFaces(c, e, true);
+            faces.Inside = mat; faces.Outside = medium;
+            ce.Faces = faces;
+            ce.InsideMaterial = mat;
+            ce.Surface = new SurfaceInfo { AoiRad = aoi, Coating = faces.Front.Coating?.Description ?? "bare" };
             AddClip(c, e, ce);
-            ce.Pre.Add(new InterfaceTerm(ce.Label + " front", medium, mat, front, "refract", _ => aoi, basis));
+            if (faces.Front.Acts) ce.Pre.Add(new InterfaceTerm(ce.Label + " front", medium, mat, faces.Front.FromOutside, "refract", _ => aoi, basis));
 
             // OD: absorptive = distributed in the bulk; reflective = at the front coating (reflected light leaves the beam)
             JsonValue bulkT = null; double odAt0 = 0; double[] denseWl = null;
@@ -167,7 +177,7 @@ namespace UltrafastEngine.Engine
             ce.LengthM = L;
             if (nd && ndKind == "absorptive" && ce.Nonlinear == null && ce.Active == null)
                 ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "absorptive ND: OD {0:G4} distributed over the {1:G4} mm path", odAt0, L * 1e3));
-            ce.Post.Add(new InterfaceTerm(ce.Label + " back", mat, medium, back, "refract", thetaT, basis));
+            if (faces.Back.Acts) ce.Post.Add(new InterfaceTerm(ce.Label + " back", mat, medium, faces.Back.FromInside, "refract", thetaT, basis));
             ce.TrackingIndex = mat.IndexAt(c.Omega0);
 
             AddDelayedScatter(c, e, ce, 2 * mat.GroupIndexAt(c.Omega0) * d * Math.Cos(tt0) / Cl, ce.Post,
@@ -181,28 +191,13 @@ namespace UltrafastEngine.Engine
             {
                 var go = gj?.Kind == JsonKind.Object ? gj.AsObject() : new JsonObject();
                 int orders = Math.Max(1, go.GetInt("orders", 1));
-                var frontIn = front ?? new StackCoating(null, "bare (Fresnel)");
-                var backIn = back ?? new StackCoating(null, "bare (Fresnel)");
                 double rFrontOverride = nd && ndKind == "reflective" ? go.GetDouble("frontReflectance", 0.5) : go.GetDouble("frontReflectance", double.NaN);
                 double rBackOverride = go.GetDouble("backReflectance", double.NaN);
-                // extra absorption of each round trip (material attenuation and the absorptive OD)
-                var att = mat.Attenuation;
-                var odf = nd && ndKind == "absorptive" ? odFn : null;
-                Func<double, (Complex, Complex)> rt = w =>
-                {
-                    double th = thetaT(w);
-                    if (double.IsNaN(th)) return (Complex.Zero, Complex.Zero);
-                    var n0 = ThinFilm.ComplexIndex(mat, w); var ns = ThinFilm.ComplexIndex(medium, w);
-                    var cb = backIn.Evaluate(w, th, n0, ns); var cf = frontIn.Evaluate(w, th, n0, ns);
-                    Complex rbs = double.IsNaN(rBackOverride) ? cb.Rs : Math.Sqrt(rBackOverride), rbp = double.IsNaN(rBackOverride) ? cb.Rp : Math.Sqrt(rBackOverride);
-                    Complex rfs = double.IsNaN(rFrontOverride) ? cf.Rs : Math.Sqrt(rFrontOverride), rfp = double.IsNaN(rFrontOverride) ? cf.Rp : Math.Sqrt(rFrontOverride);
-                    double psi = 2 * mat.IndexAt(w) * w * d * Math.Cos(th) / Cl;
-                    double a = 1;
-                    if (att != null) { var al = new double[1]; att.Evaluate(new[] { w }, al); a *= Math.Exp(-al[0] * d / Math.Cos(th)); }   // amplitude over 2 passes = exp(-alpha L)
-                    if (odf != null) a *= Math.Pow(10, -odf(w));
-                    var ph = Complex.FromPolarCoordinates(a, psi);
-                    return (rbs * rfs * ph, rbp * rfp * ph);
-                };
+                if (!faces.Front.Acts) rFrontOverride = 0;   // an ideal face ("fresnel": false) does not reflect
+                if (!faces.Back.Acts) rBackOverride = 0;
+                // extra absorption of each round trip (material attenuation and the absorptive OD): GhostRoundTrip
+                var rt = GhostRoundTrip(mat, medium, faces.Front.FromInside, faces.Back.FromInside, thetaT, d, rFrontOverride, rBackOverride,
+                    nd && ndKind == "absorptive" ? odFn : null);
                 // delay and overlap
                 double ngd = mat.GroupIndexAt(c.Omega0);
                 double delay = 2 * ngd * d * Math.Cos(tt0) / Cl;
@@ -236,7 +231,8 @@ namespace UltrafastEngine.Engine
         /// Ghost replicas of the two end faces of a bulk element, crystal, gain medium or thick lens (normal incidence):
         /// the double reflection (back face, then front face) follows the main pulse by 2 n_g L / c with relative field
         /// r_back r_front exp(i 2 n(w) w L / c). Reflectances default to Fresnel against air; give the coatings' values
-        /// as ghosts.frontReflectance / backReflectance (an AR coating of 0.2 % gives 4e-6 = -54 dB per round trip).
+        /// as ghosts.frontReflectance / backReflectance (an AR coating of 0.2 % gives 4e-6 = -54 dB per round trip). With "faces"
+        /// the ghost takes the faces' reflection coefficients seen from inside and the material's attenuation (GhostRoundTrip).
         /// </summary>
         private static void AddElementGhosts(Ctx c, SystemElement e, CompiledElement ce, string type)
         {
@@ -249,38 +245,55 @@ namespace UltrafastEngine.Engine
             // the index of the inside
             Func<double, double> n;
             string what;
-            if (go.Has("material")) { var m = GetMaterial(c, go.GetString("material")); n = m.IndexAt; what = m.Name; }
-            else if (type == "bulk" || type == "lens")
+            Func<double, (Complex, Complex)> rt;
+            double L;
+            if (ce.Faces != null && ce.Faces.Inside != null)
             {
-                string mn = Str(c, e, "material", null) ?? throw new JsonException("ghosts on a " + type + " need its material (or ghosts.material)");
-                var m = GetMaterial(c, mn); n = m.IndexAt; what = m.Name;
-            }
-            else if (type == "crystal")
-            {
-                var cv = e.Json["crystal"];
-                if (cv == null || cv.Kind != JsonKind.String) throw new JsonException("ghosts on a crystal defined inline need ghosts.material");
-                var cm = Crystals.CrystalLibrary.Get(cv.AsString(), e.Json.GetDouble("temperatureC", double.NaN));
-                n = w => { var o = new double[1]; cm.Nx.Evaluate(new[] { w }, o); return o[0]; }; what = cm.Name + " (x / ordinary index)";
+                // the element has faces: the ghost reflects from them (seen from inside), with the material's attenuation
+                var fs = ce.Faces;
+                var m = go.Has("material") ? GetMaterial(c, go.GetString("material")) : fs.Inside;
+                n = m.IndexAt; what = m.Name + ", faces";
+                L = type == "lens" ? Num(c, e, "thicknessM", 0) : ce.LengthM > 0 ? ce.LengthM : Num(c, e, "lengthM", 0);
+                if (!(L > 0)) throw new JsonException("ghosts on a " + type + " need its length (thicknessM for a lens)");
+                double rfo = fs.Front.Acts ? go.GetDouble("frontReflectance", double.NaN) : 0, rbo = fs.Back.Acts ? go.GetDouble("backReflectance", double.NaN) : 0;
+                rt = GhostRoundTrip(m, fs.Outside, fs.Front.FromInside, fs.Back.FromInside, _ => 0.0, L, rfo, rbo, null);
             }
             else
             {
-                string host = e.Json.GetString("host");
-                if (host == null && e.Json.Has("medium")) { var gm = Gain.GainMedium.FromJson(e.Json["medium"], c.Reg, "element " + e.Id + ".medium"); host = gm.Host; }
-                var m = GetMaterial(c, host ?? throw new JsonException("ghosts on a gain element need its host (or ghosts.material)")); n = m.IndexAt; what = m.Name;
+                if (go.Has("material")) { var m = GetMaterial(c, go.GetString("material")); n = m.IndexAt; what = m.Name; }
+                else if (type == "bulk" || type == "lens")
+                {
+                    string mn = Str(c, e, "material", null) ?? throw new JsonException("ghosts on a " + type + " need its material (or ghosts.material)");
+                    var m = GetMaterial(c, mn); n = m.IndexAt; what = m.Name;
+                }
+                else if (type == "crystal")
+                {
+                    var cv = e.Json["crystal"];
+                    if (cv == null || cv.Kind != JsonKind.String) throw new JsonException("ghosts on a crystal defined inline need ghosts.material");
+                    var cm = Crystals.CrystalLibrary.Get(cv.AsString(), e.Json.GetDouble("temperatureC", double.NaN));
+                    n = w => { var o = new double[1]; cm.Nx.Evaluate(new[] { w }, o); return o[0]; }; what = cm.Name + " (x / ordinary index)";
+                }
+                else
+                {
+                    string host = e.Json.GetString("host");
+                    if (host == null && e.Json.Has("medium")) { var gm = Gain.GainMedium.FromJson(e.Json["medium"], c.Reg, "element " + e.Id + ".medium"); host = gm.Host; }
+                    var m = GetMaterial(c, host ?? throw new JsonException("ghosts on a gain element need its host (or ghosts.material)")); n = m.IndexAt; what = m.Name;
+                }
+                L = type == "lens" ? Num(c, e, "thicknessM", 0) : ce.LengthM > 0 ? ce.LengthM : Num(c, e, "lengthM", 0);
+                if (!(L > 0)) throw new JsonException("ghosts on a " + type + " need its length (thicknessM for a lens)");
+                double Rf(double nn) => Math.Pow((nn - 1) / (nn + 1), 2);
+                double rFront = go.GetDouble("frontReflectance", double.NaN), rBack = go.GetDouble("backReflectance", double.NaN);
+                var nIn = n; double LIn = L;
+                rt = w =>
+                {
+                    double nw = nIn(w);
+                    if (double.IsNaN(nw)) return (Complex.Zero, Complex.Zero);
+                    double rf = Math.Sqrt(double.IsNaN(rFront) ? Rf(nw) : rFront), rb = Math.Sqrt(double.IsNaN(rBack) ? Rf(nw) : rBack);
+                    var g = Complex.FromPolarCoordinates(rf * rb, 2 * nw * w * LIn / Cl);
+                    return (g, g);
+                };
             }
-            double L = type == "lens" ? Num(c, e, "thicknessM", 0) : ce.LengthM > 0 ? ce.LengthM : Num(c, e, "lengthM", 0);
-            if (!(L > 0)) throw new JsonException("ghosts on a " + type + " need its length (thicknessM for a lens)");
             double n0 = n(c.Omega0);
-            double Rf(double nn) => Math.Pow((nn - 1) / (nn + 1), 2);
-            double rFront = go.GetDouble("frontReflectance", double.NaN), rBack = go.GetDouble("backReflectance", double.NaN);
-            Func<double, (Complex, Complex)> rt = w =>
-            {
-                double nw = n(w);
-                if (double.IsNaN(nw)) return (Complex.Zero, Complex.Zero);
-                double rf = Math.Sqrt(double.IsNaN(rFront) ? Rf(nw) : rFront), rb = Math.Sqrt(double.IsNaN(rBack) ? Rf(nw) : rBack);
-                var g = Complex.FromPolarCoordinates(rf * rb, 2 * nw * w * L / Cl);
-                return (g, g);
-            };
             double h = c.Omega0 * 1e-4;
             double ng = n0 + c.Omega0 * (n(c.Omega0 + h) - n(c.Omega0 - h)) / (2 * h);
             double delay = 2 * ng * L / Cl;
@@ -288,7 +301,7 @@ namespace UltrafastEngine.Engine
             double wBeam = go.GetDouble("beamRadiusM", c.Track != null ? Math.Max(c.Track.RadiusX, c.Track.RadiusY) : double.NaN);
             var ov = new double[orders];
             for (int k = 1; k <= orders; k++) ov[k - 1] = go.Has("overlap") ? go.GetDouble("overlap", 1) : GhostTerm.Overlap(0, 2 * k * n0 * wedge, wBeam, lam0);
-            var gt = new GhostTerm(rt, ov, new double[] { 1, 0, 0, 1 }, delay);
+            var gt = new GhostTerm(rt, ov, ce.Faces != null ? BasisTracker.FromPsi(Math.PI / 2) : new double[] { 1, 0, 0, 1 }, delay);   // faces: the basis of their interface terms
             ce.Post.Add(gt);
             ce.SatelliteDelayS = Math.Max(ce.SatelliteDelayS, orders * delay);
             var (g0, _) = rt(c.Omega0);
@@ -450,6 +463,7 @@ namespace UltrafastEngine.Engine
             double axis = Angle(c, e, "axis", 0);
             var t = new BirefringentPlateTerm(ce.Label, mo, me, d1, d2, axis);
             ce.Pre.Add(t);
+            ce.InsideMaterial = mo;   // faces: one isotropic index (the ordinary one)
             ce.LengthM = d1 + d2;
             ce.TrackingIndex = 0.5 * (mo.IndexAt(c.Omega0) + me.IndexAt(c.Omega0));
             double g0 = t.RetardanceRad(c.Omega0) / (2 * Math.PI);
