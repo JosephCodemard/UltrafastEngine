@@ -41,7 +41,7 @@ The plain install brings everything needed to simulate and plot:
 ```bash
 python -m venv .venv && . .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install ultrafast-engine                          # any OS: the managed engine (needs the .NET 10 runtime, https://dotnet.microsoft.com/download), NumPy, Matplotlib
-pip install "ultrafast-engine[paper,animate]"         # extras: paper (SciencePlots), animate (Pillow), all (both), test (pytest); [hosted] and [plot] are in the default install
+pip install "ultrafast-engine[paper,animate]"         # extras: paper (SciencePlots), animate (Pillow), all (both), test (pytest), hitran (the HITRAN API, to download line lists); [hosted] and [plot] are in the default install
 python -c "import ultrafast as uf; print(uf.version()); print(uf.devices()['devices'])"
 ultrafast-mcp --help                                   # the MCP server for agents (docs/contributing/agents.md)
 ```

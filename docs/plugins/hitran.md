@@ -10,8 +10,9 @@ The line data are **not** part of the plugin or the engine: HITRAN has its own t
 ## Install and get the data
 
 The plugin ships with the engine packages (`--plugins hitran`; the NativeAOT C library and the Python hosted engine have it
-compiled in). Download the lines with the HITRAN API (`pip install hitran-api`; the module is `hapi`, or `hapi2` in the newer
-release):
+compiled in). Download the lines with the HITRAN API (`pip install hitran-api`, or `pip install "ultrafast-engine[hitran]"`; the module is
+`hapi`, or `hapi2` in the newer release). **You download the data yourself, under HITRAN's terms of use** ([hitran.org](https://hitran.org));
+this project never redistributes them and the repository holds none:
 
 ```bash
 python -m ultrafast_hitran download H2O                       # 6500-14000 cm-1 (714-1538 nm), main isotopologues
@@ -176,7 +177,7 @@ costs nothing extra (the same w(z) gives n and alpha), and building the grid is 
 **Many elements.** The grid planner estimates the B-integral from the group delay of the elements before each nonlinear element. Each element's
 group delay is evaluated once per frequency and reused, so the compile time grows in proportion to the number of elements. A 47-element multipass cell
 in hitran air (24 gaps, 12 nonlinear plates, N = 16 384) compiled and ran in 72 s before this and takes 10 s now; with the pedestal decomposition
-(each run compiles again) 739 s became 83 s (Apple M3, line subset in `docs/assets/hitran`; the results are identical).
+(each run compiles again) 739 s became 83 s (Apple M3, line subset fetched into `docs/assets/hitran` with `fetch_subset.py`; the results are identical).
 
 **What the plugin does about it.**
 

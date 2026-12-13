@@ -17,11 +17,18 @@ You need tutorial 6 for the bench pulse and the run. Tutorial 8 is not needed. T
 ## Requirements
 
 * **The hitran plugin.** `ultrafast plugins list` must show `hitran`. The plugin is part of a source build made with `./setup.sh --cli --python --plugins hitran`, or of a release install ([Install](../../install.md)).
-* **The line files.** The plugin reads the HITRAN line lists of H2O and CO2 from `$ULTRAFAST_HITRAN_DIR` or `~/.ultrafast/hitran`. The repository holds a small subset for this page (1008 to 1053 nm); the full lists are not part of the engine, because HITRAN has its own terms of use.
+* **The line files.** The plugin reads the HITRAN line lists of H2O and CO2 from `$ULTRAFAST_HITRAN_DIR` or `~/.ultrafast/hitran`. The repository holds no HITRAN data, because HITRAN has its own terms of use: you fetch a small window for this page (1008 to 1053 nm) yourself, as step 0 shows.
 
 ### 0. The line files
 
-The subset in `docs/assets/hitran` has everything this page needs. Point the plugin at it, from `docs/tutorials/new/files`:
+This page needs the lines of H2O and CO2 between 1008 and 1053 nm. Fetch them once with the HITRAN API (it needs a network connection; the data are downloaded under [HITRAN's terms of use](https://hitran.org/terms-of-use/) and are not part of this repository):
+
+```bash
+pip install hitran-api                                  # optional: needs the HITRAN API
+python3 docs/assets/hitran/fetch_subset.py              # optional: needs the HITRAN download (from the repository root)
+```
+
+Then point the plugin at the folder, from `docs/tutorials/new/files`:
 
 ```bash
 export ULTRAFAST_HITRAN_DIR=../../../assets/hitran
@@ -33,7 +40,7 @@ export ULTRAFAST_HITRAN_DIR=../../../assets/hitran
 python -m ultrafast_hitran download H2O CO2 --numin 6500 --numax 14000   # optional: needs the HITRAN download
 ```
 
-The numbers on this page come from the subset ([its README](../../assets/hitran/README.md)); the full lists give the same numbers to four digits. Steps 1 to 6 need those files and nothing else; they run with no network.
+The numbers on this page come from this window ([its README](../../assets/hitran/README.md)) of HITRAN2020; the full lists give the same numbers to four digits, and a newer HITRAN release can change them slightly. Steps 1 to 6 need those files and nothing else; once they are fetched they run with no network.
 
 ## Files you get
 
@@ -85,8 +92,8 @@ Both tabs run the same bench with the same run spec. The Python tab builds the r
 === "CLI"
 
     ```bash
-    ultrafast validate bench-10.ufs run-10.json
-    ultrafast run bench-10.ufs run-10.json -o results-10
+    ultrafast validate bench-10.ufs run-10.json        # optional: needs the HITRAN data
+    ultrafast run bench-10.ufs run-10.json -o results-10        # optional: needs the HITRAN data
     ```
 
     `validate` prints the grid and the air. The lines that matter here:

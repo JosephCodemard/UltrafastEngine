@@ -56,3 +56,7 @@ docs/papers/**/*.pdf
 docs/examples/**/figures/
 graphify-out/
 *.internal.md
+
+# HITRAN line data are fetched by the user under HITRAN's terms of use (docs/assets/hitran/README.md), never committed
+docs/assets/hitran/*.csv
+docs/assets/hitran/hapi_db/

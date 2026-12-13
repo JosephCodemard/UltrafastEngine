@@ -36,6 +36,7 @@ paper = ["matplotlib>=3.5", "SciencePlots>=2.1"]      # plotting style "science"
 animate = ["matplotlib>=3.5", "pillow>=9"]            # plotting.animate writes GIFs with Pillow
 all = ["matplotlib>=3.5", "SciencePlots>=2.1", "pillow>=9"]
 test = ["pytest>=7"]
+hitran = ["hitran-api"]                                 # the HITRAN API (hapi), only to download line lists for the hitran plugin; the data are never shipped
 
 [project.scripts]
 ultrafast-plot = "ultrafast.plot:main"
