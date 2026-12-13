@@ -46,6 +46,8 @@ There are 24 kinds. Every key, with its unit and default, is in the [option refe
 
 Repeated names: the default name is the kind at `end` and `kind_<id>` elsewhere. A repeated name is made unique with a suffix (`spectrometer_plate_2`); the run warns when a name you gave is used twice and notes it otherwise.
 
+The spectrometer's wavelength axis: without `rangeM` it spans the spectrum up to where each tail beyond holds 5 × 10⁻⁷ of the energy, plus 8 grid bins and 10 % on each side, sampled at `points` (2048) wavelengths. That edge is a whole grid bin, so a small change of the spectrum near -60 dB can move it by one bin. A single-precision GPU run changes that wing by about 1 %, enough to move the axis by one bin (0.3 nm at 1030 nm with 1024 points over 11 ps). Two readings on different axes then differ by about 1 % point by point, although on a common axis they agree to 4 × 10⁻⁵. To compare two runs, give the spectrometer the same `rangeM` in both, or interpolate one reading onto the other's axis. Recorded data (`measured`) are compared on their own wavelengths and are not affected.
+
 The IAC `peakToBackground` ratio is 8:1 for a transform-limited pulse. The delay axis is symmetric with an odd number of points, so it contains d = 0, with step λ0/(16 c). If `points` forces a coarser step, a note says the fringes are under-sampled. The background is the separated-pulse level, 2 Σ I².
 
 <!-- anchors for links from the generated option reference -->

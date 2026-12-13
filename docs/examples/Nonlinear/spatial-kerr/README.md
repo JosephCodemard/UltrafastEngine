@@ -41,7 +41,7 @@ Run it in the example folder. The two tabs run the same two simulations and prin
 
     ```
     energy 4E-06 J (T = 100.00 %), FWHM 313.1 fs (TL 199.1 fs), peak 1.226E+07 W, B = 1.55 rad
-    energy 1E-09 J (T = 100.00 %), FWHM 300 fs (TL 300 fs), peak 3131 W, B = 0.000308 rad
+    energy 1E-09 J (T = 100.00 %), FWHM 300 fs (TL 300 fs), peak 3131 W, B = 0.00031 rad
     ```
 
 === "Python"
@@ -118,7 +118,7 @@ Run it in the example folder. The two tabs run the same two simulations and prin
       ac_whole: 100.0 % transmitted, AC FWHM 416 fs
       ac_nf_axis: 6.4 % transmitted, AC FWHM 365 fs
       ac_nf_slit: 18.0 % transmitted, AC FWHM 409 fs
-    energy 1E-09 J (T = 100.00 %), FWHM 300 fs (TL 300 fs), peak 3131 W, B = 0.000308 rad
+    energy 1E-09 J (T = 100.00 %), FWHM 300 fs (TL 300 fs), peak 3131 W, B = 0.00031 rad
       1 nJ: beam radius after each element (um) 102.5, 114.3, 133.3, 156.9, 183.4; M2 1.00
       1 nJ: wavefront R = +142 mm, 8.5e-06 waves rms beyond defocus; far-field half-angle 3.28 mrad; FWHM on axis / at r = w 300 / 300 fs
     ```

@@ -252,7 +252,7 @@ The Python loop of step 3 gives the water share in 40 to 100 ps:
 | 0.45 | 1.87E-10 | 1 |
 | 0.60 | 3.23E-10 | 1.7 |
 
-The square law predicts 1/5.1 at 20 % and 1.8 at 60 %. The measured ratio is 5 % above it at 20 % and 3 % below it at 60 %. The cause is not identified here. Dry air keeps the CO₂ lines: they are 1.6E-6 of the water share at 45 %.
+The square law predicts 1/5.1 at 20 % and 1.8 at 60 %. The measured ratio is 5 % above it at 20 % and 3 % below it at 60 %. The cause is self-broadening. A water molecule broadens a water line about five times more than a nitrogen or oxygen molecule does (`gamma_self` against `gamma_air` in the line list), so the lines get wider as the humidity rises: by about 2.5 % from 20 % to 45 % humidity, and by about 1.5 % from 45 % to 60 %. A wider line rings down faster. At a delay t the energy of the ring falls as exp(-2 Γ t), with Γ = 2π c γ_L, so near 70 ps a 1.5 % wider line leaves about 3 % less energy. The later window (100 to 400 ps) shows the same effect twice as strongly: 11 % above the square law at 20 % and 6 % below it at 60 %. With `gamma_self` set equal to `gamma_air` in a copy of the line file, the square law holds to 10⁻⁴ in both windows. Dry air keeps the CO₂ lines: they are 1.6E-6 of the water share at 45 %.
 
 The path changes the same way: the share at 1 m and 45 % is 3.72E-16 J, 100 times smaller than at 10 m (3.72E-14 J), so the water share goes with the square of the length.
 

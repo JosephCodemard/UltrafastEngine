@@ -55,7 +55,7 @@ The compare run is the cell at the first guess of 2 bar. It is the same run as t
     ```
 
     ```
-      energy 0.0001947 J (T = 97.33 %), FWHM 197.5 fs (TL 32.76 fs), peak 8.357E+08 W, B = 9.12 rad
+      energy 0.0001947 J (T = 97.33 %), FWHM 197.5 fs (TL 32.76 fs), peak 8.357E+08 W, B = 9.13 rad
       measured data:
         spec                   spectrometer   chi^2 4.103E+05  (901 points)  rms error 21.34 %
         ac                     autocorrelator chi^2 290.8      (201 points)  rms error 1.20 %
@@ -116,11 +116,11 @@ The compare run is the cell at the first guess of 2 bar. It is the same run as t
     ```
 
     ```
-    energy 0.0001947 J (T = 97.33 %), FWHM 197.5 fs (TL 32.76 fs), peak 8.357E+08 W, B = 9.12 rad
+    energy 0.0001947 J (T = 97.33 %), FWHM 197.5 fs (TL 32.76 fs), peak 8.357E+08 W, B = 9.13 rad
       spec   chi^2 4.103E+05   rms error 21.34 %
       ac     chi^2 290.8   rms error 1.20 %
     fit: chi^2 4.106E+05 -> 784.3 (reduced 0.712), 4 iterations
-      argon pressure   2.39974 +- 0.00063 bar
+      argon pressure   2.3995 +- 0.00063 bar
       spec   rms error after the fit 0.79 %
       ac     rms error after the fit 1.06 %
       pulseSummary.fwhmS                 207.3 +- 0.018 fs
@@ -131,13 +131,13 @@ The compare run is the cell at the first guess of 2 bar. It is the same run as t
 
     The script does the compare here, the fit in step 3 and the predictions in step 4. The first three lines are the compare. Its output is the same numbers as the CLI tab.
 
-**What to look at.** The two rms errors. The first guess is far off in the spectrum: 21 %, with a χ² of 4.1 × 10⁵ for 901 points. The model at 2 bar has a B-integral of 9.12 rad, and the fit of step 3 finds 10.9 rad, which is the B-integral of the recording. The autocorrelation is already close (rms error 1.2 %): between 2 and 2.4 bar the output pulse changes by only 5 % in length (197.5 fs against 207.3 fs). One recording is sensitive to the pressure and the other is not. Step 5 shows what that means for the fit.
+**What to look at.** The two rms errors. The first guess is far off in the spectrum: 21 %, with a χ² of 4.1 × 10⁵ for 901 points. The model at 2 bar has a B-integral of 9.13 rad, and the fit of step 3 finds 10.9 rad, which is the B-integral of the recording. The autocorrelation is already close (rms error 1.2 %): between 2 and 2.4 bar the output pulse changes by only 5 % in length (197.5 fs against 207.3 fs). One recording is sensitive to the pressure and the other is not. Step 5 shows what that means for the fit.
 
 ## 3. Calibrate
 
 The fit changes one number, the argon pressure, between 1 and 4 bar. The `fit` block names it by its path in the system file. It runs the simulation again for each trial value and keeps the value that gives the smallest χ² over both recordings. The rest of the run is the same as in step 2.
 
-**Predict.** The truth is not given to you yet. Before you run the fit, estimate the pressure from the compare: the spectrum needs a B-integral of 10.9 rad and the cell at 2 bar gives 9.12 rad. The B-integral grows with the pressure, so the pressure should be about 2 bar × 10.9 / 9.12 = 2.39 bar. Write it down, then run.
+**Predict.** The truth is not given to you yet. Before you run the fit, estimate the pressure from the compare: the spectrum needs a B-integral of 10.9 rad and the cell at 2 bar gives 9.13 rad. The B-integral grows with the pressure, so the pressure should be about 2 bar × 10.9 / 9.13 = 2.39 bar. Write it down, then run.
 
 === "CLI"
 
@@ -150,7 +150,7 @@ The fit changes one number, the argon pressure, between 1 and 4 bar. The `fit` b
       energy 0.0001947 J (T = 97.33 %), FWHM 207.3 fs (TL 27.88 fs), peak 8.065E+08 W, B = 10.9 rad
       fit (levenbergMarquardt):
       fit: chi^2 4.106E+05 -> 784.3 (1102 points, reduced 0.712), 4 iterations, 11 runs
-      argon pressure                            2.39974 +- 0.000632     (start 2)
+      argon pressure                             2.3995 +- 0.000632     (start 2)
       spec                               rms error 21.34 % -> 0.79 %
       ac                                 rms error 1.21 % -> 1.06 %
     ```
@@ -159,17 +159,17 @@ The fit changes one number, the argon pressure, between 1 and 4 bar. The `fit` b
 
     The fit is the second step of the snippet in step 2.
 
-**What to look at.** The fit runs 11 simulations in 4 iterations. It starts at 2 bar and ends at 2.39974 bar, with a 1σ error of 0.00063 bar. Your estimate of 2.39 bar from the B-integrals is within 0.01 bar of it. The spectrum now has an rms error of 0.79 %, below the 1 % uncertainty given to it. The χ² falls from 4.1 × 10⁵ to 784 for 1102 points. The reduced χ² is 0.71, the χ² divided by the number of points: a value near 1 means the model agrees within the noise, and below 1 means the points scatter a little less than the 1 % uncertainty that the run assumes.
+**What to look at.** The fit runs 11 simulations in 4 iterations. It starts at 2 bar and ends at 2.3995 bar, with a 1σ error of 0.00063 bar. Your estimate of 2.39 bar from the B-integrals is within 0.01 bar of it. The spectrum now has an rms error of 0.79 %, below the 1 % uncertainty given to it. The χ² falls from 4.1 × 10⁵ to 784 for 1102 points. The reduced χ² is 0.71, the χ² divided by the number of points: a value near 1 means the model agrees within the noise, and below 1 means the points scatter a little less than the 1 % uncertainty that the run assumes.
 
 Read the error bar with care. It is the statistical error of the two recordings, with the uncertainties you give them. It does not contain a model error. See the second point of step 4.
 
 ## 4. Read the answer
 
-The true pressure is `TRUE_PRESSURE_BAR` in `make_data.py`: 2.4 bar. The fit gives 2.39974 bar ± 0.00063 bar. The difference is 0.26 mbar, about 0.4σ. The fit is inside its error bar, which is what a correct fit with correct uncertainties does about two times in three.
+The true pressure is `TRUE_PRESSURE_BAR` in `make_data.py`: 2.4 bar. The fit gives 2.3995 bar ± 0.00063 bar. The difference is 0.50 mbar, about 0.8σ. The fit is inside its error bar, which is what a correct fit with correct uncertainties does about two times in three.
 
 Two things in the fit tell you where the number comes from:
 
-* **The spectrum does the work.** Fitting the spectrum alone gives 2.39973 ± 0.00063 bar (the same answer). The autocorrelation alone gives 2.4905 ± 0.047 bar: it is about 74 times less precise, and its value is 2σ away from the truth. See step 5.
+* **The spectrum does the work.** Fitting the spectrum alone gives 2.39949 ± 0.00063 bar (the same answer). The autocorrelation alone gives 2.4906 ± 0.047 bar: it is about 74 times less precise, and its value is 2σ away from the truth. See step 5.
 * **The pressure is not the only gas number.** The nonlinear index n2 of argon in the engine is an approximate catalogue value, uncertain by about 20 % (tutorial 4). The spectrum fixes the product of the pressure and that index, because the B-integral depends on both. If the index is 20 % too high, the fitted pressure is about 17 % too low, and the other way round. Calibrating pressure is therefore calibrating the B-integral of the cell. Measure the index, or fit it as well, before you read the pressure as a gas-handling number. See [Materials](../../reference/materials.md).
 
 The predictions in the last part of the Python output come from the same fit, at 1σ each. The output pulse is 207.3 fs long, and the ideal compressor gives 27.95 fs with a temporal Strehl ratio of 0.77. These are the readings of the instruments you do not have. The fit file `results-07-fit/fit.json` lists every one of them under `predictions`, with its σ. Their σ is small because the fit constrains the pressure to 0.03 %. It is a statistical error and does not contain the n2 error above.
@@ -184,11 +184,11 @@ The rule: a recording carries information on a parameter only if its reading cha
 
 Two runs, each with one recording removed from `run-07-fit.json`, show which recording carries the answer. Both runs are the CLI run of step 3 with a block deleted.
 
-* **Spectrum only** (remove the `autocorrelator` block): `argon pressure 2.39973 +- 0.000633`. The answer and its error bar are those of step 3.
+* **Spectrum only** (remove the `autocorrelator` block): `argon pressure 2.39949 +- 0.000632`. The answer and its error bar are those of step 3.
 * **Autocorrelation only** (remove the `spectrometer` block):
 
 ```text
-  argon pressure                            2.49052 +- 0.0466       (start 2)
+  argon pressure                            2.49056 +- 0.0466       (start 2)
 ```
 
 The autocorrelation alone gives 2.49 bar, 0.09 bar above the truth, with a 1σ error of 0.047 bar. The truth is 2σ away. Its error bar is 74 times that of the spectrum, because the autocorrelation hardly changes with the pressure. A single recording can mislead, and the spectrum is what makes this answer stand. Fitting both at once is safe here because the spectrum dominates the χ². The autocorrelation then acts as a check that the answer is consistent with a second, independent reading.

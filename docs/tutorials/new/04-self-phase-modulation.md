@@ -74,11 +74,11 @@ Both tabs use the same cell and the same pulse. The CLI tab runs one pressure. T
 
     LAMBDA_M, W0_M, Z_WAIST_M, CELL_M, M2 = 1.03e-6, 150e-6, 0.275, 0.55, 1.1
     ENERGY_J, TAU_S = 200e-6, 220e-15
-    N2_AR_1BAR_273K = 1.0e-23     # m^2/W, the catalogue value of argon (approximate, about 20 %)
+    N2_AR_1BAR_273K = 1.0e-23     # m^2/W, the catalogue value of argon at 1 bar and 273.0 K (approximate, about 20 %)
 
     def n2_argon(pressure_bar, temperature_k=293.15):
-        """Electronic n2 of argon: it scales with the density, p / T."""
-        return N2_AR_1BAR_273K * pressure_bar * 273.15 / temperature_k
+        """Electronic n2 of argon: it scales with the density, p / T (reference 273.0 K, as in the catalogue)."""
+        return N2_AR_1BAR_273K * pressure_bar * 273.0 / temperature_k
 
     def spm_fwhm_nm(b_peak_rad):
         """Pure self-phase modulation of the input pulse: phase = B I(t) / I0, FWHM of the output power spectrum in nm."""
@@ -112,20 +112,20 @@ Both tabs use the same cell and the same pulse. The CLI tab runs one pressure. T
         b_engine = res.summary["totals"]["bIntegralRad"]
         fwhm_in = res.summary["input"]["spectralFwhmM"] * 1e9
         fwhm_out = res.summary["output"]["spectralFwhmM"] * 1e9
-        print(f"pressure {p:.1f} bar: B engine {b_engine:.4f} rad, analytic {b_an:.4f} rad, difference {100 * abs(b_engine / b_an - 1):.2f} %")
+        print(f"pressure {p:.1f} bar: B engine {b_engine:.4f} rad, analytic {b_an:.4f} rad, difference {100 * (b_engine / b_an - 1):+.3f} %")
         print(f"  spectrum FWHM ratio {fwhm_out / fwhm_in:.4f}, pure SPM with the same B {spm_fwhm_nm(b_engine) / fwhm_pure_0:.4f}")
     ```
 
     The output has two lines per pressure:
 
     ```
-    pressure 0.5 bar: B engine 0.1082 rad, analytic 0.1083 rad, difference 0.10 %
+    pressure 0.5 bar: B engine 0.1083 rad, analytic 0.1083 rad, difference +0.010 %
       spectrum FWHM ratio 1.0005, pure SPM with the same B 1.0004
-    pressure 1.0 bar: B engine 0.2165 rad, analytic 0.2167 rad, difference 0.09 %
+    pressure 1.0 bar: B engine 0.2166 rad, analytic 0.2166 rad, difference +0.019 %
       spectrum FWHM ratio 1.0018, pure SPM with the same B 1.0018
-    pressure 2.0 bar: B engine 0.4331 rad, analytic 0.4334 rad, difference 0.07 %
-      spectrum FWHM ratio 1.0075, pure SPM with the same B 1.0071
-    pressure 4.0 bar: B engine 0.8660 rad, analytic 0.8668 rad, difference 0.09 %
+    pressure 2.0 bar: B engine 0.4333 rad, analytic 0.4331 rad, difference +0.034 %
+      spectrum FWHM ratio 1.0075, pure SPM with the same B 1.0072
+    pressure 4.0 bar: B engine 0.8667 rad, analytic 0.8663 rad, difference +0.050 %
       spectrum FWHM ratio 1.0321, pure SPM with the same B 1.0312
     ```
 
@@ -146,9 +146,9 @@ The two averages are smaller than B, because B is the value at the peak of the p
 
 The Python tab gives three results.
 
-1. **B against the formula.** The engine is 0.07 % to 0.10 % below the formula at every pressure. The cause of this constant offset is not identified here. It is small compared with the 20 % uncertainty of n2.
-2. **B against the pressure.** B divided by the pressure is 0.2165 rad/bar at 1 bar and 0.2166 rad/bar at 2 bar. B doubles when the pressure doubles, because n2 scales with the density.
-3. **Spectrum against pure SPM.** At 2 bar the output spectrum is 0.75 % wider than the input (ratio 1.0075). A pure phase model, with the phase B I(t) / I0 and no dispersion, gives 1.0071. At 4 bar the engine gives 1.0321 and the pure model 1.0312. The two differ by less than 0.1 %: in this cell the broadening comes from the nonlinear phase alone, and dispersion plays no visible part. The FWHM of the spectrum is a poor measure of the new bandwidth at low B. It grows by 0.75 % at 0.433 rad and 3.2 % at 0.866 rad, while the transform limit falls from 220 fs to 187.4 fs and then to 151.7 fs (section 6). The spectrum gains structure that the FWHM does not count. Tutorial 5 shows the phase that remains on the pulse.
+1. **B against the formula.** The engine is 0.01 % to 0.05 % above the formula, and the difference grows with the pressure. The formula uses the Rayleigh range in vacuum. Inside the gas the Rayleigh range is n times longer, z_R = π n w0² / (M² λ), and n - 1 of argon is about 2.6 × 10⁻⁴ per bar, so L_eff is about 2.2 × 10⁻⁴ longer per bar. The group-velocity dispersion of argon takes part of that back: it acts on the chirp that SPM writes on the pulse and lowers the peak power along the cell. Both the dispersion and B grow with the pressure, so this part grows as the square of the pressure: −2 × 10⁻⁵ at 1 bar, −8 × 10⁻⁵ at 2 bar and −3.2 × 10⁻⁴ at 4 bar. Self-steepening adds −1 × 10⁻⁵ at 2 bar and −4 × 10⁻⁵ at 4 bar. Together these account for the difference to within 1 × 10⁻⁵ ([Nonlinear physics](../../reference/nonlinear.md#b-integral) gives the first-order formula). One detail matters at this level: the catalogue gives the n2 of a gas at 273.0 K, so the snippet scales it with 273.0 / T: with 273.15 K the formula would be 5.5 × 10⁻⁴ higher. All of this is small compared with the 20 % uncertainty of n2.
+2. **B against the pressure.** B divided by the pressure is 0.2166 rad/bar at 1 bar and at 2 bar. B doubles when the pressure doubles, because n2 scales with the density.
+3. **Spectrum against pure SPM.** At 2 bar the output spectrum is 0.75 % wider than the input (ratio 1.0075). A pure phase model, with the phase B I(t) / I0 and no dispersion, gives 1.0072. At 4 bar the engine gives 1.0321 and the pure model 1.0312. The two differ by less than 0.1 %: in this cell the broadening comes from the nonlinear phase alone, and dispersion plays no visible part. The FWHM of the spectrum is a poor measure of the new bandwidth at low B. It grows by 0.75 % at 0.433 rad and 3.2 % at 0.866 rad, while the transform limit falls from 220 fs to 187.4 fs and then to 151.7 fs (section 6). The spectrum gains structure that the FWHM does not count. Tutorial 5 shows the phase that remains on the pulse.
 
 ## 5. Change one thing: predict, then run
 

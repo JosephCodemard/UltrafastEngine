@@ -172,6 +172,44 @@ namespace UltrafastEngine.Tests
             finally { File.Delete(file); }
         }
 
+        [Test(Reference = "one thin Lorentzian line with self-broadening: gamma_L = (296/T)^n_air [gamma_air (1 - x) + gamma_self x]; window energy (x S)^2 (e^{-2 G t0} - e^{-2 G t1}) / (2 G) up to the shared factor, G = 2 pi c gamma_L", Tolerance = "1e-12 width; 3 % of each window energy; 1 % of the humidity ratio")]
+        public void HumidityScan_SelfBroadening_PullsTheWindowEnergyBelowTheSquareLaw()
+        {
+            // The FID amplitude goes with the water column (x S), so the energy at a fixed delay would follow x^2, but self-broadening (gamma_self
+            // about 5 gamma_air for water) widens the line as x grows and the ring decays faster: in a window at t the ratio between two humidities
+            // is (x2/x1)^2 times exp(-2 (G2 - G1) t) (times the ratio of the window integrals). Tutorial 10 sees this as humidity ratios 3-5 %
+            // below the square law in 40-100 ps (11 % / 6 % in 100-400 ps); with gamma_self set to gamma_air the square law holds to 1e-4.
+            const double gAir = 0.4, gSelf = 2.0;
+            string file = WriteLines(new HitranLine { Molecule = 1, Isotopologue = 1, NuCm1 = Nu0, S = 1e-21, A = 0, GammaAir = gAir, GammaSelf = gSelf, ElowerCm1 = 100, NAir = 0.7, DeltaAir = 0 });
+            try
+            {
+                double Air20(double rh, out HitranAirIndex idx, out double x)
+                {
+                    var air = Air(file).Set("humidity", rh); idx = Index(air);
+                    x = new CiddorAirIndex(20, 101325, rh, 450).WaterVaporMoleFraction;
+                    double expectedWidth = Math.Pow(296.0 / 293.15, 0.7) * (gAir * (1 - x) + gSelf * x);
+                    Assert.Close(expectedWidth, idx.Lines.LineAt(0).GammaLCm1, 1e-12, 0, "Lorentz width at RH " + rh);
+                    return 2 * Math.PI * 299792458.0 * 100.0 * idx.Lines.LineAt(0).GammaLCm1;
+                }
+                double g6 = Air20(0.9, out var idx6, out double x6), g2 = Air20(0.1, out var idx2, out double x2);
+                double L = ThinLength(idx6, 0);                     // thin for the wetter air, so thin for both
+                double t0 = 1.0 / g6, t1 = 3.0 / g6;
+                var e = new double[2]; int k = 0;
+                foreach (var (rh, idx) in new[] { (0.9, idx6), (0.1, idx2) })
+                {
+                    var res = FidDiagnostics.Run(Request(Air(file).Set("humidity", rh), L, 220e-12, "windowsS", new[] { new[] { t0, t1 } }, "byMolecule", false));
+                    e[k] = res.GetArray("windows")[0].AsObject().GetDouble("energyJ", 0);
+                    Assert.Close(AnalyticEnergy(idx, 0, L, 0, t0, t1), e[k], 0.03, 0, "window energy at RH " + rh);
+                    k++;
+                }
+                double analytic = AnalyticEnergy(idx6, 0, L, 0, t0, t1) / AnalyticEnergy(idx2, 0, L, 0, t0, t1);
+                double square = (x6 / x2) * (x6 / x2);
+                Assert.Close(analytic, e[0] / e[1], 0.01, 0, "humidity ratio of the window energy");
+                Assert.Less(analytic / square, 0.9, "the self-broadened ratio lies well below the square law (x_w = " + x2.ToString("G3") + " -> " + x6.ToString("G3") + ")");
+            }
+            finally { File.Delete(file); }
+        }
+
         [Test(Reference = "the command (linear response on its own grid) against a full run through the delayed-light ledger (grid.tail)", Tolerance = "6 % of the energy behind the pulse")]
         public void Command_AgreesWithAFullRunThroughTheTailLedger()
         {

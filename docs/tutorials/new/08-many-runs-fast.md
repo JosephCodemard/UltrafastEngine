@@ -146,7 +146,7 @@ The grid is the same for every point, so the points are comparable. It is also w
       2.5 bar   53.67   36.51   27.22   21.04   16.58
       3.0 bar   46.33   31.57   23.67   18.35   15.10
       3.5 bar   41.09   28.12   21.28   16.88   14.24
-    total B-integral of the cell at 2 bar, 200 uJ: 9.12 rad; at 3.5 bar, 300 uJ: 23.18 rad
+    total B-integral of the cell at 2 bar, 200 uJ: 9.13 rad; at 3.5 bar, 300 uJ: 23.20 rad
     peak power at 2 bar, 200 uJ: 3.68 GW
     energy CPU 0.0001946689558 J, Metal 0.0001946689549 J, difference 8.98E-13 J
     output spectrum: L1 difference 8.7E-07
@@ -155,7 +155,7 @@ The grid is the same for every point, so the points are comparable. It is also w
 
     The scan returns arrays of shape (5, 5), one value per point. The Python track prints the same compressed widths as the study file: the 1.5 bar, 200 µJ point is 43.22 fs in the table and 4.32166191E-14 s in `study.csv`.
 
-**What to look at.** The table of compressed widths. The compressed pulse is shorter at higher pressure and at higher energy, in every row and every column, because both raise the B-integral. The longest pulse, at the corner (1.5 bar, 100 µJ), is 79.5 fs; the shortest, at (3.5 bar, 300 µJ), is 14.2 fs. In this box nothing stops the cell. What the box does not show is the limit that you set. The B-integral reaches 23.18 rad at the top corner, against 9.12 rad at 2 bar and 200 µJ. Whether that is acceptable depends on your nonlinear budget and on the damage threshold of the mirrors, which the study does not check. Add the output that carries your limit to the study before you trust a corner.
+**What to look at.** The table of compressed widths. The compressed pulse is shorter at higher pressure and at higher energy, in every row and every column, because both raise the B-integral. The longest pulse, at the corner (1.5 bar, 100 µJ), is 79.5 fs; the shortest, at (3.5 bar, 300 µJ), is 14.2 fs. In this box nothing stops the cell. What the box does not show is the limit that you set. The B-integral reaches 23.20 rad at the top corner, against 9.13 rad at 2 bar and 200 µJ. Whether that is acceptable depends on your nonlinear budget and on the damage threshold of the mirrors, which the study does not check. Add the output that carries your limit to the study before you trust a corner.
 
 ## 4. Time the study
 
@@ -216,7 +216,7 @@ The CPU run is the run of tutorial 6. The GPU run is the same file with a `compu
     The CPU run prints the usual line:
 
     ```
-    energy 0.0001947 J (T = 97.33 %), FWHM 197.5 fs (TL 32.76 fs), peak 8.357E+08 W, B = 9.12 rad
+    energy 0.0001947 J (T = 97.33 %), FWHM 197.5 fs (TL 32.76 fs), peak 8.357E+08 W, B = 9.13 rad
     ```
 
     The Metal run prints the same kind of line, with the peak power 8.356E+08 W. Its notes say where each element ran, for example `device: metal #0 Apple M3 (built-in FFT); single precision only, used because compute.precision is "single"`.
@@ -245,7 +245,7 @@ The GPU is slower here, by a factor of about 6.6. A GPU pays for each kernel lau
 auto: ran on the CPU (opencl: no usable device selected; metal: no device with double precision (single-precision-only devices are used with compute.precision "single"))
 ```
 
-The spectrometer reading is a different matter. Its wavelength axis differs by up to 2.5 × 10⁻⁴ relative between the two runs, about 0.26 nm at 1030 nm. Its reading then differs by 1.5 % (L1) from the CPU reading. The output spectrum, which the field gives directly, agrees to 9 × 10⁻⁷. The cause is not identified here. Treat the instrument readings of a single-precision run with care until you have compared them with the CPU run.
+The spectrometer reading looks like a different matter at first. Its wavelength axis differs by up to 2.5 × 10⁻⁴ relative between the two runs, about 0.26 nm at 1030 nm, and the two readings differ by 1.5 % (L1) point by point. The cause is the axis, not the spectrum. Without `rangeM` the spectrometer ends its axis where the spectrum's tails fall below a small share of the energy, about -60 dB, and that edge is a whole grid bin (0.3 nm here). Single precision changes the spectrum by about 1 % that far down the wing, which is enough to move the edge by one bin. The 2048 points of the axis then sit at other wavelengths, and a point-by-point comparison mixes two different axes. Interpolated onto a common axis, the two readings agree to 3 × 10⁻⁵. To compare two runs, give the spectrometer the same `rangeM` in both ([Instruments](../../reference/instruments.md)).
 
 ## 6. Change one thing: a narrower range
 

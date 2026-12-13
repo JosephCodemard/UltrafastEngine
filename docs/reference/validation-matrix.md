@@ -2,12 +2,13 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1140 tests** in 128 classes. **822** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1149 tests** in 129 classes. **831** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
 | [AO plugin: deformable mirror, SLM, spectral shaper and AOPDF elements](#aodevicetests) | `AoDeviceTests` | 29 | 29 |
 | [Inter-pulse ASE (both directions, spectrally resolved) and the stress-birefringence pattern](#asestresstests) | `AseStressTests` | 9 | 9 |
+| [Nonlinear envelope propagation](#bintegralquadraturetests) | `BIntegralQuadratureTests` | 5 | 5 |
 | [Fitting plugin: Bayesian optimisation](#bayesianoptimisationtests) | `BayesianOptimisationTests` | 4 | 4 |
 | [Beam sources and masks: Hermite-Gauss, Laguerre-Gauss, Bessel, Airy, measured near fields, axicon, zone plate, vortex, slits](#beamsourcetests) | `BeamSourceTests` | 17 | 16 |
 | [Gaussian beam tracking: thermal lenses and spatio-temporal couplings](#beamtrackingtests) | `BeamTrackingTests` | 17 | 16 |
@@ -70,14 +71,14 @@ Every C# test of the engine: **1140 tests** in 128 classes. **822** of them chec
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [Grid planner: B-integral estimate reuses the group delays](#groupdelayplanningtests) | `GroupDelayPlanningTests` | 3 | 1 |
-| [HITRAN FID diagnostics](#hitranfidtests) | `HitranFidTests` | 6 | 5 |
+| [HITRAN FID diagnostics](#hitranfidtests) | `HitranFidTests` | 7 | 6 |
 | [HITRAN plugin: speed and caching of the line sum](#hitranspeedtests) | `HitranSpeedTests` | 8 | 1 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
 | [Fibres: hollow-capillary gas waveguide (Marcatili-Schmeltzer)](#hollowcapillarytests) | `HollowCapillaryTests` | 8 | 8 |
 | [Component sheet: instruments and chi(2) crystals at 515 nm / 1030 nm / 2 um](#instrumentcrystalcomponenttests) | `InstrumentCrystalComponentTests` | 4 | 4 |
 | [Instrument device models: resolution, acceptance, detectors, filters](#instrumentdevicetests) | `InstrumentDeviceTests` | 8 | 3 |
 | [Instrument fixes: band edges, IAC peak, cross-correlator resolution and arms](#instrumentfixestests) | `InstrumentFixesTests` | 5 | 5 |
-| [Instruments: autocorrelators, spectrometer, compressor, polarimeter, d-scan](#instrumenttests) | `InstrumentTests` | 4 | 3 |
+| [Instruments: autocorrelators, spectrometer, compressor, polarimeter, d-scan](#instrumenttests) | `InstrumentTests` | 5 | 4 |
 | [Photo-ionisation and plasma](#ionizationtests) | `IonizationTests` | 16 | 14 |
 | [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 11 | 11 |
 | [Lasers: Haus master equation, absorbers, cavities, apertures, carrier-resolved χ(2)](#lasertests) | `LaserTests` | 12 | 7 |
@@ -98,7 +99,7 @@ Every C# test of the engine: **1140 tests** in 128 classes. **822** of them chec
 | [Non-collinear OPA and DFG: angle from the arms, output tilts, parametric gain](#noncollinearopatests) | `NoncollinearOpaTests` | 8 | 8 |
 | [Fitting plugin: nonlinear operators (kerr, freeCarriers)](#nonlinearoperatortests) | `NonlinearOperatorTests` | 6 | 5 |
 | [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 5 | 5 |
-| [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 9 | 6 |
+| [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 11 | 8 |
 | [Pedestal decomposition](#pedestaldecompositiontests) | `PedestalDecompositionTests` | 9 | 9 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
@@ -186,6 +187,18 @@ Inter-pulse ASE (both directions, spectrally resolved) and the stress-birefringe
 | `Ase_UniformInversion_IsNspHnuDnuGMinusOne_BothEnds_BothPolarisations` | single-mode ASE per polarisation P = n_sp h nu dnu (G - 1), n_sp = sigma_e N2 / (sigma_e N2 - sigma_a N1) (Desurvire, Erbium-doped fiber amplifiers, 1994; Siegman, Lasers, ch. 6) | 1e-12 (uniform inversion: the slice step is exact) |
 | `StressPattern_BeamAverage_EqualsTheLumpedDepolarisation_AndHasFourLobes` | Koechner, Solid-State Laser Engineering, ch. 7: the beam average of the four-lobed pattern, D = (1 - <cos delta>) / 4, delta = C r^2 / r0^2 | 1e-6 (quadrature on the grid; the Gaussian is well inside the grid) |
 | `StressPattern_InAGainElement_AgreesWithTheLumpedValue_AndTheProfileCarriesY` | the pattern on a cartesian grid carries the same beam-averaged loss as the lumped depolarisation reported by the element | 5 % at the exit radius (the gain is not uniform over the beam) |
+
+## BIntegralQuadratureTests
+
+Nonlinear envelope propagation.
+
+| test | reference | tolerance |
+|---|---|---|
+| `ArgonCell_N2ScalesAsPressureTimes273OverT_NotOver273_15` | the engine's catalogue convention (273.0 K): gas n2 given per bar at 273.0 K, scaled with the density p 273.0 / T | 2e-5 |
+| `ArgonFocusedCell_4Bar_BIntegralMatchesLeffWithIndexAndFirstOrderDispersion` | k0 n2 I0 L_eff with z_R = pi n w0^2 / (M^2 lambda) in the gas, times 1 - (2 beta2 / T0^2) (1/B) int b(z) int_0^z B dz' dz (first-order GVD acting on the SPM chirp, from the NLSE at the pulse peak) | 4e-6 |
+| `ConstantArea_LargePhasePerStep_BIntegralIsUnbiased` | k0 n2 I0 L (constant area, constant peak power) | 2e-6 |
+| `FocusedBeam_DefaultTolerance_BIntegralMatchesLeffFormula_At515_1030_2000nm` | k0 n2 I0 L_eff, L_eff = z_R [atan((L - z_w)/z_R) + atan(z_w/z_R)] (Gaussian-beam on-axis intensity, e.g. Siegman, Lasers, ch. 17) | 3e-5 |
+| `FocusedBeam_FixedSteps_BIntegralMatchesLeffFormula_WithTheIndexInTheRayleighRange` | k0 n2 I0 L_eff with z_R = pi n w0^2 / (M^2 lambda) in a medium of index n | 1e-6 |
 
 ## BayesianOptimisationTests
 
@@ -1219,6 +1232,7 @@ HITRAN FID diagnostics.
 | `Bands_SplitTheEnergyAndTheSharesCloseToOne` | two thin Lorentzian lines in two bands: each band gives its own analytic energy; the shares add to 1 | 3 % of each band's energy; 2 % for the shares' sum |
 | `Command_AgreesWithAFullRunThroughTheTailLedger` | the command (linear response on its own grid) against a full run through the delayed-light ledger (grid.tail) | 6 % of the energy behind the pulse |
 | `FidAmplitude_DoesNotDependOnTheWidth_TheDecayDoes` | the initial FID amplitude (alpha0 Gamma / 2 = 1e4 c S) does not depend on the line width at equal S L; the decay rate follows the width | 3 % of the extrapolated initial amplitude, 2 % of the e-fold time |
+| `HumidityScan_SelfBroadening_PullsTheWindowEnergyBelowTheSquareLaw` | one thin Lorentzian line with self-broadening: gamma_L = (296/T)^n_air [gamma_air (1 - x) + gamma_self x]; window energy (x S)^2 (e^{-2 G t0} - e^{-2 G t1}) / (2 G) up to the shared factor, G = 2 pi c gamma_L | 1e-12 width; 3 % of each window energy; 1 % of the humidity ratio |
 | `PressureScan_DecayFollowsTheBroadening` | gamma_self = gamma_air: the Lorentz width is proportional to the pressure, so the FID decay time scales as 1/p (with gamma_self != gamma_air the water partial pressure at fixed humidity breaks exact proportionality) | 3 % of the decay-time ratio |
 | `SingleLorentzianLine_GivesTheAnalyticFidAmplitudeAndDecay` | one thin Lorentzian line: \|fid(t)\| = (alpha0 L Gamma / 2) \|A(w0)\| exp(-Gamma t), Gamma = 2 pi c gamma_L; power e-fold 1/(2 Gamma), field e-fold 1/Gamma | 3 % of the window energy (cutoff ripple, thin-limit correction alpha0 L / 4); 2 % of the e-fold time |
 
@@ -1324,6 +1338,7 @@ Instruments: autocorrelators, spectrometer, compressor, polarimeter, d-scan.
 | `Autocorrelator_DeconvolutionFactors` | autocorrelation widths: √2 x FWHM (Gaussian), sech² deconvolution; interferometric AC peak-to-background 8:1 | 1 %, 2 % |
 | `Compressor_AfterStrongSpm_ReportsTheFwhmOnTheFullGrid` | Escoto et al., JOSA B 39, 1694 (2022), Eq. 2: C = 0.59 B + 1 within 5 % to B = 40 | 0.5 %, 5 % |
 | `DScan_FindsGlassThatCompensatesTheChirp` | GDD of 1.5 mm fused silica at 800 nm | 2 %, 5 % |
+| `Spectrometer_AutoRange_MovesByOneBinWhenTheWingCrossesTheThreshold_TheReadingDoesNot` | the automatic spectrometer range ends where the tails beyond hold 5e-7 of the energy each (plus 8 bins and 10 %): a whole-bin quantity | axis: one grid bin; readings on a common axis 1e-4 |
 | `Spectrometer_CompressorPolarimeterEnergy` | -- | -- |
 
 ## IonizationTests
@@ -1653,11 +1668,13 @@ Regressions from the open-bug sweep.
 
 | test | reference | tolerance |
 |---|---|---|
+| `Camera_OnTheInputBeamWithoutWavelength_UsesTheCarrier` | Gaussian beam radius w(z) = w0 sqrt(1 + (z/zR)^2), zR = pi w0^2 / lambda0 at the carrier | 1 % |
 | `CriticalPowerRatio_UsesMarburgersConstant_InBulk` | Marburger 1975: P_cr = 3.77 lambda^2 / (8 pi n0 n2) for a Gaussian beam | 1e-6 |
 | `LeakMirror_GddIsAboutTheFedBeamsOwnCarrier` | a leakMirror's GDD is a quadratic phase about the beam's own carrier: no group-delay offset for another colour | 0.2 ps |
 | `MeasuredSpectrum_OutsideTheGridBand_IsAnError_NotRenormalisedAtTheEdge` | -- | -- |
 | `Probe_SeeingTwoPackets_GivesEachItsOwnNamedArrays` | -- | -- |
 | `ReportedGdd_IsAtTheRequestedCarrier_NotTheSnappedGridCentre` | a Taylor dispersion element has its GDD at its reference wavelength: 1000 fs^2 and 2000 fs^3 about the requested carrier | 1e-9 |
+| `Run_LeavesTheSystemJsonUnchanged_SoALaterRunAtAnotherPressureUsesItsOwnBeamIndex` | determinism: a run leaves its inputs unchanged, so the same description gives the same result in a fresh process and after other runs | bit-identical |
 | `SequentialSplitter_FedBeamOfAnotherColour_KeepsItsOwnCarrier` | linear superposition: the splitter passes each colour at its own frequency | 1 % |
 | `SequentialSplitter_FedBeamOutsideTheGrid_IsReportedAndBooked_NotRenormalised` | -- | -- |
 | `SpectrumArrays_AreInGridUnits_AndTheLabelsSayHowToConvert` | Parseval for the engine's unnormalised DFT: E = sum \|A_k\|^2 dt / N = (1/2 pi) integral \|A dt\|^2 d omega; output_ax_* / output_spectrum are in grid units, not sqrt(W) and not per unit omega | 1e-9 |

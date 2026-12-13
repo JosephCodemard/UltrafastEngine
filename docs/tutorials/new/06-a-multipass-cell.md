@@ -56,7 +56,7 @@ Both tabs run the same cell with the same pulse. The CLI tab writes `bench-06.uf
     ```
 
     ```
-    energy 0.0001947 J (T = 97.33 %), FWHM 197.5 fs (TL 32.76 fs), peak 8.357E+08 W, B = 9.12 rad
+    energy 0.0001947 J (T = 97.33 %), FWHM 197.5 fs (TL 32.76 fs), peak 8.357E+08 W, B = 9.13 rad
     ```
 
     `make_cell.py` prints the number of elements (47) and writes `bench-06.ufs`. The copies are kept as `sameAs` in the file, so the file stays short and the passes stay identical when you edit the source.
@@ -126,8 +126,8 @@ Both tabs run the same cell with the same pulse. The CLI tab writes `bench-06.uf
     ```
 
     ```
-    energy 0.0001947 J (T = 97.33 %), FWHM 197.5 fs (TL 32.76 fs), peak 8.357E+08 W, B = 9.12 rad
-    one pass: B 0.431 rad (pass 10 0.443, pass 20 0.519)
+    energy 0.0001947 J (T = 97.33 %), FWHM 197.5 fs (TL 32.76 fs), peak 8.357E+08 W, B = 9.13 rad
+    one pass: B 0.432 rad (pass 10 0.444, pass 20 0.520)
     sum of the 20 analytic passes 9.075 rad, engine 9.116 rad, difference 0.45 %
     peak intensity pass 1 2.257E+16 W/m^2, pass 20 2.676E+16 W/m^2
     spectrum FWHM 61.0 nm; ideal compressor: 33.1 fs, peak 3.70 GW, Strehl 0.76
@@ -150,11 +150,11 @@ The totals are in `results-06/summary.json`:
 
 **The B-integral over the passes.** The per-pass B-integral is in the element records (`bIntegralRad` of each `pass` element). Its values are:
 
-* pass 1: 0.431 rad;
-* pass 10: 0.443 rad;
-* pass 20: 0.519 rad.
+* pass 1: 0.432 rad;
+* pass 10: 0.444 rad;
+* pass 20: 0.520 rad.
 
-Each pass collects more than the one before. The reason is the pulse itself. Over the cell the pulse shortens from 220 fs to 197.5 fs, and its peak intensity rises from 2.257e16 W/m² at pass 1 to 2.676e16 W/m² at pass 20, a rise of 19 %. The phase per pass follows the intensity, so the last passes add more phase than the first. A count of passes times the phase of the first pass (20 × 0.431 = 8.62 rad) therefore falls short of the engine's 9.12 rad.
+Each pass collects more than the one before. The reason is the pulse itself. Over the cell the pulse shortens from 220 fs to 197.5 fs, and its peak intensity rises from 2.257e16 W/m² at pass 1 to 2.676e16 W/m² at pass 20, a rise of 19 %. The phase per pass follows the intensity, so the last passes add more phase than the first. A count of passes times the phase of the first pass (20 × 0.432 = 8.64 rad) therefore falls short of the engine's 9.13 rad.
 
 **The check against the formula.** The Python tab sums the passes with the formula of tutorial 4, k0 n2 I L_eff, using the peak intensity of each pass. The sum is 9.075 rad, 0.45 % below the engine's 9.116 rad. The formula takes one intensity for each pass, while the engine follows the pulse through the pass. The cause of the remaining difference is not identified here.
 
@@ -166,7 +166,7 @@ Each pass collects more than the one before. The reason is the pulse itself. Ove
 
 The rule: the nonlinear phase adds over the passes, but the output pulse does not scale linearly with the number of passes.
 
-**Predict.** Halve the number of passes to 10. Will B be 4.56 rad, half of 9.12 rad? Will it be more or less? Write it down.
+**Predict.** Halve the number of passes to 10. Will B be 4.57 rad, half of 9.13 rad? Will it be more or less? Write it down.
 
 Open `make_cell.py` and set the number of passes to 10. Run `make_cell.py`, then the run again:
 
@@ -174,7 +174,7 @@ Open `make_cell.py` and set the number of passes to 10. Run `make_cell.py`, then
 energy 0.0001966 J (T = 98.31 %), FWHM 221.4 fs (TL 61.54 fs), peak 7.835E+08 W, B = 4.35 rad
 ```
 
-The B-integral is 4.35 rad, 48 % of 9.12 rad. It is a little less than half because the pulse compresses less in a shorter cell, so the last passes meet a lower peak intensity (the output pulse is 221.4 fs long, against 197.5 fs with 20 passes). The transform limit grows from 32.76 fs to 61.54 fs. Halving the passes nearly halves the phase, and it nearly doubles the shortest pulse.
+The B-integral is 4.35 rad, 48 % of 9.13 rad. It is a little less than half because the pulse compresses less in a shorter cell, so the last passes meet a lower peak intensity (the output pulse is 221.4 fs long, against 197.5 fs with 20 passes). The transform limit grows from 32.76 fs to 61.54 fs. Halving the passes nearly halves the phase, and it nearly doubles the shortest pulse.
 
 ## 6. Try next
 
