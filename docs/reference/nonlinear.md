@@ -148,6 +148,29 @@ intense time slice at the centre of the beam. Two averages are reported beside i
 
 Spatial and crystal elements report only the peak.
 
+The steppers integrate B over z with Simpson's rule on each step: the rates at the start and the end of the step, and at
+the middle the mean of the second and third Runge-Kutta stages. For a step of nonlinear phase φ, either stage alone reads
+|A|² too high or too low by φ²/4; their mean is right to order φ⁴. No extra nonlinear evaluation is needed. The trapezoid
+rule used before 1.0.0 read B 0.05 % low for a beam focused into a gas cell at the default tolerance, because the step is
+longest at the waist, where the curvature of 1/A_eff(z) is largest. Only the reported B changed; the field did not. The
+reported B of a dispersionless Kerr medium with a Gaussian beam now equals k0 n2 I0 L_eff to within 3 × 10⁻⁵ at the
+default tolerance. This holds at 515 nm, 1030 nm and 2 µm (test `BIntegralQuadratureTests`).
+
+Four things to include when you compare B with k0 n2 I0 L_eff by hand:
+
+* Inside a medium of index n the Rayleigh range of a waist w0 is z_R = π n w0² / (M² λ), with λ the vacuum wavelength. In
+  2 bar of argon this makes L_eff about 4 × 10⁻⁴ longer than the vacuum formula gives.
+* A gas n2 in the catalogue is given per bar at 273.0 K (the engine's catalogue convention). The engine
+  scales it with p · 273.0 / T. Using 273.15 K in the hand formula makes it 5.5 × 10⁻⁴ too high.
+* Group-velocity dispersion acting on the SPM chirp lowers the peak power along the path, so B falls below the formula.
+  To first order, at the peak of a sech² pulse, ΔB / B = −(2 β2 / T0²) (1 / B) ∫₀^L b(z) [∫₀^z B(z′) dz′] dz, with b(z) the
+  B per metre, B(z) the B accumulated up to z and T0 = τ_FWHM / 1.763. For a constant area this is −β2 B L / (3 T0²). In a gas
+  β2 and B both grow with the pressure, so the term grows as p². In the 0.55 m argon cell of tutorial 4 (220 fs, waist in
+  the middle) it is −2.0 × 10⁻⁵ at 1 bar, −8.0 × 10⁻⁵ at 2 bar and −3.2 × 10⁻⁴ at 4 bar. Without self-steepening the engine
+  agrees with this to 1 × 10⁻⁶ (test `BIntegralQuadratureTests`).
+* Self-steepening lowers B further, at second order in B: about −1.1 × 10⁻⁵ at 220 fs and B = 0.43 rad, −4.3 × 10⁻⁵ at
+  B = 0.87 rad, and −4.6 × 10⁻⁴ at 10 fs and B = 0.13 rad (no dispersion).
+
 ### Raman models
 
 The delayed response h_R(t) is a material property (`"raman"` in a material, or on a `bulk` / `fiber` element), with

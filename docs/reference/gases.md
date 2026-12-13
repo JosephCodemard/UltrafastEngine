@@ -40,7 +40,8 @@ The keys that matter; every key with its default is in the [option reference](op
 | Air | Ciddor 1996 | 8.5e-24 | N2 + O2 by mole fraction | N2 and O2 channels |
 
 T2 is the dephasing time at 1 bar and 293.15 K. The index and the electronic n2 scale with the density,
-p T_ref / (p_ref T). The values are literature values good to 10-30 %; override any of them in the material (`n2`,
+p T_ref / (p_ref T). For the electronic n2, T_ref is 273.0 K (not 273.15 K; the engine's catalogue convention) and p_ref is 1 bar: at p and T the engine uses
+n2(1 bar, 273 K) · p[bar] · 273.0 / T. A hand formula with 273.15 K gives a value 5.5 × 10⁻⁴ higher. The values are literature values good to 10-30 %; override any of them in the material (`n2`,
 `index`, `rotationalRaman`). Their sources and status are in the [material catalogue](materials-catalogue.md).
 
 ### Rotational Raman (molecular orientation)

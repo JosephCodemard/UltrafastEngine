@@ -126,7 +126,9 @@ CPU implements.
 ### What gains from a GPU
 
 The device runs the whole adaptive integration: every stage, FFT and the step control stay on the GPU, and the host reads
-back a few hundred numbers per step. The adaptive stepper (embedded ERK4(3)-IP with first-same-as-last) evaluates the
+back a few hundred numbers per step, in one transfer (the step error and the peaks of stages 2, 3 and 5 that the Simpson
+B-integral needs). Each blocking read drains the device queue: reading each peak as it was computed made the Metal run of
+tutorial 8 1.6 times slower (8.5 s against 5.4 s); the single read-back takes 4.4 s. The adaptive stepper (embedded ERK4(3)-IP with first-same-as-last) evaluates the
 nonlinear operator four times per accepted step (five stages, the last reused as the next step's first); each evaluation
 is 2 to 4 batched FFTs plus 3 to 5 element-wise kernels, so a step costs about 50 to 150 kernel launches.
 

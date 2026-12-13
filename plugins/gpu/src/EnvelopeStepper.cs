@@ -11,7 +11,10 @@ namespace UltrafastEngine.Plugins.Gpu
     /// Interaction-picture Runge-Kutta integration on a device, the same schemes as the CPU
     /// (<see cref="Steppers.AdaptiveErk43Ip"/> and <see cref="Steppers.FixedRk4Ip"/>): identical stages, step control
     /// and B-integral accounting. Subclasses supply the nonlinear operator. Everything stays on the device; per step the
-    /// host reads back only the error and peak partial results (a few hundred numbers). With <see cref="Single"/>
+    /// host reads back only the error and peak partial results (a few hundred numbers), in one transfer when the subclass keeps the
+    /// peaks of the stages in slots (<see cref="NonlinearToSlot"/>, <see cref="ReadStepPartials"/>): each blocking read drains the
+    /// device queue, and the Simpson B-integral needs the peaks of stages 2 and 3 as well (a read per stage made the Metal run of
+    /// tutorial 8 1.6 times slower). With <see cref="Single"/>
     /// (compute.precision single) the state, the linear operator and every stage are float pairs and the kernels of the
     /// single-precision program run (<see cref="Kernels.SingleSuffix"/>); step control and the B-integral stay double on the host.
     /// </summary>
@@ -77,6 +80,23 @@ namespace UltrafastEngine.Plugins.Gpu
         /// steppers do; otherwise StepStatistics.BIntegralPulseAveragedRad stays NaN and the executor estimates it.</summary>
         protected virtual bool ReportsMean => false;
         protected virtual double AreaAt(double z) => 1.0;
+
+        /// <summary>Peak slots of one step (1..3): stages 2, 3 and the end stage (adaptive), or stages 1, 2 and 3 (fixed).</summary>
+        protected const int PeakSlots = 3;
+        /// <summary>k0 x the peak index change and the mean-to-peak ratio of each slot, set by <see cref="ReadStepPartials"/>.</summary>
+        protected readonly double[] SlotPeak = new double[PeakSlots + 1], SlotMeanToPeak = new double[PeakSlots + 1];
+        /// <summary>rate = N(state) at z, with the peak partials left on the device in slot <paramref name="slot"/> (1..<see cref="PeakSlots"/>)
+        /// for <see cref="ReadStepPartials"/>. The default evaluates with wantPeak and reads at once (one transfer per call).</summary>
+        protected virtual void NonlinearToSlot(GpuBuffer state, double z, GpuBuffer rate, int slot)
+        {
+            SlotPeak[slot] = Nonlinear(state, z, rate, true); SlotMeanToPeak[slot] = LastMeanToPeak;
+        }
+        /// <summary>Reads the error partials (Part[0, 2 GLen), when <paramref name="withError"/>) and slots 1..<paramref name="slots"/> into
+        /// <see cref="PartHost"/>, <see cref="SlotPeak"/> and <see cref="SlotMeanToPeak"/>; a subclass with slots does it in one transfer.</summary>
+        protected virtual void ReadStepPartials(bool withError, int slots)
+        {
+            if (withError) S.ReadReal(Part, PartHost, 0, 2 * GLen, Single, 0);
+        }
         /// <summary>The first breakpoint strictly after z (QPM domain walls; <see cref="IBreakpoints"/>), or +infinity.</summary>
         protected virtual double NextBreakpoint(double z) => double.PositiveInfinity;
 
@@ -175,15 +195,16 @@ namespace UltrafastEngine.Plugins.Gpu
                 Exp(0.5 * h, half);
                 StateMul(half, a, aLo, aI, aILo);
                 Mul(half, kN, k1);
-                Axpy(aI, 0.5 * h, k1, tmp); Nonlinear(tmp, z + 0.5 * h, k2, false);
-                Axpy(aI, 0.5 * h, k2, tmp); Nonlinear(tmp, z + 0.5 * h, k3, false);
+                Axpy(aI, 0.5 * h, k1, tmp); NonlinearToSlot(tmp, z + 0.5 * h, k2, 1);   // mid-step peaks for the Simpson B-integral
+                Axpy(aI, 0.5 * h, k2, tmp); NonlinearToSlot(tmp, z + 0.5 * h, k3, 2);
                 S.Launch(K("uf_axpy_mul"), GLen, half, aI, R(h), k3, tmp, Len);
                 Nonlinear(tmp, zEnd, k4, false);
                 Beta(half, aI, aILo, k1, k2, k3, h, beta, betaLo);
                 Final(beta, betaLo, k4, h, a4, a4Lo);
-                double pk5 = Nonlinear(a4, zEnd, k5, true), rk5 = LastMeanToPeak;
+                NonlinearToSlot(a4, zEnd, k5, 3);
                 S.Launch(K("uf_rk_err"), GLen, beta, a4, k4, k5, R(h), Len, Part, 0);
-                S.ReadReal(Part, PartHost, 0, 2 * GLen, Single, 0);
+                ReadStepPartials(true, 3);   // the error and the three peaks: one device-host transfer per step
+                double pk2 = SlotPeak[1], rk2 = SlotMeanToPeak[1], pk3 = SlotPeak[2], rk3 = SlotMeanToPeak[2], pk5 = SlotPeak[3], rk5 = SlotMeanToPeak[3];
                 double num = 0, den = 0;
                 for (int g = 0; g < GLen; g++) { num += PartHost[g]; den += PartHost[GLen + g]; }
                 double err = den > 0 ? Math.Sqrt(num) / Math.Sqrt(den) : 0.0;
@@ -191,8 +212,8 @@ namespace UltrafastEngine.Plugins.Gpu
                 if (err <= st.Tolerance || forced)
                 {
                     stats.Accepted++;
-                    stats.BIntegralRad += 0.5 * (pk + pk5) * h;
-                    if (ReportsMean) stats.BIntegralPulseAveragedRad += 0.5 * (pk * rk + pk5 * rk5) * h;
+                    stats.BIntegralRad += Steppers.BIntegralStep(pk, 0.5 * (pk2 + pk3), pk5, h);   // Simpson, as Steppers.AdaptiveErk43Ip
+                    if (ReportsMean) stats.BIntegralPulseAveragedRad += Steppers.BIntegralStep(pk * rk, 0.5 * (pk2 * rk2 + pk3 * rk3), pk5 * rk5, h);
                     stats.MinStepM = Math.Min(stats.MinStepM, h); stats.MaxStepM = Math.Max(stats.MaxStepM, h);
                     z += h; pk = pk5; rk = rk5;
                     { var t = a; a = a4; a4 = t; t = kN; kN = k5; k5 = t; t = aLo; aLo = a4Lo; a4Lo = t; }
@@ -233,23 +254,33 @@ namespace UltrafastEngine.Plugins.Gpu
             stats.Method = "rk4ip (fixed)";
             if (ReportsMean) stats.BIntegralPulseAveragedRad = 0;   // accumulated as in Steppers.FixedRk4Ip
             if (NextBreakpoint(0) < LengthM) stats.Notes.Add(Steppers.FixedStepsIgnoreBreakpoints);
+            // B-integral by Simpson's rule per step, as Steppers.FixedRk4Ip: the end rate is the next step's first stage
+            double open0 = 0, open0R = 0, openM = 0, openMR = 0;
+            void CloseStep(double pkEnd, double rkEnd)
+            {
+                stats.BIntegralRad += Steppers.BIntegralStep(open0, openM, pkEnd, h);
+                if (ReportsMean) stats.BIntegralPulseAveragedRad += Steppers.BIntegralStep(open0R, openMR, pkEnd * rkEnd, h);
+            }
             for (int s = 0; s < steps; s++)
             {
                 double z = s * h;
                 StateMul(half, a, aLo, aI, aILo);
-                double pk = Nonlinear(a, z, k, true), rk = LastMeanToPeak;
+                NonlinearToSlot(a, z, k, 1);
                 Mul(half, k, k1);
-                Axpy(aI, 0.5 * h, k1, tmp); Nonlinear(tmp, z + 0.5 * h, k2, false);
-                Axpy(aI, 0.5 * h, k2, tmp); Nonlinear(tmp, z + 0.5 * h, k3, false);
+                Axpy(aI, 0.5 * h, k1, tmp); NonlinearToSlot(tmp, z + 0.5 * h, k2, 2);
+                Axpy(aI, 0.5 * h, k2, tmp); NonlinearToSlot(tmp, z + 0.5 * h, k3, 3);
                 S.Launch(K("uf_axpy_mul"), GLen, half, aI, R(h), k3, tmp, Len);
                 Nonlinear(tmp, z + h, k, false);
                 Beta(half, aI, aILo, k1, k2, k3, h, beta, betaLo);
                 Final(beta, betaLo, k, h, a, aLo);
-                stats.Accepted++; stats.BIntegralRad += pk * h;
-                if (ReportsMean) stats.BIntegralPulseAveragedRad += pk * rk * h;
+                ReadStepPartials(false, 3);   // the three peaks of the step in one transfer
+                double pk = SlotPeak[1], rk = SlotMeanToPeak[1], pk2 = SlotPeak[2], rk2 = SlotMeanToPeak[2], pk3 = SlotPeak[3], rk3 = SlotMeanToPeak[3];
+                if (s > 0) CloseStep(pk, rk);   // the start of this step is the end of the previous one
+                stats.Accepted++; open0 = pk; open0R = pk * rk; openM = 0.5 * (pk2 + pk3); openMR = 0.5 * (pk2 * rk2 + pk3 * rk3);
                 stats.MinStepM = Math.Min(stats.MinStepM, h); stats.MaxStepM = Math.Max(stats.MaxStepM, h);
                 if (progress != null && ((s + 1) % every == 0 || s == steps - 1)) progress((s + 1.0) / steps);
             }
+            { double pkEnd = Nonlinear(a, LengthM, k, true); CloseStep(pkEnd, LastMeanToPeak); }
             return ReadState(a, aLo);
         }
 
@@ -302,7 +333,7 @@ namespace UltrafastEngine.Plugins.Gpu
         /// <param name="precision">the arithmetic asked for; a problem that <see cref="SupportsReduced"/> rejects runs in double
         /// (see <see cref="Precision"/>)</param>
         public EnvelopeStepper(GpuStream s, EnvelopeDeviceSpec p, bool allowVendorFft, DevicePrecision precision)
-            : base(s, p.Scalar ? 1 : 2, p.N, p.LinearRate, p.LengthM, 6 * s.Context.Groups(p.N * (p.Scalar ? 1 : 2)) + 4,
+            : base(s, p.Scalar ? 1 : 2, p.N, p.LinearRate, p.LengthM, 2 * s.Context.Groups(p.N * (p.Scalar ? 1 : 2)) + 4 * (PeakSlots + 1) * s.Context.Groups(p.N) + 4,   // error, then 4 peak slots
                    precision == DevicePrecision.Single && SupportsReduced(p))
         {
             _p = p;
@@ -418,11 +449,10 @@ namespace UltrafastEngine.Plugins.Gpu
         public DevicePrecision Precision => Single ? DevicePrecision.Single : _mixed ? DevicePrecision.Mixed : DevicePrecision.Double;
 
         /// <summary>The operator in single precision (mixed and single): the same kernels as double, from the single-precision program.</summary>
-        private double NonlinearReduced(GpuBuffer state, double z, GpuBuffer rate, bool wantPeak)
+        private double NonlinearReduced(GpuBuffer state, double z, GpuBuffer rate, bool wantPeak, int po, bool read)
         {
             const string f = Kernels.SingleSuffix;
             double aeff = _p.AreaAt(z), invA = 1.0 / aeff;
-            int po = 2 * GLen;
             GpuBuffer T, Rt;
             if (_mixed) { S.Launch("uf_d2f", GLen, state, _Tf, Len); T = _Tf; Rt = _Rf; }
             else { S.Copy(state, 0, _T, 0, 8L * Len); T = _T; Rt = rate; }
@@ -441,15 +471,34 @@ namespace UltrafastEngine.Plugins.Gpu
             _fftOp.Transform(Rt, +1, false);
             if (_mixed) S.Launch("uf_f2d", GLen, _Rf, rate, Len);
             if (_F != null) S.Launch(K("uf_scale_real"), GLen, rate, _F, _n, Len);
-            if (!wantPeak) return double.NaN;
+            if (!wantPeak || !read) return double.NaN;
             return PeakAndMean(po);
         }
 
-        protected override double Nonlinear(GpuBuffer state, double z, GpuBuffer rate, bool wantPeak)
+        /// <summary>Start of the operator partials of peak slot <paramref name="slot"/> (0: the immediate reads) in Part / _PartOp: after the
+        /// error partials [0, 2 GLen), 4 _gN each (max P per group, peak per group, sum P, sum P D).</summary>
+        private int SlotOffset(int slot) => 2 * GLen + 4 * _gN * slot;
+
+        protected override double Nonlinear(GpuBuffer state, double z, GpuBuffer rate, bool wantPeak) => NonlinearAt(state, z, rate, wantPeak, SlotOffset(0), true);
+
+        protected override void NonlinearToSlot(GpuBuffer state, double z, GpuBuffer rate, int slot) => NonlinearAt(state, z, rate, true, SlotOffset(slot), false);
+
+        protected override void ReadStepPartials(bool withError, int slots)
         {
-            if (_op) return NonlinearReduced(state, z, rate, wantPeak);
+            int from = SlotOffset(1), end = SlotOffset(slots + 1);
+            if (!_mixed) { int s0 = withError ? 0 : from; S.ReadReal(Part, PartHost, s0, end - s0, Single, s0); }   // one buffer, one precision
+            else
+            {
+                if (withError) S.ReadReal(Part, PartHost, 0, 2 * GLen, false, 0);
+                S.ReadReal(_PartOp, PartHost, from, end - from, true, from);   // the queue is already drained: no second stall
+            }
+            for (int s = 1; s <= slots; s++) { SlotPeak[s] = PeakAndMeanOnHost(SlotOffset(s) + _gN); SlotMeanToPeak[s] = LastMeanToPeak; }
+        }
+
+        private double NonlinearAt(GpuBuffer state, double z, GpuBuffer rate, bool wantPeak, int po, bool read)
+        {
+            if (_op) return NonlinearReduced(state, z, rate, wantPeak, po, read);
             double aeff = _p.AreaAt(z), invA = 1.0 / aeff;
-            int po = 2 * GLen;
             S.Copy(state, 0, _T, 0, 16L * Len);
             _fftState.Transform(_T, -1, true);                      // A(t)
             if (_raman > 0)
@@ -516,7 +565,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 _fftState.Transform(_plP, +1, false);
                 S.Launch("uf_plasma_dadd", GLen, rate, _plP, _plS, _n, Len);
             }
-            if (!wantPeak) return double.NaN;
+            if (!wantPeak || !read) return double.NaN;
             return PeakAndMean(po);
         }
 
@@ -527,9 +576,16 @@ namespace UltrafastEngine.Plugins.Gpu
         /// <see cref="DeviceStepper.LastMeanToPeak"/> = (sum P D / sum P) / peak, as EnvelopeProblem.PeakIndexChange does on the CPU.</summary>
         private double PeakAndMean(int po)
         {
-            S.ReadReal(_PartOp, PartHost, po + _gN, 3 * _gN, _op, 0);
+            S.ReadReal(_PartOp, PartHost, po + _gN, 3 * _gN, _op, po + _gN);
+            return PeakAndMeanOnHost(po + _gN);
+        }
+
+        /// <summary>The peak and the mean-to-peak ratio from the partials already in <see cref="DeviceStepper.PartHost"/> at <paramref name="at"/>
+        /// (peak per group, sum P, sum P D).</summary>
+        private double PeakAndMeanOnHost(int at)
+        {
             double pk = 0, sp = 0, spd = 0;
-            for (int g = 0; g < _gN; g++) { pk = Math.Max(pk, PartHost[g]); sp += PartHost[_gN + g]; spd += PartHost[2 * _gN + g]; }
+            for (int g = 0; g < _gN; g++) { pk = Math.Max(pk, PartHost[at + g]); sp += PartHost[at + _gN + g]; spd += PartHost[at + 2 * _gN + g]; }
             LastMeanToPeak = pk > 0 && sp > 0 ? spd / sp / pk : 0;
             return _p.K0 * pk;
         }

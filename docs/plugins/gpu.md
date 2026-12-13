@@ -348,7 +348,10 @@ comments of `Kernels.cs` and in [speed](../reference/speed.md#single-precision-o
 
 B-integral accounting: with the peak of the index change (`uf_peak`), the 1-D envelope stepper reduces Σ P and Σ P Δn over the same samples
 (`uf_pmean`, read back in the same transfer) and accumulates `bIntegralPulseAveragedRad` exactly as the CPU steppers do
-(`DeviceStepper.ReportsMean`). A device stepper that does not (ensemble, spatial, χ(2)) leaves `StepStatistics.BIntegralPulseAveragedRad` at
+(`DeviceStepper.ReportsMean`). B is added by Simpson's rule per step, with the mid-step peak the mean of stages 2 and 3: the stepper
+leaves the peak partials of those stages and of the end stage in separate slots of the partial buffer (`NonlinearToSlot`) and reads
+them with the step error in one transfer (`ReadStepPartials`; two in mixed precision, where the operator partials are a separate
+float buffer). A device stepper that does not (ensemble, spatial, χ(2)) leaves `StepStatistics.BIntegralPulseAveragedRad` at
 NaN, and the executor *estimates* it from the entry and exit pulse shapes ([nonlinear](../reference/nonlinear.md)); the estimate is 8-15 % off
 when Raman reshapes the pulse (the ensemble path, `EnsembleStepper` in `GpuBackend.cs`, does not accumulate the exact power-weighted mean). Before 2026-11-24 GPU runs reported 0 for pulse- and beam-averaged B
 (`GpuTests.BIntegral_PulseAndBeamAveraged_OnTheDevice_MatchTheCpu`).
