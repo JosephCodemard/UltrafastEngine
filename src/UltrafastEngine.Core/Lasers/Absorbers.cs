@@ -147,7 +147,7 @@ namespace UltrafastEngine.Lasers
             if (j.Has("beam"))
             {
                 var bs = ModelSpec.FromJson(j["beam"], ModelSource.SystemData, "element " + e.Id + ".beam");
-                if (bs.Kind == "gaussian" && !bs.Json.Has("wavelengthM") && !bs.Json.Has("zRayleighM")) bs.Json.Set("wavelengthM", 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0);
+                bs = ModelSpec.WithGaussianBeamDefaults(bs, c.Omega0);   // on a copy: the system's JSON stays as written
                 beam = c.Registry.Create<IBeamModel>("beam", bs);
             }
             var a = SaturableAbsorber.FromJson(j, (k, f) => c.Num(e, k, f), beam, "element " + e.Id);

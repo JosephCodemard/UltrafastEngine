@@ -1300,8 +1300,7 @@ namespace UltrafastEngine.Engine
                 else if (bs == null) { var ib = c.Run.InputBeam ?? c.Sys.InputBeam; if (ib != null) bs = ModelSpec.FromJson(ib, ModelSource.SystemData, "inputBeam"); }
                 if (bs != null)
                 {
-                    if (bs.Kind == "gaussian" && !bs.Json.Has("wavelengthM") && !bs.Json.Has("zRayleighM")) bs.Json.Set("wavelengthM", 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0);
-                    if (bs.Kind == "gaussian" && !bs.Json.Has("n")) bs.Json.Set("n", m.IndexAt(c.Omega0));
+                    bs = ModelSpec.WithGaussianBeamDefaults(bs, c.Omega0, () => m.IndexAt(c.Omega0));   // on a copy: the system's JSON stays as written
                     sb.Beam = c.Reg.Create<IBeamModel>("beam", bs);
                 }
                 ce.Active = sb;
@@ -1327,8 +1326,7 @@ namespace UltrafastEngine.Engine
                 }
                 if (bspec != null)
                 {
-                    if (bspec.Kind == "gaussian" && !bspec.Json.Has("wavelengthM") && !bspec.Json.Has("zRayleighM")) bspec.Json.Set("wavelengthM", 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0);
-                    if (bspec.Kind == "gaussian" && !bspec.Json.Has("n")) bspec.Json.Set("n", m.IndexAt(c.Omega0));
+                    bspec = ModelSpec.WithGaussianBeamDefaults(bspec, c.Omega0, () => m.IndexAt(c.Omega0));   // on a copy: the system's JSON stays as written
                     beam = c.Reg.Create<IBeamModel>("beam", bspec);
                     c.Out.Provenance.Record("element:" + e.Id, "beam", beam.Description, bsrc, bspec.Origin);
                 }
@@ -1424,7 +1422,7 @@ namespace UltrafastEngine.Engine
                 var bs = Model(c, e, "beam", out _);
                 if (bs != null)
                 {
-                    if (bs.Kind == "gaussian" && !bs.Json.Has("wavelengthM") && !bs.Json.Has("zRayleighM")) bs.Json.Set("wavelengthM", 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0);
+                    bs = ModelSpec.WithGaussianBeamDefaults(bs, c.Omega0);
                     try { beam = c.Reg.Create<IBeamModel>("beam", bs); } catch { beam = null; }
                 }
             }
@@ -1483,7 +1481,7 @@ namespace UltrafastEngine.Engine
                     foreach (var kv in c.Sys.Coatings) if (string.Equals(kv.Key, name, StringComparison.OrdinalIgnoreCase)) co = kv.Value.AsObject();
                     if (co == null && (name.Equals("none", StringComparison.OrdinalIgnoreCase) || name.Length == 0)) co = new JsonObject().Set("kind", "none");
                     if (co == null) throw new JsonException("coating \"" + name + "\" is not defined in the system's \"coatings\" section.");
-                    if (!co.Has("name")) co.Set("name", name);
+                    if (!co.Has("name")) { var named = new JsonObject(); foreach (var kn in co) named.Set(kn.Key, kn.Value); co = named.Set("name", name); }   // a copy: the system's "coatings" stay as written
                 }
                 else co = cv.AsObject();
                 coating = CoatingFactory.Create(co, n => GetMaterial(c, n), c.Omega0, "element " + e.Id + ".coating");
@@ -1571,7 +1569,7 @@ namespace UltrafastEngine.Engine
             var bspec = Model(c, e, "beam", out _);
             if (double.IsNaN(wx) && bspec != null)
             {
-                if (bspec.Kind == "gaussian" && !bspec.Json.Has("wavelengthM") && !bspec.Json.Has("zRayleighM")) bspec.Json.Set("wavelengthM", 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0);
+                bspec = ModelSpec.WithGaussianBeamDefaults(bspec, c.Omega0);
                 var b = c.Reg.Create<IBeamModel>("beam", bspec); wx = b.RadiusX(0); wy = b.RadiusY(0);
             }
             if (double.IsNaN(wx) && c.Track != null) { wx = c.Track.RadiusX; wy = c.Track.RadiusY; }

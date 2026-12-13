@@ -24,7 +24,7 @@ namespace UltrafastEngine.Engine
                 foreach (var kv in c.Sys.Coatings) if (string.Equals(kv.Key, name, StringComparison.OrdinalIgnoreCase)) co = kv.Value.AsObject();
                 if (co == null && (name.Equals("none", StringComparison.OrdinalIgnoreCase) || name.Equals("bare", StringComparison.OrdinalIgnoreCase) || name.Length == 0)) co = new JsonObject().Set("kind", "none");
                 if (co == null) throw new JsonException(origin + ": coating \"" + name + "\" is not defined in the system's \"coatings\" section.");
-                if (!co.Has("name")) co.Set("name", name);
+                if (!co.Has("name")) { var named = new JsonObject(); foreach (var kn in co) named.Set(kn.Key, kn.Value); co = named.Set("name", name); }   // a copy: the system's "coatings" stay as written
             }
             else co = cv.AsObject();
             return CoatingFactory.Create(co, n => GetMaterial(c, n), c.Omega0, origin);

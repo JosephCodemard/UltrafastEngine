@@ -852,7 +852,7 @@ namespace UltrafastEngine.Crystals
                 if (bspec.Kind == "gaussian")
                 {
                     // the defaults go on a copy: the system's JSON is left as written, so a second run of the same description (another
-                    // carrier, another back-end) is parsed the same way (WP fix-8a)
+                    // carrier, another back-end) is parsed the same way (as ModelSpec.WithGaussianBeamDefaults for the other elements)
                     var copy = new JsonObject(); foreach (var kv in bspec.Json) copy.Set(kv.Key, kv.Value);
                     bspec = new ModelSpec(bspec.Kind, copy, bspec.Source, bspec.Origin);
                 }

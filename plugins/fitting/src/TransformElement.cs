@@ -220,11 +220,9 @@ namespace UltrafastEngine.Plugins.Fitting
         private static BeamArea ResolveBeam(CompilerServices s, SystemElement e)
         {
             var b = new BeamArea();
-            double lam = 2 * Math.PI * Numerics.PhysicalConstants.SpeedOfLightMPerS / s.Omega0;
             Models.IBeamModel Make(JsonValue v, Models.ModelSource src, string origin)
             {
-                var spec = Models.ModelSpec.FromJson(v, src, origin);
-                if (spec.Kind == "gaussian" && !spec.Json.Has("wavelengthM") && !spec.Json.Has("zRayleighM")) spec.Json.Set("wavelengthM", lam);
+                var spec = Models.ModelSpec.WithGaussianBeamDefaults(Models.ModelSpec.FromJson(v, src, origin), s.Omega0);   // on a copy: the system's JSON stays as written
                 return s.Registry.Create<Models.IBeamModel>("beam", spec);
             }
             if (e.Json.Has("beam")) b.ElementAreaM2 = Make(e.Json["beam"], Models.ModelSource.SystemData, "element " + e.Id + " beam").EffectiveArea(0);

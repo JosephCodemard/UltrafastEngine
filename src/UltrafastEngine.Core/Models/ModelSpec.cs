@@ -42,6 +42,24 @@ namespace UltrafastEngine.Models
             Origin = origin;
         }
 
+        /// <summary>
+        /// A Gaussian beam spec with the defaults the compiler fills in when the file leaves them out (the carrier wavelength from
+        /// <paramref name="omega0"/>, and the medium index from <paramref name="index"/> when it is given), on a shallow copy: the system's JSON
+        /// stays as written. Writing the defaults into the system's own JSON froze the first run's index and carrier into every later run of
+        /// the same description (a fit through a loaded system kept the beam index of the starting pressure). Other kinds are returned unchanged.
+        /// </summary>
+        public static ModelSpec WithGaussianBeamDefaults(ModelSpec s, double omega0, Func<double> index = null)
+        {
+            if (s == null || s.Kind != "gaussian") return s;
+            bool wl = !s.Json.Has("wavelengthM") && !s.Json.Has("zRayleighM"), n = index != null && !s.Json.Has("n");
+            if (!wl && !n) return s;
+            var copy = new JsonObject();
+            foreach (var kv in s.Json) copy.Set(kv.Key, kv.Value);
+            if (wl) copy.Set("wavelengthM", 2 * Math.PI * Numerics.PhysicalConstants.SpeedOfLightMPerS / omega0);
+            if (n) copy.Set("n", index());
+            return new ModelSpec(s.Kind, copy, s.Source, s.Origin);
+        }
+
         public static ModelSpec FromJson(JsonValue v, ModelSource source, string origin)
         {
             if (v == null || v.IsNull) return null;

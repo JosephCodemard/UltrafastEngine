@@ -153,5 +153,46 @@ namespace UltrafastEngine.Tests
         }
 
         private static double PulseMetricsPeak(UltrafastEngine.Pulses.PulseField p) => UltrafastEngine.Results.PulseMetrics.TemporalPower(p).Max();
+
+        private static JsonObject ArgonCellJson(double pressureBar) => O("format", "ultrafast-system", "version", 2, "name", "cell",
+            "materials", O("Ar", O("gas", O("species", "Ar", "pressureBar", pressureBar, "temperatureK", 293.15))),
+            "coatings", O("ar", O("kind", "ar", "R", 0.002)),
+            "elements", A(O("id", "w", "type", "interface", "mode", "refract", "before", "Air", "after", "FusedSilica", "coating", "ar"),
+                          O("id", "cell", "type", "bulk", "material", "Ar", "lengthM", 0.55, "beam", O("kind", "gaussian", "w0M", 150e-6, "zWaistM", 0.275, "m2", 1.1))));
+
+        [Test(Reference = "determinism: a run leaves its inputs unchanged, so the same description gives the same result in a fresh process and after other runs", Tolerance = "bit-identical")]
+        public void Run_LeavesTheSystemJsonUnchanged_SoALaterRunAtAnotherPressureUsesItsOwnBeamIndex()
+        {
+            // The compiler wrote the beam's defaults (wavelengthM, the medium index n) and the coating's name into the system's own JSON. A
+            // fit through a loaded system (Python uf.System, or the CLI, which compiles once to plan) then re-read that JSON at every
+            // evaluation with n frozen at the starting pressure: the Rayleigh range of a 2.3 bar evaluation used the 2 bar index, and the
+            // same fit gave 2.39974 bar from the CLI and 2.39950 bar from a fresh Python run (tutorial 7).
+            var sd = UltrafastEngine.Systems.SystemDescription.FromJson(ArgonCellJson(2.0));
+            string before = sd.ToJson().ToJson(false);
+            var spec = Spec(O("shape", "sech2", "centerWavelengthM", 1030e-9, "durationFwhmS", 220e-15, "energyJ", 200e-6), O("physics", O("selfSteepening", false)));
+            Go(sd, spec);
+            Assert.True(before == sd.ToJson().ToJson(false), "the system JSON after a run equals the JSON before it");
+            // as the fit does: re-read the (possibly changed) description with another pressure, against a fresh description at that pressure
+            var reread = sd.ToJson(); reread.GetObject("materials").GetObject("Ar").GetObject("gas").Set("pressureBar", 3.0);
+            double bReread = Go(UltrafastEngine.Systems.SystemDescription.FromJson(reread), spec).Records[1].BIntegralRad;
+            double bFresh = Go(UltrafastEngine.Systems.SystemDescription.FromJson(ArgonCellJson(3.0)), spec).Records[1].BIntegralRad;
+            Assert.Close(bFresh, bReread, 0, 0, "B at 3 bar: re-read description vs fresh description");
+        }
+
+        [Test(Category = "instruments", Reference = "Gaussian beam radius w(z) = w0 sqrt(1 + (z/zR)^2), zR = pi w0^2 / lambda0 at the carrier", Tolerance = "1 %")]
+        public void Camera_OnTheInputBeamWithoutWavelength_UsesTheCarrier()
+        {
+            // The camera's last fallback (no transverse model, no tracked beam, no element beam) built the input beam from the raw
+            // inputBeam JSON. The compiler used to write wavelengthM into that JSON when a nonlinear element read it first; with the
+            // defaults now on a copy, a system with no such element threw "gaussian beam needs wavelengthM" at the camera.
+            const double lam = 1030e-9, w0 = 200e-6, zw = 0.1;
+            var sys = Sys(O("id", "g", "type", "gap", "material", "Vacuum", "lengthM", 0.05));
+            var r = Go(sys, Spec(Gauss(lam, 300e-15, 1e-9), O("version", 2, "physics", O("beamTracking", "off", "nonlinear", false),
+                "inputBeam", O("kind", "gaussian", "w0M", w0, "zWaistM", zw),
+                "instruments", A(O("kind", "camera", "name", "cam", "at", "g")))));
+            var cam = r.Instruments.First(i => i.Name == "cam");
+            double zr = Math.PI * w0 * w0 / lam, expected = w0 * Math.Sqrt(1 + zw * zw / (zr * zr));
+            Assert.Close(expected, cam.Values.GetDouble("radiusXM", double.NaN), 0.01, 0, "camera radius from the input beam at the carrier wavelength");
+        }
     }
 }
