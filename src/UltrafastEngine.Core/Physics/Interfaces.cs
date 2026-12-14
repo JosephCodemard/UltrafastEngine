@@ -146,6 +146,23 @@ namespace UltrafastEngine.Physics
         }
     }
 
+    /// <summary>A coating met <see cref="Bounces"/> times in reflection (a chirped mirror's bounces): r^n for s and p, no transmission.</summary>
+    public sealed class BounceCoating : ICoating
+    {
+        public ICoating Inner { get; }
+        public int Bounces { get; }
+        public BounceCoating(ICoating inner, int bounces) { Inner = inner ?? throw new ArgumentNullException(nameof(inner)); Bounces = bounces; }
+        public string Description => Inner.Description + (Bounces == 1 ? "" : ", " + Bounces + " bounces");
+        public LidtSpec Lidt => Inner.Lidt;
+        public SurfaceCoefficients Evaluate(double omega, double theta0, Complex n0, Complex ns)
+        {
+            var c = Inner.Evaluate(omega, theta0, n0, ns);
+            Complex rs = Complex.One, rp = Complex.One;
+            for (int k = 0; k < Bounces; k++) { rs *= c.Rs; rp *= c.Rp; }
+            return new SurfaceCoefficients { Rs = rs, Rp = rp };
+        }
+    }
+
     /// <summary>Builds coatings from JSON (see docs/reference/coatings.md).</summary>
     public static class CoatingFactory
     {
@@ -379,6 +396,25 @@ namespace UltrafastEngine.Physics
         }
 
         public override string Description => _label + ": " + Mode + " " + Before.Name + " -> " + After.Name + ", " + Coating.Description;
+
+        /// <summary>A chirped mirror's bounces (BounceCoating): GD and GDD by central differences of arg r with the step 1e-6 omega, TOD with 1e-5 omega (the
+        /// default GDD step 2e-4 omega averages away a ripple or a thick layer's fringes narrower than that); other coatings as any Jones term.</summary>
+        public override DispersionPoint DispersionAt(double omega)
+        {
+            if (!(Coating is BounceCoating)) return base.DispersionAt(omega);
+            var z = RefValue(omega);
+            // GD and GDD with the step 1e-6 omega (Engine.BeamSplitterElement.CoatingGddStep); TOD with 1e-5 omega (its round-off grows as h^-3)
+            double h = 1e-6 * omega;
+            var m1 = RefValue(omega - h); var p1 = RefValue(omega + h);
+            double dm1 = (z / m1).Phase, dp1 = (p1 / z).Phase;   // unwrapped phase differences between neighbours
+            double gd = (dm1 + dp1) / (2 * h);
+            double gdd = (dp1 - dm1) / (h * h);
+            double ht = 1e-5 * omega;
+            var tm2 = RefValue(omega - 2 * ht); var tm1 = RefValue(omega - ht); var tp1 = RefValue(omega + ht); var tp2 = RefValue(omega + 2 * ht);
+            double em2 = (tm1 / tm2).Phase, em1 = (z / tm1).Phase, ep1 = (tp1 / z).Phase, ep2 = (tp2 / tp1).Phase;
+            double tod = (em2 + ep2 - em1 - ep1) / (2 * ht * ht * ht);   // [phi(2h) - 2 phi(h) + 2 phi(-h) - phi(-2h)] / (2 h^3)
+            return new DispersionPoint { GroupDelayS = gd, GddS2 = gdd, TodS3 = tod, FrameDelayS = gd, FramePhaseRad = z.Phase, PhaseUnknown = false };
+        }
 
         public SurfaceCoefficients Coefficients(double omega)
         {

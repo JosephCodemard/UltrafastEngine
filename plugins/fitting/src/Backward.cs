@@ -117,6 +117,17 @@ namespace UltrafastEngine.Plugins.Fitting
                         pulse = Linearized(pulse, pin, pout, reg, out var cf); clipped = Math.Max(clipped, cf);
                         methods.Add("linearised from the reference run (gain / conversion undone as a filter)");
                     }
+                    if (el.PassSegments.Count > 0)
+                    {
+                        // an amplifier's nonlinear face coatings act inside its passes, between the gain slices: they cannot be undone on their own
+                        string w = "backward: element '" + el.Id + "': the Kerr phase of its nonlinear face coatings (crossed on every pass) is not undone on its own -- "
+                            + (rep.ActiveMode == "identity"
+                                ? "backward.active = \"identity\" passes the element through, faces included, so the reconstructed pulse keeps their Kerr phase; use \"linearized\" with a referencePulse to undo it at the reference pulse's operating point"
+                                : "the linearised filter of the reference run holds it only at the reference pulse's operating point (exact when the pulse to reconstruct is the reference pulse)");
+                        rec.Notes.Add(w);
+                        if (!res.Warnings.Contains(w)) res.Warnings.Add(w);
+                        methods.Add("nonlinear face coatings: Kerr phase " + (rep.ActiveMode == "identity" ? "kept (identity)" : "in the linearised filter"));
+                    }
                 }
                 else if (el.Nonlinear != null)
                 {

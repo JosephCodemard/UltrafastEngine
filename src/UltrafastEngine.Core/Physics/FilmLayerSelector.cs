@@ -2,7 +2,8 @@
 //
 // Main class
 //   FilmLayerSelector   static: Select(layerNames, materialNames, key, origin, what) -> bool[] per layer; FindKey(layerNames, materialNames, layer, keys) -> the
-//                       key of a map (n2M2PerW) that addresses a layer; Describe(...) -> "layer names: H, L; material names: Ta2O5, SiO2".
+//                       key of a map (n2M2PerW) that addresses a layer; IsIndexOnly(layerNames, materialNames, key) -> true for a key that resolves by
+//                       index only; Describe(...) -> "layer names: H, L; material names: Ta2O5, SiO2".
 //
 // A key (a string or a whole number, or an array of them for Select) addresses a layer in this order; the first rule that matches at least one layer wins:
 //   1. the layer name ("H", "L", or the "name" of a layer object), case-insensitive;
@@ -66,13 +67,35 @@ namespace UltrafastEngine.Physics
             return all;
         }
 
-        /// <summary>The key of <paramref name="keys"/> that addresses layer <paramref name="l"/> (the strongest rule first), or null.</summary>
+        /// <summary>The key of <paramref name="keys"/> that addresses layer <paramref name="l"/> (the strongest rule first), or null. A key addresses the
+        /// layers of the first rule that matches any layer, as in <see cref="SelectKey"/>: "2" with a layer named "2" is that layer, not also layer index 2.</summary>
         public static string FindKey(IList<string> layerNames, IList<string> materialNames, int l, IEnumerable<string> keys)
         {
-            var list = keys.ToList();
+            // distinct keys (a repeated key, e.g. from two maps merged by the caller, is the same key; ToDictionary would throw on it)
+            var list = keys.Where(k => k != null).Distinct(StringComparer.Ordinal).ToList();
+            var ruleOf = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var k in list) ruleOf[k] = KeyRule(layerNames, materialNames, k);
             for (int rule = 1; rule <= RuleCount; rule++)
-                foreach (var k in list) if (Matches(rule, k, layerNames, materialNames, l)) return k;
+                foreach (var k in list) if (ruleOf[k] == rule && Matches(rule, k, layerNames, materialNames, l)) return k;
             return null;
+        }
+
+        /// <summary>The first rule (1-4) by which <paramref name="key"/> matches any layer; 0 when it matches none.</summary>
+        private static int KeyRule(IList<string> layerNames, IList<string> materialNames, string key)
+        {
+            for (int rule = 1; rule <= RuleCount; rule++)
+                for (int l = 0; l < layerNames.Count; l++) if (Matches(rule, key, layerNames, materialNames, l)) return rule;
+            return 0;
+        }
+
+        /// <summary>True when <paramref name="key"/> addresses its layers by index only (rule 4): a whole number that is no layer name, material name or
+        /// catalogue alias of the stack. A face seen from inside mirrors such keys and no others (a layer named "2" stays the layer named "2").</summary>
+        public static bool IsIndexOnly(IList<string> layerNames, IList<string> materialNames, string key)
+        {
+            if (!int.TryParse(key, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _)) return false;
+            for (int rule = 1; rule < RuleCount; rule++)
+                for (int l = 0; l < layerNames.Count; l++) if (Matches(rule, key, layerNames, materialNames, l)) return false;
+            return true;
         }
 
         /// <summary>"layer names: H, L; material names: Ta2O5, SiO2" (distinct, in order of first use).</summary>

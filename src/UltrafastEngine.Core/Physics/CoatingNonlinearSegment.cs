@@ -51,6 +51,8 @@ namespace UltrafastEngine.Physics
         public double GroupDelayCarrierS = double.NaN;
         public Func<double, double> GroupDelay;
         public int Invalid;
+        /// <summary>A face in transmission: true at the bins of the grid beyond the substrate's critical angle (no transmitted wave, weight 0); null when none.</summary>
+        public bool[] BeyondCritical;
         public double SolveS;
         public string Source;
     }
@@ -109,6 +111,8 @@ namespace UltrafastEngine.Physics
         public const double WrapWarnFraction = 1e-4;
         /// <summary>Largest angle of incidence (deg) at which a pulse with both components is accepted: s and p are degenerate at 0 deg and close to it.</summary>
         public const double MaxTwoPolarisationAoiDeg = 5;
+        /// <summary>Share of the pulse energy beyond a face's critical angle above which the segment warns.</summary>
+        public const double CriticalWarnFraction = 1e-9;
 
         // ------------------------------------------------------------------ counters (cache misses, for the tests)
         private static long _solveCount, _depthSolveCount, _aoiSolveCount;
@@ -196,7 +200,7 @@ namespace UltrafastEngine.Physics
             var sol = new CoatingSolution
             {
                 N2Leff = nw.N2LeffM3PerW, N2LeffCarrier = nw.N2LeffAtCarrier, Reflectance = Transmission ? double.NaN : nw.ReflectanceAtCarrier, Invalid = nw.Invalid,
-                Transmittance = Transmission ? nw.TransmittanceAtCarrier : double.NaN,
+                Transmittance = Transmission ? nw.TransmittanceAtCarrier : double.NaN, BeyondCritical = nw.BeyondCritical,
                 PeakEnhancement = Enumerable.Range(0, n2.Length).Where(l => n2[l] != 0 || (cl != null && cl[l])).Select(l => nw.LayerPeakEnhancement[l]).DefaultIfEmpty(0).Max(),
                 Source = s.Layers.Count + "-layer stack" + (unset.Count > 0 ? "; no n2 for " + string.Join(", ", unset) + " (catalogue n2 is 0: give n2M2PerW)" : "")
             };
@@ -225,6 +229,27 @@ namespace UltrafastEngine.Physics
             }
             sol.SolveS = sw.Elapsed.TotalSeconds;
             return sol;
+        }
+
+        /// <summary>The s and p solutions mixed by the power shares of the pulse's s and p components: n2 Leff(omega) = f_s n2 Leff_s + (1 - f_s) n2 Leff_p
+        /// (and likewise the reflectance or transmittance at the carrier), for a Kerr-only coating met by both components at oblique incidence. Exact for one
+        /// polarisation (f_s = 0 or 1); for a mixture it gives each component the power-weighted Kerr phase instead of its own.</summary>
+        public static CoatingSolution Mixed(CoatingSolution s, CoatingSolution p, double sShare)
+        {
+            double fs = sShare, fp = 1 - sShare;
+            bool[] beyond = null;
+            if (s.BeyondCritical != null || p.BeyondCritical != null)
+            {
+                int n = s.N2Leff.Length; beyond = new bool[n];
+                for (int i = 0; i < n; i++) beyond[i] = (s.BeyondCritical?[i] ?? false) || (p.BeyondCritical?[i] ?? false);
+            }
+            return new CoatingSolution
+            {
+                N2Leff = s.N2Leff.Select((v, i) => fs * v + fp * p.N2Leff[i]).ToArray(), N2LeffCarrier = fs * s.N2LeffCarrier + fp * p.N2LeffCarrier,
+                PeakEnhancement = Math.Max(s.PeakEnhancement, p.PeakEnhancement), Reflectance = fs * s.Reflectance + fp * p.Reflectance, Transmittance = fs * s.Transmittance + fp * p.Transmittance,
+                GroupDelayCarrierS = s.GroupDelayCarrierS, GroupDelay = s.GroupDelay, Invalid = Math.Max(s.Invalid, p.Invalid), BeyondCritical = beyond,
+                Source = s.Source + string.Format(CultureInfo.InvariantCulture, "; s and p weights mixed by power share (s {0:G4}, p {1:G4})", fs, fp)
+            };
         }
 
         /// <summary>K of <c>carriers.order</c>: a whole number >= 1.</summary>
@@ -259,14 +284,16 @@ namespace UltrafastEngine.Physics
         /// <paramref name="kerrOnly"/>). <paramref name="absorbedJ"/>: the Level 1.5 absorbed energy (J . E), NaN otherwise (then the whole energy change
         /// is absorption).
         /// </summary>
-        public PulseField Run(PulseField p, ICoatingSegmentHost host, ActiveContext ctx, double sign, bool kerrOnly, out double absorbedJ, int index = 0)
+        /// <paramref name="solution"/>: the solution to run with instead of this configuration's own (the s and p weights mixed by power share, for a pulse
+        /// with both components at oblique incidence: <see cref="Mixed"/>); the two-polarisation check is then skipped (the caller made that choice).
+        public PulseField Run(PulseField p, ICoatingSegmentHost host, ActiveContext ctx, double sign, bool kerrOnly, out double absorbedJ, int index = 0, CoatingSolution solution = null)
         {
             absorbedJ = double.NaN;
             bool two = p.Ay.Any(z => z != Complex.Zero);
-            if (two) CheckTwoPolarisations(p, host, sign > 0);
+            if (two && solution == null) CheckTwoPolarisations(p, host, sign > 0);
             var ar = Area(p);
             double area = ar.Item1; string src = ar.Item2;
-            var sol = Solve(p, host);
+            var sol = solution ?? Solve(p, host);
             var sw = Stopwatch.StartNew();
             var q = p;
             double b = 0;
@@ -289,6 +316,20 @@ namespace UltrafastEngine.Physics
                     host.Warnings.Add(Transmission
                         ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:G2} of the pulse energy is at frequencies where n2 Leff exceeds 3 times its carrier value (resonances of the stack); Level 1 is a first-order model and is not reliable there -- check the spectrum against the stack's transmission band", host.Where("coating"), off / tot)
                         : string.Format(CultureInfo.InvariantCulture, "{0}: {1:G2} of the pulse energy is at frequencies where n2 Leff exceeds 3 times its carrier value (band edges, out-of-band resonances of the stack); Level 1 is a first-order, high-reflectance model and is not reliable there -- check the spectrum against the stop band", host.Where("coating"), off / tot));
+            }
+            if (sign > 0 && sol.BeyondCritical != null)
+            {
+                // part of the band meets the face beyond the critical angle: those frequencies are totally reflected (the face's t is 0 there) and get no Kerr weight
+                var sp = p.SpectralIntensity(); double tot = sp.Sum(), cut = 0;
+                for (int i = 0; i < sp.Length && i < sol.BeyondCritical.Length; i++) if (sol.BeyondCritical[i]) cut += sp[i];
+                if (tot > 0 && cut / tot > CriticalWarnFraction)
+                {
+                    var st = Stack();
+                    string msg = string.Format(CultureInfo.InvariantCulture,
+                        "{0}: {1:G3} of the pulse energy is at frequencies that meet this face beyond the critical angle (angle of incidence {2:G6} deg from {3} into {4}): they are totally reflected at the face, so they leave the beam, and the coating's Kerr weight is 0 there (no transmitted wave). Reduce the face's tilt or the wedge so that the whole band reaches the outside",
+                        host.Where("coating"), cut / tot, AoiDeg, st.Incident.Name, st.Substrate.Name);
+                    if (!host.Warnings.Contains(msg)) host.Warnings.Add(msg);
+                }
             }
             if (sol.Invalid > 0) host.Warnings.Add(host.Where("coating") + ": the stack has no finite field at " + sol.Invalid + " frequencies of the grid (material models outside their range); the Kerr weight is 0 there");
             if (sign > 0 && !double.IsNaN(sol.GroupDelayCarrierS)) CheckStackTime(p, sol, host);

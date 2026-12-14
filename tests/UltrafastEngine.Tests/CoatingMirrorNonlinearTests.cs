@@ -125,7 +125,7 @@ namespace UltrafastEngine.Tests
             var cases = new[]
             {
                 (name: "Kerr, s at 45 deg", aoi: 45.0, pol: "s", carriers: (string)null, b: 0.5288715154990139, rms: 12963777257715.824, e: 9.59677375670344E-05),
-                (name: "Level 1 carriers, p at 30 deg", aoi: 30.0, pol: "p", carriers: "level1", b: 0.44397331160138953, rms: 15603286292906.078, e: 1.9497873047375797E-05),
+                (name: "Level 1 carriers, p at 30 deg", aoi: 30.0, pol: "p", carriers: "level1", b: 0.44397331160138953, rms: 15603589905995.19, e: 1.9497906319347076E-05),   // 2026-12-14: the plasma at the pulse carrier, not the lattice centre (were rms 15603286292906.078, e 1.9497873047375797E-05)
                 (name: "Level 1.5 carriers, s at 0 deg", aoi: 0.0, pol: "s", carriers: "level1.5", b: 0.3998634494535941, rms: 36914145691170.086, e: 1.3977111737826482E-05),
             };
             JsonObject Coat(bool nl, string carriers)
@@ -172,7 +172,8 @@ namespace UltrafastEngine.Tests
                 Console.WriteLine("    " + k.name + ": B = " + core.Records[0].BIntegralRad.ToString("G6") + ", field difference " + d.ToString("E2") + ", |r| ratio " + worstMag.ToString("E2") + ", phase residual " + worstPh.ToString("E2") + " rad");
                 Assert.Less(d, 1e-12, k.name + ": core mirror = fitting operator + its reflection");
                 Assert.Close(fit.Records[0].BIntegralRad, core.Records[0].BIntegralRad, 1e-12, 0, k.name + ": B");
-                // the pre-move fitting operator (84f8051) on this stack
+                // the pre-move fitting operator (84f8051) on this stack; the Level 1 carrier row updated on 2026-12-14 when the response context moved to the
+                // pulse carrier (rms width +1.95e-5, energy +1.7e-6: the Drude index and the loss-to-index conversion no longer take the lattice centre)
                 Assert.Close(k.b, fit.Records[0].BIntegralRad, 1e-10, 0, k.name + ": B = the pre-move value");
                 Assert.Close(k.rms, RmsSpectralWidth(fit.Output), 1e-10, 0, k.name + ": rms spectral width = the pre-move value");
                 Assert.Close(k.e, fit.Output.TotalEnergyJ(), 1e-10, 0, k.name + ": output energy = the pre-move value");

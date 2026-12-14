@@ -2782,7 +2782,53 @@
       "properties": {
         "reflectivity": {
           "type": "number",
-          "description": "Power reflectivity R Default: 0.5."
+          "description": "Power reflectivity R (no coating) Default: 0.5."
+        },
+        "coating": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["ar", "efficiency", "gdd", "gddRipple", "ideal", "none", "quarterWave", "stack", "table"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio; with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
+        },
+        "substrate": {
+          "description": "With coating: the material behind the stack (port b's side): a material, a substrate name or {material} Default: material, else FusedSilica."
+        },
+        "medium": {
+          "type": "string",
+          "description": "With coating: the medium in front of the stack (port a's side) Default: Air."
+        },
+        "aoiDeg": {
+          "type": "number",
+          "description": "With coating: angle of incidence on the stack [deg] Default: 45."
+        },
+        "aoiRad": {
+          "type": "number",
+          "description": "With coating: angle of incidence [rad]"
+        },
+        "planeOfIncidenceDeg": {
+          "type": "number",
+          "description": "With coating: s-direction angle from x, 90 (s along y, p along x) or 0 [deg] Default: 90."
+        },
+        "planeOfIncidence": {
+          "$ref": "#/definitions/_any",
+          "description": "Alias of planeOfIncidenceDeg."
         },
         "output": {
           "type": "string",
@@ -3358,6 +3404,48 @@
         "referenceWavelengthM": {
           "type": "number",
           "description": "Expansion wavelength [m] Default: the carrier."
+        },
+        "coating": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["ar", "efficiency", "gdd", "gddRipple", "ideal", "none", "quarterWave", "stack", "table"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Coating stack (name from coatings, or inline): r(omega)^bounces of the stack replaces gdd / tod / fod / reflectance / ripple (together they are an error) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
+        },
+        "substrate": {
+          "description": "With coating: the material behind the stack: a material, a substrate name or {material} Default: FusedSilica."
+        },
+        "aoiDeg": {
+          "type": "number",
+          "description": "With coating: angle of incidence [deg] Default: 0."
+        },
+        "aoiRad": {
+          "type": "number",
+          "description": "With coating: angle of incidence [rad]"
+        },
+        "planeOfIncidenceDeg": {
+          "type": "number",
+          "description": "With coating: s-direction angle from x [deg] Default: 90."
+        },
+        "planeOfIncidence": {
+          "$ref": "#/definitions/_any",
+          "description": "Alias of planeOfIncidenceDeg."
         },
         "id": {
           "type": "string",
@@ -4894,11 +4982,57 @@
       "properties": {
         "edgeWavelengthM": {
           "type": "number",
-          "description": "Wavelength of R = 1/2 [m]"
+          "description": "Wavelength of R = 1/2 (needed without a coating) [m]"
         },
         "edgeWidthM": {
           "type": "number",
-          "description": "10-90 % width of the edge [m] Default: 10e-9."
+          "description": "10-90 % width of the edge (no coating) [m] Default: 10e-9."
+        },
+        "coating": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["ar", "efficiency", "gdd", "gddRipple", "ideal", "none", "quarterWave", "stack", "table"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio (the edge); with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
+        },
+        "substrate": {
+          "description": "With coating: the material behind the stack (port b's side): a material, a substrate name or {material} Default: material, else FusedSilica."
+        },
+        "medium": {
+          "type": "string",
+          "description": "With coating: the medium in front of the stack (port a's side) Default: Air."
+        },
+        "aoiDeg": {
+          "type": "number",
+          "description": "With coating: angle of incidence on the stack [deg] Default: 45."
+        },
+        "aoiRad": {
+          "type": "number",
+          "description": "With coating: angle of incidence [rad]"
+        },
+        "planeOfIncidenceDeg": {
+          "type": "number",
+          "description": "With coating: s-direction angle from x, 90 (s along y, p along x) or 0 [deg] Default: 90."
+        },
+        "planeOfIncidence": {
+          "$ref": "#/definitions/_any",
+          "description": "Alias of planeOfIncidenceDeg."
         },
         "reflectLong": {
           "type": "boolean",
@@ -5046,7 +5180,7 @@
           "description": "Free text."
         }
       },
-      "required": ["edgeWavelengthM", "id", "type"],
+      "required": ["id", "type"],
       "patternProperties": {
         "^_": {}
       },
@@ -8542,11 +8676,57 @@
         },
         "gddFs2": {
           "type": "number",
-          "description": "GDD of the reflected beam [fs^2] Default: 0."
+          "description": "GDD of the reflected beam (no coating) [fs^2] Default: 0."
         },
         "leakGddFs2": {
           "type": "number",
-          "description": "GDD of the leak (substrate) [fs^2] Default: 0."
+          "description": "GDD of the leak (substrate; no coating) [fs^2] Default: 0."
+        },
+        "coating": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["ar", "efficiency", "gdd", "gddRipple", "ideal", "none", "quarterWave", "stack", "table"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio (and gddFs2 / leakGddFs2); with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
+        },
+        "substrate": {
+          "description": "With coating: the material behind the stack (port b's side): a material, a substrate name or {material} Default: material, else FusedSilica."
+        },
+        "medium": {
+          "type": "string",
+          "description": "With coating: the medium in front of the stack (port a's side) Default: Air."
+        },
+        "aoiDeg": {
+          "type": "number",
+          "description": "With coating: angle of incidence on the stack [deg] Default: 45."
+        },
+        "aoiRad": {
+          "type": "number",
+          "description": "With coating: angle of incidence [rad]"
+        },
+        "planeOfIncidenceDeg": {
+          "type": "number",
+          "description": "With coating: s-direction angle from x, 90 (s along y, p along x) or 0 [deg] Default: 90."
+        },
+        "planeOfIncidence": {
+          "$ref": "#/definitions/_any",
+          "description": "Alias of planeOfIncidenceDeg."
         },
         "output": {
           "type": "string",
@@ -11432,11 +11612,57 @@
       "properties": {
         "transmissionP": {
           "type": "number",
-          "description": "Power transmission of x Default: 1."
+          "description": "Power transmission of x (no coating) Default: 1."
         },
         "reflectivityS": {
           "type": "number",
-          "description": "Power reflectivity of y Default: 1."
+          "description": "Power reflectivity of y (no coating) Default: 1."
+        },
+        "coating": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["ar", "efficiency", "gdd", "gddRipple", "ideal", "none", "quarterWave", "stack", "table"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio; with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."
+        },
+        "substrate": {
+          "description": "With coating: the material behind the stack (port b's side): a material, a substrate name or {material} Default: material, else FusedSilica."
+        },
+        "medium": {
+          "type": "string",
+          "description": "With coating: the medium in front of the stack (port a's side) Default: Air."
+        },
+        "aoiDeg": {
+          "type": "number",
+          "description": "With coating: angle of incidence on the stack [deg] Default: 45."
+        },
+        "aoiRad": {
+          "type": "number",
+          "description": "With coating: angle of incidence [rad]"
+        },
+        "planeOfIncidenceDeg": {
+          "type": "number",
+          "description": "With coating: s-direction angle from x, 90 (s along y, p along x) or 0 [deg] Default: 90."
+        },
+        "planeOfIncidence": {
+          "$ref": "#/definitions/_any",
+          "description": "Alias of planeOfIncidenceDeg."
         },
         "output": {
           "type": "string",

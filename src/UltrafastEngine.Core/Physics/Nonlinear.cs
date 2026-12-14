@@ -485,12 +485,12 @@ namespace UltrafastEngine.Physics
             if (plasmas.Count > 1) return null;
             var others = _m.ExtraResponses.Where(r => !(r is PlasmaResponse)).ToList();
             if (others.Count != 0) { user = DeviceResponses.Build(others, out _); if (user == null) return null; }
-            var plasma = plasmas.Count == 1 ? plasmas[0].DeviceForm(_g.OmegaCenter, _g.OmegaAbsolute) : null;
+            var plasma = plasmas.Count == 1 ? plasmas[0].DeviceForm(_g.ReportOmega, _g.OmegaAbsolute) : null;
             bool kerr = !_m.ReplaceKerr && _m.N2 != 0;
             return new EnvelopeDeviceSpec
             {
                 RotationalKernelFreq = rot,
-                Responses = user, Plasma = plasma, Time = _g.Time, TArrivalAtStart = _tArrival0, ElementCarrierGroupDelay = _tauElement, ResponseOmega0 = _g.OmegaCenter,
+                Responses = user, Plasma = plasma, Time = _g.Time, TArrivalAtStart = _tArrival0, ElementCarrierGroupDelay = _tauElement, ResponseOmega0 = _g.ReportOmega,   // the carrier of _k0 (the device kernels pair them)
                 N = _g.N, Scalar = _scalar, K0 = _k0, N2 = kerr ? _m.N2 : 0, RamanFraction = kerr ? _m.EffectiveRamanFraction : 0,
                 RamanKernelFreq = kerr && _m.EffectiveRamanFraction > 0 ? _ramanKernelFreq : null,
                 RamanAnisoFreq = kerr && _m.EffectiveRamanFraction > 0 && !_scalar ? _ramanAnisoFreq : null,
@@ -768,7 +768,7 @@ namespace UltrafastEngine.Physics
                 var ctx = new ResponseContext
                 {
                     T = _g.Time, TArrival = tArr, TLab = _tLab, Z = z, ElementLength = LengthM, Intensity = it, IntensityX = ix, IntensityY = iy,
-                    InstantIntensity = it, Field = null, Omega0 = _g.OmegaCenter, CarrierResolved = false, EffectiveAreaM2 = aeff, ElementId = _id
+                    InstantIntensity = it, Field = null, Omega0 = _g.ReportOmega, CarrierResolved = false, EffectiveAreaM2 = aeff, ElementId = _id
                 };
                 disp = DispersiveResponses.Evaluate(ctx, _m.ExtraResponses, uRe, uIm, false);
             }
@@ -1071,7 +1071,7 @@ namespace UltrafastEngine.Physics
                 var ctx = new ResponseContext
                 {
                     T = g.Time, TArrival = tArr, TLab = _tLab, Z = z, ElementLength = LengthM, Intensity = ienv, IntensityX = ienv, IntensityY = new double[nf],
-                    InstantIntensity = iinst, Field = e, Omega0 = _map.Envelope.OmegaCenter, CarrierResolved = true, EffectiveAreaM2 = aeff, ElementId = _id, N0 = N0
+                    InstantIntensity = iinst, Field = e, Omega0 = _map.Envelope.ReportOmega, CarrierResolved = true, EffectiveAreaM2 = aeff, ElementId = _id, N0 = N0
                 };
                 disp = DispersiveResponses.Evaluate(ctx, _m.ExtraResponses, dnRe, dnIm, false);
             }

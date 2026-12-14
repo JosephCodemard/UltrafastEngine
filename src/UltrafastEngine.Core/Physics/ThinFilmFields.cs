@@ -952,11 +952,14 @@ namespace UltrafastEngine.Physics
         public double TransmittanceAtCarrier;
         /// <summary>Frequencies of the axis where the transfer matrix gave no finite weight (the weight is set to 0 there).</summary>
         public int Invalid;
+        /// <summary>Transmission only: true at the frequencies of the axis that meet the substrate beyond its critical angle (Re(n_s cos theta_s) = 0, no
+        /// transmitted wave: the weight is 0 there); null when there are none.</summary>
+        public bool[] BeyondCritical;
     }
 
     /// <summary>
     /// Level 1 nonlinear response of a multilayer in reflection. An index change dn(z) moves the reflected phase at omega by
-    /// d phi(omega) = (omega / c) int w(z, omega) dn(z) dz, w = n Re[E(z) . E^rev(z) / r] / (n0 cos theta0): the first-order perturbation
+    /// d phi(omega) = (omega / c) int w(z, omega) dn(z) dz, w = Re[N E(z) . E^rev(z) / r] / (n0 cos theta0) (N the complex index of the layer, n its real part): the first-order perturbation
     /// d r = (i k0 / (2 n0 cos theta0)) int d eps E . E^rev dz (reciprocity; E^rev = (Ex, -Ez), fields relative to an incident field of unit vector
     /// amplitude), d phi = Im(d r / r). For |r| = 1 and s light w = n |E|^2 / (n0 cos theta0). The Kerr index of layer l is dn = n2_l I eta(z), with
     /// eta = (n / n0) |E(z, omega_c)|^2 the local intensity over the incident intensity at the carrier, so the coating acts as a thin path with
@@ -989,18 +992,20 @@ namespace UltrafastEngine.Physics
             // eta(z) = (n / n0) s0^2 |E_t|^2, the fields of the solver being relative to a unit tangential incident amplitude
             for (int l = 0; l < nl; l++)
             {
-                var f = sc.Layers[l]; double n = f.N, etaScale = n / n0c * s0 * s0, wScale = n / (n0c * cos0);
+                // the weight takes the complex index N (d eps = 2 N dn for a real index change dn; N = n in a lossless layer), the intensity eta the real n
+                var f = sc.Layers[l]; double n = f.N, etaScale = n / n0c * s0 * s0; Complex wScale = f.Nc / (n0c * cos0);
                 var (cB, cC) = Square(f, sc, s0);
                 res.LayerPeakEnhancement[l] = etaScale * f.PeakIntensity();
-                res.LayerPathM[l] = wScale * (f.SquareProductIntegral(null, cB, cC) / sc.R).Real;
-                res.LayerN2Leff[l] = n2[l] == 0 ? 0 : n2[l] * etaScale * wScale * (f.SquareProductIntegral(f, cB, cC) / sc.R).Real;
+                res.LayerPathM[l] = (wScale * f.SquareProductIntegral(null, cB, cC) / sc.R).Real;
+                res.LayerN2Leff[l] = n2[l] == 0 ? 0 : n2[l] * etaScale * (wScale * f.SquareProductIntegral(f, cB, cC) / sc.R).Real;
                 res.N2LeffAtCarrier += res.LayerN2Leff[l];
                 if (carrierLayer != null && carrierLayer[l])
                 {
                     var r = sc.R; var ff = f;
                     res.CarrierThicknessM += f.ThicknessM;
                     res.CarrierEtaKIntegralM += f.Integrate(y => Math.Pow(Math.Max(0, etaScale * ff.IntensityAt(y)), order));
-                    res.CarrierEtaKPathM += wScale * f.Integrate(y => Math.Pow(Math.Max(0, etaScale * ff.IntensityAt(y)), order) * (ff.SquareAt(y, cB, cC) / r).Real);
+                    var ws = wScale;
+                    res.CarrierEtaKPathM += f.Integrate(y => Math.Pow(Math.Max(0, etaScale * ff.IntensityAt(y)), order) * (ws * ff.SquareAt(y, cB, cC) / r).Real);
                     res.CarrierPeakEnhancement = Math.Max(res.CarrierPeakEnhancement, res.LayerPeakEnhancement[l]);
                 }
             }
@@ -1022,7 +1027,7 @@ namespace UltrafastEngine.Physics
                         var f = s.Layers[l]; var fc = sc.Layers[l];
                         var (cB, cC) = Square(f, s, s0);
                         // eta from the carrier field and n at the carrier; w from n, n0 and r at omega
-                        v += n2[l] * (fc.N / n0c * s0 * s0) * (f.N / (n0 * cos0)) * (f.SquareProductIntegral(fc, cB, cC) / s.R).Real;
+                        v += n2[l] * (fc.N / n0c * s0 * s0) * (f.Nc / (n0 * cos0) * f.SquareProductIntegral(fc, cB, cC) / s.R).Real;
                     }
                 }
                 catch (ArithmeticException) { v = double.NaN; }
@@ -1037,13 +1042,14 @@ namespace UltrafastEngine.Physics
         /// <summary>
         /// The Level 1 weights of a stack in transmission (a coated face), on <paramref name="omegas"/>, with the arguments of <see cref="Weights"/>. An index
         /// change dn(z) moves the phase of the transmitted wave at omega by d phi(omega) = (omega / c) int w_T(z, omega) dn(z) dz with
-        /// w_T = n Re[ s_s^2 (B B_rev + (xi^2 / N^4) C C_rev) / (t n_s cos theta_s) ]: the first-order perturbation of the transmission
+        /// w_T = Re[ N s_s^2 (B B_rev + (xi^2 / N^4) C C_rev) / (t n_s cos theta_s) ] (N the layer's complex index): the first-order perturbation of the transmission
         /// d t / t = (i k0 / (2 n_s cos theta_s)) int d eps E . E_rev dz / t (Lorentz reciprocity, the reverse problem = incidence from the substrate), with
         /// B, C the tangential fields of the forward solution for a unit tangential incident field, B_rev, C_rev those of the reversed stack lit from the
         /// substrate (heights counted from the other side), t the tangential amplitude transmission and s_s = cos theta_s (p) or 1 (s) the tangential
         /// amplitude of a unit vector field in the substrate. A layer matched to both media gives w_T = 1 / cos theta: n2 Leff = n2 L / cos theta, the path of
         /// the beam through the layer. The Kerr index is dn = n2 I eta(z) with the eta of <see cref="Weights"/> (the forward field at the carrier). A
-        /// substrate at total internal reflection transmits nothing: weight 0. Carrier layers: as <see cref="Weights"/> with w_T in the phase path.
+        /// substrate at total internal reflection transmits nothing: weight 0, and the frequencies are listed in <see cref="NonlinearWeights.BeyondCritical"/>
+        /// (the segment warns when the pulse has energy there); below the critical angle the weight is finite. Carrier layers: as <see cref="Weights"/> with w_T in the phase path.
         /// </summary>
         public static NonlinearWeights TransmissionWeights(Material incident, Material substrate, IReadOnlyList<FilmLayer> layers, double[] n2, double thetaRad, bool p,
             double omegaC, double[] omegas, bool[] carrierLayer = null, int order = 1)
@@ -1073,23 +1079,25 @@ namespace UltrafastEngine.Physics
             };
             for (int l = 0; l < nl; l++)
             {
-                var f = sc.Layers[l]; var fr = rc.Layers[nl - 1 - l]; double n = f.N, etaScale = n / n0c * s0 * s0;
+                // the complex index N in the weight (d eps = 2 N dn), the real n in the intensity eta
+                var f = sc.Layers[l]; var fr = rc.Layers[nl - 1 - l]; double n = f.N, etaScale = n / n0c * s0 * s0; Complex nc = f.Nc;
                 var (cB, cC) = Dot(f, sc);
                 res.LayerPeakEnhancement[l] = etaScale * f.PeakIntensity();
-                res.LayerPathM[l] = n * (f.CrossProductIntegral(fr, null, cB, cC) * kc).Real;
-                res.LayerN2Leff[l] = n2[l] == 0 ? 0 : n2[l] * etaScale * n * (f.CrossProductIntegral(fr, f, cB, cC) * kc).Real;
+                res.LayerPathM[l] = (nc * f.CrossProductIntegral(fr, null, cB, cC) * kc).Real;
+                res.LayerN2Leff[l] = n2[l] == 0 ? 0 : n2[l] * etaScale * (nc * f.CrossProductIntegral(fr, f, cB, cC) * kc).Real;
                 res.N2LeffAtCarrier += res.LayerN2Leff[l];
                 if (carrierLayer != null && carrierLayer[l])
                 {
                     var ff = f;
                     res.CarrierThicknessM += f.ThicknessM;
                     res.CarrierEtaKIntegralM += f.Integrate(y => Math.Pow(Math.Max(0, etaScale * ff.IntensityAt(y)), order));
-                    res.CarrierEtaKPathM += n * f.Integrate(y => Math.Pow(Math.Max(0, etaScale * ff.IntensityAt(y)), order) * (ff.CrossAt(y, fr, cB, cC) * kc).Real);
+                    res.CarrierEtaKPathM += f.Integrate(y => Math.Pow(Math.Max(0, etaScale * ff.IntensityAt(y)), order) * (nc * ff.CrossAt(y, fr, cB, cC) * kc).Real);
                     res.CarrierPeakEnhancement = Math.Max(res.CarrierPeakEnhancement, res.LayerPeakEnhancement[l]);
                 }
             }
             var outW = new double[omegas.Length];
-            int invalid = 0;
+            var beyond = new bool[omegas.Length];
+            int invalid = 0, beyondCount = 0;
             Parallel.For(0, omegas.Length, i =>
             {
                 double w = omegas[i];
@@ -1097,6 +1105,13 @@ namespace UltrafastEngine.Physics
                 double v;
                 try
                 {
+                    // beyond the substrate's critical angle no wave is transmitted: weight 0 (the face's t(omega) is 0 there too); just below it the
+                    // weight stays finite (the reverse field scales with n_s cos theta_s, which cancels the 1 / (n_s cos theta_s) of the factor)
+                    var nsw = ThinFilm.ComplexIndex(substrate, w);
+                    if (Math.Abs((nsw * ThinFilm.CosTheta(nsw, xiOf(w))).Real) < 1e-9)
+                    {
+                        beyond[i] = true; System.Threading.Interlocked.Increment(ref beyondCount); outW[i] = 0; return;
+                    }
                     var s = ThinFilmFields.Solve(incident, substrate, layers, w, xiOf(w), p);
                     var r = ThinFilmFields.Solve(substrate, incident, rev, w, xiOf(w), p);
                     var k = Factor(s, w);
@@ -1107,7 +1122,7 @@ namespace UltrafastEngine.Physics
                         var f = s.Layers[l]; var fr = r.Layers[nl - 1 - l]; var fc = sc.Layers[l];
                         var (cB, cC) = Dot(f, s);
                         // eta from the carrier field and n at the carrier; w_T from n, the substrate and t at omega
-                        v += n2[l] * (fc.N / n0c * s0 * s0) * f.N * (f.CrossProductIntegral(fr, fc, cB, cC) * k).Real;
+                        v += n2[l] * (fc.N / n0c * s0 * s0) * (f.Nc * f.CrossProductIntegral(fr, fc, cB, cC) * k).Real;
                     }
                 }
                 catch (ArithmeticException) { v = double.NaN; }
@@ -1116,6 +1131,7 @@ namespace UltrafastEngine.Physics
             });
             res.N2LeffM3PerW = outW;
             res.Invalid = invalid;
+            res.BeyondCritical = beyondCount > 0 ? beyond : null;
             return res;
         }
     }

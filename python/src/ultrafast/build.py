@@ -63,24 +63,48 @@ def loop(kind: str = "ringDown", max_round_trips: Optional[int] = None, toleranc
     return _clean({"kind": kind, "maxRoundTrips": max_round_trips, "tolerance": tolerance})
 
 
-def beam_splitter(id: str, reflectivity: float = 0.5, output: Optional[str] = None, **extra) -> Dict[str, Any]:
-    """A lossless 2x2 splitter, c = t a - r b, d = r a + t b. ``output`` is the port a Sequential system keeps."""
-    return _clean({"id": id, "type": "beamSplitter", "reflectivity": reflectivity, "output": output, **extra})
+def _splitter_coating(coating: Any, substrate: Any, aoi_deg: Optional[float], plane_of_incidence_deg: Optional[float], medium: Optional[str]) -> Dict[str, Any]:
+    return {"coating": coating, "substrate": substrate, "aoiDeg": aoi_deg, "planeOfIncidenceDeg": plane_of_incidence_deg, "medium": medium}
 
 
-def polarizing_splitter(id: str, transmission_p: Optional[float] = None, reflectivity_s: Optional[float] = None, output: Optional[str] = None, **extra) -> Dict[str, Any]:
-    """A polarising splitter: x mostly to port c, y mostly to port d."""
-    return _clean({"id": id, "type": "polarizingSplitter", "transmissionP": transmission_p, "reflectivityS": reflectivity_s, "output": output, **extra})
+def beam_splitter(id: str, reflectivity: Optional[float] = None, output: Optional[str] = None, *, coating: Any = None, substrate: Any = None,
+                  aoi_deg: Optional[float] = None, plane_of_incidence_deg: Optional[float] = None, medium: Optional[str] = None, **extra) -> "T.BeamSplitterElement":
+    """A 2x2 splitter, c = t a - r b, d = r a + t b; ``reflectivity`` is R (the engine's default 0.5). ``output`` is the port a Sequential
+    system keeps. ``coating`` (a name from the system's coatings, or :func:`coating_stack` / :func:`coating_quarter_wave`) replaces
+    ``reflectivity``: the stack's complex r and t at every wavelength, between ``medium`` (port a's side, default Air) and ``substrate``
+    (port b's side: a material or a substrate name, default the splitter's ``material``, else FusedSilica) at ``aoi_deg`` (default 45);
+    ``plane_of_incidence_deg`` 90 (default: s along y, p along x) or 0. Giving both ``coating`` and ``reflectivity`` is an error."""
+    return _clean({"id": id, "type": "beamSplitter", "reflectivity": reflectivity, "output": output,
+                   **_splitter_coating(coating, substrate, aoi_deg, plane_of_incidence_deg, medium), **extra})
 
 
-def leak_mirror(id: str, transmission: float = 0.01, gdd_fs2: Optional[float] = None, leak_gdd_fs2: Optional[float] = None, output: Optional[str] = None, **extra) -> Dict[str, Any]:
-    """A mirror whose leak is a port (``out``, ``leak``)."""
-    return _clean({"id": id, "type": "leakMirror", "transmission": transmission, "gddFs2": gdd_fs2, "leakGddFs2": leak_gdd_fs2, "output": output, **extra})
+def polarizing_splitter(id: str, transmission_p: Optional[float] = None, reflectivity_s: Optional[float] = None, output: Optional[str] = None, *,
+                        coating: Any = None, substrate: Any = None, aoi_deg: Optional[float] = None, plane_of_incidence_deg: Optional[float] = None,
+                        medium: Optional[str] = None, **extra) -> "T.PolarizingSplitterElement":
+    """A polarising splitter: x mostly to port c, y mostly to port d. ``coating`` (with ``substrate``, ``aoi_deg``, ``plane_of_incidence_deg``,
+    ``medium``, as in :func:`beam_splitter`) gives the stack's s and p coefficients instead of ``transmission_p`` / ``reflectivity_s``."""
+    return _clean({"id": id, "type": "polarizingSplitter", "transmissionP": transmission_p, "reflectivityS": reflectivity_s, "output": output,
+                   **_splitter_coating(coating, substrate, aoi_deg, plane_of_incidence_deg, medium), **extra})
 
 
-def dichroic(id: str, edge_wavelength_m: float, edge_width_m: Optional[float] = None, reflect_long: Optional[bool] = None, output: Optional[str] = None, **extra) -> Dict[str, Any]:
-    """A spectral splitter: port d reflects one side of the edge, port c transmits the other."""
-    return _clean({"id": id, "type": "dichroic", "edgeWavelengthM": edge_wavelength_m, "edgeWidthM": edge_width_m, "reflectLong": reflect_long, "output": output, **extra})
+def leak_mirror(id: str, transmission: Optional[float] = None, gdd_fs2: Optional[float] = None, leak_gdd_fs2: Optional[float] = None, output: Optional[str] = None, *,
+                coating: Any = None, substrate: Any = None, aoi_deg: Optional[float] = None, plane_of_incidence_deg: Optional[float] = None,
+                medium: Optional[str] = None, **extra) -> "T.LeakMirrorElement":
+    """A mirror whose leak is a port (``out``: the reflection, which continues; ``leak``: the transmission). ``transmission`` defaults to 0.01 in
+    the engine. ``coating`` (as in :func:`beam_splitter`, ``aoi_deg`` defaults to 45) gives r and t of the stack instead of ``transmission``,
+    ``gdd_fs2`` and ``leak_gdd_fs2``."""
+    return _clean({"id": id, "type": "leakMirror", "transmission": transmission, "gddFs2": gdd_fs2, "leakGddFs2": leak_gdd_fs2, "output": output,
+                   **_splitter_coating(coating, substrate, aoi_deg, plane_of_incidence_deg, medium), **extra})
+
+
+def dichroic(id: str, edge_wavelength_m: Optional[float] = None, edge_width_m: Optional[float] = None, reflect_long: Optional[bool] = None, output: Optional[str] = None, *,
+             coating: Any = None, substrate: Any = None, aoi_deg: Optional[float] = None, plane_of_incidence_deg: Optional[float] = None,
+             medium: Optional[str] = None, **extra) -> "T.DichroicElement":
+    """A spectral splitter: port d reflects one side of the edge, port c transmits the other. Give either the logistic edge
+    (``edge_wavelength_m``, ``edge_width_m``, ``reflect_long``) or a ``coating`` (an edge filter's stack, as in :func:`beam_splitter`), whose
+    complex r(omega) and t(omega) carry the edge's phase and group delay."""
+    return _clean({"id": id, "type": "dichroic", "edgeWavelengthM": edge_wavelength_m, "edgeWidthM": edge_width_m, "reflectLong": reflect_long, "output": output,
+                   **_splitter_coating(coating, substrate, aoi_deg, plane_of_incidence_deg, medium), **extra})
 
 
 def delay(id: str, delay_s: Optional[float] = None, length_m: Optional[float] = None, tilt_x_rad: Optional[float] = None, tilt_y_rad: Optional[float] = None,
@@ -184,9 +208,19 @@ def grating_pair(id: str, lines_per_mm: float, aoi_deg: float, separation_m: flo
             "order": order, "passes": passes, "efficiency": efficiency, **extra}  # type: ignore[typeddict-item]  # extra keys are free-form
 
 
-def chirped_mirror(id: str, gdd_s2: float, bounces: int = 1, reflectance: float = 0.999, tod_s3: float = 0.0, **extra) -> "T.ChirpedMirrorElement":
-    """Dispersive mirror (GDD/TOD per bounce). ``extra``: e.g. ``rippleGddFs2=30, ripplePeriodNm=25, complementaryPairs=True``."""
-    return _clean({"id": id, "type": "chirpedMirror", "gddS2": gdd_s2, "todS3": tod_s3, "bounces": bounces, "reflectance": reflectance, **extra})
+def chirped_mirror(id: str, gdd_s2: Optional[float] = None, bounces: int = 1, reflectance: Optional[float] = None, tod_s3: Optional[float] = None, *,
+                   coating: Any = None, substrate: Any = None, aoi_deg: Optional[float] = None, **extra) -> "T.ChirpedMirrorElement":
+    """Dispersive mirror (GDD/TOD per bounce; ``reflectance`` per bounce, 0.999 when not given). ``extra``: e.g. ``rippleGddFs2=30,
+    ripplePeriodNm=25, complementaryPairs=True``. ``coating`` (a stack: a name from the system's coatings or :func:`coating_stack`) gives the
+    mirror's reflection r(omega)^bounces instead (its phase, group delay and reflectance), on ``substrate`` (default FusedSilica) at ``aoi_deg``
+    (default 0); together with ``gdd_s2``, ``tod_s3`` or ``reflectance`` it is an error."""
+    if coating is None:
+        if gdd_s2 is None:
+            raise TypeError("chirped_mirror needs gdd_s2 (s^2 per bounce) or a coating")
+        if reflectance is None:
+            reflectance = 0.999
+    return _clean({"id": id, "type": "chirpedMirror", "gddS2": gdd_s2, "todS3": tod_s3, "bounces": bounces, "reflectance": reflectance,
+                   "coating": coating, "substrate": substrate, "aoiDeg": aoi_deg, **extra})
 
 
 def aperture(id: str, radius_m: Optional[float] = None, beam_radius_m: Optional[float] = None, *, half_width_x_m: Optional[float] = None,

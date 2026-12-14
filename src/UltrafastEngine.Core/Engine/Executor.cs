@@ -273,7 +273,7 @@ namespace UltrafastEngine.Engine
             }
 
             el.Prepare?.Invoke(pulse, rec);
-            double faceB = 0;
+            double faceB = 0, faceBAvg = 0;
             // a nonlinear coating (coating.nonlinear of a mirror, an interface or a face) runs before its surface's term in Pre or Post: the linear terms
             // before it, the segment, the rest
             PulseField ApplyWithSegments(PulseField pin, List<LinearTerm> terms, bool post)
@@ -288,13 +288,32 @@ namespace UltrafastEngine.Engine
                     from = Math.Max(from, at);
                     var sctx = new ActiveContext { Run = cr, Element = el, Record = rec, Result = res, Index = ei, Path = path, InputPort = st.InputPort, InGraph = cr.Graph?.IsBranched == true, ArrivalS = arrival, Cancel = cancel };
                     var host = slot.Segment.Host(rec.Values, rec.Notes, res.Warnings);
-                    double eSeg = pin.TotalEnergyJ();
+                    double eSeg = pin.TotalEnergyJ(), shape = KerrShapeFactor(pin), nSeg = PhotonNumber(pin);
                     pin = slot.Segment.Execute(sctx, pin, host, out double absorbed);
                     double lost = eSeg - pin.TotalEnergyJ();
-                    if (double.IsNaN(absorbed)) sctx.Energy("absorption", lost);
+                    // the carriers absorb. A Kerr-only coating conserves the energy without self-steepening and the photon number with it (the
+                    // shock term moves energy between frequencies at a fixed photon number): the energy change is booked as "self-steepening" or
+                    // "numerical", and a change of the conserved quantity above KerrConservationTolerance is a warning (a solver or model fault)
+                    if (!slot.Segment.HasCarriers)
+                    {
+                        bool ss = slot.Segment.SelfSteepening;
+                        sctx.Energy(ss ? "self-steepening" : "numerical", lost);
+                        double drift = ss ? (nSeg > 0 ? (nSeg - PhotonNumber(pin)) / nSeg : 0) : (eSeg > 0 ? lost / eSeg : 0);
+                        if (Math.Abs(drift) > KerrConservationTolerance)
+                        {
+                            string w = string.Format(CultureInfo.InvariantCulture,
+                                "Element '{0}' {1}: the Kerr-only coating changed the {2} by {3:G3} of its input (more than {4:G1}; it conserves the {2}{5}). The segment's result is in doubt: tighten grid.tolerance, refine the grid, or report the case.",
+                                el.Id, slot.Segment.KeyPath, ss ? "photon number" : "energy", drift, KerrConservationTolerance, ss ? " with self-steepening" : " without self-steepening");
+                            if (!res.Warnings.Contains(w)) res.Warnings.Add(w);
+                        }
+                    }
+                    else if (double.IsNaN(absorbed)) sctx.Energy("absorption", lost);
                     else { sctx.Energy("absorption", absorbed); sctx.Energy("transmitted (free carriers)", lost - absorbed); }
                     faceB += host.BIntegralRad;
-                    if (host.BIntegralRad != 0) path.PhaseKnown = false;
+                    // a thin segment: the pulse-averaged B is the peak B times the entry pulse's shape factor sum P^2 / (sum P max P)
+                    faceBAvg += host.BIntegralRad * shape;
+                    // the Kerr phase and the carriers' Drude phase change the carrier phase by an amount the path ledger does not hold
+                    if (host.BIntegralRad != 0 || slot.Segment.HasCarriers) path.PhaseKnown = false;
                     rec.Terms.Add(slot.Segment.Description);
                     if (tail != null) rec.Notes.Add("delayed-light tail: the nonlinear coating acts on the main field only; the tail passes the surface's linear terms");
                 }
@@ -469,6 +488,11 @@ namespace UltrafastEngine.Engine
             if (splitNarrow) pulse = ApplyLinear(tail, pulse, narrowHalf, AxisOf(pulse.Grid), rec, ref own, AxisOf, cr.Run.Grid.TailExactSteps);
             pulse = ApplyWithSegments(pulse, el.Post, true);
             rec.BIntegralRad += faceB;
+            if (faceB != 0)   // a negative n2 gives a negative B: the pulse-averaged values are summed with their sign
+            {
+                rec.BIntegralPulseAveragedRad = (double.IsNaN(rec.BIntegralPulseAveragedRad) ? 0 : rec.BIntegralPulseAveragedRad) + faceBAvg;
+                rec.BIntegralBeamAveragedRad = 0.5 * rec.BIntegralPulseAveragedRad;   // Gaussian beam: int I^2 dA / int I dA = I0 / 2
+            }
             st.ZSnap?.Finish(rec, pulse); st.ZSnap = null;
             if (tail != null && !ReferenceEquals(pulse.Grid, tail.Main))
             {
@@ -757,6 +781,19 @@ namespace UltrafastEngine.Engine
         /// <summary>Dispersion of a term as reported: the carrier phase removed from the field is the one at the grid centre (the phase
         /// anchor of <see cref="OmegaAxis"/>); the group delay removed (the frame), the arrival time and the dispersion (GDD, TOD) are those
         /// at the pulse carrier, <see cref="FrequencyGrid.FrameOmega"/> (WP P9).</summary>
+        /// <summary>Largest relative change of the conserved quantity (energy, or photon number with self-steepening) of a Kerr-only nonlinear coating
+        /// before a warning.</summary>
+        internal const double KerrConservationTolerance = 1e-6;
+
+        /// <summary>Sum over omega &gt; 0 of (|Ax|^2 + |Ay|^2) / omega: proportional to the photon number (the constant cancels in ratios).</summary>
+        internal static double PhotonNumber(PulseField p)
+        {
+            double s = 0; var om = p.Grid.OmegaAbsolute;
+            for (int i = 0; i < om.Length; i++)
+                if (om[i] > 0) s += (p.Ax[i].Real * p.Ax[i].Real + p.Ax[i].Imaginary * p.Ax[i].Imaginary + p.Ay[i].Real * p.Ay[i].Real + p.Ay[i].Imaginary * p.Ay[i].Imaginary) / om[i];
+            return s;
+        }
+
         internal static DispersionPoint Reported(LinearTerm t, FrequencyGrid g)
         {
             var d = t.DispersionAt(g.OmegaCenter);
@@ -950,7 +987,7 @@ namespace UltrafastEngine.Engine
             Combine(seg.Background, pos, out var phX, out var ampX, out var phYp, out var ampYp);
             // WP X2: a cubic-anisotropic (m3m) Kerr medium runs both components (the XPW starts from zero y); everything else stays scalar (x)
             bool vector = seg.Medium.HasCubicAnisotropy;
-            var prob = new FieldProblem(map, seg.Medium, seg.Beam, seg.LengthM, phX, ampX, arrival, tauEl, id, phYp, ampYp, vector) { N0 = seg.Material.IndexAt(g.OmegaCenter) };
+            var prob = new FieldProblem(map, seg.Medium, seg.Beam, seg.LengthM, phX, ampX, arrival, tauEl, id, phYp, ampYp, vector) { N0 = seg.Material.IndexAt(g.ReportOmega) };   // the index at the pulse carrier, where the responses are evaluated
             int nf = map.Field.N;
             var e0 = map.ToField(p.Ax);
             if (vector) e0 = e0.Concat(map.ToField(p.Ay)).ToArray();

@@ -60,7 +60,8 @@ they are placed.
 Every linear term carries a **mechanism** tag -- `dispersion`, `absorption`, `fresnel`, `coating`, `clip`,
 `scatter`, `grating`, `filter`, `polarization`, `transmission`, `ghost`, `custom` -- and the energy each removes is
 booked to it. Inside nonlinear segments the energy change is booked as `absorption` (absorbing medium or
-user responses), `raman+numerical` or `numerical`. Other entries have their own names: `ASE (spontaneous emission)`
+user responses), `raman+numerical` or `numerical`; a Kerr-only nonlinear coating books its change as `self-steepening` (it keeps the
+photon number, not the energy) or, without self-steepening, `numerical`. Other entries have their own names: `ASE (spontaneous emission)`
 and `from pump (aux)` (energy brought in, negative), `harmonics (out of band)` (carrier-resolved field), `to <field>`
 (by-products of a crystal), `mode mismatch`, `virtual output <port>`, `left in loop` and `earlier passes` (loops) in
 Branched systems. The sum of the loss budget equals the input minus output energy exactly.

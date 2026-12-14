@@ -269,6 +269,49 @@ namespace UltrafastEngine.Tests
             }
         }
 
+        /// <summary>A prepared plasma with the carrier-value operator (frequencyResolved: false) on grids whose lattice centre is snapped away from the
+        /// pulse carrier. Output / input (with / without the plasma) is exp(i k0 L Δn) at every bin, so Δn is read back exactly.</summary>
+        [Test(Reference = "Drude index at the pulse carrier: Δn = -N_e / (2 n0 N_c (1 + 1/(ω0 τ)²)), Im Δn = -Re Δn / (ω0 τ), N_c = ε0 m_e ω0² / e² at the requested carrier ω0 (Couairon & Mysyrowicz, Phys. Rep. 441, 47 (2007), eq. 6 and 15)",
+            Tolerance = "1e-9 relative on Re and Im Δn (solver tolerance 1e-12); the grids with different lattice offsets agree to 1e-9")]
+        public void Plasma_CarrierValue_UsesThePulseCarrier_NotTheLatticeCentre()
+        {
+            // Regression note (2026-12-14), measured before the fix: the response context passed omega0 = grid.OmegaCenter (the snapped lattice centre)
+            // to the plasma while the solver used k0 at grid.ReportOmega (the pulse carrier). Lattice centre / carrier - 1 = -3.64e-3 (n 1024, 200 fs) and
+            // +8.37e-4 (n 2048, 230 fs): Re dn was off this value by +7.32e-3 and -1.67e-3, Im dn by +1.10e-2 and -2.51e-3 (N_c ~ w^2 and the collision
+            // factor taken at the lattice centre), so the two snapped grids disagreed by 9.0e-3 in Re dn; the unsnapped grid agreed to 6.5e-13.
+            double rho = 5e23, L = 1e-3, tauC = 20e-15, n0 = 1.45, lam = 1030e-9, w0 = 2 * Math.PI * Cc / lam;
+            RunResult Run(double d, bool snap, int n, double win)
+            {
+                var ion = O("model", "mpi", "sigmaK", 0.0, "photons", 6, "bandGapEv", 9.0, "neutralDensityM3", 2e28, "electronDensityM3", d, "collisionTimeS", tauC,
+                    "recombinationTimeS", 1e30, "avalanche", false, "frequencyResolved", false, "skipNegligible", false);
+                var o = O("format", "ultrafast-system", "version", 2, "name", "t", "materials", O("m", FlatMaterial(0.0, n0)));
+                o.Set("elements", A(O("id", "cell", "type", "bulk", "material", "m", "lengthM", L, "beam", O("kind", "constant", "areaM2", 1e-7), "ionization", ion)));
+                return Go(SystemDescription.FromJson(o), Spec(Gauss(lam, 30e-15, 1e-9), O("physics", O("selfSteepening", false), "stepper", O("tolerance", 1e-12),
+                    "grid", O("auto", false, "n", n, "windowS", win, "snapCarrier", snap))));
+            }
+            double rhoC = Eps0 * Me * w0 * w0 / (E0 * E0), wt = w0 * tauC, k0 = w0 / Cc;
+            double dRe = -rho / (2 * n0 * rhoC) / (1 + 1 / (wt * wt)), dIm = -dRe / wt;
+            var got = new System.Collections.Generic.List<(double re, double im)>();
+            foreach (var (snap, n, win) in new[] { (true, 1024, 200e-15), (true, 2048, 230e-15), (false, 1024, 200e-15) })
+            {
+                var with = Run(rho, snap, n, win); var without = Run(0, snap, n, win);
+                var g = with.Output.Grid;
+                double off = Math.Abs(g.OmegaCenter / g.ReportOmega - 1);
+                Console.WriteLine("    snap " + snap + ", n " + n + ", window " + (win * 1e15).ToString("F0") + " fs: lattice centre / carrier - 1 = " + (g.OmegaCenter / g.ReportOmega - 1).ToString("E3"));
+                Assert.Close(w0, g.ReportOmega, 1e-12, 0, "the reported carrier is the requested one");
+                if (snap) Assert.Greater(off, 5e-4, "the lattice centre is snapped well away from the carrier");
+                int j = Enumerable.Range(0, g.N).OrderByDescending(i => without.Output.Ax[i].Magnitude).First();
+                var z = System.Numerics.Complex.Log(with.Output.Ax[j] / without.Output.Ax[j]);
+                double re = z.Imaginary / (k0 * L), im = -z.Real / (k0 * L);
+                Console.WriteLine("    Re dn " + re.ToString("R") + " (" + (re / dRe - 1).ToString("E2") + "), Im dn " + im.ToString("R") + " (" + (im / dIm - 1).ToString("E2") + ")");
+                Assert.Close(dRe, re, 1e-9, 0, "Re dn = -N_e / (2 n0 N_c (1 + 1/(w tau)^2)) with N_c at the carrier");
+                Assert.Close(dIm, im, 1e-9, 0, "Im dn = -Re dn / (w tau) at the carrier");
+                got.Add((re, im));
+            }
+            Assert.Greater(Math.Abs(got[0].re), 0, "measurable");
+            for (int i = 1; i < got.Count; i++) { Assert.Close(got[0].re, got[i].re, 1e-9, 0, "Re dn independent of the lattice offset"); Assert.Close(got[0].im, got[i].im, 1e-9, 0, "Im dn independent of the lattice offset"); }
+        }
+
         [Test(Reference = "the same Drude filter in the radial spatial model (a uniform plasma commutes with diffraction): energy transmission", Tolerance = "1e-7")]
         public void Plasma_FixedDensity_SpatialModel_AppliesTheSameDrudeFilter()
         {

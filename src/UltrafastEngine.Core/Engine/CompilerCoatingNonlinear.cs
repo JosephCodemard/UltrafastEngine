@@ -39,8 +39,6 @@ namespace UltrafastEngine.Engine
             var nl = coatingJson["nonlinear"];
             if (nl.Kind != JsonKind.Object) throw new JsonException(where + " must be an object {n2M2PerW, carriers, selfSteepening, areaM2 | beamRadiusM}.");
             var o = nl.AsObject();
-            // a face seen from inside: its layers run in reverse, so a layer index (counted from the outside) is mirrored
-            if (reversed && stack != null) o = MirrorLayerIndices(o, stack.Layers.Count);
             if (stack == null) throw new JsonException(where + ": needs a coating of kind \"stack\" or \"quarterWave\".");
             // the stack as the core thin-film code sees it: layers from the incident medium, with names (a layer's "name", else its material)
             var names = new List<string>();
@@ -52,6 +50,9 @@ namespace UltrafastEngine.Engine
                 if (lj != null && lj0 < lj.Count && lj[lj0].Kind == JsonKind.Object) nm = lj[lj0].AsObject().GetString("name", null);
                 names.Add(nm ?? stack.Layers[l].Material.Name);
             }
+            // a face seen from inside: its layers run in reverse, so a key that addresses a layer by its index (counted from the outside) is mirrored;
+            // a key that is a layer or material name (even one of digits only) is not
+            if (reversed) o = MirrorLayerIndices(o, stack.Layers.Count, names, stack.Layers.Select(x => x.Material.Name).ToList(), where);
             var fs = new FilmStack { Incident = incident, Substrate = substrate, Layers = stack.Layers.ToList(), LayerNames = names };
             if (fs.Layers.Count == 0) throw new JsonException(where + ": the coating has no layers.");
             var n2Spec = o.Has("n2M2PerW") ? o["n2M2PerW"] : null;
@@ -151,14 +152,28 @@ namespace UltrafastEngine.Engine
         }
 
         /// <summary>A copy of a nonlinear spec with every layer index (keys of n2M2PerW, carriers.material) counted from the other end of a stack of
-        /// <paramref name="count"/> layers: a back face lists its layers from the outside, the light meets them from inside.</summary>
-        private static JsonObject MirrorLayerIndices(JsonObject o, int count)
+        /// <paramref name="count"/> layers: a back face lists its layers from the outside, the light meets them from inside. Only keys that address a layer
+        /// by its index are mirrored (<see cref="FilmLayerSelector.IsIndexOnly"/>): a layer or material name made of digits keeps naming its layer.</summary>
+        private static JsonObject MirrorLayerIndices(JsonObject o, int count, IList<string> layerNames, IList<string> materialNames, string where)
         {
-            bool IsIndex(string k, out int i) => int.TryParse(k, NumberStyles.None, CultureInfo.InvariantCulture, out i);
+            string Range(string k) => where + ": layer index " + k + " is outside the stack's " + count + " layers (indices 0 to " + (count - 1) + ", counted from the incident side as the coating lists them). "
+                + FilmLayerSelector.Describe(layerNames, materialNames) + ". Use an index from 0 to " + (count - 1) + " or a layer or material name.";
+            bool IsIndex(string k, out int i)
+            {
+                i = -1;
+                if (!(FilmLayerSelector.IsIndexOnly(layerNames, materialNames, k) && int.TryParse(k, NumberStyles.None, CultureInfo.InvariantCulture, out i))) return false;
+                if (i >= count) throw new JsonException(Range(k));
+                return true;
+            }
             JsonValue Sel(JsonValue v)
             {
                 if (v == null) return null;
-                if (v.Kind == JsonKind.Number) return (double)(count - 1 - (int)Math.Round(v.AsDouble()));
+                if (v.Kind == JsonKind.Number)
+                {
+                    long k = (long)Math.Round(v.AsDouble());
+                    if (k < 0) throw new JsonException(Range(k.ToString(CultureInfo.InvariantCulture)));
+                    return IsIndex(k.ToString(CultureInfo.InvariantCulture), out _) ? (JsonValue)(double)(count - 1 - k) : v;
+                }
                 if (v.Kind == JsonKind.String && IsIndex(v.AsString(), out int i)) return (count - 1 - i).ToString(CultureInfo.InvariantCulture);
                 if (v.Kind == JsonKind.Array) return new JsonArray(v.AsArray().Select(Sel).ToArray());
                 return v;

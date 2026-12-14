@@ -693,7 +693,12 @@ namespace UltrafastEngine.Gain
                 if (Faces == null) return;
                 // a nonlinear face coating (Kerr, Level 1 carriers) acts on the field arriving at the face, before its transfer
                 double segLost = Faces.RunSegment(ctx, ax, ay, g, repOut, rev, entry, ref B);
-                if (segLost != 0) faceLoss["absorption"] = (faceLoss.TryGetValue("absorption", out var a) ? a : 0) + segLost;
+                // the carriers absorb; a Kerr-only coating conserves the photon number with self-steepening (booked as such), the energy without (numerical)
+                var fseg = Faces.Segment(rev, entry);
+                string segMech = fseg?.HasCarriers == true ? "absorption" : fseg?.SelfSteepening == true ? "self-steepening" : "numerical";
+                if (segLost != 0) faceLoss[segMech] = (faceLoss.TryGetValue(segMech, out var a) ? a : 0) + segLost;
+                // a nonlinear coating changes the carrier phase by an amount the path ledger does not hold (as on a mirror or a face of a passive element)
+                if (Faces.Segment(rev, entry) != null) ctx.PhaseLost = true;
                 foreach (var kv in Faces.Apply(ax, ay, g, rev, entry)) faceLoss[kv.Key] = (faceLoss.TryGetValue(kv.Key, out var v) ? v : 0) + kv.Value;
             }
             void CrystalPass(bool rev) { Face(rev, true); var stp = gc.Pass1D(ax, ay, gd, S.Spm ? S.N2 : 0, K, rev); B += stp.BIntegralRad; gained += stp.EnergyGainedJ; aseJ += stp.AseSeedJ; Face(rev, false); }

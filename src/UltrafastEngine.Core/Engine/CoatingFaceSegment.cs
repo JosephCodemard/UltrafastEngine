@@ -9,7 +9,8 @@
 //   CoatingFaceSegment  the s and p configurations of one coating at its carrier angle, the polarisation basis (B maps (Ex, Ey) to (Es, Ep)), the
 //                       compile key; Execute(ActiveContext, PulseField, CoreSegmentHost, out absorbedJ): picks s or p from the pulse (a pulse that is
 //                       one of them is rotated into it, run as a single component and rotated back; a mixed pulse runs in the lab frame with the s
-//                       weights, an error above 5 deg as the fitting operator); Invert(PulseField, host, ctx) (Kerr with -n2, carriers passed through);
+//                       weights up to 5 deg, above it with the s and p weights mixed by power share (CoatingNonlinearSegment.Mixed, a warning) or, with
+//                       carriers, an error); Invert(PulseField, host, ctx) (Kerr with -n2, carriers passed through);
 //                       BPerWAtCarrier / BPerWAtCarrierP and BPerW(pulse) (k0 n2 Leff / A, rad/W, s or p of the pulse: the grid planner's B
 //                       estimate; NaN when the area is known only at run time); KeyPath (messages), Transmission.
 //   CoreSegmentHost     ICoatingSegmentHost on an element record: notes "coating.nonlinear (what)", warnings "Element 'id' coating.nonlinear (what)",
@@ -18,6 +19,7 @@
 // Docs: docs/reference/components.md (mirror / interface: nonlinear coating), docs/plugins/coatings.md#level-1-nonlinear-coating.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using UltrafastEngine.Materials;
@@ -54,13 +56,17 @@ namespace UltrafastEngine.Engine
         /// <summary>True: a face in transmission.</summary>
         public bool Transmission { get; set; }
         public bool HasCarriers { get; set; }
+        /// <summary>True when the Kerr term includes self-steepening (coating.nonlinear selfSteepening, default true): the segment then conserves the photon
+        /// number, not the energy (Executor books the energy change as "self-steepening").</summary>
+        public bool SelfSteepening => S?.SelfSteepening ?? false;
         public string Description { get; set; }
         /// <summary>k0 n2 Leff(omega_c) / A (rad/W) of s, for the grid planner; NaN when the area is not known at compile time.</summary>
         public double BPerWAtCarrier { get; set; } = double.NaN;
         /// <summary>The same for p.</summary>
         public double BPerWAtCarrierP { get; set; } = double.NaN;
 
-        /// <summary>k0 n2 Leff / A (rad/W) for this pulse: p's when the pulse is p at this surface, s's otherwise (a mixed pulse runs with the s weights);
+        /// <summary>k0 n2 Leff / A (rad/W) for this pulse: p's when the pulse is p at this surface, s's when it is s; a mixed pulse: s's up to 5 deg, the
+        /// power-share mixture above (as the run);
         /// NaN when the area is known only at run time (the grid planner then leaves the coating out).</summary>
         public double BPerW(PulseField p)
         {
@@ -71,7 +77,21 @@ namespace UltrafastEngine.Engine
                 var es = Basis[0] * p.Ax[i] + Basis[1] * p.Ay[i]; var ep = Basis[2] * p.Ax[i] + Basis[3] * p.Ay[i];
                 ws += es.Real * es.Real + es.Imaginary * es.Imaginary; wp += ep.Real * ep.Real + ep.Imaginary * ep.Imaginary;
             }
-            return ws <= PureShare * (ws + wp) && wp > 0 ? BPerWAtCarrierP : BPerWAtCarrier;
+            double tot = ws + wp;
+            if (!(tot > 0) || wp <= PureShare * tot) return BPerWAtCarrier;
+            if (ws <= PureShare * tot) return BPerWAtCarrierP;
+            // both components: the s weights near normal incidence, the power-share mixture above (as Run)
+            return Math.Abs(S?.AoiDeg ?? 0) <= CoatingNonlinearSegment.MaxTwoPolarisationAoiDeg ? BPerWAtCarrier : (ws * BPerWAtCarrier + wp * BPerWAtCarrierP) / tot;
+        }
+
+        /// <summary>The size of the power-share approximation for a mixed pulse: returns |G_s - G_p| / G_mix and in <paramref name="err"/> the larger relative
+        /// difference between the mixed phase and the exact phase of the pure s or pure p component, max(f_p, f_s) |G_s - G_p| / G_mix, with G_mix =
+        /// f_s G_s + f_p G_p (n2 Leff at the carrier) -- the difference between the mixed run's B and an s-only or p-only run's B at the same power.</summary>
+        public static double MixedSpread(double gs, double gp, double fs, out double err)
+        {
+            double gm = fs * gs + (1 - fs) * gp, d = gm != 0 ? Math.Abs(gs - gp) / Math.Abs(gm) : 0;
+            err = Math.Max(fs, 1 - fs) * d;
+            return d;
         }
 
         /// <summary>Power share below which a polarisation component counts as absent (rounding of the basis rotation).</summary>
@@ -106,8 +126,30 @@ namespace UltrafastEngine.Engine
             if (!(tot > 0)) return p;
             bool pureS = wp <= PureShare * tot, pureP = ws <= PureShare * tot;
             if (!pureS && !pureP)
-                // both s and p: the isotropic Kerr term does not depend on the frame; the s weights (s = p at normal incidence; an error above 5 deg)
-                return S.Run(p, host, ctx, sign, kerrOnly, out absorbedJ);
+            {
+                // both s and p: the isotropic Kerr term does not depend on the frame. Up to 5 deg the s weights (s = p at normal incidence, a warning with
+                // the s-p difference); above, a Kerr-only coating mixes the s and p weights by power share (a warning), a coating with carriers is an error
+                if (Math.Abs(S.AoiDeg) <= CoatingNonlinearSegment.MaxTwoPolarisationAoiDeg) return S.Run(p, host, ctx, sign, kerrOnly, out absorbedJ);
+                if (HasCarriers && !kerrOnly)
+                    throw new Models.ModelException(string.Format(CultureInfo.InvariantCulture,
+                        "{0}: the pulse has both polarisation components (s {1:G3}, p {2:G3} of the power) at an angle of incidence of {3:G4} deg; a coating with free carriers takes two polarisations only at near-normal incidence (|angle| <= {4:G2} deg), "
+                        + "because the carriers of the s and p standing waves differ. Make the light s or p at this surface (a polariser or a waveplate before it), reduce the angle to {4:G2} deg or less, or leave out \"carriers\" (a Kerr-only coating mixes the s and p weights by power share).",
+                        host.Where("coating"), ws / tot, wp / tot, S.AoiDeg, CoatingNonlinearSegment.MaxTwoPolarisationAoiDeg));
+                double fs = ws / tot;
+                var mixed = CoatingNonlinearSegment.Mixed(S.Solve(p, host), P.Solve(p, host), fs);
+                if (sign > 0)
+                {
+                    double gs = S.Solve(p, host).N2LeffCarrier, gp = P.Solve(p, host).N2LeffCarrier;
+                    string w = string.Format(CultureInfo.InvariantCulture,
+                        "{0}: the pulse has both s and p components at an angle of incidence of {1:G4} deg: one Kerr phase with n2 Leff mixed from the s and p weights by their power shares acts on both components (the s and p Kerr phases are not resolved separately; exact when the light is s or p). "
+                        + "Here the s and p weights differ by {2:G3} of the mixed one, so the Kerr phase (and B) of each component may be off by up to {3:G3} of its value -- make the light s or p at this surface for an exact model",
+                        host.Where("coating"), S.AoiDeg, MixedSpread(gs, gp, fs, out double err), err);
+                    if (!host.Warnings.Contains(w)) host.Warnings.Add(w);
+                    host.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0}: s share {1:G6}, p share {2:G6}; n2 Leff(carrier) s {3:G6}, p {4:G6}, mixed {5:G6} m^3/W",
+                        host.Label("coating"), fs, 1 - fs, gs, gp, mixed.N2LeffCarrier));
+                }
+                return S.Run(p, host, ctx, sign, kerrOnly, out absorbedJ, 0, mixed);
+            }
             var seg = pureP ? P : S;
             bool yZero = p.Ay.All(z => z == Complex.Zero), xZero = p.Ax.All(z => z == Complex.Zero);
             if (yZero) return seg.Run(p, host, ctx, sign, kerrOnly, out absorbedJ);

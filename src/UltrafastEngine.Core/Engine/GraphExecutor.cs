@@ -296,7 +296,7 @@ namespace UltrafastEngine.Engine
                                 if (side.Tail != null) ScaleTail(side.Tail, bs, port, kv.Key, run.Records[id]);
                                 AddGlass(side, bs, port, kv.Key, kv.Value.Grid);
                                 // the path ran with the kept port's dispersion: swap it for this port's (leakMirror gddFs2 / leakGddFs2)
-                                double wc = kv.Value.Grid.OmegaCenter;
+                                double wc = kv.Value.Grid.FrameOmega;   // the reported carrier, as BeamSplitterElement.Execute and Executor.Reported
                                 var dKeep = bs.PortDispersion(port, keep, wc); var dSide = bs.PortDispersion(port, kv.Key, wc);
                                 side.System.GddS2 += dSide.GddS2 - dKeep.GddS2;
                             }

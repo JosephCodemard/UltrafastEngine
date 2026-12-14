@@ -292,19 +292,23 @@ field, then (optionally) Level 1 free carriers in the layers `carriers.material`
 **What the engine does.** The front face is seen from the outside (its layers as listed), the back face from inside (the layers reversed, a
 layer index in `n2M2PerW` or `carriers.material` still counted from the outside); each runs at the carrier's angle of incidence on that face
 (tilted faces included). An index change dn(z) in the layers moves the phase of the transmitted wave by
-(ω/c) ∫ w_T(z, ω) dn(z) dz, with the transmission weight w_T = n Re[E · E_rev / t] / (n_s cos θ_s) from Lorentz reciprocity (E the field of
+(ω/c) ∫ w_T(z, ω) dn(z) dz, with the transmission weight w_T = Re[N E · E_rev / t] / (n_s cos θ_s) (N the layer's complex index) from Lorentz reciprocity (E the field of
 the light arriving from the incident side, E_rev that of light arriving from the substrate side, t the transmission, n_s and θ_s the
 index and angle on the substrate side); the Kerr index is dn = n2 I η(z) with the local intensity enhancement η of the carrier. A layer
 matched to both media gives n2 Leff_T = n2 L / cos θ, the path of the beam through it. The face's B-integral is added to the element's
 `bIntegralRad`, and `coatingN2LeffM3PerW`, the carrier density and the absorbed energy (`absorption`) go into its record.
 An `amplifier` runs the face's coating on every crossing: forward passes cross the front face from outside and the back face from inside,
 reverse passes the other way. Backward propagation undoes the Kerr phase (−n2) and passes the carriers through with a note. Branched
-systems run the faces exactly as sequential ones.
+systems run the faces exactly as sequential ones. The face's Kerr effect changes the phase of the transmitted wave only: the
+first-order change of |t| (the stack's reflectance moving with its layer indices) is left out, so the transmitted energy is the linear
+face's. Frequencies that meet a face beyond its critical angle (a strongly tilted back face) are totally reflected by the linear face and
+get no Kerr weight; the run warns with their share of the pulse energy. Just below the critical angle the weight stays finite.
 
 Limits: the carriers are Level 1 only on a face (`carriers.model` `"level1"`, the default there; `"level1.5"` is an error naming
 `"level1"`); the old plate keys `coating` / `coatingFront` / `coatingBack` cannot carry `nonlinear` (an error points to `faces`), and a
 bare `"fresnel"` face has no layers to be nonlinear. An amplifier's energy model (the steady state of a pulse train) crosses the faces
-with their linear transmission only. With `grid.tail` the coating acts on the main field; the delayed tail passes the face's linear
+with their linear transmission only, and backward propagation does not undo an amplifier's nonlinear faces on their own (it warns:
+`backward.active` `"identity"` keeps their Kerr phase, `"linearized"` holds it at the reference pulse only). With `grid.tail` the coating acts on the main field; the delayed tail passes the face's linear
 transmission. The back face of a tilted element uses the carrier's angle of incidence for every frequency. A carried transverse profile is
 marked not exact (one Kerr phase for the whole beam), as on a mirror.
 
@@ -333,8 +337,9 @@ both faces (the tangential axis x is magnified by cos θ₂ / cos θ₁ at each;
 and L / n in y, Kogelnik et al., IEEE J. Quantum Electron. 8, 373 (1972)) and picks up the faces' angular dispersion. A wedge
 deviates the beam by t_B − θ_out at the carrier: the beam's x tilt after the element changes by that much (it sets crossing angles
 and mode overlaps downstream), and the summary reports it as `faceDeviationRad` (`elements[].values`, for every element with tilted
-faces, a prism included). Ghosts of tilted faces run at the internal angle (delay 2 n_g d cos θ_int / c with d = L cos θ_int) and
-are displaced sideways as a plate's.
+faces, a prism included). Ghosts of tilted faces run at the internal angle (delay 2 n_g d cos θ_int / c with d = L cos θ_int, an
+approximation: the exact optical delay differs by the relative amount sin² θ_int (n_g − n) / n_g, about 1e-3 for fused silica at 30
+degrees and 1030 nm) and are displaced sideways as a plate's.
 
 A `prism` maps `aoiDeg` and `apexDeg` onto its faces (front tilt `aoiDeg`, wedge −`apexDeg` in the sense of `aoiDeg`), with Snell's
 law at the entrance evaluated with the medium's index at the carrier, as before; `faces` gives the faces coatings (`tiltDeg` there is
@@ -343,7 +348,9 @@ an error), and the old key `fresnel` with `faces` is an error. A prism's deviati
 and their `wedgeDeg` still tilts only the ghosts. A lens takes neither.
 
 Limits: an amplifier's faces must be parallel (a wedge would deviate each pass differently); its tilted faces apply the internal
-angle at the faces only (no tilted-path phase per pass). A crystal's waves all use the carrier's internal angle at the back face, and
+angle at the faces only (no tilted-path phase per pass). A wedged element with a tilted front face gets no tilted-path phase either:
+only parallel faces add it (the colours cross a wedge at their own angles, which the 1-D field does not follow; their angular
+dispersion and the deviation are on the tracked beam). A crystal's waves all use the carrier's internal angle at the back face, and
 its phase matching uses its own cut and angles, not the direction refracted at a tilted front face. The tilt is in the x-z plane
 only.
 
@@ -486,6 +493,21 @@ approximate) and has no n2 (0): give your crystal's data.
 GDD_r(ω) = A sin(2π (ω - ω0) / Ω + φ) per bounce, i.e. the phase -A (Ω / 2π)² sin(...). Complementary pairs
 alternate φ and φ + π, so an even number of bounces cancels the ripple. The coating kind `"gddRipple"` gives the
 same for a `mirror` coating (with an optional reflectance ripple).
+
+## Chirped mirror with a coating stack
+
+```jsonc
+"coatings": { "dcm": { "kind": "stack", "designWavelengthM": 1.03e-6, "layers": [ { "material": "Ta2O5", "qwot": 1.0 }, { "material": "SiO2_film", "qwot": 1.1 } ] } },
+"elements": [ { "id": "cm", "type": "chirpedMirror", "coating": "dcm", "substrate": "FusedSilica", "aoiDeg": 5, "bounces": 6 } ]
+```
+
+A `chirpedMirror` with a `coating` reflects with the stack's complex r(ω) per bounce, between Air and `substrate` (default
+FusedSilica) at `aoiDeg` (default 0), s and p by `planeOfIncidenceDeg` (default 90: s along y): the element's transfer is
+r(ω) to the power `bounces`, so its group delay, GDD, higher orders and reflectance all come from the stack, and the
+reflection loss is booked as `coating`. The reported GDD is a second difference of arg r^bounces with the step 1e-6 ω (TOD:
+1e-5 ω), so a ripple or a fringe down to about 1e-4 of the carrier frequency is resolved. The polynomial keys (`gddFs2`, `todFs3`, `fodFs4` and their SI forms), `reflectance`,
+the ripple keys and `referenceWavelengthM` describe the same reflection another way: together with `coating` they are an error
+that names both. The splitters take a coating the same way ([Splitters with a coating](branches.md#splitters-with-a-coating)).
 
 ## Multipass cell mode (`cellMode`)
 

@@ -176,8 +176,8 @@ namespace UltrafastEngine.Transverse
                 N = _g.N, M = _b.M, Vector = Vector, K0 = _k0, N2 = kerr ? _m.N2 : 0, RamanFraction = fR,
                 RotationalKernelFreq = _m.Rotational != null ? RotationalKernel() : null,
                 Responses = others.Count > 0 ? Physics.DeviceResponses.Build(others, out _) : null,
-                Plasma = plasma?.DeviceForm(_g.OmegaCenter, _g.OmegaAbsolute), PositiveMask = PositiveMask(),
-                Time = _g.Time, TArrivalAtStart = _tArrival0, ElementCarrierGroupDelay = _tauElement, ResponseOmega0 = _g.OmegaCenter,
+                Plasma = plasma?.DeviceForm(_g.ReportOmega, _g.OmegaAbsolute), PositiveMask = PositiveMask(),
+                Time = _g.Time, TArrivalAtStart = _tArrival0, ElementCarrierGroupDelay = _tauElement, ResponseOmega0 = _g.ReportOmega,
                 PointX = _b.X, PointY = _b.Y, PointWeights = _b.Weights,
                 RamanKernelFreq = kerr && fR > 0 ? _ramanKernelFreq : null, RamanAnisoFreq = kerr && fR > 0 && Vector ? _ramanAnisoFreq : null,
                 SelfSteepening = _m.EnableSelfSteepening, OmegaOffset = _g.OmegaOffsetFromReport(), OmegaCenter = _g.ReportOmega, DTime = _g.DTime,
@@ -300,7 +300,7 @@ namespace UltrafastEngine.Transverse
                     var ctx = new ResponseContext
                     {
                         T = _g.Time, TArrival = tArr, TLab = tl, Z = z, ElementLength = LengthM, Intensity = I, IntensityX = Ix, IntensityY = Iy,
-                        InstantIntensity = I, Field = null, Omega0 = _g.OmegaCenter, CarrierResolved = false, EffectiveAreaM2 = _b.Weights[m], ElementId = _id,
+                        InstantIntensity = I, Field = null, Omega0 = _g.ReportOmega, CarrierResolved = false, EffectiveAreaM2 = _b.Weights[m], ElementId = _id,
                         X = _b.X[m], Y = _b.Y[m], Spatial = true
                     };
                     var ure = new double[n]; var uim = new double[n];

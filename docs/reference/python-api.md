@@ -194,21 +194,21 @@ A beam on an input port with no beamline behind it. With no ``pulse``, the port 
 
 Settings of a loop: ``"ringDown"`` keeps every pass that leaves, ``"steadyState"`` runs until the shape repeats.
 
-### `beam_splitter(id: str, reflectivity: float = 0.5, output: Optional[str] = None, **extra) -> Dict[str, Any]`
+### `beam_splitter(id: str, reflectivity: Optional[float] = None, output: Optional[str] = None, *, coating: Any = None, substrate: Any = None, aoi_deg: Optional[float] = None, plane_of_incidence_deg: Optional[float] = None, medium: Optional[str] = None, **extra) -> 'T.BeamSplitterElement'`
 
-A lossless 2x2 splitter, c = t a - r b, d = r a + t b. ``output`` is the port a Sequential system keeps.
+A 2x2 splitter, c = t a - r b, d = r a + t b; ``reflectivity`` is R (the engine's default 0.5). ``output`` is the port a Sequential system keeps. ``coating`` (a name from the system's coatings, or :func:`coating_stack` / :func:`coating_quarter_wave`) replaces ``reflectivity``: the stack's complex r and t at every wavelength, between ``medium`` (port a's side, default Air) and ``substrate`` (port b's side: a material or a substrate name, default the splitter's ``material``, else FusedSilica) at ``aoi_deg`` (default 45); ``plane_of_incidence_deg`` 90 (default: s along y, p along x) or 0. Giving both ``coating`` and ``reflectivity`` is an error.
 
-### `polarizing_splitter(id: str, transmission_p: Optional[float] = None, reflectivity_s: Optional[float] = None, output: Optional[str] = None, **extra) -> Dict[str, Any]`
+### `polarizing_splitter(id: str, transmission_p: Optional[float] = None, reflectivity_s: Optional[float] = None, output: Optional[str] = None, *, coating: Any = None, substrate: Any = None, aoi_deg: Optional[float] = None, plane_of_incidence_deg: Optional[float] = None, medium: Optional[str] = None, **extra) -> 'T.PolarizingSplitterElement'`
 
-A polarising splitter: x mostly to port c, y mostly to port d.
+A polarising splitter: x mostly to port c, y mostly to port d. ``coating`` (with ``substrate``, ``aoi_deg``, ``plane_of_incidence_deg``, ``medium``, as in :func:`beam_splitter`) gives the stack's s and p coefficients instead of ``transmission_p`` / ``reflectivity_s``.
 
-### `leak_mirror(id: str, transmission: float = 0.01, gdd_fs2: Optional[float] = None, leak_gdd_fs2: Optional[float] = None, output: Optional[str] = None, **extra) -> Dict[str, Any]`
+### `leak_mirror(id: str, transmission: Optional[float] = None, gdd_fs2: Optional[float] = None, leak_gdd_fs2: Optional[float] = None, output: Optional[str] = None, *, coating: Any = None, substrate: Any = None, aoi_deg: Optional[float] = None, plane_of_incidence_deg: Optional[float] = None, medium: Optional[str] = None, **extra) -> 'T.LeakMirrorElement'`
 
-A mirror whose leak is a port (``out``, ``leak``).
+A mirror whose leak is a port (``out``: the reflection, which continues; ``leak``: the transmission). ``transmission`` defaults to 0.01 in the engine. ``coating`` (as in :func:`beam_splitter`, ``aoi_deg`` defaults to 45) gives r and t of the stack instead of ``transmission``, ``gdd_fs2`` and ``leak_gdd_fs2``.
 
-### `dichroic(id: str, edge_wavelength_m: float, edge_width_m: Optional[float] = None, reflect_long: Optional[bool] = None, output: Optional[str] = None, **extra) -> Dict[str, Any]`
+### `dichroic(id: str, edge_wavelength_m: Optional[float] = None, edge_width_m: Optional[float] = None, reflect_long: Optional[bool] = None, output: Optional[str] = None, *, coating: Any = None, substrate: Any = None, aoi_deg: Optional[float] = None, plane_of_incidence_deg: Optional[float] = None, medium: Optional[str] = None, **extra) -> 'T.DichroicElement'`
 
-A spectral splitter: port d reflects one side of the edge, port c transmits the other.
+A spectral splitter: port d reflects one side of the edge, port c transmits the other. Give either the logistic edge (``edge_wavelength_m``, ``edge_width_m``, ``reflect_long``) or a ``coating`` (an edge filter's stack, as in :func:`beam_splitter`), whose complex r(omega) and t(omega) carry the edge's phase and group delay.
 
 ### `delay(id: str, delay_s: Optional[float] = None, length_m: Optional[float] = None, tilt_x_rad: Optional[float] = None, tilt_y_rad: Optional[float] = None, offset_x_m: Optional[float] = None, offset_y_m: Optional[float] = None, **extra) -> Dict[str, Any]`
 
@@ -248,9 +248,9 @@ A reflecting surface. ``substrate``: a name ("FS-12.7mm", or one defined with ``
 
 ### `grating_pair(id: str, lines_per_mm: float, aoi_deg: float, separation_m: float, order: int = -1, passes: int = 2, efficiency: float = 1.0, **extra) -> 'T.GratingPairElement'`
 
-### `chirped_mirror(id: str, gdd_s2: float, bounces: int = 1, reflectance: float = 0.999, tod_s3: float = 0.0, **extra) -> 'T.ChirpedMirrorElement'`
+### `chirped_mirror(id: str, gdd_s2: Optional[float] = None, bounces: int = 1, reflectance: Optional[float] = None, tod_s3: Optional[float] = None, *, coating: Any = None, substrate: Any = None, aoi_deg: Optional[float] = None, **extra) -> 'T.ChirpedMirrorElement'`
 
-Dispersive mirror (GDD/TOD per bounce). ``extra``: e.g. ``rippleGddFs2=30, ripplePeriodNm=25, complementaryPairs=True``.
+Dispersive mirror (GDD/TOD per bounce; ``reflectance`` per bounce, 0.999 when not given). ``extra``: e.g. ``rippleGddFs2=30, ripplePeriodNm=25, complementaryPairs=True``. ``coating`` (a stack: a name from the system's coatings or :func:`coating_stack`) gives the mirror's reflection r(omega)^bounces instead (its phase, group delay and reflectance), on ``substrate`` (default FusedSilica) at ``aoi_deg`` (default 0); together with ``gdd_s2``, ``tod_s3`` or ``reflectance`` it is an error.
 
 ### `aperture(id: str, radius_m: Optional[float] = None, beam_radius_m: Optional[float] = None, *, half_width_x_m: Optional[float] = None, half_width_y_m: Optional[float] = None, decenter_x_m: Optional[float] = None, decenter_y_m: Optional[float] = None, **extra) -> 'T.ApertureElement'`
 

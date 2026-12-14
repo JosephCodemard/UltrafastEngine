@@ -61,6 +61,8 @@ namespace UltrafastEngine.Models
         public double[] InstantIntensity { get; set; }
         /// <summary>Real optical field in sqrt(W) units (field mode only, otherwise null).</summary>
         public double[] Field { get; set; }
+        /// <summary>The pulse carrier (rad/s; <c>FrequencyGrid.ReportOmega</c>, not the snapped lattice centre): the carrier of the solver's k0, at which
+        /// carrier-frequency responses (the Drude index 1/omega^2, a loss turned into an index with k0) are evaluated.</summary>
         public double Omega0 { get; set; }
         public bool CarrierResolved { get; set; }
         public double EffectiveAreaM2 { get; set; }

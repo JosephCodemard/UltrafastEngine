@@ -32,7 +32,7 @@ carrier only, and print the same key numbers.
     ```
 
     ```
-    energy 0.0003676 J (T = 91.90 %), FWHM 50.93 fs (TL 15.3 fs), peak 7.121E+09 W, B = 6.65 rad
+    energy 0.0003676 J (T = 91.89 %), FWHM 50.93 fs (TL 15.3 fs), peak 7.121E+09 W, B = 6.65 rad
     pcgpa: error 9.5E-06 after 47 iterations, FWHM 49.96 fs
     ```
 
@@ -76,10 +76,10 @@ carrier only, and print the same key numbers.
     ```
 
     ```
-    energy 0.0003676 J (T = 91.90 %), FWHM 50.93 fs (TL 15.3 fs), peak 7.121E+09 W, B = 6.65 rad
+    energy 0.0003676 J (T = 91.89 %), FWHM 50.93 fs (TL 15.3 fs), peak 7.121E+09 W, B = 6.65 rad
       electrons: 1.95E+22 /m^3, ionisation fraction 0.00079, centroid 815 nm
     pcgpa: error 9.5E-06 after 47 iterations, FWHM 49.96 fs
-    carrier-only plasma: centroid 813 nm, energy loss 7.5 % (frequency-resolved: 8.1 %)
+    carrier-only plasma: centroid 813 nm, energy loss 7.6 % (frequency-resolved: 8.1 %)
     ```
 
 ## What you get
@@ -92,7 +92,7 @@ carrier only, and print the same key numbers.
   (`"pulse": {"shape": "spectrum", "spectrum": {"csv": "retrieved/retrieved_spectrum.csv"}, "energyJ": 3.7e-4}`). The SHG-FROG cannot
   tell E(t) from E*(-t), so the sign of the chirp of the retrieved pulse is ambiguous (the retrieval notes say so).
 * **Frequency-resolved plasma.** With `"ionization": {"frequencyResolved": false}` the Drude index is applied at the carrier only, as
-  versions before this one did: the centroid moves to 813 nm and the energy loss drops from 8.1 % to 7.5 %, because the electrons
+  versions before this one did: the centroid moves to 813 nm and the energy loss drops from 8.1 % to 7.6 %, because the electrons
   born in the field also take their drift energy in the frequency-resolved model: f U_p, with f the share that tunnelling near
   the crests of the field leaves them (birth phase)
   ([Ionisation](../../../reference/ionization.md#plasma)).

@@ -255,7 +255,13 @@ Also accepts: `elementCommon` (see *Common key groups*).
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `reflectivity` | number |  | 0.5 | Power reflectivity R |
+| `reflectivity` | number |  | 0.5 | Power reflectivity R (no coating) |
+| `coating` | model (coating) |  |  | Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio; with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) |
+| `substrate` | any |  | material, else FusedSilica | With coating: the material behind the stack (port b's side): a material, a substrate name or {material} |
+| `medium` | string |  | Air | With coating: the medium in front of the stack (port a's side) |
+| `aoiDeg` | number | deg | 45 | With coating: angle of incidence on the stack |
+| `aoiRad` | number | rad |  | With coating: angle of incidence |
+| `planeOfIncidenceDeg` | number | deg | 90 | With coating: s-direction angle from x, 90 (s along y, p along x) or 0 Also: `planeOfIncidence`. |
 | `output` | string |  | c | Port that continues in a Sequential system (c, d; also transmitted, reflected) |
 | `side` | integer |  | 1 | Side the light meets: 2 reverses the sign of r (Michelson return) |
 | `material` | string |  |  | Glass of the splitter (plate substrate or cube); with transmittedThicknessM / reflectedThicknessM its dispersion is applied on each path |
@@ -304,6 +310,11 @@ Chirped (dispersive) mirror: GDD/TOD/FOD per bounce. More: [system-file.md](syst
 | `ripplePhaseRad` | number | rad | 0 | Ripple phase at the carrier |
 | `complementaryPairs` | boolean |  | false | Bounces come in complementary pairs (ripples cancel per pair) |
 | `referenceWavelengthM` | number | m | the carrier | Expansion wavelength |
+| `coating` | model (coating) |  |  | Coating stack (name from coatings, or inline): r(omega)^bounces of the stack replaces gdd / tod / fod / reflectance / ripple (together they are an error) |
+| `substrate` | any |  | FusedSilica | With coating: the material behind the stack: a material, a substrate name or {material} |
+| `aoiDeg` | number | deg | 0 | With coating: angle of incidence |
+| `aoiRad` | number | rad |  | With coating: angle of incidence |
+| `planeOfIncidenceDeg` | number | deg | 90 | With coating: s-direction angle from x Also: `planeOfIncidence`. |
 
 ### `crystal`
 
@@ -393,8 +404,14 @@ Also accepts: `elementCommon` (see *Common key groups*).
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `edgeWavelengthM` | number | m |  | Wavelength of R = 1/2 **Required.** |
-| `edgeWidthM` | number | m | 10e-9 | 10-90 % width of the edge |
+| `edgeWavelengthM` | number | m |  | Wavelength of R = 1/2 (needed without a coating) |
+| `edgeWidthM` | number | m | 10e-9 | 10-90 % width of the edge (no coating) |
+| `coating` | model (coating) |  |  | Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio (the edge); with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) |
+| `substrate` | any |  | material, else FusedSilica | With coating: the material behind the stack (port b's side): a material, a substrate name or {material} |
+| `medium` | string |  | Air | With coating: the medium in front of the stack (port a's side) |
+| `aoiDeg` | number | deg | 45 | With coating: angle of incidence on the stack |
+| `aoiRad` | number | rad |  | With coating: angle of incidence |
+| `planeOfIncidenceDeg` | number | deg | 90 | With coating: s-direction angle from x, 90 (s along y, p along x) or 0 Also: `planeOfIncidence`. |
 | `reflectLong` | boolean |  | true | Reflect wavelengths above the edge (else below) |
 | `output` | string |  | c | Port that continues in a Sequential system (c, d) |
 
@@ -615,8 +632,14 @@ Also accepts: `elementCommon` (see *Common key groups*).
 | `transmission` | number |  | 0.01 | Power transmission |
 | `wavelengthsM` | number or array | m |  | Wavelengths of transmissionSpectrum |
 | `transmissionSpectrum` | number or array |  |  | Power transmission at each wavelength (instead of transmission) |
-| `gddFs2` | number | fs^2 | 0 | GDD of the reflected beam |
-| `leakGddFs2` | number | fs^2 | 0 | GDD of the leak (substrate) |
+| `gddFs2` | number | fs^2 | 0 | GDD of the reflected beam (no coating) |
+| `leakGddFs2` | number | fs^2 | 0 | GDD of the leak (substrate; no coating) |
+| `coating` | model (coating) |  |  | Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio (and gddFs2 / leakGddFs2); with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) |
+| `substrate` | any |  | material, else FusedSilica | With coating: the material behind the stack (port b's side): a material, a substrate name or {material} |
+| `medium` | string |  | Air | With coating: the medium in front of the stack (port a's side) |
+| `aoiDeg` | number | deg | 45 | With coating: angle of incidence on the stack |
+| `aoiRad` | number | rad |  | With coating: angle of incidence |
+| `planeOfIncidenceDeg` | number | deg | 90 | With coating: s-direction angle from x, 90 (s along y, p along x) or 0 Also: `planeOfIncidence`. |
 | `output` | string |  | out | Port that continues in a Sequential system (out, leak) |
 
 ### `lens`
@@ -841,8 +864,14 @@ Also accepts: `elementCommon` (see *Common key groups*).
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `transmissionP` | number |  | 1 | Power transmission of x |
-| `reflectivityS` | number |  | 1 | Power reflectivity of y |
+| `transmissionP` | number |  | 1 | Power transmission of x (no coating) |
+| `reflectivityS` | number |  | 1 | Power reflectivity of y (no coating) |
+| `coating` | model (coating) |  |  | Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio; with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) |
+| `substrate` | any |  | material, else FusedSilica | With coating: the material behind the stack (port b's side): a material, a substrate name or {material} |
+| `medium` | string |  | Air | With coating: the medium in front of the stack (port a's side) |
+| `aoiDeg` | number | deg | 45 | With coating: angle of incidence on the stack |
+| `aoiRad` | number | rad |  | With coating: angle of incidence |
+| `planeOfIncidenceDeg` | number | deg | 90 | With coating: s-direction angle from x, 90 (s along y, p along x) or 0 Also: `planeOfIncidence`. |
 | `output` | string |  | c | Port that continues in a Sequential system (c, d) |
 | `side` | integer |  | 1 | 2 reverses the sign of r |
 | `material` | string |  |  | Glass of the splitter (a cube's prisms, a plate's substrate); with transmittedThicknessM / reflectedThicknessM its dispersion is applied on each path |

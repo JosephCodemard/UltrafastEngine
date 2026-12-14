@@ -73,11 +73,13 @@ namespace UltrafastEngine.Tests
                 "carriers", O("material", "H", "order", 4, "sigmaK", 1e-62, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15, "model", "level1"));
             var r = Go(Sys(Tr("m", new[] { Op(), Op() })), Run(Pulse(60e-15, 3e9), true, 2048, 4e-12));
             var a = r.Output.Ax; int n = a.Length;
-            Assert.Close(0.00019150457755398714, r.Output.TotalEnergyJ(), 1e-10, 0, "output energy");
-            Assert.Close(0.5664001655618458, r.Records[0].BIntegralRad, 1e-10, 0, "B");
+            // stored values updated on 2026-12-14 when the plasma response moved to the pulse carrier (energy +4.0e-10, B +2.0e-10, field +1.1e-10 of the peak);
+            // the single-polarisation path itself did not change
+            Assert.Close(0.00019150457763095625, r.Output.TotalEnergyJ(), 1e-10, 0, "output energy");
+            Assert.Close(0.5664001656756286, r.Records[0].BIntegralRad, 1e-10, 0, "B");
             Assert.Close(1.505325669333034E+22, r.Records[0].Values["peakCarrierDensityM3"], 1e-10, 0, "carrier density");
-            var pinned = new[] { (n / 2, 2352801.8654546756, 800579.9636213358), (n / 2 + 7, 2180926.9822557084, 776412.8709521486),
-                (n / 2 - 13, 1735403.834126424, 736076.9814315955), (n / 2 + 40, 104295.42530895969, 329472.8625161486) };
+            var pinned = new[] { (n / 2, 2352801.865743438, 800579.9638894506), (n / 2 + 7, 2180926.9825436943, 776412.8712154448),
+                (n / 2 - 13, 1735403.8343975649, 736076.981696134), (n / 2 + 40, 104295.42551039995, 329472.8627075748) };
             foreach (var (i, re, im) in pinned)
                 Assert.Less((a[i] - new Complex(re, im)).Magnitude / 2352801.8654546756, 1e-10, "Ax at bin " + i);
             Assert.True(r.Output.Ay.All(z => z == Complex.Zero), "y stays empty");

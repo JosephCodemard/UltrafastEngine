@@ -392,7 +392,7 @@ class ResponseContext:
     """What a Python time-response callback sees (NumPy views, valid only during the call).
 
     Attributes: ``t``, ``t_lab``, ``intensity``, ``intensity_x``, ``intensity_y``, ``instant_intensity``,
-    ``field`` (None in envelope mode), ``t_arrival``, ``z``, ``length``, ``omega0``, ``area``,
+    ``field`` (None in envelope mode), ``t_arrival``, ``z``, ``length``, ``omega0`` (the pulse carrier, rad/s), ``area``,
     ``carrier_resolved``, ``element_id``, the transverse position ``x``, ``y``, ``r``, ``theta`` of this point
     (spatial models; 0 in 1-D, ``spatial`` tells which), and the outputs ``dn_re`` / ``dn_im`` (pre-zeroed, writable).
     """

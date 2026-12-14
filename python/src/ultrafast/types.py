@@ -239,7 +239,21 @@ class BeamSplitterElement(TypedDict, total=False):
     """Unique id"""
     type: str
     reflectivity: float
-    """Power reflectivity R Default: 0.5."""
+    """Power reflectivity R (no coating) Default: 0.5."""
+    coating: Union[float, str, Dict[str, Any], List[Any]]
+    """Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio; with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    substrate: Any
+    """With coating: the material behind the stack (port b's side): a material, a substrate name or {material} Default: material, else FusedSilica."""
+    medium: str
+    """With coating: the medium in front of the stack (port a's side) Default: Air."""
+    aoiDeg: float
+    """With coating: angle of incidence on the stack [deg] Default: 45."""
+    aoiRad: float
+    """With coating: angle of incidence [rad]"""
+    planeOfIncidenceDeg: float
+    """With coating: s-direction angle from x, 90 (s along y, p along x) or 0 [deg] Default: 90."""
+    planeOfIncidence: Any
+    """Alias of planeOfIncidenceDeg."""
     output: str
     """Port that continues in a Sequential system (c, d; also transmitted, reflected) Default: c."""
     side: int
@@ -408,6 +422,18 @@ class ChirpedMirrorElement(TypedDict, total=False):
     """Bounces come in complementary pairs (ripples cancel per pair) Default: false."""
     referenceWavelengthM: float
     """Expansion wavelength [m] Default: the carrier."""
+    coating: Union[float, str, Dict[str, Any], List[Any]]
+    """Coating stack (name from coatings, or inline): r(omega)^bounces of the stack replaces gdd / tod / fod / reflectance / ripple (together they are an error) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    substrate: Any
+    """With coating: the material behind the stack: a material, a substrate name or {material} Default: FusedSilica."""
+    aoiDeg: float
+    """With coating: angle of incidence [deg] Default: 0."""
+    aoiRad: float
+    """With coating: angle of incidence [rad]"""
+    planeOfIncidenceDeg: float
+    """With coating: s-direction angle from x [deg] Default: 90."""
+    planeOfIncidence: Any
+    """Alias of planeOfIncidenceDeg."""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -694,9 +720,23 @@ class DichroicElement(TypedDict, total=False):
     """Unique id"""
     type: str
     edgeWavelengthM: float
-    """Wavelength of R = 1/2 [m]"""
+    """Wavelength of R = 1/2 (needed without a coating) [m]"""
     edgeWidthM: float
-    """10-90 % width of the edge [m] Default: 10e-9."""
+    """10-90 % width of the edge (no coating) [m] Default: 10e-9."""
+    coating: Union[float, str, Dict[str, Any], List[Any]]
+    """Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio (the edge); with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    substrate: Any
+    """With coating: the material behind the stack (port b's side): a material, a substrate name or {material} Default: material, else FusedSilica."""
+    medium: str
+    """With coating: the medium in front of the stack (port a's side) Default: Air."""
+    aoiDeg: float
+    """With coating: angle of incidence on the stack [deg] Default: 45."""
+    aoiRad: float
+    """With coating: angle of incidence [rad]"""
+    planeOfIncidenceDeg: float
+    """With coating: s-direction angle from x, 90 (s along y, p along x) or 0 [deg] Default: 90."""
+    planeOfIncidence: Any
+    """Alias of planeOfIncidenceDeg."""
     reflectLong: bool
     """Reflect wavelengths above the edge (else below) Default: true."""
     output: str
@@ -1476,9 +1516,23 @@ class LeakMirrorElement(TypedDict, total=False):
     transmissionSpectrum: Union[float, List[float]]
     """Power transmission at each wavelength (instead of transmission)"""
     gddFs2: float
-    """GDD of the reflected beam [fs^2] Default: 0."""
+    """GDD of the reflected beam (no coating) [fs^2] Default: 0."""
     leakGddFs2: float
-    """GDD of the leak (substrate) [fs^2] Default: 0."""
+    """GDD of the leak (substrate; no coating) [fs^2] Default: 0."""
+    coating: Union[float, str, Dict[str, Any], List[Any]]
+    """Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio (and gddFs2 / leakGddFs2); with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    substrate: Any
+    """With coating: the material behind the stack (port b's side): a material, a substrate name or {material} Default: material, else FusedSilica."""
+    medium: str
+    """With coating: the medium in front of the stack (port a's side) Default: Air."""
+    aoiDeg: float
+    """With coating: angle of incidence on the stack [deg] Default: 45."""
+    aoiRad: float
+    """With coating: angle of incidence [rad]"""
+    planeOfIncidenceDeg: float
+    """With coating: s-direction angle from x, 90 (s along y, p along x) or 0 [deg] Default: 90."""
+    planeOfIncidence: Any
+    """Alias of planeOfIncidenceDeg."""
     output: str
     """Port that continues in a Sequential system (out, leak) Default: out."""
     sameAs: str
@@ -2232,9 +2286,23 @@ class PolarizingSplitterElement(TypedDict, total=False):
     """Unique id"""
     type: str
     transmissionP: float
-    """Power transmission of x Default: 1."""
+    """Power transmission of x (no coating) Default: 1."""
     reflectivityS: float
-    """Power reflectivity of y Default: 1."""
+    """Power reflectivity of y (no coating) Default: 1."""
+    coating: Union[float, str, Dict[str, Any], List[Any]]
+    """Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio; with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    substrate: Any
+    """With coating: the material behind the stack (port b's side): a material, a substrate name or {material} Default: material, else FusedSilica."""
+    medium: str
+    """With coating: the medium in front of the stack (port a's side) Default: Air."""
+    aoiDeg: float
+    """With coating: angle of incidence on the stack [deg] Default: 45."""
+    aoiRad: float
+    """With coating: angle of incidence [rad]"""
+    planeOfIncidenceDeg: float
+    """With coating: s-direction angle from x, 90 (s along y, p along x) or 0 [deg] Default: 90."""
+    planeOfIncidence: Any
+    """Alias of planeOfIncidenceDeg."""
     output: str
     """Port that continues in a Sequential system (c, d) Default: c."""
     side: int

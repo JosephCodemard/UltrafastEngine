@@ -192,7 +192,10 @@ namespace UltrafastEngine.Engine
             Func<double, (double Rx, double Ry)> reflect;
             Func<double, double, double> phaseR = null, phaseT = null;   // (omega, reference omega): GDD about the beam's own carrier
             string a = "a", b = "b", cPort = "c", dPort = "d", keep = "c";
-            switch (type)
+            // a coating stack (Engine/CompilerSplitterCoating.cs) replaces the parametric splitting ratio; without one the splitter is as before
+            var stackCoefficients = ReadSplitterCoating(c, e, ce, type);
+            if (stackCoefficients != null) { reflect = null; if (type == "leakmirror") { a = "in"; b = "back"; cPort = "leak"; dPort = "out"; keep = "out"; } }
+            else switch (type)
             {
                 case "beamsplitter":
                 {
@@ -252,7 +255,10 @@ namespace UltrafastEngine.Engine
             VirtualInput onB = null;
             if (!c.Out.Graph.IsBranched && ce.VirtualInputs.TryGetValue(b, out onB) && onB.CoherentWith == null)
                 throw new JsonException("in a Sequential system the virtual beam on port " + b + " must give coherentWith: \"input\" (only one pulse continues, so an incoherent sum cannot be held)");
-            var bs = new BeamSplitterElement(e.Type, reflect, phaseR, phaseT, e.Json.GetInt("side", 1) == 2 ? -1 : 1, a, b, cPort, dPort, port, c.Out.Graph.IsBranched ? null : onB);
+            double side = e.Json.GetInt("side", 1) == 2 ? -1 : 1;
+            var bs = stackCoefficients != null
+                ? new BeamSplitterElement(e.Type, stackCoefficients, side, a, b, cPort, dPort, port, c.Out.Graph.IsBranched ? null : onB)
+                : new BeamSplitterElement(e.Type, reflect, phaseR, phaseT, side, a, b, cPort, dPort, port, c.Out.Graph.IsBranched ? null : onB);
             if (type == "beamsplitter" || type == "polarizingsplitter") AddSplitterGlass(c, src, ce, bs);
             ce.Active = bs;
         }
@@ -1663,6 +1669,7 @@ namespace UltrafastEngine.Engine
 
         private static void CompileChirpedMirror(Ctx c, SystemElement e, CompiledElement ce)
         {
+            if (CompileChirpedMirrorCoating(c, e, ce)) return;   // a coating stack instead of the polynomial phase (Engine/CompilerSplitterCoating.cs)
             int bounces = (int)Num(c, e, "bounces", 1);
             double wr = e.Json.Has("referenceWavelengthM") ? 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / Num(c, e, "referenceWavelengthM", 0) : c.Omega0;
             var t = new PolynomialPhaseTerm(ce.Label + " (" + bounces + " bounces)", wr, 0, bounces * (Num(c, e, "gddS2", 0) + Num(c, e, "gddFs2", 0) * 1e-30),
