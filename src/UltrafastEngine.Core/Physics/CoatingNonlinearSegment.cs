@@ -6,7 +6,8 @@
 //   CoatingSolution          what the stack gives on one frequency grid (n2 Leff(omega), carrier enhancement, path and index, group delay): cached per
 //                            compile and grid, so the 46 copies of a multipass mirror solve the stack once.
 //   CoatingNonlinearSegment  one configured coating: Stack (null: a table route that the caller solves, TableSolver), N2 (n2M2PerW: a number or by
-//                            layer / material), Carriers, SelfSteepening, AoiDeg, IsP, Key (cache identity), Area (the beam area and its source);
+//                            layer / material), Carriers, SelfSteepening, AoiDeg, IsP, Transmission (a face: TransmissionWeights, Level 1 carriers
+//                            only), Key (cache identity), Area (the beam area and its source);
 //                            test switches DepthPanelsPerHalfPeriod, InstantaneousFields, HigherOrder, DepthCacheBytes, DepthFieldLimitBytes.
 //     CoatingSolution Solve(PulseField p, ICoatingSegmentHost host)
 //     PulseField Run(PulseField p, ICoatingSegmentHost host, ActiveContext ctx, double sign, bool kerrOnly, out double absorbedJ)
@@ -43,6 +44,8 @@ namespace UltrafastEngine.Physics
         /// at first order; NaN without carriers.</summary>
         public double CarrierEnhancement = double.NaN, CarrierPathM = double.NaN, CarrierIndex = double.NaN, CarrierPeakEnhancement = double.NaN;
         public double PeakEnhancement, Reflectance;
+        /// <summary>|t|^2 at the carrier of a face in transmission (NaN for a reflection).</summary>
+        public double Transmittance = double.NaN;
         /// <summary>Group delay of the stack's reflection at the carrier (s; NaN for a table), and as a function of the absolute frequency (null for a
         /// table): chi takes its largest magnitude over the pulse's band (<see cref="CoatingTimeScale"/>).</summary>
         public double GroupDelayCarrierS = double.NaN;
@@ -71,6 +74,9 @@ namespace UltrafastEngine.Physics
         public double ThetaRad => AoiDeg * Math.PI / 180;
         /// <summary>Which polarisation's n2 Leff and r: p (true) or s.</summary>
         public bool IsP { get; set; }
+        /// <summary>True: the coating of a face in transmission (<see cref="CoatingNonlinearity.TransmissionWeights"/>, Level 1 carriers only); false: a
+        /// reflection (<see cref="CoatingNonlinearity.Weights"/>).</summary>
+        public bool Transmission { get; set; }
         /// <summary>Identity of the configuration for the per-compile caches and the once-per-run warnings (without the grid).</summary>
         public string Key { get; set; } = "";
         /// <summary>The effective beam area (m^2) at the coating for a pulse, and where it came from.</summary>
@@ -138,15 +144,19 @@ namespace UltrafastEngine.Physics
         }
 
         /// <summary>n2 Leff (m^3/W) of a stack at the carrier (one frequency): the grid planner's B estimate.</summary>
-        public static double N2LeffAtCarrier(FilmStack s, double[] n2, double thetaRad, bool p, double omegaC) =>
-            CoatingNonlinearity.Weights(s.Incident, s.Substrate, s.Layers, n2, thetaRad, p, omegaC, new[] { omegaC }).N2LeffAtCarrier;
+        public static double N2LeffAtCarrier(FilmStack s, double[] n2, double thetaRad, bool p, double omegaC, bool transmission = false) =>
+            WeightsOf(transmission, s, n2, thetaRad, p, omegaC, new[] { omegaC }, null, 1).N2LeffAtCarrier;
+
+        private static NonlinearWeights WeightsOf(bool transmission, FilmStack s, double[] n2, double thetaRad, bool p, double omegaC, double[] omegas, bool[] cl, int K) =>
+            transmission ? CoatingNonlinearity.TransmissionWeights(s.Incident, s.Substrate, s.Layers, n2, thetaRad, p, omegaC, omegas, cl, K)
+                         : CoatingNonlinearity.Weights(s.Incident, s.Substrate, s.Layers, n2, thetaRad, p, omegaC, omegas, cl, K);
 
         private static readonly ConditionalWeakTable<object, Dictionary<string, CoatingSolution>> PerCompile = new ConditionalWeakTable<object, Dictionary<string, CoatingSolution>>();
 
         public static string Fingerprint(FrequencyGrid g) => string.Join("|", g.N, g.DTime.ToString("R", CultureInfo.InvariantCulture),
             g.OmegaCenter.ToString("R", CultureInfo.InvariantCulture), g.ReportOmega.ToString("R", CultureInfo.InvariantCulture));
 
-        private string CacheKey(FrequencyGrid g) => Key + "#" + (IsP ? "p" : "s") + "#" + AoiDeg.ToString("R", CultureInfo.InvariantCulture) + "#" + Fingerprint(g);
+        private string CacheKey(FrequencyGrid g) => Key + "#" + (IsP ? "p" : "s") + (Transmission ? "#T" : "") + "#" + AoiDeg.ToString("R", CultureInfo.InvariantCulture) + "#" + Fingerprint(g);
 
         /// <summary>The coating's numbers on the pulse's grid (cached per compile and grid: identical copies solve the stack once).</summary>
         public CoatingSolution Solve(PulseField p, ICoatingSegmentHost host)
@@ -182,10 +192,11 @@ namespace UltrafastEngine.Physics
                 cl = FilmLayerSelector.Select(s.LayerNames, MaterialNames(s), c["material"], where, "carriers.material");
                 K = CarrierOrder(c, where);
             }
-            var nw = CoatingNonlinearity.Weights(s.Incident, s.Substrate, s.Layers, n2, ThetaRad, IsP, wc, g.OmegaAbsolute, cl, K);
+            var nw = WeightsOf(Transmission, s, n2, ThetaRad, IsP, wc, g.OmegaAbsolute, cl, K);
             var sol = new CoatingSolution
             {
-                N2Leff = nw.N2LeffM3PerW, N2LeffCarrier = nw.N2LeffAtCarrier, Reflectance = nw.ReflectanceAtCarrier, Invalid = nw.Invalid,
+                N2Leff = nw.N2LeffM3PerW, N2LeffCarrier = nw.N2LeffAtCarrier, Reflectance = Transmission ? double.NaN : nw.ReflectanceAtCarrier, Invalid = nw.Invalid,
+                Transmittance = Transmission ? nw.TransmittanceAtCarrier : double.NaN,
                 PeakEnhancement = Enumerable.Range(0, n2.Length).Where(l => n2[l] != 0 || (cl != null && cl[l])).Select(l => nw.LayerPeakEnhancement[l]).DefaultIfEmpty(0).Max(),
                 Source = s.Layers.Count + "-layer stack" + (unset.Count > 0 ? "; no n2 for " + string.Join(", ", unset) + " (catalogue n2 is 0: give n2M2PerW)" : "")
             };
@@ -205,9 +216,9 @@ namespace UltrafastEngine.Physics
                 sol.CarrierPeakEnhancement = nw.CarrierPeakEnhancement;
             }
             {
-                // the group delay of r at the carrier (d arg r / d omega, central difference): the Level 1 validity variable chi = |GD| / tau_TL
-                double h = 1e-5 * wc, th = ThetaRad; bool isP = IsP;
-                Complex R(double w) { var e = ThinFilm.Evaluate(w, th, ThinFilm.ComplexIndex(s.Incident, w), ThinFilm.ComplexIndex(s.Substrate, w), s.Layers); return isP ? e.Rp : e.Rs; }
+                // the group delay of r (of t for a face) at the carrier (d arg r / d omega, central difference): the Level 1 validity variable chi = |GD| / tau_TL
+                double h = 1e-5 * wc, th = ThetaRad; bool isP = IsP, tr = Transmission;
+                Complex R(double w) { var e = ThinFilm.Evaluate(w, th, ThinFilm.ComplexIndex(s.Incident, w), ThinFilm.ComplexIndex(s.Substrate, w), s.Layers); return tr ? (isP ? e.Tp : e.Ts) : isP ? e.Rp : e.Rs; }
                 var ra = R(wc + h); var rb = R(wc - h);
                 if (ra != Complex.Zero && rb != Complex.Zero) sol.GroupDelayCarrierS = (ra / rb).Phase / (2 * h);
                 sol.GroupDelay = w => { double hw = 1e-5 * w; var a = R(w + hw); var b = R(w - hw); return a != Complex.Zero && b != Complex.Zero ? (a / b).Phase / (2 * hw) : double.NaN; };
@@ -267,7 +278,7 @@ namespace UltrafastEngine.Physics
             else if (sol.N2Leff.Any(x => x != 0))
                 throw new Models.ModelException(host.Where("coating") + ": n2 Leff is 0 at the carrier but not elsewhere; the Kerr segment is referenced to the carrier -- give a gammaTable that is not 0 there");
             host.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0}: {1}; n2 Leff(carrier) = {2:G4} m^3/W, A_eff = {3:G4} m^2 from {4}; B = {5:G4} rad; peak layer enhancement {6:G4}{7}{8}",
-                host.Label("coating"), sol.Source, sol.N2LeffCarrier, area, src, b, sol.PeakEnhancement, double.IsNaN(sol.Reflectance) ? "" : string.Format(CultureInfo.InvariantCulture, "; R = {0:G6}", sol.Reflectance),
+                host.Label("coating"), sol.Source, sol.N2LeffCarrier, area, src, b, sol.PeakEnhancement, !double.IsNaN(sol.Transmittance) ? string.Format(CultureInfo.InvariantCulture, "; T = {0:G6}", sol.Transmittance) : double.IsNaN(sol.Reflectance) ? "" : string.Format(CultureInfo.InvariantCulture, "; R = {0:G6}", sol.Reflectance),
                 sol.SolveS > 0 ? string.Format(CultureInfo.InvariantCulture, "; stack solved on {0} frequencies in {1:G3} s (once per grid)", sol.N2Leff.Length, sol.SolveS) : ""));
             if (sign > 0 && sol.N2LeffCarrier != 0)
             {
@@ -275,7 +286,9 @@ namespace UltrafastEngine.Physics
                 var sp = p.SpectralIntensity(); double tot = sp.Sum(), off = 0;
                 for (int i = 0; i < sp.Length; i++) if (Math.Abs(sol.N2Leff[i] / sol.N2LeffCarrier) > 3) off += sp[i];
                 if (tot > 0 && off / tot > 1e-3)
-                    host.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "{0}: {1:G2} of the pulse energy is at frequencies where n2 Leff exceeds 3 times its carrier value (band edges, out-of-band resonances of the stack); Level 1 is a first-order, high-reflectance model and is not reliable there -- check the spectrum against the stop band", host.Where("coating"), off / tot));
+                    host.Warnings.Add(Transmission
+                        ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:G2} of the pulse energy is at frequencies where n2 Leff exceeds 3 times its carrier value (resonances of the stack); Level 1 is a first-order model and is not reliable there -- check the spectrum against the stack's transmission band", host.Where("coating"), off / tot)
+                        : string.Format(CultureInfo.InvariantCulture, "{0}: {1:G2} of the pulse energy is at frequencies where n2 Leff exceeds 3 times its carrier value (band edges, out-of-band resonances of the stack); Level 1 is a first-order, high-reflectance model and is not reliable there -- check the spectrum against the stop band", host.Where("coating"), off / tot));
             }
             if (sol.Invalid > 0) host.Warnings.Add(host.Where("coating") + ": the stack has no finite field at " + sol.Invalid + " frequencies of the grid (material models outside their range); the Kerr weight is 0 there");
             if (sign > 0 && !double.IsNaN(sol.GroupDelayCarrierS)) CheckStackTime(p, sol, host);
@@ -302,6 +315,13 @@ namespace UltrafastEngine.Physics
         {
             var c = Carriers;
             string m = c?.GetString("model", null);
+            if (Transmission)
+            {
+                // a face: the Level 1.5 read-out is a reflection's; Level 1 (the carrier standing wave, with the transmission weight in the phase path)
+                if (m != null && !m.Equals("level1", StringComparison.OrdinalIgnoreCase))
+                    throw new JsonException(where + ": carriers.model \"" + m + "\" on a face: a coated face in transmission takes the Level 1 carriers only -- give carriers.model \"level1\" (or leave it out)");
+                return "level1";
+            }
             if (m == null) m = DefaultCarrierModel;
             m = m.ToLowerInvariant();
             if (m != "level1" && m != "level1.5") throw new JsonException(where + ": carriers.model must be \"level1.5\" (time-resolved internal field, the default) or \"level1\" (carrier standing wave; got \"" + m + "\")");
@@ -536,10 +556,11 @@ namespace UltrafastEngine.Physics
                 a = SolveAoi(p.Grid.ReportOmega);
                 if (d != null) lock (d) { if (d.TryGetValue(key, out var raced)) { if (raced.Warned) return; a = raced; } a.Warned = true; d[key] = a; }
             }
-            host.Warnings.Add(string.Format(CultureInfo.InvariantCulture,
+            string msg = string.Format(CultureInfo.InvariantCulture,
                 "{0}: two polarisations at aoiDeg = {1:G4}: both components use the n2 Leff of \"{2}\" (the s-p difference at the carrier is {3:G3} relative: n2 Leff s = {4:G4}, p = {5:G4} m^3/W) and r is diag(r_x, r_y) with x = {2}; |r_p - r_s| / |r_s| = {6:G3} at the carrier. "
                 + "The approximation is good when these numbers are small; use aoiDeg = 0 or a single polarisation for an exact model. (Stated once for all identical copies of this operator in the run.)",
-                where, aoi, IsP ? "p" : "s", a.Gp != 0 && a.Gs != 0 ? (a.Gp - a.Gs) / a.Gs : 0, a.Gs, a.Gp, a.Dr));
+                where, aoi, IsP ? "p" : "s", a.Gp != 0 && a.Gs != 0 ? (a.Gp - a.Gs) / a.Gs : 0, a.Gs, a.Gp, a.Dr);
+            host.Warnings.Add(Transmission ? msg.Replace("r is diag(r_x, r_y)", "t is diag(t_x, t_y)").Replace("|r_p - r_s| / |r_s|", "|t_p - t_s| / |t_s|") : msg);
         }
 
         private sealed class AoiNumbers { public double Gs, Gp, Dr; public bool Warned; }
@@ -549,10 +570,11 @@ namespace UltrafastEngine.Physics
         {
             System.Threading.Interlocked.Increment(ref _aoiSolveCount);
             var s = Stack(); var n2 = LayerN2(s, N2, out _);
-            double gs = CoatingNonlinearity.Weights(s.Incident, s.Substrate, s.Layers, n2, ThetaRad, false, wc, new[] { wc }).N2LeffAtCarrier;
-            double gp = CoatingNonlinearity.Weights(s.Incident, s.Substrate, s.Layers, n2, ThetaRad, true, wc, new[] { wc }).N2LeffAtCarrier;
+            double gs = N2LeffAtCarrier(s, n2, ThetaRad, false, wc, Transmission);
+            double gp = N2LeffAtCarrier(s, n2, ThetaRad, true, wc, Transmission);
             var r = ThinFilm.Evaluate(wc, ThetaRad, ThinFilm.ComplexIndex(s.Incident, wc), ThinFilm.ComplexIndex(s.Substrate, wc), s.Layers);
-            return new AoiNumbers { Gs = gs, Gp = gp, Dr = r.Rs.Magnitude > 0 ? (r.Rp - r.Rs).Magnitude / r.Rs.Magnitude : 0 };
+            Complex xs = Transmission ? r.Ts : r.Rs, xp = Transmission ? r.Tp : r.Rp;
+            return new AoiNumbers { Gs = gs, Gp = gp, Dr = xs.Magnitude > 0 ? (xp - xs).Magnitude / xs.Magnitude : 0 };
         }
 
         /// <summary>The freeCarriers spec of the carrier layers (Level 1): the user's carrier keys with enhancement, leffM and layerIndex from the stack.</summary>

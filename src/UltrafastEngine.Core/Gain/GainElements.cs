@@ -656,6 +656,7 @@ namespace UltrafastEngine.Gain
                 if (pd) { r.Values["periodDoubling"] = 1; ctx.Result.Warnings.Add("Element '" + S.Id + "': the pulse train does not settle -- the output alternates between two energies (period doubling, typical of regenerative amplifiers at repetition rates near 1/tau); the last pulse is shown."); }
                 else if (!conv) ctx.Result.Warnings.Add("Element '" + S.Id + "': the pulse train did not reach a steady state within maxPulses = " + S.MaxPulses + ".");
                 notes.Add(string.Format(CultureInfo.InvariantCulture, "steady state at {0:G4} Hz: {1} pulses iterated with the energy model{2}", rep, E.Count, conv ? "" : " (not converged)"));
+                if (Faces != null && Faces.HasSegments) notes.Add("faces: the energy model crosses the faces with their linear transmission at the carrier; their nonlinear coatings act in the full model of the last pulse only");
                 powerScale = rep;
             }
             else if (pumped) powerScale = GainRun.SingleShot(gc, S);
@@ -686,9 +687,13 @@ namespace UltrafastEngine.Gain
             double aseJ = 0;
             // the faces of the crystal on every pass: entry face, crystal, exit face (losses by mechanism)
             var faceLoss = new Dictionary<string, double>();
+            double repOut = rep > 0 ? rep : p.RepRateHz;
             void Face(bool rev, bool entry)
             {
                 if (Faces == null) return;
+                // a nonlinear face coating (Kerr, Level 1 carriers) acts on the field arriving at the face, before its transfer
+                double segLost = Faces.RunSegment(ctx, ax, ay, g, repOut, rev, entry, ref B);
+                if (segLost != 0) faceLoss["absorption"] = (faceLoss.TryGetValue("absorption", out var a) ? a : 0) + segLost;
                 foreach (var kv in Faces.Apply(ax, ay, g, rev, entry)) faceLoss[kv.Key] = (faceLoss.TryGetValue(kv.Key, out var v) ? v : 0) + kv.Value;
             }
             void CrystalPass(bool rev) { Face(rev, true); var stp = gc.Pass1D(ax, ay, gd, S.Spm ? S.N2 : 0, K, rev); B += stp.BIntegralRad; gained += stp.EnergyGainedJ; aseJ += stp.AseSeedJ; Face(rev, false); }

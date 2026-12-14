@@ -203,12 +203,12 @@ namespace UltrafastEngine.Schema
             add(new ComponentSpec("model:coating", "stack", "A thin-film stack from explicit layers (transfer matrix).").DocAt(C)
                 .ListOf("layers", "coatingLayer", "List of {material | n (and k), thicknessM | qwot}; qwot = optical thickness in quarter waves at the design wavelength; n and k give a constant-index layer", required: true)
                 .Num("designWavelengthM", "m", "Design wavelength for qwot (default: the carrier)").Str("name", "Label").P("lidt", ParamType.Any, "", "Damage threshold {fluenceJPerCm2, pulseDurationS}")
-                .Obj("nonlinear", "Nonlinear coating on a mirror or an interface in reflection: the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega); an error on other elements and modes", "coatingNonlinear"));
+                .Obj("nonlinear", "Nonlinear coating on a mirror, an interface in reflection or an element's face (faces.front / faces.back, in transmission): the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega) or the transmission t(omega); an error on other elements, modes and the old plate keys", "coatingNonlinear"));
             add(new ComponentSpec("coatingLayer", "", "One layer of a stack coating: a catalogue material or a constant index, with a physical or an optical thickness.").DocAt(C)
                 .Str("material", "Catalogue material name (alternative to n)").Num("n", "", "Constant refractive index (alternative to material)").Num("k", "", "Constant extinction coefficient (with n)", "0")
                 .Num("thicknessM", "m", "Physical thickness").Num("qwot", "", "Optical thickness in quarter waves at designWavelengthM (alternative to thicknessM)", "1")
                 .Str("name", "Layer name: nonlinear.n2M2PerW and nonlinear.carriers.material can address the layer by it", "the material name"));
-            add(new ComponentSpec("coatingNonlinear", "", "The nonlinear part of a stack or quarterWave coating on a mirror or an interface in reflection (Level 1 Kerr, free carriers Level 1.5 or Level 1), applied before the reflection r(omega).").DocAt("plugins/coatings.md#level-1-nonlinear-coating")
+            add(new ComponentSpec("coatingNonlinear", "", "The nonlinear part of a stack or quarterWave coating on a mirror or an interface in reflection (Level 1 Kerr, free carriers Level 1.5 or Level 1), applied before the reflection r(omega), or on an element's face in transmission (Level 1 Kerr, Level 1 carriers), applied before t(omega).").DocAt("plugins/coatings.md#level-1-nonlinear-coating")
                 .P("n2M2PerW", ParamType.Any, "m^2/W", "Kerr index n2: a number for every layer, or an object by layer name, material name or layer index", "the catalogue n2 of each layer's material")
                 .Obj("carriers", "Free carriers made by K-photon absorption in the layers of one material", "coatingNonlinearCarriers")
                 .Bool("selfSteepening", "Self-steepening of the Kerr term", "true")
@@ -225,11 +225,11 @@ namespace UltrafastEngine.Schema
                 .Bool("avalanche", "Impact ionisation (needs collisionTimeS)", "false")
                 .Bool("absorption", "K-photon and inverse-bremsstrahlung absorption", "true")
                 .Bool("frequencyResolved", "Drude index at every frequency (else at the carrier)", "true")
-                .Enum("model", new[] { "level1.5", "level1" }, "level1.5: carriers from the time-resolved internal field of every depth; level1: the carrier standing wave", "level1.5"));
+                .Enum("model", new[] { "level1.5", "level1" }, "level1.5: carriers from the time-resolved internal field of every depth; level1: the carrier standing wave (the only model on a face)", "level1.5 (a face: level1)"));
             add(new ComponentSpec("model:coating", "quarterWave", "A stack from a design string such as \"(HL)^14 H\".").DocAt(C)
                 .Str("design", "Design string: H, L, M layers, groups and powers", required: true).Num("designWavelengthM", "m", "Design wavelength (default: the carrier)")
                 .Str("H", "High-index material", "Ta2O5").Str("L", "Low-index material", "SiO2_film").Str("M", "Medium-index material").Str("name", "Label").P("lidt", ParamType.Any, "", "Damage threshold")
-                .Obj("nonlinear", "Nonlinear coating on a mirror or an interface in reflection: the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega); an error on other elements and modes", "coatingNonlinear"));
+                .Obj("nonlinear", "Nonlinear coating on a mirror, an interface in reflection or an element's face (faces.front / faces.back, in transmission): the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega) or the transmission t(omega); an error on other elements, modes and the old plate keys", "coatingNonlinear"));
             add(new ComponentSpec("model:coating", "ideal", "A specified coating: reflectance R (default 1), equal for s and p unless Rs / Rp are given; optionally a reflectance band with a causal (minimum) phase.").DocAt(C)
                 .Num("R", "", "Reflectance (the peak of the band when bandwidthThz is given)", "1").Num("Rs", "", "s reflectance").Num("Rp", "", "p reflectance").Num("T", "", "Transmittance (default 1 - R)").Num("Ts", "", "s transmittance").Num("Tp", "", "p transmittance")
                 .Num("phaseRad", "rad", "Reflection phase (added to the minimum phase)", "0")

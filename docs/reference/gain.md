@@ -28,6 +28,12 @@ The keys that matter; every key with its default is in the option reference:
 | `repRateHz`, `steadyState` | the pulse train at the repetition rate |
 | `thermalLens`, `ase`, `aseSeed`, `aseModel`, `ghosts` | thermal lens and stress, ASE, end-face ghosts |
 | `geometry`, `passes`, `betweenPasses`, `roundTrips`, `passesPerRoundTrip`, `maxRoundTrips`, `cavity` | `amplifier` only ([below](#the-amplifier-element)) |
+| `faces`, `wedgeDeg` | the end faces: coatings or bare Fresnel, tilted or Brewster ([Faces](components.md#faces)); an `amplifier` crosses them on every pass |
+
+A face coating with `nonlinear` ([Nonlinear faces](components.md#nonlinear-faces)) adds its Kerr phase (and Level 1 carriers) at every crossing:
+an `amplifier`'s forward passes cross the front face from outside and the back face from inside, its reverse passes the other way, and the
+B-integral of every crossing adds to the element's `bIntegralRad`. The energy model of a pulse train (`steadyState`) crosses the faces with their
+linear transmission only.
 
 ## Model
 

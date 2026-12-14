@@ -1602,7 +1602,7 @@ One layer of a stack coating: a catalogue material or a constant index, with a p
 
 ### `coatingNonlinear`
 
-The nonlinear part of a stack or quarterWave coating on a mirror or an interface in reflection (Level 1 Kerr, free carriers Level 1.5 or Level 1), applied before the reflection r(omega). More: [plugins/coatings.md#level-1-nonlinear-coating](../plugins/coatings.md#level-1-nonlinear-coating)
+The nonlinear part of a stack or quarterWave coating on a mirror or an interface in reflection (Level 1 Kerr, free carriers Level 1.5 or Level 1), applied before the reflection r(omega), or on an element's face in transmission (Level 1 Kerr, Level 1 carriers), applied before t(omega). More: [plugins/coatings.md#level-1-nonlinear-coating](../plugins/coatings.md#level-1-nonlinear-coating)
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
@@ -1628,7 +1628,7 @@ Free carriers of a nonlinear coating: K-photon generation at the local intensity
 | `avalanche` | boolean |  | false | Impact ionisation (needs collisionTimeS) |
 | `absorption` | boolean |  | true | K-photon and inverse-bremsstrahlung absorption |
 | `frequencyResolved` | boolean |  | true | Drude index at every frequency (else at the carrier) |
-| `model` | `"level1.5"` \| `"level1"` |  | level1.5 | level1.5: carriers from the time-resolved internal field of every depth; level1: the carrier standing wave |
+| `model` | `"level1.5"` \| `"level1"` |  | level1.5 (a face: level1) | level1.5: carriers from the time-resolved internal field of every depth; level1: the carrier standing wave (the only model on a face) |
 
 ### `coherence`
 
@@ -2780,7 +2780,7 @@ A stack from a design string such as "(HL)^14 H". More: [coatings.md#coating-kin
 | `M` | string |  |  | Medium-index material |
 | `name` | string |  |  | Label |
 | `lidt` | any |  |  | Damage threshold |
-| `nonlinear` | object (`coatingNonlinear`) |  |  | Nonlinear coating on a mirror or an interface in reflection: the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega); an error on other elements and modes |
+| `nonlinear` | object (`coatingNonlinear`) |  |  | Nonlinear coating on a mirror, an interface in reflection or an element's face (faces.front / faces.back, in transmission): the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega) or the transmission t(omega); an error on other elements, modes and the old plate keys |
 
 ### coating / `stack`
 
@@ -2792,7 +2792,7 @@ A thin-film stack from explicit layers (transfer matrix). More: [coatings.md#coa
 | `designWavelengthM` | number | m |  | Design wavelength for qwot (default: the carrier) |
 | `name` | string |  |  | Label |
 | `lidt` | any |  |  | Damage threshold {fluenceJPerCm2, pulseDurationS} |
-| `nonlinear` | object (`coatingNonlinear`) |  |  | Nonlinear coating on a mirror or an interface in reflection: the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega); an error on other elements and modes |
+| `nonlinear` | object (`coatingNonlinear`) |  |  | Nonlinear coating on a mirror, an interface in reflection or an element's face (faces.front / faces.back, in transmission): the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega) or the transmission t(omega); an error on other elements, modes and the old plate keys |
 
 ### coating / `table`
 

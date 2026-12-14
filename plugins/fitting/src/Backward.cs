@@ -93,7 +93,19 @@ namespace UltrafastEngine.Plugins.Fitting
                 if (!el.Enabled) { records.Add(rec); continue; }
                 double reg = el.Source?.Json?.GetDouble("regularization", rep.Regularization) ?? rep.Regularization;
                 var methods = new List<string>(); double clipped = 0;
-                foreach (var t in Enumerable.Reverse(el.Post)) { pulse = LinearInverse.Apply(pulse, t, reg, out var cf); clipped = Math.Max(clipped, cf); methods.Add(t is TransformTerm ? "linear operators of the transform inverted" : "inverse " + t.Mechanism); }
+                for (int k = el.Post.Count - 1; k >= -1; k--)
+                {
+                    // a nonlinear face coating ran before Post[AtPost] (the back face): undo its Kerr part once that term is inverted
+                    foreach (var slot in el.FaceSegments.Where(x => x.InPost && x.AtPost == k + 1))
+                    {
+                        var host = slot.Segment.Host(rec.Values, rec.Notes, rec.Notes);
+                        pulse = slot.Segment.Invert(pulse, host, new ActiveContext { Run = cr });
+                        methods.Add("nonlinear coating: Kerr phase undone (-n2)");
+                    }
+                    if (k < 0) break;
+                    var t = el.Post[k];
+                    pulse = LinearInverse.Apply(pulse, t, reg, out var cf); clipped = Math.Max(clipped, cf); methods.Add(t is TransformTerm ? "linear operators of the transform inverted" : "inverse " + t.Mechanism);
+                }
                 if (el.Active is TransformActive ta) { var notes = new List<string>(); pulse = ta.Invert(pulse, reg, notes); rec.Notes.AddRange(notes); methods.Add("field operators of the transform undone"); }
                 else if (el.Active != null)
                 {
@@ -114,7 +126,7 @@ namespace UltrafastEngine.Plugins.Fitting
                 for (int k = el.Pre.Count - 1; k >= -1; k--)
                 {
                     // a nonlinear coating (coating.nonlinear) ran before Pre[AtPre]: undo its Kerr part once that term is inverted
-                    foreach (var slot in el.FaceSegments.Where(x => x.AtPre == k + 1))
+                    foreach (var slot in el.FaceSegments.Where(x => !x.InPost && x.AtPre == k + 1))
                     {
                         var host = slot.Segment.Host(rec.Values, rec.Notes, rec.Notes);
                         pulse = slot.Segment.Invert(pulse, host, new ActiveContext { Run = cr });

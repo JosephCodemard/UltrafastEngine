@@ -5,9 +5,11 @@
 //   FilmStack            incident, substrate, layers (+ names); FilmStack.FromJson(spec, materials, origin) reads the JSON form of the coatings plugin.
 //   ThinFilmFields       static: Solve(incident, substrate, layers, omega, xi, p) -> PolSolution (r, t, the field of every layer).
 //   PolSolution         r, t, the tangential fields at every interface, LayerFields, the interface fluxes.
-//   LayerField           E(y) = p e^{i beta y} + q e^{-i beta y} for B and C of one layer; Integral(wB, wC, power), ProductIntegral(other, ...), At(y).
-//   CoatingNonlinearity  static: Weights(...) -> NonlinearWeights: the Kerr path n2Leff(omega) = sum_l n2_l int eta(z, omega_c) w(z, omega) dz, the
-//                        local intensity enhancement eta and the K-photon integrals of the carrier layers (docs/plugins/coatings.md#level-1-nonlinear-coating).
+//   LayerField           E(y) = p e^{i beta y} + q e^{-i beta y} for B and C of one layer; Integral(wB, wC, power), SquareProductIntegral(other, ...),
+//                        CrossProductIntegral(rev, other, cB, cC) (this field times the reversed stack's field of the layer), At(y).
+//   CoatingNonlinearity  static: Weights(...) -> NonlinearWeights: the Kerr path n2Leff(omega) = sum_l n2_l int eta(z, omega_c) w(z, omega) dz in reflection, the
+//                        local intensity enhancement eta and the K-photon integrals of the carrier layers (docs/plugins/coatings.md#level-1-nonlinear-coating);
+//                        TransmissionWeights(...) the same in transmission (a face): w_T from the forward field and the reversed stack lit from the substrate.
 //   CoatingTimeScale     where the levels hold: chi = max |GD| over the band / tau_TL, x = bandwidth / omega_c; KerrChiLimit, LevelOneChiLimit,
 //                        LevelOneBandwidthLimit, the measured range of Level 1.5; EquivalentBandwidth (robust rms width); Warning(where, chi, gd, tauTL, x, kerr, carrierModel)
 //                        (fitted from tests/CoatingStackTimeExperiment.cs; docs/plugins/coatings.md#where-level-1-holds).
@@ -210,6 +212,50 @@ namespace UltrafastEngine.Physics
         /// <summary>cB B(y)^2 + cC C(y)^2 at height y (see <see cref="SquareProductIntegral"/>).</summary>
         public Complex SquareAt(double y, Complex cB, Complex cC) { var (b, c) = At(y); return cB * b * b + cC * c * c; }
 
+        /// <summary>
+        /// Exact int_0^d |E_o(y)|^2 (cB B(y) B_rev(d - y) + cC C(y) C_rev(d - y)) dy: this layer's solution times the solution <paramref name="rev"/> of the same
+        /// layer in the reversed stack (light from the substrate; its heights count from the other side, hence d - y), weighted by |E_o|^2 of a third solution
+        /// <paramref name="o"/> of the layer (null: 1). With cB = 1, cC = xi^2 / N^4 (p) this is the reciprocity integral E . E^rev of a transmission
+        /// (<see cref="CoatingNonlinearity.TransmissionWeights"/>). A sum of exponentials, integrated in closed form.
+        /// </summary>
+        public Complex CrossProductIntegral(LayerField rev, LayerField o, Complex cB, Complex cC)
+        {
+            if (Math.Abs(ThicknessM - rev.ThicknessM) > 1e-15 * Math.Max(1, ThicknessM) || (o != null && Math.Abs(ThicknessM - o.ThicknessM) > 1e-15 * Math.Max(1, ThicknessM)))
+                throw new ArgumentException("the fields must belong to the same layer");
+            double d = ThicknessM;
+            Complex br = rev.Beta, ep = Complex.Exp(Complex.ImaginaryOne * br * d), em = Complex.Exp(-Complex.ImaginaryOne * br * d);
+            // X(y) X_rev(d - y), X_rev(d - y) = P_r e^{i br d} e^{-i br y} + Q_r e^{-i br d} e^{i br y}
+            var ex = new[] { Beta - br, Beta + br, -Beta - br, -Beta + br };
+            var co = new[]
+            {
+                (cB * PB * rev.PB + cC * PC * rev.PC) * ep, (cB * PB * rev.QB + cC * PC * rev.QC) * em,
+                (cB * QB * rev.PB + cC * QC * rev.PC) * ep, (cB * QB * rev.QB + cC * QC * rev.QC) * em
+            };
+            Complex total = 0;
+            if (o == null)
+            {
+                for (int m = 0; m < 4; m++) total += co[m] * d * Phi(Complex.ImaginaryOne * ex[m] * d);
+                return total;
+            }
+            var kO = new[] { o.Beta, -o.Beta }; var oB = new[] { o.PB, o.QB }; var oC = new[] { o.PC, o.QC };
+            for (int c = 0; c < 2; c++)
+                for (int e = 0; e < 2; e++)
+                {
+                    Complex kc = kO[c] - Complex.Conjugate(kO[e]);
+                    Complex s2 = o.EofB * oB[c] * Complex.Conjugate(oB[e]) + o.EofC * oC[c] * Complex.Conjugate(oC[e]);
+                    if (s2 == Complex.Zero) continue;
+                    for (int m = 0; m < 4; m++) total += co[m] * s2 * d * Phi(Complex.ImaginaryOne * (ex[m] + kc) * d);
+                }
+            return total;
+        }
+
+        /// <summary>cB B(y) B_rev(d - y) + cC C(y) C_rev(d - y) at height y (see <see cref="CrossProductIntegral"/>).</summary>
+        public Complex CrossAt(double y, LayerField rev, Complex cB, Complex cC)
+        {
+            var (b, c) = At(y); var (br, cr) = rev.At(ThicknessM - y);
+            return cB * b * br + cC * c * cr;
+        }
+
         /// <summary>int_0^d f(y) dy by Gauss-Legendre (6 points) on panels no wider than a tenth of the standing-wave half period: the error is below
         /// 1e-12 relative for the smooth integrands used here (powers of |E|^2 times E^2).</summary>
         public double Integrate(Func<double, double> f)
@@ -255,6 +301,9 @@ namespace UltrafastEngine.Physics
     public sealed class PolSolution
     {
         public Complex R, T;            // R: amplitude reflection; T: power-normalised amplitude transmission (|T|^2 = transmittance)
+        /// <summary>Tangential amplitude transmission: the tangential field at the substrate side for a unit tangential incident field (2 eta0 / (eta0 B + C));
+        /// the same phase as <see cref="T"/>, which is scaled to power by sqrt(Re eta_s / Re eta_0).</summary>
+        public Complex TTangential;
         public double Reflectance => R.Real * R.Real + R.Imaginary * R.Imaginary;
         public double Transmittance => T.Real * T.Real + T.Imaginary * T.Imaginary;
         public double Absorptance => 1 - Reflectance - Transmittance;
@@ -307,7 +356,7 @@ namespace UltrafastEngine.Physics
             double norm = Math.Sqrt(Math.Max(0, 4 * eta0.Real * etaS.Real));
             var tphase = 2 * eta0 / den;
             var t = tphase.Magnitude > 0 ? Complex.FromPolarCoordinates(norm / den.Magnitude, tphase.Phase) : Complex.Zero;
-            var sol = new PolSolution { R = r, T = t, Eta0 = eta0, Omega = omega, Xi = xi, IsP = p, IncidentScale = p ? c0.Real : 1.0 };
+            var sol = new PolSolution { R = r, T = t, TTangential = tphase, Eta0 = eta0, Omega = omega, Xi = xi, IsP = p, IncidentScale = p ? c0.Real : 1.0 };
 
             // fields: unit tangential incident amplitude; field at the substrate side, then upward through the layers
             var ts = (1 + r) / B;
@@ -899,6 +948,8 @@ namespace UltrafastEngine.Physics
         public double CarrierPeakEnhancement;
         /// <summary>|r|^2 at the carrier.</summary>
         public double ReflectanceAtCarrier;
+        /// <summary>|t|^2 (power transmittance) at the carrier.</summary>
+        public double TransmittanceAtCarrier;
         /// <summary>Frequencies of the axis where the transfer matrix gave no finite weight (the weight is set to 0 there).</summary>
         public int Invalid;
     }
@@ -972,6 +1023,91 @@ namespace UltrafastEngine.Physics
                         var (cB, cC) = Square(f, s, s0);
                         // eta from the carrier field and n at the carrier; w from n, n0 and r at omega
                         v += n2[l] * (fc.N / n0c * s0 * s0) * (f.N / (n0 * cos0)) * (f.SquareProductIntegral(fc, cB, cC) / s.R).Real;
+                    }
+                }
+                catch (ArithmeticException) { v = double.NaN; }
+                if (double.IsNaN(v) || double.IsInfinity(v)) { System.Threading.Interlocked.Increment(ref invalid); v = 0; }
+                outW[i] = v;
+            });
+            res.N2LeffM3PerW = outW;
+            res.Invalid = invalid;
+            return res;
+        }
+
+        /// <summary>
+        /// The Level 1 weights of a stack in transmission (a coated face), on <paramref name="omegas"/>, with the arguments of <see cref="Weights"/>. An index
+        /// change dn(z) moves the phase of the transmitted wave at omega by d phi(omega) = (omega / c) int w_T(z, omega) dn(z) dz with
+        /// w_T = n Re[ s_s^2 (B B_rev + (xi^2 / N^4) C C_rev) / (t n_s cos theta_s) ]: the first-order perturbation of the transmission
+        /// d t / t = (i k0 / (2 n_s cos theta_s)) int d eps E . E_rev dz / t (Lorentz reciprocity, the reverse problem = incidence from the substrate), with
+        /// B, C the tangential fields of the forward solution for a unit tangential incident field, B_rev, C_rev those of the reversed stack lit from the
+        /// substrate (heights counted from the other side), t the tangential amplitude transmission and s_s = cos theta_s (p) or 1 (s) the tangential
+        /// amplitude of a unit vector field in the substrate. A layer matched to both media gives w_T = 1 / cos theta: n2 Leff = n2 L / cos theta, the path of
+        /// the beam through the layer. The Kerr index is dn = n2 I eta(z) with the eta of <see cref="Weights"/> (the forward field at the carrier). A
+        /// substrate at total internal reflection transmits nothing: weight 0. Carrier layers: as <see cref="Weights"/> with w_T in the phase path.
+        /// </summary>
+        public static NonlinearWeights TransmissionWeights(Material incident, Material substrate, IReadOnlyList<FilmLayer> layers, double[] n2, double thetaRad, bool p,
+            double omegaC, double[] omegas, bool[] carrierLayer = null, int order = 1)
+        {
+            int nl = layers.Count;
+            if (n2 == null || n2.Length != nl) throw new ArgumentException("one n2 per layer is needed");
+            double xiOf(double w) => incident.IndexAt(w) * Math.Sin(thetaRad);
+            double cos0 = Math.Cos(thetaRad), s0 = p ? cos0 : 1.0;
+            double n0c = incident.IndexAt(omegaC);
+            var rev = new List<FilmLayer>(layers); rev.Reverse();
+            // the factor of the reciprocity integral: s_s^2 / (t n_s cos theta_s); 0 at total internal reflection or without transmission
+            Complex Factor(PolSolution f, double w)
+            {
+                var ns = ThinFilm.ComplexIndex(substrate, w); var cs = ThinFilm.CosTheta(ns, f.Xi);
+                var nsc = ns * cs;
+                if (Math.Abs(nsc.Real) < 1e-9 || f.TTangential == Complex.Zero) return Complex.Zero;
+                var ss = p ? cs : Complex.One;
+                return ss * ss / (f.TTangential * nsc);
+            }
+            (Complex cB, Complex cC) Dot(LayerField f, PolSolution s) => (Complex.One, p ? s.Xi * s.Xi / (f.Nc * f.Nc * f.Nc * f.Nc) : Complex.Zero);
+            var sc = ThinFilmFields.Solve(incident, substrate, layers, omegaC, xiOf(omegaC), p);
+            var rc = ThinFilmFields.Solve(substrate, incident, rev, omegaC, xiOf(omegaC), p);
+            var kc = Factor(sc, omegaC);
+            var res = new NonlinearWeights
+            {
+                LayerN2Leff = new double[nl], LayerPeakEnhancement = new double[nl], LayerPathM = new double[nl], ReflectanceAtCarrier = sc.Reflectance, TransmittanceAtCarrier = sc.Transmittance
+            };
+            for (int l = 0; l < nl; l++)
+            {
+                var f = sc.Layers[l]; var fr = rc.Layers[nl - 1 - l]; double n = f.N, etaScale = n / n0c * s0 * s0;
+                var (cB, cC) = Dot(f, sc);
+                res.LayerPeakEnhancement[l] = etaScale * f.PeakIntensity();
+                res.LayerPathM[l] = n * (f.CrossProductIntegral(fr, null, cB, cC) * kc).Real;
+                res.LayerN2Leff[l] = n2[l] == 0 ? 0 : n2[l] * etaScale * n * (f.CrossProductIntegral(fr, f, cB, cC) * kc).Real;
+                res.N2LeffAtCarrier += res.LayerN2Leff[l];
+                if (carrierLayer != null && carrierLayer[l])
+                {
+                    var ff = f;
+                    res.CarrierThicknessM += f.ThicknessM;
+                    res.CarrierEtaKIntegralM += f.Integrate(y => Math.Pow(Math.Max(0, etaScale * ff.IntensityAt(y)), order));
+                    res.CarrierEtaKPathM += n * f.Integrate(y => Math.Pow(Math.Max(0, etaScale * ff.IntensityAt(y)), order) * (ff.CrossAt(y, fr, cB, cC) * kc).Real);
+                    res.CarrierPeakEnhancement = Math.Max(res.CarrierPeakEnhancement, res.LayerPeakEnhancement[l]);
+                }
+            }
+            var outW = new double[omegas.Length];
+            int invalid = 0;
+            Parallel.For(0, omegas.Length, i =>
+            {
+                double w = omegas[i];
+                if (!(w > 0)) { outW[i] = 0; return; }
+                double v;
+                try
+                {
+                    var s = ThinFilmFields.Solve(incident, substrate, layers, w, xiOf(w), p);
+                    var r = ThinFilmFields.Solve(substrate, incident, rev, w, xiOf(w), p);
+                    var k = Factor(s, w);
+                    v = 0;
+                    for (int l = 0; l < nl; l++)
+                    {
+                        if (n2[l] == 0) continue;
+                        var f = s.Layers[l]; var fr = r.Layers[nl - 1 - l]; var fc = sc.Layers[l];
+                        var (cB, cC) = Dot(f, s);
+                        // eta from the carrier field and n at the carrier; w_T from n, the substrate and t at omega
+                        v += n2[l] * (fc.N / n0c * s0 * s0) * f.N * (f.CrossProductIntegral(fr, fc, cB, cC) * k).Real;
                     }
                 }
                 catch (ArithmeticException) { v = double.NaN; }

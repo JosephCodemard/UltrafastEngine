@@ -399,14 +399,14 @@ The `coating` key of an `interface`, `mirror`, `grating` or `plate` element (and
 file's `coatings` or an inline coating of kind `stack` or `quarterWave`. The element applies the stack's complex s and p reflection and transmission
 at the angle of incidence of each wavelength as a Jones matrix, with the transfer-matrix code that `coatings.response` uses (same conventions as
 [Conventions](#conventions)). Kinds, keys, substrate echoes, ripple and the damage report are in
-[Surfaces: coatings, losses and polarisation](../reference/coatings.md). The nonlinear response is the coating's `nonlinear` object on a mirror, or
-the `coating` operator of a `transform` element (below).
+[Surfaces: coatings, losses and polarisation](../reference/coatings.md). The nonlinear response is the coating's `nonlinear` object on a mirror or a
+face, or the `coating` operator of a `transform` element (below).
 
 The end faces of a `bulk` piece, `crystal`, `gain` medium, `amplifier`, `lens`, `waveplate`, `faradayRotator`, `polarizer`, `plate` or `ndFilter`
 take a stack through `faces` (`{"front": "AR1030", "back": "AR1030"}`, or `{"coating": "AR1030"}` for both): the stack lists its layers from
 the outside medium inward, and the engine reverses them for light arriving from inside. Each face is evaluated at normal incidence, linear, and
 its reflection is booked in the loss budget; ghosts of the element reflect from the faces ([Faces](../reference/components.md#faces)). The
-faces are part of the core engine: they need no plugin.
+faces are part of the core engine: they need no plugin. A face coating with `nonlinear` is nonlinear in transmission (below).
 
 ### Level 1 nonlinear coating
 
@@ -428,8 +428,12 @@ The Kerr effect and the free carriers of a stack's layers enter a propagation at
   `areaM2` or `beamRadiusM`; without them the beam area comes from the element's `beam`, a carried transverse profile, the tracked beam or `inputBeam`.
   Layers of a `stack` coating take a `name` to be addressed by. The mirror picks s or p from the pulse at its surface (its `planeOfIncidenceDeg`): a pulse
   that is all s or all p uses that polarisation's n2 Leff(omega); a pulse with both is accepted up to 5 degrees, as for the operator. n2 = 0 in every layer
-  and no carriers give the linear mirror bit for bit. `nonlinear` on another coating kind, on a refracting interface, on faces, splitters or a plate is an
-  error that names the kind or the mode. Backward propagation undoes the Kerr part (the same segment with -n2) and passes the carriers through with a note.
+  and no carriers give the linear mirror (with a warning that names the layers without an n2). `nonlinear` on another coating kind, on a refracting
+  interface, on a splitter or on the old plate keys (`coating`, `coatingFront`, `coatingBack`) is an error that names the kind, the mode or the key.
+  Backward propagation undoes the Kerr part (the same segment with -n2) and passes the carriers through with a note.
+* **On a face, in transmission (core engine).** The same `nonlinear` object on a face coating (`faces.front` / `faces.back`, see
+  [Nonlinear faces](../reference/components.md#nonlinear-faces)) runs the segment before the face's transmission t(omega), with the transmission weight
+  below and Level 1 carriers only (`carriers.model` `"level1"`, the default on a face).
 * **As the `coating` operator of a [transform element](fitting.md#operators) (fitting plugin).** It has the same physics (the operator is a thin wrapper
   around the core segment) and a few keys the mirror does not have: a `gammaTable` instead of a stack, a fittable n2, `linear: false` to leave out
   r(omega). One `transform` per bounce, the copies written as `sameAs`. At normal incidence the two routes give the same field to 1e-12. At oblique incidence a
@@ -456,6 +460,19 @@ n2 Leff(omega) = sum over layers of n2 integral eta(z, omega_c) w(z, omega) dz  
 
 evaluated in closed form per layer at every frequency of the grid (`CoatingNonlinearity` in the core, `Physics/ThinFilmFields.cs`). Note the two field factors:
 the local intensity and the weight of the reflected wave. The calculators (`b_coating_vs_air`) and `field_map` (`kerr_weight_m`) use the same weight. The single factor (integral of n2 |E|^2 dz) is not used: it is about 3 times too low for a layer in front of a perfect mirror. A stack that reflects nothing (r = 0) has no Level 1 weight.
+
+**In transmission (a face).** The transmitted phase moves by d phi(omega) = (omega / c) integral w_T(z, omega) dn(z) dz with
+
+w_T = n Re[ s_s^2 (B B_rev + (xi^2 / N^4) C C_rev) / (t n_s cos theta_s) ],
+
+from d t / t = (i k0 / (2 n_s cos theta_s)) integral d eps E . E_rev dz / t (Lorentz reciprocity): E is the field of the light arriving from the incident
+side, E_rev that of the reverse problem, light arriving from the substrate side (the reversed stack, solved by the same transfer matrix; its heights counted
+from the other side); B and C are the tangential electric and magnetic fields of each for a unit tangential incident field, t the tangential amplitude
+transmission, n_s and theta_s the index and angle in the substrate, s_s = cos theta_s for p light and 1 for s light, xi = n0 sin theta0 and N the layer's
+index. A layer matched to both media gives w_T = 1 / cos theta (n2 Leff_T = n2 L / cos theta, the beam's path through it); a thick layer nearly matched to
+both media gives the bulk B of the same length. The weight is checked against the sliced transfer matrix (the phase of t differentiated by the index of each
+slice) at 0 and 45 degrees, s and p, at and off the carrier, to 2e-8 (`CoatingFaceNonlinearTests`). n2 Leff_T(omega) uses the same eta(z, omega_c); a substrate
+at total internal reflection transmits nothing and has weight 0.
 
 The pulse sees
 
@@ -862,7 +879,7 @@ complex index term that is added to the engine's own index, n = n_engine + n_ext
 * An exactly matched coating (r = 0) has no phase; the delay there is meaningless and may return NaN.
 * `emulate_measurement` samples a fixed grid; for a thick plate with fringes finer than a few samples per fringe, narrow the wavelength range.
 * The stored-energy formula uses Re n and the group index: exact for transparent layers, approximate in absorbing ones. The incident medium must be lossless.
-* A nonlinear coating acts in reflection only (a mirror, an interface with mode `reflect`); nonlinear faces and transmitted coatings are not supported yet. On a mirror it is evaluated at the carrier's angle of incidence.
+* A nonlinear coating acts on a mirror, an interface with mode `reflect` or an element's face (in transmission, Level 1 carriers only); splitters and other transmitted coatings are not supported yet. It is evaluated at the carrier's angle of incidence.
 * The Level 1 and Level 1.5 limits are in [Where Level 1 holds](#where-level-1-holds) and the assumptions at the end of [Level 1 nonlinear coating](#level-1-nonlinear-coating); the Level 2 and 3 limits are in their sections; the effects that are not modelled are listed in [Physical effects](#physical-effects-what-is-modelled-and-what-is-not).
 
 ## Validation

@@ -2,7 +2,9 @@
 (docs/reference/components.md, docs/plugins/coatings.md#level-1-nonlinear-coating).
 
 Without the engine: the builders give the documented JSON. With the engine (strict options): a mirror with ``coating.nonlinear`` reports
-n2 Leff and a B-integral that grows linearly with the pulse energy (B = k0 n2 Leff P / A), and n2 = 0 gives the linear mirror.
+n2 Leff and a B-integral that grows linearly with the pulse energy (B = k0 n2 Leff P / A), and n2 = 0 gives the linear mirror; a bulk piece
+whose faces carry the same builders (``face(coating_stack(..., nonlinear=...))``) reports the faces' B the same way, with the free carriers at
+Level 1 (Level 1.5 on a face is an error naming ``level1``).
 """
 import pytest
 
@@ -49,3 +51,29 @@ def test_mirror_with_a_nonlinear_coating_reports_b_linear_in_the_energy(monkeypa
     assert e1["values"]["coatingN2LeffM3PerW"] == pytest.approx(e2["values"]["coatingN2LeffM3PerW"], rel=1e-12)
     zero = _run(1e-6, 0.0).summary["elements"][0]
     assert zero["bIntegralRad"] == 0
+
+
+def _face_run(energy, n2, carriers=None):
+    import ultrafast as uf
+    layers = [b.coating_layer(n=1.38, thickness_m=187e-9, name="A"), b.coating_layer(n=2.1, thickness_m=41e-9, name="B"),
+              b.coating_layer(n=1.46, thickness_m=52e-9, name="C"), b.coating_layer(n=2.05, thickness_m=118e-9, name="D")]
+    ar = b.coating_stack(layers, nonlinear=b.coating_nonlinear(n2, carriers=carriers, area_m2=1e-8))
+    sysd = b.system("nl faces", [b.bulk("g", "glass", 1e-3, faces=b.faces(b.face(ar), b.face(ar)))],
+                    materials={"glass": {"index": {"kind": "constant", "value": 1.45}}})
+    spec = b.run_spec(b.pulse(LAM, 200e-15, energy=energy), grid={"auto": False, "n": 2048, "windowS": 6e-12}, physics={"raman": False})
+    return uf.run(sysd, spec)
+
+
+@requires_engine
+def test_faces_with_a_nonlinear_coating_report_b_linear_in_the_energy(monkeypatch):
+    monkeypatch.setenv("ULTRAFAST_STRICT_OPTIONS", "1")
+    n2 = {"B": 7e-19, "D": 5e-19}
+    e1 = _face_run(1e-4, n2).summary["elements"][0]
+    e2 = _face_run(2e-4, n2).summary["elements"][0]
+    assert e1["bIntegralRad"] > 1e-4
+    assert e2["bIntegralRad"] / e1["bIntegralRad"] == pytest.approx(2.0, rel=1e-4)   # both faces: B = k0 n2 Leff_T P / A, P proportional to the energy
+    assert _face_run(1e-4, 0.0).summary["elements"][0]["bIntegralRad"] == 0
+    carriers = b.coating_carriers("B", 3, 3e-40, neutral_density_m3=2e28, effective_mass=0.5, collision_time_s=1e-15, model="level1")
+    assert _face_run(1e-4, n2, carriers).summary["elements"][0]["bIntegralRad"] > 1e-4
+    with pytest.raises(Exception, match="level1"):
+        _face_run(1e-4, n2, b.coating_carriers("B", 3, 3e-40, model="level1.5"))

@@ -18,6 +18,8 @@
 //     void ResolveTilts(Ctx c, SystemElement e, CompiledElement ce, FaceSet fs, string type, Func<double,double> nOut, Func<double,double> nIn)
 //     void AddFaceTerms(Ctx c, SystemElement e, CompiledElement ce, string type) after the element's own compile
 //     void TrackFace(Ctx c, CompiledElement ce, bool front)                     the tracked beam through one tilted face
+//     CoatingFaceSegment FaceNonlinear(Ctx c, SystemElement e, CompiledElement ce, FaceSpec face, bool backFace, bool fromInside, Material incident,
+//          Material substrate, double aoiRad, double[] basis, LinearTerm anchor, bool inPost)   a face coating's "nonlinear" in transmission
 //     Func<double,(Complex,Complex)> GhostRoundTrip(Material inside, Material outside, ICoating frontIn, ICoating backIn,
 //          Func<double,double> thetaT, double d, double rFrontOverride, double rBackOverride, Func<double,double> od)
 //                                                                               one round trip back face -> front face (s, p)
@@ -133,7 +135,8 @@ namespace UltrafastEngine.Engine
                 string s = v.AsString();
                 if (s.Equals("fresnel", StringComparison.OrdinalIgnoreCase) || s.Equals("bare", StringComparison.OrdinalIgnoreCase) || s.Equals("none", StringComparison.OrdinalIgnoreCase))
                     return new FaceSpec { Origin = key };
-                return new FaceSpec { Coating = CoatingFromValue(c, e, v, key, rule), Origin = key };
+                var sc = CoatingFromValue(c, e, v, key, rule, true, out var sj);
+                return new FaceSpec { Coating = sc, CoatingJson = sj, Origin = key };
             }
             if (v.Kind != JsonKind.Object) throw new JsonException(where + " must be \"fresnel\", a coating name, or an object {coating, fresnel}.");
             var o = v.AsObject();
@@ -142,7 +145,7 @@ namespace UltrafastEngine.Engine
             bool coated = cv != null && !cv.IsNull;
             if (coated && !fresnel) throw new JsonException(where + ": \"coating\" and \"fresnel\": false contradict each other -- a coated face has the coating's reflection; \"fresnel\": false alone is an ideal face that does not reflect.");
             var f = new FaceSpec { Fresnel = fresnel, Origin = key };
-            if (coated) f.Coating = CoatingFromValue(c, e, cv, key + ".coating", rule);
+            if (coated) { f.Coating = CoatingFromValue(c, e, cv, key + ".coating", rule, true, out var fj); f.CoatingJson = fj; }
             var tv = o["tiltDeg"];
             if (tv != null && !tv.IsNull)
             {
@@ -247,11 +250,34 @@ namespace UltrafastEngine.Engine
                     ce.ActiveGroupDelay = w => fwd * fp.GroupDelayAt(w, false) + rev * fp.GroupDelayAt(w, true);
                 }
                 else ce.Notes.Add("faces: the time window does not include the faces' group delay (the number of round trips is found at run time; give roundTrips or grid.windowS if the faces are dispersive)");
+                // nonlinear face coatings: one segment per crossing, a reverse pass meeting each face from the other side
+                if (fs.Front.Nonlinear || fs.Back.Nonlinear)
+                {
+                    int fwdN = passes > 0 ? (passes + 1) / 2 : 0, revN = passes > 0 ? passes / 2 : 0;
+                    if (fs.Front.Nonlinear)
+                    {
+                        fp.FrontInSegment = FaceNonlinear(c, e, ce, fs.Front, false, false, outside, inside, frontAoi(c.Omega0), basis, null, false);
+                        fp.FrontOutSegment = FaceNonlinear(c, e, ce, fs.Front, false, true, inside, outside, frontAoiRev(c.Omega0), basis, null, false);
+                        if (fp.FrontInSegment != null) ce.PassSegments.Add((fp.FrontInSegment, fwdN));
+                        if (fp.FrontOutSegment != null && revN > 0) ce.PassSegments.Add((fp.FrontOutSegment, revN));
+                    }
+                    if (fs.Back.Nonlinear)
+                    {
+                        fp.BackOutSegment = FaceNonlinear(c, e, ce, fs.Back, true, true, inside, outside, backAoi(c.Omega0), basis, null, false);
+                        fp.BackInSegment = FaceNonlinear(c, e, ce, fs.Back, true, false, outside, inside, backAoiRev(c.Omega0), basis, null, false);
+                        if (fp.BackOutSegment != null) ce.PassSegments.Add((fp.BackOutSegment, fwdN));
+                        if (fp.BackInSegment != null && revN > 0) ce.PassSegments.Add((fp.BackInSegment, revN));
+                    }
+                    if (fp.HasSegments) ce.Notes.Add("faces: the nonlinear coatings act on every crossing (forward passes enter through the front face, reverse passes through the back face, each seen from its own side); the energy model of a pulse train uses their linear transmission only");
+                }
             }
             else
             {
-                if (fs.Front.Acts) ce.Pre.Insert(0, Term("front", outside, inside, fs.Front.FromOutside, frontAoi));
-                if (fs.Back.Acts) ce.Post.Add(Term("back", inside, outside, fs.Back.FromInside, backAoi));
+                InterfaceTerm front = null, back = null;
+                if (fs.Front.Acts) ce.Pre.Insert(0, front = Term("front", outside, inside, fs.Front.FromOutside, frontAoi));
+                if (fs.Back.Acts) ce.Post.Add(back = Term("back", inside, outside, fs.Back.FromInside, backAoi));
+                if (fs.Front.Nonlinear) FaceNonlinear(c, e, ce, fs.Front, false, false, outside, inside, frontAoi(c.Omega0), basis, front, false);
+                if (fs.Back.Nonlinear) FaceNonlinear(c, e, ce, fs.Back, true, true, inside, outside, backAoi(c.Omega0), basis, back, true);
                 // the colours refracted at a tilted front face cross the element at their own angles (as in a tilted plate)
                 if (fs.Tilted && fs.WedgeRad == 0 && type != "crystal")
                 {
@@ -275,6 +301,26 @@ namespace UltrafastEngine.Engine
                 ce.Notes.Add("faces: one isotropic index for every wave (the crystal's x / ordinary index); generated waves leave through the back face at their own frequency");
             if (type == "waveplate")
                 ce.Notes.Add("faces: one isotropic index (the ordinary index) for both axes");
+        }
+
+        /// <summary>
+        /// The nonlinear coating of a face in transmission (its coating's "nonlinear"): the core segment on the stack as the light meets it, from outside
+        /// (<paramref name="fromInside"/> false: the layers as listed) or from inside (reversed), between <paramref name="incident"/> and
+        /// <paramref name="substrate"/>, at the carrier's angle of incidence <paramref name="aoiRad"/> on the face; run before <paramref name="anchor"/>
+        /// (in Post when <paramref name="inPost"/>), or by the element itself when the anchor is null (an amplifier's passes). Returns the segment, null
+        /// when it is linear (n2 0 everywhere and no carriers).
+        /// </summary>
+        private static CoatingFaceSegment FaceNonlinear(Ctx c, SystemElement e, CompiledElement ce, FaceSpec face, bool backFace, bool fromInside, Material incident, Material substrate,
+            double aoiRad, double[] basis, LinearTerm anchor, bool inPost)
+        {
+            // the key path in messages: faces.front / faces.back (also for the short form "faces": {"coating": ...}, which sets both faces)
+            string key = (face.Origin == null || face.Origin == "faces" ? "faces." + (backFace ? "back" : "front") : face.Origin) + ".coating";
+            var stack = (fromInside ? face.FromInside : face.FromOutside) as StackCoating;
+            if (double.IsNaN(aoiRad)) throw new JsonException("element '" + e.Id + "' " + key + ".nonlinear: the light does not reach this face at the carrier (total internal reflection)");
+            var seg = AddCoatingNonlinear(c, e, ce, face.CoatingJson, stack, incident, substrate, aoiRad, basis, anchor, key, true, fromInside && face.LayersFromOutside, inPost);
+            if (seg != null && fromInside && aoiRad != 0)
+                ce.Notes.Add(key + ".nonlinear: from inside, the weights use the carrier's angle of incidence on the face for every frequency");
+            return seg;
         }
 
         /// <summary>

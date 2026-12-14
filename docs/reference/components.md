@@ -184,6 +184,8 @@ cartesian model). A `lens` can be astigmatic too (`focalLengthXM`, `focalLengthY
 
 ## Nonlinear coating on a mirror
 
+A face coating can be nonlinear too, in transmission: [Nonlinear faces](#nonlinear-faces).
+
 A `mirror`, or an `interface` with mode `reflect`, whose coating (kind `stack` or `quarterWave`) has a `nonlinear` object runs the Level 1
 nonlinear coating before its reflection: the Kerr effect of the layers with n2 Leff(omega) from the stack's internal field, then free carriers
 (Level 1.5, the default, or Level 1) in the layers `carriers.material` names; then the stack's linear reflection r(omega).
@@ -271,8 +273,40 @@ times exp(−α L) in amplitude for the material's absorption over the two extra
 AR-coated crystal has the ghost level R_front R_back of its coatings. `ghosts.frontReflectance` / `backReflectance` still set the ghost of a face that `faces` does not describe; on a
 face that `faces` describes they are an error (the coating already says it).
 
-Without `faces` an element has no end faces at all (a `bulk` piece has no Fresnel loss), exactly as before. Faces are flat and
-linear: nonlinear coatings on faces are not part of this model yet.
+Without `faces` an element has no end faces at all (a `bulk` piece has no Fresnel loss), exactly as before. Faces are flat; a
+face coating with a `nonlinear` object is nonlinear ([Nonlinear faces](#nonlinear-faces)).
+
+### Nonlinear faces
+
+A face coating of kind `stack` or `quarterWave` with a `nonlinear` object (the same keys as on a [mirror](#nonlinear-coating-on-a-mirror))
+runs the Level 1 nonlinear coating of the face in transmission: the Kerr effect of its layers with n2 Leff_T(omega) from the stack's internal
+field, then (optionally) Level 1 free carriers in the layers `carriers.material` names; then the face's linear transmission t(omega).
+
+```jsonc
+"coatings": { "AR-nl": { "kind": "stack",
+  "layers": [ { "material": "SiO2_film", "qwot": 1, "name": "L" }, { "material": "Ta2O5", "qwot": 0.6, "name": "H" } ],
+  "nonlinear": { "n2M2PerW": { "H": 7e-19, "L": 2.5e-20 }, "beamRadiusM": 0.3e-3 } } },
+"elements": [ { "id": "rod", "type": "bulk", "material": "YAG", "lengthM": 0.02, "faces": { "coating": "AR-nl" } } ]
+```
+
+**What the engine does.** The front face is seen from the outside (its layers as listed), the back face from inside (the layers reversed, a
+layer index in `n2M2PerW` or `carriers.material` still counted from the outside); each runs at the carrier's angle of incidence on that face
+(tilted faces included). An index change dn(z) in the layers moves the phase of the transmitted wave by
+(ω/c) ∫ w_T(z, ω) dn(z) dz, with the transmission weight w_T = n Re[E · E_rev / t] / (n_s cos θ_s) from Lorentz reciprocity (E the field of
+the light arriving from the incident side, E_rev that of light arriving from the substrate side, t the transmission, n_s and θ_s the
+index and angle on the substrate side); the Kerr index is dn = n2 I η(z) with the local intensity enhancement η of the carrier. A layer
+matched to both media gives n2 Leff_T = n2 L / cos θ, the path of the beam through it. The face's B-integral is added to the element's
+`bIntegralRad`, and `coatingN2LeffM3PerW`, the carrier density and the absorbed energy (`absorption`) go into its record.
+An `amplifier` runs the face's coating on every crossing: forward passes cross the front face from outside and the back face from inside,
+reverse passes the other way. Backward propagation undoes the Kerr phase (−n2) and passes the carriers through with a note. Branched
+systems run the faces exactly as sequential ones.
+
+Limits: the carriers are Level 1 only on a face (`carriers.model` `"level1"`, the default there; `"level1.5"` is an error naming
+`"level1"`); the old plate keys `coating` / `coatingFront` / `coatingBack` cannot carry `nonlinear` (an error points to `faces`), and a
+bare `"fresnel"` face has no layers to be nonlinear. An amplifier's energy model (the steady state of a pulse train) crosses the faces
+with their linear transmission only. With `grid.tail` the coating acts on the main field; the delayed tail passes the face's linear
+transmission. The back face of a tilted element uses the carrier's angle of incidence for every frequency. A carried transverse profile is
+marked not exact (one Kerr phase for the whole beam), as on a mirror.
 
 ### Tilted faces, Brewster faces and wedges
 

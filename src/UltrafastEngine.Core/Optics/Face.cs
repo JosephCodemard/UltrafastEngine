@@ -1,5 +1,5 @@
 // Face.cs -- the two end faces of an element (a bulk piece, crystal, gain medium, amplifier crystal, lens, waveplate, Faraday
-// rotator, polariser, plate or prism): a coating or a bare Fresnel interface on each, flat, linear, at normal incidence or
+// rotator, polariser, plate or prism): a coating or a bare Fresnel interface on each, flat, at normal incidence or
 // tilted (tiltDeg, "brewster"), with a wedge between them that deviates the beam.
 //
 // A face lists its coating layers from the outside medium inward. The core thin-film code lists layers from the incident
@@ -14,7 +14,7 @@
 // leaves at theta_out = asin(n_in sin(theta_int + wedge) / n_out) from the back normal, deviated by tB - theta_out(w0).
 //
 //   class FaceSpec      one face
-//     ICoating Coating; bool Fresnel; bool LayersFromOutside; string Origin
+//     ICoating Coating; JsonObject CoatingJson; bool Nonlinear; bool Fresnel; bool LayersFromOutside; string Origin
 //     double TiltRad; bool TiltGiven; bool Brewster     the face's tilt as given ("brewster": resolved by the compiler)
 //     bool Acts                                    false: an ideal face (fresnel: false, no coating) that does nothing
 //     ICoating FromOutside, FromInside             the coating as seen by light arriving from either side
@@ -26,6 +26,8 @@
 //     void Prepare(OmegaAxis axis)                 evaluates the four transfers once per run
 //     Dictionary<string,double> Apply(Complex[] ax, Complex[] ay, FrequencyGrid g, bool reverse, bool entry)   losses by mechanism
 //     double PowerTransmission(double omega, bool reverse, bool entry, double pFraction)   one face crossing (energy model)
+//     CoatingFaceSegment FrontInSegment, BackOutSegment, BackInSegment, FrontOutSegment; Segment(reverse, entry)   nonlinear face coatings
+//     double RunSegment(ActiveContext ctx, Complex[] ax, Complex[] ay, FrequencyGrid g, double rep, bool reverse, bool entry, ref double bRad)
 //     DispersionPoint Reported(FrequencyGrid g, bool reverse)   carrier phase and delay of one pass's two faces
 //     double GroupDelayAt(double omega, bool reverse)            group delay of one pass's two faces (grid planner)
 //
@@ -54,6 +56,10 @@ namespace UltrafastEngine.Optics
         /// <summary>True (faces): the stack lists its layers from the outside medium inward. False (old plate keys): the layers are
         /// evaluated in the order given whichever side the light comes from (the behaviour before faces existed).</summary>
         public bool LayersFromOutside { get; set; } = true;
+        /// <summary>The JSON of the face's coating (null without one): a "nonlinear" in it makes the face a nonlinear coating in transmission.</summary>
+        public Serialization.JsonObject CoatingJson { get; set; }
+        /// <summary>True when the face's coating has a "nonlinear" object.</summary>
+        public bool Nonlinear => CoatingJson != null && CoatingJson.Has("nonlinear");
         /// <summary>Where the face was set ("faces.front", "coatingBack", ...), for messages.</summary>
         public string Origin { get; set; }
         /// <summary>The tilt of the face normal from the element axis as given (rad; tiltDeg); see <see cref="TiltGiven"/>.</summary>
@@ -141,6 +147,32 @@ namespace UltrafastEngine.Optics
     public sealed class FacePasses
     {
         private readonly InterfaceTerm _frontIn, _backOut, _backIn, _frontOut;
+        /// <summary>The nonlinear coatings of the four crossings (null: linear), run before the crossing's transfer (Engine/CoatingFaceSegment.cs).</summary>
+        public Engine.CoatingFaceSegment FrontInSegment, BackOutSegment, BackInSegment, FrontOutSegment;
+        /// <summary>True when any crossing has a nonlinear coating.</summary>
+        public bool HasSegments => FrontInSegment != null || BackOutSegment != null || BackInSegment != null || FrontOutSegment != null;
+
+        /// <summary>The nonlinear coating of the entry (<paramref name="entry"/> true) or exit face of a forward or reverse pass, or null.</summary>
+        public Engine.CoatingFaceSegment Segment(bool reverse, bool entry) =>
+            entry ? (reverse ? BackInSegment : FrontInSegment) : (reverse ? FrontOutSegment : BackOutSegment);
+
+        /// <summary>
+        /// Runs the nonlinear coating of one crossing (before its transfer) on the spectra in place: the Kerr phase and Level 1 carriers of the face, its
+        /// B-integral into <paramref name="bRad"/>; returns the energy the segment took (J; carrier absorption), 0 without a segment.
+        /// </summary>
+        public double RunSegment(Engine.ActiveContext ctx, Complex[] ax, Complex[] ay, FrequencyGrid g, double repRateHz, bool reverse, bool entry, ref double bRad)
+        {
+            var seg = Segment(reverse, entry);
+            if (seg == null) return 0;
+            var r = ctx.Record;
+            var host = seg.Host(r.Values, r.Notes, ctx.Result?.Warnings ?? r.Notes);
+            var p = new PulseField(g, (Complex[])ax.Clone(), (Complex[])ay.Clone(), repRateHz);
+            double e0 = p.TotalEnergyJ();
+            var q = seg.Execute(ctx, p, host, out _);
+            Array.Copy(q.Ax, ax, ax.Length); Array.Copy(q.Ay, ay, ay.Length);
+            bRad += host.BIntegralRad;
+            return e0 - q.TotalEnergyJ();
+        }
         private JonesSpectrum _hFrontIn, _hBackOut, _hBackIn, _hFrontOut;
 
         public FacePasses(InterfaceTerm frontIn, InterfaceTerm backOut, InterfaceTerm backIn, InterfaceTerm frontOut)

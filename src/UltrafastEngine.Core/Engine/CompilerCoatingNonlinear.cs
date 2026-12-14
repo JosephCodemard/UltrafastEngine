@@ -1,15 +1,18 @@
-// CompilerCoatingNonlinear.cs -- compiles `coating.nonlinear` on a mirror or an interface in reflection: the core nonlinear coating segment
-// (Physics/CoatingNonlinearSegment.cs) runs on the field before the surface's linear reflection r(omega), so the order is nonlinear segment, then
-// r(omega) (Engine/CoatingFaceSegment.cs; Executor.RunElement splits Pre there).
+// CompilerCoatingNonlinear.cs -- compiles `coating.nonlinear` on a mirror or an interface in reflection, and on an element's face in transmission:
+// the core nonlinear coating segment (Physics/CoatingNonlinearSegment.cs) runs on the field before the surface's linear reflection r(omega) or
+// transmission t(omega) (Engine/CoatingFaceSegment.cs; Executor.RunElement splits Pre or Post there).
 //
 //   partial class Compiler
-//     void AddCoatingNonlinear(Ctx c, SystemElement e, CompiledElement ce, JsonObject coatingJson, StackCoating stack, Material incident,
-//          Material substrate, double aoiRad, double[] basis, LinearTerm surfaceTerm)
+//     CoatingFaceSegment AddCoatingNonlinear(Ctx c, SystemElement e, CompiledElement ce, JsonObject coatingJson, StackCoating stack, Material incident,
+//          Material substrate, double aoiRad, double[] basis, LinearTerm surfaceTerm, string keyPath = "coating", bool transmission = false,
+//          bool reversed = false, bool inPost = false)
 //                       reads {n2M2PerW, carriers, selfSteepening, areaM2 | beamRadiusM}, checks them at compile time (layers, carrier order,
 //                       carrier model), builds the s and p segments on the stack between the incident medium (before) and the substrate (after;
 //                       a substrate model's material), the beam area (areaM2 / beamRadiusM > the element's beam > a carried profile at run time >
-//                       the tracked beam > inputBeam), and adds a FaceSegmentSlot before surfaceTerm. n2 = 0 everywhere and no carriers: no segment
-//                       (the mirror is the linear mirror bit for bit), with a note.
+//                       the tracked beam > inputBeam), and adds a FaceSegmentSlot before surfaceTerm (none when it is null: an amplifier runs
+//                       the segment itself). n2 = 0 everywhere and no carriers: no segment (the linear surface bit for bit), with a warning naming
+//                       the layers without n2. The cache key holds the index of every layer and medium at three frequencies (IndexFingerprint);
+//                       a back face (reversed) mirrors the layer indices of n2M2PerW and carriers.material (MirrorLayerIndices).
 //
 // Docs: docs/reference/components.md (mirror, interface), docs/plugins/coatings.md#level-1-nonlinear-coating.
 using System;
@@ -27,13 +30,17 @@ namespace UltrafastEngine.Engine
 {
     public static partial class Compiler
     {
-        private static void AddCoatingNonlinear(Ctx c, SystemElement e, CompiledElement ce, JsonObject coatingJson, StackCoating stack, Material incident,
-            Material substrate, double aoiRad, double[] basis, LinearTerm surfaceTerm)
+        private static CoatingFaceSegment AddCoatingNonlinear(Ctx c, SystemElement e, CompiledElement ce, JsonObject coatingJson, StackCoating stack, Material incident,
+            Material substrate, double aoiRad, double[] basis, LinearTerm surfaceTerm, string keyPath = "coating", bool transmission = false, bool reversed = false, bool inPost = false)
         {
-            string where = "element '" + e.Id + "' coating.nonlinear";
+            string keyNl = keyPath + ".nonlinear";
+            string where = "element '" + e.Id + "' " + keyNl;
+            string what = transmission ? "face" : "mirror";
             var nl = coatingJson["nonlinear"];
             if (nl.Kind != JsonKind.Object) throw new JsonException(where + " must be an object {n2M2PerW, carriers, selfSteepening, areaM2 | beamRadiusM}.");
             var o = nl.AsObject();
+            // a face seen from inside: its layers run in reverse, so a layer index (counted from the outside) is mirrored
+            if (reversed && stack != null) o = MirrorLayerIndices(o, stack.Layers.Count);
             if (stack == null) throw new JsonException(where + ": needs a coating of kind \"stack\" or \"quarterWave\".");
             // the stack as the core thin-film code sees it: layers from the incident medium, with names (a layer's "name", else its material)
             var names = new List<string>();
@@ -41,7 +48,8 @@ namespace UltrafastEngine.Engine
             for (int l = 0; l < stack.Layers.Count; l++)
             {
                 string nm = null;
-                if (lj != null && l < lj.Count && lj[l].Kind == JsonKind.Object) nm = lj[l].AsObject().GetString("name", null);
+                int lj0 = reversed ? stack.Layers.Count - 1 - l : l;   // a face seen from inside: its layers (and their names) in reverse order
+                if (lj != null && lj0 < lj.Count && lj[lj0].Kind == JsonKind.Object) nm = lj[lj0].AsObject().GetString("name", null);
                 names.Add(nm ?? stack.Layers[l].Material.Name);
             }
             var fs = new FilmStack { Incident = incident, Substrate = substrate, Layers = stack.Layers.ToList(), LayerNames = names };
@@ -59,12 +67,17 @@ namespace UltrafastEngine.Engine
             if (o.Has("carriers") && carriers == null) throw new JsonException(where + ".carriers must be an object {material, order, sigmaK, ...}.");
             if (n2.All(v => v == 0) && carriers == null)
             {
-                ce.Notes.Add("coating.nonlinear: n2 is 0 in every layer and there are no carriers: the mirror is linear");
-                return;
+                // a "nonlinear" that does nothing is most likely a missing n2: say so as a warning, naming the layers whose catalogue n2 is 0
+                string msg = "Element '" + e.Id + "' " + keyNl + ": n2 is 0 in every layer and there are no carriers, so the " + what + " is linear"
+                    + (unset.Count > 0 ? "; no n2 for " + string.Join(", ", unset) + " (their catalogue n2 is 0): give n2M2PerW (a number, or per layer or material name)" : " (n2M2PerW is 0)")
+                    + ", or remove \"nonlinear\".";
+                if (!c.Out.Warnings.Contains(msg)) c.Out.Warnings.Add(msg);
+                ce.Notes.Add(keyNl + ": n2 is 0 in every layer and there are no carriers: the " + what + " is linear");
+                return null;
             }
             double areaSpec = double.NaN; string areaSource = null;
-            if (o.Has("areaM2")) { areaSpec = o.GetDouble("areaM2", double.NaN); areaSource = "coating.nonlinear.areaM2"; }
-            else if (o.Has("beamRadiusM")) { double w = o.GetDouble("beamRadiusM", double.NaN); areaSpec = Math.PI * w * w / 2; areaSource = "coating.nonlinear.beamRadiusM"; }
+            if (o.Has("areaM2")) { areaSpec = o.GetDouble("areaM2", double.NaN); areaSource = keyNl + ".areaM2"; }
+            else if (o.Has("beamRadiusM")) { double w = o.GetDouble("beamRadiusM", double.NaN); areaSpec = Math.PI * w * w / 2; areaSource = keyNl + ".beamRadiusM"; }
             if (areaSource != null && !(areaSpec > 0)) throw new JsonException(where + ": areaM2 / beamRadiusM must be > 0.");
             // the area when nothing is given on the coating: the element's beam, else (at run time) a carried profile, else the tracked beam or inputBeam
             double elementArea = double.NaN, fallbackArea = double.NaN; string fallbackSource = null;
@@ -84,7 +97,11 @@ namespace UltrafastEngine.Engine
                     }
                 }
                 if (!(elementArea > 0) && !(fallbackArea > 0))
-                    ce.Notes.Add("coating.nonlinear: no beam size at compile time (no areaM2 / beamRadiusM, element beam, tracked beam or inputBeam): the run needs a carried transverse profile");
+                {
+                    ce.Notes.Add(keyNl + ": no beam size at compile time (no areaM2 / beamRadiusM, element beam, tracked beam or inputBeam): the run needs a carried transverse profile");
+                    string msg = "Element '" + e.Id + "' " + keyNl + ": the beam size is known only at run time (no areaM2 / beamRadiusM, element beam, tracked beam or inputBeam), so the grid planner leaves this coating's B-integral out of its estimate; give \"areaM2\" or \"beamRadiusM\" in " + keyNl + " (or a fixed grid) if the coating broadens the spectrum.";
+                    if (!c.Out.Warnings.Contains(msg)) c.Out.Warnings.Add(msg);
+                }
             }
             string id = e.Id;
             Tuple<double, string> Area(Pulses.PulseField p)
@@ -95,17 +112,20 @@ namespace UltrafastEngine.Engine
                 double ap = pr != null && pr.Basis != null && pr.Data != null ? pr.PeakIntensityAreaM2() : 0;
                 if (ap > 0) return Tuple.Create(ap, "the carried transverse profile (peak-intensity area: integral of I dA over the peak intensity)");
                 if (fallbackArea > 0) return Tuple.Create(fallbackArea, fallbackSource);
-                throw new ModelException("Element '" + id + "' coating.nonlinear needs the beam size to turn power into intensity: give \"areaM2\" or \"beamRadiusM\" in coating.nonlinear, a \"beam\" on the element, an inputBeam, or switch on beam tracking");
+                throw new ModelException("Element '" + id + "' " + keyNl + " needs the beam size to turn power into intensity: give \"areaM2\" or \"beamRadiusM\" in " + keyNl + ", a \"beam\" on the element, an inputBeam, or switch on beam tracking");
             }
-            // the cache identity: the nonlinear spec, the layers, the media and the angle (a named coating on two mirrors with different media must not collide)
-            string key = o.ToString() + "|" + stack.Description + "|" + string.Join(";", fs.Layers.Select((x, l) => fs.LayerNames[l] + ":" + x.Material.Name + ":" + x.ThicknessM.ToString("R", CultureInfo.InvariantCulture)))
-                + "|" + incident.Name + "|" + substrate.Name;
+            // the cache identity: the nonlinear spec, the layers, the media and the angle (a named coating on two mirrors with different media must not collide),
+            // with the complex index of every layer and medium at the carrier and at 0.8 and 1.25 of it: a changed index model under the same material
+            // name gives another key
+            string key = o.ToString() + "|" + stack.Description + "|" + string.Join(";", fs.Layers.Select((x, l) => fs.LayerNames[l] + ":" + x.Material.Name + ":" + x.ThicknessM.ToString("R", CultureInfo.InvariantCulture) + IndexFingerprint(x.Material, c.Omega0)))
+                + "|" + incident.Name + IndexFingerprint(incident, c.Omega0) + "|" + substrate.Name + IndexFingerprint(substrate, c.Omega0) + (transmission ? "|T" : "");
             CoatingNonlinearSegment Make(bool p) => new CoatingNonlinearSegment
             {
                 Stack = () => fs, N2 = n2Spec, Carriers = carriers, SelfSteepening = o.GetBool("selfSteepening", true), AoiDeg = aoiRad * 180 / Math.PI, IsP = p,
-                Key = key, Area = Area, SinglePolarisationAdvice = "a polariser before the mirror, or a pulse that is s or p polarised at this surface",
+                Key = key, Area = Area, Transmission = transmission,
+                SinglePolarisationAdvice = transmission ? "a polariser before the element, or a pulse that is s or p polarised at this face" : "a polariser before the mirror, or a pulse that is s or p polarised at this surface",
             };
-            var seg = new CoatingFaceSegment { ElementId = e.Id, S = Make(false), P = Make(true), Basis = basis, CompileKey = (object)c.Run ?? c.Sys, HasCarriers = carriers != null };
+            var seg = new CoatingFaceSegment { ElementId = e.Id, S = Make(false), P = Make(true), Basis = basis, CompileKey = (object)c.Run ?? c.Sys, HasCarriers = carriers != null, KeyPath = keyNl, Transmission = transmission };
             // compile-time checks of what the run would refuse
             if (carriers != null)
             {
@@ -117,14 +137,63 @@ namespace UltrafastEngine.Engine
                     throw new JsonException(where + ": carriers.collisionTimeS per layer or material (an object) needs carriers.model \"level1.5\"; Level 1 has one collision time: give a number");
                 if (!carriers.Has("sigmaK")) throw new JsonException(where + ".carriers: needs \"sigmaK\" (K-photon cross-section per neutral, (m^2/W)^K / s)");
             }
-            double n2Leff = CoatingNonlinearSegment.N2LeffAtCarrier(fs, n2, aoiRad, false, c.Omega0);
+            double n2Leff = CoatingNonlinearSegment.N2LeffAtCarrier(fs, n2, aoiRad, false, c.Omega0, transmission);
+            double n2LeffP = aoiRad != 0 ? CoatingNonlinearSegment.N2LeffAtCarrier(fs, n2, aoiRad, true, c.Omega0, transmission) : n2Leff;
             double aC = areaSource != null ? areaSpec : elementArea > 0 ? elementArea : fallbackArea;
-            if (aC > 0) seg.BPerWAtCarrier = c.Omega0 / PhysicalConstants.SpeedOfLightMPerS * n2Leff / aC;
-            seg.Description = string.Format(CultureInfo.InvariantCulture, "nonlinear coating (Level 1 Kerr{0}{1}), n2 Leff(carrier, s) = {2:G4} m^3/W, before the reflection",
-                carriers != null ? ", free carriers " + seg.S.CarrierModel(where) + " in " + carriers["material"].ToJson(false) : "", o.GetBool("selfSteepening", true) ? ", self-steepening" : "", n2Leff);
-            ce.Notes.Add("coating.nonlinear: " + seg.Description + (unset.Count > 0 ? "; no n2 for " + string.Join(", ", unset) + " (catalogue n2 is 0: give n2M2PerW)" : "")
+            if (aC > 0) { double k0 = c.Omega0 / PhysicalConstants.SpeedOfLightMPerS; seg.BPerWAtCarrier = k0 * n2Leff / aC; seg.BPerWAtCarrierP = k0 * n2LeffP / aC; }
+            seg.Description = string.Format(CultureInfo.InvariantCulture, "nonlinear coating (Level 1 Kerr{0}{1}), n2 Leff(carrier, s) = {2:G4} m^3/W, {3}",
+                carriers != null ? ", free carriers " + seg.S.CarrierModel(where) + " in " + carriers["material"].ToJson(false) : "", o.GetBool("selfSteepening", true) ? ", self-steepening" : "", n2Leff,
+                transmission ? (keyPath.Contains("back") ? "back face" : "front face") + " in transmission, before t(omega)" : "before the reflection");
+            ce.Notes.Add(keyNl + ": " + seg.Description + (unset.Count > 0 ? "; no n2 for " + string.Join(", ", unset) + " (catalogue n2 is 0: give n2M2PerW)" : "")
                 + (Math.Abs(aoiRad) > 0 ? string.Format(CultureInfo.InvariantCulture, "; at the carrier's angle of incidence {0:G4} deg", aoiRad * 180 / Math.PI) : ""));
-            ce.FaceSegments.Add(new FaceSegmentSlot { Anchor = surfaceTerm, Segment = seg });
+            if (surfaceTerm != null) ce.FaceSegments.Add(new FaceSegmentSlot { Anchor = surfaceTerm, Segment = seg, InPost = inPost });
+            return seg;
+        }
+
+        /// <summary>A copy of a nonlinear spec with every layer index (keys of n2M2PerW, carriers.material) counted from the other end of a stack of
+        /// <paramref name="count"/> layers: a back face lists its layers from the outside, the light meets them from inside.</summary>
+        private static JsonObject MirrorLayerIndices(JsonObject o, int count)
+        {
+            bool IsIndex(string k, out int i) => int.TryParse(k, NumberStyles.None, CultureInfo.InvariantCulture, out i);
+            JsonValue Sel(JsonValue v)
+            {
+                if (v == null) return null;
+                if (v.Kind == JsonKind.Number) return (double)(count - 1 - (int)Math.Round(v.AsDouble()));
+                if (v.Kind == JsonKind.String && IsIndex(v.AsString(), out int i)) return (count - 1 - i).ToString(CultureInfo.InvariantCulture);
+                if (v.Kind == JsonKind.Array) return new JsonArray(v.AsArray().Select(Sel).ToArray());
+                return v;
+            }
+            var r = new JsonObject();
+            foreach (var kv in o)
+            {
+                if (kv.Key == "n2M2PerW" && kv.Value.Kind == JsonKind.Object)
+                {
+                    var m = new JsonObject();
+                    foreach (var k in kv.Value.AsObject()) m.Set(IsIndex(k.Key, out int i) ? (count - 1 - i).ToString(CultureInfo.InvariantCulture) : k.Key, k.Value);
+                    r.Set(kv.Key, m);
+                }
+                else if (kv.Key == "carriers" && kv.Value.Kind == JsonKind.Object)
+                {
+                    var m = new JsonObject();
+                    foreach (var k in kv.Value.AsObject()) m.Set(k.Key, k.Key == "material" ? Sel(k.Value) : k.Value);
+                    r.Set(kv.Key, m);
+                }
+                else r.Set(kv.Key, kv.Value);
+            }
+            return r;
+        }
+
+        /// <summary>The complex index of a material at 0.8, 1 and 1.25 times the carrier, for cache keys (a changed index model under the same name).</summary>
+        private static string IndexFingerprint(Material m, double omega0)
+        {
+            var sb = new System.Text.StringBuilder("[");
+            foreach (var f in new[] { 0.8, 1.0, 1.25 })
+            {
+                double w = f * omega0; System.Numerics.Complex n;
+                try { n = ThinFilm.ComplexIndex(m, w); } catch (ArithmeticException) { n = double.NaN; } catch (ModelException) { n = double.NaN; }
+                sb.Append(n.Real.ToString("R", CultureInfo.InvariantCulture)).Append(',').Append(n.Imaginary.ToString("R", CultureInfo.InvariantCulture)).Append(';');
+            }
+            return sb.Append(']').ToString();
         }
     }
 }

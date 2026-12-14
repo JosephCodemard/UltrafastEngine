@@ -757,7 +757,8 @@ def coating_carriers(material: Any, order: int, sigma_k: float, *, neutral_densi
                      absorption: Optional[bool] = None, frequency_resolved: Optional[bool] = None, model: Optional[str] = None) -> "T.CoatingNonlinearCarriers":
     """Free carriers of a nonlinear coating: made by ``order``-photon absorption (cross-section ``sigma_k``, (m^2/W)^K / s) in the layers
     ``material`` (a layer name, a material name, a layer index or a list), with the Drude index and absorption. ``model``: ``"level1.5"``
-    (default: the carriers of every depth from the time-resolved internal field) or ``"level1"`` (the carrier standing wave).
+    (default: the carriers of every depth from the time-resolved internal field) or ``"level1"`` (the carrier standing wave; the only
+    model on a face, and its default there).
     ``collision_time_s``: a number, or with level1.5 a dict by layer or material name."""
     return _clean({"material": material, "order": order, "sigmaK": sigma_k, "neutralDensityM3": neutral_density_m3, "effectiveMass": effective_mass,
                    "recombinationS": recombination_s, "collisionTimeS": collision_time_s, "avalanche": avalanche, "absorption": absorption,
@@ -766,9 +767,9 @@ def coating_carriers(material: Any, order: int, sigma_k: float, *, neutral_densi
 
 def coating_nonlinear(n2_m2_per_w: Any = None, *, carriers: Optional[Mapping[str, Any]] = None, self_steepening: Optional[bool] = None,
                       area_m2: Optional[float] = None, beam_radius_m: Optional[float] = None) -> "T.CoatingNonlinear":
-    """The ``nonlinear`` part of a :func:`coating_stack` or :func:`coating_quarter_wave` on a mirror or an interface in reflection: the Kerr
-    effect of the layers (Level 1: n2 Leff(omega) from the stack's internal field) and optional free carriers (:func:`coating_carriers`),
-    applied before the reflection r(omega). ``n2_m2_per_w``: a number for every layer or a dict by layer or material name (default: the
+    """The ``nonlinear`` part of a :func:`coating_stack` or :func:`coating_quarter_wave` on a mirror or an interface in reflection, or on an
+    element's face (:func:`face`, in transmission): the Kerr effect of the layers (Level 1: n2 Leff(omega) from the stack's internal field) and
+    optional free carriers (:func:`coating_carriers`; Level 1 only on a face), applied before the reflection r(omega) or the transmission t(omega). ``n2_m2_per_w``: a number for every layer or a dict by layer or material name (default: the
     catalogue n2). The intensity is the power over ``area_m2`` (or pi w^2 / 2 from ``beam_radius_m``; default: the element's beam, a carried
     profile, the tracked beam or inputBeam)."""
     return _clean({"n2M2PerW": dict(n2_m2_per_w) if isinstance(n2_m2_per_w, Mapping) else n2_m2_per_w, "carriers": dict(carriers) if carriers is not None else None,
@@ -779,7 +780,7 @@ def coating_stack(layers: Sequence[Mapping[str, Any]], design_wavelength_m: Opti
                   lidt: Any = None, nonlinear: Optional[Mapping[str, Any]] = None) -> "T.CoatingStackModel":
     """A thin-film stack from explicit layers (transfer matrix), listed from the incident medium to the substrate. ``design_wavelength_m``
     fixes the ``qwot`` thicknesses (default: the carrier). ``lidt``: damage threshold ``{fluenceJPerCm2, pulseDurationS}``. ``nonlinear``:
-    :func:`coating_nonlinear` (a mirror or an interface in reflection only)."""
+    :func:`coating_nonlinear` (a mirror, an interface in reflection, or a face: :func:`face`)."""
     return _clean({"kind": "stack", "layers": [dict(x) for x in layers], "designWavelengthM": design_wavelength_m, "name": name, "lidt": lidt,
                    "nonlinear": nonlinear})
 
@@ -787,7 +788,7 @@ def coating_stack(layers: Sequence[Mapping[str, Any]], design_wavelength_m: Opti
 def coating_quarter_wave(design: str, design_wavelength_m: Optional[float] = None, H: str = "Ta2O5", L: str = "SiO2_film", *, M: Optional[str] = None,
                          name: Optional[str] = None, lidt: Any = None, nonlinear: Optional[Mapping[str, Any]] = None) -> "T.CoatingQuarterWaveModel":
     """A stack from a design string such as ``"(HL)^14 H"``: H, L (and optional M) are catalogue materials, ``design_wavelength_m`` the
-    wavelength of the quarter waves (default: the carrier). ``nonlinear``: :func:`coating_nonlinear` (a mirror or an interface in reflection only)."""
+    wavelength of the quarter waves (default: the carrier). ``nonlinear``: :func:`coating_nonlinear` (a mirror, an interface in reflection, or a face: :func:`face`)."""
     return _clean({"kind": "quarterWave", "design": design, "designWavelengthM": design_wavelength_m, "H": H, "L": L, "M": M, "name": name, "lidt": lidt,
                    "nonlinear": nonlinear})
 

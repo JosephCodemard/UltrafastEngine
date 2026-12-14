@@ -213,6 +213,11 @@ own carrier and enters along the lab axis, so the tilt of the other arm sets the
 With `grid.tail`, each path carries its own tail: splitters divide it like the main field, and tails add when packets
 merge.
 
+### Element faces and nonlinear coatings
+
+An element's [faces](components.md#faces), and a nonlinear coating on a face or a mirror ([Nonlinear faces](components.md#nonlinear-faces)), run in
+a branched system exactly as in a sequential one (the same element code): the same field and B-integral to 1e-12 (`CoatingFaceNonlinearTests`).
+
 ### Studies
 
 A study of a Branched system reuses elements upstream of what it changes: outputs of the nominal run are kept by a hash

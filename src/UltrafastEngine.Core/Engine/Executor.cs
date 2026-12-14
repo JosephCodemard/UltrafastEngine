@@ -274,20 +274,23 @@ namespace UltrafastEngine.Engine
 
             el.Prepare?.Invoke(pulse, rec);
             double faceB = 0;
-            if (el.FaceSegments.Count == 0) pulse = ApplyLinear(tail, pulse, el.Pre, AxisOf(pulse.Grid), rec, ref own, AxisOf, cr.Run.Grid.TailExactSteps);
-            else
+            // a nonlinear coating (coating.nonlinear of a mirror, an interface or a face) runs before its surface's term in Pre or Post: the linear terms
+            // before it, the segment, the rest
+            PulseField ApplyWithSegments(PulseField pin, List<LinearTerm> terms, bool post)
             {
-                // a nonlinear coating (coating.nonlinear) runs before its surface's term in Pre: the linear terms before it, the segment, the rest
+                var slots = el.FaceSegments.Where(x => x.InPost == post).OrderBy(x => post ? x.AtPost : x.AtPre).ToList();
+                if (slots.Count == 0) return ApplyLinear(tail, pin, terms, AxisOf(pin.Grid), rec, ref own, AxisOf, cr.Run.Grid.TailExactSteps);
                 int from = 0;
-                foreach (var slot in el.FaceSegments.OrderBy(x => x.AtPre))
+                foreach (var slot in slots)
                 {
-                    if (slot.AtPre > from) pulse = ApplyLinear(tail, pulse, el.Pre.GetRange(from, slot.AtPre - from), AxisOf(pulse.Grid), rec, ref own, AxisOf, cr.Run.Grid.TailExactSteps);
-                    from = Math.Max(from, slot.AtPre);
+                    int at = Math.Min(post ? slot.AtPost : slot.AtPre, terms.Count);
+                    if (at > from) pin = ApplyLinear(tail, pin, terms.GetRange(from, at - from), AxisOf(pin.Grid), rec, ref own, AxisOf, cr.Run.Grid.TailExactSteps);
+                    from = Math.Max(from, at);
                     var sctx = new ActiveContext { Run = cr, Element = el, Record = rec, Result = res, Index = ei, Path = path, InputPort = st.InputPort, InGraph = cr.Graph?.IsBranched == true, ArrivalS = arrival, Cancel = cancel };
                     var host = slot.Segment.Host(rec.Values, rec.Notes, res.Warnings);
-                    double eSeg = pulse.TotalEnergyJ();
-                    pulse = slot.Segment.Execute(sctx, pulse, host, out double absorbed);
-                    double lost = eSeg - pulse.TotalEnergyJ();
+                    double eSeg = pin.TotalEnergyJ();
+                    pin = slot.Segment.Execute(sctx, pin, host, out double absorbed);
+                    double lost = eSeg - pin.TotalEnergyJ();
                     if (double.IsNaN(absorbed)) sctx.Energy("absorption", lost);
                     else { sctx.Energy("absorption", absorbed); sctx.Energy("transmitted (free carriers)", lost - absorbed); }
                     faceB += host.BIntegralRad;
@@ -295,8 +298,10 @@ namespace UltrafastEngine.Engine
                     rec.Terms.Add(slot.Segment.Description);
                     if (tail != null) rec.Notes.Add("delayed-light tail: the nonlinear coating acts on the main field only; the tail passes the surface's linear terms");
                 }
-                if (from < el.Pre.Count) pulse = ApplyLinear(tail, pulse, el.Pre.GetRange(from, el.Pre.Count - from), AxisOf(pulse.Grid), rec, ref own, AxisOf, cr.Run.Grid.TailExactSteps);
+                if (from < terms.Count) pin = ApplyLinear(tail, pin, terms.GetRange(from, terms.Count - from), AxisOf(pin.Grid), rec, ref own, AxisOf, cr.Run.Grid.TailExactSteps);
+                return pin;
             }
+            pulse = ApplyWithSegments(pulse, el.Pre, false);
             // narrow lines of a solver's background: the main grid cannot resolve them, so half before and half after, exactly on main + tail
             var solverBackground = (IEnumerable<LinearTerm>)el.Nonlinear?.Background ?? (el.Active as Transverse.SpatialBulkElement)?.Background;
             List<LinearTerm> smoothBackground = null, narrowHalf = null;
@@ -461,9 +466,9 @@ namespace UltrafastEngine.Engine
                 rec.PeakIntensityWPerM2 = Math.Max(Results.PulseMetrics.TemporalPower(pulse).Max(), 0) / minA;
                 foreach (var n in stats.Notes) rec.Notes.Add(n);
             }
-            rec.BIntegralRad += faceB;
             if (splitNarrow) pulse = ApplyLinear(tail, pulse, narrowHalf, AxisOf(pulse.Grid), rec, ref own, AxisOf, cr.Run.Grid.TailExactSteps);
-            pulse = ApplyLinear(tail, pulse, el.Post, AxisOf(pulse.Grid), rec, ref own, AxisOf, cr.Run.Grid.TailExactSteps);
+            pulse = ApplyWithSegments(pulse, el.Post, true);
+            rec.BIntegralRad += faceB;
             st.ZSnap?.Finish(rec, pulse); st.ZSnap = null;
             if (tail != null && !ReferenceEquals(pulse.Grid, tail.Main))
             {
@@ -655,7 +660,11 @@ namespace UltrafastEngine.Engine
             var tau = rest.Select(x => (Func<double, double>)x.GroupDelayAt).ToList();
             bool anyNl = rest.Any(x => x.Nonlinear != null || x.Active != null || x.FaceSegments.Count > 0);
             double pk = PulseMetrics.TemporalPower(p).Max(), k0 = g.OmegaCenter / PhysicalConstants.SpeedOfLightMPerS, bEst = 0;
-            foreach (var x in rest) foreach (var fsl in x.FaceSegments) if (fsl.Segment.BPerWAtCarrier > 0) bEst += fsl.Segment.BPerWAtCarrier * pk;
+            foreach (var x in rest)
+            {
+                foreach (var fsl in x.FaceSegments) { double bs = fsl.Segment.BPerW(p); if (bs > 0) bEst += bs * pk; }
+                foreach (var fsl in x.PassSegments) { double bs = fsl.Segment.BPerW(p); if (bs > 0) bEst += bs * Math.Max(1, fsl.Crossings) * pk; }
+            }
             foreach (var x in rest.Where(x => x.Nonlinear != null && !x.Nonlinear.Medium.ReplaceKerr))
             {
                 double inv = 0; int ns = 50;

@@ -4067,7 +4067,7 @@ class CoatingQuarterWaveModel(TypedDict, total=False):
     lidt: Any
     """Damage threshold"""
     nonlinear: Union["CoatingNonlinear", str]
-    """Nonlinear coating on a mirror or an interface in reflection: the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega); an error on other elements and modes"""
+    """Nonlinear coating on a mirror, an interface in reflection or an element's face (faces.front / faces.back, in transmission): the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega) or the transmission t(omega); an error on other elements, modes and the old plate keys"""
     kind: Literal["quarterWave"]
     comment: Any
     """Free text."""
@@ -4088,7 +4088,7 @@ class CoatingStackModel(TypedDict, total=False):
     lidt: Any
     """Damage threshold {fluenceJPerCm2, pulseDurationS}"""
     nonlinear: Union["CoatingNonlinear", str]
-    """Nonlinear coating on a mirror or an interface in reflection: the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega); an error on other elements and modes"""
+    """Nonlinear coating on a mirror, an interface in reflection or an element's face (faces.front / faces.back, in transmission): the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega) or the transmission t(omega); an error on other elements, modes and the old plate keys"""
     kind: Literal["stack"]
     comment: Any
     """Free text."""
@@ -4329,7 +4329,7 @@ class CoatingLayer(TypedDict, total=False):
 
 
 class CoatingNonlinear(TypedDict, total=False):
-    """The nonlinear part of a stack or quarterWave coating on a mirror or an interface in reflection (Level 1 Kerr, free carriers Level 1.5 or Level 1), applied before the reflection r(omega). (docs/plugins/coatings.md#level-1-nonlinear-coating)"""
+    """The nonlinear part of a stack or quarterWave coating on a mirror or an interface in reflection (Level 1 Kerr, free carriers Level 1.5 or Level 1), applied before the reflection r(omega), or on an element's face in transmission (Level 1 Kerr, Level 1 carriers), applied before t(omega). (docs/plugins/coatings.md#level-1-nonlinear-coating)"""
     n2M2PerW: Any
     """Kerr index n2: a number for every layer, or an object by layer name, material name or layer index [m^2/W] Default: the catalogue n2 of each layer's material."""
     carriers: Union["CoatingNonlinearCarriers", str]
@@ -4371,7 +4371,7 @@ class CoatingNonlinearCarriers(TypedDict, total=False):
     frequencyResolved: bool
     """Drude index at every frequency (else at the carrier) Default: true."""
     model: Literal["level1.5", "level1"]
-    """level1.5: carriers from the time-resolved internal field of every depth; level1: the carrier standing wave Default: level1.5."""
+    """level1.5: carriers from the time-resolved internal field of every depth; level1: the carrier standing wave (the only model on a face) Default: level1.5 (a face: level1)."""
     comment: Any
     """Free text."""
     description: Any

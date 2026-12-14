@@ -59,8 +59,12 @@ namespace UltrafastEngine.Engine
 
         /// <summary>A coating from a value (a name in the file's coatings, "none" / "bare", or an inline object), or null; <paramref name="key"/>
         /// names it in messages and provenance, <paramref name="cr"/> is the override that supplied it (or null).</summary>
-        private static ICoating CoatingFromValue(Ctx c, SystemElement e, JsonValue cv, string key, OverrideRule cr)
+        private static ICoating CoatingFromValue(Ctx c, SystemElement e, JsonValue cv, string key, OverrideRule cr) => CoatingFromValue(c, e, cv, key, cr, false, out _);
+
+        /// <summary>As above; <paramref name="face"/>: the coating of a face ("nonlinear" allowed), <paramref name="json"/> its JSON object.</summary>
+        private static ICoating CoatingFromValue(Ctx c, SystemElement e, JsonValue cv, string key, OverrideRule cr, bool face, out JsonObject json)
         {
+            json = null;
             if (cv == null || cv.IsNull) return null;
             JsonObject co;
             if (cv.Kind == JsonKind.String)
@@ -73,7 +77,11 @@ namespace UltrafastEngine.Engine
                 if (!co.Has("name")) { var named = new JsonObject(); foreach (var kn in co) named.Set(kn.Key, kn.Value); co = named.Set("name", name); }   // a copy: the system's "coatings" stay as written
             }
             else co = cv.AsObject();
-            var coating = CoatingFactory.Create(co, n => GetMaterial(c, n), c.Omega0, "element " + e.Id + "." + key);
+            if (!face && co.Has("nonlinear") && (key == "coating" || key == "coatingFront" || key == "coatingBack"))
+                throw new JsonException("element '" + e.Id + "'." + key + ": a coating with \"nonlinear\" on the old plate key \"" + key + "\" -- give it as a face instead, \"faces\": {\"" + (key == "coatingBack" ? "back" : "front")
+                    + "\": {\"coating\": ...}} (faces list the layers from the outside medium inward; the old keys stay linear).");
+            json = co;
+            var coating = CoatingFactory.Create(co, n => GetMaterial(c, n), c.Omega0, "element " + e.Id + "." + key, allowNonlinear: face);
             c.Out.Provenance.Record("element:" + e.Id, key, coating.Description, cr?.Source ?? ModelSource.SystemData, cr?.Origin ?? "system file");
             return coating;
         }
@@ -126,7 +134,9 @@ namespace UltrafastEngine.Engine
             ce.InsideMaterial = mat;
             ce.Surface = new SurfaceInfo { AoiRad = aoi, Coating = faces.Front.Coating?.Description ?? "bare" };
             AddClip(c, e, ce);
-            if (faces.Front.Acts) ce.Pre.Add(new InterfaceTerm(ce.Label + " front", medium, mat, faces.Front.FromOutside, "refract", _ => aoi, basis));
+            InterfaceTerm frontTerm = null;
+            if (faces.Front.Acts) ce.Pre.Add(frontTerm = new InterfaceTerm(ce.Label + " front", medium, mat, faces.Front.FromOutside, "refract", _ => aoi, basis));
+            if (faces.Front.Nonlinear) FaceNonlinear(c, e, ce, faces.Front, false, false, medium, mat, aoi, basis, frontTerm, false);
 
             // OD: absorptive = distributed in the bulk; reflective = at the front coating (reflected light leaves the beam)
             JsonValue bulkT = null; double odAt0 = 0; double[] denseWl = null;
@@ -177,7 +187,12 @@ namespace UltrafastEngine.Engine
             ce.LengthM = L;
             if (nd && ndKind == "absorptive" && ce.Nonlinear == null && ce.Active == null)
                 ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "absorptive ND: OD {0:G4} distributed over the {1:G4} mm path", odAt0, L * 1e3));
-            if (faces.Back.Acts) ce.Post.Add(new InterfaceTerm(ce.Label + " back", mat, medium, faces.Back.FromInside, "refract", thetaT, basis));
+            if (faces.Back.Acts)
+            {
+                var backTerm = new InterfaceTerm(ce.Label + " back", mat, medium, faces.Back.FromInside, "refract", thetaT, basis);
+                ce.Post.Add(backTerm);
+                if (faces.Back.Nonlinear) FaceNonlinear(c, e, ce, faces.Back, true, true, mat, medium, tt0, basis, backTerm, true);
+            }
             ce.TrackingIndex = mat.IndexAt(c.Omega0);
 
             AddDelayedScatter(c, e, ce, 2 * mat.GroupIndexAt(c.Omega0) * d * Math.Cos(tt0) / Cl, ce.Post,

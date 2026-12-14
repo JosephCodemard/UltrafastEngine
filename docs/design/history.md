@@ -953,3 +953,20 @@ and `Engine/CoatingFaceSegment.cs`: a `FaceSegmentSlot` before the surface term 
 and the operator's to r_x: same field up to that constant phase and delay. Whole-mirror backward is limited to ~3e-5 in bandwidth by the
 rebuilt pulse's reported carrier (the reference of the Level 1 weights). S1.2 review follow-ups: 3 more `FaceTiltTests` (wedge sign on the
 tracked tilt: correct, towards the thick end; negative angles; Brewster back face); ghost-delay approximation noted in limitations.
+
+**2026-12-14, S1.4: nonlinear faces (transmission weight).** `CoatingNonlinearity.TransmissionWeights` (`Physics/ThinFilmFields.cs`):
+w_T = n Re[s_s^2 (B B_rev + (xi^2 / N^4) C C_rev) / (t n_s cos theta_s)] from Lorentz reciprocity, the reverse problem being the reversed stack lit
+from the substrate (`ThinFilmFields.Solve` with the media swapped, heights mirrored; `LayerField.CrossProductIntegral` in closed form;
+`PolSolution.TTangential`). The two open signs were settled by test: the C C_rev term enters with **+** (the matched 45 deg p layer gives
+1 / cos theta only with +; the reflection's E_rev = (Ex, -Ez) does not carry over, because the transmitted reverse wave is the 180 deg
+rotation of the reversed-stack solution, not its mirror image), and the normalisation is the tangential t with s_s = cos theta_s of the
+**substrate** side (the sliced transfer matrix at 45 deg p from air into n 1.5 agrees to 1e-8; cos theta_0 would be 56 % off). Faces:
+`FaceSpec.CoatingJson`, `FaceSegmentSlot.InPost / AtPost` (the back face runs before its term in Post; Executor and fitting Backward split
+Post as Pre), `FacePasses` with four optional segments for the amplifier (every crossing, reverse passes from the other side; the energy
+model ignores them with a note), plate and prism faces through the same `FaceNonlinear`; Level 1 carriers only on a face. S1.3 review
+follow-ups: n2 = 0 everywhere is a warning naming the layers without n2 (M1); an asymmetric-stack equivalence with golden values of the
+pre-move fitting operator (run at 84f8051 in a scratch worktree), a closed-form single-layer B, the whole-mirror backward bandwidth
+tolerance 2e-4, the no-plugin test loading the plugins before it sets the variable (M2); index fingerprints in the weight cache key (M3);
+planner warning for run-time-only areas and the p weight for p pulses (M4). Tests `CoatingFaceNonlinearTests` (13), 2 more
+`CoatingMirrorNonlinearTests`, 1 Python test. Not done: a GPU-specific route for the face segment (it runs on the run's stepper as the
+mirror's does); no `docs/reference/beam-tracking.md` page exists (the faces' beam tracking is in components.md).

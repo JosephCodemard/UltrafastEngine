@@ -113,6 +113,9 @@ namespace UltrafastEngine.Engine
         /// <summary>Nonlinear coating segments of the element's surfaces (a mirror's or an interface's <c>coating.nonlinear</c>): each runs before
         /// its anchor term in Pre (CoatingFaceSegment.cs); empty for every other element.</summary>
         public List<FaceSegmentSlot> FaceSegments { get; } = new List<FaceSegmentSlot>();
+        /// <summary>Nonlinear face coatings an active element runs itself (an amplifier's faces, crossed on every pass), with the number of crossings of
+        /// each (0 when it is found at run time); the grid planner's B estimate only.</summary>
+        public List<(CoatingFaceSegment Segment, int Crossings)> PassSegments { get; } = new List<(CoatingFaceSegment, int)>();
         /// <summary>Group delay (s, of omega) of parts of an active element the linear terms do not show, for the grid planner (an
         /// amplifier's faces, crossed on every pass); null when none.</summary>
         public Func<double, double> ActiveGroupDelay { get; set; }
@@ -836,9 +839,11 @@ namespace UltrafastEngine.Engine
             // nonlinear coating segments: the index in Pre of the term each runs before, counted over the terms that stay (losses off drops flat ones)
             foreach (var slot in ce.FaceSegments)
             {
-                int at = ce.Pre.IndexOf(slot.Anchor);
+                var terms = slot.InPost ? ce.Post : ce.Pre;
+                int at = terms.IndexOf(slot.Anchor);
                 if (at < 0) throw new InvalidOperationException("element '" + e.Id + "': the nonlinear coating's surface term is missing from the element's linear terms");
-                slot.AtPre = c.Run.Physics.Losses ? at : ce.Pre.Take(at).Count(t => !(t.IsFlat && t.Mechanism != "dispersion"));
+                at = c.Run.Physics.Losses ? at : terms.Take(at).Count(t => !(t.IsFlat && t.Mechanism != "dispersion"));
+                if (slot.InPost) slot.AtPost = at; else slot.AtPre = at;
             }
             // scalar polarisation option collapses Jones terms
             if (string.Equals(c.Run.Physics.Polarization, "scalar", StringComparison.OrdinalIgnoreCase))
@@ -1701,8 +1706,10 @@ namespace UltrafastEngine.Engine
             fs.FrontTiltRad = aoi; fs.BackTiltRad = aoi - sg * apex;
             ce.Faces = fs; ce.InsideMaterial = glass;
             if (fs.Front.Acts) ce.Pre.Add(new InterfaceTerm(ce.Label + " entrance", med, glass, fs.Front.Coating, "refract", _ => aoi, basis) );
+            if (fs.Front.Nonlinear) FaceNonlinear(c, e, ce, fs.Front, false, false, med, glass, aoi, basis, ce.Pre[ce.Pre.Count - 1], false);
             if (path > 0) ce.Pre.Add(new BulkTerm(glass, path));
             if (fs.Back.Acts) ce.Pre.Add(new InterfaceTerm(ce.Label + " exit", glass, med, fs.Back.Coating == null ? null : fs.Back.FromInside, "refract", w => Math.Asin(n1 * Math.Sin(aoi) / glass.IndexAt(w)) - sg * apex, basis));
+            if (fs.Back.Nonlinear) FaceNonlinear(c, e, ce, fs.Back, true, true, glass, med, inner, basis, ce.Pre[ce.Pre.Count - 1], false);
             if (fs.Front.Coating != null || fs.Back.Coating != null) ce.Notes.Add("prism faces: " + fs.Describe());
             ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "prism: internal angle {0:F3} deg, exit-face incidence {1:F3} deg, leaves at {2:F3} deg (signed)", t2 * 180 / Math.PI, inner * 180 / Math.PI, Math.Asin(n2 * Math.Sin(inner) / n1) * 180 / Math.PI));
         }
@@ -1816,14 +1823,15 @@ namespace UltrafastEngine.Engine
             for (int ei = 0; ei < enabled.Count; ei++)
             {
                 var x = enabled[ei];
-                bool faceNl = x.FaceSegments.Any(f => f.Segment.BPerWAtCarrier > 0);
+                bool faceNl = x.FaceSegments.Any(f => f.Segment.BPerW(p0) > 0) || x.PassSegments.Any(f => f.Segment.BPerW(p0) > 0);
                 if (!faceNl && (x.Nonlinear == null || x.Nonlinear.Medium.ReplaceKerr)) continue;
                 IList<Func<double, double>> taus = memos != null
                     ? memos.Take(ei).Select(m => (Func<double, double>)m.At).ToList()
                     : enabled.Take(ei).Select(e => (Func<double, double>)(w => { GroupDelayEvaluations++; return e.GroupDelayAt(w); })).ToList();
                 double pw = PeakPowerAfter(p0, taus);
                 // a nonlinear coating (before its surface's reflection): k0 n2 Leff P / A at the carrier
-                foreach (var f in x.FaceSegments) if (f.Segment.BPerWAtCarrier > 0) bEst += f.Segment.BPerWAtCarrier * pw;
+                foreach (var f in x.FaceSegments) { double b = f.Segment.BPerW(p0); if (b > 0) bEst += b * pw; }
+                foreach (var f in x.PassSegments) { double b = f.Segment.BPerW(p0); if (b > 0) bEst += b * Math.Max(1, f.Crossings) * pw; }
                 if (x.Nonlinear == null || x.Nonlinear.Medium.ReplaceKerr) continue;
                 double inv = 0; int ns = 200;
                 for (int k = 0; k < ns; k++) inv += x.Nonlinear.LengthM / ns / x.Nonlinear.Beam.EffectiveArea(x.Nonlinear.LengthM * (k + 0.5) / ns);
@@ -2014,7 +2022,7 @@ namespace UltrafastEngine.Engine
             }
 
             var tau = c.Out.Elements.Where(x => x.Enabled).Select(x => x.ActiveGroupDelay == null ? (Func<double, double>)x.GroupDelayAt : w => x.GroupDelayAt(w) + x.ActiveGroupDelay(w)).ToList();
-            bool anyNl = c.Out.Elements.Any(x => x.Nonlinear != null || x.FaceSegments.Count > 0);
+            bool anyNl = c.Out.Elements.Any(x => x.Nonlinear != null || x.FaceSegments.Count > 0 || x.PassSegments.Count > 0);
             // spectral margin: nonlinear broadening scales with the B-integral (estimated from the input peak power)
             // the peak power at each nonlinear element follows the dispersion of the elements before it (a stretched pulse
             // in an amplifier has a much lower peak power than the input), so the B estimate applies their group delays
