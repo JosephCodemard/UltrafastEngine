@@ -149,11 +149,21 @@ namespace UltrafastEngine.Physics
     /// <summary>Builds coatings from JSON (see docs/reference/coatings.md).</summary>
     public static class CoatingFactory
     {
-        /// <summary>kinds: none | stack | quarterWave | ideal | ar | gdd | table | efficiency.</summary>
-        public static ICoating Create(JsonObject o, Func<string, Material> materials, double defaultOmega0, string origin)
+        /// <summary>kinds: none | stack | quarterWave | ideal | ar | gdd | table | efficiency. A <c>nonlinear</c> object (a nonlinear coating) is accepted on
+        /// a stack or quarterWave only, and only where the caller runs it (<paramref name="allowNonlinear"/>: a mirror or an interface in reflection);
+        /// elsewhere it is an error naming the place. The linear coefficients do not depend on it.</summary>
+        public static ICoating Create(JsonObject o, Func<string, Material> materials, double defaultOmega0, string origin, bool allowNonlinear = false)
         {
             if (o == null) return new StackCoating(null, null);
             string kind = o.GetString("kind", "stack");
+            if (o.Has("nonlinear"))
+            {
+                string k = kind.ToLowerInvariant();
+                if (k != "stack" && k != "quarterwave")
+                    throw new JsonException(origin + ": \"nonlinear\" needs a coating of kind \"stack\" or \"quarterWave\" (the layers carry the Kerr effect and the carriers); this coating is of kind \"" + kind + "\".");
+                if (!allowNonlinear)
+                    throw new JsonException(origin + ": a coating with \"nonlinear\" acts only on a mirror or an interface in reflection (mode \"reflect\"); nonlinear faces, splitters and transmitted coatings are not supported yet -- use a coating without \"nonlinear\" here.");
+            }
             var lidt = LidtSpec.FromJson(o.GetObject("lidt"));
             double c = PhysicalConstants.SpeedOfLightMPerS;
             ICoating result;

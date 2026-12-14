@@ -202,13 +202,34 @@ namespace UltrafastEngine.Schema
             add(new ComponentSpec("model:coating", "none", "Bare surface (Fresnel only); also \"bare\".").DocAt(C));
             add(new ComponentSpec("model:coating", "stack", "A thin-film stack from explicit layers (transfer matrix).").DocAt(C)
                 .ListOf("layers", "coatingLayer", "List of {material | n (and k), thicknessM | qwot}; qwot = optical thickness in quarter waves at the design wavelength; n and k give a constant-index layer", required: true)
-                .Num("designWavelengthM", "m", "Design wavelength for qwot (default: the carrier)").Str("name", "Label").P("lidt", ParamType.Any, "", "Damage threshold {fluenceJPerCm2, pulseDurationS}"));
+                .Num("designWavelengthM", "m", "Design wavelength for qwot (default: the carrier)").Str("name", "Label").P("lidt", ParamType.Any, "", "Damage threshold {fluenceJPerCm2, pulseDurationS}")
+                .Obj("nonlinear", "Nonlinear coating on a mirror or an interface in reflection: the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega); an error on other elements and modes", "coatingNonlinear"));
             add(new ComponentSpec("coatingLayer", "", "One layer of a stack coating: a catalogue material or a constant index, with a physical or an optical thickness.").DocAt(C)
                 .Str("material", "Catalogue material name (alternative to n)").Num("n", "", "Constant refractive index (alternative to material)").Num("k", "", "Constant extinction coefficient (with n)", "0")
-                .Num("thicknessM", "m", "Physical thickness").Num("qwot", "", "Optical thickness in quarter waves at designWavelengthM (alternative to thicknessM)", "1"));
+                .Num("thicknessM", "m", "Physical thickness").Num("qwot", "", "Optical thickness in quarter waves at designWavelengthM (alternative to thicknessM)", "1")
+                .Str("name", "Layer name: nonlinear.n2M2PerW and nonlinear.carriers.material can address the layer by it", "the material name"));
+            add(new ComponentSpec("coatingNonlinear", "", "The nonlinear part of a stack or quarterWave coating on a mirror or an interface in reflection (Level 1 Kerr, free carriers Level 1.5 or Level 1), applied before the reflection r(omega).").DocAt("plugins/coatings.md#level-1-nonlinear-coating")
+                .P("n2M2PerW", ParamType.Any, "m^2/W", "Kerr index n2: a number for every layer, or an object by layer name, material name or layer index", "the catalogue n2 of each layer's material")
+                .Obj("carriers", "Free carriers made by K-photon absorption in the layers of one material", "coatingNonlinearCarriers")
+                .Bool("selfSteepening", "Self-steepening of the Kerr term", "true")
+                .Num("areaM2", "m^2", "Effective beam area at the mirror (intensity = power / area)", "the element's beam, the carried profile, the tracked beam or inputBeam")
+                .Num("beamRadiusM", "m", "1/e^2 beam radius at the mirror (area pi w^2 / 2)"));
+            add(new ComponentSpec("coatingNonlinearCarriers", "", "Free carriers of a nonlinear coating: K-photon generation at the local intensity, the Drude index and absorption.").DocAt("plugins/coatings.md#level-1-nonlinear-coating")
+                .P("material", ParamType.Any, "", "The layers that make carriers: a layer name, a material name or alias, a layer index, or a list of them", required: true)
+                .Int("order", "Photons per carrier K (whole number >= 1)", required: true)
+                .Num("sigmaK", "(m^2/W)^K/s", "K-photon cross-section per neutral", required: true)
+                .Num("neutralDensityM3", "1/m^3", "Density of electrons that can be excited", "2.1e28")
+                .Num("effectiveMass", "", "Carrier mass / electron mass in the Drude term", "1")
+                .Num("recombinationS", "s", "Recombination (trapping) time", "none")
+                .P("collisionTimeS", ParamType.Any, "s", "Electron collision time: a number, or (level1.5) an object by layer or material name", "none (no collisions)")
+                .Bool("avalanche", "Impact ionisation (needs collisionTimeS)", "false")
+                .Bool("absorption", "K-photon and inverse-bremsstrahlung absorption", "true")
+                .Bool("frequencyResolved", "Drude index at every frequency (else at the carrier)", "true")
+                .Enum("model", new[] { "level1.5", "level1" }, "level1.5: carriers from the time-resolved internal field of every depth; level1: the carrier standing wave", "level1.5"));
             add(new ComponentSpec("model:coating", "quarterWave", "A stack from a design string such as \"(HL)^14 H\".").DocAt(C)
                 .Str("design", "Design string: H, L, M layers, groups and powers", required: true).Num("designWavelengthM", "m", "Design wavelength (default: the carrier)")
-                .Str("H", "High-index material", "Ta2O5").Str("L", "Low-index material", "SiO2_film").Str("M", "Medium-index material").Str("name", "Label").P("lidt", ParamType.Any, "", "Damage threshold"));
+                .Str("H", "High-index material", "Ta2O5").Str("L", "Low-index material", "SiO2_film").Str("M", "Medium-index material").Str("name", "Label").P("lidt", ParamType.Any, "", "Damage threshold")
+                .Obj("nonlinear", "Nonlinear coating on a mirror or an interface in reflection: the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega); an error on other elements and modes", "coatingNonlinear"));
             add(new ComponentSpec("model:coating", "ideal", "A specified coating: reflectance R (default 1), equal for s and p unless Rs / Rp are given; optionally a reflectance band with a causal (minimum) phase.").DocAt(C)
                 .Num("R", "", "Reflectance (the peak of the band when bandwidthThz is given)", "1").Num("Rs", "", "s reflectance").Num("Rp", "", "p reflectance").Num("T", "", "Transmittance (default 1 - R)").Num("Ts", "", "s transmittance").Num("Tp", "", "p transmittance")
                 .Num("phaseRad", "rad", "Reflection phase (added to the minimum phase)", "0")

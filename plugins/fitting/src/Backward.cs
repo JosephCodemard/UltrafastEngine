@@ -111,7 +111,19 @@ namespace UltrafastEngine.Plugins.Fitting
                     pulse = ReverseSegment(cr, pulse, el.Nonlinear, el.Id, rec);
                     methods.Add("nonlinear segment, z reversed");
                 }
-                foreach (var t in Enumerable.Reverse(el.Pre)) { pulse = LinearInverse.Apply(pulse, t, reg, out var cf); clipped = Math.Max(clipped, cf); methods.Add(t is TransformTerm ? "linear operators of the transform inverted" : "inverse " + t.Mechanism); }
+                for (int k = el.Pre.Count - 1; k >= -1; k--)
+                {
+                    // a nonlinear coating (coating.nonlinear) ran before Pre[AtPre]: undo its Kerr part once that term is inverted
+                    foreach (var slot in el.FaceSegments.Where(x => x.AtPre == k + 1))
+                    {
+                        var host = slot.Segment.Host(rec.Values, rec.Notes, rec.Notes);
+                        pulse = slot.Segment.Invert(pulse, host, new ActiveContext { Run = cr });
+                        methods.Add("nonlinear coating: Kerr phase undone (-n2)");
+                    }
+                    if (k < 0) break;
+                    var t = el.Pre[k];
+                    pulse = LinearInverse.Apply(pulse, t, reg, out var cf); clipped = Math.Max(clipped, cf); methods.Add(t is TransformTerm ? "linear operators of the transform inverted" : "inverse " + t.Mechanism);
+                }
                 rec.EnergyInJ = pulse.TotalEnergyJ();
                 if (clipped > 1e-3) rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0:P2} of the spectral energy lies where the transmission is below ~{1:G2} of its peak: the field there is limited by the regularisation (not recoverable)", clipped, reg));
                 rec.Notes.Add("backward: " + string.Join(", ", methods.Distinct()));

@@ -389,8 +389,8 @@ The cone average and the phase-thickness matrices are Python only.
 ## Use in a propagation
 
 A stack enters a propagation in two ways. As the coating of an element it gives the linear complex reflection and transmission
-([Linear stacks on elements](#linear-stacks-on-elements)). As the `coating` operator of a `transform` element it also gives the nonlinear
-response of the layers ([Level 1 nonlinear coating](#level-1-nonlinear-coating)). The slower levels in
+([Linear stacks on elements](#linear-stacks-on-elements)); on a `mirror` (or an `interface` with mode `reflect`) its `nonlinear` object also gives the
+nonlinear response of the layers, and so does the `coating` operator of a `transform` element ([Level 1 nonlinear coating](#level-1-nonlinear-coating)). The slower levels in
 [Validation levels 2 and 3](#validation-levels-2-and-3) check the operator and are not elements of a propagation.
 
 ### Linear stacks on elements
@@ -399,8 +399,8 @@ The `coating` key of an `interface`, `mirror`, `grating` or `plate` element (and
 file's `coatings` or an inline coating of kind `stack` or `quarterWave`. The element applies the stack's complex s and p reflection and transmission
 at the angle of incidence of each wavelength as a Jones matrix, with the transfer-matrix code that `coatings.response` uses (same conventions as
 [Conventions](#conventions)). Kinds, keys, substrate echoes, ripple and the damage report are in
-[Surfaces: coatings, losses and polarisation](../reference/coatings.md). The nonlinear response needs the `coating` operator below, one `transform` per
-bounce.
+[Surfaces: coatings, losses and polarisation](../reference/coatings.md). The nonlinear response is the coating's `nonlinear` object on a mirror, or
+the `coating` operator of a `transform` element (below).
 
 The end faces of a `bulk` piece, `crystal`, `gain` medium, `amplifier`, `lens`, `waveplate`, `faradayRotator`, `polarizer`, `plate` or `ndFilter`
 take a stack through `faces` (`{"front": "AR1030", "back": "AR1030"}`, or `{"coating": "AR1030"}` for both): the stack lists its layers from
@@ -410,9 +410,31 @@ faces are part of the core engine: they need no plugin.
 
 ### Level 1 nonlinear coating
 
-The `coating` operator of a [transform element](fitting.md#operators) (fitting plugin) puts the Kerr effect and the free carriers of a stack's layers into a
-propagation, at the physical intensity I = P / A on the mirror. It is meant for the mirrors of a multipass cell: one `transform` per bounce, the copies
-written as `sameAs`.
+The Kerr effect and the free carriers of a stack's layers enter a propagation at the physical intensity I = P / A on the mirror in two equivalent ways:
+
+* **On a mirror (core engine, no plugin needed).** A coating of kind `stack` or `quarterWave` takes a `nonlinear` object on a `mirror`, or on an
+  `interface` with mode `reflect`. The engine runs the nonlinear segment on the field just before the surface's linear reflection r(omega), then
+  r(omega) itself: the stack lies between the element's `before` medium and its `after` medium (or the substrate model's material). A coatings-only
+  install (no fitting plugin) runs it.
+
+  ```jsonc
+  "coatings": { "hr": { "kind": "quarterWave", "design": "(HL)^12 H", "designWavelengthM": 1.03e-6,
+                        "nonlinear": { "n2M2PerW": { "Ta2O5": 7e-19 }, "beamRadiusM": 0.68e-3,
+                                       "carriers": { "material": "Ta2O5", "order": 4, "sigmaK": 1e-56, "effectiveMass": 0.5 } } } },
+  "elements": [ { "id": "m0", "type": "mirror", "aoiDeg": 1.0, "after": "FusedSilica", "coating": "hr" }, { "id": "m1", "sameAs": "m0" } ]
+  ```
+
+  `nonlinear` takes `n2M2PerW` (a number for every layer, or an object by layer or material name), `carriers` (the keys below), `selfSteepening` and
+  `areaM2` or `beamRadiusM`; without them the beam area comes from the element's `beam`, a carried transverse profile, the tracked beam or `inputBeam`.
+  Layers of a `stack` coating take a `name` to be addressed by. The mirror picks s or p from the pulse at its surface (its `planeOfIncidenceDeg`): a pulse
+  that is all s or all p uses that polarisation's n2 Leff(omega); a pulse with both is accepted up to 5 degrees, as for the operator. n2 = 0 in every layer
+  and no carriers give the linear mirror bit for bit. `nonlinear` on another coating kind, on a refracting interface, on faces, splitters or a plate is an
+  error that names the kind or the mode. Backward propagation undoes the Kerr part (the same segment with -n2) and passes the carriers through with a note.
+* **As the `coating` operator of a [transform element](fitting.md#operators) (fitting plugin).** It has the same physics (the operator is a thin wrapper
+  around the core segment) and a few keys the mirror does not have: a `gammaTable` instead of a stack, a fittable n2, `linear: false` to leave out
+  r(omega). One `transform` per bounce, the copies written as `sameAs`. At normal incidence the two routes give the same field to 1e-12. At oblique incidence a
+  mirror refers its frame (carrier phase and delay) to r_s + r_p and the operator to r of its polarisation; apart from that constant phase and delay the
+  fields agree to 1e-12 (`CoatingMirrorNonlinearTests`).
 
 ```jsonc
 { "id": "m0", "type": "transform", "beam": { "kind": "constant", "radiusM": 0.68e-3 },
@@ -840,6 +862,7 @@ complex index term that is added to the engine's own index, n = n_engine + n_ext
 * An exactly matched coating (r = 0) has no phase; the delay there is meaningless and may return NaN.
 * `emulate_measurement` samples a fixed grid; for a thick plate with fringes finer than a few samples per fringe, narrow the wavelength range.
 * The stored-energy formula uses Re n and the group index: exact for transparent layers, approximate in absorbing ones. The incident medium must be lossless.
+* A nonlinear coating acts in reflection only (a mirror, an interface with mode `reflect`); nonlinear faces and transmitted coatings are not supported yet. On a mirror it is evaluated at the carrier's angle of incidence.
 * The Level 1 and Level 1.5 limits are in [Where Level 1 holds](#where-level-1-holds) and the assumptions at the end of [Level 1 nonlinear coating](#level-1-nonlinear-coating); the Level 2 and 3 limits are in their sections; the effects that are not modelled are listed in [Physical effects](#physical-effects-what-is-modelled-and-what-is-not).
 
 ## Validation

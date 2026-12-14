@@ -18,6 +18,7 @@ Every key with its default is in the generated [option reference](options.md#ele
 | [Gaussian beam tracking](#gaussian-beam-tracking) | q parameters (x and y) through the whole system, so later elements get the right beam |
 | [Spatio-temporal couplings](#spatio-temporal-couplings) | angular dispersion, spatial chirp and pulse-front tilt from gratings, prisms and tilted plates, carried with the tracked beam, and the dispersion they add |
 | [`mirror`](#curved-and-off-axis-mirrors) with `radiusOfCurvatureM` | focusing with off-axis astigmatism; `aberration`: Zernike / figure |
+| [`mirror`](#nonlinear-coating-on-a-mirror) with `coating.nonlinear` | the Kerr effect and the free carriers of the coating's layers, before the reflection |
 | [Faces](#faces) (`faces`) | the coated or bare end faces of a bulk piece, crystal, gain medium, amplifier, lens, waveplate, Faraday rotator, polariser or plate |
 | [`plate`](#plate) (`window`) | a plane-parallel plate: two surfaces, the bulk, optional ghost replicas |
 | [`ndFilter`](#ndfilter) | neutral density, absorptive or reflective, OD or OD(λ) |
@@ -180,6 +181,25 @@ incidence) and the sagittal one f_s = R / (2 cos θ). `planeOfIncidenceDeg` is t
 (90°, the default, folds in the x-z plane, so x is tangential). The astigmatism acts on the tracked beam and on a
 carried transverse profile. A radial grid cannot hold astigmatism: it gets the mean power, with a note (use a
 cartesian model). A `lens` can be astigmatic too (`focalLengthXM`, `focalLengthYM`). A lens or curved mirror whose phase k r² / 2f changes by more than π between neighbouring grid points at the beam edge (1.5 second-moment radii) is under-sampled: the field after it is aliased, and the run warns (more points, a smaller extent or a longer focal length fix it).
+
+## Nonlinear coating on a mirror
+
+A `mirror`, or an `interface` with mode `reflect`, whose coating (kind `stack` or `quarterWave`) has a `nonlinear` object runs the Level 1
+nonlinear coating before its reflection: the Kerr effect of the layers with n2 Leff(omega) from the stack's internal field, then free carriers
+(Level 1.5, the default, or Level 1) in the layers `carriers.material` names; then the stack's linear reflection r(omega).
+
+```jsonc
+{ "id": "m1", "type": "mirror", "aoiDeg": 1.0, "after": "FusedSilica",
+  "coating": { "kind": "stack", "designWavelengthM": 1.03e-6,
+               "layers": [ { "material": "Ta2O5", "qwot": 1, "name": "H" }, { "material": "SiO2_film", "qwot": 1, "name": "L" } /* ... */ ],
+               "nonlinear": { "n2M2PerW": { "H": 7e-19, "L": 2.5e-20 }, "beamRadiusM": 0.5e-3 } } }
+```
+
+The stack lies between `before` and `after` (or the material of the mirror's `substrate` model); the angle is the carrier's angle of incidence; s or p
+comes from the pulse's polarisation at the surface (`planeOfIncidenceDeg`). The B-integral, `coatingN2LeffM3PerW`, the carrier densities and the
+absorbed energy (`absorption`) go into the element's record; identical copies of a mirror solve the stack once per grid and warn once. A core engine
+without plugins runs it. Keys, equations, validity and the same physics as the fitting plugin's `coating` operator:
+[Level 1 nonlinear coating](../plugins/coatings.md#level-1-nonlinear-coating).
 
 ## Aberrations
 

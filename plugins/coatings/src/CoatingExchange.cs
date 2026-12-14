@@ -46,7 +46,7 @@ namespace UltrafastEngine.Plugins.Coatings
             if (!kind.Equals("stack", StringComparison.OrdinalIgnoreCase) && !kind.Equals("quarterWave", StringComparison.OrdinalIgnoreCase))
                 throw new JsonException("coatings.from_coating: a coating of kind \"" + kind + "\" has no layers; only \"stack\" and \"quarterWave\" coatings convert to a stack.");
             double lam = req.GetDouble("carrierWavelengthM", 1e-6);
-            var made = CoatingFactory.Create(co, n => MaterialLibrary.BuiltIn(n), 2 * Math.PI * C / lam, "coatings.from_coating coating") as StackCoating
+            var made = CoatingFactory.Create(co, n => MaterialLibrary.BuiltIn(n), 2 * Math.PI * C / lam, "coatings.from_coating coating", allowNonlinear: true) as StackCoating
                 ?? throw new JsonException("coatings.from_coating: the coating is not a multilayer.");
             var stack = new JsonObject().Set("incident", req.Has("incident") ? req["incident"] : (JsonValue)"Air").Set("substrate", req.Has("substrate") ? req["substrate"] : (JsonValue)"FusedSilica")
                 .Set("layers", LayersToJson(made.Layers, "coatings.from_coating"));

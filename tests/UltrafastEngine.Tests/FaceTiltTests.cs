@@ -308,6 +308,78 @@ namespace UltrafastEngine.Tests
             Assert.Close(3 * one.Hi, three.Hi, 1e-9, 1e-24, "three passes = 3 x one pass (max)");
         }
 
+        // ------------------------------------------------------------------------------------------ the tracked beam's tilt, signs
+
+        /// <summary>The lab x tilt of the tracked beam arriving at a probe element placed after <paramref name="elements"/> (what the compiler
+        /// hands to the next element, CompilerServices.TiltXRad).</summary>
+        private static double TiltAfter(params JsonObject[] elements)
+        {
+            Plugins.PluginManager.EnsureLoaded();
+            lock (Plugins.PluginManager.ElementCompilers)
+                Plugins.PluginManager.ElementCompilers["faceTiltProbe"] = (s, e, ce) => ce.Notes.Add("tiltXRad=" + s.TiltXRad.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            var all = elements.Concat(new[] { O("id", "probe", "type", "faceTiltProbe") }).ToArray();
+            var cr = Compiler.Compile(SysC(all), Spec(Gauss(Lam, 100e-15, 1e-9)));
+            string note = cr.Elements.First(x => x.Id == "probe").Notes.First(n => n.StartsWith("tiltXRad=", StringComparison.Ordinal));
+            return double.Parse(note.Substring(9), System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        private static JsonObject Wedge(string id, double deg) => O("id", id, "type", "bulk", "material", "FusedSilica", "lengthM", 3e-3, "faces", "fresnel", "wedgeDeg", deg);
+
+        [Test(Reference = "Snell's law: a wedge of angle a entered at normal incidence deviates the beam by a - arcsin(n sin a), towards its thick end (the back normal at +a puts the thick end at -x, so the deviation is negative); an odd function of a, so two opposite wedges cancel", Tolerance = "1e-15 rad (absolute)")]
+        public void Wedges_DeviateTheTrackedBeam_WithTheSignOfTheDeviation_AndOppositeWedgesCancel()
+        {
+            double a = 2.0 * Math.PI / 180, n = Fs.IndexAt(W(Lam)) / Air.IndexAt(W(Lam)), dev = a - Math.Asin(n * Math.Sin(a));
+            Assert.Less(dev, 0, "the deviation of a positive wedge is negative (towards the thick end at -x)");
+            var one = Go(SysC(Wedge("w", 2.0)), Spec(Gauss(Lam, 100e-15, 1e-9)));
+            double reported = one.Records[0].Values["faceDeviationRad"];
+            Assert.Close(dev, reported, 1e-9, 0, "reported faceDeviationRad");
+            double tilt = TiltAfter(Wedge("w", 2.0));
+            Assert.Equal(Math.Sign(reported), Math.Sign(tilt), "the tracked beam turns in the sense of faceDeviationRad");
+            Assert.Close(reported, tilt, 0, 1e-15, "the tracked beam's x tilt = faceDeviationRad");
+            Assert.Close(0, TiltAfter(Wedge("w1", 2.0), Wedge("w2", -2.0)), 0, 1e-15, "two opposite wedges in series: no net tilt");
+            Assert.Close(2 * dev, TiltAfter(Wedge("w1", 2.0), Wedge("w2", 2.0)), 1e-12, 0, "two equal wedges: twice the deviation");
+        }
+
+        [Test(Reference = "Snell's law with negative angles (odd in the angles) and Born & Wolf Fresnel transmission (even in the angle): a face set with negated tilts and wedge deviates the beam by the negated angle and transmits the same field", Tolerance = "1e-12 (deviation, field)")]
+        public void NegativeTiltAndWedge_MirrorThePositiveCase()
+        {
+            var spec = Spec(Gauss(Lam, 40e-15, 1e-9));
+            JsonObject El(double s) => O("id", "w", "type", "bulk", "material", "FusedSilica", "lengthM", 3e-3, "wedgeDeg", s * 3.0, "faces", O("tiltDeg", s * 20.0, "back", O("tiltDeg", s * 23.0)));
+            var pos = Go(SysC(El(1)), spec); var neg = Go(SysC(El(-1)), spec);
+            double n = Fs.IndexAt(W(Lam)) / Air.IndexAt(W(Lam)), tF = -20 * Math.PI / 180, tB = -23 * Math.PI / 180, ti = Math.Asin(Math.Sin(tF) / n);
+            Assert.Close(tB - Math.Asin(n * Math.Sin(ti + tB - tF)), neg.Records[0].Values["faceDeviationRad"], 1e-12, 0, "negative tilts: Snell's law");
+            Assert.Close(-pos.Records[0].Values["faceDeviationRad"], neg.Records[0].Values["faceDeviationRad"], 1e-12, 0, "deviation is odd in the angles");
+            Assert.Close(neg.Records[0].Values["faceDeviationRad"], TiltAfter(El(-1)), 0, 1e-15, "the tracked beam follows the negative deviation");
+            double peak = pos.Output.Ax.Max(z => z.Magnitude), worst = 0;
+            for (int i = 0; i < pos.Output.Grid.N; i++) worst = Math.Max(worst, (pos.Output.Ax[i] - neg.Output.Ax[i]).Magnitude);
+            Assert.Less(worst / peak, 1e-12, "the same transmitted field for +-tilts");
+            // a negative wedge entered at normal incidence
+            double a = -2.0 * Math.PI / 180;
+            Assert.Close(a - Math.Asin(n * Math.Sin(a)), Go(SysC(Wedge("w", -2.0)), spec).Records[0].Values["faceDeviationRad"], 1e-9, 0, "negative wedge");
+        }
+
+        [Test(Reference = "Born & Wolf, Principles of Optics, sec. 1.5.2: a front face at 10 deg (Fresnel T_s, T_p at 10 deg) and a back face at Brewster's angle from inside, atan(n_air / n_glass): T_p,back = 1 at the carrier; per frequency the back face sees theta_int(w) + wedge", Tolerance = "1e-12")]
+        public void BrewsterBackFace_BehindATiltedFrontFace_TransmitsPAtTheCarrier()
+        {
+            var pulse = Gauss(Lam, 40e-15, 1e-9); pulse.Set("polarization", O("angleDeg", 30.0));
+            var spec = Spec(pulse);
+            var with = Go(SysC(O("id", "b", "type", "bulk", "material", "FusedSilica", "lengthM", 5e-3, "faces", O("front", O("tiltDeg", 10.0), "back", O("tiltDeg", "brewster")))), spec);
+            var without = Go(SysC(O("id", "b", "type", "bulk", "material", "FusedSilica", "lengthM", 5e-3)), spec);
+            double w0 = W(Lam), tF = 10 * Math.PI / 180, n0a = Air.IndexAt(w0), n0g = Fs.IndexAt(w0);
+            double ti0 = Math.Asin(n0a * Math.Sin(tF) / n0g), thBin = Math.Atan(n0a / n0g), wedge = thBin - ti0;
+            (double Ts, double Tp) Two(double w)
+            {
+                double na = Air.IndexAt(w), ng = Fs.IndexAt(w);
+                var f = BornWolf(na, ng, tF); var b = BornWolf(ng, na, f.Theta2 + wedge);
+                return (f.Ts * b.Ts, f.Tp * b.Tp);
+            }
+            Assert.Close(0, WorstRatio(with, without, false, w => Two(w).Tp), 0, 1e-12, "x (p): T_p,front(10 deg) T_p,back per frequency");
+            Assert.Close(0, WorstRatio(with, without, true, w => Two(w).Ts), 0, 1e-12, "y (s): T_s,front(10 deg) T_s,back per frequency");
+            var back = BornWolf(n0g, n0a, thBin);
+            Assert.Close(1, back.Tp, 0, 1e-12, "T_p = 1 at the back face at the carrier (Brewster from inside)");
+            Assert.Close(tF + wedge - back.Theta2, with.Records[0].Values["faceDeviationRad"], 1e-9, 0, "deviation tB - theta_out, theta_out = atan(n_glass / n_air)");
+        }
+
         // ------------------------------------------------------------------------------------------ no change, errors
 
         [Test(Reference = "tiltDeg 0 is normal incidence: the output equals faces without a tilt bit for bit", Tolerance = "exact")]

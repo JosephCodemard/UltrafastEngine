@@ -1598,6 +1598,37 @@ One layer of a stack coating: a catalogue material or a constant index, with a p
 | `k` | number |  | 0 | Constant extinction coefficient (with n) |
 | `thicknessM` | number | m |  | Physical thickness |
 | `qwot` | number |  | 1 | Optical thickness in quarter waves at designWavelengthM (alternative to thicknessM) |
+| `name` | string |  | the material name | Layer name: nonlinear.n2M2PerW and nonlinear.carriers.material can address the layer by it |
+
+### `coatingNonlinear`
+
+The nonlinear part of a stack or quarterWave coating on a mirror or an interface in reflection (Level 1 Kerr, free carriers Level 1.5 or Level 1), applied before the reflection r(omega). More: [plugins/coatings.md#level-1-nonlinear-coating](../plugins/coatings.md#level-1-nonlinear-coating)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `n2M2PerW` | any | m^2/W | the catalogue n2 of each layer's material | Kerr index n2: a number for every layer, or an object by layer name, material name or layer index |
+| `carriers` | object (`coatingNonlinearCarriers`) |  |  | Free carriers made by K-photon absorption in the layers of one material |
+| `selfSteepening` | boolean |  | true | Self-steepening of the Kerr term |
+| `areaM2` | number | m^2 | the element's beam, the carried profile, the tracked beam or inputBeam | Effective beam area at the mirror (intensity = power / area) |
+| `beamRadiusM` | number | m |  | 1/e^2 beam radius at the mirror (area pi w^2 / 2) |
+
+### `coatingNonlinearCarriers`
+
+Free carriers of a nonlinear coating: K-photon generation at the local intensity, the Drude index and absorption. More: [plugins/coatings.md#level-1-nonlinear-coating](../plugins/coatings.md#level-1-nonlinear-coating)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `material` | any |  |  | The layers that make carriers: a layer name, a material name or alias, a layer index, or a list of them **Required.** |
+| `order` | integer |  |  | Photons per carrier K (whole number >= 1) **Required.** |
+| `sigmaK` | number | (m^2/W)^K/s |  | K-photon cross-section per neutral **Required.** |
+| `neutralDensityM3` | number | 1/m^3 | 2.1e28 | Density of electrons that can be excited |
+| `effectiveMass` | number |  | 1 | Carrier mass / electron mass in the Drude term |
+| `recombinationS` | number | s | none | Recombination (trapping) time |
+| `collisionTimeS` | any | s | none (no collisions) | Electron collision time: a number, or (level1.5) an object by layer or material name |
+| `avalanche` | boolean |  | false | Impact ionisation (needs collisionTimeS) |
+| `absorption` | boolean |  | true | K-photon and inverse-bremsstrahlung absorption |
+| `frequencyResolved` | boolean |  | true | Drude index at every frequency (else at the carrier) |
+| `model` | `"level1.5"` \| `"level1"` |  | level1.5 | level1.5: carriers from the time-resolved internal field of every depth; level1: the carrier standing wave |
 
 ### `coherence`
 
@@ -2749,6 +2780,7 @@ A stack from a design string such as "(HL)^14 H". More: [coatings.md#coating-kin
 | `M` | string |  |  | Medium-index material |
 | `name` | string |  |  | Label |
 | `lidt` | any |  |  | Damage threshold |
+| `nonlinear` | object (`coatingNonlinear`) |  |  | Nonlinear coating on a mirror or an interface in reflection: the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega); an error on other elements and modes |
 
 ### coating / `stack`
 
@@ -2760,6 +2792,7 @@ A thin-film stack from explicit layers (transfer matrix). More: [coatings.md#coa
 | `designWavelengthM` | number | m |  | Design wavelength for qwot (default: the carrier) |
 | `name` | string |  |  | Label |
 | `lidt` | any |  |  | Damage threshold {fluenceJPerCm2, pulseDurationS} |
+| `nonlinear` | object (`coatingNonlinear`) |  |  | Nonlinear coating on a mirror or an interface in reflection: the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega); an error on other elements and modes |
 
 ### coating / `table`
 

@@ -110,6 +110,9 @@ namespace UltrafastEngine.Engine
         public Material InsideMaterial { get; set; }
         /// <summary>The element's end faces ("faces", or a plate's coatings); null when it has none (Engine/CompilerCoatedFace.cs).</summary>
         public Optics.FaceSet Faces { get; set; }
+        /// <summary>Nonlinear coating segments of the element's surfaces (a mirror's or an interface's <c>coating.nonlinear</c>): each runs before
+        /// its anchor term in Pre (CoatingFaceSegment.cs); empty for every other element.</summary>
+        public List<FaceSegmentSlot> FaceSegments { get; } = new List<FaceSegmentSlot>();
         /// <summary>Group delay (s, of omega) of parts of an active element the linear terms do not show, for the grid planner (an
         /// amplifier's faces, crossed on every pass); null when none.</summary>
         public Func<double, double> ActiveGroupDelay { get; set; }
@@ -830,6 +833,13 @@ namespace UltrafastEngine.Engine
                 ce.Post.Add(new FilterTerm(f, "filter"));
                 c.Out.Provenance.Record("element:" + e.Id, "filter (added)", f.Description, r.Source, r.Origin);
             }
+            // nonlinear coating segments: the index in Pre of the term each runs before, counted over the terms that stay (losses off drops flat ones)
+            foreach (var slot in ce.FaceSegments)
+            {
+                int at = ce.Pre.IndexOf(slot.Anchor);
+                if (at < 0) throw new InvalidOperationException("element '" + e.Id + "': the nonlinear coating's surface term is missing from the element's linear terms");
+                slot.AtPre = c.Run.Physics.Losses ? at : ce.Pre.Take(at).Count(t => !(t.IsFlat && t.Mechanism != "dispersion"));
+            }
             // scalar polarisation option collapses Jones terms
             if (string.Equals(c.Run.Physics.Polarization, "scalar", StringComparison.OrdinalIgnoreCase))
             {
@@ -1487,7 +1497,7 @@ namespace UltrafastEngine.Engine
             var after = GetMaterial(c, Str(c, e, "after", mode == "refract" ? "Air" : Str(c, e, "before", "Air")));
 
             // coating: override (object or name) > element (object or name) > none
-            ICoating coating = null; string coatingDesc = null;
+            ICoating coating = null; string coatingDesc = null; JsonObject coatingJson = null;
             var cr = Find(c, e, "coating");
             JsonValue cv = cr != null ? cr.RawValue : e.Json["coating"];
             if (cv != null && !cv.IsNull)
@@ -1503,7 +1513,10 @@ namespace UltrafastEngine.Engine
                     if (!co.Has("name")) { var named = new JsonObject(); foreach (var kn in co) named.Set(kn.Key, kn.Value); co = named.Set("name", name); }   // a copy: the system's "coatings" stay as written
                 }
                 else co = cv.AsObject();
-                coating = CoatingFactory.Create(co, n => GetMaterial(c, n), c.Omega0, "element " + e.Id + ".coating");
+                if (co.Has("nonlinear") && mode != "reflect")
+                    throw new JsonException("coating.nonlinear acts in reflection only (a mirror, or an interface with mode \"reflect\"); this " + type + " has mode \"" + mode + "\" -- remove \"nonlinear\" or use mode \"reflect\".");
+                coating = CoatingFactory.Create(co, n => GetMaterial(c, n), c.Omega0, "element " + e.Id + ".coating", allowNonlinear: mode == "reflect");
+                coatingJson = co;
                 coatingDesc = coating.Description;
                 c.Out.Provenance.Record("element:" + e.Id, "coating", coating.Description, cr?.Source ?? ModelSource.SystemData, cr?.Origin ?? "system file");
             }
@@ -1545,6 +1558,9 @@ namespace UltrafastEngine.Engine
                 if (ResolveSubstrate(c, e) != null) ce.Notes.Add("substrate: only a reflecting mirror has substrate echoes; ignored");
                 ce.Pre.Add(new InterfaceTerm(ce.Label, before, after, coating, mode, aoi, basis));
             }
+            // a nonlinear coating (coating.nonlinear): its segment runs on the field before the surface's reflection r(omega)
+            if (coatingJson != null && coatingJson.Has("nonlinear"))
+                AddCoatingNonlinear(c, e, ce, coatingJson, coating as StackCoating, before, after, aoi0, basis, ce.Pre[ce.Pre.Count - 1]);
             double sigma = Num(c, e, "roughnessRmsM", 0);
             if (sigma > 0) ce.Pre.Add(new ScatterTerm(sigma, before, after, mode, aoi));
             AddCoatingRipple(c, e, ce);
@@ -1800,11 +1816,15 @@ namespace UltrafastEngine.Engine
             for (int ei = 0; ei < enabled.Count; ei++)
             {
                 var x = enabled[ei];
-                if (x.Nonlinear == null || x.Nonlinear.Medium.ReplaceKerr) continue;
+                bool faceNl = x.FaceSegments.Any(f => f.Segment.BPerWAtCarrier > 0);
+                if (!faceNl && (x.Nonlinear == null || x.Nonlinear.Medium.ReplaceKerr)) continue;
                 IList<Func<double, double>> taus = memos != null
                     ? memos.Take(ei).Select(m => (Func<double, double>)m.At).ToList()
                     : enabled.Take(ei).Select(e => (Func<double, double>)(w => { GroupDelayEvaluations++; return e.GroupDelayAt(w); })).ToList();
                 double pw = PeakPowerAfter(p0, taus);
+                // a nonlinear coating (before its surface's reflection): k0 n2 Leff P / A at the carrier
+                foreach (var f in x.FaceSegments) if (f.Segment.BPerWAtCarrier > 0) bEst += f.Segment.BPerWAtCarrier * pw;
+                if (x.Nonlinear == null || x.Nonlinear.Medium.ReplaceKerr) continue;
                 double inv = 0; int ns = 200;
                 for (int k = 0; k < ns; k++) inv += x.Nonlinear.LengthM / ns / x.Nonlinear.Beam.EffectiveArea(x.Nonlinear.LengthM * (k + 0.5) / ns);
                 bEst += k0 * x.Nonlinear.Medium.N2 * pw * inv;
@@ -1994,7 +2014,7 @@ namespace UltrafastEngine.Engine
             }
 
             var tau = c.Out.Elements.Where(x => x.Enabled).Select(x => x.ActiveGroupDelay == null ? (Func<double, double>)x.GroupDelayAt : w => x.GroupDelayAt(w) + x.ActiveGroupDelay(w)).ToList();
-            bool anyNl = c.Out.Elements.Any(x => x.Nonlinear != null);
+            bool anyNl = c.Out.Elements.Any(x => x.Nonlinear != null || x.FaceSegments.Count > 0);
             // spectral margin: nonlinear broadening scales with the B-integral (estimated from the input peak power)
             // the peak power at each nonlinear element follows the dispersion of the elements before it (a stretched pulse
             // in an amplifier has a much lower peak power than the input), so the B estimate applies their group delays

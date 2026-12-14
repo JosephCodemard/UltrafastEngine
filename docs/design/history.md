@@ -942,3 +942,14 @@ amplifier faces in the reported carrier phase (X1) and in the grid planner's win
 same sense, back-face incidence = theta_int + (tB - tF) (the plan's draft wrote theta_int - apex with the opposite sense for the back tilt).
 Tests `FaceTiltTests` (11) with Born & Wolf, Kogelnik and Snell references; 3 Python tests. The thin-film polariser's back face via
 `faces` was not done (not required by S1.2).
+
+**2026-12-14, S1.3: the nonlinear coating moved into the core; `coating.nonlinear` on mirrors.** New `Physics/ThinLayerSegment.cs`
+(the thin dispersionless segment, plasma of a freeCarriers spec, long-window warning; `ICoatingSegmentHost`) and
+`Physics/CoatingNonlinearSegment.cs` (the former `CoatingOperator` body: solve cache, Level 1 Kerr, Level 1 / 1.5 carriers, counters);
+the fitting `coating` / `kerr` / `freeCarriers` operators are wrappers (217 existing tests unchanged). `Engine/CompilerCoatingNonlinear.cs`
+and `Engine/CoatingFaceSegment.cs`: a `FaceSegmentSlot` before the surface term in Pre, split by `Executor.RunElement` and the fitting
+`Backward.cs`; s or p chosen from the pulse at the surface (rotated into the s-p frame when needed). `CoatingFactory.Create` refuses
+`nonlinear` outside a reflecting mirror / interface. Finding: at oblique incidence the mirror's frame is referenced to r_s + r_p (JonesTerm)
+and the operator's to r_x: same field up to that constant phase and delay. Whole-mirror backward is limited to ~3e-5 in bandwidth by the
+rebuilt pulse's reported carrier (the reference of the Level 1 weights). S1.2 review follow-ups: 3 more `FaceTiltTests` (wedge sign on the
+tracked tilt: correct, towards the thick end; negative angles; Brewster back face); ghost-delay approximation noted in limitations.

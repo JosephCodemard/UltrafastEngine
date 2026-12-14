@@ -1007,6 +1007,17 @@
         "lidt": {
           "description": "Damage threshold"
         },
+        "nonlinear": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.coatingNonlinear"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Nonlinear coating on a mirror or an interface in reflection: the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega); an error on other elements and modes"
+        },
         "kind": {
           "const": "quarterWave"
         },
@@ -1021,6 +1032,114 @@
         }
       },
       "required": ["design"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.coatingNonlinear": {
+      "type": "object",
+      "description": "The nonlinear part of a stack or quarterWave coating on a mirror or an interface in reflection (Level 1 Kerr, free carriers Level 1.5 or Level 1), applied before the reflection r(omega). (docs/plugins/coatings.md#level-1-nonlinear-coating)",
+      "properties": {
+        "n2M2PerW": {
+          "description": "Kerr index n2: a number for every layer, or an object by layer name, material name or layer index [m^2/W] Default: the catalogue n2 of each layer's material."
+        },
+        "carriers": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.coatingNonlinearCarriers"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Free carriers made by K-photon absorption in the layers of one material"
+        },
+        "selfSteepening": {
+          "type": "boolean",
+          "description": "Self-steepening of the Kerr term Default: true."
+        },
+        "areaM2": {
+          "type": "number",
+          "description": "Effective beam area at the mirror (intensity = power / area) [m^2] Default: the element's beam, the carried profile, the tracked beam or inputBeam."
+        },
+        "beamRadiusM": {
+          "type": "number",
+          "description": "1/e^2 beam radius at the mirror (area pi w^2 / 2) [m]"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.coatingNonlinearCarriers": {
+      "type": "object",
+      "description": "Free carriers of a nonlinear coating: K-photon generation at the local intensity, the Drude index and absorption. (docs/plugins/coatings.md#level-1-nonlinear-coating)",
+      "properties": {
+        "material": {
+          "description": "The layers that make carriers: a layer name, a material name or alias, a layer index, or a list of them"
+        },
+        "order": {
+          "type": "integer",
+          "description": "Photons per carrier K (whole number >= 1)"
+        },
+        "sigmaK": {
+          "type": "number",
+          "description": "K-photon cross-section per neutral [(m^2/W)^K/s]"
+        },
+        "neutralDensityM3": {
+          "type": "number",
+          "description": "Density of electrons that can be excited [1/m^3] Default: 2.1e28."
+        },
+        "effectiveMass": {
+          "type": "number",
+          "description": "Carrier mass / electron mass in the Drude term Default: 1."
+        },
+        "recombinationS": {
+          "type": "number",
+          "description": "Recombination (trapping) time [s] Default: none."
+        },
+        "collisionTimeS": {
+          "description": "Electron collision time: a number, or (level1.5) an object by layer or material name [s] Default: none (no collisions)."
+        },
+        "avalanche": {
+          "type": "boolean",
+          "description": "Impact ionisation (needs collisionTimeS) Default: false."
+        },
+        "absorption": {
+          "type": "boolean",
+          "description": "K-photon and inverse-bremsstrahlung absorption Default: true."
+        },
+        "frequencyResolved": {
+          "type": "boolean",
+          "description": "Drude index at every frequency (else at the carrier) Default: true."
+        },
+        "model": {
+          "type": "string",
+          "enum": ["level1.5", "level1"],
+          "description": "level1.5: carriers from the time-resolved internal field of every depth; level1: the carrier standing wave Default: level1.5."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["material", "order", "sigmaK"],
       "patternProperties": {
         "^_": {}
       },
@@ -1047,6 +1166,17 @@
         },
         "lidt": {
           "description": "Damage threshold {fluenceJPerCm2, pulseDurationS}"
+        },
+        "nonlinear": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.coatingNonlinear"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Nonlinear coating on a mirror or an interface in reflection: the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega); an error on other elements and modes"
         },
         "kind": {
           "const": "stack"
@@ -1090,6 +1220,10 @@
         "qwot": {
           "type": "number",
           "description": "Optical thickness in quarter waves at designWavelengthM (alternative to thicknessM) Default: 1."
+        },
+        "name": {
+          "type": "string",
+          "description": "Layer name: nonlinear.n2M2PerW and nonlinear.carriers.material can address the layer by it Default: the material name."
         },
         "comment": {
           "description": "Free text."

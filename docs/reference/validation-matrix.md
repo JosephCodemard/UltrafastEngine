@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1176 tests** in 131 classes. **858** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1187 tests** in 132 classes. **869** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -32,6 +32,7 @@ Every C# test of the engine: **1176 tests** in 131 classes. **858** of them chec
 | [Coating kinds: ar, ideal (minimum phase) and stack export / import](#coatingkindstests) | `CoatingKindsTests` | 7 | 5 |
 | [Coatings: addressing layers by name, material, alias or index; ultrafast command](#coatinglayerselectiontests) | `CoatingLayerSelectionTests` | 3 | 3 |
 | [Coatings: Level 1.5 free carriers (time-resolved internal field) and where the levels hold](#coatingleveloneandahalftests) | `CoatingLevelOneAndAHalfTests` | 13 | 13 |
+| [Coatings: nonlinear coating on a core mirror or interface (coating.nonlinear)](#coatingmirrornonlineartests) | `CoatingMirrorNonlinearTests` | 8 | 8 |
 | [Coatings: Level 1 nonlinear coating (K8a)](#coatingnonlineartests) | `CoatingNonlinearTests` | 7 | 7 |
 | [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
 | [Coatings: Level 1 on slow stacks (stack group delay against the pulse)](#coatingstacktimetests) | `CoatingStackTimeTests` | 5 | 5 |
@@ -47,7 +48,7 @@ Every C# test of the engine: **1176 tests** in 131 classes. **858** of them chec
 | [Diffraction by apertures](#diffractiontests) | `DiffractionTests` | 8 | 6 |
 | [Environment setting: gas, pressure, humidity, regions](#environmenttests) | `EnvironmentTests` | 9 | 3 |
 | [Element faces: coated and bare end faces of bulk pieces, crystals, gain media, amplifiers, lenses, waveplates, Faraday rotators, polarisers and plates](#facetests) | `FaceTests` | 16 | 16 |
-| [Element faces: tilted and Brewster faces, wedges, prism faces; amplifier faces in the reported phase and the time window](#facetilttests) | `FaceTiltTests` | 11 | 11 |
+| [Element faces: tilted and Brewster faces, wedges, prism faces; amplifier faces in the reported phase and the time window](#facetilttests) | `FaceTiltTests` | 14 | 14 |
 | [Fibres: frequency-dependent effective area and shock time](#fibermodeareatests) | `FiberModeAreaTests` | 7 | 7 |
 | [Fibre rate-equation gain with forward and backward ASE](#fiberrateequationtests) | `FiberRateEquationTests` | 10 | 6 |
 | [Fibres: capillary tapers and gradient fill](#fibertapertests) | `FiberTaperTests` | 5 | 5 |
@@ -572,6 +573,21 @@ Coatings: Level 1.5 free carriers (time-resolved internal field) and where the l
 | `TransformLimitedDuration_OfATwoPeakedSpectrum_IsTheRmsEquivalent` | definition: tau_TL = 4 ln 2 / (2 sqrt(2 ln 2) sigma), sigma the rms width of the spectral intensity: for a Gaussian the FWHM; for a two-peaked spectrum (two 60 fs Gaussians 1.5e14 rad/s apart) the transform limit beats into sub-peaks of about 20 fs and the half-maximum crossings of the beat pattern give a duration that hides the bandwidth; the rms-equivalent duration follows the full band (conservative) | Gaussian: 1e-3; two peaks: the rms value to 1e-3 and below the half-maximum span |
 | `Warning_IsDedupedWithoutACompileKey_PerPulseDuration_AndNotOnTheBackwardPass` | the warning is stated once per run for the identical copies of an operator and the same pulse duration (to 10 %): 46 copies applied directly (no compile key: the shared model registry is the key) warn once; a pulse of half the duration warns again; with neither key each copy warns (nothing is shared); the backward pass (Invert) does not warn | warning counts |
 
+## CoatingMirrorNonlinearTests
+
+Coatings: nonlinear coating on a core mirror or interface (coating.nonlinear).
+
+| test | reference | tolerance |
+|---|---|---|
+| `BIntegral_IsK0N2LeffPeakPowerOverArea` | definition of the Level 1 B-integral: B = k0 n2 Leff(omega_c) P_peak / A, n2 Leff from CoatingNonlinearity.Weights on explicit layers solved here; s and p at 45 deg | 1e-10 |
+| `BackwardKerr_RoundTrip_RecoversTheField` | the Kerr segment with -n2 Leff(omega) undoes the segment with +n2 Leff(omega) (dispersionless, energy-conserving rate; the stepper at tolerance 1e-12), and backward propagation of the whole mirror recovers the input | 1e-9 of the peak field (segment, same grid); whole mirror: 1e-6 in energy, 1e-4 in rms bandwidth (the backward route rebuilds the pulse from the output, whose reported carrier, the reference of the Level 1 weights, is the broadened output's; measured 2.5e-8 and 3e-5) |
+| `CoreMirror_EqualsTheFittingCoatingOperator_LevelOneAndOneAndAHalf_SAndP` | equivalence: the fitting plugin's coating operator (stack, n2M2PerW, carriers, aoiDeg, polarization) followed by its linear reflection, on the same stack, angle, n2 and carriers; x is s (planeOfIncidenceDeg 0) or p (90); Level 1 Kerr alone, Level 1 carriers, Level 1.5 carriers. At oblique incidence the two routes reference the frame (carrier phase, delay) to r_s + r_p and r_x: the ratio of their linear mirrors (n2 = 0) is applied | 1e-12 of the peak field; loss budget closes to 1e-12 |
+| `CoreMirror_RunsWithoutTheFittingPlugin` | a coatings-only install: the core engine loaded on its own (an isolated load context, ULTRAFAST_NO_PLUGINS=1, no plugin assembly) runs a mirror with coating.nonlinear and gives the field of the full install | identical (0) |
+| `Errors_NameTheKindTheModeAndTheKey` | input errors name the key, the kind or the mode; strict options refuse an unknown key inside coating.nonlinear | exact (messages) |
+| `IdenticalCopies_SolveTheStackOnce_AndWarnOnce` | consistency: 12 copies of one named nonlinear coating solve the stack once (core counter) and give the two-polarisation warning once (pulse at 30 deg between s and p, aoi 3 deg) | exact counts |
+| `MirrorWithSubstrateModel_KeepsTheLinearReflectance` | equivalence: a mirror with a substrate model (front stack, substrate echoes) and coating.nonlinear = the fitting operator's Kerr segment alone (linear false, the stack on the substrate material) followed by the linear mirror with the same substrate model: the reflectance R(omega) and its echoes are the linear mirror's | 1e-12 of the peak field |
+| `ZeroN2_OrNoNonlinear_IsTheLinearMirrorBitForBit` | no nonlinearity, no change: n2M2PerW 0 (and no carriers) gives the linear mirror bit for bit, without a segment; no "nonlinear" likewise | exact |
+
 ## CoatingNonlinearTests
 
 Coatings: Level 1 nonlinear coating (K8a).
@@ -862,14 +878,17 @@ Element faces: tilted and Brewster faces, wedges, prism faces; amplifier faces i
 |---|---|---|
 | `Amplifier_DispersiveFaces_EnterTheTimeWindow` | the grid planner's group-delay spread: an amplifier's faces over P passes equal the same faces on a zero-length bulk piece (one pass) and scale with P (palindromic stack); the spread is the stack's transmission group delay (transfer matrix) at the band edge | 1e-9 (equivalences), 2 % (band edge) |
 | `Amplifier_ReportedCarrierPhase_IncludesItsFaces` | carrier phase and group delay of each face crossing: arg t and d arg t / d omega of the transfer-matrix transmission (ThinFilm.Evaluate, layers per direction), forward passes front-in + back-out, reverse passes back-in + front-out | 1e-10 (phase), 1e-6 (delay) |
+| `BrewsterBackFace_BehindATiltedFrontFace_TransmitsPAtTheCarrier` | Born & Wolf, Principles of Optics, sec. 1.5.2: a front face at 10 deg (Fresnel T_s, T_p at 10 deg) and a back face at Brewster's angle from inside, atan(n_air / n_glass): T_p,back = 1 at the carrier; per frequency the back face sees theta_int(w) + wedge | 1e-12 |
 | `BrewsterPlate_Astigmatism_IsKogelniksEffectiveDistances` | Kogelnik et al., IEEE J. Quantum Electron. 8, 373 (1972): a Brewster plate of internal path L acts as L / n^3 (tangential) and L / n (sagittal) of free space; the tracked beam's TiltedInterface magnifications | 1e-12 |
 | `BrewsterSlab_Ghost_IsSPolarisedOnly_WithThePlateDelay` | Fresnel reflection from inside at the internal angle (Born & Wolf sec. 1.5.2): r_p = 0 at Brewster's angle, ghost level r_s^4; delay 2 n_g d cos(theta_t) / c of a plate of thickness d = L cos(theta_t) | 1e-12 (level), 1e-9 (delay) |
 | `BrewsterSlab_TransmitsP_Fully_And_S_AsTheBornAndWolfProduct` | Born & Wolf, Principles of Optics, sec. 1.5.2: Fresnel transmission per face; at Brewster's angle T_p = 1 and T_s = sin^2(2 theta_B) per face | 1e-12 |
+| `NegativeTiltAndWedge_MirrorThePositiveCase` | Snell's law with negative angles (odd in the angles) and Born & Wolf Fresnel transmission (even in the angle): a face set with negated tilts and wedge deviates the beam by the negated angle and transmits the same field | 1e-12 (deviation, field) |
 | `Prism_BareFacesThroughFaces_EqualThePrismWithoutFaces` | the prism before faces existed: two bare (or ideal) Fresnel faces from aoiDeg and apexDeg; faces "fresnel" and {fresnel: false} give the same field | 1e-12 |
 | `Prism_WithArCoatedFaces_TransmitsTheStackProduct` | transfer-matrix (Abeles) transmission of the coated faces at their angles, s and p, ThinFilm.Evaluate with explicit layer lists (front: as given from air; back: reversed from the glass) | 1e-12 |
 | `ThinWedge_AngularDispersion_IsWedgeAngleTimesDnDLambda` | thin-wedge angular dispersion d delta / d lambda = a d(n_glass / n_air) / d lambda (Snell's law to first order in a), central difference of the Sellmeier indices | 1e-6 |
 | `TiltAndWedge_Errors_NameTheKeys` | contradictory or impossible tilts are errors naming the keys | exact (messages) |
 | `Wedge_DeviatesTheBeamBySnellsLaw` | Snell's law at the back face of a wedge entered at normal incidence: deviation = a - arcsin(n sin a), n = n_glass / n_air at the carrier | 1e-9 |
+| `Wedges_DeviateTheTrackedBeam_WithTheSignOfTheDeviation_AndOppositeWedgesCancel` | Snell's law: a wedge of angle a entered at normal incidence deviates the beam by a - arcsin(n sin a), towards its thick end (the back normal at +a puts the thick end at -x, so the deviation is negative); an odd function of a, so two opposite wedges cancel | 1e-15 rad (absolute) |
 | `ZeroTilt_IsNormalIncidence_BitForBit` | tiltDeg 0 is normal incidence: the output equals faces without a tilt bit for bit | exact |
 
 ## FiberModeAreaTests
