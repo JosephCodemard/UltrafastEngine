@@ -45,7 +45,8 @@ bookkeeping: a length L in a medium of index n adds L/n, a thin lens subtracts 1
 subtracts 2n/R, a refracting `interface` with `radiusOfCurvatureM` subtracts (n_after − n_before)/R. A carried transverse profile gets the
 same power: the phase −(n_after(ω) − n_before(ω)) (ω/c) r²/(2R) at each stored frequency. A tilted flat interface magnifies the tangential axis by cos θ₂ / cos θ₁; a grating with `linesPerMm`
 by cos θ_out / cos θ_in. Grating pairs, crystals, gain media and plates are crossed with their own length and index
-(the crystal and gain compilers report the index they use). The thermal lens of a pumped `gain` element is applied to
+(the crystal and gain compilers report the index they use). Tilted `faces` (Brewster faces, wedges) refract the tracked beam
+at both faces, with the same magnification and angular dispersion ([Tilted faces](#tilted-faces-brewster-faces-and-wedges)). The thermal lens of a pumped `gain` element is applied to
 the tracked beam ([Gain: thermal lens](gain.md#thermal-lens)).
 
 What uses the tracked beam:
@@ -107,6 +108,7 @@ E' = A E + B F + E_el,      F' = C E + D F + F_el
 | `grating` with `linesPerMm` (and `order`, default −1) | sin θ_out = sin θ_in + m λ / Λ; dθ_out/dλ = m / (Λ cos θ_out); magnification cos θ_out / cos θ_in |
 | `interface` / `surface` (refract) at an angle | Snell's law between dispersive media: n₂ dθ₂/dω = (sin θ₁ dn₁/dω − sin θ₂ dn₂/dω) / cos θ₂ |
 | `plate` / `window` at an angle | its two faces: spatial chirp ~ L sin θ / n, and a GDD above that of the carrier path (see [Plate](#plate)) |
+| element with tilted `faces` or `wedgeDeg`; `prism` | its two faces, as two refracting interfaces at their angles ([Tilted faces](#tilted-faces-brewster-faces-and-wedges)) |
 | `gratingPair` with `passes: 1` | the output's spatial chirp G cos α / cos²β · dβ/dω |
 
 Angles are **signed in the unfolded beam**: the same sign on both faces of a parallel plate, opposite signs on the faces of a
@@ -205,9 +207,9 @@ evaluated beyond `radiusM` too, so choose a radius that covers the beam.
 ## Faces
 
 `faces` gives an element its two end faces: the entrance (`front`) and the exit (`back`). Each face is a coating or a bare
-Fresnel interface, flat and at normal incidence. It is accepted by `bulk` (`medium`), `crystal`, `gain`, `amplifier`, `lens`,
-`waveplate` (thick plate, with `material`), `faradayRotator` and `polarizer` (with `material`), and by `plate`, `window` and
-`ndFilter`.
+Fresnel interface, flat, at normal incidence or tilted ([Tilted faces](#tilted-faces-brewster-faces-and-wedges)). It is accepted by
+`bulk` (`medium`), `crystal`, `gain`, `amplifier`, `lens`, `waveplate` (thick plate, with `material`), `faradayRotator` and
+`polarizer` (with `material`), by `plate`, `window` and `ndFilter`, and by `prism` (coatings only).
 
 ```jsonc
 "coatings": { "AR1030": { "kind": "stack", "layers": [ { "material": "MgF2", "qwot": 1 } ] } },
@@ -224,7 +226,8 @@ Fresnel interface, flat and at normal incidence. It is accepted by `bulk` (`medi
 | `"faces": "fresnel"` | both faces bare (Fresnel reflection against the outside medium) |
 | `"faces": "AR1030"` or `{ "coating": "AR1030" }` | the same coating on both faces |
 | `"faces": { "front": ..., "back": ... }` | one value per face; a face not given is bare Fresnel |
-| a face: `"fresnel"`, a coating name, or `{ "coating": ..., "fresnel": false }` | `"fresnel": false` without a coating is an ideal face that does not reflect |
+| a face: `"fresnel"`, a coating name, or `{ "coating": ..., "fresnel": false, "tiltDeg": ... }` | `"fresnel": false` without a coating is an ideal face that does not reflect |
+| `"faces": { "tiltDeg": "brewster" }` | both faces bare and tilted (here at Brewster's angle); `front` / `back` override the common keys |
 
 **What the engine does.** The front face is the first linear term of the element (outside → inside), the back face the
 last (inside → outside). Each is the transfer-matrix (Abeles) result of its coating, power-normalised, for s and p, at every
@@ -248,8 +251,47 @@ times exp(−α L) in amplitude for the material's absorption over the two extra
 AR-coated crystal has the ghost level R_front R_back of its coatings. `ghosts.frontReflectance` / `backReflectance` still set the ghost of a face that `faces` does not describe; on a
 face that `faces` describes they are an error (the coating already says it).
 
-Without `faces` an element has no end faces at all (a `bulk` piece has no Fresnel loss), exactly as before. Faces are flat
-and normal to the beam: tilted (Brewster) faces, wedges and nonlinear coatings on faces are not part of this model yet.
+Without `faces` an element has no end faces at all (a `bulk` piece has no Fresnel loss), exactly as before. Faces are flat and
+linear: nonlinear coatings on faces are not part of this model yet.
+
+### Tilted faces, Brewster faces and wedges
+
+```jsonc
+{ "id": "tisa", "type": "gain", "medium": "Ti:sapphire", "lengthM": 0.01, "faces": { "tiltDeg": "brewster" } },   // Brewster-cut rod
+{ "id": "w", "type": "bulk", "material": "FusedSilica", "lengthM": 3e-3, "faces": "fresnel", "wedgeDeg": 2 },        // 2 deg wedge
+{ "id": "p", "type": "prism", "material": "FusedSilica", "apexDeg": 60, "aoiDeg": 55, "faces": { "coating": "AR1030" } }
+```
+
+**Geometry.** The element axis is the direction of the incoming beam. `tiltDeg` of a face is the angle of its normal from that
+axis, in the x-z plane (p along x, s along y), and both faces are measured in the same sense. `"brewster"` sets Brewster's angle at
+the carrier: atan(n_in / n_out) for the front face; for the back face, the tilt at which the light inside meets it at
+atan(n_out / n_in). `wedgeDeg` (on `bulk`, `crystal`, `gain`, `waveplate`, `faradayRotator`, `polarizer`) is the back tilt minus the
+front tilt; give it alone (the front face is then normal to the beam, or keeps its own `tiltDeg`) or together with the tilts, which
+must then agree (otherwise an error names both). `wedgeDeg` needs `faces`. `lengthM` stays the path of the carrier inside the
+element, along which the element's own model (dispersion, gain, nonlinearity) runs.
+
+**What the engine does.** Every colour arrives along the axis, so the front face sees the fixed external angle t_F. Inside, Snell's
+law gives θ_int(ω) = asin(n_out(ω) sin t_F / n_in(ω)); the back face sees θ_int(ω) + wedge from inside, and the beam leaves at
+θ_out = asin(n_in sin(θ_int + wedge) / n_out) from the back normal. Each face is the transfer-matrix result of its coating at its
+angle, for s and p separately, so a bare face at Brewster's angle transmits p fully and s by 1 − R_s (Born & Wolf). Parallel tilted
+faces add the tilted-plate path phase of the refracted colours, as a [plate](#plate) at an angle does. The tracked beam refracts at
+both faces (the tangential axis x is magnified by cos θ₂ / cos θ₁ at each; a Brewster plate of internal path L acts as L / n³ in x
+and L / n in y, Kogelnik et al., IEEE J. Quantum Electron. 8, 373 (1972)) and picks up the faces' angular dispersion. A wedge
+deviates the beam by t_B − θ_out at the carrier: the beam's x tilt after the element changes by that much (it sets crossing angles
+and mode overlaps downstream), and the summary reports it as `faceDeviationRad` (`elements[].values`, for every element with tilted
+faces, a prism included). Ghosts of tilted faces run at the internal angle (delay 2 n_g d cos θ_int / c with d = L cos θ_int) and
+are displaced sideways as a plate's.
+
+A `prism` maps `aoiDeg` and `apexDeg` onto its faces (front tilt `aoiDeg`, wedge −`apexDeg` in the sense of `aoiDeg`), with Snell's
+law at the entrance evaluated with the medium's index at the carrier, as before; `faces` gives the faces coatings (`tiltDeg` there is
+an error), and the old key `fresnel` with `faces` is an error. A prism's deviation is reported but does not change the beam's x tilt
+(prism sequences are described in the unfolded beam). Plates keep `aoiDeg` for their tilt (`tiltDeg` on a plate's faces is an error)
+and their `wedgeDeg` still tilts only the ghosts. A lens takes neither.
+
+Limits: an amplifier's faces must be parallel (a wedge would deviate each pass differently); its tilted faces apply the internal
+angle at the faces only (no tilted-path phase per pass). A crystal's waves all use the carrier's internal angle at the back face, and
+its phase matching uses its own cut and angles, not the direction refracted at a tilted front face. The tilt is in the x-z plane
+only.
 
 ## Plate
 
@@ -451,14 +493,14 @@ holds at the peak); instantaneous Kerr effect, no dispersion, ionisation or loss
 * Aberrations on a 1-D beam only report the rms and the Strehl estimate; the field changes only on a spatial grid (radial
   grids keep the axisymmetric terms).
 * Beam splitters have no glass: put a `plate` in the arm that crosses it.
-* Faces (`faces`) are flat, at normal incidence and linear, with one isotropic index inside (a crystal's x index for every
-  wave). An `amplifier` crosses its faces on every pass but gets one ghost per element (`ghosts`: one round trip between
+* Faces (`faces`) are flat and linear, at normal incidence or tilted in the x-z plane, with one isotropic index inside (a
+  crystal's x index for every wave); an amplifier's faces are parallel ([Tilted faces](#tilted-faces-brewster-faces-and-wedges)). An `amplifier` crosses its faces on every pass but gets one ghost per element (`ghosts`: one round trip between
   its faces, not one per pass), and the ghost of a `gain` or `amplifier` medium sees the host's absorption only, not the
   gain or the dopant absorption of its two extra passes. `ghosts.material` replaces the element's material in the ghost only (the
   faces' reflection seen from inside, the index, delay and absorption of the round trip); the transmission of the faces
   keeps the element's own material.
   `ghosts` on a `waveplate`, `faradayRotator` or `polarizer` is not modelled: the key is an unknown parameter (a warning, an
-  error with `ULTRAFAST_STRICT_OPTIONS=1`) and no ghost is added. The group delay of a coated face (a few fs for a dispersive
-  stack) is not added to the time window that the grid planner sizes. The old plate keys `coating` / `coatingFront` / `coatingBack` evaluate a stack in the order given from either side,
+  error with `ULTRAFAST_STRICT_OPTIONS=1`) and no ghost is added. The group delay of the faces is in the time window the grid planner sizes (an amplifier's over all its
+  passes; a regenerative amplifier with `roundTrips: "auto"` leaves it out, with a note). The old plate keys `coating` / `coatingFront` / `coatingBack` evaluate a stack in the order given from either side,
   so a back-face multilayer is read as the mirror image of a stack listed from the outside inward: use `faces` for new files.
 * `cellMode`: round beams, the peak power only, instantaneous Kerr effect, mirrors at normal incidence ([above](#multipass-cell-mode-cellmode)).

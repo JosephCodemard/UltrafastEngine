@@ -247,6 +247,8 @@ namespace UltrafastEngine.Engine
             string what;
             Func<double, (Complex, Complex)> rt;
             double L;
+            double cos2 = 1, shift = 0, faceWedge = 0;   // tilted faces: the ghost runs at the internal angle (delay x cos^2) and is displaced sideways
+            double[] ghostBasis = null;
             if (ce.Faces != null && ce.Faces.Inside != null)
             {
                 // the element has faces: the ghost reflects from them (seen from inside), with the material's attenuation
@@ -256,7 +258,18 @@ namespace UltrafastEngine.Engine
                 L = type == "lens" ? Num(c, e, "thicknessM", 0) : ce.LengthM > 0 ? ce.LengthM : Num(c, e, "lengthM", 0);
                 if (!(L > 0)) throw new JsonException("ghosts on a " + type + " need its length (thicknessM for a lens)");
                 double rfo = fs.Front.Acts ? go.GetDouble("frontReflectance", double.NaN) : 0, rbo = fs.Back.Acts ? go.GetDouble("backReflectance", double.NaN) : 0;
-                rt = GhostRoundTrip(m, fs.Outside, fs.Front.FromInside, fs.Back.FromInside, _ => 0.0, L, rfo, rbo, null);
+                if (fs.Tilted)
+                {
+                    // as a tilted plate of thickness d = L cos(theta_int): both reflections at the internal angle (a wedge is taken as small here)
+                    double ti0 = fs.InternalAngle(c.Omega0), d = L * Math.Cos(ti0);
+                    cos2 = Math.Cos(ti0) * Math.Cos(ti0);
+                    shift = 2 * d * Math.Tan(Math.Abs(ti0)) * Math.Cos(fs.FrontTiltRad);
+                    faceWedge = Math.Abs(fs.WedgeRad);
+                    rt = GhostRoundTrip(m, fs.Outside, fs.Front.FromInside, fs.Back.FromInside, fs.InternalAngle, d, rfo, rbo, null);
+                    if (fs.WedgeRad != 0) ce.Notes.Add("ghosts: the wedged faces' ghost is evaluated at the internal angle of the front face (small-wedge approximation); its tilt sets the overlap");
+                }
+                else rt = GhostRoundTrip(m, fs.Outside, fs.Front.FromInside, fs.Back.FromInside, _ => 0.0, L, rfo, rbo, null);
+                ghostBasis = BasisTracker.FromPsi(Math.PI / 2);   // the basis of the faces' interface terms
             }
             else
             {
@@ -296,12 +309,12 @@ namespace UltrafastEngine.Engine
             double n0 = n(c.Omega0);
             double h = c.Omega0 * 1e-4;
             double ng = n0 + c.Omega0 * (n(c.Omega0 + h) - n(c.Omega0 - h)) / (2 * h);
-            double delay = 2 * ng * L / Cl;
-            double wedge = go.GetDouble("wedgeDeg", 0) * Math.PI / 180, lam0 = 2 * Math.PI * Cl / c.Omega0;
+            double delay = 2 * ng * L * cos2 / Cl;
+            double wedge = go.Has("wedgeDeg") ? go.GetDouble("wedgeDeg", 0) * Math.PI / 180 : faceWedge, lam0 = 2 * Math.PI * Cl / c.Omega0;
             double wBeam = go.GetDouble("beamRadiusM", c.Track != null ? Math.Max(c.Track.RadiusX, c.Track.RadiusY) : double.NaN);
             var ov = new double[orders];
-            for (int k = 1; k <= orders; k++) ov[k - 1] = go.Has("overlap") ? go.GetDouble("overlap", 1) : GhostTerm.Overlap(0, 2 * k * n0 * wedge, wBeam, lam0);
-            var gt = new GhostTerm(rt, ov, ce.Faces != null ? BasisTracker.FromPsi(Math.PI / 2) : new double[] { 1, 0, 0, 1 }, delay);   // faces: the basis of their interface terms
+            for (int k = 1; k <= orders; k++) ov[k - 1] = go.Has("overlap") ? go.GetDouble("overlap", 1) : GhostTerm.Overlap(k * shift, 2 * k * n0 * wedge, wBeam, lam0);
+            var gt = new GhostTerm(rt, ov, ghostBasis ?? new double[] { 1, 0, 0, 1 }, delay);
             ce.Post.Add(gt);
             ce.SatelliteDelayS = Math.Max(ce.SatelliteDelayS, orders * delay);
             var (g0, _) = rt(c.Omega0);

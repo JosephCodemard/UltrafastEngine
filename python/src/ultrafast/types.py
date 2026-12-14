@@ -36,7 +36,9 @@ class AmplifierElement(TypedDict, total=False):
     medium: Union[float, str, Dict[str, Any], List[Any]]
     """Yb:YAG, Ti:sapphire, Nd:YAG, a materials entry, or an object A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
     faces: Union["Faces", str]
-    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); index of the host; an amplifier crosses them on every pass"""
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); index of the host; an amplifier crosses them on every pass"""
+    wedgeDeg: float
+    """Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges); gain only (an amplifier's faces are parallel) [deg] Default: 0."""
     lengthM: float
     """Crystal length [m]"""
     pump: Union["Pump", str]
@@ -304,7 +306,9 @@ class BulkElement(TypedDict, total=False):
     ghosts: Any
     """Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) Default: false."""
     faces: Union["Faces", str]
-    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces)"""
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces)"""
+    wedgeDeg: float
+    """Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges) [deg] Default: 0."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
     """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
     nonlinear: bool
@@ -486,7 +490,9 @@ class CrystalElement(TypedDict, total=False):
     transverse: Union["Transverse", str]
     """Spatial model"""
     faces: Union["Faces", str]
-    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); one isotropic index (the crystal's x / ordinary index)"""
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); one isotropic index (the crystal's x / ordinary index)"""
+    wedgeDeg: float
+    """Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges) [deg] Default: 0."""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -822,7 +828,9 @@ class FaradayRotatorElement(TypedDict, total=False):
     transmission: float
     """Power transmission Default: 1."""
     faces: Union["Faces", str]
-    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs material"""
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs material"""
+    wedgeDeg: float
+    """Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges) [deg] Default: 0."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
     """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
     nonlinear: bool
@@ -1031,7 +1039,9 @@ class GainElement(TypedDict, total=False):
     medium: Union[float, str, Dict[str, Any], List[Any]]
     """Yb:YAG, Ti:sapphire, Nd:YAG, a materials entry, or an object A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
     faces: Union["Faces", str]
-    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); index of the host; an amplifier crosses them on every pass"""
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); index of the host; an amplifier crosses them on every pass"""
+    wedgeDeg: float
+    """Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges); gain only (an amplifier's faces are parallel) [deg] Default: 0."""
     lengthM: float
     """Crystal length [m]"""
     pump: Union["Pump", str]
@@ -1523,7 +1533,7 @@ class LensElement(TypedDict, total=False):
     aberration: Union["Aberration", str]
     """Wavefront error"""
     faces: Union["Faces", str]
-    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs material; outside medium: medium"""
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs material; outside medium: medium"""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -1886,7 +1896,7 @@ class NdFilterElement(TypedDict, total=False):
     coatingBack: Union[float, str, Dict[str, Any], List[Any]]
     """Back coating (old key) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     faces: Union["Faces", str]
-    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces)"""
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces)"""
     wedgeDeg: float
     """Wedge angle (tilts the ghosts) [deg] Default: 0."""
     ghosts: Any
@@ -2080,7 +2090,7 @@ class PlateElement(TypedDict, total=False):
     coatingBack: Union[float, str, Dict[str, Any], List[Any]]
     """Back coating (old key) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     faces: Union["Faces", str]
-    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces)"""
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces)"""
     wedgeDeg: float
     """Wedge angle (tilts the ghosts) [deg] Default: 0."""
     ghosts: Any
@@ -2181,7 +2191,9 @@ class PolarizerElement(TypedDict, total=False):
     thicknessM: float
     """Glass path length through the polariser (adds the material's dispersion) [m] Default: 0."""
     faces: Union["Faces", str]
-    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs material"""
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs material"""
+    wedgeDeg: float
+    """Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges) [deg] Default: 0."""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -2285,7 +2297,9 @@ class PrismElement(TypedDict, total=False):
     planeOfIncidence: Any
     """Alias of planeOfIncidenceDeg."""
     fresnel: bool
-    """Fresnel losses of the two faces Default: true."""
+    """Fresnel losses of the two faces (old key; or faces) Default: true."""
+    faces: Union["Faces", str]
+    """Coatings of the two faces (layers from the outside medium inward); their tilts come from aoiDeg and apexDeg (components.md#faces)"""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -2954,7 +2968,9 @@ class WaveplateElement(TypedDict, total=False):
     plateThicknessM: float
     """Thickness of the thicker plate (compound) [m] Default: 1e-3."""
     faces: Union["Faces", str]
-    """End faces (flat, normal incidence): "fresnel", a coating name, {front, back} or {coating} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs the thick-plate model (material)"""
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs the thick-plate model (material)"""
+    wedgeDeg: float
+    """Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges) [deg] Default: 0."""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -4415,11 +4431,13 @@ class EnvironmentRegion(TypedDict, total=False):
 
 
 class Face(TypedDict, total=False):
-    """One end face of an element (docs/reference/components.md#faces)."""
+    """One end face of an element, flat, at normal incidence or tilted (docs/reference/components.md#faces)."""
     coating: Union[float, str, Dict[str, Any], List[Any]]
     """Coating name (from coatings) or inline coating; layers listed from the outside medium inward; none = bare Fresnel A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     fresnel: bool
     """false: an ideal face that does not reflect (index-matched or perfectly anti-reflecting); not with a coating Default: true."""
+    tiltDeg: Any
+    """Tilt of the face normal from the element axis (the incoming beam), in the x-z plane: a number or "brewster" (front: atan(n_in / n_out), back: Brewster's angle from inside, at the carrier); not on plates or prisms [deg] Default: 0."""
     comment: Any
     """Free text."""
     description: Any
@@ -4429,7 +4447,7 @@ class Face(TypedDict, total=False):
 
 
 class Faces(TypedDict, total=False):
-    """The two end faces of an element, flat and at normal incidence (docs/reference/components.md#faces). front / back: one face each; coating / fresnel at this level: the same face on both sides (front / back override it). A face not given is bare Fresnel."""
+    """The two end faces of an element, flat, at normal incidence or tilted (docs/reference/components.md#faces). front / back: one face each; coating / fresnel / tiltDeg at this level: the same face on both sides (front / back override it). A face not given is bare Fresnel."""
     front: Union["Face", str]
     """Entrance face: "fresnel", a coating name, or a face object"""
     back: Union["Face", str]
@@ -4438,6 +4456,8 @@ class Faces(TypedDict, total=False):
     """Coating of both faces (name from coatings, or inline); layers listed from the outside medium inward A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     fresnel: bool
     """Both faces: false = ideal faces that do not reflect (no coating) Default: true."""
+    tiltDeg: Any
+    """Both faces: tilt of the face normal from the element axis, a number or "brewster" (Brewster's angle at the carrier; front / back override it) [deg] Default: 0."""
     comment: Any
     """Free text."""
     description: Any

@@ -117,26 +117,30 @@ def system(name: str, elements: Sequence[Mapping[str, Any]], materials: Optional
 
 
 def bulk(id: str, material: str, length_m: float, beam: Optional[Mapping[str, Any]] = None, nonlinear: Optional[bool] = None, *,
-         faces: Any = None, **extra) -> "T.BulkElement":
-    """A piece of material of length ``length_m``. ``faces``: its two end faces (:func:`faces`, ``"fresnel"`` or a coating name); without
-    ``faces`` the element has no surfaces (no reflection loss)."""
-    return _clean({"id": id, "type": "bulk", "material": material, "lengthM": length_m, "beam": beam, "nonlinear": nonlinear, "faces": faces, **extra})
+         faces: Any = None, wedge_deg: Optional[float] = None, **extra) -> "T.BulkElement":
+    """A piece of material of length ``length_m`` (with tilted faces: the carrier's path inside). ``faces``: its two end faces (:func:`faces`,
+    ``"fresnel"`` or a coating name); without ``faces`` the element has no surfaces (no reflection loss). ``wedge_deg``: the wedge between
+    the faces (back tilt - front tilt), which deviates the beam (summary value ``faceDeviationRad``)."""
+    return _clean({"id": id, "type": "bulk", "material": material, "lengthM": length_m, "beam": beam, "nonlinear": nonlinear, "faces": faces,
+                   "wedgeDeg": wedge_deg, **extra})
 
 
-def face(coating: Any = None, *, fresnel: Optional[bool] = None) -> "T.Face":
+def face(coating: Any = None, *, fresnel: Optional[bool] = None, tilt_deg: Any = None) -> "T.Face":
     """One end face of an element (docs/reference/components.md#faces): a ``coating`` (a name from the system's coatings or a coating
     object such as :func:`coating_stack`, layers listed from the outside medium inward), or bare Fresnel (no coating).
-    ``fresnel=False`` without a coating: an ideal face that does not reflect."""
-    return _clean({"coating": coating, "fresnel": fresnel})
+    ``fresnel=False`` without a coating: an ideal face that does not reflect. ``tilt_deg``: the tilt of the face normal from the element
+    axis (the incoming beam) in the x-z plane, in degrees, or ``"brewster"`` (Brewster's angle at the carrier); not on plates or prisms."""
+    return _clean({"coating": coating, "fresnel": fresnel, "tiltDeg": tilt_deg})
 
 
-def faces(front: Any = None, back: Any = None, *, coating: Any = None, fresnel: Optional[bool] = None) -> "T.Faces":
-    """The two end faces of an element (flat, at normal incidence; docs/reference/components.md#faces), for ``faces=`` of
+def faces(front: Any = None, back: Any = None, *, coating: Any = None, fresnel: Optional[bool] = None, tilt_deg: Any = None) -> "T.Faces":
+    """The two end faces of an element (flat, at normal incidence or tilted; docs/reference/components.md#faces), for ``faces=`` of
     :func:`bulk`, :func:`crystal`, :func:`gain`, the amplifiers, :func:`lens`, :func:`waveplate`, :func:`faraday_rotator`,
     :func:`polarizer`, :func:`plate` and :func:`nd_filter`. ``front`` / ``back``: :func:`face`, ``"fresnel"`` or a coating name;
-    ``coating`` / ``fresnel``: the same face on both sides (``front`` / ``back`` override it). A face not given is bare Fresnel.
-    The reflection of each face is booked in the loss budget; ghosts (``ghosts=True``) reflect from the faces."""
-    return _clean({"front": front, "back": back, "coating": coating, "fresnel": fresnel})
+    ``coating`` / ``fresnel`` / ``tilt_deg``: the same face on both sides (``front`` / ``back`` override it; ``tilt_deg="brewster"``: a
+    Brewster-angled element). A face not given is bare Fresnel. The reflection of each face is booked in the loss budget; ghosts
+    (``ghosts=True``) reflect from the faces. :func:`prism` takes ``faces`` for the coatings of its two faces."""
+    return _clean({"front": front, "back": back, "coating": coating, "fresnel": fresnel, "tiltDeg": tilt_deg})
 
 
 def fiber(id: str, length_m: float, betas: Optional[Sequence[float]] = None, gamma: Any = None, *,
@@ -250,11 +254,14 @@ def tiles_profile(tile_radius_m: float, *, layout: str = "square", pitch_m: Opti
                            delaysS=_plain(delays_s), pistonRmsRad=piston_rms_rad, seed=seed)
 
 
-def prism(id: str, material: str, apex_deg: float, aoi_deg: float, path_m: float = 0.0, *, medium: str = "Air", fresnel: Optional[bool] = None, **extra) -> dict:
+def prism(id: str, material: str, apex_deg: float, aoi_deg: float, path_m: float = 0.0, *, medium: str = "Air", fresnel: Optional[bool] = None,
+          faces: Any = None, **extra) -> dict:
     """A prism: two refracting faces and ``path_m`` of glass on the carrier's ray. ``aoi_deg`` is signed in the unfolded beam; a second prism that
     undoes the angular dispersion takes the first's exit angle (see the note it writes) as its ``aoi_deg``. Disperses the tracked beam
-    (docs/reference/components.md#spatio-temporal-couplings)."""
-    return _clean({"id": id, "type": "prism", "material": material, "apexDeg": apex_deg, "aoiDeg": aoi_deg, "pathM": path_m or None, "medium": medium, "fresnel": fresnel, **extra})
+    (docs/reference/components.md#spatio-temporal-couplings). ``faces`` (:func:`faces`): coatings of the two faces (their tilts come from
+    ``aoi_deg`` and ``apex_deg``); not together with ``fresnel``."""
+    return _clean({"id": id, "type": "prism", "material": material, "apexDeg": apex_deg, "aoiDeg": aoi_deg, "pathM": path_m or None, "medium": medium,
+                   "fresnel": fresnel, "faces": faces, **extra})
 
 
 def resonator(id: str, elements: Sequence[Mapping[str, Any]], geometry: str = "ring", *, transverse: Optional[Mapping[str, Any]] = None,

@@ -1,16 +1,23 @@
 // CompilerCoatedFace.cs -- the end faces of an element ("faces": a coating or bare Fresnel on the front and back face),
-// flat, at normal incidence and linear; and the ghost round trip between the two faces, shared by plates and by the
-// other elements with end faces.
+// flat and linear, at normal incidence or tilted (tiltDeg, "brewster"; wedgeDeg between them); and the ghost round trip
+// between the two faces, shared by plates and by the other elements with end faces.
 //
 // An element without "faces" compiles exactly as before (ReadFaces returns null). With "faces" the front face becomes an
 // InterfaceTerm at the start of the element's Pre terms (outside -> inside), the back face one at the end of its Post
 // terms (inside -> outside), so their reflection and absorption are booked in the loss budget ("fresnel" / "coating").
-// An amplifier crosses its faces on every pass (Gain/GainElements.cs, AmplifierElement.Faces). Plates map their old keys
-// (coating, coatingFront, coatingBack) onto the same FaceSet with the old evaluation of the back face.
+// Tilted faces: the front face sees the fixed external angle, the back face theta_int(w) + wedge (Optics/Face.cs); a tilted
+// pair of parallel faces adds the tilted-plate path phase (AddTiltedPath); the tracked beam refracts at both faces
+// (TrackFace); a wedge deviates the beam (FaceSet.DeviationRad, added to the beam's x tilt; summary value faceDeviationRad).
+// An amplifier crosses its faces on every pass (Gain/GainElements.cs, AmplifierElement.Faces); their group delay goes to the
+// grid planner (CompiledElement.ActiveGroupDelay). Plates map their old keys (coating, coatingFront, coatingBack) onto the
+// same FaceSet with the old evaluation of the back face; prisms map aoiDeg / apexDeg / fresnel onto a tilted FaceSet.
 //
 //   partial class Compiler
 //     FaceSet ReadFaces(Ctx c, SystemElement e, bool plateKeys)                 null: no faces and no old plate keys
+//     FaceSet ReadPrismFaces(Ctx c, SystemElement e)                            faces or the old "fresnel" key of a prism
+//     void ResolveTilts(Ctx c, SystemElement e, CompiledElement ce, FaceSet fs, string type, Func<double,double> nOut, Func<double,double> nIn)
 //     void AddFaceTerms(Ctx c, SystemElement e, CompiledElement ce, string type) after the element's own compile
+//     void TrackFace(Ctx c, CompiledElement ce, bool front)                     the tracked beam through one tilted face
 //     Func<double,(Complex,Complex)> GhostRoundTrip(Material inside, Material outside, ICoating frontIn, ICoating backIn,
 //          Func<double,double> thetaT, double d, double rFrontOverride, double rBackOverride, Func<double,double> od)
 //                                                                               one round trip back face -> front face (s, p)
@@ -61,11 +68,12 @@ namespace UltrafastEngine.Engine
                 {
                     var o = fv.AsObject();
                     JsonObject common = null;
-                    if (o.Has("coating") || o.Has("fresnel"))
+                    if (o.Has("coating") || o.Has("fresnel") || o.Has("tiltDeg"))
                     {
                         common = new JsonObject();
                         if (o.Has("coating")) common.Set("coating", o["coating"]);
                         if (o.Has("fresnel")) common.Set("fresnel", o["fresnel"]);
+                        if (o.Has("tiltDeg")) common.Set("tiltDeg", o["tiltDeg"]);
                     }
                     if (o.Has("front")) { front = ParseFace(c, e, o["front"], "faces.front", fr); frontSet = true; frontKey = "faces.front"; }
                     else if (common != null) { front = ParseFace(c, e, common, "faces", fr); frontSet = true; }
@@ -100,6 +108,8 @@ namespace UltrafastEngine.Engine
 
             front = front ?? new FaceSpec { Origin = "bare" };
             back = back ?? new FaceSpec { Origin = "bare" };
+            if (plateKeys && (front.TiltGiven || back.TiltGiven))
+                throw new JsonException(where + ": \"tiltDeg\" on the faces of a " + e.Type + " -- its faces are parallel and tilted by \"aoiDeg\" (\"wedgeDeg\" of a plate tilts its ghosts only); give aoiDeg.");
 
             // the ghost reflectance keys describe a face too: with "faces" on the same face they would say it twice
             var go = e.Json["ghosts"]?.Kind == JsonKind.Object ? e.Json.GetObject("ghosts") : null;
@@ -133,46 +143,173 @@ namespace UltrafastEngine.Engine
             if (coated && !fresnel) throw new JsonException(where + ": \"coating\" and \"fresnel\": false contradict each other -- a coated face has the coating's reflection; \"fresnel\": false alone is an ideal face that does not reflect.");
             var f = new FaceSpec { Fresnel = fresnel, Origin = key };
             if (coated) f.Coating = CoatingFromValue(c, e, cv, key + ".coating", rule);
+            var tv = o["tiltDeg"];
+            if (tv != null && !tv.IsNull)
+            {
+                f.TiltGiven = true;
+                if (tv.Kind == JsonKind.String && tv.AsString().Equals("brewster", StringComparison.OrdinalIgnoreCase)) f.Brewster = true;
+                else if (tv.Kind == JsonKind.Number) f.TiltRad = tv.AsDouble() * Math.PI / 180;
+                else throw new JsonException(where + ".tiltDeg must be a number (degrees) or \"brewster\".");
+                if (Math.Abs(f.TiltRad) >= Math.PI / 2) throw new JsonException(where + ".tiltDeg must lie between -90 and 90 degrees.");
+            }
             return f;
         }
 
         /// <summary>
+        /// The tilts of the two faces (tiltDeg, "brewster") and the element's wedgeDeg, resolved at the carrier: front tilt tF (0 when
+        /// not given, or back tilt - wedgeDeg), back tilt tB (tF + wedgeDeg when not given; "brewster" puts the back face at Brewster's
+        /// angle from inside). wedgeDeg and the two tilts together must agree (tB - tF = wedge) or it is an error naming both.
+        /// </summary>
+        private static void ResolveTilts(Ctx c, SystemElement e, CompiledElement ce, FaceSet fs, string type, Func<double, double> nOut, Func<double, double> nIn)
+        {
+            string where = "element '" + e.Id + "'";
+            bool wedgeGiven = HasKey(c, e, "wedgeDeg");
+            double wedgeKey = wedgeGiven ? Num(c, e, "wedgeDeg", 0) * Math.PI / 180 : 0;
+            var f = fs.Front; var b = fs.Back;
+            fs.OutsideIndex = nOut; fs.InsideIndex = nIn; fs.Omega0 = c.Omega0;
+            if (!f.TiltGiven && !b.TiltGiven && !wedgeGiven) return;
+            if (type == "lens") throw new JsonException(where + ": a lens's faces are not tilted or wedged (\"tiltDeg\" / \"wedgeDeg\"); tilt a bulk piece or a plate instead.");
+            double no = nOut(c.Omega0), ni = nIn(c.Omega0);
+            double tF;
+            if (f.Brewster) tF = Math.Atan(ni / no);
+            else if (f.TiltGiven) tF = f.TiltRad;
+            else tF = b.TiltGiven && !b.Brewster && wedgeGiven ? b.TiltRad - wedgeKey : 0;
+            fs.FrontTiltRad = tF;
+            double ti0 = fs.InternalAngle(c.Omega0);
+            double tB;
+            if (b.Brewster)
+            {
+                if (f.Brewster) tB = tF;   // parallel faces at Brewster's angle: the internal angle is Brewster's angle from inside
+                else { double sgn = ti0 < 0 ? -1 : 1; tB = tF - ti0 + sgn * Math.Atan(no / ni); }
+            }
+            else if (b.TiltGiven) tB = b.TiltRad;
+            else tB = tF + wedgeKey;
+            if (Math.Abs(tB - tF) < 1e-12) tB = tF;
+            fs.BackTiltRad = tB;
+            if (wedgeGiven && Math.Abs(fs.WedgeRad - wedgeKey) > 1e-9)
+                throw new JsonException(string.Format(CultureInfo.InvariantCulture,
+                    "{0}: \"wedgeDeg\" ({1:G6} deg) and the faces' tilts (faces.back.tiltDeg - faces.front.tiltDeg = {2:G6} deg) disagree -- give one of them, or make them agree (the wedge is the back tilt minus the front tilt).",
+                    where, wedgeKey * 180 / Math.PI, fs.WedgeRad * 180 / Math.PI));
+            if (double.IsNaN(fs.ExitAngle(c.Omega0)))
+                throw new JsonException(string.Format(CultureInfo.InvariantCulture, "{0}: total internal reflection at the back face (incidence {1:G5} deg from inside) -- reduce the wedge or the tilts.",
+                    where, fs.BackIncidence(c.Omega0) * 180 / Math.PI));
+            if (type == "amplifier" && fs.WedgeRad != 0)
+                throw new JsonException(where + ": the faces of an amplifier crystal must be parallel (a wedge deviates every pass differently) -- give the same tiltDeg to both faces.");
+        }
+
+        /// <summary>
         /// The faces of a bulk piece, crystal, gain medium, amplifier, lens, waveplate, Faraday rotator or polariser (normal
-        /// incidence): the front face first among the Pre terms, the back face last among the Post terms; an amplifier
+        /// incidence or tilted): the front face first among the Pre terms, the back face last among the Post terms; an amplifier
         /// crosses both on every pass. The inside index is the element's material (<see cref="CompiledElement.InsideMaterial"/>).
         /// </summary>
         private static void AddFaceTerms(Ctx c, SystemElement e, CompiledElement ce, string type)
         {
             var fs = ReadFaces(c, e, false);
-            if (fs == null) return;
+            if (fs == null)
+            {
+                if (HasKey(c, e, "wedgeDeg")) throw new JsonException("element '" + e.Id + "': \"wedgeDeg\" is the angle between the element's faces and needs \"faces\" (\"faces\": \"fresnel\" for bare faces).");
+                return;
+            }
             var inside = ce.InsideMaterial;
             if (inside == null)
                 throw new JsonException("element '" + e.Id + "': faces on a " + e.Type + " need its material" +
                     (type == "waveplate" ? " (a thick waveplate: give \"material\", or indexOrdinary and indexExtraordinary)" : " (give \"material\")") + ".");
             var outside = GetMaterial(c, type == "lens" ? Str(c, e, "medium", "Air") : "Air");
             fs.Inside = inside; fs.Outside = outside;
-            var basis = BasisTracker.FromPsi(Math.PI / 2);
-            InterfaceTerm Term(string side, Material a, Material b, ICoating coat) => new InterfaceTerm(ce.Label + " " + side + " face", a, b, coat, "refract", _ => 0.0, basis);
+            ResolveTilts(c, e, ce, fs, type, outside.IndexAt, inside.IndexAt);
+            var basis = BasisTracker.FromPsi(Math.PI / 2);   // s along y, p along x: the faces tilt in the x-z plane
+            // angles of incidence: the front face sees the fixed external angle; the back face theta_int(w) + wedge from inside. A crystal's waves
+            // all travel along the carrier's internal direction (one internal angle for every wave and frequency).
+            Func<double, double> frontAoi = _ => 0.0, backAoi = _ => 0.0, backAoiRev = _ => 0.0, frontAoiRev = _ => 0.0;
+            if (fs.Tilted)
+            {
+                double tF = fs.FrontTiltRad, ti0 = fs.InternalAngle(c.Omega0), wedge = fs.WedgeRad, tOut0 = fs.ExitAngle(c.Omega0);
+                frontAoi = _ => tF;
+                backAoi = type == "crystal" ? (Func<double, double>)(_ => ti0 + wedge) : fs.BackIncidence;
+                backAoiRev = _ => tOut0;                // an amplifier's reverse pass (parallel faces: tOut0 = tF) enters through the back face
+                frontAoiRev = fs.InternalAngle;
+            }
+            InterfaceTerm Term(string side, Material a, Material b, ICoating coat, Func<double, double> aoi) => new InterfaceTerm(ce.Label + " " + side + " face", a, b, coat, "refract", aoi, basis);
             if (ce.Active is Gain.AmplifierElement amp)
             {
-                amp.Faces = new FacePasses(
-                    fs.Front.Acts ? Term("front", outside, inside, fs.Front.FromOutside) : null,
-                    fs.Back.Acts ? Term("back", inside, outside, fs.Back.FromInside) : null,
-                    fs.Back.Acts ? Term("back", outside, inside, fs.Back.FromOutside) : null,
-                    fs.Front.Acts ? Term("front", inside, outside, fs.Front.FromInside) : null);
+                var fp = new FacePasses(
+                    fs.Front.Acts ? Term("front", outside, inside, fs.Front.FromOutside, frontAoi) : null,
+                    fs.Back.Acts ? Term("back", inside, outside, fs.Back.FromInside, backAoi) : null,
+                    fs.Back.Acts ? Term("back", outside, inside, fs.Back.FromOutside, backAoiRev) : null,
+                    fs.Front.Acts ? Term("front", inside, outside, fs.Front.FromInside, frontAoiRev) : null);
+                amp.Faces = fp;
                 ce.Notes.Add("faces: crossed on every pass (" + fs.Describe() + ")");
+                // the grid planner: the faces' group delay over every pass (an amplifier's linear terms do not show it)
+                int passes = amp.Geometry == "regenerative" ? (amp.RoundTrips > 0 ? amp.RoundTrips * amp.PassesPerRoundTrip : 0) : amp.Passes;
+                if (passes > 0)
+                {
+                    int fwd = (passes + 1) / 2, rev = passes / 2;
+                    ce.ActiveGroupDelay = w => fwd * fp.GroupDelayAt(w, false) + rev * fp.GroupDelayAt(w, true);
+                }
+                else ce.Notes.Add("faces: the time window does not include the faces' group delay (the number of round trips is found at run time; give roundTrips or grid.windowS if the faces are dispersive)");
             }
             else
             {
-                if (fs.Front.Acts) ce.Pre.Insert(0, Term("front", outside, inside, fs.Front.FromOutside));
-                if (fs.Back.Acts) ce.Post.Add(Term("back", inside, outside, fs.Back.FromInside));
+                if (fs.Front.Acts) ce.Pre.Insert(0, Term("front", outside, inside, fs.Front.FromOutside, frontAoi));
+                if (fs.Back.Acts) ce.Post.Add(Term("back", inside, outside, fs.Back.FromInside, backAoi));
+                // the colours refracted at a tilted front face cross the element at their own angles (as in a tilted plate)
+                if (fs.Tilted && fs.WedgeRad == 0 && type != "crystal")
+                {
+                    double L = ce.LengthM > 0 ? ce.LengthM : Num(c, e, "thicknessM", 0);
+                    AddTiltedPath(c, ce, outside, inside, L * Math.Cos(fs.InternalAngle(c.Omega0)), fs.FrontTiltRad);
+                }
             }
             ce.Faces = fs;
-            ce.Notes.Add("faces at normal incidence, " + outside.Name + " | " + inside.Name + ": " + fs.Describe());
+            if (!fs.Tilted) ce.Notes.Add("faces at normal incidence, " + outside.Name + " | " + inside.Name + ": " + fs.Describe());
+            else
+            {
+                ce.Notes.Add(string.Format(CultureInfo.InvariantCulture,
+                    "faces tilted, {0} | {1}: {2}; external angle {3:F4} deg, internal {4:F4} deg, back-face incidence {5:F4} deg, the beam leaves {6:F4} deg from the back normal{7}",
+                    outside.Name, inside.Name, fs.Describe(), fs.FrontTiltRad * 180 / Math.PI, fs.InternalAngle(c.Omega0) * 180 / Math.PI, fs.BackIncidence(c.Omega0) * 180 / Math.PI,
+                    fs.ExitAngle(c.Omega0) * 180 / Math.PI, fs.WedgeRad != 0 ? string.Format(CultureInfo.InvariantCulture, ", deviated by {0:G6} deg", fs.DeviationRad * 180 / Math.PI) : ""));
+                ce.Notes.Add("faces: lengthM is the carrier's path inside; the element's own model (dispersion, gain, nonlinearity) runs along it");
+                if (type == "crystal") ce.Notes.Add("faces: the phase matching uses the crystal's own cut and angles, not the direction refracted at the tilted front face");
+                if (type == "amplifier") ce.Notes.Add("faces: the colour-dependent internal angle of the tilted faces is applied at the faces only (no tilted-path phase per pass)");
+            }
             if (type == "crystal")
                 ce.Notes.Add("faces: one isotropic index for every wave (the crystal's x / ordinary index); generated waves leave through the back face at their own frequency");
             if (type == "waveplate")
                 ce.Notes.Add("faces: one isotropic index (the ordinary index) for both axes");
+        }
+
+        /// <summary>
+        /// The faces of a prism: "faces" (coatings, layers from the outside inward) or the old key "fresnel" (false: ideal faces); bare
+        /// Fresnel faces by default. Their tilts are set by aoiDeg and apexDeg, so tiltDeg is an error, and so is "fresnel" with "faces".
+        /// </summary>
+        private static FaceSet ReadPrismFaces(Ctx c, SystemElement e)
+        {
+            string where = "element '" + e.Id + "'";
+            var fs = ReadFaces(c, e, false);
+            if (fs == null)
+            {
+                bool fresnel = Bool(c, e, "fresnel", true);
+                return new FaceSet { Front = new FaceSpec { Fresnel = fresnel, Origin = "fresnel" }, Back = new FaceSpec { Fresnel = fresnel, Origin = "fresnel" }, Legacy = true };
+            }
+            if (HasKey(c, e, "fresnel"))
+                throw new JsonException(where + ": \"fresnel\" and \"faces\" both describe the prism's faces -- give one (\"faces\": {\"fresnel\": false} for ideal faces).");
+            if (fs.Front.TiltGiven || fs.Back.TiltGiven)
+                throw new JsonException(where + ": \"tiltDeg\" on a prism's faces -- the prism's faces are tilted by \"aoiDeg\" and \"apexDeg\".");
+            return fs;
+        }
+
+        /// <summary>
+        /// The tracked beam crosses one tilted face (<see cref="Optics.BeamState.TiltedInterface"/>): the front face from outside at the
+        /// external angle, or the back face from inside at theta_int + wedge. The tangential axis (x) is magnified by cos(theta_2) /
+        /// cos(theta_1) and the face disperses the beam in the x-z plane (Snell's law per frequency).
+        /// </summary>
+        private static void TrackFace(Ctx c, CompiledElement ce, bool front)
+        {
+            var fs = ce.Faces; var t = c.Track;
+            double no = fs.OutsideIndex(c.Omega0), ni = fs.InsideIndex(c.Omega0);
+            Func<double, double> nOut = fs.Outside.IndexAt, nIn = fs.Inside.IndexAt;
+            if (front) t.TiltedInterface(no, ni, fs.FrontTiltRad, true, nOut, nIn);
+            else t.TiltedInterface(ni, no, fs.BackIncidence(c.Omega0), true, nIn, nOut);
+            if (front && c.StcProfile) ce.Notes.Add("physics.spatioTemporal = profile: the angular dispersion of tilted faces is tracked only, not put on the carried profile");
         }
 
         /// <summary>

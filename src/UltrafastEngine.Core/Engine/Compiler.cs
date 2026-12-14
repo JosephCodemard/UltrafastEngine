@@ -110,6 +110,9 @@ namespace UltrafastEngine.Engine
         public Material InsideMaterial { get; set; }
         /// <summary>The element's end faces ("faces", or a plate's coatings); null when it has none (Engine/CompilerCoatedFace.cs).</summary>
         public Optics.FaceSet Faces { get; set; }
+        /// <summary>Group delay (s, of omega) of parts of an active element the linear terms do not show, for the grid planner (an
+        /// amplifier's faces, crossed on every pass); null when none.</summary>
+        public Func<double, double> ActiveGroupDelay { get; set; }
 
         public IEnumerable<LinearTerm> AllLinear => Pre.Concat(Nonlinear?.Background ?? Enumerable.Empty<LinearTerm>()).Concat(Post);
 
@@ -408,6 +411,8 @@ namespace UltrafastEngine.Engine
                 var crystal = ce.Active as Crystals.CrystalElement;
                 if (crystal != null && crystal.PortTiltXRad.TryGetValue("out", out double crystalTilt)) c.TiltX = crystalTilt;
                 c.TiltX += e.Json.GetDouble("tiltXRad", 0);
+                // a wedge between an element's faces deviates the beam (a prism's deviation belongs to the unfolded beam path and is only reported)
+                if (ce.Faces != null && ce.Faces.Tilted && !string.Equals(e.Type, "prism", StringComparison.OrdinalIgnoreCase)) c.TiltX += ce.Faces.DeviationRad;
                 foreach (var port in Ports.Outputs(e)) { c.PortOmega[e.Id + ":" + port] = c.Omega0; c.PortTiltX[e.Id + ":" + port] = c.TiltX; }
                 // a crystal's ports differ in colour and, for crossing beams, in direction
                 if (crystal != null)
@@ -886,7 +891,11 @@ namespace UltrafastEngine.Engine
         /// <summary>Advance the tracked Gaussian beam through one element (docs/reference/beam-tracking.md).</summary>
         private static void TrackBeam(Ctx c, SystemElement e, CompiledElement ce, string type)
         {
+            // tilted faces (not a plate or prism, which track their own faces): refraction at the front face, the element, refraction at the back face
+            bool faces = ce.Faces != null && ce.Faces.Tilted && FaceElementTypes.Contains(type);
+            if (faces) TrackFace(c, ce, true);
             TrackBeamCore(c, e, ce, type);
+            if (faces) TrackFace(c, ce, false);
             if (!c.StcTrack) c.Track.ClearCouplings();
             else AddCouplingDispersion(c, ce, c.Track.TakePendingDispersion());
         }
@@ -1668,9 +1677,17 @@ namespace UltrafastEngine.Engine
             if (Math.Abs(n2 * Math.Sin(inner) / n1) >= 1) throw new JsonException("prism '" + e.Id + "': total internal reflection at the exit face.");
             ce.LengthM = path; ce.TrackingIndex = n2;
             var basis = BasisTracker.FromPsi(Angle(c, e, "planeOfIncidence", Math.PI / 2));
-            if (Bool(c, e, "fresnel", true)) ce.Pre.Add(new InterfaceTerm(ce.Label + " entrance", med, glass, null, "refract", _ => aoi, basis));
+            // the two faces (Engine/CompilerCoatedFace.cs): front tilted by aoiDeg, back by aoiDeg -/+ apexDeg (the wedge); "fresnel": false =
+            // ideal faces; "faces" gives them coatings. Snell's law at the entrance uses the medium's index at the carrier, as before faces existed.
+            var fs = ReadPrismFaces(c, e);
+            double sg = Math.Sign(aoi == 0 ? 1 : aoi);
+            fs.Inside = glass; fs.Outside = med; fs.OutsideIndex = _ => n1; fs.InsideIndex = glass.IndexAt; fs.Omega0 = c.Omega0;
+            fs.FrontTiltRad = aoi; fs.BackTiltRad = aoi - sg * apex;
+            ce.Faces = fs; ce.InsideMaterial = glass;
+            if (fs.Front.Acts) ce.Pre.Add(new InterfaceTerm(ce.Label + " entrance", med, glass, fs.Front.Coating, "refract", _ => aoi, basis) );
             if (path > 0) ce.Pre.Add(new BulkTerm(glass, path));
-            if (Bool(c, e, "fresnel", true)) ce.Pre.Add(new InterfaceTerm(ce.Label + " exit", glass, med, null, "refract", w => Math.Asin(n1 * Math.Sin(aoi) / glass.IndexAt(w)) - Math.Sign(aoi == 0 ? 1 : aoi) * apex, basis));
+            if (fs.Back.Acts) ce.Pre.Add(new InterfaceTerm(ce.Label + " exit", glass, med, fs.Back.Coating == null ? null : fs.Back.FromInside, "refract", w => Math.Asin(n1 * Math.Sin(aoi) / glass.IndexAt(w)) - sg * apex, basis));
+            if (fs.Front.Coating != null || fs.Back.Coating != null) ce.Notes.Add("prism faces: " + fs.Describe());
             ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "prism: internal angle {0:F3} deg, exit-face incidence {1:F3} deg, leaves at {2:F3} deg (signed)", t2 * 180 / Math.PI, inner * 180 / Math.PI, Math.Asin(n2 * Math.Sin(inner) / n1) * 180 / Math.PI));
         }
 
@@ -1976,7 +1993,7 @@ namespace UltrafastEngine.Engine
                 }
             }
 
-            var tau = c.Out.Elements.Where(x => x.Enabled).Select(x => (Func<double, double>)x.GroupDelayAt).ToList();
+            var tau = c.Out.Elements.Where(x => x.Enabled).Select(x => x.ActiveGroupDelay == null ? (Func<double, double>)x.GroupDelayAt : w => x.GroupDelayAt(w) + x.ActiveGroupDelay(w)).ToList();
             bool anyNl = c.Out.Elements.Any(x => x.Nonlinear != null);
             // spectral margin: nonlinear broadening scales with the B-integral (estimated from the input peak power)
             // the peak power at each nonlinear element follows the dispersion of the elements before it (a stretched pulse

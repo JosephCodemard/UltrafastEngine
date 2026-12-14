@@ -934,3 +934,11 @@ and `PedestalDecompositionTests.CliBranch_RunsFromFilesAndWritesTheDecomposition
 `WarmStartCache.Key` hashed data files but memoised the digest by (length, last write time); a same-length rewrite within the
 timestamp resolution (Windows) kept the stale digest. The memo is now used only for files older than 3 s. Not run on Windows
 (reasoned from the code); the new test forces the same length and time on every platform.
+
+## Stage S1.2 -- tilted faces, Brewster faces, wedges and prism faces  (2026-12-14, `dev/2026-12`)
+
+`tiltDeg` (number or `"brewster"`) on faces and `wedgeDeg` on elements; prisms mapped onto faces (bare prism unchanged to the bit);
+amplifier faces in the reported carrier phase (X1) and in the grid planner's window (X8). Sign convention chosen: both face tilts in the
+same sense, back-face incidence = theta_int + (tB - tF) (the plan's draft wrote theta_int - apex with the opposite sense for the back tilt).
+Tests `FaceTiltTests` (11) with Born & Wolf, Kogelnik and Snell references; 3 Python tests. The thin-film polariser's back face via
+`faces` was not done (not required by S1.2).

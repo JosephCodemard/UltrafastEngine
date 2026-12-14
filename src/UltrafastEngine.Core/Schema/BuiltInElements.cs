@@ -4,7 +4,8 @@ namespace UltrafastEngine.Schema
 {
     public static partial class BuiltInOptions
     {
-        private const string FacesDescription = "End faces (flat, normal incidence): \"fresnel\", a coating name, {front, back} or {coating} for both; each face is \"fresnel\", a coating name or a face object (components.md#faces)";
+        private const string FacesDescription = "End faces (flat; normal incidence or tilted): \"fresnel\", a coating name, {front, back} or {coating, tiltDeg} for both; each face is \"fresnel\", a coating name or a face object (components.md#faces)";
+        private const string WedgeDescription = "Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges)";
 
         private static void Elements(Action<ComponentSpec> add)
         {
@@ -33,7 +34,7 @@ namespace UltrafastEngine.Schema
                     .Num("airPathM", "m", "Air path whose data are relative to air")
                     .P("air", ParamType.Any, "", "gap only: this gap's air (temperatureC, pressurePa, humidity, co2ppm, and the keys of environment.air), overriding the system's environment.air (docs/reference/gases.md#air-in-the-gaps)")
                     .P("ghosts", ParamType.Any, "", "Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections)", "false");
-                if (t == "bulk") bulkSpec.Obj("faces", FacesDescription, "faces");
+                if (t == "bulk") bulkSpec.Obj("faces", FacesDescription, "faces").Num("wedgeDeg", "deg", WedgeDescription, "0");
                 add(bulkSpec);
             }
 
@@ -85,7 +86,8 @@ namespace UltrafastEngine.Schema
                 .Num("apexDeg", "deg", "Apex angle", required: true).Num("aoiDeg", "deg", "Signed angle of incidence on the first face", required: true)
                 .Num("pathM", "m", "Glass path of the carrier's ray", "0").Str("medium", "Surrounding medium", "Air")
                 .Num("planeOfIncidenceDeg", "deg", "s-direction angle from local x", "90").Also("planeOfIncidence")
-                .Bool("fresnel", "Fresnel losses of the two faces", "true"));
+                .Bool("fresnel", "Fresnel losses of the two faces (old key; or faces)", "true")
+                .Obj("faces", "Coatings of the two faces (layers from the outside medium inward); their tilts come from aoiDeg and apexDeg (components.md#faces)", "faces"));
             add(new ComponentSpec("element", "resonator", "A passive resonator around nested elements: round-trip matrix, stability, eigenmode on the tracked beam; with a transverse grid, the Fox-Li mode and diffraction loss.").DocAt("reference/oscillators.md#resonators")
                 .P("elements", ParamType.Any, "", "The elements of one pass (gaps, lenses, mirrors, apertures ...)", null, required: true)
                 .Enum("geometry", new[] { "ring", "linear" }, "ring: once per round trip; linear: forward and back, end elements once", "ring")
@@ -131,7 +133,7 @@ namespace UltrafastEngine.Schema
                 .Enum("construction", new[] { "single", "compound" }, "One plate, or a compound zero-order pair with crossed axes", "single")
                 .Num("thicknessM", "m", "Plate thickness (single)").Int("order", "Order m: retardance = m + retardanceWaves (single, when no thickness)", "0")
                 .Num("plateThicknessM", "m", "Thickness of the thicker plate (compound)", "1e-3")
-                .Obj("faces", FacesDescription + "; needs the thick-plate model (material)", "faces"));
+                .Obj("faces", FacesDescription + "; needs the thick-plate model (material)", "faces").Num("wedgeDeg", "deg", WedgeDescription, "0"));
             add(new ComponentSpec("aberration", "", "Wavefront error of a surface (docs/reference/components.md#aberrations).")
                 .Arr("zernikeNollWaves", "waves", "Zernike coefficients in Noll order from Z1, waves rms at referenceWavelengthM")
                 .Free("terms", ParamType.Object, "Zernike terms by name: {\"Z4\": 0.1, \"Z11\": -0.05}")
@@ -140,14 +142,16 @@ namespace UltrafastEngine.Schema
                 .Bool("surface", "true: the numbers are surface height (x 2 cos(aoi) for a mirror, x (n2 - n1) refracting)", "false")
                 .Num("randomRmsM", "m", "Random figure rms (cartesian grids)").Num("correlationLengthM", "m", "Correlation length of the random figure", "0.1 x grid")
                 .Int("seed", "Random seed", "1"));
-            add(new ComponentSpec("faces", "", "The two end faces of an element, flat and at normal incidence (docs/reference/components.md#faces). front / back: one face each; coating / fresnel at this level: the same face on both sides (front / back override it). A face not given is bare Fresnel.")
+            add(new ComponentSpec("faces", "", "The two end faces of an element, flat, at normal incidence or tilted (docs/reference/components.md#faces). front / back: one face each; coating / fresnel / tiltDeg at this level: the same face on both sides (front / back override it). A face not given is bare Fresnel.")
                 .Obj("front", "Entrance face: \"fresnel\", a coating name, or a face object", "face")
                 .Obj("back", "Exit face: \"fresnel\", a coating name, or a face object", "face")
                 .Model("coating", "coating", "Coating of both faces (name from coatings, or inline); layers listed from the outside medium inward")
-                .Bool("fresnel", "Both faces: false = ideal faces that do not reflect (no coating)", "true"));
-            add(new ComponentSpec("face", "", "One end face of an element (docs/reference/components.md#faces).")
+                .Bool("fresnel", "Both faces: false = ideal faces that do not reflect (no coating)", "true")
+                .P("tiltDeg", ParamType.Any, "deg", "Both faces: tilt of the face normal from the element axis, a number or \"brewster\" (Brewster's angle at the carrier; front / back override it)", "0"));
+            add(new ComponentSpec("face", "", "One end face of an element, flat, at normal incidence or tilted (docs/reference/components.md#faces).")
                 .Model("coating", "coating", "Coating name (from coatings) or inline coating; layers listed from the outside medium inward; none = bare Fresnel")
-                .Bool("fresnel", "false: an ideal face that does not reflect (index-matched or perfectly anti-reflecting); not with a coating", "true"));
+                .Bool("fresnel", "false: an ideal face that does not reflect (index-matched or perfectly anti-reflecting); not with a coating", "true")
+                .P("tiltDeg", ParamType.Any, "deg", "Tilt of the face normal from the element axis (the incoming beam), in the x-z plane: a number or \"brewster\" (front: atan(n_in / n_out), back: Brewster's angle from inside, at the carrier); not on plates or prisms", "0"));
             add(new ComponentSpec("ghosts", "", "Ghost replicas of a plate (docs/reference/components.md#ghost-reflections).")
                 .Int("orders", "Number of replicas (round trips)", "1")
                 .Num("overlap", "", "Field overlap with the main beam (default: from the offset, wedge and beam radius)")
@@ -286,7 +290,7 @@ namespace UltrafastEngine.Schema
                 .Num("lengthM", "m", "Crystal length").Str("material", "Crystal (e.g. TGG)")
                 .Enum("verdetDispersion", new[] { "inverseSquare", "none" }, "V ~ 1/(lambda^2 - lambda0^2)", "inverseSquare").Num("verdetPoleWavelengthM", "m", "lambda0", "258e-9")
                 .Num("direction", "", "+1 forward, -1 backward (non-reciprocal)", "1").Num("transmission", "", "Power transmission", "1")
-                .Obj("faces", FacesDescription + "; needs material", "faces"));
+                .Obj("faces", FacesDescription + "; needs material", "faces").Num("wedgeDeg", "deg", WedgeDescription, "0"));
             add(new ComponentSpec("element", "wavefront", "A wavefront error (Zernike, random figure) and optional focal power at one plane.").Alias("aberration")
                 .DocAt("reference/components.md#aberrations")
                 .Obj("aberration", "The wavefront error", "aberration")
@@ -299,7 +303,7 @@ namespace UltrafastEngine.Schema
                 .Num("extinctionRatio", "", "Extinction ratio", "1e5").Num("transmission", "", "Transmission along the axis", "1")
                 .Str("material", "Glass or crystal of the polariser (a Glan prism: e.g. calcite or a-BBO; a film polariser's substrate); with thicknessM its dispersion is applied")
                 .Num("thicknessM", "m", "Glass path length through the polariser (adds the material's dispersion)", "0")
-                .Obj("faces", FacesDescription + "; needs material", "faces"));
+                .Obj("faces", FacesDescription + "; needs material", "faces").Num("wedgeDeg", "deg", WedgeDescription, "0"));
             add(new ComponentSpec("element", "rotator", "Rotates the polarisation (and the image).").DocAt(D)
                 .Num("angleDeg", "deg", "Rotation angle", "0").Num("angleRad", "rad", "Rotation angle"));
             add(new ComponentSpec("element", "probe", "A named place in the beam (does nothing; snapshots and instruments).").Alias("marker").DocAt(D));
@@ -344,7 +348,7 @@ namespace UltrafastEngine.Schema
                 .Bool("seedNoise", "Seed generated fields with vacuum noise (opt-in: runs are deterministic by default)", "false").Int("noiseSeed", "Noise random seed")
                 .Num("spectralMargin", "", "Spectral span factor").Num("polarizationAxisDeg", "deg", "Angle of the crystal's slow axis in the lab x-y plane")
                 .Obj("transverse", "Spatial model", "transverse")
-                .Obj("faces", FacesDescription + "; one isotropic index (the crystal's x / ordinary index)", "faces"));
+                .Obj("faces", FacesDescription + "; one isotropic index (the crystal's x / ordinary index)", "faces").Num("wedgeDeg", "deg", WedgeDescription, "0"));
             add(new ComponentSpec("interaction", "", "The chi(2) process.")
                 .Enum("process", new[] { "shg", "sfg", "opa", "dfg" }, "Process", required: true)
                 .Str("type", "I, II (IIa), IIb or 0", "I (0 with qpm)").Enum("plane", new[] { "XY", "XZ", "YZ" }, "Biaxial plane", "auto")
@@ -376,7 +380,7 @@ namespace UltrafastEngine.Schema
                 .Obj("cavity", "lossPerRoundTrip, gddFs2, todFs3, materials", "betweenPasses"));
             add(new ComponentSpec("group", "gainCommon", "Keys of gain and amplifier elements.")
                 .Model("medium", "gainMedium", "Yb:YAG, Ti:sapphire, Nd:YAG, a materials entry, or an object", required: true)
-                .Obj("faces", FacesDescription + "; index of the host; an amplifier crosses them on every pass", "faces")
+                .Obj("faces", FacesDescription + "; index of the host; an amplifier crosses them on every pass", "faces").Num("wedgeDeg", "deg", WedgeDescription + "; gain only (an amplifier's faces are parallel)", "0")
                 .Num("lengthM", "m", "Crystal length", required: true)
                 .Obj("pump", "kind, powerW / energyJ, wavelengthM, radiusM, profile, order, passes, delayS", "pump")
                 .Obj("inversion", "fraction or smallSignalGain (instead of / before a pump)", "inversion")

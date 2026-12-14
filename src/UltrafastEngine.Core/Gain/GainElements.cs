@@ -607,10 +607,28 @@ namespace UltrafastEngine.Gain
             double w0 = g.OmegaCenter, wmode = GainRun.ModeRadius(S, p, notes, ctx.Element.BeamIn), e0 = p.TotalEnergyJ();
             var axis = OmegaAxis.FromGrid(g);
             Faces?.Prepare(axis);
-            if (Faces != null) { _faceT = new double[4]; for (int k = 0; k < 4; k++) _faceT[k] = Faces.PowerTransmission(w0, k / 2 == 1, k % 2 == 0); }
+            if (Faces != null)
+            {
+                // tilted faces treat s and p differently: the energy model weights them by the input's share in x (p) and y (s)
+                double ex = p.Ax.Sum(z => z.Real * z.Real + z.Imaginary * z.Imaginary), ey = p.Ay.Sum(z => z.Real * z.Real + z.Imaginary * z.Imaginary);
+                double pf = ex + ey > 0 ? ex / (ex + ey) : 0.5;
+                _faceT = new double[4]; for (int k = 0; k < 4; k++) _faceT[k] = Faces.PowerTransmission(w0, k / 2 == 1, k % 2 == 0, pf);
+            }
             var bulk = new BulkTerm(S.Host, S.LengthM);
-            // the host's carrier phase and delay, per pass; a regenerative amplifier's count is not known yet, so its phase is not stated
-            { var host = Executor.Reported(bulk, p.Grid); ctx.Own = new DispersionPoint { FramePhaseRad = host.FramePhaseRad * Passes, FrameDelayS = host.FrameDelayS * Passes }; ctx.PhaseLost = Geometry == "regenerative"; }
+            // the host's carrier phase and delay, per pass, and those of the faces crossed on each pass (forward: front in, back out;
+            // reverse: back in, front out); a regenerative amplifier's count is not known yet, so its phase is not stated
+            {
+                var host = Executor.Reported(bulk, p.Grid);
+                var own = new DispersionPoint { FramePhaseRad = host.FramePhaseRad * Passes, FrameDelayS = host.FrameDelayS * Passes };
+                if (Faces != null && Geometry != "regenerative")
+                {
+                    int fwd = (Passes + 1) / 2, rev = Passes / 2;
+                    var f = Faces.Reported(p.Grid, false); var b = Faces.Reported(p.Grid, true);
+                    own.FramePhaseRad += fwd * f.FramePhaseRad + rev * b.FramePhaseRad;
+                    own.FrameDelayS += fwd * f.FrameDelayS + rev * b.FrameDelayS;
+                }
+                ctx.Own = own; ctx.PhaseLost = Geometry == "regenerative";
+            }
             Executor.Combine(new LinearTerm[] { bulk }, axis, out var phHost, out _, out _, out _);
             var gc = new GainCrystal(S.Medium, S.LengthM, S.Slices, S.Pump, wmode, null, S.Doping);
             if (S.Ase) gc.Ase = new Random(S.AseSeed);

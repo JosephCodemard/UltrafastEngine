@@ -48,3 +48,36 @@ def test_bulk_with_fresnel_faces_transmits_one_minus_r_squared():
     res = uf.run(sysd, b.run_spec(b.pulse(1030e-9, 1e-12, energy=1e-9)))
     R = ((n - 1) / (n + 1)) ** 2   # the outside medium is air: its index differs from 1 by 3e-4, so compare at 1e-3
     assert res.summary["output"]["energyJ"] / 1e-9 == pytest.approx((1 - R) ** 2, rel=1e-3)
+
+
+def test_tilt_and_wedge_builders_give_the_engine_keys():
+    assert b.face("ar", tilt_deg=10.0) == {"coating": "ar", "tiltDeg": 10.0}
+    assert b.faces(tilt_deg="brewster") == {"tiltDeg": "brewster"}
+    el = b.bulk("w", "FusedSilica", 3e-3, faces="fresnel", wedge_deg=2.0)
+    assert el["wedgeDeg"] == 2.0 and el["faces"] == "fresnel"
+    assert "wedgeDeg" not in b.bulk("x", "YAG", 1e-2)
+    assert b.prism("p", "FusedSilica", 60.0, 55.0, faces=b.faces(coating="ar"))["faces"] == {"coating": "ar"}
+
+
+@requires_engine
+def test_wedge_deviation_is_snells_law():
+    import math
+    import ultrafast as uf
+    n = 1.45
+    sysd = b.system("wedge", [b.bulk("w", "flat", 3e-3, faces="fresnel", wedge_deg=2.0)],
+                    materials={"flat": {"index": {"kind": "constant", "value": n}}})
+    res = uf.run(sysd, b.run_spec(b.pulse(1030e-9, 1e-12, energy=1e-9)))
+    a = math.radians(2.0)
+    dev = [e for e in res.summary["elements"] if e["id"] == "w"][0]["values"]["faceDeviationRad"]
+    # deviation a - asin(n_rel sin a); the outside medium is air (index 1.00027): compare at 1e-3
+    assert dev == pytest.approx(a - math.asin(n * math.sin(a)), rel=1e-3)
+
+
+@requires_engine
+def test_brewster_faces_transmit_p_fully():
+    import ultrafast as uf
+    n = 1.45
+    sysd = b.system("brewster", [b.bulk("b", "flat", 3e-3, faces=b.faces(tilt_deg="brewster"))],
+                    materials={"flat": {"index": {"kind": "constant", "value": n}}})
+    res = uf.run(sysd, b.run_spec(b.pulse(1030e-9, 1e-12, energy=1e-9)))   # polarised along x = p
+    assert res.summary["output"]["energyJ"] / 1e-9 == pytest.approx(1.0, abs=1e-9)

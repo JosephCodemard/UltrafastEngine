@@ -1,21 +1,33 @@
 // Face.cs -- the two end faces of an element (a bulk piece, crystal, gain medium, amplifier crystal, lens, waveplate, Faraday
-// rotator, polariser or plate): a coating or a bare Fresnel interface on each, at normal incidence, linear.
+// rotator, polariser, plate or prism): a coating or a bare Fresnel interface on each, flat, linear, at normal incidence or
+// tilted (tiltDeg, "brewster"), with a wedge between them that deviates the beam.
 //
 // A face lists its coating layers from the outside medium inward. The core thin-film code lists layers from the incident
 // medium, so light arriving from inside sees the layers in reverse order; FaceSpec.FromInside does that reversal. The legacy
 // plate keys (coating, coatingFront, coatingBack) keep their old evaluation (layers in the order given, whichever side the
 // light comes from): FaceSpec.LayersFromOutside = false (docs/design/limitations.md).
 //
+// Geometry (docs/reference/components.md#tilted-faces-brewster-faces-and-wedges): the element axis is the direction of the
+// incoming beam. Each face's tilt is the angle of its normal from that axis, both measured in the same sense, in the x-z
+// plane (p along x, s along y). The front face sees the external angle tF for every colour; inside, Snell's law gives
+// theta_int(w) = asin(n_out(w) sin tF / n_in(w)); the back face sees theta_int(w) + wedge with wedge = tB - tF; the beam
+// leaves at theta_out = asin(n_in sin(theta_int + wedge) / n_out) from the back normal, deviated by tB - theta_out(w0).
+//
 //   class FaceSpec      one face
 //     ICoating Coating; bool Fresnel; bool LayersFromOutside; string Origin
+//     double TiltRad; bool TiltGiven; bool Brewster     the face's tilt as given ("brewster": resolved by the compiler)
 //     bool Acts                                    false: an ideal face (fresnel: false, no coating) that does nothing
 //     ICoating FromOutside, FromInside             the coating as seen by light arriving from either side
 //   class FaceSet       Front, Back (FaceSpec); bool Legacy (made from the old plate keys); Material Inside, Outside
+//     double FrontTiltRad, BackTiltRad, WedgeRad; bool Tilted; double Omega0
+//     double InternalAngle(w), BackIncidence(w), ExitAngle(w); double DeviationRad   (signed angles, rad)
 //   class FacePasses    the face transfer of a multipass amplifier crystal, applied on every pass
 //     FacePasses(InterfaceTerm frontIn, backOut, backIn, frontOut)
 //     void Prepare(OmegaAxis axis)                 evaluates the four transfers once per run
 //     Dictionary<string,double> Apply(Complex[] ax, Complex[] ay, FrequencyGrid g, bool reverse, bool entry)   losses by mechanism
-//     double PowerTransmission(double omega, bool reverse, bool entry)   one face crossing at one frequency (energy model)
+//     double PowerTransmission(double omega, bool reverse, bool entry, double pFraction)   one face crossing (energy model)
+//     DispersionPoint Reported(FrequencyGrid g, bool reverse)   carrier phase and delay of one pass's two faces
+//     double GroupDelayAt(double omega, bool reverse)            group delay of one pass's two faces (grid planner)
 //
 // Reference: docs/reference/components.md#faces.
 
@@ -44,6 +56,12 @@ namespace UltrafastEngine.Optics
         public bool LayersFromOutside { get; set; } = true;
         /// <summary>Where the face was set ("faces.front", "coatingBack", ...), for messages.</summary>
         public string Origin { get; set; }
+        /// <summary>The tilt of the face normal from the element axis as given (rad; tiltDeg); see <see cref="TiltGiven"/>.</summary>
+        public double TiltRad { get; set; }
+        /// <summary>True when tiltDeg was given (a number or "brewster").</summary>
+        public bool TiltGiven { get; set; }
+        /// <summary>tiltDeg "brewster": the compiler sets the tilt so that this face is at Brewster's angle at the carrier.</summary>
+        public bool Brewster { get; set; }
 
         public bool Acts => Coating != null || Fresnel;
         public string Description => !Acts ? "ideal (no reflection)" : Coating?.Description ?? "bare (Fresnel)";
@@ -74,7 +92,45 @@ namespace UltrafastEngine.Optics
         /// <summary>The element's material and the surrounding medium (set when the faces are compiled).</summary>
         public Material Inside { get; set; }
         public Material Outside { get; set; }
-        public string Describe() => "front " + Front.Description + ", back " + Back.Description;
+        /// <summary>The resolved tilts of the two face normals from the element axis (rad, same sense; 0 = normal incidence).</summary>
+        public double FrontTiltRad { get; set; }
+        public double BackTiltRad { get; set; }
+        /// <summary>Wedge between the faces: back tilt - front tilt (rad).</summary>
+        public double WedgeRad => BackTiltRad - FrontTiltRad;
+        /// <summary>True when either face is tilted (the faces then refract at an angle and may deviate the beam).</summary>
+        public bool Tilted => FrontTiltRad != 0 || BackTiltRad != 0;
+        /// <summary>The carrier (rad/s) at which the tilts were resolved and the deviation is stated.</summary>
+        public double Omega0 { get; set; }
+        /// <summary>Index of the surrounding medium and of the inside at the carrier, used by the angle functions (the prism keeps its
+        /// carrier-fixed outside index here; other elements use the outside material's dispersion).</summary>
+        public Func<double, double> OutsideIndex { get; set; }
+        public Func<double, double> InsideIndex { get; set; }
+
+        /// <summary>Internal angle from the front normal (signed): Snell's law at the front face for the fixed external angle.</summary>
+        public double InternalAngle(double w)
+        {
+            if (FrontTiltRad == 0) return 0;
+            double s = OutsideIndex(w) * Math.Sin(FrontTiltRad) / InsideIndex(w);
+            return Math.Abs(s) < 1 ? Math.Asin(s) : double.NaN;
+        }
+
+        /// <summary>Angle of incidence on the back face, from inside (signed): theta_int(w) + wedge.</summary>
+        public double BackIncidence(double w) => InternalAngle(w) + WedgeRad;
+
+        /// <summary>Angle of the leaving beam from the back normal (signed); NaN at total internal reflection.</summary>
+        public double ExitAngle(double w)
+        {
+            double s = InsideIndex(w) * Math.Sin(BackIncidence(w)) / OutsideIndex(w);
+            return Math.Abs(s) < 1 ? Math.Asin(s) : double.NaN;
+        }
+
+        /// <summary>Direction of the leaving beam minus that of the incoming beam at the carrier (rad, signed in the sense of the tilts):
+        /// back tilt - exit angle; 0 for parallel faces.</summary>
+        public double DeviationRad => WedgeRad == 0 ? 0 : BackTiltRad - ExitAngle(Omega0);
+
+        public string Describe() => "front " + Front.Description + TiltText(FrontTiltRad) + ", back " + Back.Description + TiltText(BackTiltRad);
+
+        private static string TiltText(double t) => t == 0 ? "" : string.Format(System.Globalization.CultureInfo.InvariantCulture, " tilted {0:F4} deg", t * 180 / Math.PI);
     }
 
     /// <summary>
@@ -119,14 +175,36 @@ namespace UltrafastEngine.Optics
             return losses;
         }
 
-        /// <summary>Power transmission of one face crossing at <paramref name="omega"/> (mean of s and p): the entry face
-        /// (<paramref name="entry"/> true) or the exit face of a forward or reverse pass; 1 when that face does nothing.</summary>
-        public double PowerTransmission(double omega, bool reverse, bool entry)
+        /// <summary>Power transmission of one face crossing at <paramref name="omega"/>: the entry face (<paramref name="entry"/> true) or
+        /// the exit face of a forward or reverse pass, for a beam with the fraction <paramref name="pFraction"/> of its energy in p (x)
+        /// and the rest in s (y); 1 when that face does nothing. At normal incidence s and p are the same.</summary>
+        public double PowerTransmission(double omega, bool reverse, bool entry, double pFraction = 0.5)
         {
             var t = entry ? (reverse ? _backIn : _frontIn) : (reverse ? _frontOut : _backOut);
             if (t == null) return 1;
             var c = t.Coefficients(omega);
-            return 0.5 * (c.Ts.Magnitude * c.Ts.Magnitude + c.Tp.Magnitude * c.Tp.Magnitude);
+            double ts = c.Ts.Magnitude * c.Ts.Magnitude, tp = c.Tp.Magnitude * c.Tp.Magnitude;
+            if (ts == tp) return ts;
+            return pFraction * tp + (1 - pFraction) * ts;
+        }
+
+        /// <summary>The carrier phase and group delay the two faces of one pass take out of the field (forward: front in, back out;
+        /// reverse: back in, front out), as the executor reports them for a linear term.</summary>
+        public DispersionPoint Reported(FrequencyGrid g, bool reverse)
+        {
+            var d = new DispersionPoint();
+            foreach (var t in reverse ? new[] { _backIn, _frontOut } : new[] { _frontIn, _backOut })
+                if (t != null) { var r = Engine.Executor.Reported(t, g); if (!double.IsNaN(r.GroupDelayS)) d += r; }
+            return d;
+        }
+
+        /// <summary>Group delay (s) of the two faces of one pass at <paramref name="omega"/> (for the grid planner).</summary>
+        public double GroupDelayAt(double omega, bool reverse)
+        {
+            double s = 0;
+            foreach (var t in reverse ? new[] { _backIn, _frontOut } : new[] { _frontIn, _backOut })
+                if (t != null) { double v = t.GroupDelayAt(omega); if (!double.IsNaN(v)) s += v; }
+            return s;
         }
     }
 }

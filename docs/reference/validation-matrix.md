@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1165 tests** in 130 classes. **847** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1176 tests** in 131 classes. **858** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -47,6 +47,7 @@ Every C# test of the engine: **1165 tests** in 130 classes. **847** of them chec
 | [Diffraction by apertures](#diffractiontests) | `DiffractionTests` | 8 | 6 |
 | [Environment setting: gas, pressure, humidity, regions](#environmenttests) | `EnvironmentTests` | 9 | 3 |
 | [Element faces: coated and bare end faces of bulk pieces, crystals, gain media, amplifiers, lenses, waveplates, Faraday rotators, polarisers and plates](#facetests) | `FaceTests` | 16 | 16 |
+| [Element faces: tilted and Brewster faces, wedges, prism faces; amplifier faces in the reported phase and the time window](#facetilttests) | `FaceTiltTests` | 11 | 11 |
 | [Fibres: frequency-dependent effective area and shock time](#fibermodeareatests) | `FiberModeAreaTests` | 7 | 7 |
 | [Fibre rate-equation gain with forward and backward ASE](#fiberrateequationtests) | `FiberRateEquationTests` | 10 | 6 |
 | [Fibres: capillary tapers and gradient fill](#fibertapertests) | `FiberTaperTests` | 5 | 5 |
@@ -852,6 +853,24 @@ Element faces: coated and bare end faces of bulk pieces, crystals, gain media, a
 | `IdealFaces_LeaveTheElementUnchanged` | a face with fresnel: false does nothing: the output equals the element without faces bit for bit | exact |
 | `Plate_FacesWithSingleLayer_EqualTheOldCoatingKeys` | a single layer has one order: faces and the old plate keys give the same plate | 1e-12 |
 | `Plate_GhostOfAbsorbingStack_OldKeysAndFacesFollowTheirLayerOrder` | old plate keys keep their evaluation (layers in the order given from both sides); faces reverse them for light from inside | 1e-12 |
+
+## FaceTiltTests
+
+Element faces: tilted and Brewster faces, wedges, prism faces; amplifier faces in the reported phase and the time window.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Amplifier_DispersiveFaces_EnterTheTimeWindow` | the grid planner's group-delay spread: an amplifier's faces over P passes equal the same faces on a zero-length bulk piece (one pass) and scale with P (palindromic stack); the spread is the stack's transmission group delay (transfer matrix) at the band edge | 1e-9 (equivalences), 2 % (band edge) |
+| `Amplifier_ReportedCarrierPhase_IncludesItsFaces` | carrier phase and group delay of each face crossing: arg t and d arg t / d omega of the transfer-matrix transmission (ThinFilm.Evaluate, layers per direction), forward passes front-in + back-out, reverse passes back-in + front-out | 1e-10 (phase), 1e-6 (delay) |
+| `BrewsterPlate_Astigmatism_IsKogelniksEffectiveDistances` | Kogelnik et al., IEEE J. Quantum Electron. 8, 373 (1972): a Brewster plate of internal path L acts as L / n^3 (tangential) and L / n (sagittal) of free space; the tracked beam's TiltedInterface magnifications | 1e-12 |
+| `BrewsterSlab_Ghost_IsSPolarisedOnly_WithThePlateDelay` | Fresnel reflection from inside at the internal angle (Born & Wolf sec. 1.5.2): r_p = 0 at Brewster's angle, ghost level r_s^4; delay 2 n_g d cos(theta_t) / c of a plate of thickness d = L cos(theta_t) | 1e-12 (level), 1e-9 (delay) |
+| `BrewsterSlab_TransmitsP_Fully_And_S_AsTheBornAndWolfProduct` | Born & Wolf, Principles of Optics, sec. 1.5.2: Fresnel transmission per face; at Brewster's angle T_p = 1 and T_s = sin^2(2 theta_B) per face | 1e-12 |
+| `Prism_BareFacesThroughFaces_EqualThePrismWithoutFaces` | the prism before faces existed: two bare (or ideal) Fresnel faces from aoiDeg and apexDeg; faces "fresnel" and {fresnel: false} give the same field | 1e-12 |
+| `Prism_WithArCoatedFaces_TransmitsTheStackProduct` | transfer-matrix (Abeles) transmission of the coated faces at their angles, s and p, ThinFilm.Evaluate with explicit layer lists (front: as given from air; back: reversed from the glass) | 1e-12 |
+| `ThinWedge_AngularDispersion_IsWedgeAngleTimesDnDLambda` | thin-wedge angular dispersion d delta / d lambda = a d(n_glass / n_air) / d lambda (Snell's law to first order in a), central difference of the Sellmeier indices | 1e-6 |
+| `TiltAndWedge_Errors_NameTheKeys` | contradictory or impossible tilts are errors naming the keys | exact (messages) |
+| `Wedge_DeviatesTheBeamBySnellsLaw` | Snell's law at the back face of a wedge entered at normal incidence: deviation = a - arcsin(n sin a), n = n_glass / n_air at the carrier | 1e-9 |
+| `ZeroTilt_IsNormalIncidence_BitForBit` | tiltDeg 0 is normal incidence: the output equals faces without a tilt bit for bit | exact |
 
 ## FiberModeAreaTests
 

@@ -218,17 +218,17 @@ A pure delay on a stage: a time, or a path in vacuum. Tilts and offsets misalign
 
 A system file. ``substrates`` defines mirror substrates by name (see :func:`substrate`); ``environment`` is the lab air (:func:`environment`).
 
-### `bulk(id: str, material: str, length_m: float, beam: Optional[Mapping[str, Any]] = None, nonlinear: Optional[bool] = None, *, faces: Any = None, **extra) -> 'T.BulkElement'`
+### `bulk(id: str, material: str, length_m: float, beam: Optional[Mapping[str, Any]] = None, nonlinear: Optional[bool] = None, *, faces: Any = None, wedge_deg: Optional[float] = None, **extra) -> 'T.BulkElement'`
 
-A piece of material of length ``length_m``. ``faces``: its two end faces (:func:`faces`, ``"fresnel"`` or a coating name); without ``faces`` the element has no surfaces (no reflection loss).
+A piece of material of length ``length_m`` (with tilted faces: the carrier's path inside). ``faces``: its two end faces (:func:`faces`, ``"fresnel"`` or a coating name); without ``faces`` the element has no surfaces (no reflection loss). ``wedge_deg``: the wedge between the faces (back tilt - front tilt), which deviates the beam (summary value ``faceDeviationRad``).
 
-### `face(coating: Any = None, *, fresnel: Optional[bool] = None) -> 'T.Face'`
+### `face(coating: Any = None, *, fresnel: Optional[bool] = None, tilt_deg: Any = None) -> 'T.Face'`
 
-One end face of an element (docs/reference/components.md#faces): a ``coating`` (a name from the system's coatings or a coating object such as :func:`coating_stack`, layers listed from the outside medium inward), or bare Fresnel (no coating). ``fresnel=False`` without a coating: an ideal face that does not reflect.
+One end face of an element (docs/reference/components.md#faces): a ``coating`` (a name from the system's coatings or a coating object such as :func:`coating_stack`, layers listed from the outside medium inward), or bare Fresnel (no coating). ``fresnel=False`` without a coating: an ideal face that does not reflect. ``tilt_deg``: the tilt of the face normal from the element axis (the incoming beam) in the x-z plane, in degrees, or ``"brewster"`` (Brewster's angle at the carrier); not on plates or prisms.
 
-### `faces(front: Any = None, back: Any = None, *, coating: Any = None, fresnel: Optional[bool] = None) -> 'T.Faces'`
+### `faces(front: Any = None, back: Any = None, *, coating: Any = None, fresnel: Optional[bool] = None, tilt_deg: Any = None) -> 'T.Faces'`
 
-The two end faces of an element (flat, at normal incidence; docs/reference/components.md#faces), for ``faces=`` of :func:`bulk`, :func:`crystal`, :func:`gain`, the amplifiers, :func:`lens`, :func:`waveplate`, :func:`faraday_rotator`, :func:`polarizer`, :func:`plate` and :func:`nd_filter`. ``front`` / ``back``: :func:`face`, ``"fresnel"`` or a coating name; ``coating`` / ``fresnel``: the same face on both sides (``front`` / ``back`` override it). A face not given is bare Fresnel. The reflection of each face is booked in the loss budget; ghosts (``ghosts=True``) reflect from the faces.
+The two end faces of an element (flat, at normal incidence or tilted; docs/reference/components.md#faces), for ``faces=`` of :func:`bulk`, :func:`crystal`, :func:`gain`, the amplifiers, :func:`lens`, :func:`waveplate`, :func:`faraday_rotator`, :func:`polarizer`, :func:`plate` and :func:`nd_filter`. ``front`` / ``back``: :func:`face`, ``"fresnel"`` or a coating name; ``coating`` / ``fresnel`` / ``tilt_deg``: the same face on both sides (``front`` / ``back`` override it; ``tilt_deg="brewster"``: a Brewster-angled element). A face not given is bare Fresnel. The reflection of each face is booked in the loss budget; ghosts (``ghosts=True``) reflect from the faces. :func:`prism` takes ``faces`` for the coatings of its two faces.
 
 ### `fiber(id: str, length_m: float, betas: Optional[Sequence[float]] = None, gamma: Any = None, *, betas_ps_km: Optional[Sequence[float]] = None, loss_db_per_km: Optional[float] = None, gain_db_per_m: Optional[float] = None, raman: Any = None, **extra) -> 'T.FiberElement'`
 
@@ -268,9 +268,9 @@ A pixelated thin phase / amplitude modulator (SLM, deformable-mirror surface, ti
 
 A coherent tiled-aperture source for ``transverse(initial_profile=...)`` (docs/reference/transverse.md#coherent-tiles): N sub-beams of 1/e^2 radius ``tile_radius_m`` on a "square" (``count_x`` x ``count_y``), "hex" (``rings``: 1, 7, 19, 37, 61 tiles) or "ring" layout, or at ``positions_m``. Per-tile ``piston_rad``, ``tile_tilt_*_rad``, ``delays_s`` and ``amplitudes`` take a number or one value per tile.
 
-### `prism(id: str, material: str, apex_deg: float, aoi_deg: float, path_m: float = 0.0, *, medium: str = 'Air', fresnel: Optional[bool] = None, **extra) -> dict`
+### `prism(id: str, material: str, apex_deg: float, aoi_deg: float, path_m: float = 0.0, *, medium: str = 'Air', fresnel: Optional[bool] = None, faces: Any = None, **extra) -> dict`
 
-A prism: two refracting faces and ``path_m`` of glass on the carrier's ray. ``aoi_deg`` is signed in the unfolded beam; a second prism that undoes the angular dispersion takes the first's exit angle (see the note it writes) as its ``aoi_deg``. Disperses the tracked beam (docs/reference/components.md#spatio-temporal-couplings).
+A prism: two refracting faces and ``path_m`` of glass on the carrier's ray. ``aoi_deg`` is signed in the unfolded beam; a second prism that undoes the angular dispersion takes the first's exit angle (see the note it writes) as its ``aoi_deg``. Disperses the tracked beam (docs/reference/components.md#spatio-temporal-couplings). ``faces`` (:func:`faces`): coatings of the two faces (their tilts come from ``aoi_deg`` and ``apex_deg``); not together with ``fresnel``.
 
 ### `resonator(id: str, elements: Sequence[Mapping[str, Any]], geometry: str = 'ring', *, transverse: Optional[Mapping[str, Any]] = None, round_trips: Optional[Mapping[str, Any]] = None, **extra) -> dict`
 

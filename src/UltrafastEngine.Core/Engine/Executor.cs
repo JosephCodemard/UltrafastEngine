@@ -472,6 +472,7 @@ namespace UltrafastEngine.Engine
             rec.EnergyOutJ = pulse.TotalEnergyJ();
             rec.Out = PulseMetrics.Summarize(pulse);
             rec.CarrierWavelengthM = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / pulse.Grid.ReportOmega;
+            if (el.Faces != null && el.Faces.Tilted) rec.Values["faceDeviationRad"] = el.Faces.DeviationRad;   // tilted faces / wedge / prism (docs/reference/components.md#faces)
             if (el.BeamOut != null && carriedIn != null && !lensedHere && !endCarried)
             {
                 carriedOut = CarriedBeam.Through(el, carriedIn, out string why);
