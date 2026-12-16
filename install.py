@@ -29,6 +29,7 @@ import io
 import json
 import os
 import platform as _platform
+import re
 import shutil
 import stat
 import subprocess
@@ -302,6 +303,17 @@ def _pip(python: str, args: list[str], log, dry: bool) -> None:
         raise InstallError("pip failed (exit %d):\n%s" % (p.returncode, p.stdout[-3000:]))
 
 
+def _pip_spec(spec: str, plan) -> str:
+    """The pip requirement of a wheel component, with the extra of every selected plugin (``plugins.coatings`` ->
+    ``ultrafast-engine[hosted,coatings]``): the core wheel has no plugin; each plugin is a wheel of its own in the same folder."""
+    ids = sorted(n.split(".", 1)[1] for n in plan if n.startswith("plugins."))
+    m = re.match(r"^(ultrafast-engine)(?:\[([^\]]*)\])?$", spec)
+    if not ids or not m:
+        return spec
+    extras = [e for e in (m.group(2) or "").split(",") if e] + [i for i in ids if i not in (m.group(2) or "").split(",")]
+    return "%s[%s]" % (m.group(1), ",".join(extras))
+
+
 def install(base: str, include: list[str], exclude: list[str] | None, dest: Path, platform: str | None = None, force: bool = False,
             dry_run: bool = False, use_pip: bool = True, python: str | None = None, log=print, manifest: dict | None = None) -> dict:
     """Install the selected components from the release at ``base`` into ``dest``; returns the new record."""
@@ -317,7 +329,7 @@ def install(base: str, include: list[str], exclude: list[str] | None, dest: Path
             log("  %-26s %-12s %8.1f MB  %s%s" % (n, p["asset"]["platform"], p["asset"]["size"] / 1e6, p["asset"]["file"], "  only " + ", ".join(p["only"]) if p["only"] else ""))
         pips = [comps[n]["pip"] for n in plan if comps[n].get("pip")]
         for pp in pips:
-            _pip(python or sys.executable, ["install", "--find-links", str(dest / pp["folder"]), pp["spec"]], log, True)
+            _pip(python or sys.executable, ["install", "--find-links", str(dest / pp["folder"]), _pip_spec(pp["spec"], plan)], log, True)
         return read_record(dest)
     rec = read_record(dest)
     dest.mkdir(parents=True, exist_ok=True)
@@ -376,7 +388,7 @@ def install(base: str, include: list[str], exclude: list[str] | None, dest: Path
         for n in plan:
             pp = comps[n].get("pip")
             if pp:
-                _pip(python or sys.executable, ["install", "--find-links", str(dest / pp["folder"]), pp["spec"]], log, False)
+                _pip(python or sys.executable, ["install", "--find-links", str(dest / pp["folder"]), _pip_spec(pp["spec"], plan)], log, False)
                 if pp["distribution"] not in rec["pip"]:
                     rec["pip"].append(pp["distribution"])
     rec["version"] = manifest["version"]

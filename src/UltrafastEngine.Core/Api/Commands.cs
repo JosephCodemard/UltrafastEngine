@@ -38,6 +38,9 @@ namespace UltrafastEngine
                 {
                     Plugins.PluginManager.EnsureLoaded();
                     if (PluginHandlers.TryGetValue(cmd, out var handler)) return handler(request, baseDirectory);
+                    var owner = Plugins.PluginManager.PluginOfCommand(cmd);
+                    if (owner != null && !Plugins.PluginManager.Has(owner))
+                        throw new JsonException("command \"" + cmd + "\" is provided by the " + owner + " plugin; " + Plugins.PluginManager.MissingPluginHint(owner) + ".");
                     throw new JsonException("unknown command \"" + cmd + "\" (study, retrieve, memory, cellMode, materials.list, materials.show, materials.import, devices, compute.default"
                         + (PluginHandlers.Count > 0 ? ", " + string.Join(", ", PluginHandlers.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase)) : "") + ")");
                 }

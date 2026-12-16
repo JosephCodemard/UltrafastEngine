@@ -866,7 +866,7 @@ namespace UltrafastEngine.Engine
                 default:
                     if (Plugins.PluginManager.TryGetElementCompiler(e.Type, out var pc)) { pc(Services(c), e, ce); break; }
                     if (string.Equals(e.Type, "transform", StringComparison.OrdinalIgnoreCase))
-                        throw new JsonException("element '" + e.Id + "' is a \"transform\", which needs the fitting plugin (not installed: see `ultrafast plugins list` and docs/install.md).");
+                        throw new JsonException("element '" + e.Id + "' is a \"transform\", which needs the fitting plugin; " + Plugins.PluginManager.MissingPluginHint("fitting") + ".");
                     throw new JsonException(UnknownElementMessage(e.Type, e.Id));
             }
             // end faces (flat, normal incidence): before the ghosts, which reflect from them
@@ -1975,7 +1975,7 @@ namespace UltrafastEngine.Engine
         public static string UnknownElementMessage(string type, string id)
         {
             if (type != null && AoElementTypes.Contains(type, StringComparer.OrdinalIgnoreCase))
-                return "element '" + id + "' is a \"" + type + "\", which needs the ao plugin (not installed or not compiled into this library: see `ultrafast plugins list` and docs/install.md).";
+                return "element '" + id + "' is a \"" + type + "\", which needs the ao plugin; " + Plugins.PluginManager.MissingPluginHint("ao") + " (the NativeAOT library has it only when compiled in).";
             return "unknown element type \"" + type + "\". Known types: " + string.Join(", ", ElementTypes.Concat(Plugins.PluginManager.ElementTypes)) + ".";
         }
 

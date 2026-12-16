@@ -100,7 +100,7 @@ Docs: docs/index.md   Examples: docs/examples/";
                     }
                     default:
                         if (Plugins.PluginManager.CliCommands.TryGetValue(args[0], out var pcmd)) return pcmd.Run(args.Skip(1).ToArray(), Console.Out, Console.Error);
-                        Console.Error.WriteLine("unknown command '" + args[0] + "'" + (args[0].StartsWith("zemax", StringComparison.OrdinalIgnoreCase) ? " (it is provided by the zemax plugin, which is not installed: see ultrafast plugins list)" : "") + "\n\n" + FullUsage()); return 1;
+                        Console.Error.WriteLine("unknown command '" + args[0] + "'" + (Plugins.PluginManager.PluginOfCommand(args[0]) is string owner && !Plugins.PluginManager.Has(owner) ? " (it is provided by the " + owner + " plugin; " + Plugins.PluginManager.MissingPluginHint(owner) + ")" : "") + "\n\n" + FullUsage()); return 1;
                 }
             }
             catch (Exception ex) when (ex is JsonException || ex is ModelException || ex is FileNotFoundException || ex is FormatException || ex is ArgumentException || ex is InvalidOperationException)

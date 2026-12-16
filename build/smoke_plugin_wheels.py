@@ -9,18 +9,20 @@ that the file was loaded from the environment (not from the checkout), that the 
 source exist, and that every public function has a readable signature. A missing file, missing package data or a wrong
 package list therefore fails.
 
-How a plugin is installed:
-  * with a ``pyproject.toml`` next to its ``plugin.json`` (``plugins/<id>/pyproject.toml``): ``pip install --no-deps`` of
-    that folder (the wheel route);
-  * without one (every plugin today): a plugin folder install. ``plugins/<id>/`` is copied into the environment's
-    ``plugins/<id>/`` folder and its ``python/`` folder is put on the path with a ``.pth`` file, which is how the engine's
-    plugin folders work today (``ultrafast.plugins``). The script says which route it used.
+How a plugin is installed (first route that applies; the script says which it used):
+  * ``--wheel-dir DIR`` holding ``ultrafast_engine_<id>-*.whl``: ``pip install --no-deps`` of that wheel (the release wheels);
+  * ``artifacts/plugins/<id>/lib/net10.0`` laid out by a plugin build: the plugin wheel is built with
+    ``build/package.py build_plugin_wheel`` (the PyPI layout: ``ultrafast_plugins/<id>/`` + the top-level module) and installed
+    with ``pip install --no-deps``;
+  * otherwise (no .NET build, e.g. the release light-tests job): a plugin folder install. ``plugins/<id>/`` is copied into
+    the environment's ``plugins/<id>/`` folder and its ``python/`` folder is put on the path with a ``.pth`` file, which is how
+    plugin folders work (``ultrafast.plugins``).
 
 The engine library is not needed: nothing here starts the .NET runtime. Network access is needed for pip (numpy,
 clr_loader, matplotlib).
 
 Usage:
-    python3 build/smoke_plugin_wheels.py [--plugins fitting coatings] [--keep] [--list]
+    python3 build/smoke_plugin_wheels.py [--plugins fitting coatings] [--wheel-dir DIR] [--keep] [--list]
 
 Exit status: 0 all good, 1 a check failed, 2 the environment could not be built (no venv or no network).
 """
@@ -116,11 +118,18 @@ def stage_base(tmp: Path) -> Path:
     return dst
 
 
-def install_plugin(pid: str, py: Path, site: Path, tmp: Path):
+def install_plugin(pid: str, py: Path, site: Path, tmp: Path, wheel_dir: Path | None = None):
     src = PLUGINS / pid
-    if (src / "pyproject.toml").exists():
-        r = run([py, "-m", "pip", "install", "--no-deps", "--quiet", src])
-        return "pyproject (wheel route)", r
+    wheels = sorted(wheel_dir.glob("ultrafast_engine_%s-*.whl" % pid)) if wheel_dir else []
+    if wheels:
+        r = run([py, "-m", "pip", "install", "--no-deps", "--quiet", wheels[-1]])
+        return "wheel %s" % wheels[-1].name, r
+    if (REPO / "artifacts" / "plugins" / pid / "lib" / "net10.0").is_dir():
+        sys.path.insert(0, str(REPO / "build"))
+        import package                                   # noqa: E402 -- the packager's own plugin wheel
+        whl = package.build_plugin_wheel(pid, tmp / "wheels")
+        r = run([py, "-m", "pip", "install", "--no-deps", "--quiet", whl])
+        return "plugin wheel built from artifacts/plugins", r
     dst = tmp / "plugins" / pid
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "src", "tools", "lib"))
     (site / f"uf_plugin_{pid}.pth").write_text(str(dst / "python") + "\n", encoding="utf-8")
@@ -130,6 +139,7 @@ def install_plugin(pid: str, py: Path, site: Path, tmp: Path):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--plugins", nargs="+", metavar="ID", help="only these plugins (default: every plugin with Python)")
+    ap.add_argument("--wheel-dir", type=Path, help="install the plugin wheels found here (ultrafast_engine_<id>-*.whl)")
     ap.add_argument("--keep", action="store_true", help="keep the temporary folder and print its path")
     ap.add_argument("--list", action="store_true", help="list the plugins that ship Python and exit")
     a = ap.parse_args(argv)
@@ -162,7 +172,7 @@ def main(argv=None) -> int:
         neutral.mkdir()
         failed = 0
         for pid in ids:
-            route, r = install_plugin(pid, py, site, tmp)
+            route, r = install_plugin(pid, py, site, tmp, a.wheel_dir)
             if r.returncode:
                 print(f"FAIL {pid}: install ({route}) failed:\n{r.stderr[-1500:]}")
                 failed += 1

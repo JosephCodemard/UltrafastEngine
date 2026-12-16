@@ -908,9 +908,17 @@ Plugins from Python: which are installed, and loading their Python parts.
 An installed plugin folder (from its ``plugin.json``).
 
 
+### `wheel_plugin_folders() -> List[Path]`
+
+Plugin folders installed by pip (plugin wheels), in a stable order: the entry points of group ``ultrafast.plugins`` (located without importing anything), then ``<sys.path entry>/ultrafast_plugins/<id>/``.
+
+### `engine_plugin_path(env: Optional[Dict[str, str]] = None) -> Optional[str]`
+
+``ULTRAFAST_PLUGIN_PATH`` for the C# engine: the parent folders of :func:`wheel_plugin_folders` put before the value already in ``env`` (default ``os.environ``), duplicates removed. None when there is nothing to add.
+
 ### `search_paths() -> List[Path]`
 
-Folders searched for plugins, in order.
+Folders searched for plugins, in order (the wheel plugin folders are listed one by one).
 
 ### `installed() -> List[PluginInfo]`
 

@@ -278,9 +278,10 @@ Each folder under `plugins/` holds a `plugin.json` (id, entry class, `requires`)
 
 | module | what it does |
 |---|---|
-| `ultrafast/_native.py` | finds and loads the engine library |
+| `ultrafast/_native.py` | finds and loads the engine library; hands the plugin wheels' folders to the engine (`ULTRAFAST_PLUGIN_PATH`) |
+| `ultrafast/_cli.py` | the `ultrafast` console script of the pip package: runs `bin/cli/ultrafast.dll` with the .NET 10 runtime |
 | `ultrafast/components/` | `optics.py`, `media.py`, `polarisation.py`, `crystals.py`, `fibres.py`, `amplifiers.py`, `splitters.py`: the builders by kind |
-| `ultrafast/laser.py`, `materials.py`, `measured.py`, `plugins.py` | oscillator builders; the material library; recorded data and comparisons; installed plugins and their Python parts |
+| `ultrafast/laser.py`, `materials.py`, `measured.py`, `plugins.py` | oscillator builders; the material library; recorded data and comparisons; installed plugins (folders and plugin wheels, entry points `ultrafast.plugins`) and their Python parts |
 | `ultrafast/plot.py`, `diagram.py`, `cells.py`, `crystal.py` | old import paths kept for compatibility (`plot` plots a results folder; the others forward to `plotting.diagrams`, `calc.cell`, `calc.crystal`) |
 | `ultrafast/calc/coatings.py`, `multipass.py` | coating first numbers; the multipass cell toolkit (pure Python) |
 | `ultrafast/algorithms/` | `zernike.py`, `control.py` (wavefront sensing and control), `holography.py`, `evolution.py` (CMA-ES, genetic algorithm), `sensorless.py`, `optimisation.py` and `retrieval.py` (re-exports of the engine's studies and retrievers) |
