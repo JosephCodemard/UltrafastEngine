@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1249 tests** in 136 classes. **931** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1254 tests** in 137 classes. **933** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -108,6 +108,7 @@ Every C# test of the engine: **1249 tests** in 136 classes. **931** of them chec
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 11 | 8 |
 | [Pedestal decomposition](#pedestaldecompositiontests) | `PedestalDecompositionTests` | 9 | 9 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
+| [Plugin authoring guide](#pluginauthoringtests) | `PluginAuthoringTests` | 5 | 2 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
 | [Nonlinear envelope propagation](#propagationtests) | `PropagationTests` | 11 | 7 |
@@ -1848,6 +1849,18 @@ Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stre
 | `ProfileMode_APrismTiltsTheProfile_ByItsExitAngle` | Snell's law at both faces, exit-angle dispersion by finite difference | 1 % |
 | `ProfileMode_WithoutACarriedProfile_Warns` | -- | -- |
 | `StressDepolarization_DependsOnTheBeam` | gaussian average: D = x^2 / (1 + x^2) / 4, x = C w^2 / (2 r0^2); filled rod (1 - sin C / C) / 4 (Koechner) | 1e-6 |
+
+## PluginAuthoringTests
+
+Plugin authoring guide.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Attenuator_FromAPluginFolder_TransmitsTheGivenFractionOfTheEnergy` | Beer-Lambert: power transmission T leaves T times the input energy | 1e-9 |
+| `Attenuator_OptionIsScannableAndMisspellingsAreReported` | -- | -- |
+| `FlatIndexModelKind_IsCreatedFromJson_AndEvaluatesToTheValue` | a frequency-independent index has no dispersion: GDD of a slab = 0 (fused silica at 1030 nm: about 19 fs^2 per mm) | 1e-12, 1e-3 fs^2 |
+| `Guide_PluginClass_IsTheCompiledSample` | -- | -- |
+| `Guide_PluginJson_NamesTheSamplePlugin` | -- | -- |
 
 ## PluginTests
 

@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Plugin authoring guide checked by running it**
+- **Fixed** (found by building the sample): the C# sample in `docs/reference/writing-plugins.md` did not compile (missing `using UltrafastEngine.Physics;`); the guide also said that `uf.run(..., callbacks=)` registers index, filter and beam callbacks (it takes time responses only: use `uf.Run` and `run.index` / `run.filter` / `run.beam`), had no complete system file to run, no build and layout commands, and one `HintPath` for both frameworks. The GPU note was wrong: linear terms of a plugin element always run on the CPU, with no note.
+- New tests `PluginAuthoringTests` (5) and `python/tests/test_plugin_authoring.py` (3) compile and load the guide's sample (its C# and `plugin.json` blocks must equal the tested files) and check the analytic results: attenuator energy T x input, `flatIndex` zero GDD, user element 0.25 of 1 uJ.
+
 **Plugins by pip extras; the `ultrafast` command in the wheel**
 - **Changed**: `pip install ultrafast-engine` installs the core engine and no plugin. `pip install "ultrafast-engine[coatings,hitran]"` adds exactly the plugins named; `[plugins]` adds all seven, `[all]` adds them with SciencePlots and Pillow. Each plugin is its own platform-independent wheel `ultrafast-engine-<id>` pinned at the engine's version (never typed by users; plugin wheels never depend on the core wheel)
 - **Changed**: the hosted engine (`UltrafastEngine.Native.dll` loaded through clr_loader) no longer compiles plugins in; only the NativeAOT library does (`UF_WITH_*` apply to `PublishAot` only). It loads plugin folders, including the installed plugin wheels (`site-packages/ultrafast_plugins/<id>`, entry points `ultrafast.plugins`), which `ultrafast.plugins` finds and `_native.py` hands to the engine on `ULTRAFAST_PLUGIN_PATH`
