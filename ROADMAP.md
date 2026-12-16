@@ -36,7 +36,28 @@ without writing JSON. It writes and reads the same files as the command line.
 ## Version 1.3.0: full fibre support
 
 Fibre modelling beyond the single-mode elements of 1.0.0: multimode propagation and mode solvers, dispersion that changes along z in one
-element, and a fibre database.
+element, and a fibre database. The nonlinear scattering processes below are planned with this update:
+
+* **Stimulated Raman scattering across separate bands.** A second envelope for a widely spaced Stokes band, driven by the vibrational
+  response of a gas or a fibre. Today the Raman response acts inside one envelope, so a Stokes band far from the pump is not modelled.
+* **Stimulated Brillouin scattering.** The pump travels forward, the Stokes wave backward, and an acoustic envelope couples them. The
+  model covers the power limit of fibre amplifiers and Brillouin compressors. For femtosecond pulses the Brillouin gain is negligible,
+  and the model warns.
+* **Cross-beam energy transfer (two-beam coupling).** Two crossing beams exchange energy through a grating or an ion-acoustic wave. The
+  energy that moves between the beams is booked to the medium.
+
+## Optimisation update (after 1.0.0)
+
+Planned for 1.0.0: a core optimisation library with several solvers, merit functions and a Python override. After 1.0.0 the library
+grows to include:
+
+* Pareto fronts and multi-objective methods.
+* Simulated annealing and integer variables.
+* Adjoint and analytic gradients.
+* Multi-host evaluation.
+* The adaptive-optics optimisers, moved into the same library.
+
+**Recommendation:** build the Pareto front first. Users ask for trade-offs between duration and energy.
 
 ## Also planned (no version yet), in rough order
 

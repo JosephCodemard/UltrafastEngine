@@ -186,6 +186,7 @@ nav:
           - Schemas and migrations: reference/schema.md
           - Plugin system: reference/plugins.md
           - Extending: reference/extending.md
+          - Writing a plugin or element: reference/writing-plugins.md
       - Speed and hardware:
           - Speed and back-ends: reference/speed.md
           - Memory: reference/memory.md

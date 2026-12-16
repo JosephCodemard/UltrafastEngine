@@ -76,6 +76,7 @@ Start with docs/contributing/agents.md (how to drive the engine) and AGENTS.md (
 - [Python API (generated)](docs/reference/python-api.md)
 - [C API (C/C++)](docs/reference/c-api.md)
 - [Extending](docs/reference/extending.md)
+- [Writing and installing your own plugin or element](docs/reference/writing-plugins.md): three levels, a minimal C# plugin with a new element, a Python user element, testing and limits
 
 ## Plugins
 - [Overview](docs/plugins/index.md)
