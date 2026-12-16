@@ -4,10 +4,11 @@ Two back-ends expose the same C API (see ``include/ultrafast.h``):
 
 * **native** -- the NativeAOT library ``ultrafast.dll`` / ``libultrafast.so`` / ``libultrafast.dylib``
   (``dotnet publish src/UltrafastEngine.Native -c Release -r <rid>``), loaded with :mod:`ctypes`.
-  No .NET runtime is needed. This is what wheels ship.
+  No .NET runtime is needed. Plugins only when compiled in (the ``python-native`` release asset; not on PyPI).
 * **hosted** -- the managed ``UltrafastEngine.Native.dll`` (plain ``dotnet build``), loaded through the
   .NET host with ``clr_loader``; the ``[UnmanagedCallersOnly]`` exports are fetched as function pointers.
-  Needs the .NET 10 runtime. Convenient during development (no AOT toolchain required).
+  Needs the .NET 10 runtime. This is what the PyPI wheel ships (no plugin compiled in: plugins come from plugin
+  wheels and folders; :func:`hand_over_plugin_path` passes the wheel plugin folders to the engine).
 
 Search order: ``$ULTRAFAST_LIBRARY`` (a native library or a ``UltrafastEngine.Native.dll``), then
 ``ultrafast/bin/native``, then ``ultrafast/bin/hosted``, then a repository build
@@ -175,6 +176,7 @@ class Library:
         except ImportError as e:  # pragma: no cover
             raise ImportError("The hosted engine needs clr_loader (pip install clr_loader) and the .NET 10 runtime; "
                               "or build the NativeAOT library with tools/build_engine.py --aot.") from e
+        hand_over_plugin_path()
         cfg = path.with_name("UltrafastEngine.Native.runtimeconfig.json")
         self._runtime = clr_loader.get_coreclr(runtime_config=str(cfg))
         load = self._runtime._get_load_func()
@@ -201,6 +203,21 @@ class Library:
             raise RuntimeError("%s is not in the engine library %s, which is older than this Python package. Rebuild it "
                                "(python build/setup.py --python --clean-native) or delete python/src/ultrafast/bin/native "
                                "if a hosted build is newer; ULTRAFAST_LIBRARY selects a library." % (name, self.path)) from None
+
+
+def hand_over_plugin_path() -> None:
+    """Put the plugin wheels' folders (``pip install "ultrafast-engine[coatings]"``) on ``ULTRAFAST_PLUGIN_PATH`` before the
+    managed engine starts, so its plugin search (C# ``PluginManager.SearchPaths``) sees exactly the installed plugin wheels.
+    Subprocesses (the ``ultrafast`` command, the MCP server) inherit it. ``ULTRAFAST_NO_PLUGINS=1`` leaves it unchanged."""
+    if os.environ.get("ULTRAFAST_NO_PLUGINS") == "1":
+        return
+    try:
+        from .plugins import engine_plugin_path
+        value = engine_plugin_path()
+    except Exception:  # noqa: BLE001 -- discovery problems must not stop the engine from loading
+        return
+    if value:
+        os.environ["ULTRAFAST_PLUGIN_PATH"] = value
 
 
 _lib: Optional[Library] = None

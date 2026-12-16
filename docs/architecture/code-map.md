@@ -79,7 +79,6 @@ Paths are under `src/UltrafastEngine.Core/` unless stated. Line counts change; u
 | `build/check_version.py` | the version gate: `collect()` lists every place that carries the version, `check(tag)` returns (version, wheel version, release candidate) or exits; used by `release.yml`, CI and `test_public_docs.py` |
 | `build/example_lint.py`, `docs/examples/_template.md` | Structure and metadata of the examples that have an `example.json` (`lint_folder`); never runs an example and, with `"python": true`, the CLI / Python tabs of "Run it" |
 | `build/readme_snippets.py` | `find_snippets(text) -> list[Snippet]` finds the Python code blocks marked `<!-- snippet -->` (the Python tab of an example README); used by the lint, `build/example_check.py` and `python/tests/test_readme_snippets.py` |
-| `build/sync_roadmap.py` | writes `ROADMAP.md` from `docs/roadmap.md` (`--check` in CI) |
 | `build/setup.py`, `python/tools/build_engine.py`, `install.py` | source builds with plugin choice (CLI, Python hosted / native, C API; `resolve_plugins` follows `plugin.json` `requires`); release install with `PRESETS` |
 | `Gain/`, `Lasers/` | amplifiers; `AseModel.cs` (`AseSpec`, `AseModel`: inter-pulse ASE, both directions, per transverse cell and frequency, at frozen N2; `Rates` feeds `GainCrystal.PumpCw` / `Decay`, `ModeOutput` gives the ASE in the signal mode); `FiberRateEquations.Device.cs`, `GainCrystal.Device.cs` (the same routines offered to a device back-end as jobs before their CPU code runs); `GainElements.ApplyStressPattern` (the four-lobed Jones map); `Oscillator.cs`, `Resonator.cs`, saturable absorbers; `CellMode.cs` (`CellModeSolver.Solve`: Kerr-matched mode of a two-mirror multipass cell (MPC), command `cellMode`) |
 | `Materials/` | index models, the library, Raman; the catalogue (`Catalogue.cs`) with the numbers and their sources (`Data/materials/`) |
@@ -281,9 +280,10 @@ Each folder under `plugins/` holds a `plugin.json` (id, entry class, `requires`)
 
 | module | what it does |
 |---|---|
-| `ultrafast/_native.py` | finds and loads the engine library |
+| `ultrafast/_native.py` | finds and loads the engine library; hands the plugin wheels' folders to the engine (`ULTRAFAST_PLUGIN_PATH`) |
+| `ultrafast/_cli.py` | the `ultrafast` console script of the pip package: runs `bin/cli/ultrafast.dll` with the .NET 10 runtime |
 | `ultrafast/components/` | `optics.py`, `media.py`, `polarisation.py`, `crystals.py`, `fibres.py`, `amplifiers.py`, `splitters.py`: the builders by kind |
-| `ultrafast/laser.py`, `materials.py`, `measured.py`, `plugins.py` | oscillator builders; the material library; recorded data and comparisons; installed plugins and their Python parts |
+| `ultrafast/laser.py`, `materials.py`, `measured.py`, `plugins.py` | oscillator builders; the material library; recorded data and comparisons; installed plugins (folders and plugin wheels, entry points `ultrafast.plugins`) and their Python parts |
 | `ultrafast/plot.py`, `diagram.py`, `cells.py`, `crystal.py` | old import paths kept for compatibility (`plot` plots a results folder; the others forward to `plotting.diagrams`, `calc.cell`, `calc.crystal`) |
 | `ultrafast/calc/coatings.py`, `multipass.py` | coating first numbers; the multipass cell toolkit (pure Python) |
 | `ultrafast/algorithms/` | `zernike.py`, `control.py` (wavefront sensing and control), `holography.py`, `evolution.py` (CMA-ES, genetic algorithm), `sensorless.py`, `optimisation.py` and `retrieval.py` (re-exports of the engine's studies and retrievers) |

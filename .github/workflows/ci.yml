@@ -94,7 +94,6 @@ jobs:
           python build/example_lint.py
           python build/style_lint.py
           python build/sync_skills.py --check
-          python build/sync_roadmap.py --check
           python build/check_version.py
       - name: Docs, 0 warnings
         run: python -m mkdocs build --strict
@@ -221,6 +220,28 @@ jobs:
       - name: Python tests
         working-directory: python
         run: PYNLO_SRC=$PWD/third_party/pynlo/src ULTRAFAST_SLOW=1 python -m pytest -q tests
+
+  wheel-install:
+    name: Wheels in fresh environments and the installers (coatings-only install)
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Build the core wheel and the seven plugin wheels
+        run: python build/package.py --python --plugins all --platform portable --no-archive --out dist
+      - name: Install pytest
+        run: python -m pip install pytest
+      - name: pip extras, install.py --find-links, install.sh and install.py from a release folder, each in a fresh virtual environment
+        run: |
+          UF_WHEEL_DIR="$(echo "$PWD"/dist/UltrafastEngine-*-portable/python)" python -m pytest -q python/tests/test_packaging_wheels.py python/tests/test_packaging_installers.py
+        env: { PYTHONDONTWRITEBYTECODE: "1" }
 
   coverage-csharp:
     # The not-slow C# tests took 102 minutes in one job under dotnet-coverage (instrumentation makes them about 3 times slower); five shards
@@ -389,7 +410,6 @@ jobs:
           python build/example_lint.py
           python build/style_lint.py
           python build/sync_skills.py --check
-          python build/sync_roadmap.py --check
           python build/check_version.py
       - name: Docs, 0 warnings
         run: python -m mkdocs build --strict

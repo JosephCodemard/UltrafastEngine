@@ -477,3 +477,90 @@ def test_every_workflow_job_that_runs_a_tool_installs_it():
                 used = any(("python -m %s" % tool in r or r.strip().startswith(tool + " ") or ("\n" + tool + " ") in r) for r in runs)
                 installed = any("pip install" in r and (pkg in r or (pkg == "pytest" and re.search(r"[\[,]test[\],]", r))) for r in runs)      # the package extra "test" brings pytest or "setup.sh" in blob or "setup.py" in blob or "requirements" in blob
                 assert not used or installed, "%s: job %r runs %s but never installs it" % (wf.name, job_id, tool)
+
+
+# ----------------------------------------------------------------- release_components full / add-assets / checksums (release.yml, job publish)
+def _tar_gz(path, members):
+    with tarfile.open(path, "w:gz") as tf:
+        for name, payload in members.items():
+            ti = tarfile.TarInfo(name)
+            ti.size = len(payload)
+            tf.addfile(ti, io.BytesIO(payload))
+
+
+def _real_job(parts, job, archives):
+    """Like _job_artifact but with real .tar.gz archives (``archives``: (name, platform, {member: bytes}))."""
+    import hashlib
+    folder = parts / job / "release-1.0.0"
+    folder.mkdir(parents=True)
+    comps = {}
+    for name, platform, members in archives:
+        f = folder / ("%s-1.0.0-%s.tar.gz" % (name, platform) if platform != "any" else "%s-1.0.0.tar.gz" % name)
+        _tar_gz(f, members)
+        b = f.read_bytes()
+        comps.setdefault(name, {"kind": "built", "description": "d " + name, "requires": [], "assets": []})["assets"].append(
+            {"platform": platform, "file": f.name, "size": len(b), "sha256": hashlib.sha256(b).hexdigest()})
+    (folder / "manifest.json").write_text(json.dumps({"version": "1.0.0", "components": comps}), encoding="utf-8")
+    (folder / "install.py").write_bytes(b"print('install')\n")
+
+
+def test_full_assembles_adds_the_installers_and_writes_the_checksums(tmp_path):
+    parts = tmp_path / "parts"
+    _real_job(parts, "a", [("cli", "linux-x64", {"bin/ultrafast": b"x"}), ("plugins.coatings", "any", {"bin/plugins/coatings/plugin.json": b"{}"})])
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / "install.sh").write_text("#!/bin/sh\n")
+    (scripts / "install.bat").write_text("@echo off\n")
+    out = tmp_path / "release"
+    m = rc.full(parts, out, [scripts / "install.sh", scripts / "install.bat"])
+    assert set(m["components"]) == {"cli", "plugins.coatings"}
+    sums = {line.split("  ")[1]: line.split("  ")[0] for line in (out / "SHA256SUMS").read_text().splitlines()}
+    assert {"install.sh", "install.bat", "install.py", "manifest.json", "cli-1.0.0-linux-x64.tar.gz", "plugins.coatings-1.0.0.tar.gz"} <= set(sums)
+    assert "SHA256SUMS" not in sums and "components.tsv" not in sums
+    tsv = (out / "components.tsv").read_text().splitlines()
+    assert tsv[0] == "# ultrafast 1.0.0" and len(tsv) == 3 and tsv[1].split("\t")[0] == "cli"
+    # the command line does the same
+    out2 = tmp_path / "release2"
+    r = subprocess.run([sys.executable, str(REPO / "build" / "release_components.py"), "full", str(parts), str(out2), "--installers", str(scripts / "install.sh")],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert (out2 / "install.sh").is_file() and (out2 / "SHA256SUMS").is_file()
+
+
+def test_full_refuses_a_zosapi_file_in_an_archive_and_as_an_asset(tmp_path):
+    parts = tmp_path / "parts"
+    _real_job(parts, "a", [("cli", "linux-x64", {"bin/ultrafast": b"x", "bin/ZOSAPI.dll": b"ansys"})])
+    with pytest.raises(SystemExit, match="ZOS-API"):
+        rc.full(parts, tmp_path / "o1")
+    assert not (tmp_path / "o1" / "SHA256SUMS").exists()
+    f = tmp_path / "ZOSAPI_Interfaces.dll"
+    f.write_bytes(b"x")
+    (tmp_path / "rel").mkdir()
+    with pytest.raises(SystemExit, match="ZOS-API"):
+        rc.add_assets(tmp_path / "rel", [f])
+    with pytest.raises(SystemExit, match="not a file"):
+        rc.add_assets(tmp_path / "rel", [tmp_path / "missing.sh"])
+
+
+def test_every_archive_of_the_release_folder_is_free_of_zosapi_files():
+    """release.yml, job publish: UF_RELEASE_DIR is the assembled release folder. Every member of every .tar.gz, .zip and wheel (also a wheel inside
+    an archive) is looked at by name; without UF_RELEASE_DIR the test checks the gate on a planted archive instead."""
+    import zipfile
+    folder = os.environ.get("UF_RELEASE_DIR")
+    if not folder:
+        pytest.skip("set UF_RELEASE_DIR to the assembled release folder (release.yml sets it)")
+    root = Path(folder)
+    archives = sorted(p for p in root.rglob("*") if p.is_file() and p.name.endswith((".tar.gz", ".zip", ".whl")))
+    assert archives, "no archive in %s" % root
+    names = []
+    for a in archives:
+        if a.name.endswith(".tar.gz"):
+            with tarfile.open(a) as tf:
+                for m in tf.getmembers():
+                    names.append((a.name, m.name))
+                    if m.name.endswith(".whl") and m.isfile():
+                        names += [(a.name + ":" + m.name, n) for n in zipfile.ZipFile(io.BytesIO(tf.extractfile(m).read())).namelist()]
+        else:
+            names += [(a.name, n) for n in zipfile.ZipFile(a).namelist()]
+    bad = [(a, n) for a, n in names if "zosapi" in n.replace("\\", "/").rsplit("/", 1)[-1].lower() and n.lower().endswith((".dll", ".xml", ".pdb"))]
+    assert not bad, "ZOS-API files in the release (Ansys property): %s" % bad

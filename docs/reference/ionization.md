@@ -244,7 +244,6 @@ focused; for paraxial beams it agrees with the envelope model.
   lower bound where both fields are strong; each field's avalanche follows its own intensity; a prepared density
   (`electronDensityM3`) is counted once; the Drude response is applied at each field's carrier, not frequency by
   frequency; the plasma is made by the pulse as it is at each z (no memory between steps), as in bulk elements. A 1-D
-  crystal with a plasma runs on a GPU in double precision; a spatial one runs on the CPU (spatial χ(2) is not on the
-  device yet).
+  or spatial crystal with a plasma runs on a GPU in double precision, also under `mixed` (a note says so).
 * The solid ionisation data (band gaps, masses, densities, times) are `unverified` catalogue values;
   `physics.strictMaterials` refuses them ([strict mode](materials.md#strict-mode)).

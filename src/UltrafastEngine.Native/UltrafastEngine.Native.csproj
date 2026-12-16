@@ -32,40 +32,43 @@
   <ItemGroup>
     <ProjectReference Include="..\UltrafastEngine.Core\UltrafastEngine.Core.csproj" />
   </ItemGroup>
-  <!-- The GPU plugin is compiled in and registered at load (the NativeAOT library cannot load plugin folders).
-       build/package.py sets UF_WITH_GPU=false when the gpu plugin is not selected. -->
-  <PropertyGroup Condition="'$(UF_WITH_GPU)' != 'false'">
+  <!-- Plugins compiled in: only into the NativeAOT library (PublishAot, i.e. `dotnet publish -r <rid>` without UF_NO_AOT), which
+       cannot load plugin folders. The hosted build (UF_NO_AOT=true, or any build without a runtime identifier) never compiles
+       plugins in: it loads plugin folders (bin/hosted/plugins, ULTRAFAST_PLUGIN_PATH, the user folder), so a pip install has
+       exactly the plugins whose wheels are installed (docs/install.md).
+       The GPU plugin; build/package.py sets UF_WITH_GPU=false when the gpu plugin is not selected. -->
+  <PropertyGroup Condition="'$(UF_WITH_GPU)' != 'false' AND '$(PublishAot)' == 'true'">
     <DefineConstants>$(DefineConstants);UF_WITH_GPU</DefineConstants>
   </PropertyGroup>
-  <ItemGroup Condition="'$(UF_WITH_GPU)' != 'false'">
+  <ItemGroup Condition="'$(UF_WITH_GPU)' != 'false' AND '$(PublishAot)' == 'true'">
     <ProjectReference Include="..\..\plugins\gpu\src\UltrafastEngine.Plugins.Gpu.csproj" />
   </ItemGroup>
   <!-- The hitran plugin (gas lines) likewise; UF_WITH_HITRAN=false leaves it out. -->
-  <PropertyGroup Condition="'$(UF_WITH_HITRAN)' != 'false'">
+  <PropertyGroup Condition="'$(UF_WITH_HITRAN)' != 'false' AND '$(PublishAot)' == 'true'">
     <DefineConstants>$(DefineConstants);UF_WITH_HITRAN</DefineConstants>
   </PropertyGroup>
-  <ItemGroup Condition="'$(UF_WITH_HITRAN)' != 'false'">
+  <ItemGroup Condition="'$(UF_WITH_HITRAN)' != 'false' AND '$(PublishAot)' == 'true'">
     <ProjectReference Include="..\..\plugins\hitran\src\UltrafastEngine.Plugins.Hitran.csproj" />
   </ItemGroup>
   <!-- The ao plugin (deformable mirror, SLM, spectral shaper, AOPDF) likewise; UF_WITH_AO=false leaves it out. -->
-  <PropertyGroup Condition="'$(UF_WITH_AO)' != 'false'">
+  <PropertyGroup Condition="'$(UF_WITH_AO)' != 'false' AND '$(PublishAot)' == 'true'">
     <DefineConstants>$(DefineConstants);UF_WITH_AO</DefineConstants>
   </PropertyGroup>
-  <ItemGroup Condition="'$(UF_WITH_AO)' != 'false'">
+  <ItemGroup Condition="'$(UF_WITH_AO)' != 'false' AND '$(PublishAot)' == 'true'">
     <ProjectReference Include="..\..\plugins\ao\src\UltrafastEngine.Plugins.Ao.csproj" />
   </ItemGroup>
   <!-- The coatings plugin (multilayer analysis) likewise; UF_WITH_COATINGS=false leaves it out. -->
-  <PropertyGroup Condition="'$(UF_WITH_COATINGS)' != 'false'">
+  <PropertyGroup Condition="'$(UF_WITH_COATINGS)' != 'false' AND '$(PublishAot)' == 'true'">
     <DefineConstants>$(DefineConstants);UF_WITH_COATINGS</DefineConstants>
   </PropertyGroup>
-  <ItemGroup Condition="'$(UF_WITH_COATINGS)' != 'false'">
+  <ItemGroup Condition="'$(UF_WITH_COATINGS)' != 'false' AND '$(PublishAot)' == 'true'">
     <ProjectReference Include="..\..\plugins\coatings\src\UltrafastEngine.Plugins.Coatings.csproj" />
   </ItemGroup>
   <!-- The fitting plugin (transform elements, fits, backward propagation) likewise; UF_WITH_FITTING=false leaves it out. -->
-  <PropertyGroup Condition="'$(UF_WITH_FITTING)' != 'false'">
+  <PropertyGroup Condition="'$(UF_WITH_FITTING)' != 'false' AND '$(PublishAot)' == 'true'">
     <DefineConstants>$(DefineConstants);UF_WITH_FITTING</DefineConstants>
   </PropertyGroup>
-  <ItemGroup Condition="'$(UF_WITH_FITTING)' != 'false'">
+  <ItemGroup Condition="'$(UF_WITH_FITTING)' != 'false' AND '$(PublishAot)' == 'true'">
     <ProjectReference Include="..\..\plugins\fitting\src\UltrafastEngine.Plugins.Fitting.csproj" />
   </ItemGroup>
   <ItemGroup>

@@ -5,7 +5,9 @@ from pathlib import Path
 import pytest
 
 SRC = Path(__file__).resolve().parents[1] / "src"
-if str(SRC) not in sys.path:
+# ULTRAFAST_TEST_INSTALLED=1: test the packages installed in this environment (pip, install.py), not the repository folders
+INSTALLED = os.environ.get("ULTRAFAST_TEST_INSTALLED") == "1"
+if not INSTALLED and str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 

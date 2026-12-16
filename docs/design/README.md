@@ -16,7 +16,7 @@ is in the rest of `docs/`: [capabilities and limitations](../capabilities.md), t
 
 Rules:
 
-* One fact lives in one file. The public roadmap (`docs/roadmap.md`, copied to `ROADMAP.md`) is the user-facing summary of
+* One fact lives in one file. The public roadmap (`docs/roadmap.md`) is the user-facing summary of
   `future-plugins.md`; `docs/capabilities.md` is the user-facing summary of `limitations.md`.
 * An open item lives in `limitations.md` (a limit of the engine) or `future-plugins.md` (a design that is not scheduled). Scheduled work
   is not recorded here; `history.md` records what was built.

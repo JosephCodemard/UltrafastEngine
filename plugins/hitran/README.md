@@ -1,5 +1,7 @@
 # hitran plugin
 
+Install: `pip install "ultrafast-engine[hitran]"`, or from a release `sh install.sh --plugins hitran` (Windows: `install.bat --plugins hitran`) or `python install.py --include python --plugins hitran`. Details: [docs/install.md](../../docs/install.md).
+
 Line-by-line absorption and dispersion of air (H2O, CO2, O2) from HITRAN line lists, as the index model `"kind": "hitran"`.
 Docs: [docs/plugins/hitran.md](../../docs/plugins/hitran.md). Delayed light: [docs/reference/delayed-light.md](../../docs/reference/delayed-light.md).
 

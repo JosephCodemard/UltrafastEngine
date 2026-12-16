@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1287 tests** in 141 classes. **969** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1254 tests** in 137 classes. **933** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -15,7 +15,6 @@ Every C# test of the engine: **1287 tests** in 141 classes. **969** of them chec
 | [Photo-ionisation and plasma](#birthphasetests) | `BirthPhaseTests` | 7 | 7 |
 | [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 13 | 9 |
 | [Branched systems: ports, graph compiler, interference, loops](#branchingtests) | `BranchingTests` | 19 | 8 |
-| [Kerr lens of the 1-D beam](#carriedbeamelementstests) | `CarriedBeamElementsTests` | 4 | 4 |
 | [Carried transverse profile through thin elements (area convention, curved interface, coating)](#carriedprofiletests) | `CarriedProfileTests` | 3 | 3 |
 | [Grids: the co-moving frame and the carrier](#carrierframetests) | `CarrierFrameTests` | 5 | 5 |
 | [Carrier-resolved XPW: the vector real-field model with cubic chi(3) anisotropy against the envelope model](#carrierxpwtests) | `CarrierXpwTests` | 7 | 7 |
@@ -38,7 +37,6 @@ Every C# test of the engine: **1287 tests** in 141 classes. **969** of them chec
 | [Coatings: nonlinear coating on a core mirror or interface (coating.nonlinear)](#coatingmirrornonlineartests) | `CoatingMirrorNonlinearTests` | 10 | 10 |
 | [Coatings: Level 1 nonlinear coating (K8a)](#coatingnonlineartests) | `CoatingNonlinearTests` | 7 | 7 |
 | [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
-| [Nonlinear coating on a carried transverse profile: the pointwise thin screen (Kerr lens, radial B, radial carriers)](#coatingscreentests) | `CoatingScreenTests` | 9 | 9 |
 | [Coatings: Level 1 on slow stacks (stack group delay against the pulse)](#coatingstacktimetests) | `CoatingStackTimeTests` | 5 | 5 |
 | [Coatings: Level 1 nonlinear coating with two polarisations (B1)](#coatingtwopolarisationtests) | `CoatingTwoPolarisationTests` | 12 | 12 |
 | [Coatings: validation levels 2 and 3 of the nonlinear coating (K9)](#coatingvalidationtests) | `CoatingValidationTests` | 6 | 6 |
@@ -47,13 +45,11 @@ Every C# test of the engine: **1287 tests** in 141 classes. **969** of them chec
 | [CPU FFTs and compute back-ends](#computetests) | `ComputeTests` | 5 | 1 |
 | [Core sweep: element keys that override the material's must be read from the element itself](#coresweeptests) | `CoreSweepTests` | 5 | 5 |
 | [Crystal chains and phase-matching limits: SHG to THG, length against bandwidth](#crystalchaintests) | `CrystalChainTests` | 16 | 16 |
-| [Curved end faces in the tracked beam: surface power, Coddington astigmatism, cylindrical faces, errors](#curvedfacetests) | `CurvedFaceTests` | 22 | 22 |
+| [Curved end faces in the tracked beam: surface power, Coddington astigmatism, cylindrical faces, errors](#curvedfacetests) | `CurvedFaceTests` | 19 | 19 |
 | [Delayed light: the tail ledger, ghosts, echoes, coating ripple, scatter, detectors](#delayedlighttests) | `DelayedLightTests` | 34 | 12 |
 | [Cameras, wavefront sensor, Wigner and space-time probes](#diagnosticstests) | `DiagnosticsTests` | 5 | 4 |
 | [Diffraction by apertures](#diffractiontests) | `DiffractionTests` | 8 | 6 |
 | [Environment setting: gas, pressure, humidity, regions](#environmenttests) | `EnvironmentTests` | 9 | 3 |
-| [Conic face sag and the conicConstant key](#facesagtests) | `FaceSagTests` | 7 | 7 |
-| [Curved faces and conic mirrors as sag phase screens on the transverse field; glass thickness profile for n2](#facescreentests) | `FaceScreenTests` | 9 | 9 |
 | [Element faces: coated and bare end faces of bulk pieces, crystals, gain media, amplifiers, lenses, waveplates, Faraday rotators, polarisers and plates](#facetests) | `FaceTests` | 16 | 16 |
 | [Element faces: tilted and Brewster faces, wedges, prism faces; amplifier faces in the reported phase and the time window](#facetilttests) | `FaceTiltTests` | 14 | 14 |
 | [Fibres: frequency-dependent effective area and shock time](#fibermodeareatests) | `FiberModeAreaTests` | 7 | 7 |
@@ -72,7 +68,6 @@ Every C# test of the engine: **1287 tests** in 141 classes. **969** of them chec
 | [Foundations: JSON, expressions, NPZ, FFT, dispersion maths, materials, Fresnel, thin films, Treacy](#foundationtests) | `FoundationTests` | 11 | 7 |
 | [Fitting plugin: free-carrier long-window warning](#freecarrierwindowwarningtests) | `FreeCarrierWindowWarningTests` | 4 | 4 |
 | [FROG geometries: PG, SD, XFROG, kind inference](#frogkindstests) | `FrogKindsTests` | 5 | 5 |
-| [Gain media and amplifiers](#gainbintegraltests) | `GainBIntegralTests` | 6 | 6 |
 | [Gain catalogue consistency (Fuchtbauer-Ladenburg)](#gaincatalogueconsistencytests) | `GainCatalogueConsistencyTests` | 2 | 2 |
 | [Gain media, pumping, thermal lens and position-dependent properties](#gaintests) | `GainTests` | 10 | 6 |
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
@@ -113,6 +108,7 @@ Every C# test of the engine: **1287 tests** in 141 classes. **969** of them chec
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 11 | 8 |
 | [Pedestal decomposition](#pedestaldecompositiontests) | `PedestalDecompositionTests` | 9 | 9 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
+| [Plugin authoring guide](#pluginauthoringtests) | `PluginAuthoringTests` | 5 | 2 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
 | [Nonlinear envelope propagation](#propagationtests) | `PropagationTests` | 11 | 7 |
@@ -331,24 +327,13 @@ Branched systems: ports, graph compiler, interference, loops.
 | `UnusedPorts_RaiseAlerts_AndBecomeVirtual_UnlessDeclared` | -- | -- |
 | `Validate_PrintsTheGraph` | -- | -- |
 
-## CarriedBeamElementsTests
-
-Kerr lens of the 1-D beam.
-
-| test | reference | tolerance |
-|---|---|---|
-| `Amplifier_WithTheTrackedBeam_UsesTheCarriedKerrLensedBeam` | the same run with modeRadiusM equal to the carried Kerr-lensed beam's radius where the amplifier starts | 1e-9 (the same radius); the compile-time tracked beam differs by more than 5 % in B |
-| `Crystal_WithTheTrackedBeam_UsesTheCarriedKerrLensedBeam` | the same run with the carried Kerr-lensed beam (q at the crystal's entrance, r.CarriedBeams of the gap, as a Gaussian in the crystal's tracking index) given as the crystal's own beam | 1e-9 (the same beam model, so the same arithmetic); the compile-time tracked beam differs by more than 5 % |
-| `ElementsWithTheirOwnBeam_IgnoreTheCarriedBeam` | an element's own beam is kept: a thin lens before it changes the carried beam but not the pulse, so its result must not change | 1e-12; with the tracked beam the same lens change moves the gain medium's B by more than 5 % |
-| `Gain_WithTheTrackedBeam_UsesTheCarriedKerrLensedBeam` | the same run with modeRadiusM equal to the carried Kerr-lensed beam's radius where the medium starts (the radius a 1-D gain medium takes from the tracked beam) | 1e-9 (the same radius); the compile-time tracked beam differs by more than 5 % in B |
-
 ## CarriedProfileTests
 
 Carried transverse profile through thin elements (area convention, curved interface, coating).
 
 | test | reference | tolerance |
 |---|---|---|
-| `CoatingOperator_KeepsTheCarriedProfileExact_UnlessTheAreaIsGiven` | definition: without an explicit area the Level 1 coating operator runs as a pointwise thin screen on an exact carried profile (the profile stays exact, origin = the operator's element); with an explicit area (beamRadiusM) it applies one Kerr phase to the whole beam and marks the profile not exact, with a note | -- |
+| `CoatingOperator_MarksTheCarriedProfile_NotExact_WithANote` | definition: the Level 1 coating operator applies one Kerr phase to the whole beam (no coating Kerr lens), so the carried profile leaves marked not exact, with a note on the element | -- |
 | `KerrOperator_WithACarriedGaussianProfile_GivesTheOnAxisPeakB_AsWithTheBeamRadius` | peak intensity of a Gaussian beam I0 = 2 P / (pi w^2) (Siegman, Lasers, ch. 17), so the on-axis B of a thin Kerr layer is k0 n2 L P / (pi w^2 / 2); the same as with beamRadiusM (the beam models' convention) | 1e-4 relative (radial: on-axis value from the Hankel coefficients; cartesian: the grid point on the axis) |
 | `RefractingInterface_WithARadius_CurvesTheCarriedProfileLikeTheTrackedBeam` | paraxial refracting surface (reduced ABCD [[1, 0], [-(n2 - n1) / R, 1]], Siegman, Lasers, ch. 15): a flat wavefront leaves with radius R_w = -n2 R / (n2 - n1); the carried profile's quadratic phase n2 k0 r^2 / (2 R_w) equals the tracked beam's curvature | 1e-6 relative (exact quadratic phase; least-squares fit inside the 1/e^2 radius) |
 
@@ -684,22 +669,6 @@ Fitting plugin: coating operators and hold.
 | `Resonance_ImpulseResponse_IsZeroBeforeZeroAndTheAnalyticExponentialAfter` | a causal response is analytic in the upper half plane: the Lorentzian all-pass (x - ig)/(x + ig) has h(t) = -2g exp(-g t) for t > 0 and nothing before | 1e-3 of the peak (band-limited sum) |
 | `Resonance_WithReflectanceDip_StaysCausal` | Lorentz oscillator + all-pass: Kramers-Kronig consistent amplitude and phase | 1e-3 of the peak |
 
-## CoatingScreenTests
-
-Nonlinear coating on a carried transverse profile: the pointwise thin screen (Kerr lens, radial B, radial carriers).
-
-| test | reference | tolerance |
-|---|---|---|
-| `Carriers_RadialDensity_FollowsTheIntensityToThePowerK` (slow) | K-photon carriers below depletion: rho = sigma_K rho_N integral I^K dt, so rho(r) = rho0 (I(r) / I0)^K at every point; for a Gaussian beam rho ~ exp(-2 K r^2 / w^2), 1/e radius w / sqrt(2 K) | 1e-6 relative per point; carrierRadiusM 1e-5 against w / sqrt(2 K) exp(K r0^2 / w^2) (the grid's largest density is at its first radius r0, not on the axis) |
-| `CoreMirror_LevelOneAndAHalf_OnACarriedProfile_RunsAsAPointwiseScreen` | definition: a core mirror with coating.nonlinear (a 25-layer quarter-wave stack, Level 1.5 carriers) and no explicit area runs the pointwise screen on an exact carried profile: the profile stays exact with origin = the mirror, the summary has the on-axis B, the Kerr lens, the radial carrier numbers; the stack and the depth fields are solved once per bounce | -- |
-| `Cost_OfOneBounce_IsMeasured` | measurement (no reference value): the cost of the pointwise screen, M x the 1-D thin segment per bounce | -- |
-| `Energy_IsConservedPerPointByTheKerrScreen_AndBookedWithCarriers` (slow) | conservation: a Kerr phase (no self-steepening, flat n2 Leff) keeps \|A(t)\| at every point; with carriers the energy taken out is booked: out + absorbed = in | Kerr: 1e-12 per point, 1e-10 total; carriers: 1e-9 of the input energy |
-| `KerrOperator_OnACarriedProfile_RunsThePointwiseScreen` | definition: the plain kerr operator on an exact carried profile runs the same pointwise screen (S0 decision closed): the profile stays exact and its on-axis phase is B0 | kerrBRad 1e-4; Kerr-lens focal length 1e-3 |
-| `KerrScreen_PhaseAtEveryPoint_IsB0TimesTheLocalIntensity` (slow) | thin Kerr layer without dispersion or self-steepening: A(t) -> A(t) exp(i k0 n2L I(t)), so the phase at the pulse peak of each grid point is B0 I(r) / I0 (B0 = k0 n2L I0); the Gaussian profile gives I(r) / I0 = exp(-2 r^2 / w^2) | 1e-10 of B0 against k0 n2L I_m (the point's own intensity); 1e-6 for I_m / I0 against exp(-2 r^2 / w^2) (sampling of the profile on the Hankel grid) |
-| `KerrScreen_PlusAGap_GivesTheSecondMomentRadiusOfTheEquivalentThinLens` | paraxial moment theorem (Siegman, Lasers, ch. 17; Vlasov, Petrishchev & Talanov 1971): after a thin phase screen <r^2>(z) = <r^2>0 + (2 z / k) <r dphi/dr> + O(z^2), the average over the beam's energy in r and t (the spectrally weighted moment, by Parseval); for phi = B0 p(t) exp(-2 r^2 / w^2) on a Gaussian beam and a Gaussian pulse (power shape p) <r dphi/dr> = -(B0 / 2) (integral p^2 / integral p) = -B0 / (2 sqrt 2), the value of a thin lens of focal length 4 sqrt(2) f (f = k w^2 / (4 B0), the near-axis lens at the pulse peak); the O(z^2) terms differ by O(B0^2) | 1e-3 relative on the second-moment radius after a gap of one Rayleigh length (B0 = 0.05, 48 stored frequencies) |
-| `KerrScreen_PointNearTheAxis_EqualsTheOneDimensionalRunAtItsIntensity` (slow) | scaling invariance of the 1-D envelope equation: A -> c A with area -> c^2 area gives the same intensity and the output c A'; so the point nearest the axis equals the 1-D run of the pulse at the area 1 / \|P_m\|^2 (its intensity) | 1e-10 of the peak field |
-| `KerrScreen_QuadraticPhaseNearTheAxis_GivesTheKerrLensFocalLength` (slow) | phi(r) = B0 exp(-2 r^2 / w^2) = B0 - 2 B0 r^2 / w^2 + O(r^4) = -k r^2 / (2 f) near the axis, so f = k w^2 / (4 B0) (k = omega_0 / c in vacuum; focusing phase as TransverseOps.ApplyLens) | 1e-3 relative (least-squares fit a + c r^2 + d r^4 over r < 0.1 w); the reported coatingKerrLensFocalLengthM 1e-3 |
-
 ## CoatingStackTimeTests
 
 Coatings: Level 1 on slow stacks (stack group delay against the pulse).
@@ -855,15 +824,12 @@ Curved end faces in the tracked beam: surface power, Coddington astigmatism, cyl
 | `CarriedKerrBeam_LeavesThroughTheCurvedBackFace` | The Kerr-lensed exit beam inside (q^ from the lensed radius, slope and Lambda: 1 / q^ = n w'/w - i n Lambda / w^2) leaves through the curved back face by its paraxial matrix 1 / q^' = 1 / q^ - (n_air - n) / R2; P -> 0: the carried beam is the tracked one | 1e-7 (P -> 0, RK4 against ABCD); 1e-10 (the back face's matrix on the lensed exit) |
 | `ConvexFrontFace_FocusesTheBeam_ByTheImagingEquation` | Paraxial refraction at a sphere, n2 / s2 - n1 / s1 = (n2 - n1) / R (Born & Wolf 4.4): reduced q^ = q / n obeys 1 / q^' = 1 / q^ - (n2 - n1) / R; flat back face keeps q^ | 1e-12 |
 | `CrystalBehindACurvedFace_GetsTheFocusedBeam` | Paraxial refraction at a sphere (Born & Wolf 4.4): the crystal's beam model starts behind the curved front face, reduced 1 / q^' = 1 / q^ - (n - n_air) / R, then q^(z) = q^' + z / n | 1e-12 |
-| `CurvedFaces_BeforeASpatialGrid_AreNotedNotWarned` | Behaviour: a 1-D bulk element's curved faces leave a carried profile to be rescaled from the tracked beam, which includes them (a note, no warning); a spatial bulk element takes them as sag screens; a lens with radii applies its faces' sag screens to the profile; flat faces say nothing | -- |
+| `CurvedFaces_OnASpatialGrid_OrBeyondTheCriticalAngle_AreWarnings` | input validation: curved faces act on the tracked beam only (a spatial grid is warned about); total internal reflection at a curved face is warned about, not given a sagittal-only power | message |
 | `CurvedFaces_OnPlatesPrismsAmplifiersAndZeroRadius_AreErrors` | input validation | message |
-| `CurvedFaces_TiltedOnASpatialGrid_OrBeyondTheCriticalAngle_AreWarnings` | input validation: tilted curved faces on a spatial grid act on the tracked beam only (warned about); untilted ones are sag screens (no warning); total internal reflection at a curved face is warned about, not given a sagittal-only power | message |
 | `CylindricalFace_FocusesOnlyOnePlane` | A cylindrical face has power in one plane only: radiusOfCurvatureXM gives the x plane the sphere's imaging equation and leaves y free | 1e-12 |
-| `GainBehindATiltedFace_UsesTheMagnifiedModeArea` | Tilted-interface magnification cos(theta2) / cos(theta1) of the tangential radius (Kogelnik et al., IEEE JQE 8, 373 (1972)): the gain element's signal mode radius sqrt(wx wy) behind a tilted front face is sqrt(a) w, so its SPM B-integral (k0 n2 / A int P dz, A = pi w^2 / 2) falls by 1 / a against the same medium at normal incidence -- with unit gain (P constant) and with inversion 0 (reabsorption, P decaying as exp(-alpha z): the exponential-mean B is linear in P0 / A whatever the SPM sub-step count) | 1e-5 (a 1 ps pulse: the dispersion acting on the SPM chirp, which lowers the peak power in proportion to B and so differs between the two B values, stays below 3e-6; before S2.7 the rectangle rule moved the absorbing ratio by 1.2 %) |
+| `GainBehindATiltedFace_UsesTheMagnifiedModeArea` | Tilted-interface magnification cos(theta2) / cos(theta1) of the tangential radius (Kogelnik et al., IEEE JQE 8, 373 (1972)): the gain element's signal mode radius sqrt(wx wy) behind a tilted front face is sqrt(a) w, so its SPM B-integral (k0 n2 P L / A, A = pi w^2 / 2) falls by 1 / a against the same medium at normal incidence | 5e-4 (the tilted path's angular dispersion changes the peak power by 1e-4; unit small-signal gain keeps the power constant along the medium) |
 | `GaussianOverlap_MatchesTheClosedForms` | Gaussian mode overlap eta = 4 Im(p1) Im(p2) / \|p1 - conj(p2)\|^2, p = 1 / q (Kogelnik, Appl. Opt. 4, 1562 (1965)): flat coincident waists 1 and 1.5 mm give 4 / (2/3 + 3/2)^2 = 0.8521; equal waists displaced by dz give 1 / (1 + (dz / 2 zR)^2) | 1e-12 |
-| `GhostOfABrewsterElementWithACurvedBackFace_MatchesAHandAbcd` | Brewster-cut element with a curved back face, by hand ABCD in reduced units (Kogelnik et al., IEEE JQE 8, 373 (1972)): the flat front face at Brewster's angle scales the tangential q^ by (cos th2 / cos th1)^2 (sagittal unchanged), the beam crosses its path L (lengthM, the carrier's path; the plate thickness is L cos th2) as L / n in both axes; the ghost reflects from the back face at th2 inside with C = 2 n / (R cos th2) tangential and 2 n cos th2 / R sagittal, crosses L / n, reflects from the flat front face, crosses L / n; overlap (eta_x eta_y)^(1/4) times the sideways shift 2 L cos th2 tan th2 cos th1 (GhostTerm.Overlap) | 1e-10 |
 | `GhostOfAMeniscus_HasTheQMismatchOverlap_AndTheBudgetCloses` | ghost of a meniscus by hand ABCD in reduced units: main beam at the back vertex (front face 1 / q^' = 1 / q^ - (n - n_air) / R1, L / n); ghost = back face as a mirror from inside C = +2 n / R2, L / n, front face as a mirror C = -2 n / R1, L / n (per order); field overlap sqrt(eta) of a round beam; the loss budget closes | 1e-12 (overlap), 1e-12 (budget) |
-| `GhostOfAPlanoCurvedElement_WithTheWaistAtTheBackVertex_HasTheClosedFormOverlap` | closed form: plano-convex / plano-concave element, the main beam's waist (reduced Rayleigh range b = pi w0^2 / lambda) at the back vertex; the ghost reflects from the back face (reduced power C = 2 n / R2) and crosses 2 L / n back to the back vertex, so with s = C b and delta = 2 L / (n b): q^_ghost / b = (s + i) / (1 + s^2) + delta and eta = 4 Im q1 Im q2 / \|q1 - conj q2\|^2 = 4 (1 + s^2) / [(s + delta (1 + s^2))^2 + (2 + s^2)^2] (s = 0: the displaced-waist 1 / (1 + (L / (n b))^2)) | 1e-10 (rounding of the index) |
 | `GhostOverlap_FlatFacesMSquaredAndGivenOverlap_KeepTheOldFormula` | flat faces keep the shift / tilt overlap (exactly 1 at normal incidence); M^2 > 1 or ghosts.overlap: the q-mismatch overlap is not used | exact |
 | `ThickLens_AtZeroThickness_EqualsTheThinLens` | Zero-thickness limit: the thick lens equals the thin lens of the lensmaker focal length f = n_air / P, reduced C = -n_air / f; compared after a gap of air (B = d / n_air) | 1e-12 |
 | `ThickLens_CardinalPoints_FollowTheLensmakerEquation` | Lensmaker equation with the thickness term (Hecht, Optics 6.1): P = (n - 1)(1 / R1 - 1 / R2) + (n - 1)^2 d / (n R1 R2); cardinal points f, BFL = f (1 - P1 d / n), principal plane f P1 d / n inside the back vertex | 1e-12 |
@@ -955,36 +921,6 @@ Environment setting: gas, pressure, humidity, regions.
 | `StateKeysAtTheBuiltInAirDefaults_ReproduceTheBuiltInAir` | -- | -- |
 | `StateKeysTogetherWithApplyToGaps_AreAnErrorThatSaysHowToFixIt` | -- | -- |
 | `WaterFid_FollowsTheWaterColumn_AndNotTheHumidityOrTheLengthAlone` | linear response of a thin absorber: FID field proportional to the column density; power ratio 4 for a doubled column | 3 % of the power ratio; 1e-3 for equal columns |
-
-## FaceSagTests
-
-Conic face sag and the conicConstant key.
-
-| test | reference | tolerance |
-|---|---|---|
-| `ConicConstant_OnACurvedFace_IsParsed_AndTheTrackedBeamKeepsTheParaxialCurvature` | input validation (the conicConstant key) | message |
-| `ConicConstant_OnAFlatFace_OrWithDifferentRadii_OrAsAsphere_IsAnError` | input validation | message |
-| `ConicConstant_OnAMirror_NeedsNormalIncidenceAndACurvedSurface` | input validation (mirror.conicConstant, normal incidence only) | message |
-| `Sag_AtSmallRadius_FollowsTheLeadingDeviationFromTheParaboloid` | series of the conic sag in c r: z = r^2 / 2R + (1 + kappa) r^4 / 8R^3 + (1 + kappa)^2 r^6 / 16R^5 (derived in the file header) | 1e-6 relative on the deviation from the paraboloid with two terms (the next term is 5/128 (1 + kappa)^3 u^8 relative to u^4 / 8, about 3e-9 at u = 0.01) |
-| `Sag_BeyondTheEndOfTheSurface_IsNaN_AndTheEndRadiusIsNamed` | a conic of curvature c = 1 / R with kappa > -1 ends where (1 + kappa) c^2 r^2 = 1, at r = R / sqrt(1 + kappa) (the sphere at its equator) | exact |
-| `Sag_OfAParaboloid_IsRSquaredOverTwoR` | paraboloid sag r^2 / (2 R) (kappa = -1, exact) | 1e-14 relative |
-| `Sag_OfASphere_IsRMinusSqrtRSquaredMinusRSquared` | sphere sag R - sqrt(R^2 - r^2) (exact) | 1e-12 relative |
-
-## FaceScreenTests
-
-Curved faces and conic mirrors as sag phase screens on the transverse field; glass thickness profile for n2.
-
-| test | reference | tolerance |
-|---|---|---|
-| `PlanoConvexKerrPiece_OnAxisB_EqualsTheOneDimensionalB` | on the axis a plano-convex piece is d thick: the spatial element's B-integral (the largest k0 n2 t(r)/d I over the grid, integrated) equals the 1-D element's k0 n2 integral of I0 dz with the tracked beam behind the curved face (R = 2 m, d = 5 mm, w = 1 mm, 1 ps) | 5e-4 (reached: 6.8e-5; radial sampling of the peak intensity and the step control of the spatial stepper against the 1-D beam model) |
-| `PlanoConvexPlate_KerrRatePerPoint_IsTheThicknessRatio` | thin piece: the Kerr phase at a point is k0 n2 I t(r), t = d - sag_front + sag_back; for a plano-convex plate (R = 0.05 m, d = 2 mm) the nonlinear rate of a flat-top field at each grid point, divided by the axis value, is t(r) / d = 1 - (R - sqrt(R^2 - r^2)) / d | 1e-9 (round-off of the Hankel transforms) |
-| `PlanoConvexScreen_SphericalAberration_IsTheThinElementValue` | spherical aberration of a thin plano-convex screen (n = 1.5, R = 0.05 m, collimated light): the screen is the thin-element approximation, W040 = -(n - 1)(1 + (n - 1)^2) r^4 / (8 R^3) against the reference sphere of the paraxial focus, the same with the curved face first or last; the Seidel values (Born & Wolf 5.3, S_I = -A^2 h Delta(u / n) per surface) are (n - 1) r^4 / (8 R^3) times 1/n^2 + (n - 1)^2 (1 - 1/n^2) = 0.583 (curved face first) and n^2 = 2.25 (flat face first): the screen gives 2.14 and 0.556 of them (a limitation of the thin screen, docs/reference/components.md#curved-faces) | 1e-3 against the thin-element value (r^6 fitted out over r <= 1.5 mm) |
-| `ReflectiveParaboloidScreen_EqualsTheMirrorFocalLengthRHalf` | mirror sign: a paraboloid (conic -1) mirror of radius R in a medium n reflects with phase -2 (w/c) n r^2 / (2R) = -k r^2 / (2 f), f = R / 2 -- the thin quadratic phase the curved mirror applies (Optics/SurfaceOptics.cs, TransverseOps.ApplyLens); through the engine, a mirror with conicConstant -1 gives the same profile as the paraxial curved mirror | 1e-12 (screen against ApplyLens); 1e-10 (engine profiles) |
-| `SingletScreens_GiveBorsPulseFrontDelay` | pulse-front delay of a singlet, r^2 lambda (-dn/dlambda) / (2 c f (n - 1)) (Bor, Opt. Lett. 14, 119 (1989)): the two faces' screens give the phase delay -phi/w and the group delay -dphi/dw at r relative to the axis; their difference is Bor's delay (N-BK7, R1 = +0.1 m, R2 = -0.1 m, r = 0.25 mm at 1030 nm) | 1e-5 (reached: 1.5e-6, the sphere's sag against the paraboloid of Bor's formula, r^2 / 4R^2 = 1.6e-6; central difference in w over 1e-4 w0) |
-| `SpatialBulkWithCurvedFaces_FollowsTheTrackedBeam_WithoutDoubleFocusing` | Gaussian beam through two curved faces and the glass between them (ABCD of the tracked beam, Born & Wolf 4.4 / Kogelnik): the spatial element's profile (front screen, diffraction in the glass, back screen) has the tracked beam's 1/e^2 radius at the exit and after a gap; the same when the element starts from the tracked beam behind the front face (no carried profile, or one made stale by a 1-D gap: no second front focusing) | 1e-4 (reached: 1.1e-5; the profile's second-moment radius on a 256-point Hankel grid; sag r^4 terms below 1e-11 m over the beam) |
-| `SpatialBulkWithFlatFaces_IsBitIdenticalToNoFaces` | flat faces: nothing changes on the grid (no screen, no thickness profile) | bit-identical |
-| `SphericalScreen_NearTheAxis_IsTheThinLensPhase` | thin lens phase -k r^2 / (2 f) with f = n1 R / (n2 - n1) (paraxial refraction at a sphere, Born & Wolf 4.4): the sphere's sag R - sqrt(R^2 - r^2) differs from r^2 / (2R) by the factor 1 + r^2 / (4 R^2); the paraboloid (conic -1) sag is r^2 / (2R) at any radius | 1e-9 for r <= 6 um at R = 0.1 m (r^2 / 4R^2 = 9e-10); 1e-12 for the paraboloid out to 5 mm |
-| `ThickLensOnTheProfile_ConvergesToTheBackFocalLength` | thick lens n = 1.5, R1 = +0.1 m, R2 = -0.1 m, d = 10 mm in vacuum: back focal length 0.098305 m (Hecht 6.1, the lensmaker equation with the thickness term); a collimated beam leaves the back vertex with the converging wavefront -k r^2 / (2 BFL) (near-axis r^2 coefficient of the profile phase, r^4 and r^6 fitted out) | 3e-4 (reached: 7.8e-5; Gaussian diffraction inside the glass over d = 10 mm at z_R(glass) = 4.6 m changes the exit curvature by ~1e-4) |
 
 ## FaceTests
 
@@ -1258,19 +1194,6 @@ FROG geometries: PG, SD, XFROG, kind inference.
 | `Retrieve_WithoutAKind_DoesNotAssumeShg_ForAPolarisationGateTrace` | SHG-FROG traces are symmetric in the delay; PG traces of a chirped pulse are not | exact |
 | `Xfrog_PcgpaAndEpie_RecoverAChirpedPulse_WithTheSign` | known chirped pulse, known reference | 3 % duration, 6 % GDD, sign exact |
 | `Xfrog_TraceCentroid_TiltsWithTheChirpRate_AtTheSumFrequency` | first moment of a Gaussian product: slope b T^2 / (T^2 + T_R^2) | 2 % |
-
-## GainBIntegralTests
-
-Gain media and amplifiers.
-
-| test | reference | tolerance |
-|---|---|---|
-| `GainWithDispersion_B_IsSecondOrderInTheSliceLength` | B = k0 n2 / A * int_0^L P0 G^(z/L) / sqrt(1 + (beta2 z / T0^2)^2) dz: peak power of a transform-limited Gaussian (power exp(-t^2/T0^2)) under group-delay dispersion beta2 z and flat gain (Agrawal, Nonlinear Fiber Optics, eq. 3.2.10), integral by Simpson's rule | measured relative error (GDD 6e4 fs^2 over 10 mm, T0 300 fs, G = 10): 1.13e-4 at 16 slices, 2.8e-5 at 32 (4x per halving); asserted 1.5e-4, 4e-5 and a ratio of 3.5 to 4.5 |
-| `Multipass_BIsTheSumOfThePassExponentialMeans_WithDifferentGainPerPass` | B = sum over passes of k0 n2 P_k L / A * (G_k - 1) / ln G_k, P_k the peak power entering pass k (P_k+1 = P_k G_k T between passes) | 1e-6 |
-| `NegligiblePhase_ReportedOnlyBranch_IsTheExponentialMean` | B = k0 n2 P0 L / A * (G - 1) / ln G also when the phase is too small to need a sub-step (the 'reported only' branch of Pass1D) | 1e-6 (closed form exact for a shape-preserving pulse) |
-| `SaturatingGain_B_ConvergesQuadraticallyToTheFineStepReference` | fine-step reference: the same crystal in 1024 slices; B converges as h^2 for a saturating (Frantz-Nodvik, time-ordered) pulse | measured error (pulse energy 0.5 Esat, G = 10): 2.6e-4 at 16 slices, 1.6e-5 at 64, a factor 4 per doubling; asserted 5e-4 and 5e-5 |
-| `SinglePass_BAndPeakPhase_AreTheExponentialMean_ForAnyStepCount` | B = k0 n2 P0 L / A * (G - 1) / ln G for a peak power growing as exp(g z) (G = exp(g L); exp(-alpha z) for absorption; G = 1: k0 n2 P0 L / A) | 1e-6 (the closed form is exact for a shape-preserving pulse; residual: rounding) |
-| `SpatialPass_BAndPeakPhase_AreTheExponentialMean` | spatial pass: B = k0 n2 I0 L (G - 1) / ln G at the most intense point for a shape-preserving pulse (intensity growing as exp(g z)) | 1e-6 |
 
 ## GainCatalogueConsistencyTests
 
@@ -1926,6 +1849,18 @@ Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stre
 | `ProfileMode_APrismTiltsTheProfile_ByItsExitAngle` | Snell's law at both faces, exit-angle dispersion by finite difference | 1 % |
 | `ProfileMode_WithoutACarriedProfile_Warns` | -- | -- |
 | `StressDepolarization_DependsOnTheBeam` | gaussian average: D = x^2 / (1 + x^2) / 4, x = C w^2 / (2 r0^2); filled rod (1 - sin C / C) / 4 (Koechner) | 1e-6 |
+
+## PluginAuthoringTests
+
+Plugin authoring guide.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Attenuator_FromAPluginFolder_TransmitsTheGivenFractionOfTheEnergy` | Beer-Lambert: power transmission T leaves T times the input energy | 1e-9 |
+| `Attenuator_OptionIsScannableAndMisspellingsAreReported` | -- | -- |
+| `FlatIndexModelKind_IsCreatedFromJson_AndEvaluatesToTheValue` | a frequency-independent index has no dispersion: GDD of a slab = 0 (fused silica at 1030 nm: about 19 fs^2 per mm) | 1e-12, 1e-3 fs^2 |
+| `Guide_PluginClass_IsTheCompiledSample` | -- | -- |
+| `Guide_PluginJson_NamesTheSamplePlugin` | -- | -- |
 
 ## PluginTests
 

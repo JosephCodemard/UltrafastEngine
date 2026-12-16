@@ -12,7 +12,10 @@ Component names: ``cli`` ``python`` ``python-native`` ``cpp`` ``csharp`` ``zemax
 ``plugins.<id>``, ``schemas``, ``docs``, ``examples.<Group>`` + ``examples.shared``, ``media``, ``tests``, ``component-tests``,
 ``papers``, ``source``. A name selects its children (``examples`` = every group). Files of source components are repository-relative
 (``docs/examples/Branched/...``), the same tree as a git sparse checkout. Command line: ``python build/release_components.py merge OUT IN...``
-``... assemble PARTS OUT`` (the artifacts of the build jobs into one verified release folder) and ``... check-zosapi PATH...``. Guide: docs/contributing/releasing.md.
+``... assemble PARTS OUT`` (the artifacts of the build jobs into one verified release folder), ``... check-zosapi PATH...``,
+``... add-assets RELEASE FILE...`` (copy install.sh / install.bat ... into the folder; a ZOS-API name is refused), ``... checksums RELEASE``
+(write SHA256SUMS and components.tsv through build/make_release_index.py) and ``... full PARTS OUT [--installers FILE...]`` (assemble, add
+the installer files, ZOS-API gate, checksums, in that order: the one call the publish job makes). Guide: docs/contributing/releasing.md.
 """
 from __future__ import annotations
 
@@ -278,8 +281,58 @@ def assemble(parts: Path, out: Path) -> dict:
     return merged
 
 
+def add_assets(release: Path, files: list[Path]) -> list[str]:
+    """Copy ``files`` (install.sh, install.bat ...) into the release folder; a ZOS-API file name or a missing file raises ``SystemExit``.
+    Returns the names written. Run ``checksums`` afterwards so SHA256SUMS lists them."""
+    release = Path(release)
+    names = []
+    for f in map(Path, files):
+        if not f.is_file():
+            raise SystemExit("add-assets: %s is not a file" % f)
+        if forbidden(f.name):
+            raise SystemExit("add-assets: %s is a ZOS-API file (Ansys property, never shipped)" % f.name)
+        shutil.copy2(f, release / f.name)
+        names.append(f.name)
+    return names
+
+
+def checksums(release: Path) -> tuple[int, int]:
+    """Write ``SHA256SUMS`` and ``components.tsv`` in ``release`` (build/make_release_index.py); returns (files summed, assets listed)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import make_release_index as mri
+    release = Path(release)
+    sums, tsv = mri.make_index(release)
+    (release / "SHA256SUMS").write_text(sums, encoding="utf-8", newline="\n")
+    (release / "components.tsv").write_text(tsv, encoding="utf-8", newline="\n")
+    return sums.count("\n"), tsv.count("\n") - 1
+
+
+def full(parts: Path, out: Path, installers: list[Path] | None = None) -> dict:
+    """The publish step in one call: ``assemble`` the build artifacts, ``add_assets`` the installer scripts, refuse any ZOS-API file in an
+    archive or wheel, then ``checksums``. Returns the merged manifest; raises ``SystemExit`` with the reason on the first problem."""
+    m = assemble(parts, out)
+    add_assets(out, installers or [])
+    bad = check_archives([Path(out)])
+    if bad:
+        raise SystemExit("ZOS-API files in the release (Ansys property, never shipped): " + ", ".join(bad))
+    checksums(out)
+    return m
+
+
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["add-assets"] and len(argv) >= 3:
+        print("added to %s: %s" % (argv[1], ", ".join(add_assets(Path(argv[1]), [Path(a) for a in argv[2:]]))))
+        return 0
+    if argv[:1] == ["checksums"] and len(argv) == 2:
+        n, k = checksums(Path(argv[1]))
+        print("wrote SHA256SUMS (%d files) and components.tsv (%d assets) in %s" % (n, k, argv[1]))
+        return 0
+    if argv[:1] == ["full"] and len(argv) >= 3:
+        inst = argv[argv.index("--installers") + 1:] if "--installers" in argv else []
+        m = full(Path(argv[1]), Path(argv[2]), [Path(i) for i in inst])
+        print("release folder %s complete: %d components, installers %s, ZOS-API check clean, SHA256SUMS and components.tsv written" % (argv[2], len(m["components"]), ", ".join(Path(i).name for i in inst) or "none"))
+        return 0
     if argv[:1] == ["merge"] and len(argv) >= 3:
         m = merge([json.loads(Path(p).read_text(encoding="utf-8")) for p in argv[2:]])
         Path(argv[1]).write_text(json.dumps(m, indent=1), encoding="utf-8")

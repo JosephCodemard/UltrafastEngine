@@ -13,7 +13,6 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "build"))
 check_version = importlib.import_module("check_version")
 example_lint = importlib.import_module("example_lint")
-sync_roadmap = importlib.import_module("sync_roadmap")
 WORKFLOW = REPO / ".github" / "workflows" / "release.yml"
 
 
@@ -193,15 +192,13 @@ def test_template_exists_and_is_excluded_from_the_site():
 
 
 # --------------------------------------------------------------- public roadmap
-def test_public_roadmap_has_one_block_per_version_and_the_root_copy_is_in_sync():
+def test_public_roadmap_has_one_block_per_version():
     text = (REPO / "docs" / "roadmap.md").read_text(encoding="utf-8")
     heads = [l for l in text.splitlines() if l.startswith("## ")]
     assert heads[:4] == ["## Version 1.0.0 (current)", "## Version 1.1.0: coatingsML",
                          "## Version 1.2.0: graphical user interface", "## Version 1.3.0: full fibre support"]
     assert heads[4] == "## Optimisation update (after 1.0.0)"
     assert heads[5].startswith("## Also planned")
-    assert sync_roadmap.main(["--check"]) == 0
-    assert "](docs/capabilities.md)" in (REPO / "ROADMAP.md").read_text(encoding="utf-8")
 
 
 def test_every_repository_path_named_in_the_packager_exists():
