@@ -155,7 +155,10 @@ namespace UltrafastEngine.Schema
             add(new ComponentSpec("face", "", "One end face of an element, flat, at normal incidence or tilted (docs/reference/components.md#faces).")
                 .Model("coating", "coating", "Coating name (from coatings) or inline coating; layers listed from the outside medium inward; none = bare Fresnel")
                 .Bool("fresnel", "false: an ideal face that does not reflect (index-matched or perfectly anti-reflecting); not with a coating", "true")
-                .P("tiltDeg", ParamType.Any, "deg", "Tilt of the face normal from the element axis (the incoming beam), in the x-z plane: a number or \"brewster\" (front: atan(n_in / n_out), back: Brewster's angle from inside, at the carrier); not on plates or prisms", "0"));
+                .P("tiltDeg", ParamType.Any, "deg", "Tilt of the face normal from the element axis (the incoming beam), in the x-z plane: a number or \"brewster\" (front: atan(n_in / n_out), back: Brewster's angle from inside, at the carrier); not on plates or prisms", "0")
+                .Num("radiusOfCurvatureM", "m", "Radius of curvature in both planes (Smith / Zemax sign: positive = centre of curvature downstream; a convex front face has R > 0); not given = flat. The tracked beam is focused by the Coddington power of the face; not on plates, prisms or amplifier crystals")
+                .Num("radiusOfCurvatureXM", "m", "Radius in the tangential (x-z) plane, for a cylindrical face (overrides radiusOfCurvatureM)")
+                .Num("radiusOfCurvatureYM", "m", "Radius in the sagittal (y-z) plane, for a cylindrical face (overrides radiusOfCurvatureM)"));
             add(new ComponentSpec("ghosts", "", "Ghost replicas of a plate (docs/reference/components.md#ghost-reflections).")
                 .Int("orders", "Number of replicas (round trips)", "1")
                 .Num("overlap", "", "Field overlap with the main beam (default: from the offset, wedge and beam radius)")
@@ -344,9 +347,9 @@ namespace UltrafastEngine.Schema
             add(new ComponentSpec("measuredPhase", "", "A measured or retrieved spectral phase.")
                 .Str("csv", "CSV file: wavelength, intensity, phase (a retrieval's retrieved_spectrum.csv) or wavelength, phase").Str("wavelengthUnit", "Unit of the CSV wavelength column", "nm")
                 .Arr("wavelengthsM", "m", "Wavelengths").Arr("wavelengthsNm", "nm", "Wavelengths in nm").Arr("phaseRad", "rad", "Spectral phase"));
-            add(new ComponentSpec("element", "lens", "Thin lens on a carried transverse profile (chromatic with a material).").DocAt(D)
+            add(new ComponentSpec("element", "lens", "Thin lens on a carried transverse profile (chromatic with a material), or a thick lens from the radii of its faces (faces.front / faces.back radiusOfCurvatureM, material, thicknessM).").DocAt(D)
                 .P("ghosts", ParamType.Any, "", "Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections)", "false")
-                .Num("focalLengthM", "m", "Focal length at the carrier", required: true)
+                .Num("focalLengthM", "m", "Focal length at the carrier (required unless the faces have radii of curvature, which then give it; both given and different is an error)")
                 .Str("material", "Lens glass (chromatic focal length)").Str("medium", "Surrounding medium", "Air")
                 .Num("thicknessM", "m", "Glass thickness (adds its dispersion)", "0")
                 .Num("focalLengthXM", "m", "Focal length in x (cylindrical / astigmatic)").Num("focalLengthYM", "m", "Focal length in y")

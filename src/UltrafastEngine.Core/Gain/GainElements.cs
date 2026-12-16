@@ -138,7 +138,7 @@ namespace UltrafastEngine.Gain
             if (s.ModeRadiusM > 0) return s.ModeRadiusM;
             if (s.Beam != null) return 0.5 * (s.Beam.RadiusX(s.LengthM / 2) + s.Beam.RadiusY(s.LengthM / 2));
             if (p.Profile != null) { var (a, b) = p.Profile.SecondMomentRadius(); return Math.Sqrt(a * b); }
-            if (tracked != null && tracked.RadiusX > 0) { notes.Add("signal mode: the tracked Gaussian beam at the entrance (" + tracked.Describe() + ")"); return Math.Sqrt(tracked.RadiusX * tracked.RadiusY); }
+            if (tracked != null && tracked.RadiusX > 0) { notes.Add("signal mode: the tracked Gaussian beam where the medium starts, behind any tilted front face (" + tracked.Describe() + ")"); return Math.Sqrt(tracked.RadiusX * tracked.RadiusY); }
             if (s.Pump.RadiusM > 0) { notes.Add("no beam given: the signal mode radius is taken equal to the pump radius"); return s.Pump.RadiusM; }
             throw new InvalidOperationException("element '" + s.Id + "' needs a \"beam\" (or \"modeRadiusM\") to know the signal mode area");
         }
@@ -405,7 +405,7 @@ namespace UltrafastEngine.Gain
             RateEquationDevices.Begin();
             var g = p.Grid; int n = g.N; var notes = ctx.Record.Notes; var r = ctx.Record;
             bool spatial = TransverseAware;
-            double w0 = g.OmegaCenter, wmode = GainRun.ModeRadius(S, p, notes, ctx.Element.BeamIn);
+            double w0 = g.OmegaCenter, wmode = GainRun.ModeRadius(S, p, notes, ctx.Element.BeamInside ?? ctx.Element.BeamIn);
             double e0 = p.TotalEnergyJ();
             // host dispersion (frame-referenced, as for a bulk element)
             var axis = OmegaAxis.FromGrid(g);
@@ -604,7 +604,7 @@ namespace UltrafastEngine.Gain
         {
             RateEquationDevices.Begin();
             var g = p.Grid; int n = g.N; var notes = ctx.Record.Notes; var r = ctx.Record;
-            double w0 = g.OmegaCenter, wmode = GainRun.ModeRadius(S, p, notes, ctx.Element.BeamIn), e0 = p.TotalEnergyJ();
+            double w0 = g.OmegaCenter, wmode = GainRun.ModeRadius(S, p, notes, ctx.Element.BeamInside ?? ctx.Element.BeamIn), e0 = p.TotalEnergyJ();
             var axis = OmegaAxis.FromGrid(g);
             Faces?.Prepare(axis);
             if (Faces != null)

@@ -5,11 +5,11 @@
 //   partial class Compiler
 //     CoatingFaceSegment AddCoatingNonlinear(Ctx c, SystemElement e, CompiledElement ce, JsonObject coatingJson, StackCoating stack, Material incident,
 //          Material substrate, double aoiRad, double[] basis, LinearTerm surfaceTerm, string keyPath = "coating", bool transmission = false,
-//          bool reversed = false, bool inPost = false)
+//          bool reversed = false, bool inPost = false, bool atBackVertex = false)
 //                       reads {n2M2PerW, carriers, selfSteepening, areaM2 | beamRadiusM}, checks them at compile time (layers, carrier order,
 //                       carrier model), builds the s and p segments on the stack between the incident medium (before) and the substrate (after;
 //                       a substrate model's material), the beam area (areaM2 / beamRadiusM > the element's beam > a carried profile at run time >
-//                       the tracked beam > inputBeam), and adds a FaceSegmentSlot before surfaceTerm (none when it is null: an amplifier runs
+//                       the tracked beam (at the back vertex for a back face, atBackVertex: set after tracking) > inputBeam), and adds a FaceSegmentSlot before surfaceTerm (none when it is null: an amplifier runs
 //                       the segment itself). n2 = 0 everywhere and no carriers: no segment (the linear surface bit for bit), with a warning naming
 //                       the layers without n2. The cache key holds the index of every layer and medium at three frequencies (IndexFingerprint);
 //                       a back face (reversed) mirrors the layer indices of n2M2PerW and carriers.material (MirrorLayerIndices).
@@ -31,7 +31,8 @@ namespace UltrafastEngine.Engine
     public static partial class Compiler
     {
         private static CoatingFaceSegment AddCoatingNonlinear(Ctx c, SystemElement e, CompiledElement ce, JsonObject coatingJson, StackCoating stack, Material incident,
-            Material substrate, double aoiRad, double[] basis, LinearTerm surfaceTerm, string keyPath = "coating", bool transmission = false, bool reversed = false, bool inPost = false)
+            Material substrate, double aoiRad, double[] basis, LinearTerm surfaceTerm, string keyPath = "coating", bool transmission = false, bool reversed = false, bool inPost = false,
+            bool atBackVertex = false)
         {
             string keyNl = keyPath + ".nonlinear";
             string where = "element '" + e.Id + "' " + keyNl;
@@ -147,6 +148,17 @@ namespace UltrafastEngine.Engine
                 transmission ? (keyPath.Contains("back") ? "back face" : "front face") + " in transmission, before t(omega)" : "before the reflection");
             ce.Notes.Add(keyNl + ": " + seg.Description + (unset.Count > 0 ? "; no n2 for " + string.Join(", ", unset) + " (catalogue n2 is 0: give n2M2PerW)" : "")
                 + (Math.Abs(aoiRad) > 0 ? string.Format(CultureInfo.InvariantCulture, "; at the carrier's angle of incidence {0:G4} deg", aoiRad * 180 / Math.PI) : ""));
+            if (atBackVertex && areaSource == null && !(elementArea > 0))
+            {
+                // a back face sees the beam that crossed the element (focused by a curved front face, magnified by a tilted one), known only
+                // once the tracker has passed the element: the fallback area and the planner's B per watt are replaced then
+                ce.AfterTracking.Add(() =>
+                {
+                    if (ce.BeamAtBackVertex == null) return;
+                    fallbackArea = ce.BeamAtBackVertex.ToModel(1.0).EffectiveArea(0); fallbackSource = "the tracked Gaussian beam at the back vertex";
+                    if (fallbackArea > 0) { double k0 = c.Omega0 / PhysicalConstants.SpeedOfLightMPerS; seg.BPerWAtCarrier = k0 * n2Leff / fallbackArea; seg.BPerWAtCarrierP = k0 * n2LeffP / fallbackArea; }
+                });
+            }
             if (surfaceTerm != null) ce.FaceSegments.Add(new FaceSegmentSlot { Anchor = surfaceTerm, Segment = seg, InPost = inPost });
             return seg;
         }

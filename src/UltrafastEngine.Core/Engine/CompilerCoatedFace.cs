@@ -145,6 +145,9 @@ namespace UltrafastEngine.Engine
             bool coated = cv != null && !cv.IsNull;
             if (coated && !fresnel) throw new JsonException(where + ": \"coating\" and \"fresnel\": false contradict each other -- a coated face has the coating's reflection; \"fresnel\": false alone is an ideal face that does not reflect.");
             var f = new FaceSpec { Fresnel = fresnel, Origin = key };
+            double rr = FaceRadius(o, "radiusOfCurvatureM", where, double.PositiveInfinity);
+            f.RadiusXM = FaceRadius(o, "radiusOfCurvatureXM", where, rr);
+            f.RadiusYM = FaceRadius(o, "radiusOfCurvatureYM", where, rr);
             if (coated) { f.Coating = CoatingFromValue(c, e, cv, key + ".coating", rule, true, out var fj); f.CoatingJson = fj; }
             var tv = o["tiltDeg"];
             if (tv != null && !tv.IsNull)
@@ -156,6 +159,16 @@ namespace UltrafastEngine.Engine
                 if (Math.Abs(f.TiltRad) >= Math.PI / 2) throw new JsonException(where + ".tiltDeg must lie between -90 and 90 degrees.");
             }
             return f;
+        }
+
+        /// <summary>A face radius of curvature (m); absent = <paramref name="fallback"/>; 0, NaN or infinity given explicitly is an error (flat = leave the key out).</summary>
+        private static double FaceRadius(JsonObject o, string key, string where, double fallback)
+        {
+            if (!o.Has(key) || o[key].IsNull) return fallback;
+            double r = o.GetDouble(key, double.NaN);
+            if (double.IsNaN(r) || double.IsInfinity(r) || r == 0)
+                throw new JsonException(where + "." + key + " must be a non-zero number of metres (positive = centre of curvature downstream); leave the key out for a flat face.");
+            return r;
         }
 
         /// <summary>
@@ -207,7 +220,7 @@ namespace UltrafastEngine.Engine
         /// </summary>
         private static void AddFaceTerms(Ctx c, SystemElement e, CompiledElement ce, string type)
         {
-            var fs = ReadFaces(c, e, false);
+            var fs = ce.FacesRead ?? ReadFaces(c, e, false);
             if (fs == null)
             {
                 if (HasKey(c, e, "wedgeDeg")) throw new JsonException("element '" + e.Id + "': \"wedgeDeg\" is the angle between the element's faces and needs \"faces\" (\"faces\": \"fresnel\" for bare faces).");
@@ -219,6 +232,8 @@ namespace UltrafastEngine.Engine
                     (type == "waveplate" ? " (a thick waveplate: give \"material\", or indexOrdinary and indexExtraordinary)" : " (give \"material\")") + ".");
             var outside = GetMaterial(c, type == "lens" ? Str(c, e, "medium", "Air") : "Air");
             fs.Inside = inside; fs.Outside = outside;
+            if (fs.Curved && type == "amplifier")
+                throw new JsonException("element '" + e.Id + "': a radius of curvature on the face of an amplifier crystal -- the faces of an amplifier are flat (the beam crosses them on every pass).");
             ResolveTilts(c, e, ce, fs, type, outside.IndexAt, inside.IndexAt);
             var basis = BasisTracker.FromPsi(Math.PI / 2);   // s along y, p along x: the faces tilt in the x-z plane
             // angles of incidence: the front face sees the fixed external angle; the back face theta_int(w) + wedge from inside. A crystal's waves
@@ -317,7 +332,8 @@ namespace UltrafastEngine.Engine
             string key = (face.Origin == null || face.Origin == "faces" ? "faces." + (backFace ? "back" : "front") : face.Origin) + ".coating";
             var stack = (fromInside ? face.FromInside : face.FromOutside) as StackCoating;
             if (double.IsNaN(aoiRad)) throw new JsonException("element '" + e.Id + "' " + key + ".nonlinear: the light does not reach this face at the carrier (total internal reflection)");
-            var seg = AddCoatingNonlinear(c, e, ce, face.CoatingJson, stack, incident, substrate, aoiRad, basis, anchor, key, true, fromInside && face.LayersFromOutside, inPost);
+            var seg = AddCoatingNonlinear(c, e, ce, face.CoatingJson, stack, incident, substrate, aoiRad, basis, anchor, key, true, fromInside && face.LayersFromOutside, inPost,
+                atBackVertex: backFace && anchor != null);
             if (seg != null && fromInside && aoiRad != 0)
                 ce.Notes.Add(key + ".nonlinear: from inside, the weights use the carrier's angle of incidence on the face for every frequency");
             return seg;
@@ -336,6 +352,7 @@ namespace UltrafastEngine.Engine
                 bool fresnel = Bool(c, e, "fresnel", true);
                 return new FaceSet { Front = new FaceSpec { Fresnel = fresnel, Origin = "fresnel" }, Back = new FaceSpec { Fresnel = fresnel, Origin = "fresnel" }, Legacy = true };
             }
+            if (fs.Curved) throw new JsonException(where + ": a radius of curvature on a prism's face -- a prism's faces are flat.");
             if (HasKey(c, e, "fresnel"))
                 throw new JsonException(where + ": \"fresnel\" and \"faces\" both describe the prism's faces -- give one (\"faces\": {\"fresnel\": false} for ideal faces).");
             if (fs.Front.TiltGiven || fs.Back.TiltGiven)
@@ -353,8 +370,25 @@ namespace UltrafastEngine.Engine
             var fs = ce.Faces; var t = c.Track;
             double no = fs.OutsideIndex(c.Omega0), ni = fs.InsideIndex(c.Omega0);
             Func<double, double> nOut = fs.Outside.IndexAt, nIn = fs.Inside.IndexAt;
-            if (front) t.TiltedInterface(no, ni, fs.FrontTiltRad, true, nOut, nIn);
-            else t.TiltedInterface(ni, no, fs.BackIncidence(c.Omega0), true, nIn, nOut);
+            double th1 = front ? fs.FrontTiltRad : fs.BackIncidence(c.Omega0);
+            double n1 = front ? no : ni, n2 = front ? ni : no;
+            if (front) t.TiltedInterface(no, ni, th1, true, nOut, nIn);
+            else t.TiltedInterface(ni, no, th1, true, nIn, nOut);
+            var face = front ? fs.Front : fs.Back;
+            if (face.Curved && !(Math.Abs(n1 * Math.Sin(th1) / n2) < 1))
+            {
+                // total internal reflection at the carrier: the beam does not refract through this face, so it has no refracting power to give
+                ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "faces: the carrier meets the curved {0} face beyond the critical angle ({1:G5} deg, total internal reflection): the tracked beam gets neither its refraction nor its power", front ? "front" : "back", th1 * 180 / Math.PI));
+                string msg = "Element '" + ce.Id + "': the carrier is totally internally reflected at the curved " + (front ? "front" : "back") + " face, so the tracked beam beyond it is not meaningful -- reduce the tilt or the wedge (faces.tiltDeg, wedgeDeg).";
+                if (!c.Out.Warnings.Contains(msg)) c.Out.Warnings.Add(msg);
+            }
+            else if (face.Curved)
+            {
+                // Coddington: Delta = n2 cos th2 - n1 cos th1; sagittal power Delta / Ry, tangential Delta / (Rx cos th2^2) after the magnification
+                // diag(cos th2 / cos th1, cos th1 / cos th2) that TiltedInterface applied (Optics/FaceCurvature.cs)
+                var (px, py) = Optics.FaceCurvature.SurfacePowers(n1, n2, th1, face.RadiusXM, face.RadiusYM);
+                t.LensInMedium(px == 0 ? double.PositiveInfinity : n2 / px, py == 0 ? double.PositiveInfinity : n2 / py, n2);
+            }
             if (front && c.StcProfile) ce.Notes.Add("physics.spatioTemporal = profile: the angular dispersion of tilted faces is tracked only, not put on the carried profile");
         }
 

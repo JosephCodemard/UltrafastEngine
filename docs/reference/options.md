@@ -644,12 +644,12 @@ Also accepts: `elementCommon` (see *Common key groups*).
 
 ### `lens`
 
-Thin lens on a carried transverse profile (chromatic with a material). More: [system-file.md](system-file.md)
+Thin lens on a carried transverse profile (chromatic with a material), or a thick lens from the radii of its faces (faces.front / faces.back radiusOfCurvatureM, material, thicknessM). More: [system-file.md](system-file.md)
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `ghosts` | any |  | false | Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) |
-| `focalLengthM` | number | m |  | Focal length at the carrier **Required.** |
+| `focalLengthM` | number | m |  | Focal length at the carrier (required unless the faces have radii of curvature, which then give it; both given and different is an error) |
 | `material` | string |  |  | Lens glass (chromatic focal length) |
 | `medium` | string |  | Air | Surrounding medium |
 | `thicknessM` | number | m | 0 | Glass thickness (adds its dispersion) |
@@ -1746,6 +1746,9 @@ One end face of an element, flat, at normal incidence or tilted (docs/reference/
 | `coating` | model (coating) |  |  | Coating name (from coatings) or inline coating; layers listed from the outside medium inward; none = bare Fresnel |
 | `fresnel` | boolean |  | true | false: an ideal face that does not reflect (index-matched or perfectly anti-reflecting); not with a coating |
 | `tiltDeg` | any | deg | 0 | Tilt of the face normal from the element axis (the incoming beam), in the x-z plane: a number or "brewster" (front: atan(n_in / n_out), back: Brewster's angle from inside, at the carrier); not on plates or prisms |
+| `radiusOfCurvatureM` | number | m |  | Radius of curvature in both planes (Smith / Zemax sign: positive = centre of curvature downstream; a convex front face has R > 0); not given = flat. The tracked beam is focused by the Coddington power of the face; not on plates, prisms or amplifier crystals |
+| `radiusOfCurvatureXM` | number | m |  | Radius in the tangential (x-z) plane, for a cylindrical face (overrides radiusOfCurvatureM) |
+| `radiusOfCurvatureYM` | number | m |  | Radius in the sagittal (y-z) plane, for a cylindrical face (overrides radiusOfCurvatureM) |
 
 ### `faces`
 

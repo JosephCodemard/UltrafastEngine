@@ -80,6 +80,15 @@ namespace UltrafastEngine.Engine
         public Dictionary<string, VirtualInput> VirtualInputs { get; } = new Dictionary<string, VirtualInput>(StringComparer.OrdinalIgnoreCase);
         public Optics.BeamState BeamIn { get; set; }
         public Optics.BeamState BeamOut { get; set; }
+        /// <summary>The tracked beam just behind the front face (inside the element), set for an element whose front face is tilted or curved;
+        /// null otherwise (the beam inside is then the entrance beam). The element's own beam models (bulk, spatial bulk) start from it.</summary>
+        public Optics.BeamState BeamInside { get; set; }
+        /// <summary>The tracked beam at the back vertex, inside the element just before its back face, set (with <see cref="BeamInside"/>) for an
+        /// element whose faces are tilted or curved; null otherwise. The back face's nonlinear coating and the ghost overlap of curved faces use it.</summary>
+        public Optics.BeamState BeamAtBackVertex { get; set; }
+        /// <summary>Compile steps that need the tracked beam inside the element (they run after beam tracking, also when tracking is off): the
+        /// back face's coating area, the ghost overlap of curved faces.</summary>
+        internal List<Action> AfterTracking { get; } = new List<Action>();
         /// <summary>Largest delay (s, either sign) of satellite pulses the element creates (ghost replicas): the grid
         /// planner makes room for them.</summary>
         public double SatelliteDelayS { get; set; }
@@ -110,6 +119,10 @@ namespace UltrafastEngine.Engine
         public Material InsideMaterial { get; set; }
         /// <summary>The element's end faces ("faces", or a plate's coatings); null when it has none (Engine/CompilerCoatedFace.cs).</summary>
         public Optics.FaceSet Faces { get; set; }
+        /// <summary>The faces read early by an element that needs the radii before AddFaceTerms (a thick lens); AddFaceTerms uses it instead of reading again.</summary>
+        public Optics.FaceSet FacesRead { get; set; }
+        /// <summary>Values the element reports in its record (summary.json), for example a thick lens's cardinal points.</summary>
+        public Dictionary<string, double> ReportedValues { get; } = new Dictionary<string, double>();
         /// <summary>Nonlinear coating segments of the element's surfaces (a mirror's or an interface's <c>coating.nonlinear</c>): each runs before
         /// its anchor term in Pre (CoatingFaceSegment.cs); empty for every other element.</summary>
         public List<FaceSegmentSlot> FaceSegments { get; } = new List<FaceSegmentSlot>();
@@ -770,14 +783,41 @@ namespace UltrafastEngine.Engine
                 case "lens":
                 {
                     double f = Num(c, e, "focalLengthM", double.NaN);
-                    if (double.IsNaN(f) || f == 0) throw new JsonException("lens needs a non-zero focalLengthM.");
                     var medium = GetMaterial(c, Str(c, e, "medium", "Air"));
                     Material lm = e.Json.Has("material") ? GetMaterial(c, Str(c, e, "material", null)) : null;
                     ce.InsideMaterial = lm;
-                    double fxl = Num(c, e, "focalLengthXM", f), fyl = Num(c, e, "focalLengthYM", f);
-                    var lensAb = AberrationFrom(c, e, lm != null ? lm.IndexAt(c.Omega0) - medium.IndexAt(c.Omega0) : 0.5);
-                    ce.Active = new Optics.SurfaceOpticsElement("thin lens", fxl, fyl, lm, medium, c.Omega0, lensAb);
                     double th = Num(c, e, "thicknessM", 0);
+                    double fxl = Num(c, e, "focalLengthXM", f), fyl = Num(c, e, "focalLengthYM", f);
+                    // a thick lens: the radii of its faces give the focal lengths (lensmaker equation with the thickness term)
+                    var lensFaces = ReadFaces(c, e, false);
+                    ce.FacesRead = lensFaces;
+                    bool thick = lensFaces != null && lensFaces.Curved;
+                    if (thick)
+                    {
+                        if (lm == null) throw new JsonException("element '" + e.Id + "': a lens with radii of curvature needs \"material\" (the glass the radii refer to) and \"thicknessM\".");
+                        double n0 = lm.IndexAt(c.Omega0), nm0 = medium.IndexAt(c.Omega0);
+                        var tx = Optics.FaceCurvature.ThickLens(n0, nm0, lensFaces.Front.RadiusXM, lensFaces.Back.RadiusXM, th);
+                        var ty = Optics.FaceCurvature.ThickLens(n0, nm0, lensFaces.Front.RadiusYM, lensFaces.Back.RadiusYM, th);
+                        void Check(double given, double got, string key)
+                        {
+                            if (!double.IsNaN(given) && Math.Abs(given - got) > 1e-6 * Math.Abs(got))
+                                throw new JsonException(string.Format(CultureInfo.InvariantCulture,
+                                    "element '{0}': \"{1}\" = {2:G8} m but the radii and thickness give an effective focal length of {3:G8} m at the carrier -- give the radii alone (\"{1}\" is then optional) or make them agree.", e.Id, key, given, got));
+                        }
+                        Check(Num(c, e, "focalLengthXM", f), tx.EffectiveFocalLengthM, e.Json.Has("focalLengthXM") ? "focalLengthXM" : "focalLengthM");
+                        Check(Num(c, e, "focalLengthYM", f), ty.EffectiveFocalLengthM, e.Json.Has("focalLengthYM") ? "focalLengthYM" : "focalLengthM");
+                        fxl = tx.EffectiveFocalLengthM; fyl = ty.EffectiveFocalLengthM;
+                        ce.ReportedValues["lensEffectiveFocalLengthM"] = tx.EffectiveFocalLengthM;
+                        ce.ReportedValues["lensBackFocalLengthM"] = tx.BackFocalLengthM;
+                        ce.ReportedValues["lensFrontFocalLengthM"] = tx.FrontFocalLengthM;
+                        ce.ReportedValues["lensPrincipalPlaneBackM"] = tx.BackPrincipalPlaneM;
+                        ce.ReportedValues["lensPrincipalPlaneFrontM"] = tx.FrontPrincipalPlaneM;
+                        if (!double.IsInfinity(fxl) && Math.Abs(fxl - fyl) > 1e-9 * Math.Abs(fxl)) ce.ReportedValues["lensEffectiveFocalLengthYM"] = ty.EffectiveFocalLengthM;
+                        ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "thick lens: effective focal length {0:G8} m, back focal length {1:G8} m (principal planes {2:G5} / {3:G5} m inside the back / front vertex); a carried transverse profile gets the thin phase at the effective focal length", tx.EffectiveFocalLengthM, tx.BackFocalLengthM, tx.BackPrincipalPlaneM, tx.FrontPrincipalPlaneM));
+                    }
+                    else if (double.IsNaN(f) || f == 0) throw new JsonException("lens needs a non-zero focalLengthM (or, with \"material\" and \"thicknessM\", the radiusOfCurvatureM of its faces).");
+                    var lensAb = AberrationFrom(c, e, lm != null ? lm.IndexAt(c.Omega0) - medium.IndexAt(c.Omega0) : 0.5);
+                    ce.Active = new Optics.SurfaceOpticsElement(thick ? "thick lens (thin phase at the effective focal length)" : "thin lens", fxl, fyl, lm, medium, c.Omega0, lensAb);
                     if (lm != null && th > 0) ce.Pre.Add(new BulkTerm(lm, th));
                     else if (lm != null) ce.Notes.Add("lens: the material sets the chromatic focal length only; give thicknessM (the glass on axis) for its dispersion (GDD, TOD)");
                     c.Out.Provenance.Record("element:" + e.Id, "lens", ce.Active.Description, ModelSource.SystemData, "system file");
@@ -864,6 +904,7 @@ namespace UltrafastEngine.Engine
             }
             if (c.Track != null) TrackBeam(c, e, ce, type);
             ce.BeamOut = c.Track?.Clone();
+            foreach (var a in ce.AfterTracking) a();
             return ce;
         }
 
@@ -913,12 +954,51 @@ namespace UltrafastEngine.Engine
         private static void TrackBeam(Ctx c, SystemElement e, CompiledElement ce, string type)
         {
             // tilted faces (not a plate or prism, which track their own faces): refraction at the front face, the element, refraction at the back face
-            bool faces = ce.Faces != null && ce.Faces.Tilted && FaceElementTypes.Contains(type);
-            if (faces) TrackFace(c, ce, true);
+            bool faces = ce.Faces != null && (ce.Faces.Tilted || ce.Faces.Curved) && FaceElementTypes.Contains(type);
+            if (faces)
+            {
+                TrackFace(c, ce, true);
+                ce.BeamInside = c.Track.Clone();
+                PatchBeamInside(ce);
+            }
             TrackBeamCore(c, e, ce, type);
-            if (faces) TrackFace(c, ce, false);
+            if (faces)
+            {
+                ce.BeamAtBackVertex = c.Track.Clone();
+                TrackFace(c, ce, false);
+                if (ce.Faces.Curved) WarnCurvedFacesOnProfile(c, e, ce);
+            }
             if (!c.StcTrack) c.Track.ClearCouplings();
             else AddCouplingDispersion(c, ce, c.Track.TakePendingDispersion());
+        }
+
+        /// <summary>The element's beam models were built from the tracked beam at the entrance (before the front face); with a tilted or curved
+        /// front face they start from the beam behind it (Optics/FaceCurvature.cs; docs/reference/components.md#curved-faces).</summary>
+        private static void PatchBeamInside(CompiledElement ce)
+        {
+            if (ce.Nonlinear != null && ce.Nonlinear.BeamFromTracking)
+                ce.Nonlinear = ce.Nonlinear.WithBeam(ce.BeamInside.ToModel(ce.Nonlinear.TrackedIndex));
+            else if (ce.Active is Transverse.SpatialBulkElement sb && sb.BeamFromTracking)
+                sb.Beam = ce.BeamInside.ToModel(sb.TrackedIndex);
+            else if (ce.Active is Crystals.CrystalElement xe && xe.BeamFromTracking)
+            {
+                xe.Beam = ce.BeamInside.ToModel(xe.TrackedIndex);
+                ce.Notes.Add("beam: the tracked Gaussian beam behind the tilted or curved front face (" + xe.Beam.Description + ")");
+            }
+        }
+
+        /// <summary>Curved faces act on the tracked Gaussian beam only: a carried transverse profile or an element's spatial grid is not focused by
+        /// them (until the spatial models take the faces' sag as a phase screen); a warning says so where the two meet.</summary>
+        private static void WarnCurvedFacesOnProfile(Ctx c, SystemElement e, CompiledElement ce)
+        {
+            bool spatialHere = ce.Active is Transverse.SpatialBulkElement || (ce.Active is IActiveElement ae && ae.TransverseAware);
+            bool spatialAnywhere = spatialHere || (c.Run.Physics.Transverse != null && Transverse.TransverseSpec.FromJson(c.Run.Physics.Transverse).IsSpatial)
+                || c.Sys.Elements.Any(x => x.Json.Has("transverse") && Transverse.TransverseSpec.FromJson(x.Json["transverse"]).IsSpatial);
+            if (!spatialAnywhere) return;
+            string msg = "Element '" + e.Id + "': its curved faces focus the tracked Gaussian beam only; " + (spatialHere ? "the element's spatial grid" : "a carried transverse profile")
+                + " is not focused by them (the spatial models do not yet take the faces' sag as a phase screen) -- where the profile must be focused, use a lens or curved mirror element (they act on the profile) instead of the curved faces.";
+            if (!c.Out.Warnings.Contains(msg)) c.Out.Warnings.Add(msg);
+            ce.Notes.Add("faces: curved faces act on the tracked beam only; the carried profile / spatial grid is not focused by them");
         }
 
         private static void TrackBeamCore(Ctx c, SystemElement e, CompiledElement ce, string type)
@@ -936,7 +1016,13 @@ namespace UltrafastEngine.Engine
                 {
                     double f = Num(c, e, "focalLengthM", double.NaN);
                     double fx = Num(c, e, "focalLengthXM", f), fy = Num(c, e, "focalLengthYM", f);
-                    t.LensInMedium(fx, fy, IndexOrOne(c, Str(c, e, "medium", "Air")));
+                    if (ce.Faces != null && ce.Faces.Curved)
+                    {
+                        // thick lens: the curved faces act in TrackFace; between them the beam crosses the glass
+                        string glass = Str(c, e, "material", null);
+                        t.Propagate(Num(c, e, "thicknessM", 0), IndexOrOne(c, glass), IndexOf(c, glass));
+                    }
+                    else t.LensInMedium(fx, fy, IndexOrOne(c, Str(c, e, "medium", "Air")));
                     break;
                 }
                 case "interface": case "surface": case "mirror": case "grating":
@@ -1336,7 +1422,7 @@ namespace UltrafastEngine.Engine
                 var sb = new Transverse.SpatialBulkElement { Spec = tv, Medium = wantNl ? med : null, Material = m, LengthM = ce.LengthM, Properties = props };
                 sb.Background.AddRange(background);
                 var bs = Model(c, e, "beam", out var bsrc2);
-                if (bs == null && c.Track != null) { sb.Beam = TrackedBeam(c, m.IndexAt(c.Omega0)); ce.Notes.Add("beam: the tracked Gaussian beam (" + sb.Beam.Description + ")"); }
+                if (bs == null && c.Track != null) { sb.Beam = TrackedBeam(c, m.IndexAt(c.Omega0)); sb.BeamFromTracking = true; sb.TrackedIndex = m.IndexAt(c.Omega0); ce.Notes.Add("beam: the tracked Gaussian beam (" + sb.Beam.Description + ")"); }
                 else if (bs == null) { var ib = c.Run.InputBeam ?? c.Sys.InputBeam; if (ib != null) bs = ModelSpec.FromJson(ib, ModelSource.SystemData, "inputBeam"); }
                 if (bs != null)
                 {

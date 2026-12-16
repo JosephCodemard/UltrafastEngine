@@ -354,6 +354,63 @@ dispersion and the deviation are on the tracked beam). A crystal's waves all use
 its phase matching uses its own cut and angles, not the direction refracted at a tilted front face. The tilt is in the x-z plane
 only.
 
+<a id="curved-faces"></a>
+
+### Curved faces and thick lenses
+
+A face is flat unless it is given a radius of curvature:
+
+```jsonc
+{ "id": "L1", "type": "lens", "material": "N-BK7", "thicknessM": 5e-3, "medium": "Air",
+  "faces": { "front": { "radiusOfCurvatureM": 0.1 }, "back": { "radiusOfCurvatureM": -0.1 } } }   // biconvex, no focalLengthM
+```
+
+| key (on a face object) | meaning |
+|---|---|
+| `radiusOfCurvatureM` | radius R in both planes [m] |
+| `radiusOfCurvatureXM`, `radiusOfCurvatureYM` | radius in the tangential (x-z) or sagittal (y-z) plane, for a cylindrical face; they override `radiusOfCurvatureM` |
+
+**Sign.** Smith / Zemax convention: R > 0 when the centre of curvature lies downstream of the face (in the direction of
+propagation), R < 0 when it lies upstream. A convex front face has R > 0, and so has a concave back face. A biconvex lens has
+R1 > 0 and R2 < 0. No key means a flat face. Curved faces are accepted wherever [faces](#faces) are, except on `plate`, `prism`
+and amplifier crystals (an error names the element).
+
+**Power.** A face between indices n1 and n2 (at the carrier) has the paraxial power Δ/R with Δ = n2 cos θ2 − n1 cos θ1 for a
+tilted face. The Coddington powers are tangential Δ / (R cos² θ2) and sagittal Δ / R, so a tilted spherical face is astigmatic.
+At normal incidence both are (n2 − n1) / R.
+
+**Thick lens.** A `lens` with `material`, `thicknessM` d and radii on its faces needs no `focalLengthM`; the engine computes it from
+the faces (give both with different values and the compiler reports an error). With n the lens index and na, nb the media before
+and after:
+
+the surface powers are P1 = (n − na)/R1 and P2 = (nb − n)/R2, and they combine as P = P1 + P2 − (d / n) P1 P2 with
+f = 1 / P (with na = nb = 1 this is the lensmaker's formula). The back focal length is BFL = f (1 − d P1 / n) and the front focal
+length FFL = f (1 − d P2 / n); the principal planes lie f − BFL inside the back vertex and f − FFL inside the front vertex. The
+summary reports them under `elements[].values` (for the tangential plane when the radii differ between the planes):
+`lensEffectiveFocalLengthM`, `lensBackFocalLengthM`, `lensFrontFocalLengthM`, `lensPrincipalPlaneBackM`, `lensPrincipalPlaneFrontM`.
+A given `focalLengthM` (or `focalLengthXM` / `focalLengthYM`) must agree with the radii to 1e-6 relative.
+
+Worked example: n = 1.5 in vacuum, R1 = +0.1 m, R2 = −0.1 m, d = 10 mm. P1 = P2 = 5 /m, P = 10 − (0.01 / 1.5) 25 = 9.8333 /m, so
+f = 0.101695 m; BFL = f (1 − 0.01 · 5 / 1.5) = 0.098305 m; the back principal plane lies 3.3898 mm inside the back vertex (the same
+at the front, by symmetry). In air the engine gives f within 1e-3 of this (n_air − 1 = 3e-4).
+
+**What acts on what.**
+
+* The tracked Gaussian beam is focused by each face's power, and carries on inside the element: the beam behind a tilted or curved
+  front face is what a `bulk`, spatial `bulk`, `crystal`, `gain` or `amplifier` starts from (the intensity of a Kerr or gain
+  calculation follows it), the coating area of the back face is taken from the beam at the back vertex, and a Kerr-lens carry
+  applies the back face.
+* The ghosts of curved faces use the overlap of two Gaussian beams (the q of the ghost path against the main beam); it is skipped
+  for M² > 1. An amplifier keeps one ghost per amplifier.
+* A **carried transverse profile** and the spatial grids (`transverse`) are not focused by curved faces (the compiler warns where
+  they meet). A thick lens puts a thin phase at its effective focal length on the profile; the chromatic focal length applies as
+  for a thin lens. Where the profile matters, put the focusing in a `lens` or a curved `mirror`.
+* The thermal lens of a gain element is sized with the beam at the entrance.
+* At total internal reflection on a curved face the tracked beam gets neither refraction nor power (a note and a warning).
+
+Tests: `CurvedFaceTests` (paraxial imaging equation, Coddington powers with Kogelnik matrices, cylindrical faces, the thick lens against
+the lensmaker's formula); Python `tests/test_curved_faces.py`.
+
 ## Plate
 
 ```jsonc

@@ -10,6 +10,8 @@
 //
 // Main class: CarriedBeam (static).
 //   AfterKerrLens(CompiledElement el, BeamState carriedIn, KerrLensExit exit, double n) -> BeamState   the beam at the exit of a lensed element
+//                (the exit q inside, then the back face's matrix BeamAtBackVertex -> BeamOut when the faces are tilted or curved)
+//   Inside(CompiledElement el, BeamState carried) -> BeamState    the carried beam behind a tilted or curved front face (BeamIn -> BeamInside)
 //   Through(CompiledElement el, BeamState carried, out string problem) -> BeamState                 advanced by the element's matrix, or null
 // Limits: the couplings (spatial / angular dispersion) and the ray bundle are the compile-time ones; elements that replace the tracked beam
 // (a fibre's mode, a resonator's eigenmode) end the carried beam; active elements (crystals, gain, spatial elements) keep their compile-time beam.
@@ -29,20 +31,41 @@ namespace UltrafastEngine.Engine
         {
             var baseIn = carriedIn ?? el.BeamIn;
             Complex Q(double w, double slope, double lam) => 1 / new Complex(n * slope / w, -n * lam / (w * w));
-            return el.BeamOut.WithMode(Q(exit.RadiusXM, exit.SlopeX, exit.LambdaXM), Q(exit.RadiusYM, exit.SlopeY, exit.LambdaYM), baseIn.GouyRad + exit.GouyRad);
+            Complex qx = Q(exit.RadiusXM, exit.SlopeX, exit.LambdaXM), qy = Q(exit.RadiusYM, exit.SlopeY, exit.LambdaYM);
+            double gouy = baseIn.GouyRad + exit.GouyRad;
+            if (el.BeamAtBackVertex != null)
+            {
+                // the lensed beam ends at the back vertex, inside: the back face (its tilt's magnification and its curvature, the matrix the
+                // tracker applied there) takes it out, with the Gouy phase 1/2 arg(A + B / q) of that matrix (0 for a face: B = 0, A > 0)
+                var mx = BeamState.Segment(el.BeamAtBackVertex.MatrixX, el.BeamOut.MatrixX);
+                var my = BeamState.Segment(el.BeamAtBackVertex.MatrixY, el.BeamOut.MatrixY);
+                gouy += 0.5 * (mx[0] + mx[1] / qx).Phase + 0.5 * (my[0] + my[1] / qy).Phase;
+                qx = Abcd(qx, mx); qy = Abcd(qy, my);
+            }
+            return el.BeamOut.WithMode(qx, qy, gouy);
         }
 
         /// <summary>The carried beam advanced through <paramref name="el"/> by the matrix the tracker applied there. Null (with the reason in
         /// <paramref name="problem"/>) when the element is not a plain ray matrix on the tracked beam: the matrix does not take the tracked
         /// entrance beam to the tracked exit beam (a fibre's mode, a resonator's eigenmode replace it).</summary>
-        public static BeamState Through(CompiledElement el, BeamState carried, out string problem)
+        public static BeamState Through(CompiledElement el, BeamState carried, out string problem) => Map(el, carried, el.BeamOut, out problem);
+
+        /// <summary>The carried beam where the element's own beam models start: just behind its tilted or curved front face
+        /// (<see cref="CompiledElement.BeamInside"/>); the carried beam itself when the element has no such face.</summary>
+        public static BeamState Inside(CompiledElement el, BeamState carried)
+        {
+            if (el.BeamInside == null || el.BeamIn == null) return carried;
+            return Map(el, carried, el.BeamInside, out _) ?? carried;
+        }
+
+        private static BeamState Map(CompiledElement el, BeamState carried, BeamState target, out string problem)
         {
             problem = null;
-            if (el.BeamIn == null || el.BeamOut == null) { problem = "the tracked beam starts at this element, so the Kerr-lensed beam carried so far ends here"; return null; }
-            var mx = BeamState.Segment(el.BeamIn.MatrixX, el.BeamOut.MatrixX);
-            var my = BeamState.Segment(el.BeamIn.MatrixY, el.BeamOut.MatrixY);
-            double err = Math.Max(Complex.Abs(Abcd(el.BeamIn.Qx, mx) - el.BeamOut.Qx) / Complex.Abs(el.BeamOut.Qx),
-                                  Complex.Abs(Abcd(el.BeamIn.Qy, my) - el.BeamOut.Qy) / Complex.Abs(el.BeamOut.Qy));
+            if (el.BeamIn == null || target == null) { problem = "the tracked beam starts at this element, so the Kerr-lensed beam carried so far ends here"; return null; }
+            var mx = BeamState.Segment(el.BeamIn.MatrixX, target.MatrixX);
+            var my = BeamState.Segment(el.BeamIn.MatrixY, target.MatrixY);
+            double err = Math.Max(Complex.Abs(Abcd(el.BeamIn.Qx, mx) - target.Qx) / Complex.Abs(target.Qx),
+                                  Complex.Abs(Abcd(el.BeamIn.Qy, my) - target.Qy) / Complex.Abs(target.Qy));
             if (!(err < 1e-6))
             {
                 problem = string.Format(CultureInfo.InvariantCulture, "this element replaces the tracked beam (its ray matrix does not map the tracked entrance beam to its exit beam, mismatch {0:G3}), so the Kerr-lensed beam carried so far ends here", err);
@@ -50,10 +73,10 @@ namespace UltrafastEngine.Engine
             }
             var qx = Abcd(carried.Qx, mx); var qy = Abcd(carried.Qy, my);
             // Gouy phase: the tracker's sum of steps, corrected by the change of 1/2 arg(A + B / q) from the tracked to the carried beam
-            double gouy = carried.GouyRad + (el.BeamOut.GouyRad - el.BeamIn.GouyRad)
+            double gouy = carried.GouyRad + (target.GouyRad - el.BeamIn.GouyRad)
                         + 0.5 * Wrap((mx[0] + mx[1] / carried.Qx).Phase - (mx[0] + mx[1] / el.BeamIn.Qx).Phase)
                         + 0.5 * Wrap((my[0] + my[1] / carried.Qy).Phase - (my[0] + my[1] / el.BeamIn.Qy).Phase);
-            return el.BeamOut.WithMode(qx, qy, gouy);
+            return target.WithMode(qx, qy, gouy);
         }
 
         private static Complex Abcd(Complex q, double[] m) => (m[0] * q + m[1]) / (m[2] * q + m[3]);

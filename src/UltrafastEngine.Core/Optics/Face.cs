@@ -68,6 +68,12 @@ namespace UltrafastEngine.Optics
         public bool TiltGiven { get; set; }
         /// <summary>tiltDeg "brewster": the compiler sets the tilt so that this face is at Brewster's angle at the carrier.</summary>
         public bool Brewster { get; set; }
+        /// <summary>Radius of curvature of the face in the tangential (x) and sagittal (y) planes (m; Smith / Zemax sign: positive = centre of
+        /// curvature downstream, so a convex front face has R &gt; 0; +infinity = flat).</summary>
+        public double RadiusXM { get; set; } = double.PositiveInfinity;
+        public double RadiusYM { get; set; } = double.PositiveInfinity;
+        /// <summary>True when the face has a finite radius in either plane.</summary>
+        public bool Curved => !double.IsInfinity(RadiusXM) || !double.IsInfinity(RadiusYM);
 
         public bool Acts => Coating != null || Fresnel;
         public string Description => !Acts ? "ideal (no reflection)" : Coating?.Description ?? "bare (Fresnel)";
@@ -105,6 +111,8 @@ namespace UltrafastEngine.Optics
         public double WedgeRad => BackTiltRad - FrontTiltRad;
         /// <summary>True when either face is tilted (the faces then refract at an angle and may deviate the beam).</summary>
         public bool Tilted => FrontTiltRad != 0 || BackTiltRad != 0;
+        /// <summary>True when either face has a radius of curvature (the tracked beam is focused or defocused by it).</summary>
+        public bool Curved => Front.Curved || Back.Curved;
         /// <summary>The carrier (rad/s) at which the tilts were resolved and the deviation is stated.</summary>
         public double Omega0 { get; set; }
         /// <summary>Index of the surrounding medium and of the inside at the carrier, used by the angle functions (the prism keeps its

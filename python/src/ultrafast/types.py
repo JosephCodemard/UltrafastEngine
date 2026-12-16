@@ -1566,14 +1566,14 @@ class LeakMirrorElement(TypedDict, total=False):
 
 
 class LensElement(TypedDict, total=False):
-    """Thin lens on a carried transverse profile (chromatic with a material). (docs/reference/system-file.md)"""
+    """Thin lens on a carried transverse profile (chromatic with a material), or a thick lens from the radii of its faces (faces.front / faces.back radiusOfCurvatureM, material, thicknessM). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
     ghosts: Any
     """Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) Default: false."""
     focalLengthM: float
-    """Focal length at the carrier [m]"""
+    """Focal length at the carrier (required unless the faces have radii of curvature, which then give it; both given and different is an error) [m]"""
     material: str
     """Lens glass (chromatic focal length)"""
     medium: str
@@ -4564,6 +4564,12 @@ class Face(TypedDict, total=False):
     """false: an ideal face that does not reflect (index-matched or perfectly anti-reflecting); not with a coating Default: true."""
     tiltDeg: Any
     """Tilt of the face normal from the element axis (the incoming beam), in the x-z plane: a number or "brewster" (front: atan(n_in / n_out), back: Brewster's angle from inside, at the carrier); not on plates or prisms [deg] Default: 0."""
+    radiusOfCurvatureM: float
+    """Radius of curvature in both planes (Smith / Zemax sign: positive = centre of curvature downstream; a convex front face has R > 0); not given = flat. The tracked beam is focused by the Coddington power of the face; not on plates, prisms or amplifier crystals [m]"""
+    radiusOfCurvatureXM: float
+    """Radius in the tangential (x-z) plane, for a cylindrical face (overrides radiusOfCurvatureM) [m]"""
+    radiusOfCurvatureYM: float
+    """Radius in the sagittal (y-z) plane, for a cylindrical face (overrides radiusOfCurvatureM) [m]"""
     comment: Any
     """Free text."""
     description: Any

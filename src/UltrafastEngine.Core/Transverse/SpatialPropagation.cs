@@ -515,6 +515,9 @@ namespace UltrafastEngine.Transverse
         public TransverseSpec Spec { get; set; }
         public NonlinearMedium Medium { get; set; }
         public IBeamModel Beam { get; set; }
+        /// <summary>True when <see cref="Beam"/> is the compile-time tracked beam (the compiler may move its start behind a curved or tilted front face), with the index it was built for.</summary>
+        public bool BeamFromTracking { get; set; }
+        public double TrackedIndex { get; set; } = 1;
         public Material Material { get; set; }
         public double LengthM { get; set; }
         public SpatialProperties Properties { get; set; }

@@ -222,9 +222,9 @@ A system file. ``substrates`` defines mirror substrates by name (see :func:`subs
 
 A piece of material of length ``length_m`` (with tilted faces: the carrier's path inside). ``faces``: its two end faces (:func:`faces`, ``"fresnel"`` or a coating name); without ``faces`` the element has no surfaces (no reflection loss). ``wedge_deg``: the wedge between the faces (back tilt - front tilt), which deviates the beam (summary value ``faceDeviationRad``).
 
-### `face(coating: Any = None, *, fresnel: Optional[bool] = None, tilt_deg: Any = None) -> 'T.Face'`
+### `face(coating: Any = None, *, fresnel: Optional[bool] = None, tilt_deg: Any = None, radius_of_curvature_m: Optional[float] = None, radius_of_curvature_x_m: Optional[float] = None, radius_of_curvature_y_m: Optional[float] = None) -> 'T.Face'`
 
-One end face of an element (docs/reference/components.md#faces): a ``coating`` (a name from the system's coatings or a coating object such as :func:`coating_stack`, layers listed from the outside medium inward), or bare Fresnel (no coating). ``fresnel=False`` without a coating: an ideal face that does not reflect. ``tilt_deg``: the tilt of the face normal from the element axis (the incoming beam) in the x-z plane, in degrees, or ``"brewster"`` (Brewster's angle at the carrier); not on plates or prisms.
+One end face of an element (docs/reference/components.md#faces): a ``coating`` (a name from the system's coatings or a coating object such as :func:`coating_stack`, layers listed from the outside medium inward), or bare Fresnel (no coating). ``fresnel=False`` without a coating: an ideal face that does not reflect. ``tilt_deg``: the tilt of the face normal from the element axis (the incoming beam) in the x-z plane, in degrees, or ``"brewster"`` (Brewster's angle at the carrier); not on plates or prisms. ``radius_of_curvature_m``: a curved face (Smith / Zemax sign: positive = centre of curvature downstream, so a convex front face has R > 0; flat when absent) in both planes; ``radius_of_curvature_x_m`` / ``radius_of_curvature_y_m``: the tangential (x-z) / sagittal (y-z) radius of a cylindrical face (they override the common radius). The tracked beam is focused by the Coddington power of the face (docs/reference/components.md#curved-faces); not on plates, prisms or amplifier crystals.
 
 ### `faces(front: Any = None, back: Any = None, *, coating: Any = None, fresnel: Optional[bool] = None, tilt_deg: Any = None) -> 'T.Faces'`
 
@@ -388,9 +388,9 @@ A linear polariser. ``material`` with ``thickness_m`` adds the glass path of a r
 
 Replace the beam at this point by a measured field (docs/reference/measured-data.md#measured-field-element).
 
-### `lens(id: str, focal_length_m: float, material: Optional[str] = None, thickness_m: float = 0.0, medium: str = 'Air', *, faces: Any = None) -> 'T.LensElement'`
+### `lens(id: str, focal_length_m: Optional[float] = None, material: Optional[str] = None, thickness_m: float = 0.0, medium: str = 'Air', *, faces: Any = None) -> 'T.LensElement'`
 
-Thin lens acting on a carried transverse profile (chromatic if a lens material is given). ``faces`` (with a material): :func:`faces`, against ``medium``.
+Thin lens acting on a carried transverse profile (chromatic if a lens material is given). ``faces`` (with a material): :func:`faces`, against ``medium``. A thick lens: give ``material``, ``thickness_m`` and ``radius_of_curvature_m`` on the faces (:func:`face`) and leave ``focal_length_m`` out; the engine computes the effective, back and front focal lengths and the principal planes (summary ``lensEffectiveFocalLengthM`` ...; docs/reference/components.md#curved-faces). Giving both and a different value is an error.
 
 ### `user(id: str, callback: str, params: Optional[Mapping[str, Any]] = None, length_m: float = 0.0) -> 'T.UserElement'`
 

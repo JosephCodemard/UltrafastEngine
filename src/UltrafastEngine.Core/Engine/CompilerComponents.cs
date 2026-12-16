@@ -129,6 +129,7 @@ namespace UltrafastEngine.Engine
             var basis = BasisTracker.FromPsi(Angle(c, e, "planeOfIncidence", Math.PI / 2));
             // the two faces: "faces" (layers from the outside inward) or the old keys coating / coatingFront / coatingBack
             var faces = ReadFaces(c, e, true);
+            if (faces.Curved) throw new JsonException("element '" + e.Id + "': a radius of curvature on the face of a plate -- curved faces are on bulk, crystal, gain, waveplate, Faraday and polariser elements and (with a thickness) on a lens; a plate's faces are flat.");
             faces.Inside = mat; faces.Outside = medium;
             ce.Faces = faces;
             ce.InsideMaterial = mat;
@@ -333,10 +334,62 @@ namespace UltrafastEngine.Engine
             ce.Post.Add(gt);
             ce.SatelliteDelayS = Math.Max(ce.SatelliteDelayS, orders * delay);
             var (g0, _) = rt(c.Omega0);
-            for (int k = 1; k <= orders; k++) ce.Satellites.Add((k * delay, Math.Pow(g0.Magnitude * g0.Magnitude, k) * ov[k - 1] * ov[k - 1]));
-            ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "ghost of the end faces ({0}): +{1:G4} ps per round trip, relative intensity {2:G3} x overlap {3:G3}",
-                what, delay * 1e12, g0.Magnitude * g0.Magnitude, ov[0] * ov[0]));
-            c.Out.Provenance.Record("element:" + e.Id, "ghosts", gt.Description, gr?.Source ?? ModelSource.SystemData, gr?.Origin ?? "system file");
+            void Finish()
+            {
+                for (int k = 1; k <= orders; k++) ce.Satellites.Add((k * delay, Math.Pow(g0.Magnitude * g0.Magnitude, k) * ov[k - 1] * ov[k - 1]));
+                ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "ghost of the end faces ({0}): +{1:G4} ps per round trip, relative intensity {2:G3} x overlap {3:G3}",
+                    what, delay * 1e12, g0.Magnitude * g0.Magnitude, ov[0] * ov[0]));
+                c.Out.Provenance.Record("element:" + e.Id, "ghosts", gt.Description, gr?.Source ?? ModelSource.SystemData, gr?.Origin ?? "system file");
+            }
+            // curved faces: the ghost's round trip focuses or defocuses it (the faces act as mirrors from inside), so its q no longer matches
+            // the main beam's; the q-mismatch overlap is found once the tracker knows the beam at the back vertex (flat faces: the formula above)
+            bool curved = ce.Faces != null && ce.Faces.Inside != null && ce.Faces.Curved && !go.Has("overlap") && c.Track != null;
+            if (curved && (c.Track.M2x > 1 || c.Track.M2y > 1))
+            {
+                ce.Notes.Add("ghosts: the beam has M^2 > 1, so the overlap of the curved faces' ghost leaves out its focusing (shift and tilt only); give ghosts.overlap if it matters");
+                curved = false;
+            }
+            if (!curved) { Finish(); return; }
+            var fsC = ce.Faces; double Lc = L;
+            ce.AfterTracking.Add(() =>
+            {
+                var b = ce.BeamAtBackVertex;
+                if (b != null)
+                {
+                    double wB = go.GetDouble("beamRadiusM", Math.Max(b.RadiusX, b.RadiusY));
+                    for (int k = 1; k <= orders; k++)
+                    {
+                        var (ex, ey) = CurvedGhostOverlap(fsC, b, n0, Lc, c.Omega0, k);
+                        ov[k - 1] = Math.Pow(ex * ey, 0.25) * GhostTerm.Overlap(k * shift, 2 * k * n0 * wedge, wB, lam0);
+                    }
+                    ce.Notes.Add("ghosts: curved faces -- the overlap includes the q mismatch of the ghost, focused by the faces as mirrors from inside (Gaussian overlap at the back vertex)");
+                }
+                Finish();
+            });
+        }
+
+        /// <summary>
+        /// Power coupling per axis (x tangential, y sagittal) of the ghost of order k with the main beam, both at the back vertex inside the element:
+        /// the ghost is the main beam (reduced q at the back vertex) after k round trips: reflection at the back face from inside (reduced C = +2 n / R2,
+        /// Smith sign), the length L back (B = L / n), reflection at the front face from inside (C = -2 n / R1), the length L forward. A tilted face
+        /// reflects with the tangential power 2 n / (R cos th) and the sagittal 2 n cos th / R at the angle th inside. eta from
+        /// <see cref="Optics.FaceCurvature.GaussianOverlap"/>.
+        /// </summary>
+        private static (double Ex, double Ey) CurvedGhostOverlap(Optics.FaceSet fs, Optics.BeamState atBack, double n, double L, double omega0, int k)
+        {
+            double thB = fs.Tilted ? fs.BackIncidence(omega0) : 0, thF = fs.Tilted ? fs.InternalAngle(omega0) : 0;
+            double P(double r, double cosFactor) => double.IsInfinity(r) ? 0 : 2 * n * cosFactor / r;
+            double cbX = P(fs.Back.RadiusXM, 1 / Math.Cos(thB)), cbY = P(fs.Back.RadiusYM, Math.Cos(thB));
+            double cfX = -P(fs.Front.RadiusXM, 1 / Math.Cos(thF)), cfY = -P(fs.Front.RadiusYM, Math.Cos(thF));
+            Complex Trip(Complex q, double cb, double cf)
+            {
+                q = q / (cb * q + 1); q += L / n;            // back face as a mirror, then L back
+                q = q / (cf * q + 1); q += L / n;            // front face as a mirror, then L forward
+                return q;
+            }
+            Complex gx = atBack.Qx, gy = atBack.Qy;
+            for (int j = 0; j < k; j++) { gx = Trip(gx, cbX, cfX); gy = Trip(gy, cbY, cfY); }
+            return (Optics.FaceCurvature.GaussianOverlap(atBack.Qx, gx), Optics.FaceCurvature.GaussianOverlap(atBack.Qy, gy));
         }
 
         // ================================================================================== thin-film polariser

@@ -375,7 +375,7 @@ namespace UltrafastEngine.Engine
                 var seg = splitNarrow ? el.Nonlinear.WithBackground(smoothBackground) : el.Nonlinear;
                 if (carriedIn != null && seg.BeamFromTracking)
                 {
-                    seg = seg.WithBeam(carriedIn.ToModel(seg.TrackedIndex));
+                    seg = seg.WithBeam(CarriedBeam.Inside(el, carriedIn).ToModel(seg.TrackedIndex));
                     rec.Notes.Add("beam: the Kerr-lensed beam carried from '" + path.CarriedBeamFrom + "' (" + carriedIn.Describe() + " at the entrance), not the compile-time tracked beam");
                 }
                 var grid = pulse.Grid;
@@ -525,6 +525,7 @@ namespace UltrafastEngine.Engine
             rec.EnergyOutJ = pulse.TotalEnergyJ();
             rec.Out = PulseMetrics.Summarize(pulse);
             rec.CarrierWavelengthM = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / pulse.Grid.ReportOmega;
+            foreach (var kv in el.ReportedValues) rec.Values[kv.Key] = kv.Value;
             if (el.Faces != null && el.Faces.Tilted) rec.Values["faceDeviationRad"] = el.Faces.DeviationRad;   // tilted faces / wedge / prism (docs/reference/components.md#faces)
             if (el.BeamOut != null && carriedIn != null && !lensedHere && !endCarried)
             {

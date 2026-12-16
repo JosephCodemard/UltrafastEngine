@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1230 tests** in 135 classes. **912** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1249 tests** in 136 classes. **931** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -45,6 +45,7 @@ Every C# test of the engine: **1230 tests** in 135 classes. **912** of them chec
 | [CPU FFTs and compute back-ends](#computetests) | `ComputeTests` | 5 | 1 |
 | [Core sweep: element keys that override the material's must be read from the element itself](#coresweeptests) | `CoreSweepTests` | 5 | 5 |
 | [Crystal chains and phase-matching limits: SHG to THG, length against bandwidth](#crystalchaintests) | `CrystalChainTests` | 16 | 16 |
+| [Curved end faces in the tracked beam: surface power, Coddington astigmatism, cylindrical faces, errors](#curvedfacetests) | `CurvedFaceTests` | 19 | 19 |
 | [Delayed light: the tail ledger, ghosts, echoes, coating ripple, scatter, detectors](#delayedlighttests) | `DelayedLightTests` | 34 | 12 |
 | [Cameras, wavefront sensor, Wigner and space-time probes](#diagnosticstests) | `DiagnosticsTests` | 5 | 4 |
 | [Diffraction by apertures](#diffractiontests) | `DiffractionTests` | 8 | 6 |
@@ -809,6 +810,32 @@ Crystal chains and phase-matching limits: SHG to THG, length against bandwidth.
 | `ShgThenSfg_ConservesPhotonsAtTheThirdHarmonic` | Manley-Rowe: one photon each of w and 2w per photon of 3w | 1e-3 |
 | `ShgThenSfg_MainAndFedBeamsCanSwap` | the crystal does not care which beam is called main | 1e-3 |
 | `YTiltOnAnArm_Warns` | a y tilt is not in the crystal's plane: it must say so | exact |
+
+## CurvedFaceTests
+
+Curved end faces in the tracked beam: surface power, Coddington astigmatism, cylindrical faces, errors.
+
+| test | reference | tolerance |
+|---|---|---|
+| `BackFaceCoating_BehindACurvedFrontFace_UsesTheBeamAtTheBackVertex` | B of a face coating = k0 n2 Leff P / A, A = pi w^2 / 2 (Level 1): the back face sees the beam at the back vertex, from hand ABCD (curved front face 1 / q^' = 1 / q^ - (n - n_air) / R, then L / n); the front-flat element of the same coating gives k0 n2 Leff with the entrance area | 1e-12 |
+| `BulkBehindACurvedFace_UsesTheBeamInsideTheElement_ForItsBIntegral` | Gaussian beam B = 4 pi n n2 P [atan(z2 / zR) - atan(z1 / zR)] / lambda^2 (k0 n2 I0 L_eff, Siegman ch. 17) for the beam behind a curved front face | 1e-3 |
+| `BulkBehindATiltedFace_UsesTheMagnifiedBeam_ForItsBIntegral` | Snell's law and the tilted-interface magnification cos(theta2) / cos(theta1) of the tangential beam radius (Kogelnik et al. 1972): B behind a tilted flat front face | 1e-3 |
+| `CarriedKerrBeam_LeavesThroughTheCurvedBackFace` | The Kerr-lensed exit beam inside (q^ from the lensed radius, slope and Lambda: 1 / q^ = n w'/w - i n Lambda / w^2) leaves through the curved back face by its paraxial matrix 1 / q^' = 1 / q^ - (n_air - n) / R2; P -> 0: the carried beam is the tracked one | 1e-7 (P -> 0, RK4 against ABCD); 1e-10 (the back face's matrix on the lensed exit) |
+| `ConvexFrontFace_FocusesTheBeam_ByTheImagingEquation` | Paraxial refraction at a sphere, n2 / s2 - n1 / s1 = (n2 - n1) / R (Born & Wolf 4.4): reduced q^ = q / n obeys 1 / q^' = 1 / q^ - (n2 - n1) / R; flat back face keeps q^ | 1e-12 |
+| `CrystalBehindACurvedFace_GetsTheFocusedBeam` | Paraxial refraction at a sphere (Born & Wolf 4.4): the crystal's beam model starts behind the curved front face, reduced 1 / q^' = 1 / q^ - (n - n_air) / R, then q^(z) = q^' + z / n | 1e-12 |
+| `CurvedFaces_OnASpatialGrid_OrBeyondTheCriticalAngle_AreWarnings` | input validation: curved faces act on the tracked beam only (a spatial grid is warned about); total internal reflection at a curved face is warned about, not given a sagittal-only power | message |
+| `CurvedFaces_OnPlatesPrismsAmplifiersAndZeroRadius_AreErrors` | input validation | message |
+| `CylindricalFace_FocusesOnlyOnePlane` | A cylindrical face has power in one plane only: radiusOfCurvatureXM gives the x plane the sphere's imaging equation and leaves y free | 1e-12 |
+| `GainBehindATiltedFace_UsesTheMagnifiedModeArea` | Tilted-interface magnification cos(theta2) / cos(theta1) of the tangential radius (Kogelnik et al., IEEE JQE 8, 373 (1972)): the gain element's signal mode radius sqrt(wx wy) behind a tilted front face is sqrt(a) w, so its SPM B-integral (k0 n2 P L / A, A = pi w^2 / 2) falls by 1 / a against the same medium at normal incidence | 5e-4 (the tilted path's angular dispersion changes the peak power by 1e-4; unit small-signal gain keeps the power constant along the medium) |
+| `GaussianOverlap_MatchesTheClosedForms` | Gaussian mode overlap eta = 4 Im(p1) Im(p2) / \|p1 - conj(p2)\|^2, p = 1 / q (Kogelnik, Appl. Opt. 4, 1562 (1965)): flat coincident waists 1 and 1.5 mm give 4 / (2/3 + 3/2)^2 = 0.8521; equal waists displaced by dz give 1 / (1 + (dz / 2 zR)^2) | 1e-12 |
+| `GhostOfAMeniscus_HasTheQMismatchOverlap_AndTheBudgetCloses` | ghost of a meniscus by hand ABCD in reduced units: main beam at the back vertex (front face 1 / q^' = 1 / q^ - (n - n_air) / R1, L / n); ghost = back face as a mirror from inside C = +2 n / R2, L / n, front face as a mirror C = -2 n / R1, L / n (per order); field overlap sqrt(eta) of a round beam; the loss budget closes | 1e-12 (overlap), 1e-12 (budget) |
+| `GhostOverlap_FlatFacesMSquaredAndGivenOverlap_KeepTheOldFormula` | flat faces keep the shift / tilt overlap (exactly 1 at normal incidence); M^2 > 1 or ghosts.overlap: the q-mismatch overlap is not used | exact |
+| `ThickLens_AtZeroThickness_EqualsTheThinLens` | Zero-thickness limit: the thick lens equals the thin lens of the lensmaker focal length f = n_air / P, reduced C = -n_air / f; compared after a gap of air (B = d / n_air) | 1e-12 |
+| `ThickLens_CardinalPoints_FollowTheLensmakerEquation` | Lensmaker equation with the thickness term (Hecht, Optics 6.1): P = (n - 1)(1 / R1 - 1 / R2) + (n - 1)^2 d / (n R1 R2); cardinal points f, BFL = f (1 - P1 d / n), principal plane f P1 d / n inside the back vertex | 1e-12 |
+| `ThickLens_FocalLengthThatDisagreesWithTheRadii_IsAnErrorNamingBoth` | input validation | message |
+| `ThickLens_FocusesACollimatedBeam_AtTheBackFocalDistance` | Thick lens focus from plain ABCD: the waist behind a collimated Gaussian beam through the lens (Self, Appl. Opt. 22, 658 (1983)) is at f' = BFL for a beam far smaller than the Rayleigh range of the focus | 1e-9 |
+| `TiltedCurvedFrontFace_HasCoddingtonTangentialAndSagittalPower` | Coddington / Kogelnik ABCD matrices of a tilted spherical surface: tangential [[cos t2 / cos t1, 0], [-Delta / (R cos t1 cos t2), cos t1 / cos t2]], sagittal [[1, 0], [-Delta / R, 1]], Delta = n2 cos t2 - n1 cos t1 | 1e-12 |
+| `TwoCurvedFaces_AtZeroThickness_ActAsTheLensmakersThinLens` | Lensmaker power of two faces at zero thickness, P = (n - n_air)(1 / R1 - 1 / R2) (Born & Wolf 4.4): a thin lens in air of reduced matrix [[1, 0], [-P, 1]] (C = -n_air / f), then a gap of air (B = d / n_air); compared after the gap, where the focusing shows | 1e-12 |
 
 ## DelayedLightTests
 

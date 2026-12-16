@@ -149,6 +149,8 @@ namespace UltrafastEngine.Optics
         private readonly double _b11, _b12, _b21, _b22;
         public int Orders => _overlap.Length;
         public double DelayS { get; }
+        /// <summary>The field overlap factor of the ghost of order k (1-based) with the main beam.</summary>
+        public double OverlapOfOrder(int k) => _overlap[k - 1];
 
         public GhostTerm(Func<double, (Complex Gs, Complex Gp)> roundTrip, double[] overlapPerOrder, double[] basis, double delayS)
         {

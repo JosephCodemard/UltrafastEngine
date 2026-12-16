@@ -61,6 +61,10 @@ namespace UltrafastEngine.Crystals
         public HashSet<string> Record;
         public double DeffOverride = double.NaN;
         public IBeamModel Beam;
+        /// <summary>True when <see cref="Beam"/> is the compile-time tracked beam (no beam of the element's own): the compiler then moves its start
+        /// behind a tilted or curved front face (Compiler.PatchBeamInside), with the index <see cref="TrackedIndex"/> it was made for.</summary>
+        public bool BeamFromTracking;
+        public double TrackedIndex = 1;
         /// <summary>Index the Gaussian <see cref="Beam"/>'s Rayleigh range was computed with when the user gave no "n" (the x principal index,
         /// known at parse time); <see cref="Run"/> rescales zR to the main field's mode index (WP fix-8a). NaN: the user's n or zR.</summary>
         public double BeamIndexAssumed = double.NaN;
@@ -847,7 +851,7 @@ namespace UltrafastEngine.Crystals
             // faces and their ghost: one isotropic index; the crystal's absorption attenuates the ghost's two extra passes (and gives the faces k)
             ce.InsideMaterial = new Material { Name = crystal.Name + " (x index)", Index = crystal.Nx, Attenuation = crystal.Absorption };
             var tracked = j.Has("beam") ? null : c.TrackedBeam(ce.TrackingIndex);
-            if (tracked != null) { el.Beam = tracked; ce.Notes.Add("beam: the tracked Gaussian beam (" + tracked.Description + ")"); }
+            if (tracked != null) { el.Beam = tracked; el.BeamFromTracking = true; el.TrackedIndex = ce.TrackingIndex; ce.Notes.Add("beam: the tracked Gaussian beam (" + tracked.Description + ")"); }
             var bspec = j.Has("beam") ? ModelSpec.FromJson(j["beam"], ModelSource.SystemData, "element " + e.Id + ".beam") : tracked == null && (c.Run.InputBeam ?? c.System.InputBeam) != null ? ModelSpec.FromJson(c.Run.InputBeam ?? c.System.InputBeam, ModelSource.SystemData, "inputBeam") : null;
             if (bspec != null)
             {
