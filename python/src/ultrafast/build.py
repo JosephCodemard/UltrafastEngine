@@ -150,7 +150,8 @@ def bulk(id: str, material: str, length_m: float, beam: Optional[Mapping[str, An
 
 
 def face(coating: Any = None, *, fresnel: Optional[bool] = None, tilt_deg: Any = None, radius_of_curvature_m: Optional[float] = None,
-         radius_of_curvature_x_m: Optional[float] = None, radius_of_curvature_y_m: Optional[float] = None) -> "T.Face":
+         radius_of_curvature_x_m: Optional[float] = None, radius_of_curvature_y_m: Optional[float] = None,
+         conic_constant: Optional[float] = None) -> "T.Face":
     """One end face of an element (docs/reference/components.md#faces): a ``coating`` (a name from the system's coatings or a coating
     object such as :func:`coating_stack`, layers listed from the outside medium inward), or bare Fresnel (no coating).
     ``fresnel=False`` without a coating: an ideal face that does not reflect. ``tilt_deg``: the tilt of the face normal from the element
@@ -158,9 +159,11 @@ def face(coating: Any = None, *, fresnel: Optional[bool] = None, tilt_deg: Any =
     ``radius_of_curvature_m``: a curved face (Smith / Zemax sign: positive = centre of curvature downstream, so a convex front face has
     R > 0; flat when absent) in both planes; ``radius_of_curvature_x_m`` / ``radius_of_curvature_y_m``: the tangential (x-z) / sagittal
     (y-z) radius of a cylindrical face (they override the common radius). The tracked beam is focused by the Coddington power of the face
-    (docs/reference/components.md#curved-faces); not on plates, prisms or amplifier crystals."""
+    (docs/reference/components.md#curved-faces); not on plates, prisms or amplifier crystals. ``conic_constant``: the conic constant of a
+    curved face with the same radius in both planes (dimensionless; 0 sphere, -1 paraboloid)."""
     return _clean({"coating": coating, "fresnel": fresnel, "tiltDeg": tilt_deg, "radiusOfCurvatureM": radius_of_curvature_m,
-                   "radiusOfCurvatureXM": radius_of_curvature_x_m, "radiusOfCurvatureYM": radius_of_curvature_y_m})
+                   "radiusOfCurvatureXM": radius_of_curvature_x_m, "radiusOfCurvatureYM": radius_of_curvature_y_m,
+                   "conicConstant": conic_constant})
 
 
 def faces(front: Any = None, back: Any = None, *, coating: Any = None, fresnel: Optional[bool] = None, tilt_deg: Any = None) -> "T.Faces":
@@ -196,12 +199,13 @@ def interface(id: str, before: str = "Air", after: str = "Air", aoi_deg: float =
 
 
 def mirror(id: str, coating=None, aoi_deg: float = 0.0, medium: str = "Air", substrate: Any = None, ripple: Optional[Mapping[str, Any]] = None,
-           delayed_scatter: Optional[Mapping[str, Any]] = None, **extra) -> "T.MirrorElement":
+           delayed_scatter: Optional[Mapping[str, Any]] = None, conic_constant: Optional[float] = None, **extra) -> "T.MirrorElement":
     """A reflecting surface. ``substrate``: a name ("FS-12.7mm", or one defined with ``system(substrates=...)``) or :func:`substrate`
-    -- light leaking through the coating returns as an echo delayed by 2 n_g d cos(theta) / c. ``ripple``: :func:`coating_ripple`.
+    -- light leaking through the coating returns as an echo delayed by 2 n_g d cos(theta) / c. ``conic_constant``: the conic constant of a
+    curved mirror at normal incidence (dimensionless; 0 sphere, -1 paraboloid; give ``radiusOfCurvatureM`` through ``extra``). ``ripple``: :func:`coating_ripple`.
     ``delayed_scatter``: :func:`delayed_scatter`. ``aoi_deg`` defaults to 0 (a Herriott cell: a few mrad)."""
     return _clean({"id": id, "type": "mirror", "before": medium, "aoiDeg": aoi_deg, "coating": coating, "substrate": substrate, "ripple": ripple,
-                   "delayedScatter": delayed_scatter, **extra})
+                   "delayedScatter": delayed_scatter, "conicConstant": conic_constant, **extra})
 
 
 def dispersion(id: str, gdd_s2: float = 0.0, tod_s3: float = 0.0, fod_s4: float = 0.0, **extra) -> "T.DispersionElement":

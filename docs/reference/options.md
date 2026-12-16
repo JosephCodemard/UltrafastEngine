@@ -567,6 +567,7 @@ Also accepts: `beamSize` (see *Common key groups*).
 | `lidt` | object (`lidt`) |  |  | Damage threshold (else the coating's, else the material's) |
 | `radiusOfCurvatureM` | number | m |  | Curved mirror: f = R/2 (off-axis: f_t = R cos(aoi)/2, f_s = R/(2 cos(aoi))) on the tracked beam and a carried profile |
 | `focalLengthM` | number | m |  | Focal length (mirror, alternative to the radius) |
+| `conicConstant` | number |  | 0 | Conic constant kappa of a curved mirror at normal incidence (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs radiusOfCurvatureM; an oblique mirror with a conic constant (off-axis parabola) comes in 1.1. The tracked beam uses the paraxial curvature |
 | `aberration` | object (`aberration`) |  |  | Wavefront error / surface figure (Zernike, random figure) |
 
 ### `gratingPair`
@@ -619,6 +620,7 @@ Also accepts: `beamSize` (see *Common key groups*).
 | `lidt` | object (`lidt`) |  |  | Damage threshold (else the coating's, else the material's) |
 | `radiusOfCurvatureM` | number | m |  | Curved mirror: f = R/2 (off-axis: f_t = R cos(aoi)/2, f_s = R/(2 cos(aoi))) on the tracked beam and a carried profile |
 | `focalLengthM` | number | m |  | Focal length (mirror, alternative to the radius) |
+| `conicConstant` | number |  | 0 | Conic constant kappa of a curved mirror at normal incidence (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs radiusOfCurvatureM; an oblique mirror with a conic constant (off-axis parabola) comes in 1.1. The tracked beam uses the paraxial curvature |
 | `aberration` | object (`aberration`) |  |  | Wavefront error / surface figure (Zernike, random figure) |
 
 ### `leakMirror`
@@ -728,6 +730,7 @@ Also accepts: `beamSize` (see *Common key groups*).
 | `lidt` | object (`lidt`) |  |  | Damage threshold (else the coating's, else the material's) |
 | `radiusOfCurvatureM` | number | m |  | Curved mirror: f = R/2 (off-axis: f_t = R cos(aoi)/2, f_s = R/(2 cos(aoi))) on the tracked beam and a carried profile |
 | `focalLengthM` | number | m |  | Focal length (mirror, alternative to the radius) |
+| `conicConstant` | number |  | 0 | Conic constant kappa of a curved mirror at normal incidence (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs radiusOfCurvatureM; an oblique mirror with a conic constant (off-axis parabola) comes in 1.1. The tracked beam uses the paraxial curvature |
 | `aberration` | object (`aberration`) |  |  | Wavefront error / surface figure (Zernike, random figure) |
 
 ### `modulator`
@@ -1749,6 +1752,7 @@ One end face of an element, flat, at normal incidence or tilted (docs/reference/
 | `radiusOfCurvatureM` | number | m |  | Radius of curvature in both planes (Smith / Zemax sign: positive = centre of curvature downstream; a convex front face has R > 0); not given = flat. The tracked beam is focused by the Coddington power of the face; not on plates, prisms or amplifier crystals |
 | `radiusOfCurvatureXM` | number | m |  | Radius in the tangential (x-z) plane, for a cylindrical face (overrides radiusOfCurvatureM) |
 | `radiusOfCurvatureYM` | number | m |  | Radius in the sagittal (y-z) plane, for a cylindrical face (overrides radiusOfCurvatureM) |
+| `conicConstant` | number |  | 0 | Conic constant kappa of a curved face (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs a radius, the same in both planes; the tracked beam uses the paraxial curvature |
 
 ### `faces`
 

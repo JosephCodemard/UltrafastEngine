@@ -60,6 +60,7 @@ namespace UltrafastEngine.Schema
                     .Obj("lidt", "Damage threshold (else the coating's, else the material's)", "lidt")
                     .Num("radiusOfCurvatureM", "m", "Curved mirror: f = R/2 (off-axis: f_t = R cos(aoi)/2, f_s = R/(2 cos(aoi))) on the tracked beam and a carried profile")
                     .Num("focalLengthM", "m", "Focal length (mirror, alternative to the radius)")
+                    .Num("conicConstant", "", "Conic constant kappa of a curved mirror at normal incidence (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs radiusOfCurvatureM; an oblique mirror with a conic constant (off-axis parabola) comes in 1.1. The tracked beam uses the paraxial curvature", "0")
                     .Obj("aberration", "Wavefront error / surface figure (Zernike, random figure)", "aberration"));
 
             add(new ComponentSpec("element", "gratingPair", "Treacy grating pair (exact dispersion; negative separation = stretcher).").DocAt(D)
@@ -158,7 +159,8 @@ namespace UltrafastEngine.Schema
                 .P("tiltDeg", ParamType.Any, "deg", "Tilt of the face normal from the element axis (the incoming beam), in the x-z plane: a number or \"brewster\" (front: atan(n_in / n_out), back: Brewster's angle from inside, at the carrier); not on plates or prisms", "0")
                 .Num("radiusOfCurvatureM", "m", "Radius of curvature in both planes (Smith / Zemax sign: positive = centre of curvature downstream; a convex front face has R > 0); not given = flat. The tracked beam is focused by the Coddington power of the face; not on plates, prisms or amplifier crystals")
                 .Num("radiusOfCurvatureXM", "m", "Radius in the tangential (x-z) plane, for a cylindrical face (overrides radiusOfCurvatureM)")
-                .Num("radiusOfCurvatureYM", "m", "Radius in the sagittal (y-z) plane, for a cylindrical face (overrides radiusOfCurvatureM)"));
+                .Num("radiusOfCurvatureYM", "m", "Radius in the sagittal (y-z) plane, for a cylindrical face (overrides radiusOfCurvatureM)")
+                .Num("conicConstant", "", "Conic constant kappa of a curved face (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs a radius, the same in both planes; the tracked beam uses the paraxial curvature", "0"));
             add(new ComponentSpec("ghosts", "", "Ghost replicas of a plate (docs/reference/components.md#ghost-reflections).")
                 .Int("orders", "Number of replicas (round trips)", "1")
                 .Num("overlap", "", "Field overlap with the main beam (default: from the offset, wedge and beam radius)")

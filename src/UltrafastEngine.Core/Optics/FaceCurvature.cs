@@ -2,6 +2,8 @@
 //
 //   static class FaceCurvature
 //     (double Px, double Py) SurfacePowers(n1, n2, theta1, rx, ry)   powers (1/m, reduced) to apply after the tilted-interface magnification
+//     double Sag(cx, cy, kappa, x, y)   surface height z (m) of a conic face at the transverse point (x, y); NaN beyond the end of the surface
+//     double SurfaceEndsAtRadius(c, kappa)   the radius (m) where a conic surface of curvature c ends (+infinity: it does not end)
 //     ThickLensData ThickLens(n, nMedium, r1, r2, d)   effective, back and front focal lengths and principal planes of a thick lens
 //     double GaussianOverlap(Complex q1, Complex q2)   power coupling 4 Im(p1) Im(p2) / |p1 - conj(p2)|^2 (p = 1 / q) of two round Gaussian beams
 //                                                      with these q in the same plane and medium; per axis, the power coupling of an elliptical
@@ -33,6 +35,34 @@ namespace UltrafastEngine.Optics
             double px = double.IsInfinity(rx) ? 0 : delta / (rx * c2 * c2);
             double py = double.IsInfinity(ry) ? 0 : delta / ry;
             return (px, py);
+        }
+
+        /// <summary>
+        /// Sag (height of the surface from its vertex plane, m, Smith sign: positive towards downstream for a centre of curvature
+        /// downstream) of a conic face at the transverse point (x, y):
+        /// z = (cx x^2 + cy y^2) / (1 + sqrt(1 - (1 + kappa) (cx^2 x^2 + cy^2 y^2))), cx = 1 / Rx and cy = 1 / Ry (0 for a flat plane),
+        /// kappa the conic constant (0 sphere, -1 paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid, above 0 oblate
+        /// ellipsoid). Radial grids use x = r, y = 0, cx = cy. The formula is a conic only for cx = cy; with cx != cy and kappa != 0 it is
+        /// an approximation, and the compiler rejects that case. Returns NaN where the square-root argument is negative (the surface has
+        /// ended; <see cref="SurfaceEndsAtRadius"/> names where). Sphere: R - sqrt(R^2 - r^2); paraboloid: r^2 / (2 R);
+        /// leading deviation from the sphere (1 + kappa) r^4 / (8 R^3) (Born &amp; Wolf, 1999, sec. 4.4; Welford, Aberrations of Optical
+        /// Systems, 1986, ch. 4).
+        /// </summary>
+        public static double Sag(double cx, double cy, double kappa, double x, double y)
+        {
+            double s = cx * cx * x * x + cy * cy * y * y;
+            double arg = 1 - (1 + kappa) * s;
+            if (arg < 0) return double.NaN;
+            return (cx * x * x + cy * y * y) / (1 + Math.Sqrt(arg));
+        }
+
+        /// <summary>The radius (m) where a conic surface of curvature c = 1 / R (sign ignored) and conic constant kappa ends:
+        /// 1 / (|c| sqrt(1 + kappa)) for kappa above -1 (the sphere ends at |R|); +infinity for a flat surface or kappa of -1 or below
+        /// (paraboloid, hyperboloid: the surface continues to any radius).</summary>
+        public static double SurfaceEndsAtRadius(double c, double kappa)
+        {
+            if (c == 0 || kappa <= -1) return double.PositiveInfinity;
+            return 1 / (Math.Abs(c) * Math.Sqrt(1 + kappa));
         }
 
         /// <summary>

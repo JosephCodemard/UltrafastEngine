@@ -1669,6 +1669,7 @@ namespace UltrafastEngine.Engine
             ce.Surface.Lidt = e.Json.Has("lidt") ? LidtSpec.FromJson(e.Json.GetObject("lidt")) : coating?.Lidt ?? (mode == "refract" ? after.Lidt : null) ?? before.Lidt;
             // curved mirror / focal length: acts on a carried transverse profile (spatial elements downstream)
             double roc = Num(c, e, "radiusOfCurvatureM", double.NaN);
+            ReadMirrorConic(c, e, mode, roc, aoi0);
             double fl = Num(c, e, "focalLengthM", double.IsNaN(roc) ? double.NaN : (mode == "reflect" ? roc / 2 : double.NaN));
             // a curved refracting surface: phase -(n_after - n_before) k0 r^2 / (2 R) on the profile, i.e. a lens of focal length n_before R / (n_after - n_before)
             // in the medium before (SurfaceOpticsElement's phase is k_medium r^2 / 2f), chromatic through n_after(omega) - n_before(omega); the tracker applies
@@ -1695,6 +1696,24 @@ namespace UltrafastEngine.Engine
             var surfAb = AberrationFrom(c, e, sf);
             if (!double.IsInfinity(fx) || !double.IsInfinity(fy) || surfAb != null)
                 ce.Active = new Optics.SurfaceOpticsElement(mode == "reflect" ? "curved mirror" : "surface", fx, fy, lensMat, before, c.Omega0, surfAb);
+        }
+
+        /// <summary>
+        /// The mirror's conic constant (dimensionless; 0 sphere, -1 paraboloid), parsed and validated: only a curved reflecting surface at
+        /// normal incidence has one (an oblique conic mirror, the off-axis parabola, comes in 1.1). The tracker keeps the paraxial curvature.
+        /// </summary>
+        private static void ReadMirrorConic(Ctx c, SystemElement e, string mode, double roc, double aoi0)
+        {
+            RejectAsphere(e.Json, "element '" + e.Id + "'");
+            if (!e.Json.Has("conicConstant") || e.Json["conicConstant"].IsNull) return;
+            string where = "element '" + e.Id + "'.conicConstant";
+            if (e.Json["conicConstant"].Kind != JsonKind.Number || double.IsNaN(e.Json.GetDouble("conicConstant", double.NaN)) || double.IsInfinity(e.Json.GetDouble("conicConstant", double.NaN)))
+                throw new JsonException(where + " must be a number (dimensionless; 0 = sphere, -1 = paraboloid).");
+            double kappa = Num(c, e, "conicConstant", 0);
+            if (kappa == 0) return;
+            if (mode != "reflect") throw new JsonException(where + " is for a mirror; a refracting face takes conicConstant inside faces.front / faces.back.");
+            if (double.IsNaN(roc) || roc == 0) throw new JsonException(where + " is given on a flat mirror: a conic constant changes a curved surface, so give radiusOfCurvatureM too.");
+            if (Math.Abs(aoi0) > 1e-9) throw new JsonException(where + " is for a mirror at normal incidence; an oblique mirror with a conic constant (the off-axis parabola) comes in 1.1.");
         }
 
         private static void AddClip(Ctx c, SystemElement e, CompiledElement ce)

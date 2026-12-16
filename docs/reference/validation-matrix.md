@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1261 tests** in 138 classes. **943** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1269 tests** in 139 classes. **951** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -15,7 +15,7 @@ Every C# test of the engine: **1261 tests** in 138 classes. **943** of them chec
 | [Photo-ionisation and plasma](#birthphasetests) | `BirthPhaseTests` | 7 | 7 |
 | [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 13 | 9 |
 | [Branched systems: ports, graph compiler, interference, loops](#branchingtests) | `BranchingTests` | 19 | 8 |
-| [Kerr lens of the 1-D beam](#carriedbeamelementstests) | `CarriedBeamElementsTests` | 3 | 3 |
+| [Kerr lens of the 1-D beam](#carriedbeamelementstests) | `CarriedBeamElementsTests` | 4 | 4 |
 | [Carried transverse profile through thin elements (area convention, curved interface, coating)](#carriedprofiletests) | `CarriedProfileTests` | 3 | 3 |
 | [Grids: the co-moving frame and the carrier](#carrierframetests) | `CarrierFrameTests` | 5 | 5 |
 | [Carrier-resolved XPW: the vector real-field model with cubic chi(3) anisotropy against the envelope model](#carrierxpwtests) | `CarrierXpwTests` | 7 | 7 |
@@ -51,6 +51,7 @@ Every C# test of the engine: **1261 tests** in 138 classes. **943** of them chec
 | [Cameras, wavefront sensor, Wigner and space-time probes](#diagnosticstests) | `DiagnosticsTests` | 5 | 4 |
 | [Diffraction by apertures](#diffractiontests) | `DiffractionTests` | 8 | 6 |
 | [Environment setting: gas, pressure, humidity, regions](#environmenttests) | `EnvironmentTests` | 9 | 3 |
+| [Conic face sag and the conicConstant key](#facesagtests) | `FaceSagTests` | 7 | 7 |
 | [Element faces: coated and bare end faces of bulk pieces, crystals, gain media, amplifiers, lenses, waveplates, Faraday rotators, polarisers and plates](#facetests) | `FaceTests` | 16 | 16 |
 | [Element faces: tilted and Brewster faces, wedges, prism faces; amplifier faces in the reported phase and the time window](#facetilttests) | `FaceTiltTests` | 14 | 14 |
 | [Fibres: frequency-dependent effective area and shock time](#fibermodeareatests) | `FiberModeAreaTests` | 7 | 7 |
@@ -334,6 +335,7 @@ Kerr lens of the 1-D beam.
 
 | test | reference | tolerance |
 |---|---|---|
+| `Amplifier_WithTheTrackedBeam_UsesTheCarriedKerrLensedBeam` | the same run with modeRadiusM equal to the carried Kerr-lensed beam's radius where the amplifier starts | 1e-9 (the same radius); the compile-time tracked beam differs by more than 5 % in B |
 | `Crystal_WithTheTrackedBeam_UsesTheCarriedKerrLensedBeam` | the same run with the carried Kerr-lensed beam (q at the crystal's entrance, r.CarriedBeams of the gap, as a Gaussian in the crystal's tracking index) given as the crystal's own beam | 1e-9 (the same beam model, so the same arithmetic); the compile-time tracked beam differs by more than 5 % |
 | `ElementsWithTheirOwnBeam_IgnoreTheCarriedBeam` | an element's own beam is kept: a thin lens before it changes the carried beam but not the pulse, so its result must not change | 1e-12; with the tracked beam the same lens change moves the gain medium's B by more than 5 % |
 | `Gain_WithTheTrackedBeam_UsesTheCarriedKerrLensedBeam` | the same run with modeRadiusM equal to the carried Kerr-lensed beam's radius where the medium starts (the radius a 1-D gain medium takes from the tracked beam) | 1e-9 (the same radius); the compile-time tracked beam differs by more than 5 % in B |
@@ -935,6 +937,20 @@ Environment setting: gas, pressure, humidity, regions.
 | `StateKeysAtTheBuiltInAirDefaults_ReproduceTheBuiltInAir` | -- | -- |
 | `StateKeysTogetherWithApplyToGaps_AreAnErrorThatSaysHowToFixIt` | -- | -- |
 | `WaterFid_FollowsTheWaterColumn_AndNotTheHumidityOrTheLengthAlone` | linear response of a thin absorber: FID field proportional to the column density; power ratio 4 for a doubled column | 3 % of the power ratio; 1e-3 for equal columns |
+
+## FaceSagTests
+
+Conic face sag and the conicConstant key.
+
+| test | reference | tolerance |
+|---|---|---|
+| `ConicConstant_OnACurvedFace_IsParsed_AndTheTrackedBeamKeepsTheParaxialCurvature` | input validation (the conicConstant key) | message |
+| `ConicConstant_OnAFlatFace_OrWithDifferentRadii_OrAsAsphere_IsAnError` | input validation | message |
+| `ConicConstant_OnAMirror_NeedsNormalIncidenceAndACurvedSurface` | input validation (mirror.conicConstant, normal incidence only) | message |
+| `Sag_AtSmallRadius_FollowsTheLeadingDeviationFromTheParaboloid` | series of the conic sag in c r: z = r^2 / 2R + (1 + kappa) r^4 / 8R^3 + (1 + kappa)^2 r^6 / 16R^5 (derived in the file header) | 1e-6 relative on the deviation from the paraboloid with two terms (the next term is 5/128 (1 + kappa)^3 u^8 relative to u^4 / 8, about 3e-9 at u = 0.01) |
+| `Sag_BeyondTheEndOfTheSurface_IsNaN_AndTheEndRadiusIsNamed` | a conic of curvature c = 1 / R with kappa > -1 ends where (1 + kappa) c^2 r^2 = 1, at r = R / sqrt(1 + kappa) (the sphere at its equator) | exact |
+| `Sag_OfAParaboloid_IsRSquaredOverTwoR` | paraboloid sag r^2 / (2 R) (kappa = -1, exact) | 1e-14 relative |
+| `Sag_OfASphere_IsRMinusSqrtRSquaredMinusRSquared` | sphere sag R - sqrt(R^2 - r^2) (exact) | 1e-12 relative |
 
 ## FaceTests
 

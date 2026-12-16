@@ -49,6 +49,13 @@ namespace UltrafastEngine.Tests
             return g;
         }
 
+        private static JsonObject Amplifier(double modeRadiusM = double.NaN)
+        {
+            var g = O("id", "x", "type", "amplifier", "geometry", "multipass", "passes", 2, "medium", "Yb:YAG", "lengthM", 3e-3, "slices", 16, "inversion", O("smallSignalGain", 2.0, "wavelengthM", Lam), "spm", true);
+            if (!double.IsNaN(modeRadiusM)) g.Set("modeRadiusM", modeRadiusM);
+            return g;
+        }
+
         /// <summary>A Gaussian beam model written out as an element's own beam, with its Rayleigh ranges stated (no index or wavelength rescaling).</summary>
         private static JsonObject BeamJson(Physics.GaussianBeam b) =>
             O("kind", "gaussian", "w0XM", b.W0X, "w0YM", b.W0Y, "zWaistXM", b.ZwX, "zWaistYM", b.ZwY, "zRayleighXM", b.ZrX, "zRayleighYM", b.ZrY);
@@ -87,6 +94,21 @@ namespace UltrafastEngine.Tests
             // observed: B 0.041619 rad with the carried beam and with its radius as modeRadiusM (bit-identical); 0.031473 rad with the compile-time beam
             var t = r.Compiled.Elements.First(e => e.Id == "x"); var tb = t.BeamInside ?? t.BeamIn;
             var compiled = Run(Gain(Math.Sqrt(tb.RadiusX * tb.RadiusY)), 0.3);
+            Assert.Greater(Math.Abs(Rec(compiled, "x").BIntegralRad / a.BIntegralRad - 1), 0.05, "the compile-time tracked beam gives another B (" + Rec(compiled, "x").BIntegralRad.ToString("G4") + " against " + a.BIntegralRad.ToString("G4") + " rad), so the test can tell");
+        }
+
+        [Test(Category = "gain", Reference = "the same run with modeRadiusM equal to the carried Kerr-lensed beam's radius where the amplifier starts", Tolerance = "1e-9 (the same radius); the compile-time tracked beam differs by more than 5 % in B")]
+        public void Amplifier_WithTheTrackedBeam_UsesTheCarriedKerrLensedBeam()
+        {
+            var r = Run(Amplifier(), 0.3);
+            Assert.True(r.CarriedBeams.ContainsKey("gap"), "the Kerr-lensed beam is carried to the amplifier");
+            var c = r.CarriedBeams["gap"];
+            var own = Run(Amplifier(Math.Sqrt(c.RadiusX * c.RadiusY)), 0.3);
+            var a = Rec(r, "x"); var b = Rec(own, "x");
+            Assert.Close(b.BIntegralRad, a.BIntegralRad, 1e-9, 0, "B with the carried beam = with its radius given as modeRadiusM");
+            Assert.Close(b.EnergyOutJ, a.EnergyOutJ, 1e-9, 0, "output energy (saturation depends on the area)");
+            var t = r.Compiled.Elements.First(e => e.Id == "x"); var tb = t.BeamInside ?? t.BeamIn;
+            var compiled = Run(Amplifier(Math.Sqrt(tb.RadiusX * tb.RadiusY)), 0.3);
             Assert.Greater(Math.Abs(Rec(compiled, "x").BIntegralRad / a.BIntegralRad - 1), 0.05, "the compile-time tracked beam gives another B (" + Rec(compiled, "x").BIntegralRad.ToString("G4") + " against " + a.BIntegralRad.ToString("G4") + " rad), so the test can tell");
         }
 

@@ -1302,6 +1302,8 @@ class GratingElement(TypedDict, total=False):
     """Curved mirror: f = R/2 (off-axis: f_t = R cos(aoi)/2, f_s = R/(2 cos(aoi))) on the tracked beam and a carried profile [m]"""
     focalLengthM: float
     """Focal length (mirror, alternative to the radius) [m]"""
+    conicConstant: float
+    """Conic constant kappa of a curved mirror at normal incidence (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs radiusOfCurvatureM; an oblique mirror with a conic constant (off-axis parabola) comes in 1.1. The tracked beam uses the paraxial curvature Default: 0."""
     aberration: Union["Aberration", str]
     """Wavefront error / surface figure (Zernike, random figure)"""
     beamRadiusM: Union[float, List[float]]
@@ -1460,6 +1462,8 @@ class InterfaceElement(TypedDict, total=False):
     """Curved mirror: f = R/2 (off-axis: f_t = R cos(aoi)/2, f_s = R/(2 cos(aoi))) on the tracked beam and a carried profile [m]"""
     focalLengthM: float
     """Focal length (mirror, alternative to the radius) [m]"""
+    conicConstant: float
+    """Conic constant kappa of a curved mirror at normal incidence (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs radiusOfCurvatureM; an oblique mirror with a conic constant (off-axis parabola) comes in 1.1. The tracked beam uses the paraxial curvature Default: 0."""
     aberration: Union["Aberration", str]
     """Wavefront error / surface figure (Zernike, random figure)"""
     beamRadiusM: Union[float, List[float]]
@@ -1797,6 +1801,8 @@ class MirrorElement(TypedDict, total=False):
     """Curved mirror: f = R/2 (off-axis: f_t = R cos(aoi)/2, f_s = R/(2 cos(aoi))) on the tracked beam and a carried profile [m]"""
     focalLengthM: float
     """Focal length (mirror, alternative to the radius) [m]"""
+    conicConstant: float
+    """Conic constant kappa of a curved mirror at normal incidence (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs radiusOfCurvatureM; an oblique mirror with a conic constant (off-axis parabola) comes in 1.1. The tracked beam uses the paraxial curvature Default: 0."""
     aberration: Union["Aberration", str]
     """Wavefront error / surface figure (Zernike, random figure)"""
     beamRadiusM: Union[float, List[float]]
@@ -4570,6 +4576,8 @@ class Face(TypedDict, total=False):
     """Radius in the tangential (x-z) plane, for a cylindrical face (overrides radiusOfCurvatureM) [m]"""
     radiusOfCurvatureYM: float
     """Radius in the sagittal (y-z) plane, for a cylindrical face (overrides radiusOfCurvatureM) [m]"""
+    conicConstant: float
+    """Conic constant kappa of a curved face (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs a radius, the same in both planes; the tracked beam uses the paraxial curvature Default: 0."""
     comment: Any
     """Free text."""
     description: Any

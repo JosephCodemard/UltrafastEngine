@@ -15,6 +15,7 @@
 //
 //   class FaceSpec      one face
 //     ICoating Coating; JsonObject CoatingJson; bool Nonlinear; bool Fresnel; bool LayersFromOutside; string Origin
+//     double ConicConstant; double Sag(x, y)      conic constant (0 sphere, -1 paraboloid) and the surface height at (x, y) (FaceCurvature.Sag)
 //     double TiltRad; bool TiltGiven; bool Brewster     the face's tilt as given ("brewster": resolved by the compiler)
 //     bool Acts                                    false: an ideal face (fresnel: false, no coating) that does nothing
 //     ICoating FromOutside, FromInside             the coating as seen by light arriving from either side
@@ -74,6 +75,12 @@ namespace UltrafastEngine.Optics
         public double RadiusYM { get; set; } = double.PositiveInfinity;
         /// <summary>True when the face has a finite radius in either plane.</summary>
         public bool Curved => !double.IsInfinity(RadiusXM) || !double.IsInfinity(RadiusYM);
+        /// <summary>Conic constant of the face (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate
+        /// ellipsoid). Only with a curved face and Rx = Ry. The tracked beam uses the paraxial curvature 1 / R whatever the value.</summary>
+        public double ConicConstant { get; set; }
+        /// <summary>Surface height (m) at the transverse point (x, y) from the vertex plane (NaN beyond the end of the surface); see <see cref="FaceCurvature.Sag"/>.</summary>
+        public double Sag(double x, double y) =>
+            FaceCurvature.Sag(double.IsInfinity(RadiusXM) ? 0 : 1 / RadiusXM, double.IsInfinity(RadiusYM) ? 0 : 1 / RadiusYM, ConicConstant, x, y);
 
         public bool Acts => Coating != null || Fresnel;
         public string Description => !Acts ? "ideal (no reflection)" : Coating?.Description ?? "bare (Fresnel)";

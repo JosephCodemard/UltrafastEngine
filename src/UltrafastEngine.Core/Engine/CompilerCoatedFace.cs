@@ -148,6 +148,20 @@ namespace UltrafastEngine.Engine
             double rr = FaceRadius(o, "radiusOfCurvatureM", where, double.PositiveInfinity);
             f.RadiusXM = FaceRadius(o, "radiusOfCurvatureXM", where, rr);
             f.RadiusYM = FaceRadius(o, "radiusOfCurvatureYM", where, rr);
+            RejectAsphere(o, where);
+            if (o.Has("conicConstant") && !o["conicConstant"].IsNull)
+            {
+                double kappa = o.GetDouble("conicConstant", double.NaN);
+                if (o["conicConstant"].Kind != JsonKind.Number || double.IsNaN(kappa) || double.IsInfinity(kappa))
+                    throw new JsonException(where + ".conicConstant must be a number (dimensionless; 0 = sphere, -1 = paraboloid).");
+                if (kappa != 0)
+                {
+                    if (!f.Curved) throw new JsonException(where + ".conicConstant is given on a flat face: a conic constant changes a curved surface, so give radiusOfCurvatureM too (or leave conicConstant out).");
+                    if (!(f.RadiusXM == f.RadiusYM))
+                        throw new JsonException(where + ".conicConstant needs the same radius in both planes (radiusOfCurvatureM alone, or radiusOfCurvatureXM = radiusOfCurvatureYM): the conic sag formula is only used for round faces (toric and biconic conics come in 1.1).");
+                    f.ConicConstant = kappa;
+                }
+            }
             if (coated) { f.Coating = CoatingFromValue(c, e, cv, key + ".coating", rule, true, out var fj); f.CoatingJson = fj; }
             var tv = o["tiltDeg"];
             if (tv != null && !tv.IsNull)
@@ -159,6 +173,14 @@ namespace UltrafastEngine.Engine
                 if (Math.Abs(f.TiltRad) >= Math.PI / 2) throw new JsonException(where + ".tiltDeg must lie between -90 and 90 degrees.");
             }
             return f;
+        }
+
+        /// <summary>Aspheric coefficients are not in 1.0.0: any key "asphere" or "aspheric..." is an error that says so.</summary>
+        internal static void RejectAsphere(JsonObject o, string where)
+        {
+            foreach (var k in o.Keys)
+                if (k.Equals("asphere", StringComparison.OrdinalIgnoreCase) || k.StartsWith("aspheric", StringComparison.OrdinalIgnoreCase))
+                    throw new JsonException(where + "." + k + ": aspheric coefficients arrive in 1.1; in 1.0.0 a face is a sphere or, with conicConstant, a conic (conicConstant -1 is a paraboloid).");
         }
 
         /// <summary>A face radius of curvature (m); absent = <paramref name="fallback"/>; 0, NaN or infinity given explicitly is an error (flat = leave the key out).</summary>

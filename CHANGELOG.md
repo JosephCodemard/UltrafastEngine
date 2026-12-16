@@ -2,6 +2,12 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Conic faces (S3.1)**
+- New: a face and a normal-incidence `mirror` take `conicConstant` (dimensionless; 0 sphere, -1 paraboloid, below -1 hyperboloid). It needs a curved surface, and a face needs the same radius in both planes. The sag is `FaceCurvature.Sag` / `FaceSpec.Sag`, and `FaceCurvature.SurfaceEndsAtRadius` names where a sphere or ellipsoid ends. For now the key is parsed and validated only: the tracked beam keeps the paraxial curvature and the spatial models do not use the sag yet (docs/design/limitations.md).
+- Errors: `conicConstant` on a flat face, with different radii, on an oblique mirror, and the keys `asphere` / `aspheric*` (aspheric coefficients arrive in 1.1).
+- Python: `face(conic_constant=)`, `mirror(conic_constant=)`. New tests `FaceSagTests` (7: sphere 1e-12, paraboloid 1e-14, series in c r 1e-6, end radius, errors) and `python/tests/test_conic_faces.py` (2).
+- New test `CarriedBeamElementsTests` amplifier case (S2.12): an amplifier behind a Kerr cell equals the same amplifier with the carried radius as `modeRadiusM` (1e-9).
+
 **Kerr-lensed beam into crystals and gain media (S2.6)**
 - New: the Kerr-lensed beam carried from a `kerrLens` element now reaches a later `crystal`, `gain` or `amplifier` whose beam is the tracked one (no `beam`, or for gain media `modeRadiusM`, of its own): the crystal's beam area and the gain medium's signal mode radius come from the carried beam behind the front face (a note names the element that lensed it). Before, these elements kept the compile-time tracked beam. Elements with their own beam are unchanged; spatial elements still keep their compile-time beam. New tests `CarriedBeamElementsTests` (3: SHG efficiency and gain B / output energy equal those of the same run with the carried beam given as the element's own to 1e-9, the compile-time beam gives 21 % and 24 % less; an element with its own beam ignores the carried one).
 

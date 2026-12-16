@@ -376,11 +376,26 @@ A face is flat unless it is given a radius of curvature:
 |---|---|
 | `radiusOfCurvatureM` | radius R in both planes [m] |
 | `radiusOfCurvatureXM`, `radiusOfCurvatureYM` | radius in the tangential (x-z) or sagittal (y-z) plane, for a cylindrical face; they override `radiusOfCurvatureM` |
+| `conicConstant` | conic constant kappa of the face (dimensionless; 0 = sphere, the default; -1 = paraboloid; below -1 hyperboloid; between -1 and 0 prolate ellipsoid; above 0 oblate ellipsoid). Only with a curved face and the same radius in both planes |
 
 **Sign.** Smith / Zemax convention: R > 0 when the centre of curvature lies downstream of the face (in the direction of
 propagation), R < 0 when it lies upstream. A convex front face has R > 0, and so has a concave back face. A biconvex lens has
 R1 > 0 and R2 < 0. No key means a flat face. Curved faces are accepted wherever [faces](#faces) are, except on `plate`, `prism`
 and amplifier crystals (an error names the element).
+
+**Conic faces.** With `c = 1 / R` and `r` the distance from the axis, the surface height (sag) is
+
+```text
+z(r) = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2))
+```
+
+which is the sphere `R - sqrt(R^2 - r^2)` for kappa = 0 and the paraboloid `r^2 / (2 R)` for kappa = -1. Near the axis
+`z = r^2 / (2 R) + (1 + kappa) r^4 / (8 R^3) + ...`, so kappa changes the surface only from the fourth order in r. A surface with
+kappa above -1 ends at `r = R / sqrt(1 + kappa)`; the paraboloid and hyperboloid do not end. `conicConstant` is an error on a flat
+face and on a face with different radii in the two planes (the conic formula is only used for round faces); a `mirror` takes
+`conicConstant` too, at normal incidence only (an oblique conic mirror, the off-axis parabola, and aspheric coefficients, the keys
+`asphere` and `aspheric*`, come in 1.1). The tracked beam uses the paraxial curvature `1 / R` whatever kappa is. The conic constant is
+parsed and validated, and the spatial models will use it once they take sag screens (see [limitations](../design/limitations.md)).
 
 **Power.** A face between indices n1 and n2 (at the carrier) has the paraxial power Δ/R with Δ = n2 cos θ2 − n1 cos θ1 for a
 tilted face. The Coddington powers are tangential Δ / (R cos² θ2) and sagittal Δ / R, so a tilted spherical face is astigmatic.
