@@ -13,7 +13,8 @@ Windows use `install.bat` and `setup.bat` where the table says `install.sh` and 
 | the Python package with **some plugins** | `pip install "ultrafast-engine[coatings,hitran]"` | the same |
 | the Python package with every plugin | `pip install "ultrafast-engine[plugins]"` | the same |
 | the Python package as an isolated tool | `pipx install "ultrafast-engine[coatings]"` ([PyPI](#install-from-pypi); not run here) | the same + pipx |
-| the **`ultrafast` program** and chosen plugins, no compiling, no Python, no .NET | `sh install.sh --plugins coatings hitran` ([scripts](#install-with-the-scripts)) | internet |
+| the **`ultrafast` program** and chosen plugins, no compiling, no Python, no .NET | `sh install.sh --plugins coatings hitran` ([scripts](#install-with-the-scripts); Windows `install.bat --plugins coatings hitran`) | internet |
+| only the **coatings** plugin, with its Python module | `pip install "ultrafast-engine[coatings]"`; from a release: `python install.py --include python --plugins coatings` ([release install](#install-a-release-no-compiling)) | the same as the package |
 | every plugin of a release | `sh install.sh --all` | the same |
 | to see which plugins a release has | `sh install.sh --list` | the same |
 | the program, the Python package, schemas, docs and examples from a release | `python install.py --preset full` ([release install](#install-a-release-no-compiling)) | Python 3.9+, internet |
@@ -92,6 +93,8 @@ python install.py --preset python                # the Python package (needs the
 python install.py --preset python-native         # the Python package with the NativeAOT engine (no .NET needed, no plugin folders)
 python install.py --preset full                  # program, plugins, Python package, schemas, docs, examples
 python install.py --include cli plugins.fitting python examples.GettingStarted --dest ~/uf   # pick exactly
+python install.py --include python --plugins coatings hitran     # the Python package and two plugins by name (--all-plugins: every plugin)
+python install.py --find-links ./wheels --plugins coatings       # no release: pip install "ultrafast-engine[coatings]" from a folder of wheels (python build/package.py --python)
 python install.py --uninstall --include examples                                             # remove part (or all)
 ```
 

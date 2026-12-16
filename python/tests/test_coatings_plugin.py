@@ -1,5 +1,6 @@
 """The coatings plugin from Python: typed stack builders, response / field map / penetration / measurement emulation / causal completion
 through ``ultrafast.command``. The analytic checks (Bragg, Wigner, Gires-Tournois, ...) are in CoatingsTests (C#); here the wrappers and units."""
+import os
 import sys
 from pathlib import Path
 
@@ -8,8 +9,10 @@ import pytest
 
 from conftest import requires_engine
 
+# ULTRAFAST_TEST_INSTALLED=1 (docs/contributing/testing.md): import ultrafast and ultrafast_coatings from the environment that runs pytest
+# (pip install "ultrafast-engine[coatings]"), not from the repository folders
 PLUGIN_PY = Path(__file__).resolve().parents[2] / "plugins" / "coatings" / "python"
-if str(PLUGIN_PY) not in sys.path:
+if os.environ.get("ULTRAFAST_TEST_INSTALLED") != "1" and str(PLUGIN_PY) not in sys.path:
     sys.path.insert(0, str(PLUGIN_PY))
 
 import ultrafast_coatings as co  # noqa: E402

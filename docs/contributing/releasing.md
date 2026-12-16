@@ -75,6 +75,8 @@ python install.py --uninstall --dest ~/uf                                 # ... 
 | `--platform auto` | `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-arm64`, `osx-x64`; a component without an asset for it is skipped under `all`, an error when you name it |
 | `--dest DIR` | default `./UltrafastEngine` |
 | `--source release\|git` | release assets (default), or `git clone --filter=blob:none --sparse --branch v<version>` and a cone-mode `sparse-checkout` of the folders of the selected source components |
+| `--plugins ID ...`, `--all-plugins` | plugins by id (aliases accepted; `twin` brings `fitting`): shorthand for `--include plugins.ID` / `--include plugins`. With `--include python` the wheels of those plugins are installed too (`pip install "ultrafast-engine[coatings]"` from the downloaded files) |
+| `--find-links DIR` | no release at all: `pip install --pre --find-links DIR "ultrafast-engine[<--plugins>]"` from a folder of wheels (the `python/` folder of `build/package.py --python`); used to test the wheels, and offline |
 | `--no-pip`, `--python EXE` | wheels are installed with `EXE -m pip install --find-links <dest>/python ultrafast-engine[hosted]` (never from PyPI; the wheel's dependencies are); `--no-pip` only unpacks them |
 | `--dry-run`, `--force` | show what would happen; overwrite or remove files even if changed |
 
@@ -99,6 +101,9 @@ and writes `<dest>/.ultrafast-install.json` with every file, its hash, the compo
 ./build.sh --components all media source --exclude papers --dry-run # the plan only
 python build/release_components.py merge dist/release-1.0.0/manifest.json dist/a/manifest.json dist/b/manifest.json   # manifests of several jobs
 python build/release_components.py check-zosapi dist/release-1.0.0   # fails if any archive or wheel holds a ZOSAPI file
+python build/release_components.py add-assets dist/release-1.0.0 install.sh install.bat   # copy the installer scripts in (a ZOSAPI name is refused)
+python build/release_components.py checksums dist/release-1.0.0      # SHA256SUMS and components.tsv (build/make_release_index.py): what install.sh reads
+python build/release_components.py full parts dist/release-1.0.0 --installers install.sh install.bat   # assemble + add-assets + ZOS-API gate + checksums in one call
 ```
 
 Output: `dist/release-<version>/` with `<component>-<version>[-<platform>].tar.gz` (reproducible: sorted, fixed timestamps), `manifest.json`, `install.py`.
@@ -140,6 +145,11 @@ First-time setup, once per repository (the branch `gh-pages` does not exist befo
 
 Run step 1 again at any time to publish the current branch as `dev`.
 
+Required checks before a merge (the names GitHub shows): the jobs of the full tier above, including `wheel-install` (`Wheels in fresh environments and the
+installers (coatings-only install)`: it builds the core wheel and the seven plugin wheels with `python3 build/package.py --python --plugins all --platform portable --no-archive`
+and runs `test_packaging_wheels.py` and `test_packaging_installers.py` with `UF_WHEEL_DIR`). Release jobs, in order: `version`, `light-tests`, `managed`, `native`, `publish`,
+`installer-smoke`, then `testpypi` or `pypi`.
+
 #### Release (`release.yml`)
 
 It runs on a tag `v*`, and by hand (**Run workflow**), which builds and tests everything, publishes nothing and keeps the files as workflow
@@ -149,9 +159,10 @@ artifacts. Use the manual run to try a build from a branch.
 |---|---|
 | `version` | the tagged commit must be on `main` (a tag elsewhere stops the run); then `python build/check_version.py <tag>` (see below) |
 | `light-tests` | `example_lint.py`, `sync_skills.py --check` and the tests that need no engine (release, MCP, packaging) |
-| `managed` | everything that is plain files or pure .NET: the CLI for win-x64, linux-x64, linux-arm64, osx-arm64 and osx-x64 (cross-published, no macOS runner needed), wheels, schemas, docs, examples, source folders |
-| `native` | the NativeAOT components (`cpp`, `python-native`) on Linux x64, Linux arm64 and Windows x64; runs the C example |
-| `publish` | merges the manifests, runs the ZOS-API gate, installs a selection into a temporary folder and removes it again, installs the wheel in a fresh virtual environment (`ultrafast.devices()`, the quickstart), checks the wheels with `twine check --strict`, and on a tag attaches the assets to a **draft** GitHub release |
+| `managed` | everything that is plain files or pure .NET: the CLI for win-x64, win-arm64, linux-x64, linux-arm64, osx-arm64 and osx-x64 (cross-published, no macOS runner needed), wheels, schemas, docs, examples, source folders |
+| `native` | the NativeAOT components (`cpp`, `python-native`) on Linux x64, Linux arm64, Windows x64 and Windows arm64 (`windows-11-arm`; this leg is `continue-on-error`, so a missing runner does not stop a release); runs the C example |
+| `publish` | merges the manifests (`release_components.py assemble`), adds `install.sh` and `install.bat` (`add-assets`), runs the ZOS-API gate (`check-zosapi`, plus the test that opens every archive and wheel of the folder), writes `SHA256SUMS` and `components.tsv` (`checksums`, which runs `build/make_release_index.py`), installs a selection into a temporary folder and removes it again, installs the wheel in a fresh virtual environment (`ultrafast.devices()`, the quickstart), checks the wheels with `twine check --strict`, and on a tag attaches the archives, `manifest.json`, `install.py`, `install.sh`, `install.bat`, `components.tsv` and `SHA256SUMS` to a **draft** GitHub release; the folder is also a workflow artefact `release-folder` |
+| `installer-smoke` | on Linux x64 and Linux arm64, from the `release-folder` artefact: `install.sh --list`, a core-only install (and its uninstall), a core and coatings install with a 15-pair Bragg mirror through `ultrafast command coatings.bragg` / `coatings.response` (R = 0.99997), and `install.py --include python --plugins coatings` into a fresh virtual environment |
 | `testpypi` | tag `vX.Y.ZrcN`: uploads the wheels to TestPyPI, in the environment `testpypi`: the plugin wheels first, the core wheel last |
 | `pypi` | tag `vX.Y.Z` or `vX.Y.ZaN`: uploads the wheels to PyPI, in the environment `pypi`: the plugin wheels first, the core wheel last |
 
@@ -215,13 +226,22 @@ For each release:
 6. **Approve the `pypi` environment** when the run asks (Actions, the run, *Review deployments*). The wheels go to PyPI; the site for the tag goes to `gh-pages`.
    A version cannot be uploaded twice: if an upload is wrong, fix forward with the next version (the next alpha or `1.0.1` on PyPI, the next `rcN` on TestPyPI).
 7. **macOS native assets, from a Mac** (NativeAOT does not cross-compile between operating systems):
-   `./build.sh --components cpp python-native --platform osx-arm64`, then attach the files of `dist/release-<version>/` that belong to them
-   with `gh release upload v1.0.0 <files>`. Check the archives with `python build/release_components.py check-zosapi dist/release-<version>`.
+   ```bash
+   git checkout v1.0.0                                                       # the tagged commit: the same install.py as the workflow's
+   ./build.sh --components cpp python-native --platform osx-arm64            # on an Intel Mac also osx-x64
+   mkdir -p /tmp/uf-parts/web && gh release download v1.0.0 --dir /tmp/uf-parts/web      # the draft's assets (needs gh auth)
+   mkdir -p /tmp/uf-parts/mac && cp -R dist/release-1.0.0 /tmp/uf-parts/mac/
+   python build/release_components.py full /tmp/uf-parts /tmp/uf-release --installers install.sh install.bat   # merges both, ZOS-API gate, new index
+   gh release upload v1.0.0 /tmp/uf-release/cpp-1.0.0-osx-arm64.tar.gz /tmp/uf-release/python-native-1.0.0-osx-arm64.tar.gz \
+       /tmp/uf-release/manifest.json /tmp/uf-release/components.tsv /tmp/uf-release/SHA256SUMS --clobber
+   ```
+   The merged `manifest.json`, `components.tsv` and `SHA256SUMS` replace the ones of the workflow, so `install.py`, `install.sh` and `sha256sum -c` see the macOS archives too.
+   The same procedure adds any other asset built by hand (for example `win-arm64` NativeAOT when the `windows-11-arm` leg did not run).
 8. **Verify the install on a clean machine**, in a fresh virtual environment or account, on Linux, Windows and macOS: `pip install ultrafast-engine` and
    `pip install "ultrafast-engine[coatings]"` (add `--pre` for an alpha), `pipx install "ultrafast-engine[coatings]"`, and `install.py` from the release (`python install.py --preset cli-plugins`). Run
-   `ultrafast plugins list`, the quickstart and one example with `ULTRAFAST_STRICT_OPTIONS=1`. The release does not yet attach `install.sh` / `install.bat`
-   with `components.tsv` and `SHA256SUMS` (written by `build/make_release_index.py`); attach them with `gh release upload` before you check the scripts
-   described in [Install and build](../install.md#install-with-the-scripts).
+   `ultrafast plugins list`, the quickstart and one example with `ULTRAFAST_STRICT_OPTIONS=1`. The release attaches `install.sh`, `install.bat`, `components.tsv` and `SHA256SUMS` (written by
+   `build/make_release_index.py`); check the scripts described in [Install and build](../install.md#install-with-the-scripts) on a Mac and on Windows:
+   `sh install.sh --list`, `sh install.sh --plugins coatings`, `ultrafast command coatings.bragg` (the workflow job `installer-smoke` runs them on Linux).
 9. **Publish the GitHub release.** The release created by the workflow is a draft: read its asset list, then publish it. For a pre-release tag, tick *pre-release*.
    Then check the version selector on the site and that `latest` points to the final tag.
 
@@ -231,8 +251,9 @@ What a user does today (details: [Install and build](../install.md)):
 
 * **pip:** `pip install ultrafast-engine` brings the managed engine and no plugin; `pip install "ultrafast-engine[coatings,hitran]"` adds exactly the plugins
   named (`[plugins]`: all seven). The OpticStudio extension is never in a wheel. The NativeAOT `python-native` wheel cannot load plugin folders.
-* **Scripts:** `install.sh` / `install.bat` install the `ultrafast` program and the plugins you name (`--plugins coatings hitran`).
-* **`install.py`:** `python install.py --include cli plugins.hitran` (or `--preset cli-plugins`) installs components from a release; see above.
+* **Scripts:** `install.sh` / `install.bat` install the `ultrafast` program and the plugins you name (`--plugins coatings hitran`; `--all`, `--list`).
+* **`install.py`:** `python install.py --include cli plugins.hitran` (or `--preset cli-plugins`) installs components from a release; `--include python --plugins coatings`
+  adds the Python package and the coatings wheel; `--find-links DIR --plugins coatings` does it from a folder of wheels; see above.
 * **A plugin folder or zip:** `ultrafast plugins install <folder or zip>` copies it to `~/.ultrafast/plugins`.
 * **Source:** `./setup.sh --cli --python --plugins fitting hitran`.
 

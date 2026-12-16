@@ -1,5 +1,7 @@
 # zemax plugin
 
+Install: `pip install "ultrafast-engine[zemax]"` (no OpticStudio extension; the ZOS-API is never shipped), or from a release `sh install.sh --plugins zemax` (Windows: `install.bat --plugins zemax`) or `python install.py --include python --plugins zemax`. Details: [docs/install.md](../../docs/install.md).
+
 The OpticStudio (Zemax) integration. **Status: experimental.** It has not been run against a real OpticStudio; only the
 fake-OpticStudio path is tested. Before using it, follow [HARDWARE-CHECKLIST.md](HARDWARE-CHECKLIST.md).
 

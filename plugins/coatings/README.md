@@ -1,5 +1,7 @@
 # coatings plugin
 
+Install: `pip install "ultrafast-engine[coatings]"`, or from a release `sh install.sh --plugins coatings` (Windows: `install.bat --plugins coatings`) or `python install.py --include python --plugins coatings`. Details: [docs/install.md](../../docs/install.md).
+
 Linear analysis of dielectric multilayers: complex reflection and transmission, group delay, GDD, TOD, s-p phase difference, field maps,
 stored energy and penetration, measurement emulation and Kramers-Kronig completion. Docs: [docs/plugins/coatings.md](../../docs/plugins/coatings.md).
 

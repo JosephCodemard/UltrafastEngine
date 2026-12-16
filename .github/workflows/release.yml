@@ -92,7 +92,7 @@ jobs:
         run: >
           python build/package.py --out dist
           --components cli python csharp plugins schemas docs examples media tests component-tests papers source
-          --platform win-x64 linux-x64 linux-arm64 osx-arm64 osx-x64
+          --platform win-x64 win-arm64 linux-x64 linux-arm64 osx-arm64 osx-x64
       - uses: actions/upload-artifact@v7
         with:
           name: assets-managed
@@ -104,6 +104,7 @@ jobs:
     needs: version
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
+    continue-on-error: ${{ matrix.optional == true }}
     env:
       UF_WHEEL_VERSION: ${{ needs.version.outputs.wheel_version }}
     strategy:
@@ -113,6 +114,7 @@ jobs:
           - { os: ubuntu-24.04, rid: linux-x64 }
           - { os: ubuntu-24.04-arm, rid: linux-arm64 }
           - { os: windows-latest, rid: win-x64 }
+          - { os: windows-11-arm, rid: win-arm64, optional: true }      # hosted Arm64 Windows runner; a failure here does not stop the release (osx / win-arm64 assets can be added by hand)
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -159,13 +161,17 @@ jobs:
         run: |
           # each artifact holds release-<version>/ with its archives, manifest.json and install.py (identical in every job, up to line ends)
           python build/release_components.py assemble parts release
+      - name: Add the installer scripts (install.sh, install.bat)
+        run: python build/release_components.py add-assets release install.sh install.bat
       - name: No ZOS-API file in any archive or wheel (Ansys property)
         run: python build/release_components.py check-zosapi release
-      - name: Planted file must be caught (the gate itself is tested)
+      - name: Planted file must be caught (the gate itself is tested), and every archive of this release is free of ZOS-API files
         run: |
           python -m pip install pytest
           python -m pytest -q python/tests/test_release.py -k "zosapi"
-        env: { PYTHONDONTWRITEBYTECODE: "1" }
+        env: { PYTHONDONTWRITEBYTECODE: "1", UF_RELEASE_DIR: release }
+      - name: SHA256SUMS and components.tsv (build/make_release_index.py, through release_components.py checksums)
+        run: python build/release_components.py checksums release
       - name: Smoke test, a selection into a temporary folder, then uninstall leaves it empty
         run: |
           set -e
@@ -223,12 +229,75 @@ jobs:
             release/*.tar.gz
             release/manifest.json
             release/install.py
+            release/install.sh
+            release/install.bat
+            release/components.tsv
+            release/SHA256SUMS
           draft: true
       - uses: actions/upload-artifact@v7
-        if: github.event_name == 'workflow_dispatch'
         with:
           name: release-folder
           path: release/*
+          if-no-files-found: error
+
+  installer-smoke:
+    name: Installer smoke test on ${{ matrix.os }} (install.sh --list, core only, core and coatings, install.py)
+    needs: [publish]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v7          # only for the example and the helper script; the installers come from the release folder
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-folder
+          path: release
+      - name: install.sh --list reads components.tsv and SHA256SUMS of the release folder
+        run: |
+          set -e
+          sh release/install.sh --base-url release --list --prefix "$RUNNER_TEMP/none"
+          sh release/install.sh --base-url release --list --prefix "$RUNNER_TEMP/none" | grep -q coatings
+      - name: Core only (the program, no plugin)
+        run: |
+          set -e
+          sh release/install.sh --base-url release --prefix "$RUNNER_TEMP/core" --no-path
+          "$RUNNER_TEMP/core/bin/ultrafast" --version
+          test "$("$RUNNER_TEMP/core/bin/ultrafast" plugins list | grep -c coatings)" = 0
+          sh release/install.sh --uninstall --prefix "$RUNNER_TEMP/core"
+          test ! -e "$RUNNER_TEMP/core"
+      - name: Core and coatings, then a Bragg mirror (15 pairs, R = 0.99997)
+        run: |
+          set -e
+          sh release/install.sh --base-url release --prefix "$RUNNER_TEMP/co" --plugins coatings --no-path
+          cd "$RUNNER_TEMP"
+          echo '{"pairs": 15, "lambda0M": 8e-7}' > bragg.json
+          "$RUNNER_TEMP/co/bin/ultrafast" command coatings.bragg bragg.json > design.json
+          python - <<'EOF'
+          import json, subprocess, sys
+          exe = sys.argv[1] if len(sys.argv) > 1 else "co/bin/ultrafast"
+          design = json.load(open("design.json"))
+          json.dump({"stack": design["stack"], "wavelengthsM": [8e-7], "pol": "s"}, open("resp.json", "w"))
+          r = json.loads(subprocess.run([exe, "command", "coatings.response", "resp.json"], capture_output=True, text=True, check=True).stdout)
+          R = r["s"]["reflectance"][0]
+          print("R =", R)
+          assert abs(R - 0.99997) < 2e-5, R
+          EOF
+      - name: install.py installs the Python package and the plugin wheels from the same folder
+        run: |
+          set -e
+          python -m venv "$RUNNER_TEMP/venv"
+          python release/install.py --base-url release --include python --plugins coatings --dest "$RUNNER_TEMP/py" --python "$RUNNER_TEMP/venv/bin/python"
+          "$RUNNER_TEMP/venv/bin/python" -c "import ultrafast, ultrafast_coatings; print([p.id for p in ultrafast.plugins.installed()])"
+          "$RUNNER_TEMP/venv/bin/ultrafast" plugins list | grep -q coatings
 
   testpypi:
     name: Upload to TestPyPI (release-candidate tags; protected environment testpypi)

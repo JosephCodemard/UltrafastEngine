@@ -7,6 +7,8 @@
     python install.py --include cli plugins.fitting --dest ~/uf       # CLI and one plugin
     python install.py --include examples.Branched.pump-probe          # one example (shared helpers come with it)
     python install.py --include all --exclude media                   # everything that is built for this platform
+    python install.py --include python --plugins coatings hitran      # the Python package and plugins by name (--all-plugins: every plugin)
+    python install.py --find-links DIR --plugins coatings             # no release: pip install "ultrafast-engine[coatings]" from a local wheel folder
     python install.py --uninstall --include tests                     # remove part ...
     python install.py --uninstall                                     # ... or all
     python install.py --include docs examples --source git            # source folders by git partial clone
@@ -53,6 +55,33 @@ PRESETS = {
     "cpp": ["cpp"],                                     # the C API: header, native library, CMake example
     "full": ["cli", "plugins", "python", "schemas", "docs", "examples"],
 }
+
+
+PLUGIN_ALIASES = {"transform": "fitting", "transforms": "fitting", "fit": "fitting", "digital-twin": "twin", "mcp": "twin", "adaptive-optics": "ao", "slm": "ao",
+                  "dm": "ao", "cuda": "gpu", "opencl": "gpu", "opticstudio": "zemax", "hapi": "hitran", "gas": "hitran", "water": "hitran",
+                  "coating": "coatings", "thin-film": "coatings", "multilayer": "coatings"}
+PLUGIN_IDS = ("fitting", "coatings", "hitran", "ao", "twin", "gpu", "zemax")
+
+
+def plugin_id(name: str) -> str:
+    """A plugin id or one of its aliases (the names build/package.py accepts) -> the id; an unknown name raises ``InstallError``."""
+    pid = PLUGIN_ALIASES.get(name.lower(), name.lower())
+    if pid not in PLUGIN_IDS:
+        raise InstallError("unknown plugin '%s' (known: %s)" % (name, " ".join(PLUGIN_IDS)))
+    return pid
+
+
+def install_wheels(find_links: str, plugins: list[str], python: str | None = None, dry_run: bool = False, log=print) -> str:
+    """Wheels only, no release: ``pip install --pre --find-links <folder> ultrafast-engine[<plugins>]`` (the folder holds the core wheel and one
+    wheel per plugin, as ``build/package.py --python`` writes it). Returns the requirement. ``--pre`` because an alpha or release-candidate folder is
+    a pre-release; pip still takes dependencies (numpy ...) from the index unless ``PIP_NO_INDEX`` / ``PIP_FIND_LINKS`` say otherwise."""
+    folder = Path(find_links).expanduser().resolve()
+    if not folder.is_dir() or not list(folder.glob("ultrafast_engine-*.whl")):
+        raise InstallError("%s holds no ultrafast_engine-*.whl (build one with: python build/package.py --python --plugins all --platform portable --no-archive)" % folder)
+    ids = sorted({plugin_id(p) for p in plugins})
+    spec = "ultrafast-engine" + ("[%s]" % ",".join(ids) if ids else "")
+    _pip(python or sys.executable, ["install", "--pre", "--find-links", str(folder), spec], log, dry_run)
+    return spec
 
 
 class InstallError(Exception):
@@ -588,6 +617,9 @@ def main(argv=None) -> int:
     ap.add_argument("--preset", nargs="*", default=None, metavar="NAME",
                     help="ready-made selections added to --include: " + "; ".join("%s = %s" % (k, " ".join(v)) for k, v in PRESETS.items()))
     ap.add_argument("--exclude", nargs="*", default=None, metavar="NAME", help="components to leave out")
+    ap.add_argument("--plugins", nargs="*", default=None, metavar="ID", help="plugins by id (fitting coatings hitran ao twin gpu zemax; twin adds fitting): shorthand for --include plugins.ID; with --find-links, the pip extras")
+    ap.add_argument("--all-plugins", "--all", action="store_true", dest="all_plugins", help="every plugin (shorthand for --include plugins; with --find-links, the extra [plugins])")
+    ap.add_argument("--find-links", metavar="DIR", help="no release: pip-install ultrafast-engine[<--plugins>] from this folder of wheels (python build/package.py --python)")
     ap.add_argument("--list", action="store_true", help="show the components, their sizes and what is installed")
     ap.add_argument("--uninstall", action="store_true", help="remove the --include components (all when none are given)")
     ap.add_argument("--version", help="release version (default: latest)")
@@ -606,6 +638,23 @@ def main(argv=None) -> int:
         if pr not in PRESETS:
             ap.error("unknown preset '%s' (known: %s)" % (pr, ", ".join(PRESETS)))
         a.include = list(a.include or []) + [n for n in PRESETS[pr] if n not in (a.include or [])]
+    if a.find_links:
+        try:
+            if a.all_plugins:
+                a.plugins = list(PLUGIN_IDS)
+            spec = install_wheels(a.find_links, a.plugins or [], a.python, a.dry_run)
+            print("Installed %s from %s" % (spec, a.find_links))
+            return 0
+        except InstallError as e:
+            print("error: %s" % e, file=sys.stderr)
+            return 2
+    try:
+        extra = ["plugins.%s" % plugin_id(p) for p in a.plugins or []] + (["plugins"] if a.all_plugins else [])
+    except InstallError as e:
+        print("error: %s" % e, file=sys.stderr)
+        return 2
+    if extra:
+        a.include = list(a.include or []) + [n for n in extra if n not in (a.include or [])]
     dest = Path(a.dest or "UltrafastEngine").expanduser().resolve()
     plat = detect_platform() if a.platform == "auto" else a.platform
     try:
