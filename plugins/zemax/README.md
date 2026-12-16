@@ -12,7 +12,7 @@ fake-OpticStudio path is tested. Before using it, follow [HARDWARE-CHECKLIST.md]
 * `tools/ZosApiStubs`: compile-only ZOS-API stand-in (build without OpticStudio).
 
 Documentation: [docs/plugins/zemax.md](../../docs/plugins/zemax.md). Example: `docs/examples/Interop/zemax-workflow`.
-Planned extensions are on the roadmap (ROADMAP.md).
+Planned extensions are on the roadmap ([docs/roadmap.md](../../docs/roadmap.md)).
 
 <p align="center">
 <picture>

@@ -92,7 +92,7 @@ The documentation is at **<https://josephcodemard.github.io/UltrafastEngine/>**.
 | [Paper replications](docs/papers/README.md) | twelve published experiments reproduced, with a note on how well each agrees |
 | [Technical report (PDF)](UltrafastEngine.pdf) | 39 pages: the model hierarchy, the physics, validation against published results and benchmarks |
 | [For AI agents](docs/contributing/agents.md) | driving the engine from an agent: the MCP server (`ultrafast-mcp`) and [`AGENTS.md`](AGENTS.md) |
-| [Roadmap](ROADMAP.md) and [changelog](CHANGELOG.md) | what 1.0.0 contains, what comes next, and the history of changes |
+| [Roadmap](docs/roadmap.md) and [changelog](CHANGELOG.md) | what 1.0.0 contains, what comes next, and the history of changes |
 
 <table width="100%">
 <tr><td align="center"><a href="docs/examples/LaserSystems/yb-laser-system/"><img src="docs/examples/LaserSystems/yb-laser-system/hero.png" alt="A complete Yb laser system"></a><br><sub>A complete Yb laser system</sub></td><td align="center"><a href="docs/examples/Nonlinear/filament/"><img src="docs/examples/Nonlinear/filament/hero.png" alt="Filament in air"></a><br><sub>Filament in air</sub></td><td align="center"><a href="docs/examples/LaserSystems/noncollinear-opa/"><img src="docs/examples/LaserSystems/noncollinear-opa/hero.png" alt="Non-collinear OPA"></a><br><sub>Non-collinear OPA</sub></td></tr>
@@ -144,7 +144,7 @@ The repository layout, the test commands and the developer setup are in [Getting
 
 UltrafastEngine **1.0.0** is released. File formats are versioned, and older files are migrated on load with a deprecation
 warning. The test suite pins the physics to analytic results and reference codes. The planned work for 1.1.0 is in the
-[roadmap](ROADMAP.md), and the known limitations of 1.0.0 are in [Capabilities and limitations](docs/capabilities.md#known-limitations).
+[roadmap](docs/roadmap.md), and the known limitations of 1.0.0 are in [Capabilities and limitations](docs/capabilities.md#known-limitations).
 
 Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 

@@ -187,7 +187,7 @@ The [roadmap](roadmap.md) says which are planned to close.
 * The grid planner adds the memory of Raman and orientational delayed responses to the window; a generic `timeResponse` or a gas rotational revival is not planned for, so give a window that holds them.
 * The 1-D crystal coupling takes one beam radius, at the middle of the crystal. For a beam that diverges inside the crystal the z-averaged overlap differs (2.9 % less gain for a 40 µm seed with its waist at the entrance face, Rayleigh range 5.5 mm, 5 mm crystal); put the waist at mid-crystal (`zWaistM`) or use a transverse model. The tracked-beam overlap of crossing beams in a non-collinear crystal is a Gaussian-overlap estimate (a 2° crossing at 64 / 150 µm radii costs about half of the collinear gain); use a transverse model when it matters.
 * The cubic Kerr anisotropy (cross-polarised waves) runs in the 1-D envelope and spatial models, on the CPU and (double precision) the GPU, and in the carrier-resolved model with Kerr and Raman only (a time response or a rotational response with σ ≠ 0 in carrier mode is a compile error). Single and mixed precision and study ensembles do not take it: the run uses double precision or the CPU with a note. Where `σ` exceeds 2 the critical-power ratio can come out at or below zero without a message; check `peakPowerOverCritical` there.
-* `singleShotCorrelator` maps position to delay and applies the crossing geometry's window and resolution; with `model: "propagated"` it propagates the crossed beams through the crystal (conversion efficiency, depletion, walk-off along the depth) with flat-top beams across the overlap (no beam envelope). Air scatter, stripe filters, reflection spikes and fibre-array readout are not modelled.
+* `singleShotCorrelator` maps position to delay and applies the crossing geometry's window and resolution; with `model: "propagated"` it propagates the crossed beams through the crystal (conversion efficiency, depletion, walk-off along the depth) with flat-top beams across the overlap (no beam envelope). Face reflections, air scatter, the stripe filter and the fibre-array readout are modelled ([instruments](reference/instruments.md#singleshotcorrelator)).
 * `cellMode` handles round beams and peak power; it is a command and Python function, not an element option.
 * Built-in values that are not checked against the original sources: CS2 n2, orientational fraction and time constants; BaF2 n2 and σ.
 
@@ -202,9 +202,12 @@ The [roadmap](roadmap.md) says which are planned to close.
 
 * The Python package is `ultrafast-engine` (`pip install ultrafast-engine`; pre-releases of version 1.0.0 are on PyPI, and the final 1.0.0 is published only on the project owner's go-ahead): a platform-independent wheel that runs the managed engine and needs
   the .NET 10 runtime. A NativeAOT build (no .NET at run time, no plugin folders) is a platform wheel of the release where one is published, and otherwise comes from source (`--python-engine native`). There is no NuGet package.
-* GPU back-ends (`gpu` plugin: CUDA, OpenCL) run 1-D envelope and spatial envelope propagation (with the rotational Raman
-  of gases and `expression` / two-photon / extra-Kerr time responses); response callbacks, position-dependent properties, carrier-resolved fields, spatial χ(2) models, amplifiers and ionisation in spatial elements run on the CPU (1-D χ(2) crystals and ionisation in 1-D envelope elements run on the device). Apple GPUs
-  (no double precision) run only with `compute.precision: "single"`, and only 1-D envelope and χ(2) elements; otherwise macOS uses the Accelerate FFT on the CPU ([GPU](plugins/gpu.md)).
+* GPU back-ends (`gpu` plugin: CUDA, OpenCL, Metal) run 1-D and spatial envelope propagation, 1-D and spatial χ(2) crystals (with photo-ionisation),
+  the rotational Raman of gases, `expression` / two-photon / extra-Kerr time responses, and the rate-equation jobs of gain and amplifier elements.
+  Response callbacks, position-dependent properties, carrier-resolved fields and the full-model pass of gain and amplifier elements run on the CPU.
+  Under reduced precision (`mixed`, or `single` on a device without double precision), rotational Raman, cubic-Kerr anisotropy and plasma responses
+  run in double. Apple GPUs (no double precision) run only with `compute.precision: "single"`, and only the 1-D and spatial envelope and χ(2)
+  elements without those terms; otherwise macOS uses the Accelerate FFT on the CPU ([GPU](plugins/gpu.md)).
 
 ## Known limitations
 

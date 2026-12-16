@@ -111,4 +111,3 @@ Start with docs/contributing/agents.md (how to drive the engine) and AGENTS.md (
 - [System file schema](schemas/ufs.schema.json): JSON Schema; schemas/run.schema.json for run specs
 - [Python TypedDicts](python/src/ultrafast/types.py): generated from the schemas
 - [Changelog](CHANGELOG.md)
-- [Roadmap](ROADMAP.md)
