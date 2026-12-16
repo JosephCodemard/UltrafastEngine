@@ -33,7 +33,7 @@ Run it in the example folder. The two tabs run the same simulation and print the
     ```
 
     ```
-    energy 0.00181 J (gain x9.052E+05), FWHM 41.13 fs (TL 34.25 fs), peak 3.983E+10 W, B = 1.8 rad
+    energy 0.00181 J (gain x9.052E+05), FWHM 41.25 fs (TL 34.25 fs), peak 3.969E+10 W, B = 1.76 rad
     ```
 
 === "Python"
@@ -71,7 +71,7 @@ Run it in the example folder. The two tabs run the same simulation and print the
     ```
 
     ```
-    energy 0.00181 J (T = 90,517,222.70 %), FWHM 41.13 fs (TL 34.25 fs), peak 3.983E+10 W, B = 1.8 rad
+    energy 0.00181 J (T = 90,517,222.70 %), FWHM 41.25 fs (TL 34.25 fs), peak 3.969E+10 W, B = 1.76 rad
       absorbed pump 9.65 mJ, small-signal gain 2.34 per pass, 11 round trips, gain 9.05E+05, extraction 97 %, B = 1.8 rad
       spectrum 31.4 nm -> 28.6 nm, centroid 800.2 -> 802.9 nm
     ```

@@ -112,7 +112,16 @@ The crystal is cut into `slices` (default 24) along z. In each slice:
    reshaping and red shift of CPA amplifiers. `segments` is chosen automatically from the time–bandwidth product
    (1 for a transform-limited pulse, up to 24 for a stretched one);
 4. SPM with the host n2 on the mode area (sub-stepped by B-integral; `spm: false` or `physics.nonlinear: false` removes
-   it). This is the instantaneous Kerr phase only: no Raman response and no self-steepening;
+   it). This is the instantaneous Kerr phase only: no Raman response and no self-steepening. The phase of a sub-step is
+   k0 n2 / A times the integral of P(t, z) dz over it, written as the pulse energy E(z) times the power shape P / E: the
+   energy grows (or, with reabsorption, decays) exponentially in each slice, so its integral is exact (dz times the
+   logarithmic mean (E2 − E1) / ln(E2 / E1) per slice), and the shape is taken as the mean of its values at the two ends of
+   the sub-step. For a gain flat in frequency the phase and the reported B are then exactly k0 n2 I0 L (G − 1) / ln G for
+   a single-pass gain G (I0 L for G = 1), whatever the number of sub-steps, as long as the pulse is not saturated and keeps
+   its shape. Saturation (time-ordered extraction reshapes the pulse) and dispersion change the shape along the rod; the sum
+   then has an error that shrinks with the slice length (second order for saturation: 2.6e-4 at 16 slices for a pulse of
+   half the saturation energy and G = 10; first order with dispersion: 0.4 % at 16 slices for 6e4 fs² over 10 mm). The B of an
+   `amplifier` is this sum over its passes plus the materials between them. The spatial model uses the same energy integral per slice and transverse point;
 5. the other half step.
 
 In **1-D** the signal is one cell of area πw²/2, where w is the beam radius from `beam`, `modeRadiusM`, the

@@ -264,17 +264,38 @@ namespace UltrafastEngine.Tests
             Assert.Greater(Math.Abs(beam.RadiusX(L) / w0b - 1), 1e-2, "the entrance beam would give another radius (the reference can tell)");
         }
 
-        [Test(Reference = "Tilted-interface magnification cos(theta2) / cos(theta1) of the tangential radius (Kogelnik et al., IEEE JQE 8, 373 (1972)): the gain element's signal mode radius sqrt(wx wy) behind a tilted front face is sqrt(a) w, so its SPM B-integral (k0 n2 P L / A, A = pi w^2 / 2) falls by 1 / a against the same medium at normal incidence", Tolerance = "5e-4 (the tilted path's angular dispersion changes the peak power by 1e-4; unit small-signal gain keeps the power constant along the medium)")]
+        [Test(Reference = "Tilted-interface magnification cos(theta2) / cos(theta1) of the tangential radius (Kogelnik et al., IEEE JQE 8, 373 (1972)): the gain element's signal mode radius sqrt(wx wy) behind a tilted front face is sqrt(a) w, so its SPM B-integral (k0 n2 / A int P dz, A = pi w^2 / 2) falls by 1 / a against the same medium at normal incidence -- with unit gain (P constant) and with inversion 0 (reabsorption, P decaying as exp(-alpha z): the exponential-mean B is linear in P0 / A whatever the SPM sub-step count)", Tolerance = "1e-5 (a 1 ps pulse: the dispersion acting on the SPM chirp, which lowers the peak power in proportion to B and so differs between the two B values, stays below 3e-6; before S2.7 the rectangle rule moved the absorbing ratio by 1.2 %)")]
         public void GainBehindATiltedFace_UsesTheMagnifiedModeArea()
         {
             double w0b = 0.5e-3, L = 2e-3, tilt = 55 * Math.PI / 180, w0 = W(Lam), na = Air.IndexAt(w0), n = MaterialLibrary.BuiltIn("YAG").IndexAt(w0);
-            var spec = Spec(Gauss(Lam, 300e-15, 10e-6), O("inputBeam", O("kind", "gaussian", "w0M", w0b)));
-            JsonObject G(JsonObject faces) => O("id", "g", "type", "gain", "medium", "Yb:YAG", "lengthM", L, "inversion", O("smallSignalGain", 1.0), "faces", faces);
-            var flat = Go(Sys(G(O("front", O("fresnel", false), "back", O("fresnel", false)))), spec).Records[0];
-            var tilted = Go(Sys(G(O("front", O("tiltDeg", 55, "fresnel", false), "back", O("tiltDeg", 55, "fresnel", false)))), spec).Records[0];
             double t2 = Math.Asin(na * Math.Sin(tilt) / n), a = Math.Cos(t2) / Math.Cos(tilt);
+            // B ~ 0.06 normal (2 SPM sub-steps) and ~ 0.04 tilted (1 sub-step): the ratio also checks that B does not depend on the sub-step count
+            var spec = Spec(Gauss(Lam, 1e-12, 33e-6), O("inputBeam", O("kind", "gaussian", "w0M", w0b)));
+            JsonObject G(JsonObject inversion, JsonObject faces) => O("id", "g", "type", "gain", "medium", "Yb:YAG", "lengthM", L, "inversion", inversion, "faces", faces);
+            ElementRecord Run(JsonObject inversion, bool tilted) => Go(Sys(G(inversion, tilted
+                ? O("front", O("tiltDeg", 55, "fresnel", false), "back", O("tiltDeg", 55, "fresnel", false))
+                : O("front", O("fresnel", false), "back", O("fresnel", false)))), spec).Records[0];
+            // unit small-signal gain: P constant along the medium
+            var flat = Run(O("smallSignalGain", 1.0), false); var tilted = Run(O("smallSignalGain", 1.0), true);
             Assert.Greater(flat.BIntegralRad, 1e-2, "SPM is visible");
-            Assert.Close(1 / a, tilted.BIntegralRad / flat.BIntegralRad, 5e-4, 0, "B ratio = 1 / magnification (a = " + a.ToString("G5") + ")");
+            Assert.Close(1 / a, tilted.BIntegralRad / flat.BIntegralRad, 1e-5, 0, "unit gain: B ratio = 1 / magnification (a = " + a.ToString("G5") + ")");
+            // inversion 0: Yb:YAG reabsorbs at 1030 nm, the power decays along the medium; the tilted face lowers B (fewer SPM sub-steps)
+            var flat0 = Run(O("fraction", 0.0), false); var tilted0 = Run(O("fraction", 0.0), true);
+            Assert.Less(flat0.BIntegralRad, 0.99 * flat.BIntegralRad, "inversion 0 absorbs (B below the unit-gain value)");
+            Assert.Close(1 / a, tilted0.BIntegralRad / flat0.BIntegralRad, 1e-5, 0, "inversion 0: B ratio = 1 / magnification");
+        }
+
+        [Test(Reference = "Behaviour: curved faces of a bulk element act on the tracked Gaussian beam only, so a spatial grid / carried profile gets a warning; a lens with radii applies the thin phase at its effective focal length to the profile (SurfaceOpticsElement), so it gets none")]
+        public void CurvedFaceWarning_ForBulkFacesOnASpatialGrid_ButNotForALensWithRadii()
+        {
+            var spec = Spec(Gauss(Lam, 300e-15, 1e-9), O("inputBeam", O("kind", "gaussian", "w0M", 0.5e-3)));
+            JsonObject Gap() => O("id", "g", "type", "gap", "lengthM", 0.05, "transverse", O("model", "radial", "points", 64, "radiusM", 2e-3));
+            bool Warns(JsonObject el) => Compiler.Compile(Sys(el, Gap()), spec).Warnings.Any(w => w.Contains("curved faces focus the tracked Gaussian beam only"));
+            Assert.True(Warns(O("id", "b", "type", "bulk", "material", "FusedSilica", "lengthM", 5e-3, "faces", O("front", O("radiusOfCurvatureM", 0.1)))), "bulk with a curved face before a spatial grid: warned");
+            Assert.True(!Warns(O("id", "b", "type", "bulk", "material", "FusedSilica", "lengthM", 5e-3)), "flat bulk: no warning");
+            var lens = O("id", "l", "type", "lens", "material", "N-BK7", "thicknessM", 3e-3, "faces", O("front", O("radiusOfCurvatureM", 0.2), "back", O("radiusOfCurvatureM", -0.3)));
+            Assert.True(!Warns(lens), "lens with radii before a spatial grid: no warning (it focuses the profile)");
+            Assert.True(Compiler.Compile(Sys(lens, Gap()), spec).Elements[0].Notes.Any(nt => nt.Contains("the lens focuses the profile")), "the lens note says the profile is focused");
         }
 
         // ------------------------------------------------------------------------------------------ nonlinear back-face coating
@@ -396,6 +417,40 @@ namespace UltrafastEngine.Tests
             var r = Go(Sys(El(O("orders", 2))), spec);
             double closure = Math.Abs(r.Input.TotalEnergyJ() - r.Output.TotalEnergyJ() - r.Records.Sum(x => x.LossJ.Values.Sum())) / r.Input.TotalEnergyJ();
             Assert.Less(closure, 1e-12, "loss budget closes");
+        }
+
+        [Test(Reference = "closed form: plano-convex / plano-concave element, the main beam's waist (reduced Rayleigh range b = pi w0^2 / lambda) at the back vertex; the ghost reflects from the back face (reduced power C = 2 n / R2) and crosses 2 L / n back to the back vertex, so with s = C b and delta = 2 L / (n b): q^_ghost / b = (s + i) / (1 + s^2) + delta and eta = 4 Im q1 Im q2 / |q1 - conj q2|^2 = 4 (1 + s^2) / [(s + delta (1 + s^2))^2 + (2 + s^2)^2] (s = 0: the displaced-waist 1 / (1 + (L / (n b))^2))", Tolerance = "1e-10 (rounding of the index)")]
+        public void GhostOfAPlanoCurvedElement_WithTheWaistAtTheBackVertex_HasTheClosedFormOverlap()
+        {
+            double w0b = 0.3e-3, L = 10e-3, n = Fs.IndexAt(W(Lam)), b = Math.PI * w0b * w0b / Lam;
+            // the input waist lies L / n (reduced) behind the flat front face: inside the glass it is at the back vertex
+            var spec = Spec(Gauss(Lam, 200e-15, 1e-9), O("inputBeam", O("kind", "gaussian", "w0M", w0b, "zWaistM", L / n)));
+            foreach (double R2 in new[] { 0.08, -0.05, 0.5 })
+            {
+                var ce = Compiler.Compile(Sys(O("id", "b", "type", "bulk", "material", "FusedSilica", "lengthM", L, "faces", O("back", O("radiusOfCurvatureM", R2)), "ghosts", true)), spec).Elements[0];
+                double s1 = 2 * n / R2 * b, delta = 2 * L / (n * b), q = 1 + s1 * s1;
+                double eta = 4 * q / (Math.Pow(s1 + delta * q, 2) + Math.Pow(2 + s1 * s1, 2));
+                Assert.Close(Math.Sqrt(eta), ce.Post.OfType<GhostTerm>().Single().OverlapOfOrder(1), 1e-10, 0, "field overlap, R2 = " + R2 + " m (eta = " + eta.ToString("G5") + ")");
+            }
+        }
+
+        [Test(Reference = "Brewster-cut element with a curved back face, by hand ABCD in reduced units (Kogelnik et al., IEEE JQE 8, 373 (1972)): the flat front face at Brewster's angle scales the tangential q^ by (cos th2 / cos th1)^2 (sagittal unchanged), the beam crosses its path L (lengthM, the carrier's path; the plate thickness is L cos th2) as L / n in both axes; the ghost reflects from the back face at th2 inside with C = 2 n / (R cos th2) tangential and 2 n cos th2 / R sagittal, crosses L / n, reflects from the flat front face, crosses L / n; overlap (eta_x eta_y)^(1/4) times the sideways shift 2 L cos th2 tan th2 cos th1 (GhostTerm.Overlap)", Tolerance = "1e-10")]
+        public void GhostOfABrewsterElementWithACurvedBackFace_MatchesAHandAbcd()
+        {
+            double w0b = 0.4e-3, L = 8e-3, R2 = 0.06, wB = 0.5e-3, w0 = W(Lam), na = Air.IndexAt(w0), n = Fs.IndexAt(w0);
+            var spec = Spec(Gauss(Lam, 200e-15, 1e-9), O("inputBeam", O("kind", "gaussian", "w0M", w0b)));
+            var faces = O("front", O("tiltDeg", "brewster"), "back", O("tiltDeg", "brewster", "radiusOfCurvatureM", R2));
+            var ce = Compiler.Compile(Sys(O("id", "b", "type", "bulk", "material", "FusedSilica", "lengthM", L, "faces", faces, "ghosts", O("beamRadiusM", wB))), spec).Elements[0];
+            double th1 = Math.Atan(n / na), th2 = Math.Asin(na * Math.Sin(th1) / n), a = Math.Cos(th2) / Math.Cos(th1);
+            Complex q0 = new Complex(0, Math.PI * w0b * w0b / Lam);
+            Complex qx = q0 * a * a + L / n, qy = q0 + L / n;
+            Complex Ghost(Complex q, double cBack) { q = Abcd(q, 1, 0, cBack, 1) + L / n; return q + L / n; }
+            Complex gx = Ghost(qx, 2 * n / (R2 * Math.Cos(th2))), gy = Ghost(qy, 2 * n * Math.Cos(th2) / R2);
+            double ex = FaceCurvature.GaussianOverlap(qx, gx), ey = FaceCurvature.GaussianOverlap(qy, gy);
+            double shift = 2 * L * Math.Cos(th2) * Math.Tan(th2) * Math.Cos(th1);
+            double expected = Math.Pow(ex * ey, 0.25) * GhostTerm.Overlap(shift, 0, wB, Lam);
+            Assert.Less(Math.Pow(ex * ey, 0.25), 0.999, "the curved back face defocuses the ghost (the reference can tell)");
+            Assert.Close(expected, ce.Post.OfType<GhostTerm>().Single().OverlapOfOrder(1), 1e-10, 0, "field overlap of the Brewster element's ghost");
         }
 
         [Test(Reference = "flat faces keep the shift / tilt overlap (exactly 1 at normal incidence); M^2 > 1 or ghosts.overlap: the q-mismatch overlap is not used", Tolerance = "exact")]

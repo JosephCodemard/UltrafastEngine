@@ -1,6 +1,6 @@
 # Yb:YAG multipass CPA amplifier
 
-A 250 fs, 1 µJ seed at 10 kHz is stretched to 431 ps, amplified in 8 passes through a 6 mm Yb:YAG rod pumped with 150 W of cw diode light to 1.46 mJ (gain 2000) and recompressed to 535 fs, at the transform limit (Strehl 0.999) after 1.04 mJ of grating throughput.
+A 250 fs, 1 µJ seed at 10 kHz is stretched to 431 ps, amplified in 8 passes through a 6 mm Yb:YAG rod pumped with 150 W of cw diode light to 1.46 mJ (gain 2000) and recompressed to 535 fs, at the transform limit (Strehl 1.000) after 1.04 mJ of grating throughput.
 
 A chirped-pulse-amplification line with a real gain model. The seed is stretched by a grating pair, amplified in 8 passes
 through a 6 mm Yb:YAG rod, pumped from both ends with 150 W of cw diode light at 940 nm, and recompressed by the matching grating
@@ -32,7 +32,7 @@ Run it in the example folder. The two tabs run the same simulation and print the
     ```
 
     ```
-    energy 0.001044 J (gain x1044), FWHM 534.8 fs (TL 534 fs), peak 1.777E+09 W, B = 0.0665 rad
+    energy 0.001044 J (gain x1044), FWHM 534.9 fs (TL 534 fs), peak 1.777E+09 W, B = 0.0429 rad
     ```
 
 === "Python"
@@ -74,10 +74,10 @@ Run it in the example folder. The two tabs run the same simulation and print the
     ```
 
     ```
-    energy 0.001044 J (T = 104,416.88 %), FWHM 534.8 fs (TL 534 fs), peak 1.777E+09 W, B = 0.0665 rad
+    energy 0.001044 J (T = 104,416.88 %), FWHM 534.9 fs (TL 534 fs), peak 1.777E+09 W, B = 0.0429 rad
       amplifier: 1.46 mJ (14.6 W), gain 2035, inversion 0.315, small-signal gain 2.90 per pass, 28 pulses to steady state
       absorbed pump 120 W, extraction 5.4 %, heat 10.5 W, dT = 57 K, f_th = 0.14 m
-      stretched 431 ps, spectrum 4.46 nm -> 2.51 nm, compressed 535 fs (Strehl 0.999)
+      stretched 431 ps, spectrum 4.46 nm -> 2.51 nm, compressed 535 fs (Strehl 1.000)
     ```
 
 ## What you get
@@ -98,8 +98,8 @@ The amplifier element ([gain reference](../../../reference/gain.md)):
 | output after the amplifier | 1.46 mJ (14.6 W), gain 2000 over 8 passes |
 | extraction (of the energy stored above transparency) | 5.4 % |
 | gain narrowing | 4.46 nm → 2.51 nm FWHM |
-| compressed pulse | 535 fs, transform limited (Strehl 0.999) |
-| B-integral | 0.07 rad (well stretched) |
+| compressed pulse | 535 fs, transform-limited (Strehl 1.000) |
+| B-integral | 0.04 rad (well stretched) |
 | thermal lens | 10.5 W of heat, ΔT(0) = 57 K, f_th = 0.14 m |
 
 In the figure, the left panel shows why the amplified

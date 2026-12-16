@@ -813,7 +813,7 @@ namespace UltrafastEngine.Engine
                         ce.ReportedValues["lensPrincipalPlaneBackM"] = tx.BackPrincipalPlaneM;
                         ce.ReportedValues["lensPrincipalPlaneFrontM"] = tx.FrontPrincipalPlaneM;
                         if (!double.IsInfinity(fxl) && Math.Abs(fxl - fyl) > 1e-9 * Math.Abs(fxl)) ce.ReportedValues["lensEffectiveFocalLengthYM"] = ty.EffectiveFocalLengthM;
-                        ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "thick lens: effective focal length {0:G8} m, back focal length {1:G8} m (principal planes {2:G5} / {3:G5} m inside the back / front vertex); a carried transverse profile gets the thin phase at the effective focal length", tx.EffectiveFocalLengthM, tx.BackFocalLengthM, tx.BackPrincipalPlaneM, tx.FrontPrincipalPlaneM));
+                        ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "thick lens: effective focal length {0:G8} m, back focal length {1:G8} m (principal planes {2:G5} / {3:G5} m inside the back / front vertex); a carried transverse profile gets the thin phase at the effective focal length (the lens focuses the profile, unlike the curved faces of a bulk, crystal or gain element)", tx.EffectiveFocalLengthM, tx.BackFocalLengthM, tx.BackPrincipalPlaneM, tx.FrontPrincipalPlaneM));
                     }
                     else if (double.IsNaN(f) || f == 0) throw new JsonException("lens needs a non-zero focalLengthM (or, with \"material\" and \"thicknessM\", the radiusOfCurvatureM of its faces).");
                     var lensAb = AberrationFrom(c, e, lm != null ? lm.IndexAt(c.Omega0) - medium.IndexAt(c.Omega0) : 0.5);
@@ -991,6 +991,9 @@ namespace UltrafastEngine.Engine
         /// them (until the spatial models take the faces' sag as a phase screen); a warning says so where the two meet.</summary>
         private static void WarnCurvedFacesOnProfile(Ctx c, SystemElement e, CompiledElement ce)
         {
+            // a lens with radii is a SurfaceOpticsElement (TransverseAware): it applies the thin phase at the effective focal length to a
+            // carried profile, so its faces do act on the profile (its note says so); the warning is for bulk / crystal / gain / waveplate faces
+            if (ce.Active is Optics.SurfaceOpticsElement) return;
             bool spatialHere = ce.Active is Transverse.SpatialBulkElement || (ce.Active is IActiveElement ae && ae.TransverseAware);
             bool spatialAnywhere = spatialHere || (c.Run.Physics.Transverse != null && Transverse.TransverseSpec.FromJson(c.Run.Physics.Transverse).IsSpatial)
                 || c.Sys.Elements.Any(x => x.Json.Has("transverse") && Transverse.TransverseSpec.FromJson(x.Json["transverse"]).IsSpatial);

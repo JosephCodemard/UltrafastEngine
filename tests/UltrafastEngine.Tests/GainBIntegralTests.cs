@@ -1,0 +1,222 @@
+// GainBIntegralTests.cs -- the B-integral and SPM phase of a gain medium (GainCrystal.Pass1D) against the closed form.
+//
+// In a gain medium the peak power grows (or, with reabsorption, decays) along the crystal, P(z) = P0 exp(g z), so
+// B = k0 n2 / A * int_0^L P(z) dz = k0 n2 P0 L / A * (G - 1) / ln G (G = exp(g L); G = 1: P0 L). Until S2.7 the SPM phase of each
+// sub-step used the peak power at the END of the sub-step (a right-endpoint rectangle), with as few sub-steps as the estimated B
+// needed: for G = 10 and two sub-steps the reported B and the applied phase were 68 % high (6.58 instead of 3.91 P0 L). The fix
+// weights the end-of-step power with the exact exponential mean of the slice energies (log mean per slice), so the phase and the
+// reported B equal the closed form for any number of sub-steps.
+//
+// Set-up: flat cross sections (the gain is the same at every frequency), a host of constant index (no dispersion), a weak pulse
+// (fluence below 1e-9 of the saturation fluence: no saturation, no depletion) -- the pulse keeps its shape, only its amplitude
+// changes, and the closed form is exact. The applied phase is read at the pulse peak (input real, no dispersion: arg A(t_peak) = B).
+//
+// Beyond the shape-preserving case (S2.10): the branch that only reports B (negligible phase), the spatial pass (PassSpatial),
+// and saturating gain and dispersion, where the pulse shape changes along the crystal and the sum is a second-order quadrature
+// in the slice length h: those are compared with the same crystal cut into many more slices (a fine-step reference), and the
+// tolerance is stated from the measured convergence.
+//
+// Main class: GainBIntegralTests.
+
+using System;
+using System.Linq;
+using System.Numerics;
+using UltrafastEngine.Gain;
+using UltrafastEngine.Materials;
+using UltrafastEngine.Numerics;
+using UltrafastEngine.Pulses;
+using UltrafastEngine.Transverse;
+
+namespace UltrafastEngine.Tests
+{
+    [TestArea("Gain media and amplifiers")]
+    public class GainBIntegralTests
+    {
+        private const double Se = 2.0e-24, Sa = 1.0e-24, Nt = 4e26, L = 10e-3, ModeRadius = 0.4e-3, Lam = 1030e-9;
+        private const int Nz = 64, N = 1024;
+
+        private static GainCrystal Crystal(int nz = Nz, ITransverseBasis basis = null)
+        {
+            var m = new GainMedium { Name = "flat", LifetimeS = 1e-3, DopingDensityM3 = Nt, EmissionBand = _ => Se, AbsorptionBand = _ => Sa };
+            return new GainCrystal(m, L, nz, new PumpSpec(), ModeRadius, basis, null);
+        }
+
+        /// <summary>The inversion fraction that gives a small-signal gain G over the length L (flat cross sections).</summary>
+        private static double BetaFor(double G) => (Math.Log(G) / L + Sa * Nt) / ((Se + Sa) * Nt);
+
+        private static FrequencyGrid Grid() => FrequencyGrid.Create(N, 10e-15, 2 * Math.PI * GainMedium.C / Lam);
+
+        /// <summary>A real Gaussian pulse of peak power p0 (W) as a spectrum on the grid.</summary>
+        private static Complex[] Pulse(FrequencyGrid g, double p0)
+        {
+            var t = new Complex[g.N];
+            for (int i = 0; i < g.N; i++) { double x = g.Time[i] / 300e-15; t[i] = Math.Sqrt(p0) * Math.Exp(-0.5 * x * x); }
+            return SpectralTransform.TimeToFreq(t);
+        }
+
+        private static double PeakPhase(Complex[] spectrum)
+        {
+            var t = SpectralTransform.FreqToTime(spectrum);
+            int k = 0; for (int i = 1; i < t.Length; i++) if (t[i].Magnitude > t[k].Magnitude) k = i;
+            return t[k].Phase;
+        }
+
+        /// <summary>The phase (from atan2, in (-pi, pi]) moved by whole turns to the branch nearest the expected value.</summary>
+        private static double Unwrapped(double phase, double expected) => phase + 2 * Math.PI * Math.Round((expected - phase) / (2 * Math.PI));
+
+        private static double MeanFactor(double G) => Math.Abs(G - 1) < 1e-12 ? 1 : (G - 1) / Math.Log(G);
+
+        /// <summary>n2 that makes the pass's B estimate ask for the given number of SPM sub-steps (estimate k0 n2 P0 L max(1, G) / A).</summary>
+        private static double N2For(int steps, double G, double p0, double area, double k0) => 0.05 * (steps - 0.5) / (k0 * p0 / area * L * Math.Max(1, G));
+
+        [Test(Category = "gain", Reference = "B = k0 n2 P0 L / A * (G - 1) / ln G for a peak power growing as exp(g z) (G = exp(g L); exp(-alpha z) for absorption; G = 1: k0 n2 P0 L / A)", Tolerance = "1e-6 (the closed form is exact for a shape-preserving pulse; residual: rounding)")]
+        public void SinglePass_BAndPeakPhase_AreTheExponentialMean_ForAnyStepCount()
+        {
+            var g = Grid(); var host = new Material { Name = "flat host", Index = new ConstantIndex(1.5) };
+            double p0 = 1e-2, k0 = g.OmegaCenter / GainMedium.C;
+            foreach (double G in new[] { 0.3, 1.0, 3.0, 10.0, 100.0 })
+                foreach (int steps in new[] { 1, 2, 5, Nz })
+                {
+                    var gc = Crystal(); gc.SetInversionFraction(BetaFor(G));
+                    Assert.Close(G, gc.SmallSignalGain(new[] { g.OmegaCenter })[0], 1e-12, 0, "set-up: small-signal gain");
+                    var d = gc.Prepare(g, host); double A = gc.CellArea[0];
+                    double n2 = N2For(steps, G, p0, A, k0);
+                    var ax = Pulse(g, p0);
+                    var st = gc.Pass1D(ax, null, d, n2, 1, false);
+                    double expected = k0 * n2 * p0 / A * L * MeanFactor(G);
+                    string what = "G = " + G + ", " + steps + " SPM sub-step(s)";
+                    Assert.Close(expected, st.BIntegralRad, 1e-6, 0, what + ": reported B");
+                    Assert.Close(expected, Unwrapped(PeakPhase(ax), expected), 1e-6, 0, what + ": SPM phase at the peak");
+                }
+        }
+
+        [Test(Category = "gain", Reference = "B = sum over passes of k0 n2 P_k L / A * (G_k - 1) / ln G_k, P_k the peak power entering pass k (P_k+1 = P_k G_k T between passes)", Tolerance = "1e-6")]
+        public void Multipass_BIsTheSumOfThePassExponentialMeans_WithDifferentGainPerPass()
+        {
+            // the amplifier element sums Pass1D over its passes (alternating direction) with a loss between them: the same here,
+            // with a different inversion on every pass
+            var g = Grid(); var host = new Material { Name = "flat host", Index = new ConstantIndex(1.5) };
+            double p0 = 1e-3, k0 = g.OmegaCenter / GainMedium.C, T = 0.8;
+            var gains = new[] { 10.0, 3.0, 0.5, 1.0, 20.0 };
+            var gc = Crystal(); var d = gc.Prepare(g, host); double A = gc.CellArea[0];
+            double n2 = N2For(3, 20, p0 * 10 * 3 * 0.5 * T * T * T, A, k0);   // a few sub-steps per pass
+            var ax = Pulse(g, p0);
+            double B = 0, expected = 0, p = p0;
+            for (int k = 0; k < gains.Length; k++)
+            {
+                gc.SetInversionFraction(BetaFor(gains[k]));
+                B += gc.Pass1D(ax, null, d, n2, 1, k % 2 == 1).BIntegralRad;
+                expected += k0 * n2 * p / A * L * MeanFactor(gains[k]);
+                p *= gains[k] * T;
+                for (int i = 0; i < ax.Length; i++) ax[i] *= Math.Sqrt(T);
+            }
+            Assert.Close(expected, B, 1e-6, 0, "B summed over the passes");
+            Assert.Close(expected, Unwrapped(PeakPhase(ax), expected), 1e-6, 0, "SPM phase at the peak after the passes");
+        }
+
+        [Test(Category = "gain", Reference = "B = k0 n2 P0 L / A * (G - 1) / ln G also when the phase is too small to need a sub-step (the 'reported only' branch of Pass1D)", Tolerance = "1e-6 (closed form exact for a shape-preserving pulse)")]
+        public void NegligiblePhase_ReportedOnlyBranch_IsTheExponentialMean()
+        {
+            var g = Grid(); var host = new Material { Name = "flat host", Index = new ConstantIndex(1.5) };
+            double p0 = 1e-2, k0 = g.OmegaCenter / GainMedium.C;
+            foreach (double G in new[] { 0.3, 1.0, 10.0, 100.0 })
+            {
+                var gc = Crystal(); gc.SetInversionFraction(BetaFor(G)); var d = gc.Prepare(g, host); double A = gc.CellArea[0];
+                double n2 = 2e-5 / (k0 * p0 / A * L * Math.Max(1, G));    // estimate 2e-5 rad: below the 1e-4 rad threshold of the sub-steps
+                var ax = Pulse(g, p0);
+                var st = gc.Pass1D(ax, null, d, n2, 1, false);
+                double expected = k0 * n2 * p0 / A * L * MeanFactor(G);
+                Assert.True(expected < 1e-4, "set-up: the pass must take the reported-only branch");
+                Assert.Close(expected, st.BIntegralRad, 1e-6, 0, "G = " + G + ": reported B, no sub-step");
+            }
+        }
+
+        [Test(Category = "gain", Reference = "spatial pass: B = k0 n2 I0 L (G - 1) / ln G at the most intense point for a shape-preserving pulse (intensity growing as exp(g z))", Tolerance = "1e-6")]
+        public void SpatialPass_BAndPeakPhase_AreTheExponentialMean()
+        {
+            var g = Grid(); var host = new Material { Name = "flat host", Index = new ConstantIndex(1.5) };
+            double k0 = g.OmegaCenter / GainMedium.C;
+            foreach (double G in new[] { 0.3, 1.0, 10.0 })
+            {
+                var basis = new RadialBasis(12, 3 * ModeRadius);
+                var gc = Crystal(Nz, basis); gc.SetInversionFraction(BetaFor(G)); var d = gc.Prepare(g, host);
+                int M = basis.M, n = g.N; var Ek = new Complex[M * n]; double iMax = 0; int mMax = 0;
+                for (int m = 0; m < M; m++)
+                {
+                    double I0 = 1e3 * Math.Exp(-2 * basis.Radius[m] * basis.Radius[m] / (ModeRadius * ModeRadius));   // W/m^2, weak
+                    var row = Pulse(g, I0); Array.Copy(row, 0, Ek, m * n, n);
+                    if (I0 > iMax) { iMax = I0; mMax = m; }
+                }
+                basis.ToK(Ek, n);
+                double n2 = 0.4 / (k0 * iMax * L * MeanFactor(G));
+                var ones = Enumerable.Repeat(Complex.One, M * n).ToArray();      // no diffraction, no dispersion: the points are independent
+                var st = gc.PassSpatial(Ek, d, ones, n2, null, 1, false);
+                double expected = k0 * n2 * iMax * L * MeanFactor(G);
+                Assert.Close(expected, st.BIntegralRad, 1e-6, 0, "G = " + G + ": reported B");
+                basis.ToSpace(Ek, n); var row2 = new Complex[n]; Array.Copy(Ek, mMax * n, row2, 0, n);
+                Assert.Close(expected, Unwrapped(PeakPhase(row2), expected), 1e-6, 0, "G = " + G + ": phase at the peak of the most intense point");
+            }
+        }
+
+        // ---- saturating gain and dispersion: fine-step reference ------------------------------------------------------------
+
+        /// <summary>A chirped Gaussian field (peak power p0 before the chirp) as a spectrum; the chirp makes colour map onto time,
+        /// so the time-ordered extraction (segments &gt; 1) reshapes the pulse.</summary>
+        private static Complex[] ChirpedPulse(FrequencyGrid g, double p0, double gddFs2)
+        {
+            var s = Pulse(g, p0);
+            for (int i = 0; i < s.Length; i++) { double dw = g.OmegaAbsolute[i] - g.OmegaCenter; s[i] *= Complex.FromPolarCoordinates(1, 0.5 * gddFs2 * 1e-30 * dw * dw); }
+            return s;
+        }
+
+        private static Material Dispersive(double gddFs2)
+        {
+            // n(w) = 1.5 + c beta2 (w - w0)^2 / (2 w): k(w) = n w / c has the constant second derivative beta2 = gdd / L
+            double w0 = 2 * Math.PI * GainMedium.C / Lam, beta2 = gddFs2 * 1e-30 / L;
+            return new Material { Name = "dispersive host", Index = new CallbackIndex("test", (w, n) => { for (int i = 0; i < w.Length; i++) n[i] = 1.5 + GainMedium.C * beta2 * (w[i] - w0) * (w[i] - w0) / (2 * w[i]); }) };
+        }
+
+        /// <summary>B reported by one pass of a crystal cut into nz slices, SPM every slice (n2 large enough for the full step count).</summary>
+        private static double SlicedB(int nz, double G, double scale, double chirpFs2, int segments, Material host)
+        {
+            var g = Grid(); var gc = Crystal(nz); gc.SetInversionFraction(BetaFor(G));
+            var d = gc.Prepare(g, host); double A = gc.CellArea[0], k0 = g.OmegaCenter / GainMedium.C;
+            var ax = ChirpedPulse(g, scale, chirpFs2);
+            double n2 = 1e-3 / (k0 * scale / A * L);                        // B estimate far above 0.05 * nz: a sub-step per slice for every nz tested
+            return gc.Pass1D(ax, null, d, n2, segments, false).BIntegralRad / n2;
+        }
+
+        private static double Fsat() => 6.626e-34 * GainMedium.C / Lam / (Se + Sa);   // J/m^2
+
+        [Test(Category = "gain", Reference = "fine-step reference: the same crystal in 1024 slices; B converges as h^2 for a saturating (Frantz-Nodvik, time-ordered) pulse", Tolerance = "measured error (pulse energy 0.5 Esat, G = 10): 2.6e-4 at 16 slices, 1.6e-5 at 64, a factor 4 per doubling; asserted 5e-4 and 5e-5")]
+        public void SaturatingGain_B_ConvergesQuadraticallyToTheFineStepReference()
+        {
+            var host = new Material { Name = "flat host", Index = new ConstantIndex(1.5) };
+            double A = Math.PI * ModeRadius * ModeRadius / 2, scale = 0.5 * Fsat() * A / 5.3e-13;   // pulse energy of about half the saturation energy
+            double G = 10, chirp = 1e5;
+            double refB = SlicedB(1024, G, scale, chirp, 16, host);
+            double unsat = SlicedB(1024, G, scale * 1e-9, chirp, 16, host) / 1e-9;
+            Assert.True(Math.Abs(refB / unsat - 1) > 0.05, "set-up: the pulse must saturate the gain (B per unit power differs from the unsaturated value)");
+            double e16 = Math.Abs(SlicedB(16, G, scale, chirp, 16, host) / refB - 1), e64 = Math.Abs(SlicedB(64, G, scale, chirp, 16, host) / refB - 1);
+            Assert.True(e16 < 5e-4, "16 slices: relative error of B " + e16.ToString("G3") + " (reference " + refB.ToString("G6") + ")");
+            Assert.True(e64 < 5e-5, "64 slices: relative error of B " + e64.ToString("G3"));
+            Assert.True(e16 / e64 > 12 && e16 / e64 < 20, "second order: 4x the slices must cut the error 16x, not " + (e16 / e64).ToString("G3"));
+        }
+
+        [Test(Category = "gain", Reference = "fine-step reference: the same crystal in 1024 slices; with dispersion the shape changes along z", Tolerance = "FINDING: the error is first order in the slice length (0.43 % at 16 slices, 0.10 % at 64, GDD 6e4 fs^2 over 10 mm; B differs 8 % from the flat host); asserted 6e-3 and 1.5e-3 and the first-order ratio")]
+        public void GainWithDispersion_B_ConvergesToTheFineStepReference()
+        {
+            var host = Dispersive(6e4);
+            double A = Math.PI * ModeRadius * ModeRadius / 2, scale = 1e-9 * Fsat() * A / 5.3e-13;   // unsaturated: only dispersion changes the shape
+            double G = 10, refB = SlicedB(1024, G, scale, 0, 1, host);
+            double flat = SlicedB(1024, G, scale, 0, 1, new Material { Name = "flat host", Index = new ConstantIndex(1.5) });
+            Assert.True(Math.Abs(refB / flat - 1) > 0.02, "set-up: the dispersion must change B (" + (refB / flat - 1).ToString("G3") + ")");
+            double e16 = Math.Abs(SlicedB(16, G, scale, 0, 1, host) / refB - 1), e64 = Math.Abs(SlicedB(64, G, scale, 0, 1, host) / refB - 1);
+            // measured: the error halves when the slice length halves (first order, not second): the shape s at the end of a sub-step is read
+            // at the middle of the slice (after the first half step) while its weight int E dz spans the whole slice (see the findings of S2.10)
+            Assert.True(e16 < 6e-3, "16 slices: relative error of B " + e16.ToString("G3"));
+            Assert.True(e64 < 1.5e-3, "64 slices: relative error of B " + e64.ToString("G3"));
+            Assert.True(e16 / e64 > 3 && e16 / e64 < 5, "first order: 4x the slices cut the error 4x, not " + (e16 / e64).ToString("G3"));
+        }
+    }
+}

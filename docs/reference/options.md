@@ -3075,7 +3075,7 @@ Sellmeier: n^2 = A + sum B lambda^2 / (lambda^2 - C) (lambda in um, C in um^2). 
 
 ### timeResponse / `callback`
 
-Delta n(t) from a registered callback (C#, Python, C API). More: [models.md#the-time-domain-response-nt-i](models.md#the-time-domain-response-nt-i)
+Delta n(t) from a registered callback (C#, Python, C API). More: [models.md#the-time-domain-response](models.md#the-time-domain-response)
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
@@ -3085,7 +3085,7 @@ Delta n(t) from a registered callback (C#, Python, C API). More: [models.md#the-
 
 ### timeResponse / `expression`
 
-Delta n(t) = expr + i exprIm from expressions in t, I, F (running fluence), ... and the entries of params, added to the Kerr response or replacing it. More: [models.md#the-time-domain-response-nt-i](models.md#the-time-domain-response-nt-i)
+Delta n(t) = expr + i exprIm from expressions in t, I, F (running fluence), ... and the entries of params, added to the Kerr response or replacing it. More: [models.md#the-time-domain-response](models.md#the-time-domain-response)
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
