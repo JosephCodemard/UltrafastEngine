@@ -500,13 +500,15 @@ namespace UltrafastEngine.Engine
                 tail = null; st.Tail = null;
             }
 
-            // a carried transverse profile goes stale through elements that propagate without knowing about it
-            if (pulse.Profile != null && pulse.Profile.Exact && !(el.Active?.TransverseAware ?? false) && el.LengthM > 0)
+            // a carried transverse profile goes stale through elements that propagate without knowing about it (or whose curved faces focus the
+            // tracked beam only): the next spatial element rescales it from the tracked beam, which includes the faces
+            bool curvedFaces = el.Faces != null && el.Faces.Curved;
+            if (pulse.Profile != null && pulse.Profile.Exact && !(el.Active?.TransverseAware ?? false) && (el.LengthM > 0 || curvedFaces))
             {
                 var q = pulse.WithSpectrum(pulse.Ax, pulse.Ay);
                 q.Profile = pulse.Profile.Clone(); q.Profile.Exact = false;
                 pulse = q;
-                rec.Notes.Add("1-D element with length: the transverse profile carried from '" + q.Profile.Origin + "' will be rescaled (not propagated) at the next spatial element");
+                rec.Notes.Add((el.LengthM > 0 ? "1-D element with length" : "1-D element with curved faces") + ": the transverse profile carried from '" + q.Profile.Origin + "' will be rescaled (not propagated) at the next spatial element, from the tracked beam, which includes the faces");
             }
 
             bool carrierChanged = Math.Abs(pulse.Grid.OmegaCenter - omegaIn) > 1e-3 * omegaIn;

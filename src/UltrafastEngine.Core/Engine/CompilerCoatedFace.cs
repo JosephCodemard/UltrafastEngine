@@ -323,6 +323,7 @@ namespace UltrafastEngine.Engine
                 }
             }
             ce.Faces = fs;
+            AttachCurvedFaces(c, e, ce, fs);
             if (!fs.Tilted) ce.Notes.Add("faces at normal incidence, " + outside.Name + " | " + inside.Name + ": " + fs.Describe());
             else
             {

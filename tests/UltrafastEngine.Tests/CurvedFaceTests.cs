@@ -285,13 +285,15 @@ namespace UltrafastEngine.Tests
             Assert.Close(1 / a, tilted0.BIntegralRad / flat0.BIntegralRad, 1e-5, 0, "inversion 0: B ratio = 1 / magnification");
         }
 
-        [Test(Reference = "Behaviour: curved faces of a bulk element act on the tracked Gaussian beam only, so a spatial grid / carried profile gets a warning; a lens with radii applies the thin phase at its effective focal length to the profile (SurfaceOpticsElement), so it gets none")]
-        public void CurvedFaceWarning_ForBulkFacesOnASpatialGrid_ButNotForALensWithRadii()
+        [Test(Reference = "Behaviour: a 1-D bulk element's curved faces leave a carried profile to be rescaled from the tracked beam, which includes them (a note, no warning); a spatial bulk element takes them as sag screens; a lens with radii applies its faces' sag screens to the profile; flat faces say nothing")]
+        public void CurvedFaces_BeforeASpatialGrid_AreNotedNotWarned()
         {
             var spec = Spec(Gauss(Lam, 300e-15, 1e-9), O("inputBeam", O("kind", "gaussian", "w0M", 0.5e-3)));
             JsonObject Gap() => O("id", "g", "type", "gap", "lengthM", 0.05, "transverse", O("model", "radial", "points", 64, "radiusM", 2e-3));
             bool Warns(JsonObject el) => Compiler.Compile(Sys(el, Gap()), spec).Warnings.Any(w => w.Contains("curved faces focus the tracked Gaussian beam only"));
-            Assert.True(Warns(O("id", "b", "type", "bulk", "material", "FusedSilica", "lengthM", 5e-3, "faces", O("front", O("radiusOfCurvatureM", 0.1)))), "bulk with a curved face before a spatial grid: warned");
+            var bulk = O("id", "b", "type", "bulk", "material", "FusedSilica", "lengthM", 5e-3, "faces", O("front", O("radiusOfCurvatureM", 0.1)));
+            Assert.True(!Warns(bulk), "1-D bulk with a curved face before a spatial grid: no warning");
+            Assert.True(Compiler.Compile(Sys(bulk, Gap()), spec).Elements[0].Notes.Any(nt => nt.Contains("rescaled at the next spatial element from the tracked beam, which includes the curved faces")), "the bulk note says how the profile is rescaled");
             Assert.True(!Warns(O("id", "b", "type", "bulk", "material", "FusedSilica", "lengthM", 5e-3)), "flat bulk: no warning");
             var lens = O("id", "l", "type", "lens", "material", "N-BK7", "thicknessM", 3e-3, "faces", O("front", O("radiusOfCurvatureM", 0.2), "back", O("radiusOfCurvatureM", -0.3)));
             Assert.True(!Warns(lens), "lens with radii before a spatial grid: no warning (it focuses the profile)");
@@ -363,14 +365,19 @@ namespace UltrafastEngine.Tests
 
         // ------------------------------------------------------------------------------------------ what the curved faces do not do (warnings)
 
-        [Test(Reference = "input validation: curved faces act on the tracked beam only (a spatial grid is warned about); total internal reflection at a curved face is warned about, not given a sagittal-only power", Tolerance = "message")]
-        public void CurvedFaces_OnASpatialGrid_OrBeyondTheCriticalAngle_AreWarnings()
+        [Test(Reference = "input validation: tilted curved faces on a spatial grid act on the tracked beam only (warned about); untilted ones are sag screens (no warning); total internal reflection at a curved face is warned about, not given a sagittal-only power", Tolerance = "message")]
+        public void CurvedFaces_TiltedOnASpatialGrid_OrBeyondTheCriticalAngle_AreWarnings()
         {
             var spec = Spec(Gauss(Lam, 200e-15, 1e-9), O("inputBeam", O("kind", "gaussian", "w0M", 0.5e-3)));
             var spatial = O("id", "b", "type", "bulk", "material", "FusedSilica", "lengthM", 5e-3, "transverse", O("model", "radial", "points", 64),
                             "faces", O("front", O("radiusOfCurvatureM", 0.1)));
             var cs = Compiler.Compile(Sys(spatial), spec);
-            Assert.True(cs.Warnings.Any(w => w.Contains("tracked Gaussian beam only") && w.Contains("spatial grid")), "spatial grid warning: " + string.Join(" | ", cs.Warnings));
+            Assert.True(!cs.Warnings.Any(w => w.Contains("tracked Gaussian beam only")), "untilted curved faces on a spatial bulk element: no warning: " + string.Join(" | ", cs.Warnings));
+            Assert.True(cs.Elements[0].Notes.Any(nt => nt.Contains("sag phase screens")), "the note says the faces are sag screens");
+            var tilted = O("id", "b", "type", "bulk", "material", "FusedSilica", "lengthM", 5e-3, "transverse", O("model", "radial", "points", 64),
+                            "faces", O("front", O("tiltDeg", 10, "radiusOfCurvatureM", 0.1), "back", O("tiltDeg", 10)));
+            cs = Compiler.Compile(Sys(tilted), spec);
+            Assert.True(cs.Warnings.Any(w => w.Contains("tracked Gaussian beam only") && w.Contains("spatial grid")), "tilted curved faces on a spatial grid: warning: " + string.Join(" | ", cs.Warnings));
             var tir = O("id", "b", "type", "bulk", "material", "FusedSilica", "lengthM", 5e-3, "faces", O("front", O("fresnel", false), "back", O("tiltDeg", 50, "radiusOfCurvatureM", 0.1, "fresnel", false)));
             string thrown = null; CompiledRun tc = null;
             try { tc = Compiler.Compile(Sys(tir), spec); } catch (Exception ex) { thrown = ex.Message; }

@@ -813,11 +813,22 @@ namespace UltrafastEngine.Engine
                         ce.ReportedValues["lensPrincipalPlaneBackM"] = tx.BackPrincipalPlaneM;
                         ce.ReportedValues["lensPrincipalPlaneFrontM"] = tx.FrontPrincipalPlaneM;
                         if (!double.IsInfinity(fxl) && Math.Abs(fxl - fyl) > 1e-9 * Math.Abs(fxl)) ce.ReportedValues["lensEffectiveFocalLengthYM"] = ty.EffectiveFocalLengthM;
-                        ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "thick lens: effective focal length {0:G8} m, back focal length {1:G8} m (principal planes {2:G5} / {3:G5} m inside the back / front vertex); a carried transverse profile gets the thin phase at the effective focal length (the lens focuses the profile, unlike the curved faces of a bulk, crystal or gain element)", tx.EffectiveFocalLengthM, tx.BackFocalLengthM, tx.BackPrincipalPlaneM, tx.FrontPrincipalPlaneM));
+                        ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "thick lens: effective focal length {0:G8} m, back focal length {1:G8} m (principal planes {2:G5} / {3:G5} m inside the back / front vertex); a carried transverse profile gets the sag phase screens of the two faces with diffraction through the glass between them (the lens focuses the profile)", tx.EffectiveFocalLengthM, tx.BackFocalLengthM, tx.BackPrincipalPlaneM, tx.FrontPrincipalPlaneM));
+                        // pulse-front delay at the tracked beam radius (Bor, Opt. Lett. 14, 119 (1989)): r^2 lambda (-dn/dlambda) / (2 c f (n - 1)), f (n - 1) from the radii
+                        double geom = 1 / ((double.IsInfinity(lensFaces.Front.RadiusXM) ? 0 : 1 / lensFaces.Front.RadiusXM) - (double.IsInfinity(lensFaces.Back.RadiusXM) ? 0 : 1 / lensFaces.Back.RadiusXM));
+                        if (c.Track != null && !double.IsInfinity(geom))
+                        {
+                            double lam0 = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0, dl = 1e-3 * lam0;
+                            double nA = lm.IndexAt(2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / (lam0 - dl)), nB = lm.IndexAt(2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / (lam0 + dl));
+                            double dndl = (nB - nA) / (2 * dl), rB = Math.Sqrt(c.Track.RadiusX * c.Track.RadiusY);
+                            ce.ReportedValues["lensPulseFrontDelayAtBeamRadiusS"] = Transverse.FaceScreen.BorPulseFrontDelayS(rB, lam0, 2, dndl, geom);   // n - 1 = 1: f (n - 1) = geom
+                        }
                     }
                     else if (double.IsNaN(f) || f == 0) throw new JsonException("lens needs a non-zero focalLengthM (or, with \"material\" and \"thicknessM\", the radiusOfCurvatureM of its faces).");
                     var lensAb = AberrationFrom(c, e, lm != null ? lm.IndexAt(c.Omega0) - medium.IndexAt(c.Omega0) : 0.5);
-                    ce.Active = new Optics.SurfaceOpticsElement(thick ? "thick lens (thin phase at the effective focal length)" : "thin lens", fxl, fyl, lm, medium, c.Omega0, lensAb);
+                    var lensEl = new Optics.SurfaceOpticsElement(thick ? "thick lens (sag screens of its faces)" : "thin lens", fxl, fyl, lm, medium, c.Omega0, lensAb);
+                    if (thick) { lensEl.ThickFaces = lensFaces; lensEl.ThicknessM = th; }
+                    ce.Active = lensEl;
                     if (lm != null && th > 0) ce.Pre.Add(new BulkTerm(lm, th));
                     else if (lm != null) ce.Notes.Add("lens: the material sets the chromatic focal length only; give thicknessM (the glass on axis) for its dispersion (GDD, TOD)");
                     c.Out.Provenance.Record("element:" + e.Id, "lens", ce.Active.Description, ModelSource.SystemData, "system file");
@@ -966,7 +977,6 @@ namespace UltrafastEngine.Engine
             {
                 ce.BeamAtBackVertex = c.Track.Clone();
                 TrackFace(c, ce, false);
-                if (ce.Faces.Curved) WarnCurvedFacesOnProfile(c, e, ce);
             }
             if (!c.StcTrack) c.Track.ClearCouplings();
             else AddCouplingDispersion(c, ce, c.Track.TakePendingDispersion());
@@ -987,21 +997,34 @@ namespace UltrafastEngine.Engine
             }
         }
 
-        /// <summary>Curved faces act on the tracked Gaussian beam only: a carried transverse profile or an element's spatial grid is not focused by
-        /// them (until the spatial models take the faces' sag as a phase screen); a warning says so where the two meet.</summary>
-        private static void WarnCurvedFacesOnProfile(Ctx c, SystemElement e, CompiledElement ce)
+        /// <summary>
+        /// Curved faces and the transverse field (docs/reference/components.md#curved-faces): a spatial bulk element with faces at normal
+        /// incidence takes them as sag phase screens (Transverse/FaceScreen.cs); a 1-D element leaves a carried profile to be rescaled at the
+        /// next spatial element from the tracked beam, which includes the faces (a note says so); the spatial grid of a crystal or gain
+        /// element, and tilted curved faces on a spatial bulk element, do not apply the sag (a warning says so).
+        /// </summary>
+        private static void AttachCurvedFaces(Ctx c, SystemElement e, CompiledElement ce, Optics.FaceSet fs)
         {
-            // a lens with radii is a SurfaceOpticsElement (TransverseAware): it applies the thin phase at the effective focal length to a
-            // carried profile, so its faces do act on the profile (its note says so); the warning is for bulk / crystal / gain / waveplate faces
-            if (ce.Active is Optics.SurfaceOpticsElement) return;
+            if (!fs.Curved || ce.Active is Optics.SurfaceOpticsElement) return;
+            if (ce.Active is Transverse.SpatialBulkElement sb && !fs.Tilted)
+            {
+                sb.Faces = fs;
+                ce.Notes.Add("faces: the curved faces act on the spatial grid as sag phase screens (front face on a carried profile, back face on the field leaving)");
+                return;
+            }
             bool spatialHere = ce.Active is Transverse.SpatialBulkElement || (ce.Active is IActiveElement ae && ae.TransverseAware);
             bool spatialAnywhere = spatialHere || (c.Run.Physics.Transverse != null && Transverse.TransverseSpec.FromJson(c.Run.Physics.Transverse).IsSpatial)
                 || c.Sys.Elements.Any(x => x.Json.Has("transverse") && Transverse.TransverseSpec.FromJson(x.Json["transverse"]).IsSpatial);
             if (!spatialAnywhere) return;
-            string msg = "Element '" + e.Id + "': its curved faces focus the tracked Gaussian beam only; " + (spatialHere ? "the element's spatial grid" : "a carried transverse profile")
-                + " is not focused by them (the spatial models do not yet take the faces' sag as a phase screen) -- where the profile must be focused, use a lens or curved mirror element (they act on the profile) instead of the curved faces.";
-            if (!c.Out.Warnings.Contains(msg)) c.Out.Warnings.Add(msg);
-            ce.Notes.Add("faces: curved faces act on the tracked beam only; the carried profile / spatial grid is not focused by them");
+            if (spatialHere)
+            {
+                string msg = "Element '" + e.Id + "': its curved faces focus the tracked Gaussian beam only; the element's spatial grid does not apply their sag ("
+                    + (fs.Tilted ? "tilted curved faces are not taken as phase screens" : "only bulk elements, lenses and mirrors take the faces' sag on a spatial grid")
+                    + ") -- where the field must be focused on the grid, use a lens or curved mirror element, or untilted faces on a bulk element.";
+                if (!c.Out.Warnings.Contains(msg)) c.Out.Warnings.Add(msg);
+                ce.Notes.Add("faces: curved faces act on the tracked beam only; the spatial grid is not focused by them");
+            }
+            else ce.Notes.Add("faces: a carried transverse profile is rescaled at the next spatial element from the tracked beam, which includes the curved faces");
         }
 
         private static void TrackBeamCore(Ctx c, SystemElement e, CompiledElement ce, string type)
@@ -1669,7 +1692,7 @@ namespace UltrafastEngine.Engine
             ce.Surface.Lidt = e.Json.Has("lidt") ? LidtSpec.FromJson(e.Json.GetObject("lidt")) : coating?.Lidt ?? (mode == "refract" ? after.Lidt : null) ?? before.Lidt;
             // curved mirror / focal length: acts on a carried transverse profile (spatial elements downstream)
             double roc = Num(c, e, "radiusOfCurvatureM", double.NaN);
-            ReadMirrorConic(c, e, mode, roc, aoi0);
+            bool conicGiven = ReadMirrorConic(c, e, mode, roc, aoi0, out double mirrorKappa);
             double fl = Num(c, e, "focalLengthM", double.IsNaN(roc) ? double.NaN : (mode == "reflect" ? roc / 2 : double.NaN));
             // a curved refracting surface: phase -(n_after - n_before) k0 r^2 / (2 R) on the profile, i.e. a lens of focal length n_before R / (n_after - n_before)
             // in the medium before (SurfaceOpticsElement's phase is k_medium r^2 / 2f), chromatic through n_after(omega) - n_before(omega); the tracker applies
@@ -1695,25 +1718,33 @@ namespace UltrafastEngine.Engine
             double sf = mode == "reflect" ? 2 * Math.Cos(aoi0) : Math.Abs(after.IndexAt(c.Omega0) - before.IndexAt(c.Omega0));
             var surfAb = AberrationFrom(c, e, sf);
             if (!double.IsInfinity(fx) || !double.IsInfinity(fy) || surfAb != null)
-                ce.Active = new Optics.SurfaceOpticsElement(mode == "reflect" ? "curved mirror" : "surface", fx, fy, lensMat, before, c.Omega0, surfAb);
+            {
+                var so = new Optics.SurfaceOpticsElement(mode == "reflect" ? (conicGiven ? "conic mirror" : "curved mirror") : "surface", fx, fy, lensMat, before, c.Omega0, surfAb);
+                // a conic constant (normal incidence only): the profile gets the mirror's exact sag; without one the paraxial quadratic phase
+                if (conicGiven) { so.MirrorRadiusM = roc; so.MirrorConic = mirrorKappa; ce.Notes.Add("conic mirror: a carried transverse profile gets the reflective sag screen of the conic surface (the tracked beam uses the paraxial f = R / 2)"); }
+                ce.Active = so;
+            }
         }
 
         /// <summary>
         /// The mirror's conic constant (dimensionless; 0 sphere, -1 paraboloid), parsed and validated: only a curved reflecting surface at
         /// normal incidence has one (an oblique conic mirror, the off-axis parabola, comes in 1.1). The tracker keeps the paraxial curvature.
         /// </summary>
-        private static void ReadMirrorConic(Ctx c, SystemElement e, string mode, double roc, double aoi0)
+        private static bool ReadMirrorConic(Ctx c, SystemElement e, string mode, double roc, double aoi0, out double kappa)
         {
+            kappa = 0;
             RejectAsphere(e.Json, "element '" + e.Id + "'");
-            if (!e.Json.Has("conicConstant") || e.Json["conicConstant"].IsNull) return;
+            if (!e.Json.Has("conicConstant") || e.Json["conicConstant"].IsNull) return false;
             string where = "element '" + e.Id + "'.conicConstant";
             if (e.Json["conicConstant"].Kind != JsonKind.Number || double.IsNaN(e.Json.GetDouble("conicConstant", double.NaN)) || double.IsInfinity(e.Json.GetDouble("conicConstant", double.NaN)))
                 throw new JsonException(where + " must be a number (dimensionless; 0 = sphere, -1 = paraboloid).");
-            double kappa = Num(c, e, "conicConstant", 0);
-            if (kappa == 0) return;
+            kappa = Num(c, e, "conicConstant", 0);
+            // 0 (a sphere) is accepted wherever a mirror is (as before); on a curved mirror at normal incidence it asks for the sphere's exact sag
+            if (kappa == 0 && (mode != "reflect" || double.IsNaN(roc) || roc == 0 || Math.Abs(aoi0) > 1e-9)) return false;
             if (mode != "reflect") throw new JsonException(where + " is for a mirror; a refracting face takes conicConstant inside faces.front / faces.back.");
             if (double.IsNaN(roc) || roc == 0) throw new JsonException(where + " is given on a flat mirror: a conic constant changes a curved surface, so give radiusOfCurvatureM too.");
             if (Math.Abs(aoi0) > 1e-9) throw new JsonException(where + " is for a mirror at normal incidence; an oblique mirror with a conic constant (the off-axis parabola) comes in 1.1.");
+            return true;
         }
 
         private static void AddClip(Ctx c, SystemElement e, CompiledElement ce)

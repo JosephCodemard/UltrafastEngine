@@ -154,6 +154,7 @@ The sections above describe the main flow. These tables name the remaining files
 | `Engine/MemoryEstimate.cs` | how much managed memory a run will hold, worked out from the compiled run before it starts |
 | `Engine/ZSnapshots.cs` | field snapshots along z inside a nonlinear element (`outputs.zSnapshots`) |
 | `Transverse/TileSource.cs` | the coherent tile source: an input beam made of N sub-beams (a tiled-aperture array) |
+| `Transverse/FaceScreen.cs` | `FaceScreen` (`Sag`, `Apply`, `Propagate`, `PhaseStepAtBeamEdgeRad`, `ThinElementRatio`, `Thickness`, `BorPulseFrontDelayS`) | curved faces and conic mirrors as thin sag phase screens on a transverse field (-(w/c)(n2 - n1) sag in refraction, -2 (w/c) n1 cos(th0) sag in reflection): the faces of a spatial bulk element, the thick lens (front screen, diffraction in the glass, back screen), the conic mirror; the glass thickness t(x, y) that scales n2 in a nonlinear piece; Bor's pulse-front delay |
 
 ### Physics, crystals, gain, lasers, materials
 

@@ -409,7 +409,13 @@ namespace UltrafastEngine.Transverse
     public static class TransverseStart
     {
         public static TransverseProfile Initial(TransverseSpec spec, ITransverseBasis basis, PulseField p, IBeamModel beam, Func<double, double> indexAt, string elementId, List<string> notes)
+            => Initial(spec, basis, p, beam, indexAt, elementId, notes, out _);
+
+        /// <summary>As above; <paramref name="carried"/> is true when the field is the carried profile itself (exact, or resampled for want of a beam
+        /// model), false when it was built from or rescaled to the element's beam model (which, for a tracked beam, already includes curved front faces).</summary>
+        public static TransverseProfile Initial(TransverseSpec spec, ITransverseBasis basis, PulseField p, IBeamModel beam, Func<double, double> indexAt, string elementId, List<string> notes, out bool carried)
         {
+            carried = false;
             var spectrum = p.SpectralIntensity();
             var bins = TransverseOps.SampleBins(spectrum, spec.SpectralSamples);
             var omegas = bins.Select(b => p.Grid.OmegaAbsolute[b]).ToArray();
@@ -428,11 +434,13 @@ namespace UltrafastEngine.Transverse
                 bool exact = mode == "exact" || (mode == "auto" && p.Profile.Exact);
                 if (exact)
                 {
+                    carried = true;
                     notes.Add("transverse field: profile carried exactly from '" + p.Profile.Origin + "'");
                     return ReferenceEquals(p.Profile.Basis, basis) ? p.Profile : TransverseOps.Rescale(p.Profile, basis, double.NaN, double.NaN, double.NaN, indexAt, p.Profile.Origin).WithExact(true);
                 }
                 if (double.IsNaN(wx))
                 {
+                    carried = true;
                     notes.Add("transverse field: profile from '" + p.Profile.Origin + "' resampled (no beam model on this element to rescale it to)");
                     return TransverseOps.Rescale(p.Profile, basis, double.NaN, double.NaN, double.NaN, indexAt, p.Profile.Origin);
                 }
@@ -521,6 +529,10 @@ namespace UltrafastEngine.Transverse
         public Material Material { get; set; }
         public double LengthM { get; set; }
         public SpatialProperties Properties { get; set; }
+        /// <summary>Curved end faces at normal incidence (set by the compiler; null for flat or tilted faces): the front face's sag screen acts on a
+        /// carried profile, the back face's on the field leaving, and with a nonlinear medium the glass thickness t(x, y) / d scales n2
+        /// (<see cref="FaceScreen"/>). <see cref="Optics.FaceSet.Outside"/> is the surrounding medium.</summary>
+        public Optics.FaceSet Faces { get; set; }
         public List<LinearTerm> Background { get; } = new List<LinearTerm>();
         private List<LinearTerm> Bg(ActiveContext ctx) => ctx.BackgroundOverride ?? Background;
         public string Kind => "spatial";
@@ -574,9 +586,11 @@ namespace UltrafastEngine.Transverse
             if (!(wexp > 0)) wexp = !double.IsNaN(Spec.RadiusM) ? Spec.RadiusM : Spec.HalfWidthXM;      // a measured map: the explicit grid
             if (!(wexp > 0)) throw new InvalidOperationException("element '" + ctx.Element.Id + "': cannot size the transverse grid (no beam model and no carried profile).");
             var basis = Spec.CreateBasis(wexp);
-            var prof = TransverseStart.Initial(Spec, basis, p, Beam, idx, ctx.Element.Id, ctx.Record.Notes);
+            var prof = TransverseStart.Initial(Spec, basis, p, Beam, idx, ctx.Element.Id, ctx.Record.Notes, out bool carried);
             basis = prof.Basis;
             ctx.Record.Values["gridExtentM"] = basis.Extent;
+            var (sagFront, sagBack, thickness) = PrepareFaces(ctx, prof, carried, g);
+            Func<double, double> nOut = Faces?.Outside != null ? (Func<double, double>)Faces.Outside.IndexAt : (_ => 1.0);
             var axis = OmegaAxis.FromGrid(g);
             Executor.Combine(Bg(ctx), axis, out var phX, out var ampX, out var phY, out var ampY);
             double tauEl = Bg(ctx).Sum(b => b.GroupDelayAt(g.FrameOmega));
@@ -587,8 +601,14 @@ namespace UltrafastEngine.Transverse
             bool cubicKerr = Medium != null && Medium.IsActive && Medium.HasCubicAnisotropy;   // XPW: the orthogonal wave needs the y component even for x input
             bool vector = Spec.Polarization == "vector" || (Spec.Polarization == "auto" && (eyFrac > 1e-6 || cubicKerr)) || (prof.DataY != null && Spec.Polarization != "scalar");
             if (!vector && prof.DataY == null && (Medium == null || !Medium.IsActive) && (Properties == null || !Properties.Any))
-                return ExecuteLinear(ctx, p, prof, basis, idx, phX, ampX, phY, ampY, wexp, e0);
+            {
+                if (sagFront != null) { prof = prof.Clone(); FaceScreen.Apply(prof, sagFront, nOut, idx, false, 1); }
+                var ql = ExecuteLinear(ctx, p, prof, basis, idx, phX, ampX, phY, ampY, wexp, e0);
+                if (sagBack != null) FaceScreen.Apply(ql.Profile, sagBack, idx, nOut, false, 1);
+                return ql;
+            }
             var E = TransverseOps.Expand(p.Ax, g.OmegaAbsolute, prof);
+            if (sagFront != null) FaceScreen.Apply(E, g.OmegaAbsolute, sagFront, nOut, idx, false, 1);   // exact at every frequency of the grid
             var fluIn = TransverseOps.Fluence(E, n, g, basis);          // the input fluence (before the transform to k space), for the small-scale diagnostics
             basis.ToK(E, n);
             Complex[] state = E;
@@ -596,18 +616,19 @@ namespace UltrafastEngine.Transverse
             if (vector)
             {
                 var Ey = TransverseOps.ExpandY(p.Ay, g.OmegaAbsolute, prof);
+                if (sagFront != null) FaceScreen.Apply(Ey, g.OmegaAbsolute, sagFront, nOut, idx, false, 1);
                 basis.ToK(Ey, n);
                 state = new Complex[2 * block];
                 Array.Copy(E, 0, state, 0, block); Array.Copy(Ey, 0, state, block, block);
             }
             bool uppe = Spec.Equation == "uppe";
             // the absorbing boundary of a nonlinear element: an absorption in the outer layer, for waves up to a third of the grid's steepest angle
-            var props = Properties;
+            var props = SpatialProperties.Combine(Properties, thickness);
             bool boundary = Spec.AbsorbingBoundary > 0;
             if (boundary)
             {
                 double theta = Math.Min(1.0, Math.Sqrt(basis.K2.Max()) * PhysicalConstants.SpeedOfLightMPerS / (g.OmegaCenter * idx(g.OmegaCenter))) / 3;
-                props = SpatialProperties.Combine(Properties, new SpatialProperties { Absorption = new PointValuesField(TransverseOps.AbsorberAlpha(basis, Spec.AbsorbingBoundary, theta), "absorbing boundary") });
+                props = SpatialProperties.Combine(props, new SpatialProperties { Absorption = new PointValuesField(TransverseOps.AbsorberAlpha(basis, Spec.AbsorbingBoundary, theta), "absorbing boundary") });
                 ctx.Note(string.Format(CultureInfo.InvariantCulture, "absorbing boundary: outer {0:P0} of the grid, as an absorption", Spec.AbsorbingBoundary));
             }
             var prob = new SpatialEnvelopeProblem(g, basis, Medium, LengthM, phX, ampX, idx, Spec.Paraxial, ctx.ArrivalS, tauEl, ctx.Element.Id, props, vector, phY, ampY, uppe);
@@ -642,6 +663,7 @@ namespace UltrafastEngine.Transverse
                 }
                 if (uppe) ctx.Note("UPPE coupling");
             }
+            if (sagBack != null) FaceScreen.Apply(profOut, sagBack, idx, nOut, false, 1);
             var q = new PulseField(g, ax, ay, p.RepRateHz) { Profile = profOut };
             // diagnostics
             var flu = TransverseOps.Fluence(outK, n, g, basis);
@@ -677,6 +699,69 @@ namespace UltrafastEngine.Transverse
             if (boundary && !absorbs) ctx.Record.Values["boundaryEnergyFraction"] = Math.Max(0, e0 - e1) / Math.Max(1e-300, e0);   // the absorber took it: that is the energy that reached the edge
             ctx.Energy(boundary && !absorbs ? "grid boundary" : absorbs ? "absorption" : (Medium != null && Medium.EffectiveRamanFraction > 0 && Medium.IsActive ? "raman+numerical" : "numerical"), e0 - e1);
             return q;
+        }
+
+        /// <summary>
+        /// The curved faces on the grid: the sag of each face at the grid points (the front one only when the field is the carried profile:
+        /// a field built from the tracked beam behind the front face already holds its focusing), the screen checks (phase step below pi
+        /// per cell, sag / z_R in the glass below 0.05) and, for a nonlinear medium, the n2 scale t(x, y) / d with t = d - sag_front + sag_back
+        /// (the Kerr phase of a thin piece goes with the glass it crosses; valid for d much shorter than z_R). All null without curved faces.
+        /// </summary>
+        private (double[] Front, double[] Back, SpatialProperties Thickness) PrepareFaces(ActiveContext ctx, TransverseProfile prof, bool carried, FrequencyGrid g)
+        {
+            if (Faces == null || !Faces.Curved) return (null, null, null);
+            string id = ctx.Element.Id, where = "element '" + id + "'";
+            var B = prof.Basis;
+            double[] sf = null, sb = null; bool avF = false, avB = false;
+            if (Faces.Front.Curved) sf = FaceScreen.Sag(B, Faces.Front, where + " front face", out avF);
+            if (Faces.Back.Curved) sb = FaceScreen.Sag(B, Faces.Back, where + " back face", out avB);
+            if (avF || avB) ctx.Note("curved faces: a radial grid holds round faces only; a face with different x and y radii takes their mean curvature (use a cartesian transverse model)");
+            double w0 = g.ReportOmega, lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / w0;
+            double nIn = Material.IndexAt(w0), nO = Faces.Outside?.IndexAt(w0) ?? 1.0;
+            var (wx, wy) = prof.SecondMomentRadius();
+            double wb = Math.Max(wx, double.IsNaN(wy) ? wx : wy);
+            double[] front = sf != null && carried ? sf : null;
+            if (sf != null && !carried)
+                ctx.Note(BeamFromTracking
+                    ? "curved front face: the field starts from the tracked beam behind the front face, which includes its focusing (no sag screen; the profile was rescaled)"
+                    : "curved front face: the field starts from the element's beam, taken as the beam inside (no sag screen)");
+            foreach (var (sag, name) in new[] { (front, "front"), (sb, "back") })
+            {
+                if (sag == null) continue;
+                double step = FaceScreen.PhaseStepAtBeamEdgeRad(prof, sag, nIn - nO);
+                if (step > Math.PI)
+                {
+                    string msg = string.Format(CultureInfo.InvariantCulture, "Element '{0}': the sag phase of the curved {1} face changes by {2:G3} rad between neighbouring grid points at the beam edge (above pi): it is under-sampled and the field after it is aliased. Use more transverse points, a smaller grid extent or a longer radius of curvature.", id, name, step);
+                    if (!ctx.Result.Warnings.Contains(msg)) ctx.Result.Warnings.Add(msg);
+                }
+            }
+            double sagMax = Math.Max(sf != null ? FaceScreen.SagOverBeam(B, sf, 1.5 * wb) : 0, sb != null ? FaceScreen.SagOverBeam(B, sb, 1.5 * wb) : 0);
+            if (wb > 0)
+            {
+                double ratio = FaceScreen.ThinElementRatio(sagMax, wb, nIn, lam);
+                ctx.Record.Values["faceSagOverRayleighRange"] = ratio;
+                if (ratio > 0.05)
+                {
+                    string msg = string.Format(CultureInfo.InvariantCulture, "Element '{0}': the curved faces' sag over the beam ({1:G3} um) is {2:G3} of the Rayleigh range in the glass (above 0.05): the thin phase screen that models each face is not accurate there (the field diffracts over the sag depth). Use a larger beam or a longer radius of curvature, or treat the result as approximate.", id, sagMax * 1e6, ratio);
+                    if (!ctx.Result.Warnings.Contains(msg)) ctx.Result.Warnings.Add(msg);
+                }
+            }
+            ctx.Note("curved faces on the grid: " + (front != null ? "front" + (sb != null ? " and back" : "") : "back") + " face as sag phase screens -(w/c)(n2 - n1) sag(x, y)");
+            SpatialProperties thick = null;
+            if (Medium != null && Medium.IsActive && LengthM > 0)
+            {
+                var t = FaceScreen.Thickness(sf, sb, B.M, LengthM);
+                int clamped = 0;
+                for (int m = 0; m < t.Length; m++) { if (t[m] < 0) { t[m] = 0; clamped++; } t[m] /= LengthM; }
+                if (clamped > 0)
+                {
+                    string msg = string.Format(CultureInfo.InvariantCulture, "Element '{0}': the curved faces meet inside the transverse grid (the glass thickness d - sag_front + sag_back falls to zero at {1} grid points); the Kerr effect is set to zero there. Check the radii and lengthM, or reduce the grid extent.", id, clamped);
+                    if (!ctx.Result.Warnings.Contains(msg)) ctx.Result.Warnings.Add(msg);
+                }
+                thick = new SpatialProperties { N2Scale = new PointValuesField(t, "glass thickness t(x, y) / d between the curved faces") };
+                ctx.Note("curved faces: n2 scaled by the glass thickness t(x, y) / d (valid while d is much shorter than the Rayleigh range)");
+            }
+            return (front, sb, thick);
         }
 
         /// <summary>
