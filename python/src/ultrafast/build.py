@@ -160,7 +160,8 @@ def face(coating: Any = None, *, fresnel: Optional[bool] = None, tilt_deg: Any =
     R > 0; flat when absent) in both planes; ``radius_of_curvature_x_m`` / ``radius_of_curvature_y_m``: the tangential (x-z) / sagittal
     (y-z) radius of a cylindrical face (they override the common radius). The tracked beam is focused by the Coddington power of the face
     (docs/reference/components.md#curved-faces); not on plates, prisms or amplifier crystals. ``conic_constant``: the conic constant of a
-    curved face with the same radius in both planes (dimensionless; 0 sphere, -1 paraboloid)."""
+    curved face with the same radius in both planes (dimensionless; 0 sphere, -1 paraboloid). On a spatial grid a curved face at normal
+    incidence acts as a sag phase screen (docs/reference/components.md#curved-faces); a tilted curved face focuses the tracked beam only."""
     return _clean({"coating": coating, "fresnel": fresnel, "tiltDeg": tilt_deg, "radiusOfCurvatureM": radius_of_curvature_m,
                    "radiusOfCurvatureXM": radius_of_curvature_x_m, "radiusOfCurvatureYM": radius_of_curvature_y_m,
                    "conicConstant": conic_constant})
@@ -202,7 +203,8 @@ def mirror(id: str, coating=None, aoi_deg: float = 0.0, medium: str = "Air", sub
            delayed_scatter: Optional[Mapping[str, Any]] = None, conic_constant: Optional[float] = None, **extra) -> "T.MirrorElement":
     """A reflecting surface. ``substrate``: a name ("FS-12.7mm", or one defined with ``system(substrates=...)``) or :func:`substrate`
     -- light leaking through the coating returns as an echo delayed by 2 n_g d cos(theta) / c. ``conic_constant``: the conic constant of a
-    curved mirror at normal incidence (dimensionless; 0 sphere, -1 paraboloid; give ``radiusOfCurvatureM`` through ``extra``). ``ripple``: :func:`coating_ripple`.
+    curved mirror at normal incidence (dimensionless; 0 sphere, -1 paraboloid; give ``radiusOfCurvatureM`` through ``extra``); on a spatial
+    grid it gives the carried profile the reflective sag screen, without it the paraxial quadratic phase. ``ripple``: :func:`coating_ripple`.
     ``delayed_scatter``: :func:`delayed_scatter`. ``aoi_deg`` defaults to 0 (a Herriott cell: a few mrad)."""
     return _clean({"id": id, "type": "mirror", "before": medium, "aoiDeg": aoi_deg, "coating": coating, "substrate": substrate, "ripple": ripple,
                    "delayedScatter": delayed_scatter, "conicConstant": conic_constant, **extra})

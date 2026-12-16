@@ -394,8 +394,8 @@ which is the sphere `R - sqrt(R^2 - r^2)` for kappa = 0 and the paraboloid `r^2 
 kappa above -1 ends at `r = R / sqrt(1 + kappa)`; the paraboloid and hyperboloid do not end. `conicConstant` is an error on a flat
 face and on a face with different radii in the two planes (the conic formula is only used for round faces); a `mirror` takes
 `conicConstant` too, at normal incidence only (an oblique conic mirror, the off-axis parabola, and aspheric coefficients, the keys
-`asphere` and `aspheric*`, come in 1.1). The tracked beam uses the paraxial curvature `1 / R` whatever kappa is. The conic constant is
-parsed and validated, and the spatial models will use it once they take sag screens (see [limitations](../design/limitations.md)).
+`asphere` and `aspheric*`, come in 1.1). The tracked Gaussian beam uses the paraxial curvature `1 / R` whatever kappa is; the conic term acts
+through the sag screens on the transverse field (below).
 
 **Power.** A face between indices n1 and n2 (at the carrier) has the paraxial power Δ/R with Δ = n2 cos θ2 − n1 cos θ1 for a
 tilted face. The Coddington powers are tangential Δ / (R cos² θ2) and sagittal Δ / R, so a tilted spherical face is astigmatic.
@@ -424,14 +424,30 @@ at the front, by symmetry). In air the engine gives f within 1e-3 of this (n_air
   applies the back face.
 * The ghosts of curved faces use the overlap of two Gaussian beams (the q of the ghost path against the main beam); it is skipped
   for M² > 1. An amplifier keeps one ghost per amplifier.
-* A **carried transverse profile** and the spatial grids (`transverse`) are not focused by curved faces (the compiler warns where
-  they meet). A thick lens puts a thin phase at its effective focal length on the profile; the chromatic focal length applies as
-  for a thin lens. Where the profile matters, put the focusing in a `lens` or a curved `mirror`.
+* **Sag screens on the transverse field.** On a spatial grid (`transverse`) a curved face at normal incidence acts as a thin phase screen
+  -(w/c)(n2 - n1) sag(x, y), with the conic sag above, on the carried profile:
+  * A spatial `bulk` piece applies its front face to the carried profile and its back face to the field leaving. A field built from the
+    tracked beam (no carried profile, or one made stale by a 1-D element) starts behind the front face, so the front face does not focus twice.
+  * A thick `lens` with radii applies its front screen, diffracts through the glass between the faces (angular spectrum) and applies the
+    back screen. Its exit wavefront converges to the back focal length, with the spherical aberration of the sag; with the beam tracked it
+    reports `lensPulseFrontDelayAtBeamRadiusS` (Bor, Opt. Lett. 14, 119 (1989)).
+  * A `mirror` with `conicConstant` at normal incidence gives the profile the reflective screen -2 (w/c) n sag(r). Without the key a curved
+    mirror keeps the paraxial quadratic phase.
+  * **Glass thickness.** With a nonlinear medium the third-order response of the piece is scaled by the local thickness
+    t(x, y) / d, t = d - sag_front + sag_back (clamped at 0 with a warning), through [`n2Scale`](spatial-properties.md); valid when d is much
+    shorter than the Rayleigh range.
+  * **Checks.** A screen phase step above pi per grid cell at the beam edge, and a sag over the beam above 0.05 of the Rayleigh range in the
+    glass (`faceSagOverRayleighRange`), are warnings.
+  * **Not applied:** tilted curved faces and the spatial grids of `crystal` and `gain` elements (the profile is not focused by their
+    faces; the compiler warns); on radial grids Rx != Ry uses the mean curvature. The screen is the thin-element approximation: its
+    spherical aberration does not depend on the bending of a lens. See [limitations](../design/limitations.md).
+  * For a 1-D element the faces focus the tracked beam, and the next spatial element rescales its profile from it (a note).
 * The thermal lens of a gain element is sized with the beam at the entrance.
 * At total internal reflection on a curved face the tracked beam gets neither refraction nor power (a note and a warning).
 
 Tests: `CurvedFaceTests` (paraxial imaging equation, Coddington powers with Kogelnik matrices, cylindrical faces, the thick lens against
-the lensmaker's formula); Python `tests/test_curved_faces.py`.
+the lensmaker's formula), `FaceSagTests` (conic sag), `FaceScreenTests` (sag screens, back focal length, mirror sign, thickness profile);
+Python `tests/test_curved_faces.py`, `tests/test_conic_faces.py`.
 
 ## Plate
 

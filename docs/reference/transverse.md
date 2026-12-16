@@ -366,6 +366,15 @@ check both (`CoatingScreenTests`). Other keys: `kerrBRad` (on axis), `coatingBea
 `peakCarrierDensityM3` (the largest over the points) and `carrierRadiusM`. With an explicit area (`areaM2`, `beamRadiusM`, an element `beam`) the layers keep
 the 1-D path. Details and cost: [the coating on a transverse profile](../plugins/coatings.md#the-coating-on-a-transverse-profile).
 
+### Curved faces as sag screens
+
+A curved face at normal incidence on a spatial `bulk` piece, a thick `lens` or a mirror with `conicConstant` is a thin phase screen on the
+carried profile: -(w/c)(n2 - n1) sag(x, y) in transmission and -2 (w/c) n sag(r) in reflection, with the (conic) sag of
+[curved faces](components.md#curved-faces). A lens diffracts through its glass between the front and back screens (angular spectrum), and
+a nonlinear piece takes the glass thickness t(x, y) as a point-wise `n2Scale`. Checks: the near-axis phase equals the thin-lens phase (1e-9),
+a mirror screen equals the paraxial lens phase (1e-12), the back focal length is within 7.8e-5, and the thickness-weighted B(r) agrees to
+1e-9 (`FaceScreenTests`). The thin-element screen gives the same spherical aberration for either bending of a lens.
+
 ## Validation
 
 | check | result | test |

@@ -64,6 +64,9 @@ grows to include:
 1. **Nonlinear physics:** a Kerr-lensed beam carried to active elements, couplings and elements with their own `beam` (it is carried to
    later 1-D elements today); `cellMode` as an element option and a run mode, with astigmatic injection; a two-trace `multiFrog` retrieval
    that finds the right minimum from its default start.
+   Curved faces on the transverse field: a ray-angle-dependent model, so the spherical aberration of a lens depends on its bending (the thin
+   sag screen gives 2.14 and 0.556 of the Seidel value for a plano-convex lens with the curved or the flat face first); a tilt linear phase for
+   tilted curved faces on spatial grids; and sag screens for the spatial grids of crystals and gain media.
 2. **Pulse switching:** a `pockelsCell` element and a pulse picker for repetition-rate studies.
 3. **GPU coverage:** spatial χ(2) and spatial mixed precision, carrier-resolved propagation and spatial gain on the device; the plasma term of
    χ(2) crystals on the device; benchmarks on a data-centre GPU at full double-precision rate, added to the

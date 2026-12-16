@@ -40,6 +40,10 @@ A callback receives whole arrays of points (one z per call) and must return one 
 once per element if they do not depend on z, otherwise at every step. An expression depends on z when the token `z` appears
 in it; a table when its axes contain `z`; a callback always counts as z-dependent, so it is called at every step.
 
+**Thickness-derived scale.** A spatial `bulk` piece with curved faces gets an `n2Scale` of t(x, y) / d from its faces, t = d - sag_front + sag_back
+(clamped at 0 with a warning), so the Kerr phase follows the glass thickness across the beam ([curved faces](components.md#curved-faces)). It is a
+static profile and multiplies a scale you give.
+
 ## Transverse model or not
 
 With a `transverse` model (radial or cartesian) the properties are applied at every grid point, so a GRIN
