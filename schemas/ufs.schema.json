@@ -649,6 +649,10 @@
           "type": "number",
           "description": "Radius in the sagittal (y-z) plane, for a cylindrical face (overrides radiusOfCurvatureM) [m]"
         },
+        "conicConstant": {
+          "type": "number",
+          "description": "Conic constant kappa of a curved face (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs a radius, the same in both planes; the tracked beam uses the paraxial curvature Default: 0."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -7804,6 +7808,10 @@
           "type": "number",
           "description": "Focal length (mirror, alternative to the radius) [m]"
         },
+        "conicConstant": {
+          "type": "number",
+          "description": "Conic constant kappa of a curved mirror at normal incidence (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs radiusOfCurvatureM; an oblique mirror with a conic constant (off-axis parabola) comes in 1.1. The tracked beam uses the paraxial curvature Default: 0."
+        },
         "aberration": {
           "anyOf": [
             {
@@ -8445,6 +8453,10 @@
         "focalLengthM": {
           "type": "number",
           "description": "Focal length (mirror, alternative to the radius) [m]"
+        },
+        "conicConstant": {
+          "type": "number",
+          "description": "Conic constant kappa of a curved mirror at normal incidence (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs radiusOfCurvatureM; an oblique mirror with a conic constant (off-axis parabola) comes in 1.1. The tracked beam uses the paraxial curvature Default: 0."
         },
         "aberration": {
           "anyOf": [
@@ -9797,6 +9809,10 @@
         "focalLengthM": {
           "type": "number",
           "description": "Focal length (mirror, alternative to the radius) [m]"
+        },
+        "conicConstant": {
+          "type": "number",
+          "description": "Conic constant kappa of a curved mirror at normal incidence (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs radiusOfCurvatureM; an oblique mirror with a conic constant (off-axis parabola) comes in 1.1. The tracked beam uses the paraxial curvature Default: 0."
         },
         "aberration": {
           "anyOf": [
