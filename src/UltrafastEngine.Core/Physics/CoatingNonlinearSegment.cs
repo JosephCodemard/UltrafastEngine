@@ -11,6 +11,9 @@
 //                            test switches DepthPanelsPerHalfPeriod, InstantaneousFields, HigherOrder, DepthCacheBytes, DepthFieldLimitBytes.
 //     CoatingSolution Solve(PulseField p, ICoatingSegmentHost host)
 //     PulseField Run(PulseField p, ICoatingSegmentHost host, ActiveContext ctx, double sign, bool kerrOnly, out double absorbedJ)
+//     PointwiseScreen RunPointwise(p, sol, host, ctx, sign, kerrOnly)  (S3.2: on an exact carried profile with the area from it, Run runs the same
+//                            1-D path at every transverse grid point, Physics/PointwiseScreen.cs; the profile stays exact. With an explicit area the
+//                            1-D path runs on the whole beam and the profile is marked not exact)
 //     static SolveCount, DepthSolveCount, AoiSolveCount (cache misses, for the tests); static Band(spectralIntensity)
 //     static double N2LeffAtCarrier(stack, n2, thetaRad, p, omegaC)  (the grid planner's B estimate)
 //
@@ -297,10 +300,12 @@ namespace UltrafastEngine.Physics
             var sw = Stopwatch.StartNew();
             var q = p;
             double b = 0;
+            // an exact carried profile with the area taken from it: a pointwise thin screen (the Kerr lens, the radial B and carrier density; S3.2)
+            bool screen = PointwiseScreen.AreaFromProfile(p, src);
             if (sol.N2LeffCarrier != 0)
             {
                 b = two ? PeakBVector(p, sol.N2LeffCarrier, area) : ThinLayerSegment.PeakB(p, sol.N2LeffCarrier, area);
-                q = ThinLayerSegment.Run(q, KerrMedium(sol, p.Grid, sign, SelfSteepening), area, ThinLayerSegment.KerrOnlyLengthM, ctx, host.ElementId, host, "coating Kerr", sw, index);
+                if (!screen) q = ThinLayerSegment.Run(q, KerrMedium(sol, p.Grid, sign, SelfSteepening), area, ThinLayerSegment.KerrOnlyLengthM, ctx, host.ElementId, host, "coating Kerr", sw, index);
             }
             else if (sol.N2Leff.Any(x => x != 0))
                 throw new Models.ModelException(host.Where("coating") + ": n2 Leff is 0 at the carrier but not elsewhere; the Kerr segment is referenced to the carrier -- give a gammaTable that is not 0 there");
@@ -339,14 +344,77 @@ namespace UltrafastEngine.Physics
                 host.AddValue("coatingN2LeffM3PerW", sol.N2LeffCarrier);
                 host.AddValue("coatingPeakEnhancement", sol.PeakEnhancement);
             }
-            if (kerrOnly || Carriers == null) return ProfileNotExact(q, host, sign);
+            if (screen) return RunScreen(p, sol, host, ctx, sign, kerrOnly, b, index, out absorbedJ);
+            if (kerrOnly || Carriers == null) return ProfileNotExact(q, host, sign, src);
             string where = host.SpecWhere("coating");
-            if (CarrierModel(where) == "level1.5") return ProfileNotExact(RunLevelOneAndAHalf(q, sol, area, host, ctx, out absorbedJ), host, sign);
+            if (CarrierModel(where) == "level1.5") return ProfileNotExact(RunLevelOneAndAHalf(q, sol, area, host, ctx, out absorbedJ), host, sign, src);
             q = ThinLayerSegment.RunFreeCarriers(q, ctx, CarrierSpec(sol, area, where), area, "the operator's areaM2", double.NaN, false, host, index);
             // the density in the most loaded carrier layer (no depletion: rho scales as eta^K)
             if (host.TryGetValue("peakCarrierDensityM3", out var rho) && sol.CarrierEnhancement > 0)
                 host.AddValue("peakLayerCarrierDensityM3", rho * Math.Pow(sol.CarrierPeakEnhancement / sol.CarrierEnhancement, CarrierOrder(Carriers, where)));
-            return ProfileNotExact(q, host, sign);
+            return ProfileNotExact(q, host, sign, src);
+        }
+
+        // ------------------------------------------------------------------ the pointwise thin screen (S3.2)
+
+        /// <summary>The index of the incident medium at the carrier (1 without a stack): k = n omega_0 / c of the Kerr lens.</summary>
+        public double IncidentIndex(double omega0) => HasStack ? Stack().Incident.IndexAt(omega0) : 1.0;
+
+        /// <summary>The reflection's nonlinear part on a pulse with an exact transverse profile, as a pointwise thin screen (<see cref="PointwiseScreen"/>):
+        /// the same 1-D path (Kerr with the spectral weight, then the Level 1 or Level 1.5 carriers) at every grid point with a beam area of 1 m^2, the stack
+        /// solved once (<paramref name="sol"/>) and, for Level 1.5, the depth fields once on the band of the most loaded point after its Kerr step. The
+        /// profile leaves exact with origin = this element. Returns null when the pulse has no exact profile.</summary>
+        public PointwiseScreen RunPointwise(PulseField p, CoatingSolution sol, ICoatingSegmentHost host, ActiveContext ctx, double sign, bool kerrOnly, int index = 0)
+        {
+            var s = PointwiseScreen.Expand(p, ctx);
+            if (s == null) return null;
+            var g = p.Grid;
+            if (sol.N2LeffCarrier != 0)
+                s.Map(host, (int m, PulseField pt, PointHost h, ActiveContext c, out double a) =>
+                {
+                    a = double.NaN;
+                    return ThinLayerSegment.Run(pt, KerrMedium(sol, g, sign, SelfSteepening), 1.0, ThinLayerSegment.KerrOnlyLengthM, c, h.ElementId, h, "coating Kerr", Stopwatch.StartNew(), index, cpuOnly: true);
+                });
+            if (kerrOnly || Carriers == null) return s;
+            string where = host.SpecWhere("coating");
+            if (CarrierModel(where) == "level1.5")
+            {
+                // the depth fields once, on the band of the most loaded point (the broadest spectrum), widened by its width on each side
+                var f = DepthFields(s.Points[s.MostLoaded], host);
+                s.Map(host, (int m, PulseField pt, PointHost h, ActiveContext c, out double a) => RunLevelOneAndAHalf(pt, sol, 1.0, h, c, out a, f));
+                return s;
+            }
+            var spec = CarrierSpec(sol, 1.0, where);
+            s.Map(host, (int m, PulseField pt, PointHost h, ActiveContext c, out double a) =>
+            {
+                a = double.NaN;
+                double e0 = pt.TotalEnergyJ();
+                var q = ThinLayerSegment.RunFreeCarriers(pt, c, spec, 1.0, "the grid point (1 m^2: the field is an intensity)", double.NaN, false, h, index, cpuOnly: true);
+                a = e0 - q.TotalEnergyJ();
+                return q;
+            });
+            return s;
+        }
+
+        private PulseField RunScreen(PulseField p, CoatingSolution sol, ICoatingSegmentHost host, ActiveContext ctx, double sign, bool kerrOnly, double b0, int index, out double absorbedJ)
+        {
+            absorbedJ = double.NaN;
+            var s = RunPointwise(p, sol, host, ctx, sign, kerrOnly, index);
+            var q = s.Collapse(host.ElementId);
+            s.Report(host, ctx, "coating");
+            if (sign > 0)
+            {
+                if (sol.N2LeffCarrier != 0) s.ReportKerr(host, sol.N2LeffCarrier, b0, IncidentIndex(p.Grid.ReportOmega), "coating");
+                if (!kerrOnly && Carriers != null)
+                {
+                    string where = host.SpecWhere("coating");
+                    s.ReportCarriers(host);
+                    if (CarrierModel(where) == "level1.5") absorbedJ = s.AbsorbedJ();
+                    else if (host.TryGetValue("peakCarrierDensityM3", out var rho) && sol.CarrierEnhancement > 0)
+                        host.AddValue("peakLayerCarrierDensityM3", rho * Math.Pow(sol.CarrierPeakEnhancement / sol.CarrierEnhancement, CarrierOrder(Carriers, where)));
+                }
+            }
+            return q;
         }
 
         // ------------------------------------------------------------------ Level 1.5 free carriers
@@ -451,10 +519,10 @@ namespace UltrafastEngine.Physics
         /// <summary>Level 1.5 free carriers (core <see cref="CoatingCarrierResponse"/>): the carriers of each sample depth from the linear time-resolved internal
         /// field, the local rate equations (depletion, avalanche at the local intensity, recombination), the Drude and ionisation read-out at every frequency
         /// with that frequency's field. Each carrier layer has its own plasma (its index and collision time).</summary>
-        private PulseField RunLevelOneAndAHalf(PulseField q, CoatingSolution sol, double area, ICoatingSegmentHost host, ActiveContext ctx, out double absorbedJ)
+        private PulseField RunLevelOneAndAHalf(PulseField q, CoatingSolution sol, double area, ICoatingSegmentHost host, ActiveContext ctx, out double absorbedJ, CoatingDepthFields fields = null)
         {
             var sw = Stopwatch.StartNew();
-            var f = DepthFields(q, host);
+            var f = fields ?? DepthFields(q, host);
             if (InstantaneousFields) f = f.InstantaneousLimit();
             string where = host.SpecWhere("coating");
             var c = Carriers; int K = CarrierOrder(c, where);
@@ -545,14 +613,15 @@ namespace UltrafastEngine.Physics
             host.Warnings.Add(w + " (stated once for all identical copies of this operator in the run at this pulse duration)");
         }
 
-        /// <summary>Level 1 applies one Kerr phase (and one carrier density) to the whole beam: a carried transverse profile does not get the
-        /// coating Kerr lens nor the radial B; the profile leaves marked not exact (the next spatial element rescales it) with a note.</summary>
-        private static PulseField ProfileNotExact(PulseField q, ICoatingSegmentHost host, double sign)
+        /// <summary>With an area given explicitly (areaM2, beamRadiusM or the element's beam) the 1-D path applies one Kerr phase (and one carrier density)
+        /// to the whole beam: a carried exact profile then does not get the coating Kerr lens nor the radial B; it leaves marked not exact (the next spatial
+        /// element rescales it) with a note. Without an explicit area the pointwise screen runs instead (<see cref="RunPointwise"/>).</summary>
+        private static PulseField ProfileNotExact(PulseField q, ICoatingSegmentHost host, double sign, string areaSource)
         {
             if (sign <= 0 || q.Profile == null || !q.Profile.Exact) return q;
             var r = q.WithSpectrum(q.Ax, q.Ay);
             r.Profile = q.Profile.Clone(); r.Profile.Exact = false;
-            host.Notes.Add("coating (Level 1): one Kerr phase for the whole beam at the on-axis peak intensity; the coating Kerr lens and the radial variation of B are not applied to the carried transverse profile from '" + r.Profile.Origin + "', which is marked not exact (the next spatial element rescales it)");
+            host.Notes.Add("coating (Level 1): the beam area is given explicitly (" + areaSource + "), so one Kerr phase acts on the whole beam at that area's peak intensity; the coating Kerr lens and the radial variation of B are not applied to the carried transverse profile from '" + r.Profile.Origin + "', which is marked not exact (the next spatial element rescales it). Leave out areaM2 / beamRadiusM / beam to run the coating as a pointwise thin screen on the profile");
             return r;
         }
 

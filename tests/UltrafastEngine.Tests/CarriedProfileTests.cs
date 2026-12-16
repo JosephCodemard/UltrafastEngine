@@ -1,6 +1,7 @@
 // CarriedProfileTests.cs -- thin elements acting on a carried transverse profile: the beam area a transform's nonlinear operators
 // take from the profile (peak-intensity convention, I0 = P / A, as every beam model), the power of a curved refracting interface on
-// the profile (the same curvature as the tracked Gaussian beam), and the Level 1 coating operator marking the profile as not exact.
+// the profile (the same curvature as the tracked Gaussian beam), and the Level 1 coating operator as a pointwise thin screen on the profile (S3.2; marks
+// the profile not exact only when an explicit area is given).
 // Analytic references: I0 = 2 P / (pi w^2) for a Gaussian of 1/e^2 radius w, so the on-axis B of a thin Kerr layer is
 // k0 n2 L P / (pi w^2 / 2); the paraxial refracting surface 1/q2_hat = 1/q1_hat - (n2 - n1) / R (reduced q_hat = q / n), so a flat
 // wavefront leaves with radius R_w = -n2 R / (n2 - n1).
@@ -44,12 +45,12 @@ namespace UltrafastEngine.Tests
                 double b = Rec(carried, "k").BIntegralRad;
                 Console.WriteLine("  " + model + ": B carried = " + b.ToString("G8") + ", B with beamRadiusM = " + Rec(given, "k").BIntegralRad.ToString("G8") + ", analytic = " + bExpected.ToString("G8") + ", ratio " + (b / bExpected).ToString("G6"));
                 Assert.Close(bExpected, b, 1e-4, 0, model + ": on-axis B with the carried profile = k0 n2 L I0");
-                double area = BeamArea.ProfileArea(carried.Output);
+                double area = BeamArea.ProfileArea(Go(Sys(Source(model)), Run(p0)).Output);
                 Assert.Close(aPeak, area, 1e-4, 0, model + ": profile area = pi w^2 / 2 (peak-intensity convention)");
-                // the same spectrum as the beamRadiusM run (same peak intensity)
-                double num = 0, den = 0;
-                for (int i = 0; i < given.Output.Ax.Length; i++) { num = Math.Max(num, (carried.Output.Ax[i] - given.Output.Ax[i]).Magnitude); den = Math.Max(den, given.Output.Ax[i].Magnitude); }
-                Assert.Less(num / den, 2e-4, model + ": output field equals the beamRadiusM run");
+                // the pointwise screen (S3.2): the beam-integrated spectrum is that of intensities I(r) <= I0, narrower than the beamRadiusM run (one
+                // intensity, the on-axis one), with the same energy
+                Assert.Close(given.Output.TotalEnergyJ(), carried.Output.TotalEnergyJ(), 1e-8, 0, model + ": energy (the default adaptive tolerance 1e-6 leaves 3e-9)");
+                Assert.Less(RmsSpectralWidth(carried.Output), RmsSpectralWidth(given.Output), model + ": the beam-integrated spectrum is narrower than the on-axis one");
             }
         }
 
@@ -82,14 +83,17 @@ namespace UltrafastEngine.Tests
             }
         }
 
-        [Test(Category = "transform", Reference = "definition: the Level 1 coating operator applies one Kerr phase to the whole beam (no coating Kerr lens), so the carried profile leaves marked not exact, with a note on the element")]
-        public void CoatingOperator_MarksTheCarriedProfile_NotExact_WithANote()
+        [Test(Category = "transform", Reference = "definition: without an explicit area the Level 1 coating operator runs as a pointwise thin screen on an exact carried profile (the profile stays exact, origin = the operator's element); with an explicit area (beamRadiusM) it applies one Kerr phase to the whole beam and marks the profile not exact, with a note")]
+        public void CoatingOperator_KeepsTheCarriedProfileExact_UnlessTheAreaIsGiven()
         {
             var op = O("kind", "coating", "gammaTable", O("wavelengthsNm", new[] { 1030.0 }, "n2LeffM3PerW", new[] { N2L }), "selfSteepening", false);
             var r = Go(Sys(Source("radial"), Kerr(op)), Run(1e8));
-            Assert.True(r.Output.Profile != null, "the profile is still carried");
-            Assert.False(r.Output.Profile.Exact, "the profile is marked not exact after the coating");
-            Assert.True(Rec(r, "k").Notes.Any(n => n.Contains("coating Kerr lens")), "a note says the coating Kerr lens is not applied to the profile");
+            Assert.True(r.Output.Profile != null && r.Output.Profile.Exact && r.Output.Profile.Origin == "k", "the profile stays exact after the pointwise screen");
+            Assert.True(Rec(r, "k").Notes.Any(n => n.Contains("pointwise thin screen")), "a note names the pointwise screen");
+            var op2 = O("kind", "coating", "gammaTable", O("wavelengthsNm", new[] { 1030.0 }, "n2LeffM3PerW", new[] { N2L }), "selfSteepening", false, "beamRadiusM", W0);
+            var r2 = Go(Sys(Source("radial"), Kerr(op2)), Run(1e8));
+            Assert.False(r2.Output.Profile.Exact, "with an explicit area the profile is marked not exact");
+            Assert.True(Rec(r2, "k").Notes.Any(n => n.Contains("coating Kerr lens")), "a note says the coating Kerr lens is not applied to the profile");
             // without a profile nothing is flagged and no note is added
             var r1 = Go(Sys(Kerr(O("kind", "coating", "gammaTable", O("wavelengthsNm", new[] { 1030.0 }, "n2LeffM3PerW", new[] { N2L }), "selfSteepening", false, "beamRadiusM", W0))), Run(1e8));
             Assert.False(Rec(r1, "k").Notes.Any(n => n.Contains("coating Kerr lens")), "no note on a 1-D beam");

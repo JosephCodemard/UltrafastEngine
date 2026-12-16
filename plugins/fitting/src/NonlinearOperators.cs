@@ -7,7 +7,8 @@
 //                         the segment, the plasma of a freeCarriers spec and the long-window warning are the core's (Physics/ThinLayerSegment.cs), shared
 //                         with the core nonlinear coating of a mirror; this class keeps the operator-facing signatures
 //   TableKerr             the CPU stepper for a frequency-dependent n2 Leff: dA/dz = i F^-1[gamma(omega) F[|A|^2 A]], RK4 in z
-//   BeamArea              the intensity at the element: operator areaM2 / beamRadiusM > element beam > carried profile > tracked beam > inputBeam
+//   BeamArea              the intensity at the element: operator areaM2 / beamRadiusM > element beam > carried profile > tracked beam > inputBeam;
+//                         with the area from an exact carried profile, kerr and freeCarriers run as a pointwise thin screen (core PointwiseScreen, S3.2)
 //
 // Key signatures: TransformOperator.Apply(PulseField, ActiveContext); ThinLayer.Run(PulseField, NonlinearMedium, double areaM2, double lengthM,
 // ActiveContext, string id, StepStatistics); TableKerr.Run(PulseField, Func<double, double> n2L, bool selfSteepening, double areaM2, double sign).
@@ -44,7 +45,7 @@ namespace UltrafastEngine.Plugins.Fitting
             var b = op.Context.Beam ?? new BeamArea();
             if (b.ElementAreaM2 > 0) { source = "the element's beam"; return b.ElementAreaM2; }
             double ap = ProfileArea(p);
-            if (ap > 0) { source = "the carried transverse profile (peak-intensity area: integral of I dA over the peak intensity)"; return ap; }
+            if (ap > 0) { source = PointwiseScreen.ProfileAreaSource; return ap; }
             if (b.FallbackAreaM2 > 0) { source = b.FallbackSource; return b.FallbackAreaM2; }
             throw new Models.ModelException("transform '" + op.Context.ElementId + "' operator #" + op.Index + " (" + op.Kind + ") needs the beam size to turn power into intensity: give \"areaM2\" or \"beamRadiusM\" on the operator, a \"beam\" on the element, an inputBeam, or switch on beam tracking");
         }
@@ -112,9 +113,11 @@ namespace UltrafastEngine.Plugins.Fitting
         {
             double area = BeamArea.For(this, p, out string src);
             var sw = Stopwatch.StartNew();
-            double b = ThinLayer.PeakB(p, HasTable ? N2LAt()(p.Grid.ReportOmega) : N2L, area);
+            double n2c = HasTable ? N2LAt()(p.Grid.ReportOmega) : N2L;
+            double b = ThinLayer.PeakB(p, n2c, area);
             PulseField q;
-            if (HasTable)
+            if (PointwiseScreen.AreaFromProfile(p, src)) q = RunScreen(p, ctx, sign, n2c, b);
+            else if (HasTable)
             {
                 q = TableKerr.Run(p, N2LAt(), SelfSteepening, area, sign, out int steps);
                 if (TableKerr.Capped) Context.Warnings.Add("transform '" + Context.ElementId + "' operator #" + Index + " (kerr, n2 Leff table): the nonlinear phase needs more than " + TableKerr.MaxSteps + " RK4 steps; the step was capped and the result is less accurate -- reduce n2 Leff or the pulse energy, or use a number (core segment)");
@@ -128,6 +131,30 @@ namespace UltrafastEngine.Plugins.Fitting
             Context.Notes.Add(string.Format(CultureInfo.InvariantCulture, "operator #{0} (kerr): A_eff = {1:G4} m^2 from {2}; B = {3:G4} rad", Index, area, src, b));
             if (sign > 0) Context.AddValue("kerrBRad", b);
             if (sign > 0) Context.BIntegralRad += b;
+            return q;
+        }
+
+        /// <summary>The kerr on an exact carried profile: a pointwise thin screen (core <see cref="PointwiseScreen"/>), every grid point at its own intensity
+        /// (area 1 m^2), CPU; the profile stays exact. The Kerr lens is reported with k = omega_0 / c (the transform sits in vacuum or air).</summary>
+        private PulseField RunScreen(PulseField p, ActiveContext ctx, double sign, double n2c, double b0)
+        {
+            var host = new TransformSegmentHost(Context, Index);
+            var s = PointwiseScreen.Expand(p, ctx);
+            bool table = HasTable; var n2At = table ? N2LAt() : null; double n2l = table ? double.NaN : N2L; bool ss = SelfSteepening; int idx = Index;
+            s.Map(host, (int m, PulseField pt, PointHost h, ActiveContext c, out double a) =>
+            {
+                a = double.NaN;
+                if (table)
+                {
+                    var r = TableKerr.Run(pt, n2At, ss, 1.0, sign, out _);
+                    if (TableKerr.Capped) h.Warnings.Add("transform '" + h.ElementId + "' operator #" + idx + " (kerr, n2 Leff table): the nonlinear phase needs more than " + TableKerr.MaxSteps + " RK4 steps; the step was capped and the result is less accurate -- reduce n2 Leff or the pulse energy, or use a number (core segment)");
+                    return r;
+                }
+                return ThinLayerSegment.Run(pt, ThinLayer.Medium(sign * n2l / ThinLayer.KerrOnlyLengthM, ss), 1.0, ThinLayer.KerrOnlyLengthM, c, h.ElementId, h, "kerr", Stopwatch.StartNew(), idx, cpuOnly: true);
+            });
+            var q = s.Collapse(Context.ElementId);
+            s.Report(host, ctx, "kerr");
+            if (sign > 0) s.ReportKerr(host, n2c, b0, 1.0, "kerr");
             return q;
         }
     }
@@ -223,7 +250,30 @@ namespace UltrafastEngine.Plugins.Fitting
                 double kArea = BeamArea.For(kerr, p, out _);
                 if (Math.Abs(kArea / area - 1) > 1e-12) throw new Models.ModelException("transform '" + tc.ElementId + "': a kerr and a freeCarriers next to each other share one segment and need the same beam area (give areaM2 / beamRadiusM on both or on neither)");
             }
-            return ThinLayerSegment.RunFreeCarriers(p, ctx, fc.Spec, area, src, kerr != null ? kerr.N2L : double.NaN, kerr?.SelfSteepening ?? false, new TransformSegmentHost(tc, fc.Index), fc.Index);
+            var host = new TransformSegmentHost(tc, fc.Index);
+            double n2L = kerr != null ? kerr.N2L : double.NaN; bool ss = kerr?.SelfSteepening ?? false;
+            if (!PointwiseScreen.AreaFromProfile(p, src))
+                return ThinLayerSegment.RunFreeCarriers(p, ctx, fc.Spec, area, src, n2L, ss, host, fc.Index);
+            // an exact carried profile: a pointwise thin screen (every grid point at its own intensity, area 1 m^2, CPU); the profile stays exact
+            var s = PointwiseScreen.Expand(p, ctx);
+            var spec = fc.Spec; int idx = fc.Index;
+            s.Map(host, (int m, PulseField pt, PointHost h, ActiveContext c, out double a) =>
+            {
+                double e0 = pt.TotalEnergyJ();
+                var r = ThinLayerSegment.RunFreeCarriers(pt, c, spec, 1.0, "the grid point (1 m^2: the field is an intensity)", n2L, ss, h, idx, cpuOnly: true);
+                a = e0 - r.TotalEnergyJ();
+                return r;
+            });
+            var q = s.Collapse(tc.ElementId);
+            s.Report(host, ctx, kerr != null ? "kerr + freeCarriers" : "freeCarriers");
+            s.ReportCarriers(host);
+            if (kerr != null)
+            {
+                double b0 = ThinLayerSegment.PeakB(p, n2L, area);
+                s.ReportKerr(host, n2L, b0, 1.0, "kerr + freeCarriers");
+                host.AddB(b0);
+            }
+            return q;
         }
 
         /// <summary>Window above which the frequency-resolved Drude term with no collision time makes the explicit stepper slow (s).</summary>

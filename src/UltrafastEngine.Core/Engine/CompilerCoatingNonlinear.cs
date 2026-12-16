@@ -112,7 +112,7 @@ namespace UltrafastEngine.Engine
                 if (elementArea > 0) return Tuple.Create(elementArea, "the element's beam");
                 var pr = p?.Profile;
                 double ap = pr != null && pr.Basis != null && pr.Data != null ? pr.PeakIntensityAreaM2() : 0;
-                if (ap > 0) return Tuple.Create(ap, "the carried transverse profile (peak-intensity area: integral of I dA over the peak intensity)");
+                if (ap > 0) return Tuple.Create(ap, Physics.PointwiseScreen.ProfileAreaSource);
                 if (fallbackArea > 0) return Tuple.Create(fallbackArea, fallbackSource);
                 throw new ModelException("Element '" + id + "' " + keyNl + " needs the beam size to turn power into intensity: give \"areaM2\" or \"beamRadiusM\" in " + keyNl + ", a \"beam\" on the element, an inputBeam, or switch on beam tracking");
             }

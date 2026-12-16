@@ -110,6 +110,17 @@ namespace UltrafastEngine.Engine
             return Run(ctx, p, host, -1, true, out _);
         }
 
+        /// <summary>The pulse with the x and y shapes of its carried profile exchanged (for a pulse whose components were exchanged); unchanged when the profile
+        /// has one shape.</summary>
+        private static PulseField SwapShapes(PulseField q)
+        {
+            var pr = q.Profile;
+            if (pr?.DataY == null) return q;
+            var r = q.WithSpectrum(q.Ax, q.Ay);
+            r.Profile = new Transverse.TransverseProfile(pr.Basis, (double[])pr.Omega.Clone(), (Complex[])pr.DataY.Clone(), pr.Origin) { Exact = pr.Exact, SampleWeights = (double[])pr.SampleWeights?.Clone(), DataY = (Complex[])pr.Data.Clone() };
+            return r;
+        }
+
         private PulseField Run(ActiveContext ctx, PulseField p, CoreSegmentHost host, double sign, bool kerrOnly, out double absorbedJ)
         {
             absorbedJ = double.NaN;
@@ -155,12 +166,19 @@ namespace UltrafastEngine.Engine
             if (yZero) return seg.Run(p, host, ctx, sign, kerrOnly, out absorbedJ);
             if (xZero)
             {
-                var q = seg.Run(p.WithSpectrum(p.Ay, p.Ax), host, ctx, sign, kerrOnly, out absorbedJ);
-                return q.WithSpectrum(q.Ay, q.Ax);
+                var q = seg.Run(SwapShapes(p.WithSpectrum(p.Ay, p.Ax)), host, ctx, sign, kerrOnly, out absorbedJ);
+                return SwapShapes(q.WithSpectrum(q.Ay, q.Ax));
             }
             // a pulse that is s (or p) but not along x or y in the lab: run the component in the s-p frame, then back with B^T
             var main = pureS ? es : ep; var other = pureS ? ep : es;
-            var r = seg.Run(p.WithSpectrum(main, new Complex[n]), host, ctx, sign, kerrOnly, out absorbedJ);
+            var pin = p.WithSpectrum(main, new Complex[n]);
+            if (p.Profile != null && p.Profile.Exact && p.Profile.DataY != null && sign > 0)
+            {
+                // separate x and y shapes do not give the shape of the s (or p) component: the 1-D path, the profile marked not exact
+                pin.Profile = p.Profile.Clone(); pin.Profile.Exact = false;
+                host.Notes.Add(host.Label("coating") + ": the carried profile has separate x and y shapes and the light is " + (pureS ? "s" : "p") + " along neither axis: the coating runs on the 1-D beam (no Kerr lens) and the profile is marked not exact");
+            }
+            var r = seg.Run(pin, host, ctx, sign, kerrOnly, out absorbedJ);
             var cs = pureS ? r.Ax : other; var cp = pureS ? other : r.Ax;
             var ax = new Complex[n]; var ay = new Complex[n];
             for (int i = 0; i < n; i++) { ax[i] = b11 * cs[i] + b21 * cp[i]; ay[i] = b12 * cs[i] + b22 * cp[i]; }

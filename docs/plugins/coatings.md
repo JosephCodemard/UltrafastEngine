@@ -509,9 +509,48 @@ dispersionless core segment (n2 = n2 Leff(omega_c) / 1 um over 1 um) on the run'
 envelope problem (`NonlinearMedium.SpectralWeight`), mirrored on the GPU for one polarisation (two polarisations or a Raman response fall back to the CPU with a note).
 
 **Beam area and a carried profile.** A_eff follows the [transform's beam area](fitting.md#nonlinear-operators) (peak intensity = power / A_eff, πw²/2 for a
-Gaussian), so the reported B is the on-axis peak B. Level 1 applies this one Kerr phase (and one carrier density) to the whole beam. In a radial or cartesian run
-the coating Kerr lens and the radial variation of B are therefore not applied to the carried transverse profile: the operator marks the profile as not exact, with
-a note, and the next spatial element rescales it, as after a 1-D element with a length.
+Gaussian), so the reported B is the on-axis peak B. On a 1-D beam Level 1 applies this one Kerr phase (and one carrier density) to the whole beam. On a
+carried transverse profile the coating runs as a pointwise thin screen: see [The coating on a transverse profile](#the-coating-on-a-transverse-profile).
+
+#### The coating on a transverse profile
+
+When the pulse carries an exact transverse profile (a radial or cartesian run, [spatial models](../reference/transverse.md#nonlinear-thin-screens)) and the
+coating takes its area from that profile (no `areaM2`, `beamRadiusM` or element `beam`), the coating acts as a **pointwise thin screen** (Level 1 spatial
+screen). The engine expands the field to E_m(omega) = A(omega) P_m(omega) at every grid point m, with |E_m|² an intensity, and runs the unchanged 1-D path at each
+point with an area of 1 m²: the Kerr segment with the stack's spectral weight n2 Leff(omega), then the Level 1 or Level 1.5 carriers. The stack and the Level 1.5
+depth fields are solved once per bounce (the depth fields on the band of the most loaded point). The points are then collapsed to the 1-D envelope and a new profile,
+which stays exact, with the coating's element as its origin. A coating is a few µm thick against Rayleigh lengths of mm to m (L / z_R about 1e-5), so there is no
+diffraction inside it, and the pointwise screen is the exact model of Level 1 on a beam.
+
+What the screen adds:
+
+* **The coating Kerr lens.** The phase at the pulse peak is phi(r) = B0 I(r) / I0, for a Gaussian beam B0 exp(−2r²/w²) ≈ B0 − 2B0 r²/w². Near the axis this is a
+  thin lens phi = −k r²/(2f) with f = k w² / (4 B0), k = n_inc ω0 / c (n_inc: the index of the incident medium). The beam's second moment sees a weaker lens:
+  the Gaussian phase is flatter than its parabola away from the axis (a quarter of the power), and the pulse's wings see less than its peak (1/√2 for a Gaussian
+  pulse), so the second-moment radius after a gap is that of a thin lens of 4√2 f (`CoatingScreenTests`).
+* **The radial B.** Each point broadens at its own intensity, so the beam-integrated spectrum is narrower than the on-axis spectrum.
+* **The radial carrier density.** Below depletion rho(r) = rho0 (I(r) / I0)^K; for a Gaussian beam the density has the 1/e radius w / √(2K).
+
+Summary keys of the screen (with `kerrBRad`, the on-axis B in the peak-intensity convention, and the carrier keys below):
+
+| key | meaning |
+|---|---|
+| `kerrBRad` | B on the axis, B0 = k0 n2 Leff I0 (I0 = P / A_eff, A_eff = πw²/2 for a Gaussian) |
+| `coatingBeamAveragedBRad` | the fluence-weighted mean of the peak B over the grid points (B0 / 2 for a Gaussian beam) |
+| `coatingKerrLensFocalLengthM` | f = k w² / (4 B0), w the second-moment (1/e²) radius of the profile (on a cartesian grid w_x; `coatingKerrLensFocalLengthYM` with w_y) |
+| `peakCarrierDensityM3` | the largest density over the grid points |
+| `carrierRadiusM` | sqrt(∫rho dA / (π rho_max)): the 1/e radius of a Gaussian density (on a radial grid rho_max is at the first radius, not on the axis) |
+
+Energies per point (J/m²) are summed with the area weights (`freeCarrierAbsorbedJ` and the Level 1.5 energies, J). Warnings come from the most loaded point;
+a free-carrier density flag is raised once. The same screen runs for the fitting plugin's [`kerr` and `freeCarriers` operators](fitting.md#nonlinear-operators).
+
+With an explicit area (`areaM2`, `beamRadiusM` or the element's `beam`) the coating keeps the 1-D path: one Kerr phase at that area's peak intensity, and the
+profile leaves marked not exact (with a note); the next spatial element rescales it, as after a 1-D element with a length. A nonlinear face on an element with a
+length runs the screen too, but the element's length then marks the profile not exact.
+
+**Cost.** One bounce costs M 1-D thin segments, in parallel on the CPU: 0.10 s for a Kerr-only bounce on 256 radial points x 2048 frequencies (8 threads,
+Apple M3; 0.003 s for the 1-D bounce), about 1 s for a Level 1.5 bounce on 128 points including the stack and depth-field solution. The screen runs on the CPU
+also when the run uses a GPU (a note says so); a batched device kernel is planned.
 
 **Slow Level 1 carriers on a long window.** With `carriers.model` `"level1"`, `frequencyResolved` on and no `collisionTimeS`, the carrier segment costs 4 times as many steps at a 6 ps window, 8.5 at 12 ps, 17 at 24 ps and 38 at 48 ps (against `frequencyResolved: false`), and ends with a non-finite density from 96 ps (or above about 5e26 m⁻³). The run warns once. Set `collisionTimeS` (for example 1e-15 s), shorten the window or set `frequencyResolved` to false; Level 1.5 is not affected. Table and detail: [fitting plugin](fitting.md#nonlinear-operators).
 

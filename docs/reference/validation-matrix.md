@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1269 tests** in 139 classes. **951** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1278 tests** in 140 classes. **960** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -38,6 +38,7 @@ Every C# test of the engine: **1269 tests** in 139 classes. **951** of them chec
 | [Coatings: nonlinear coating on a core mirror or interface (coating.nonlinear)](#coatingmirrornonlineartests) | `CoatingMirrorNonlinearTests` | 10 | 10 |
 | [Coatings: Level 1 nonlinear coating (K8a)](#coatingnonlineartests) | `CoatingNonlinearTests` | 7 | 7 |
 | [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
+| [Nonlinear coating on a carried transverse profile: the pointwise thin screen (Kerr lens, radial B, radial carriers)](#coatingscreentests) | `CoatingScreenTests` | 9 | 9 |
 | [Coatings: Level 1 on slow stacks (stack group delay against the pulse)](#coatingstacktimetests) | `CoatingStackTimeTests` | 5 | 5 |
 | [Coatings: Level 1 nonlinear coating with two polarisations (B1)](#coatingtwopolarisationtests) | `CoatingTwoPolarisationTests` | 12 | 12 |
 | [Coatings: validation levels 2 and 3 of the nonlinear coating (K9)](#coatingvalidationtests) | `CoatingValidationTests` | 6 | 6 |
@@ -346,7 +347,7 @@ Carried transverse profile through thin elements (area convention, curved interf
 
 | test | reference | tolerance |
 |---|---|---|
-| `CoatingOperator_MarksTheCarriedProfile_NotExact_WithANote` | definition: the Level 1 coating operator applies one Kerr phase to the whole beam (no coating Kerr lens), so the carried profile leaves marked not exact, with a note on the element | -- |
+| `CoatingOperator_KeepsTheCarriedProfileExact_UnlessTheAreaIsGiven` | definition: without an explicit area the Level 1 coating operator runs as a pointwise thin screen on an exact carried profile (the profile stays exact, origin = the operator's element); with an explicit area (beamRadiusM) it applies one Kerr phase to the whole beam and marks the profile not exact, with a note | -- |
 | `KerrOperator_WithACarriedGaussianProfile_GivesTheOnAxisPeakB_AsWithTheBeamRadius` | peak intensity of a Gaussian beam I0 = 2 P / (pi w^2) (Siegman, Lasers, ch. 17), so the on-axis B of a thin Kerr layer is k0 n2 L P / (pi w^2 / 2); the same as with beamRadiusM (the beam models' convention) | 1e-4 relative (radial: on-axis value from the Hankel coefficients; cartesian: the grid point on the axis) |
 | `RefractingInterface_WithARadius_CurvesTheCarriedProfileLikeTheTrackedBeam` | paraxial refracting surface (reduced ABCD [[1, 0], [-(n2 - n1) / R, 1]], Siegman, Lasers, ch. 15): a flat wavefront leaves with radius R_w = -n2 R / (n2 - n1); the carried profile's quadratic phase n2 k0 r^2 / (2 R_w) equals the tracked beam's curvature | 1e-6 relative (exact quadratic phase; least-squares fit inside the 1/e^2 radius) |
 
@@ -681,6 +682,22 @@ Fitting plugin: coating operators and hold.
 | `Resonance_GroupDelayIntegral_IsTheAnalyticLorentzian` | Lorentzian group delay 2g/(x^2+g^2): integral 4 atan(W/g), peak 2/g, phase winding 2 pi | 1e-9 |
 | `Resonance_ImpulseResponse_IsZeroBeforeZeroAndTheAnalyticExponentialAfter` | a causal response is analytic in the upper half plane: the Lorentzian all-pass (x - ig)/(x + ig) has h(t) = -2g exp(-g t) for t > 0 and nothing before | 1e-3 of the peak (band-limited sum) |
 | `Resonance_WithReflectanceDip_StaysCausal` | Lorentz oscillator + all-pass: Kramers-Kronig consistent amplitude and phase | 1e-3 of the peak |
+
+## CoatingScreenTests
+
+Nonlinear coating on a carried transverse profile: the pointwise thin screen (Kerr lens, radial B, radial carriers).
+
+| test | reference | tolerance |
+|---|---|---|
+| `Carriers_RadialDensity_FollowsTheIntensityToThePowerK` (slow) | K-photon carriers below depletion: rho = sigma_K rho_N integral I^K dt, so rho(r) = rho0 (I(r) / I0)^K at every point; for a Gaussian beam rho ~ exp(-2 K r^2 / w^2), 1/e radius w / sqrt(2 K) | 1e-6 relative per point; carrierRadiusM 1e-5 against w / sqrt(2 K) exp(K r0^2 / w^2) (the grid's largest density is at its first radius r0, not on the axis) |
+| `CoreMirror_LevelOneAndAHalf_OnACarriedProfile_RunsAsAPointwiseScreen` | definition: a core mirror with coating.nonlinear (a 25-layer quarter-wave stack, Level 1.5 carriers) and no explicit area runs the pointwise screen on an exact carried profile: the profile stays exact with origin = the mirror, the summary has the on-axis B, the Kerr lens, the radial carrier numbers; the stack and the depth fields are solved once per bounce | -- |
+| `Cost_OfOneBounce_IsMeasured` | measurement (no reference value): the cost of the pointwise screen, M x the 1-D thin segment per bounce | -- |
+| `Energy_IsConservedPerPointByTheKerrScreen_AndBookedWithCarriers` (slow) | conservation: a Kerr phase (no self-steepening, flat n2 Leff) keeps \|A(t)\| at every point; with carriers the energy taken out is booked: out + absorbed = in | Kerr: 1e-12 per point, 1e-10 total; carriers: 1e-9 of the input energy |
+| `KerrOperator_OnACarriedProfile_RunsThePointwiseScreen` | definition: the plain kerr operator on an exact carried profile runs the same pointwise screen (S0 decision closed): the profile stays exact and its on-axis phase is B0 | kerrBRad 1e-4; Kerr-lens focal length 1e-3 |
+| `KerrScreen_PhaseAtEveryPoint_IsB0TimesTheLocalIntensity` (slow) | thin Kerr layer without dispersion or self-steepening: A(t) -> A(t) exp(i k0 n2L I(t)), so the phase at the pulse peak of each grid point is B0 I(r) / I0 (B0 = k0 n2L I0); the Gaussian profile gives I(r) / I0 = exp(-2 r^2 / w^2) | 1e-10 of B0 against k0 n2L I_m (the point's own intensity); 1e-6 for I_m / I0 against exp(-2 r^2 / w^2) (sampling of the profile on the Hankel grid) |
+| `KerrScreen_PlusAGap_GivesTheSecondMomentRadiusOfTheEquivalentThinLens` | paraxial moment theorem (Siegman, Lasers, ch. 17; Vlasov, Petrishchev & Talanov 1971): after a thin phase screen <r^2>(z) = <r^2>0 + (2 z / k) <r dphi/dr> + O(z^2), the average over the beam's energy in r and t (the spectrally weighted moment, by Parseval); for phi = B0 p(t) exp(-2 r^2 / w^2) on a Gaussian beam and a Gaussian pulse (power shape p) <r dphi/dr> = -(B0 / 2) (integral p^2 / integral p) = -B0 / (2 sqrt 2), the value of a thin lens of focal length 4 sqrt(2) f (f = k w^2 / (4 B0), the near-axis lens at the pulse peak); the O(z^2) terms differ by O(B0^2) | 1e-3 relative on the second-moment radius after a gap of one Rayleigh length (B0 = 0.05, 48 stored frequencies) |
+| `KerrScreen_PointNearTheAxis_EqualsTheOneDimensionalRunAtItsIntensity` (slow) | scaling invariance of the 1-D envelope equation: A -> c A with area -> c^2 area gives the same intensity and the output c A'; so the point nearest the axis equals the 1-D run of the pulse at the area 1 / \|P_m\|^2 (its intensity) | 1e-10 of the peak field |
+| `KerrScreen_QuadraticPhaseNearTheAxis_GivesTheKerrLensFocalLength` (slow) | phi(r) = B0 exp(-2 r^2 / w^2) = B0 - 2 B0 r^2 / w^2 + O(r^4) = -k r^2 / (2 f) near the axis, so f = k w^2 / (4 B0) (k = omega_0 / c in vacuum; focusing phase as TransverseOps.ApplyLens) | 1e-3 relative (least-squares fit a + c r^2 + d r^4 over r < 0.1 w); the reported coatingKerrLensFocalLengthM 1e-3 |
 
 ## CoatingStackTimeTests
 

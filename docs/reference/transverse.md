@@ -351,6 +351,21 @@ per-element `beam.radiusXM` is computed from the profile stored at 48 sampled fr
 SPM-broadened spectrum: for the [spatial-kerr](../examples/Nonlinear/spatial-kerr/README.md) plate it puts the Kerr part of
 w² 1 % above the law (0.05 % of w), while the solver itself follows it to 1e-5.
 
+### Nonlinear thin screens
+
+A nonlinear coating (`coating.nonlinear` on a mirror, interface or face; the fitting plugin's `coating` operator) and the plugin's `kerr` and
+`freeCarriers` operators are thin layers: a few µm against Rayleigh lengths of mm to m. On a pulse that carries an exact profile, with the area taken from
+that profile, they run as a **pointwise thin screen** (the Level 1 spatial screen): the field E_m(ω) = A(ω) P_m(ω) of every grid point, an intensity in
+W/m², goes through the unchanged 1-D thin segment with an area of 1 m² (Kerr with the coating's spectral weight, then the carriers), in parallel on the CPU;
+the points are collapsed back to the 1-D envelope and a profile that stays exact, with the layer's element as its origin. There is no diffraction inside the
+layer, so this is exact for the layer's 1-D model; the point nearest the axis equals the 1-D run at its intensity to 1e-14.
+
+The screen's phase at the pulse peak is B0 I(r)/I0. Near the axis it is a lens of focal length f = k w² / (4 B0) (`coatingKerrLensFocalLengthM`,
+k = n_inc ω0 / c); the second moment sees the moment-based focal length 4√2 f of [the Kerr lens in numbers](#the-kerr-lens-in-numbers), and the tests
+check both (`CoatingScreenTests`). Other keys: `kerrBRad` (on axis), `coatingBeamAveragedBRad` (fluence-weighted, B0/2 for a Gaussian beam),
+`peakCarrierDensityM3` (the largest over the points) and `carrierRadiusM`. With an explicit area (`areaM2`, `beamRadiusM`, an element `beam`) the layers keep
+the 1-D path. Details and cost: [the coating on a transverse profile](../plugins/coatings.md#the-coating-on-a-transverse-profile).
+
 ## Validation
 
 | check | result | test |

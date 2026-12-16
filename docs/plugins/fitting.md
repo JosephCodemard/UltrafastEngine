@@ -190,8 +190,12 @@ with a GDD column and `delay`, but not the implicit phase of `spectralAmplitude`
 beam, `inputBeam`. Without any of them the run stops with an error that names these keys. All of them follow one convention,
 the beam models' one: peak intensity = power / area. For a carried profile the area is ∫|u|² dA / max |u|² (πw²/2 for a
 Gaussian of 1/e² radius w; on a radial grid the peak includes the value on the axis), so the reported B is the on-axis peak B,
-the same as with `beamRadiusM`. The element note gives the area and its source. Radial and cartesian models use one area for
-the whole beam: the intensity per transverse point is not modelled, so the operators add no Kerr lens to the profile.
+the same as with `beamRadiusM`. The element note gives the area and its source. When the area comes from an exact carried
+profile, `kerr`, `freeCarriers` and `coating` run as a pointwise thin screen: every transverse grid point at its own intensity,
+so the profile gets the Kerr lens and the radial carrier density and stays exact (keys `coatingKerrLensFocalLengthM`,
+`coatingBeamAveragedBRad`, `carrierRadiusM`; [the coating on a transverse profile](coatings.md#the-coating-on-a-transverse-profile)).
+With an explicit area (`areaM2`, `beamRadiusM`, the element's `beam`) the operators use that one area for the whole beam; a
+`coating` then marks the profile not exact, while `kerr` and `freeCarriers` leave it as it was.
 
 **`kerr`.** The generalised NLSE term over one thin path, without dispersion inside it,
 

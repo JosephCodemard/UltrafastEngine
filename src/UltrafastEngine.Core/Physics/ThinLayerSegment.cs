@@ -6,7 +6,8 @@
 //   ICoatingSegmentHost  where a segment reports: element id, labels of notes / warnings / input errors, the per-compile cache owner and the
 //                        once-per-run warning owner, notes, warnings, values (AddValue: max or sum), the B-integral (AddB), the material lookup.
 //   ThinLayerSegment     static: PeakB(p, n2L, area) = k0 n2L P_peak / A; Medium(n2, selfSteepening); Run(p, medium, area, lengthM, ctx, id, host, what, sw)
-//                        (a dispersionless EnvelopeProblem through Steppers.Propagate: the run's stepper and compute back-end, CPU or GPU);
+//                        (a dispersionless EnvelopeProblem through Steppers.Propagate: the run's stepper and compute back-end, CPU or GPU; cpuOnly:
+//                        the managed CPU stepper, for the points of a PointwiseScreen);
 //                        Plasma(spec, omega0, where) (the K-photon carrier model of a freeCarriers spec: core PlasmaResponse with one MPI channel);
 //                        RunFreeCarriers(p, ctx, spec, area, areaSource, kerrN2L, kerrSelfSteepening, host) (carriers, with an optional Kerr term in
 //                        the same segment); the long-window warning (SkipLongWindowWarning: thread-static test switch).
@@ -84,7 +85,8 @@ namespace UltrafastEngine.Physics
             new NonlinearMedium { N2 = n2, RamanFraction = 0, Raman = null, EnableRaman = false, EnableSelfSteepening = selfSteepening };
 
         /// <summary>Propagate through a dispersionless core segment (constant area, no Raman) with the run's stepper and compute back-end.</summary>
-        public static PulseField Run(PulseField p, NonlinearMedium med, double areaM2, double lengthM, ActiveContext ctx, string id, ICoatingSegmentHost host, string what, Stopwatch sw, int index)
+        /// <paramref name="cpuOnly"/>: the managed CPU stepper whatever the run's back-end (a point of a <see cref="PointwiseScreen"/>, run in parallel).
+        public static PulseField Run(PulseField p, NonlinearMedium med, double areaM2, double lengthM, ActiveContext ctx, string id, ICoatingSegmentHost host, string what, Stopwatch sw, int index, bool cpuOnly = false)
         {
             if (!(areaM2 > 0)) throw new Models.ModelException(host.Where(what) + ": the beam area must be > 0");
             var g = p.Grid; int n = g.N;
@@ -97,7 +99,7 @@ namespace UltrafastEngine.Physics
             if (!scalar) Array.Copy(p.Ay, 0, state, n, n);
             var stats = new StepStatistics();
             var st = ctx?.Run?.Run?.Stepper ?? new StepperSettings();
-            var outS = Steppers.Propagate(prob, state, st, stats);
+            var outS = cpuOnly ? Steppers.PropagateCpu(prob, state, st, stats) : Steppers.Propagate(prob, state, st, stats);
             var ax = new Complex[n]; var ay = new Complex[n];
             Array.Copy(outS, 0, ax, 0, n);
             if (!scalar) Array.Copy(outS, n, ay, 0, n);
@@ -151,7 +153,8 @@ namespace UltrafastEngine.Physics
 
         /// <summary>Run free carriers (spec as the fitting plugin's freeCarriers operator) with an optional Kerr term (n2 Leff = <paramref name="kerrN2L"/>,
         /// NaN: none) in the same segment of length leffM, and report.</summary>
-        public static PulseField RunFreeCarriers(PulseField p, ActiveContext ctx, JsonObject spec, double area, string areaSource, double kerrN2L, bool kerrSelfSteepening, ICoatingSegmentHost host, int index)
+        /// <paramref name="cpuOnly"/>: as in <see cref="Run"/>.
+        public static PulseField RunFreeCarriers(PulseField p, ActiveContext ctx, JsonObject spec, double area, string areaSource, double kerrN2L, bool kerrSelfSteepening, ICoatingSegmentHost host, int index, bool cpuOnly = false)
         {
             var sw = Stopwatch.StartNew();
             string where = host.SpecWhere("freeCarriers");
@@ -164,7 +167,7 @@ namespace UltrafastEngine.Physics
             var med = Medium(n2, kerr && kerrSelfSteepening);   // freeCarriers alone: the plasma term carries its own omega dependence (frequencyResolved)
             med.ExtraResponses.Add(plasma);
             double e0 = p.TotalEnergyJ();
-            var q = Run(p, med, area, L, ctx, host.ElementId, host, kerr ? "kerr + freeCarriers" : "freeCarriers", sw, index);
+            var q = Run(p, med, area, L, ctx, host.ElementId, host, kerr ? "kerr + freeCarriers" : "freeCarriers", sw, index, cpuOnly);
             var vals = new Dictionary<string, double>();
             plasma.Report(vals);
             double rho = vals.TryGetValue("peakElectronDensityM3", out var v) ? v : 0, rhoC = plasma.CriticalDensityM3(w0);
