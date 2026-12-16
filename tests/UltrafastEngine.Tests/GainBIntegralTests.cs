@@ -13,8 +13,8 @@
 //
 // Beyond the shape-preserving case (S2.10): the branch that only reports B (negligible phase), the spatial pass (PassSpatial),
 // and saturating gain and dispersion, where the pulse shape changes along the crystal and the sum is a second-order quadrature
-// in the slice length h: those are compared with the same crystal cut into many more slices (a fine-step reference), and the
-// tolerance is stated from the measured convergence.
+// in the slice length h: saturation is compared with the same crystal cut into many more slices (a fine-step reference),
+// dispersion with the closed-form peak power of a dispersed Gaussian (S2.11), and the tolerance is stated from the measured convergence.
 //
 // Main class: GainBIntegralTests.
 
@@ -203,20 +203,38 @@ namespace UltrafastEngine.Tests
             Assert.True(e16 / e64 > 12 && e16 / e64 < 20, "second order: 4x the slices must cut the error 16x, not " + (e16 / e64).ToString("G3"));
         }
 
-        [Test(Category = "gain", Reference = "fine-step reference: the same crystal in 1024 slices; with dispersion the shape changes along z", Tolerance = "FINDING: the error is first order in the slice length (0.43 % at 16 slices, 0.10 % at 64, GDD 6e4 fs^2 over 10 mm; B differs 8 % from the flat host); asserted 6e-3 and 1.5e-3 and the first-order ratio")]
-        public void GainWithDispersion_B_ConvergesToTheFineStepReference()
+        /// <summary>B per unit n2 of one pass of an unsaturated crystal in nz slices with SPM applied every slice (sub-step = slice).</summary>
+        private static double DispersiveB(int nz, double G, double p0, Material host)
         {
-            var host = Dispersive(6e4);
-            double A = Math.PI * ModeRadius * ModeRadius / 2, scale = 1e-9 * Fsat() * A / 5.3e-13;   // unsaturated: only dispersion changes the shape
-            double G = 10, refB = SlicedB(1024, G, scale, 0, 1, host);
-            double flat = SlicedB(1024, G, scale, 0, 1, new Material { Name = "flat host", Index = new ConstantIndex(1.5) });
-            Assert.True(Math.Abs(refB / flat - 1) > 0.02, "set-up: the dispersion must change B (" + (refB / flat - 1).ToString("G3") + ")");
-            double e16 = Math.Abs(SlicedB(16, G, scale, 0, 1, host) / refB - 1), e64 = Math.Abs(SlicedB(64, G, scale, 0, 1, host) / refB - 1);
-            // measured: the error halves when the slice length halves (first order, not second): the shape s at the end of a sub-step is read
-            // at the middle of the slice (after the first half step) while its weight int E dz spans the whole slice (see the findings of S2.10)
-            Assert.True(e16 < 6e-3, "16 slices: relative error of B " + e16.ToString("G3"));
-            Assert.True(e64 < 1.5e-3, "64 slices: relative error of B " + e64.ToString("G3"));
-            Assert.True(e16 / e64 > 3 && e16 / e64 < 5, "first order: 4x the slices cut the error 4x, not " + (e16 / e64).ToString("G3"));
+            var g = Grid(); var gc = Crystal(nz); gc.SetInversionFraction(BetaFor(G)); gc.SpmSubStepsOverride = nz;
+            var d = gc.Prepare(g, host); double A = gc.CellArea[0], k0 = g.OmegaCenter / GainMedium.C;
+            double n2 = 1e-9 / (k0 * p0 / A * L);                           // B about 1e-9 rad: the SPM phase does not feed back on the shape
+            return gc.Pass1D(Pulse(g, p0), null, d, n2, 1, false).BIntegralRad / n2;
+        }
+
+        [Test(Category = "gain", Reference = "B = k0 n2 / A * int_0^L P0 G^(z/L) / sqrt(1 + (beta2 z / T0^2)^2) dz: peak power of a transform-limited Gaussian (power exp(-t^2/T0^2)) under group-delay dispersion beta2 z and flat gain (Agrawal, Nonlinear Fiber Optics, eq. 3.2.10), integral by Simpson's rule", Tolerance = "measured relative error (GDD 6e4 fs^2 over 10 mm, T0 300 fs, G = 10): 1.13e-4 at 16 slices, 2.8e-5 at 32 (4x per halving); asserted 1.5e-4, 4e-5 and a ratio of 3.5 to 4.5")]
+        public void GainWithDispersion_B_IsSecondOrderInTheSliceLength()
+        {
+            // With dispersion the pulse shape changes along z, so the sum over sub-steps is a trapezoid on the power shape P / E times the
+            // exact energy weight. Until S2.11 the shape at the end of a sub-step was read at mid-slice (after the first half step of
+            // dispersion) while its weight spans the whole slice: the error was first order in the slice length (0.43 % at 16 slices,
+            // 0.10 % at 64 against a 1024-slice reference). It is now read after the second half step, at the end of the weight.
+            double gdd = 6e4, T0 = 300e-15, G = 10;
+            var host = Dispersive(gdd);
+            double A = Math.PI * ModeRadius * ModeRadius / 2, p0 = 1e-9 * Fsat() * A / 5.3e-13;   // unsaturated: only dispersion changes the shape
+            double k0 = Grid().OmegaCenter / GainMedium.C, beta2 = gdd * 1e-30 / L, g = Math.Log(G) / L;
+            Func<double, double> peak = z => p0 * Math.Exp(g * z) / Math.Sqrt(1 + Math.Pow(beta2 * z / (T0 * T0), 2));
+            int m = 20000; double h = L / m, sum = peak(0) + peak(L);
+            for (int i = 1; i < m; i++) sum += (i % 2 == 1 ? 4 : 2) * peak(i * h);
+            double exact = k0 / A * sum * h / 3;
+            double flat = k0 / A * p0 * L * MeanFactor(G);
+            Assert.True(Math.Abs(exact / flat - 1) > 0.02, "set-up: the dispersion must change B (" + (exact / flat - 1).ToString("G3") + ")");
+            double e8 = Math.Abs(DispersiveB(8, G, p0, host) / exact - 1), e16 = Math.Abs(DispersiveB(16, G, p0, host) / exact - 1), e32 = Math.Abs(DispersiveB(32, G, p0, host) / exact - 1);
+            // measured: 4.50e-4 at 8 slices, 1.13e-4 at 16, 2.80e-5 at 32 (factor 3.98 and 4.05 per halving); 64 slices 6.4e-6, then a floor of
+            // a few 1e-6 (-1.3e-6 at 256, -3.8e-6 at 512) that is not the quadrature. Before the fix: 1.46e-2, 7.3e-3, 3.6e-3 at 8, 16, 32 slices.
+            Assert.True(e16 < 1.5e-4, "16 slices: relative error of B " + e16.ToString("G3") + " (exact " + exact.ToString("G6") + ")");
+            Assert.True(e32 < 4e-5, "32 slices: relative error of B " + e32.ToString("G3"));
+            Assert.True(e8 / e16 > 3.5 && e8 / e16 < 4.5 && e16 / e32 > 3.5 && e16 / e32 < 4.5, "second order: halving the slice cuts the error 4x, not " + (e8 / e16).ToString("G3") + " and " + (e16 / e32).ToString("G3"));
         }
     }
 }

@@ -268,7 +268,8 @@ seen by the nonlinear step, the B-integral and the reported peak intensity use t
 * The `n2` is the element's total (Kerr plus the delayed fraction at its adiabatic value); for pulses shorter than a
   delayed response the lens is somewhat weaker.
 * Off by default; with `off` every result is unchanged.
-* With beam tracking on and no `beam` on the element, the beam leaving the element is carried to the later elements
+* With beam tracking on and no `beam` on the element, the beam leaving the element is carried to the later elements, 1-D
+  nonlinear elements, crystals and gain media included
   ([Components: Kerr-lensed beam](components.md#kerr-lensed-beam-after-a-kerrlens-element)); an element with its own `beam` keeps the
   effect inside itself.
 

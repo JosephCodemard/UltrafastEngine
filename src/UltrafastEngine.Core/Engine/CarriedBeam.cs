@@ -14,7 +14,9 @@
 //   Inside(CompiledElement el, BeamState carried) -> BeamState    the carried beam behind a tilted or curved front face (BeamIn -> BeamInside)
 //   Through(CompiledElement el, BeamState carried, out string problem) -> BeamState                 advanced by the element's matrix, or null
 // Limits: the couplings (spatial / angular dispersion) and the ray bundle are the compile-time ones; elements that replace the tracked beam
-// (a fibre's mode, a resonator's eigenmode) end the carried beam; active elements (crystals, gain, spatial elements) keep their compile-time beam.
+// (a fibre's mode, a resonator's eigenmode) end the carried beam. Crystals and gain / amplifier elements whose beam is the tracked one use the
+// carried beam (Inside) for their beam area (CrystalElement.CarriedBeamInside, GainRun.TrackedOrCarried); an element's own "beam" is kept, and
+// spatial elements keep their compile-time beam.
 using System;
 using System.Globalization;
 using System.Numerics;

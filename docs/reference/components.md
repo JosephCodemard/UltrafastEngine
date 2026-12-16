@@ -82,15 +82,22 @@ from the exit radius w and its slope w′ of each axis. The engine carries this 
 * a later 1-D nonlinear element without a `beam` of its own propagates with the carried beam (a note names the element that
   lensed it), and a later `kerrLens` element lenses the carried beam, so the lens of each pass of a multipass cell acts on the
   beam the earlier passes made;
+* a later `crystal`, `gain` or `amplifier` whose beam is the tracked one (no `beam`, and for gain media no `modeRadiusM`, of its
+  own) works with the carried beam where its medium starts, behind any tilted or curved front face: the crystal's beam area (SHG,
+  OPA and the other processes; the start profile on a spatial grid) and the gain medium's signal mode radius (saturation, B-integral);
+  a note names the element that lensed it;
 * `trackedBeamRadiusXM` / `YM`, `trackedCurvatureXM` / `YM`, the Gouy phase of the path and the cameras and `spaceTime` instruments use the
   carried beam.
 
-Limits: the spatio-temporal couplings stay the compile-time ones. Active elements (crystals, gain media, spatial elements) keep their
-compile-time beam; the carried beam passes them by their ray matrix, with a note. An element that replaces the tracked beam (a fibre's
+Limits: the spatio-temporal couplings stay the compile-time ones. Spatial elements (`transverse`) keep their compile-time beam; the
+carried beam passes them by their ray matrix, with a note. An amplifier uses the carried beam where its medium starts for every pass;
+its compile-time thermal lens and pump overlap stay those of the tracked beam. An element that replaces the tracked beam (a fibre's
 mode, a resonator's eigenmode) ends the carried beam, and so does a Kerr lens that collapses the beam (warning `kerrLensCollapse`). The
 beam of an element with a `beam` of its own is not carried. A study run with a `kerrLens` element before the changed one does not use the
 prefix cache. At zero power nothing is carried and the run is the one without `kerrLens`, bit for bit.
-Tests: `KerrLensTests.CarriedBeam_*` (a Herriott cell with a Kerr plate per pass stays on the `cellMode` matched mode within 2e-4 on
+Tests: `CarriedBeamElementsTests` (a crystal's SHG efficiency and a gain medium's B and output energy equal, to 1e-9, those of the
+same run with the carried beam given as the element's own beam; the compile-time beam gives 21 % and 24 % less; an element with its own
+beam ignores the carried one), `KerrLensTests.CarriedBeam_*` (a Herriott cell with a Kerr plate per pass stays on the `cellMode` matched mode within 2e-4 on
 every mirror for five round trips; the compile-time beam misses it by up to 16 %).
 
 ## Spatio-temporal couplings

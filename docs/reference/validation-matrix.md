@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1254 tests** in 137 classes. **936** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1261 tests** in 138 classes. **943** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -15,6 +15,7 @@ Every C# test of the engine: **1254 tests** in 137 classes. **936** of them chec
 | [Photo-ionisation and plasma](#birthphasetests) | `BirthPhaseTests` | 7 | 7 |
 | [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 13 | 9 |
 | [Branched systems: ports, graph compiler, interference, loops](#branchingtests) | `BranchingTests` | 19 | 8 |
+| [Kerr lens of the 1-D beam](#carriedbeamelementstests) | `CarriedBeamElementsTests` | 3 | 3 |
 | [Carried transverse profile through thin elements (area convention, curved interface, coating)](#carriedprofiletests) | `CarriedProfileTests` | 3 | 3 |
 | [Grids: the co-moving frame and the carrier](#carrierframetests) | `CarrierFrameTests` | 5 | 5 |
 | [Carrier-resolved XPW: the vector real-field model with cubic chi(3) anisotropy against the envelope model](#carrierxpwtests) | `CarrierXpwTests` | 7 | 7 |
@@ -68,7 +69,7 @@ Every C# test of the engine: **1254 tests** in 137 classes. **936** of them chec
 | [Foundations: JSON, expressions, NPZ, FFT, dispersion maths, materials, Fresnel, thin films, Treacy](#foundationtests) | `FoundationTests` | 11 | 7 |
 | [Fitting plugin: free-carrier long-window warning](#freecarrierwindowwarningtests) | `FreeCarrierWindowWarningTests` | 4 | 4 |
 | [FROG geometries: PG, SD, XFROG, kind inference](#frogkindstests) | `FrogKindsTests` | 5 | 5 |
-| [Gain media and amplifiers](#gainbintegraltests) | `GainBIntegralTests` | 2 | 2 |
+| [Gain media and amplifiers](#gainbintegraltests) | `GainBIntegralTests` | 6 | 6 |
 | [Gain catalogue consistency (Fuchtbauer-Ladenburg)](#gaincatalogueconsistencytests) | `GainCatalogueConsistencyTests` | 2 | 2 |
 | [Gain media, pumping, thermal lens and position-dependent properties](#gaintests) | `GainTests` | 10 | 6 |
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
@@ -326,6 +327,16 @@ Branched systems: ports, graph compiler, interference, loops.
 | `TwoSourcesOnOnePort_AreAnError_NamingThePort` | -- | -- |
 | `UnusedPorts_RaiseAlerts_AndBecomeVirtual_UnlessDeclared` | -- | -- |
 | `Validate_PrintsTheGraph` | -- | -- |
+
+## CarriedBeamElementsTests
+
+Kerr lens of the 1-D beam.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Crystal_WithTheTrackedBeam_UsesTheCarriedKerrLensedBeam` | the same run with the carried Kerr-lensed beam (q at the crystal's entrance, r.CarriedBeams of the gap, as a Gaussian in the crystal's tracking index) given as the crystal's own beam | 1e-9 (the same beam model, so the same arithmetic); the compile-time tracked beam differs by more than 5 % |
+| `ElementsWithTheirOwnBeam_IgnoreTheCarriedBeam` | an element's own beam is kept: a thin lens before it changes the carried beam but not the pulse, so its result must not change | 1e-12; with the tracked beam the same lens change moves the gain medium's B by more than 5 % |
+| `Gain_WithTheTrackedBeam_UsesTheCarriedKerrLensedBeam` | the same run with modeRadiusM equal to the carried Kerr-lensed beam's radius where the medium starts (the radius a 1-D gain medium takes from the tracked beam) | 1e-9 (the same radius); the compile-time tracked beam differs by more than 5 % in B |
 
 ## CarriedProfileTests
 
@@ -1204,8 +1215,12 @@ Gain media and amplifiers.
 
 | test | reference | tolerance |
 |---|---|---|
+| `GainWithDispersion_B_IsSecondOrderInTheSliceLength` | B = k0 n2 / A * int_0^L P0 G^(z/L) / sqrt(1 + (beta2 z / T0^2)^2) dz: peak power of a transform-limited Gaussian (power exp(-t^2/T0^2)) under group-delay dispersion beta2 z and flat gain (Agrawal, Nonlinear Fiber Optics, eq. 3.2.10), integral by Simpson's rule | measured relative error (GDD 6e4 fs^2 over 10 mm, T0 300 fs, G = 10): 1.13e-4 at 16 slices, 2.8e-5 at 32 (4x per halving); asserted 1.5e-4, 4e-5 and a ratio of 3.5 to 4.5 |
 | `Multipass_BIsTheSumOfThePassExponentialMeans_WithDifferentGainPerPass` | B = sum over passes of k0 n2 P_k L / A * (G_k - 1) / ln G_k, P_k the peak power entering pass k (P_k+1 = P_k G_k T between passes) | 1e-6 |
+| `NegligiblePhase_ReportedOnlyBranch_IsTheExponentialMean` | B = k0 n2 P0 L / A * (G - 1) / ln G also when the phase is too small to need a sub-step (the 'reported only' branch of Pass1D) | 1e-6 (closed form exact for a shape-preserving pulse) |
+| `SaturatingGain_B_ConvergesQuadraticallyToTheFineStepReference` | fine-step reference: the same crystal in 1024 slices; B converges as h^2 for a saturating (Frantz-Nodvik, time-ordered) pulse | measured error (pulse energy 0.5 Esat, G = 10): 2.6e-4 at 16 slices, 1.6e-5 at 64, a factor 4 per doubling; asserted 5e-4 and 5e-5 |
 | `SinglePass_BAndPeakPhase_AreTheExponentialMean_ForAnyStepCount` | B = k0 n2 P0 L / A * (G - 1) / ln G for a peak power growing as exp(g z) (G = exp(g L); exp(-alpha z) for absorption; G = 1: k0 n2 P0 L / A) | 1e-6 (the closed form is exact for a shape-preserving pulse; residual: rounding) |
+| `SpatialPass_BAndPeakPhase_AreTheExponentialMean` | spatial pass: B = k0 n2 I0 L (G - 1) / ln G at the most intense point for a shape-preserving pulse (intensity growing as exp(g z)) | 1e-6 |
 
 ## GainCatalogueConsistencyTests
 

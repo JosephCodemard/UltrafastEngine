@@ -531,6 +531,8 @@ namespace UltrafastEngine.Engine
             {
                 carriedOut = CarriedBeam.Through(el, carriedIn, out string why);
                 if (carriedOut == null) rec.Notes.Add("beam tracking: " + why + " (from '" + path.CarriedBeamFrom + "')");
+                else if (el.Active is Crystals.CrystalElement || el.Active is Gain.GainElement || el.Active is Gain.AmplifierElement)
+                    rec.Notes.Add("beam tracking: the Kerr-lensed beam carried from '" + path.CarriedBeamFrom + "' passes this element by its ray matrix; the element works with it unless it has a beam (or modeRadiusM) of its own");
                 else if (el.Active != null) rec.Notes.Add("beam tracking: the Kerr-lensed beam carried from '" + path.CarriedBeamFrom + "' passes this element by its ray matrix; the element itself works with its compile-time beam");
             }
             var beamOut = carriedOut ?? el.BeamOut;

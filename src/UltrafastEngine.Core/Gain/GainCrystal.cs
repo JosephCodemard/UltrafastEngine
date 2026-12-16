@@ -5,7 +5,8 @@
 // FastPass for the energy model, GainStep with Frantz-Nodvik time-ordered saturation). The SPM phase and the B-integral of a
 // pass integrate the pulse energy exactly per slice (logarithmic mean, LogMean) times the mean power shape P / E of the
 // sub-step's ends, so they equal k0 n2 P0 L / A (G - 1) / ln G for an unsaturated, shape-preserving pulse growing as exp(g z), for any
-// number of SPM sub-steps; saturation and dispersion change the shape and leave an error that falls with the slice length.
+// number of SPM sub-steps; saturation and dispersion change the shape and leave an error that is second order in the sub-step length
+// (the end shape is read after the second half step of dispersion, where the energy weight ends).
 
 using System;
 using System.Collections.Generic;
@@ -469,6 +470,9 @@ namespace UltrafastEngine.Gain
         /// exponential mean of the power over the sub-step) and the other
         /// half step. N2 is depleted photon by photon (exact energy bookkeeping).
         /// </summary>
+        /// <summary>Tests only: the number of SPM sub-steps of <see cref="Pass1D"/> (0: from the B-integral estimate, 0.05 rad per sub-step).</summary>
+        internal int SpmSubStepsOverride { get; set; }
+
         public PassStats Pass1D(Complex[] ax, Complex[] ay, GridData d, double n2, int segments, bool reverse)
         {
             var g = d.Grid; int n = g.N; double dz = Dz, A = CellArea[0];
@@ -476,6 +480,7 @@ namespace UltrafastEngine.Gain
             bool hasY = ay != null && ay.Any(z => z != Complex.Zero);
             var groups = ArrivalGroups(ax, hasY ? ay : null, g, segments);
             var half = new Complex[n]; for (int i = 0; i < n; i++) half[i] = Complex.FromPolarCoordinates(1, d.KRel[i] * dz / 2);
+            bool dispersive = d.KRel.Any(k => k != 0);
             // SPM sub-steps from the B-integral estimate of the pass (peak power at the entrance, unsaturated gain)
             int spmEvery = 0; double kerr = (g.OmegaCenter / C) * n2;
             double[] sPrev = null;   // the power shape P(t) / E at the start of the sub-step
@@ -486,14 +491,15 @@ namespace UltrafastEngine.Gain
                 double pk = sPrev.Max();
                 double G = SmallSignalGain(new[] { g.OmegaCenter })[0];
                 double Best = kerr * pk / A * LengthM * Math.Max(1, G);
-                int steps = Best < 1e-4 ? 0 : Math.Max(1, Math.Min(Nz, (int)Math.Ceiling(Best / 0.05)));
+                int steps = SpmSubStepsOverride > 0 ? Math.Min(Nz, SpmSubStepsOverride) : Best < 1e-4 ? 0 : Math.Max(1, Math.Min(Nz, (int)Math.Ceiling(Best / 0.05)));
                 spmEvery = steps == 0 ? 0 : Math.Max(1, Nz / steps);
                 if (eNow > 0) for (int i = 0; i < n; i++) sPrev[i] /= eNow;
             }
             // The SPM phase of a sub-step is k0 n2 / A * int P(t, z) dz. Write P(t, z) = E(z) s(t, z), E the pulse energy, s the
             // power shape: E(z) grows (or decays) exponentially in every slice, so int E dz = sum dz logmean(E_before, E_after)
             // (exact for any inversion profile along z), and s, which changes only by the spectral shape of the gain and by
-            // dispersion, enters as the mean of its values at the two ends of the sub-step (trapezoid, second order). For a gain
+            // dispersion, enters as the mean of its values at the two ends of the sub-step (trapezoid, second order; the end value is read
+            // after the second half step of dispersion, at the same z as the end of the energy weight, S2.11). For a gain
             // that is flat in frequency s is constant and the phase is exactly k0 n2 P0 L / A (G - 1) / ln G. The phase and the
             // reported B use the same quadrature (the right-endpoint rectangle used before S2.7 was 68 % high for G = 10 with 2 sub-steps).
             int since = 0;
@@ -511,9 +517,12 @@ namespace UltrafastEngine.Gain
                     double W = stepW; since = 0; stepW = 0;   // int E dz over the sub-step (J m)
                     var tx = SpectralTransform.FreqToTime(ax); var ty = hasY ? SpectralTransform.FreqToTime(ay) : null;
                     double pk = 0, inv = eNow > 0 ? 1 / eNow : 0;
+                    // the shape at the END of the sub-step (after the second half step of dispersion), where the energy weight W ends:
+                    // read at mid-slice it lagged the weight by half a slice and the sum was first order in the slice length (S2.11)
+                    double[] pEnd = dispersive ? TimePower(Mul(ax, half), hasY ? Mul(ay, half) : null) : null;
                     for (int i = 0; i < n; i++)
                     {
-                        double P = tx[i].Real * tx[i].Real + tx[i].Imaginary * tx[i].Imaginary + (hasY ? ty[i].Real * ty[i].Real + ty[i].Imaginary * ty[i].Imaginary : 0);
+                        double P = dispersive ? pEnd[i] : tx[i].Real * tx[i].Real + tx[i].Imaginary * tx[i].Imaginary + (hasY ? ty[i].Real * ty[i].Real + ty[i].Imaginary * ty[i].Imaginary : 0);
                         double sEnd = P * inv;
                         double ph = kerr / A * W * 0.5 * (sPrev[i] + sEnd); pk = Math.Max(pk, ph);
                         sPrev[i] = sEnd;
@@ -534,6 +543,8 @@ namespace UltrafastEngine.Gain
             }
             return st;
         }
+
+        private static Complex[] Mul(Complex[] a, Complex[] b) { var r = new Complex[a.Length]; for (int i = 0; i < a.Length; i++) r[i] = a[i] * b[i]; return r; }
 
         /// <summary>Spontaneous emission into the signal mode (one spatial mode, the signal polarisation): returns its energy.</summary>
         private double AddAse(Complex[] ax, FrequencyGrid g, GridData d, int j, double dz)

@@ -202,6 +202,17 @@ namespace UltrafastEngine.Crystals
             return new GaussianBeam { W0X = gb.W0X, W0Y = gb.W0Y, ZwX = gb.ZwX, ZwY = gb.ZwY, ZrX = gb.ZrX * f, ZrY = gb.ZrY * f };
         }
 
+        /// <summary>The Kerr-lensed beam carried from an earlier kerrLens element (Engine/CarriedBeam.cs), behind the front face, as this crystal's
+        /// main beam: only when <see cref="Beam"/> is the compile-time tracked one (an element's own "beam" is kept). Null: no carried beam.</summary>
+        private IBeamModel CarriedBeamInside(ActiveContext ctx)
+        {
+            var carried = ctx?.Path?.CarriedBeam;
+            if (carried == null || !BeamFromTracking || ctx.Element == null) return null;
+            var inside = Engine.CarriedBeam.Inside(ctx.Element, carried);
+            ctx.Record?.Notes.Add("beam: the Kerr-lensed beam carried from '" + ctx.Path.CarriedBeamFrom + "' (" + inside.Describe() + " behind the front face), not the compile-time tracked beam");
+            return inside.ToModel(TrackedIndex);
+        }
+
         /// <summary>Run the crystal; <paramref name="delayOverride"/> replaces the aux beams' delay (delay scans).</summary>
         public PulseField Run(ActiveContext ctx, PulseField p, double delayOverride, out Dictionary<string, PulseField> fieldsOut)
         {
@@ -266,7 +277,7 @@ namespace UltrafastEngine.Crystals
             double[] wc = { s1, s2, s3 };
             int[] waveOf = K == 2 ? new[] { 0, 2 } : new[] { 0, 1, 2 };
             // beam radii (1-D overlaps; spatial grid sizing)
-            var beam = BeamInMainMode(geo.N[mainWave], wMain);
+            var beam = CarriedBeamInside(ctx) ?? BeamInMainMode(geo.N[mainWave], wMain);
             double wMainBeam = beam != null ? 0.5 * (beam.RadiusX(LengthM / 2) + beam.RadiusY(LengthM / 2)) : double.NaN;
             if (p.Profile != null && double.IsNaN(wMainBeam)) { var (a, b) = p.Profile.SecondMomentRadius(); wMainBeam = Math.Sqrt(a * b); }
             if (double.IsNaN(wMainBeam) && !spatial && OverlapModel == "planewave" && !double.IsNaN(OverlapRadiusM)) wMainBeam = OverlapRadiusM;

@@ -119,8 +119,11 @@ The crystal is cut into `slices` (default 24) along z. In each slice:
    the sub-step. For a gain flat in frequency the phase and the reported B are then exactly k0 n2 I0 L (G − 1) / ln G for
    a single-pass gain G (I0 L for G = 1), whatever the number of sub-steps, as long as the pulse is not saturated and keeps
    its shape. Saturation (time-ordered extraction reshapes the pulse) and dispersion change the shape along the rod; the sum
-   then has an error that shrinks with the slice length (second order for saturation: 2.6e-4 at 16 slices for a pulse of
-   half the saturation energy and G = 10; first order with dispersion: 0.4 % at 16 slices for 6e4 fs² over 10 mm). The B of an
+   then has an error that is second order in the sub-step length (saturation: 2.6e-4 at 16 slices for a pulse of half the
+   saturation energy and G = 10; dispersion: 1.1e-4 at 16 sub-steps for 6e4 fs² over 10 mm, against the closed-form peak
+   power of a dispersed Gaussian). The shape at the end of a sub-step is read after the second half step of dispersion, where
+   its energy weight ends. The number of sub-steps follows the B-integral (0.05 rad each), so a pass with a small B and strong
+   dispersion is summed over few sub-steps. The B of an
    `amplifier` is this sum over its passes plus the materials between them. The spatial model uses the same energy integral per slice and transverse point;
 5. the other half step.
 

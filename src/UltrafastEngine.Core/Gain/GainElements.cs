@@ -133,6 +133,16 @@ namespace UltrafastEngine.Gain
     /// <summary>Shared run-time machinery of the gain and amplifier elements.</summary>
     internal static class GainRun
     {
+        /// <summary>The beam where the medium starts (behind any tilted or curved front face): the Kerr-lensed beam carried from an earlier
+        /// kerrLens element (Engine/CarriedBeam.cs) when there is one, else the compile-time tracked beam. <see cref="ModeRadius"/> uses it
+        /// only when the element has no beam (or modeRadiusM) of its own.</summary>
+        public static Optics.BeamState TrackedOrCarried(ActiveContext ctx)
+        {
+            var el = ctx.Element; var carried = ctx.Path?.CarriedBeam;
+            if (carried != null && el.BeamIn != null) return Engine.CarriedBeam.Inside(el, carried);
+            return el.BeamInside ?? el.BeamIn;
+        }
+
         public static double ModeRadius(GainSetup s, PulseField p, List<string> notes, Optics.BeamState tracked = null)
         {
             if (s.ModeRadiusM > 0) return s.ModeRadiusM;
@@ -405,7 +415,7 @@ namespace UltrafastEngine.Gain
             RateEquationDevices.Begin();
             var g = p.Grid; int n = g.N; var notes = ctx.Record.Notes; var r = ctx.Record;
             bool spatial = TransverseAware;
-            double w0 = g.OmegaCenter, wmode = GainRun.ModeRadius(S, p, notes, ctx.Element.BeamInside ?? ctx.Element.BeamIn);
+            double w0 = g.OmegaCenter, wmode = GainRun.ModeRadius(S, p, notes, GainRun.TrackedOrCarried(ctx));
             double e0 = p.TotalEnergyJ();
             // host dispersion (frame-referenced, as for a bulk element)
             var axis = OmegaAxis.FromGrid(g);
@@ -604,7 +614,7 @@ namespace UltrafastEngine.Gain
         {
             RateEquationDevices.Begin();
             var g = p.Grid; int n = g.N; var notes = ctx.Record.Notes; var r = ctx.Record;
-            double w0 = g.OmegaCenter, wmode = GainRun.ModeRadius(S, p, notes, ctx.Element.BeamInside ?? ctx.Element.BeamIn), e0 = p.TotalEnergyJ();
+            double w0 = g.OmegaCenter, wmode = GainRun.ModeRadius(S, p, notes, GainRun.TrackedOrCarried(ctx)), e0 = p.TotalEnergyJ();
             var axis = OmegaAxis.FromGrid(g);
             Faces?.Prepare(axis);
             if (Faces != null)
