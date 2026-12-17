@@ -595,12 +595,14 @@ KERNEL void UF(uf_sp_raman_mul)(G cplx* C, G const cplx* K, G const cplx* Kb, in
     for (int g = GID; g < total; g += GSZ) { int s = g / block, i = g % n; C[g] = cmul(C[g], s == 0 ? K[i] : Kb[i]); }
 }
 
-/* Kerr + Raman rate per (point, time) as SpatialEnvelopeProblem.Nonlinear (no position-dependent properties):
+/* Kerr + Raman rate per (point, time) as SpatialEnvelopeProblem.Nonlinear (of the position-dependent properties only a static n2 scale):
    R = N(E); P = |Ex|^2 + |Ey|^2, D = |Im(Ex* Nx + Ey* Ny)| / (k0 P).
-   rot: 0 none, 1 scalar, 2 vector orientational index changes from Q (uf_rot_in layout, already convolved; rows of n). */
+   rot: 0 none, 1 scalar, 2 vector orientational index changes from Q (uf_rot_in layout, already convolved; rows of n).
+   hasNs: ns[point] scales the Kerr, Raman and orientational terms of that point (SpatialProperties.N2Scale, e.g. the glass thickness
+   t(x, y) / d between curved faces); the user and plasma responses are not scaled, as on the CPU. */
 KERNEL void UF(uf_sp_kerr)(G const cplx* T, G const cplx* C, int block, int vector, int raman, real k0, real n2, real fR, real dt,
                        real cc, G cplx* R, G real* P, G real* D, G const cplx* Q, int rot, int m, int n, int M,
-                       G const cplx* U, int user, real sg, real kc, G const real* cu, G const cplx* Dd, int disp)
+                       G const cplx* U, int user, real sg, real kc, G const real* cu, G const cplx* Dd, int disp, G const real* ns, int hasNs)
 {
     int h = n >> 1;
     real el = (RL(1.0) - fR) * (RL(1.0) - sg);   /* isotropic share of the electronic Kerr response (sg = cubic anisotropy sigma) */
@@ -616,14 +618,15 @@ KERNEL void UF(uf_sp_kerr)(G const cplx* T, G const cplx* C, int block, int vect
             ry = fR * (iso + C[3 * block + i].x * dt);
             rxy = C[4 * block + i].x * dt;
         }
-        real dnx = n2 * (el * (ix + (vector ? RL(2.0) / RL(3.0) * iy : RL(0.0))) + rx);
-        real dny = vector ? n2 * (el * (iy + RL(2.0) / RL(3.0) * ix) + ry) : RL(0.0);
+        real sc = hasNs ? ns[i / n] : RL(1.0);   /* per-point n2 scale (1 without position-dependent properties) */
+        real dnx = sc * n2 * (el * (ix + (vector ? RL(2.0) / RL(3.0) * iy : RL(0.0))) + rx);
+        real dny = vector ? sc * n2 * (el * (iy + RL(2.0) / RL(3.0) * ix) + ry) : RL(0.0);
         real qxy = RL(0.0);
         if (rot != 0) {
             int r = i / n, t = i - r * n, c = t + h; if (c >= n) c -= n;
             int q = r * m + c, total = M * m;
-            dnx += Q[q].x;
-            if (rot == 2) { dny += Q[total + q].x; qxy = Q[2 * total + q].x; }
+            dnx += sc * Q[q].x;
+            if (rot == 2) { dny += sc * Q[total + q].x; qxy = sc * Q[2 * total + q].x; }
         }
         real ui = RL(0.0);
         if (user) { cplx u = U[i]; dnx += u.x; dny += u.x; ui = u.y; }
@@ -632,15 +635,15 @@ KERNEL void UF(uf_sp_kerr)(G const cplx* T, G const cplx* C, int block, int vect
         if (vector) {
             ny = user ? cmul(C2(-k0 * ui, k0 * dny), ay) : cimul(ay, k0 * dny);
             if (cc != RL(0.0)) {
-                nx = cadd(nx, cimul(cmul(cmul(ay, ay), cconj(ax)), k0 * cc));
-                ny = cadd(ny, cimul(cmul(cmul(ax, ax), cconj(ay)), k0 * cc));
+                nx = cadd(nx, cimul(cmul(cmul(ay, ay), cconj(ax)), k0 * sc * cc));
+                ny = cadd(ny, cimul(cmul(cmul(ax, ax), cconj(ay)), k0 * sc * cc));
             }
             if (rot == 2) {
                 nx = cadd(nx, cimul(ay, k0 * qxy));
                 ny = cadd(ny, cimul(ax, k0 * qxy));
             }
             if (raman == 2) {
-                real d = n2 * fR * rxy;
+                real d = sc * n2 * fR * rxy;
                 nx = cadd(nx, cimul(ay, k0 * d));
                 ny = cadd(ny, cimul(ax, k0 * d));
             }
@@ -648,7 +651,7 @@ KERNEL void UF(uf_sp_kerr)(G const cplx* T, G const cplx* C, int block, int vect
                 for (int a = 0; a < 3; a++) {
                     real ux = cu[2 * a], uy = cu[2 * a + 1];
                     cplx ca = C2(ux * ax.x + uy * ay.x, ux * ax.y + uy * ay.y);
-                    cplx t = cimul(ca, kc * cabs2(ca));
+                    cplx t = cimul(ca, sc * kc * cabs2(ca));
                     nx = cadd(nx, C2(ux * t.x, ux * t.y));
                     ny = cadd(ny, C2(uy * t.x, uy * t.y));
                 }

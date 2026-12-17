@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1299 tests** in 142 classes. **978** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **39** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1303 tests** in 142 classes. **980** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **41** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -77,8 +77,8 @@ Every C# test of the engine: **1299 tests** in 142 classes. **978** of them chec
 | [Gain media, pumping, thermal lens and position-dependent properties](#gaintests) | `GainTests` | 10 | 6 |
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
-| [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 5 | 5 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 52 | 47 |
+| [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 6 | 6 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 55 | 50 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [Grid planner: B-integral estimate reuses the group delays](#groupdelayplanningtests) | `GroupDelayPlanningTests` | 3 | 1 |
@@ -1342,6 +1342,7 @@ GPU back-ends: rate-equation gain against the CPU.
 | `FallBacks_BusySlotFp32MetalAndAutoThreshold_RunOnTheCpu_MixedRunsInDouble` | G5 fall-backs: a busy slot under auto, the auto size threshold, an FP32-only device and Metal (single only) leave the job to the CPU (the CPU result bit for bit) and say why; compute.precision mixed runs the jobs in double on the device and says so | exact (fall-backs), 1e-9 (mixed) |
 | `FiberElement_RateEquations_OnTheDevice_EqualsTheCpu` | cross-check: the CPU run of the fibre element with rateEquations (W3), forward and backward pump, two-way ASE | 1e-9 |
 | `FiberRateEquations_SweepsNewtonAndAse_OnTheDevice_EqualTheCpu` | cross-check: the CPU solver of FiberRateEquations (sweeps with SolveSlice, Newton with the finite-difference Jacobian); W3's closed forms hold for both | 1e-9 |
+| `GainCrystal_FastPassAtSmallFluence_OnTheDevice_EqualsTheCpu` | cross-check: GainCrystal.FastPass on the CPU, whose Frantz-Nodvik scale uses log1p / expm1 (GainBIntegralTests.FrantzNodvikScale_AtSmallFluence_MatchesItsSeries); a weak seed puts x = F / F_sat of the 16 slices between 1e-12 and 1e-5, where the plain ln(1 + G0 (e^x - 1)) and the old x < 1e-9 cut-off of uf_fn_scale were wrong by up to 3e-6 in the scale (the old kernel: 1.2e-7 of the energy gained at seed x 1e-7, measured; now 1e-15) | 1e-9 relative on the energy gained and the bin energies |
 | `GainCrystal_PumpAseDecayAndPass_OnTheDevice_EqualTheCpu` | cross-check: GainCrystal.PumpCw (pump sweeps both ways, AseModel.Rates in both directions, sub-steps), Decay with ASE and FastPass on the CPU, 1-D and on a 6 x 6 cartesian basis | 1e-9 |
 | `RegenerativeAmplifierScan_OnTheDevice_EqualsTheCpu` | acceptance of G5: a regenerative-amplifier scan over the pump power (cw pump, steady state of the pulse train, inter-pulse ASE both ways, Frantz-Nodvik energy model) equals the CPU scan | 1e-9 |
 
@@ -1366,6 +1367,8 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `CubicKerrXpw_OneDimensionalAndSpatial_MatchTheCpu` | cross-check: the CPU solver (EnvelopeProblem / SpatialEnvelopeProblem with the cubic chi(3) term); XPW efficiency above 1e-4 so that the term matters | 1e-09 |
 | `CubicKerrXpw_ReducedPrecision_RunsInDoubleWithANote` | the precision rule: a cubic Kerr anisotropy runs in double under compute.precision mixed (its kernels exist in double only) and says so | 1e-09 |
 | `CubicKerrXpw_SigmaZero_IsBitIdenticalToNoAnisotropy` | identity: kerrAnisotropy = 0 is the isotropic Kerr tensor, so the device run equals the run of the same element without the anisotropy keys bit for bit (double), and under mixed / single precision it is not forced into double | exact |
+| `CurvedFaces_ThicknessScaledKerr_OnTheDevice_MatchesTheCpu` | cross-check: the CPU solver (SpatialEnvelopeProblem.Nonlinear with the per-point n2 scale t(x, y) / d of S3.4); a plate with a curved front face (R = 5 mm, d = 3 mm, w0 = 60 um: t / d falls to 0.97 at the grid edge), radial scalar, radial vector (elliptical: the cross-phase and anisotropic Raman terms) and cartesian vector, Kerr + Raman + self-steepening; ignoring the scale on the device moves the radial scalar output field by 1.1e-5 (measured with the scale switched off in the stepper, so the comparison can tell) | 1e-9 (the double-precision parity of the other spatial device tests) |
+| `CurvedFaces_WithAnAbsorbingBoundary_FallBackToTheCpu_WithANote` | definition: a spatial element with an index change or an absorption across the beam (here the absorbing boundary, an absorption in the outer grid layer) and the thickness scale of a curved face runs on the CPU under an explicit device back-end and under auto, with a note that names the reason, and gives the CPU result bit for bit (runs with or without a device: without one the note gives the back-end's own reason) | bit-identical |
 | `DevicesCommand_ListsTheCpuAndTheDevice_AndTheSelfTestPasses` | -- | -- |
 | `Envelope_ScalarAndVector_MatchTheCpu_AdaptiveAndFixed` | cross-check: the CPU solver | 1e-09 |
 | `ExpressionResponses_CompiledToKernels_MatchTheCpu` | cross-check: the CPU solver (CompiledExpression.Evaluate, ExpressionTimeResponse, TwoPhotonAbsorptionResponse, ExtraKerrResponse) | 1e-09 |
@@ -1386,6 +1389,7 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `MixedPrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria` | acceptance of the FP32 study (docs/reference/speed.md): energy 1e-6, spectrum L1 1e-4 against double precision | 1e-6, 1e-4 |
 | `NonlinearTransformOperators_RunOnTheDevice` | the kerr + freeCarriers transform operators run as a thin core segment (Kerr, K-photon plasma with an effective Drude mass) on the device; the result equals the CPU run | 1e-9 |
 | `Plasma_IonisationDrudeAndAvalanche_MatchTheCpu` | cross-check: the CPU solver (PlasmaResponse.Run, DispersiveResponses.AddRate); the device takes the rate from a ln W / ln I table (PlasmaDeviceSpec) | 1e-12 with an exact table (MPI); 1e-4 field, 1e-3 peak density and B for PPT / Keldysh (table at channel kinks, step path) |
+| `PointwiseKerrScreen_UnderADeviceBackEnd_RunsOnTheCpu_WithANote` | definition: the pointwise thin screen of a kerr operator on an exact carried profile (S3.2) runs on the CPU under a device back-end, with a note that says so, and gives the CPU result bit for bit (no device needed: the note depends on the back-end asked for) | bit-identical |
 | `SinglePrecisionOnlyDevice_TakesSingleRunsOnly_OtherElementsAndRunsStayOnTheCpu` | G1, G7: a device without FP64 (the Apple GPU) is used only with compute.precision single, and only for elements whose kernels exist in single precision | -- |
 | `SinglePrecision_BeerLambertAndVectorPlate_BothSteppers_MatchDouble` | Beer-Lambert law exp(-alpha L) (analytic); cross-check: the CPU in double for a vector Kerr + Raman plate with both steppers | 1e-6 (energy), 1e-5 (field at e^-40) |
 | `SinglePrecision_IsRefusedForHighDynamicRange_AndEveryReducedRunWarnsWithTheExpectedError` | G1: the 70 dB limit of the FP32 study (docs/reference/speed.md) holds for single as for mixed; every reduced-precision run on a GPU back-end warns with the expected error, with or without a device | -- |

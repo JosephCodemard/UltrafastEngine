@@ -1,5 +1,5 @@
 // SpatialStepper.cs -- spatio-temporal propagation on a device: SpatialEnvelopeProblem (Kerr, Raman, orientational and user responses,
-// photo-ionisation and plasma (WP MB4), cubic anisotropy, UPPE factor) and the transverse transforms shared with spatial chi(2) crystals
+// photo-ionisation and plasma (WP MB4), cubic anisotropy, UPPE factor, a static per-point n2 scale such as the glass thickness t(x, y) / d) and the transverse transforms shared with spatial chi(2) crystals
 // (Chi2Stepper). compute.precision mixed / single (WP G7): the operator -- transverse transforms, row FFTs, Kerr and Raman -- from the
 // single-precision program; with single also the state and the linear step. Orientational, user responses, a plasma and a cubic anisotropy
 // keep the element in double (their kernels exist in double only). The plasma: one density history per transverse point
@@ -121,6 +121,7 @@ namespace UltrafastEngine.Plugins.Gpu
         private readonly string _user;
         private readonly GpuBuffer _U, _tn, _Fl, _px, _py, _pa;
         private readonly double _dtResp, _lambda0;
+        private readonly GpuBuffer _Ns;             // per-point n2 scale (SpatialDeviceSpec.PointN2Scale), else a placeholder
         private readonly GpuBuffer _Cu;             // the cubic axes (6 doubles) of a cubic Kerr anisotropy (WP X3), else a placeholder
         private readonly bool _op, _mixed;          // operator in single precision; with the state in double (mixed)
         private readonly GpuBuffer _Sf, _Rf, _PartOp;
@@ -217,6 +218,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 }
             }
             if (p.CubicAnisotropy != 0 && p.Vector) { _Cu = Buf(6 * 8L); S.Write(_Cu, p.CubicAxes); } else _Cu = _Cr;
+            if (p.PointN2Scale != null) { _Ns = Buf(8L * _M); S.WriteReal(_Ns, p.PointN2Scale, _op); } else _Ns = _Cr;   // in the operator's precision
             if (_mixed) { _Sf = Buf(Len * 8L); _Rf = Buf(Len * 8L); _PartOp = Buf(PartHost.Length * 8L); }   // float copies of the state and the rate; float partials
             else _PartOp = Part;
         }
@@ -236,7 +238,7 @@ namespace UltrafastEngine.Plugins.Gpu
                        + (p.Plasma.DriftLnF != null ? 8L * (p.Plasma.DriftLnF.Length + K * block) : 0)
                        + (p.Plasma.FrequencyResolved ? 16L * (block + len + p.N) : 0);
             }
-            return 16L * (len * 17 + nsig * block * 2 + rot + user) + 8L * (3 * block + (long)p.M * p.M + user + 3L * p.M + p.N) + plasma;
+            return 16L * (len * 17 + nsig * block * 2 + rot + user) + 8L * (3 * block + (long)p.M * p.M + user + 4L * p.M + p.N) + plasma;
         }
 
         protected override double Nonlinear(GpuBuffer state, double z, GpuBuffer rate, bool wantPeak)
@@ -286,7 +288,7 @@ namespace UltrafastEngine.Plugins.Gpu
             S.Launch("uf_sp_kerr", C.Groups(_block), _X, _Cr, _block, _p.Vector ? 1 : 0, _raman, _p.K0, _p.N2, _p.RamanFraction, _p.DTime, cc, _Y, _P, _D,
                 _Q, _rot, _m, _n, _M, _U, _user != null || _pl != null ? 1 : 0,
                 _p.CubicAnisotropy, _p.Vector && _p.CubicAnisotropy != 0 ? _p.K0 * _p.N2 * (1 - _p.RamanFraction) * _p.CubicAnisotropy : 0.0, _Cu,
-                disp ? _plD : _U, disp ? 1 : 0);
+                disp ? _plD : _U, disp ? 1 : 0, _Ns, _p.PointN2Scale != null ? 1 : 0);
             if (wantPeak) S.Launch("uf_rowpeak", Math.Min(_M, C.MaxGroups), _P, _D, _n, _M, Part);
             _fftRows.Transform(_Y, +1, false);
             if (_F != null) S.Launch("uf_scale_real", GLen, _Y, _F, _n, Len);
@@ -324,7 +326,7 @@ namespace UltrafastEngine.Plugins.Gpu
             }
             double cc = _p.Vector ? _p.N2 * (1 - _p.RamanFraction) / 3.0 : 0.0;
             S.Launch("uf_sp_kerr" + f, C.Groups(_block), _X, _Cr, _block, _p.Vector ? 1 : 0, _raman, (float)_p.K0, (float)_p.N2, (float)_p.RamanFraction, (float)_p.DTime, (float)cc, _Y, _P, _D,
-                _Cr, 0, 1, _n, _M, _Cr, 0, 0f, 0f, _Cr, _Cr, 0);
+                _Cr, 0, 1, _n, _M, _Cr, 0, 0f, 0f, _Cr, _Cr, 0, _Ns, _p.PointN2Scale != null ? 1 : 0);
             if (wantPeak) S.Launch("uf_rowpeak" + f, Math.Min(_M, C.MaxGroups), _P, _D, _n, _M, _PartOp);
             _fftRows.Transform(_Y, +1, false);
             if (_F != null) S.Launch("uf_scale_real" + f, GLen, _Y, _F, _n, Len);

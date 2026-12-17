@@ -147,7 +147,16 @@ namespace UltrafastEngine.Transverse
             get
             {
                 if (!Active) return "linear element";
-                if (_props != null) return "position-dependent properties";
+                if (_props != null)
+                {
+                    // of the position-dependent properties the device carries a static n2 scale (the glass thickness t(x, y) / d between
+                    // curved faces, a user n2Scale that does not vary along z); a Delta n, an absorption or a z-dependent n2 scale stay on the CPU
+                    if (_props.IndexChange != null || _props.Absorption != null)
+                        return "an index change or absorption across the beam (indexProfile, absorptionProfile or transverse.absorbingBoundary), which the device kernels do not have; the CPU runs the element with the same physics (without these keys it can run on the device)";
+                    if (_props.N2Scale != null && _n2Static == null)
+                        return "an n2Scale that varies along z, which the device kernels do not have (only a static n2 scale per point); the CPU runs the element with the same physics";
+                    if (_m == null || !_m.IsActive) return "position-dependent properties without a nonlinear medium";
+                }
                 if (_m.Rotational != null && RotationalKernel() == null) return "rotational Raman of a response without a padded kernel";
                 // WP MB4: one plasma response (photo-ionisation) runs on the device with its own kernels; the other responses need a C form
                 if (_m.ExtraResponses.OfType<Physics.PlasmaResponse>().Count() > 1) return "more than one plasma response";
@@ -181,7 +190,7 @@ namespace UltrafastEngine.Transverse
                 PointX = _b.X, PointY = _b.Y, PointWeights = _b.Weights,
                 RamanKernelFreq = kerr && fR > 0 ? _ramanKernelFreq : null, RamanAnisoFreq = kerr && fR > 0 && Vector ? _ramanAnisoFreq : null,
                 SelfSteepening = _m.EnableSelfSteepening, OmegaOffset = _g.OmegaOffsetFromReport(), OmegaCenter = _g.ReportOmega, DTime = _g.DTime,
-                LinearRate = LinearRate, LengthM = LengthM, Uppe = _uppe
+                LinearRate = LinearRate, LengthM = LengthM, Uppe = _uppe, PointN2Scale = _n2Static
             };
             if (kerr && Vector && _m.HasCubicAnisotropy) { spec.CubicAnisotropy = _m.KerrAnisotropy; spec.CubicAxes = Physics.EnvelopeProblem.FlatAxes(_m.CubicAxes); }
             if (_b is RadialBasis rb) { spec.Matrix = rb.Matrix; spec.Scale = rb.Scale; }
@@ -402,6 +411,10 @@ namespace UltrafastEngine.Transverse
         public Physics.PlasmaDeviceSpec Plasma;
         /// <summary>1 at omega &gt; 0, 0 at omega &lt;= 0 (centred order; the positive-frequency equation, WP fix-8a), or null when every bin is positive.</summary>
         public double[] PositiveMask;
+        /// <summary>Static n2 scale per transverse point (<see cref="Models.SpatialProperties.N2Scale"/> when it does not depend on z: the glass
+        /// thickness t(x, y) / d of a piece with curved faces, a user <c>n2Scale</c>), or null for 1 everywhere. It multiplies the Kerr, Raman and
+        /// orientational terms of the point, not the user or plasma responses (as <see cref="SpatialEnvelopeProblem.Nonlinear"/>).</summary>
+        public double[] PointN2Scale;
     }
 
     /// <summary>Building the transverse field an element starts from, following the transport rules

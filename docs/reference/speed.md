@@ -121,7 +121,12 @@ public sealed class MyBackend : IComputeBackend
 
 `EnvelopeProblem.DeviceSpec()` and `SpatialEnvelopeProblem.DeviceSpec()` export everything a device needs (linear
 operator, Raman kernels, coefficients, transverse transform); they return null when the element uses a response only the
-CPU implements.
+CPU implements, and `DeviceUnsupportedReason` says which. A spatial element carries a static n2 scale per transverse point
+(`SpatialDeviceSpec.PointN2Scale`: an `n2Scale` that does not vary along z, the glass thickness t(x, y) / d of a nonlinear piece
+with curved faces) to the device; an index change or an absorption across the beam (including the absorbing layer of
+`transverse.absorbingBoundary`) or an `n2Scale` that varies along z keeps it on the CPU, with that reason in the note. The
+pointwise thin screen of a nonlinear coating, `kerr` or `freeCarriers` on a carried profile always runs on the CPU (a note says so
+in a GPU run). The full list: [GPU](../plugins/gpu.md#what-runs-on-the-device).
 
 ### What gains from a GPU
 

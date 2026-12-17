@@ -263,7 +263,7 @@ namespace UltrafastEngine.Physics
                 "{0}: pointwise thin screen on the carried {1} profile from '{2}' ({3} grid points x {4} frequencies, CPU): each point runs the 1-D layer at its own intensity, so the beam gets the radial B (the Kerr lens) and the radial carrier density; the profile stays exact at its {6} stored frequencies (interpolation error {7:G2}); {5:G3} s",
                 host.Label(what), Basis.Kind, Profile.Origin, M, Input.Grid.N, Seconds, Math.Max(MinCollapseSamples, Profile.Omega.Length), SpectralSamplingError));
             if (ComputeBackends.Current != null && !(ComputeBackends.Current is CpuBackend))
-                host.Notes.Add(host.Label(what) + ": the pointwise screen runs on the CPU (the " + ComputeBackends.Current.Name + " back-end has no batched thin-screen kernel yet)");
+                host.Notes.Add(host.Label(what) + ": the pointwise screen ran on the CPU, not on the " + ComputeBackends.Current.Name + " back-end, which has no kernel for a thin screen at every grid point; the result is the CPU result, and the other nonlinear elements of the run still use " + ComputeBackends.Current.Name);
         }
 
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, HashSet<string>> PerOwnerWarnings = new System.Runtime.CompilerServices.ConditionalWeakTable<object, HashSet<string>>();

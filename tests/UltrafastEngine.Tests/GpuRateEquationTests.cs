@@ -208,6 +208,30 @@ namespace UltrafastEngine.Tests
             }
         }
 
+        [Test(Category = "gpu", Reference = "cross-check: GainCrystal.FastPass on the CPU, whose Frantz-Nodvik scale uses log1p / expm1 (GainBIntegralTests.FrantzNodvikScale_AtSmallFluence_MatchesItsSeries); a weak seed puts x = F / F_sat of the 16 slices between 1e-12 and 1e-5, where the plain ln(1 + G0 (e^x - 1)) and the old x < 1e-9 cut-off of uf_fn_scale were wrong by up to 3e-6 in the scale (the old kernel: 1.2e-7 of the energy gained at seed x 1e-7, measured; now 1e-15)", Tolerance = "1e-9 relative on the energy gained and the bin energies")]
+        public void GainCrystal_FastPassAtSmallFluence_OnTheDevice_EqualsTheCpu()
+        {
+            var b = Device();
+            var set = new ComputeSettings { GpuMinPoints = 1 };
+            foreach (double scale in new[] { 1e-4, 1e-7, 1e-10 })
+            {
+                var cpu = Crystal(null, false, 1, 2); var dev = Crystal(null, false, 1, 2);
+                cpu.PumpCw(2e-3, 60, true);
+                With(b, set, () => { dev.PumpCw(2e-3, 60, true); return 0; });
+                var bins = cpu.MakeBins(Enumerable.Range(0, 64).Select(i => 2 * Math.PI * C / (1020e-9 + 0.3e-9 * i)).ToArray(), Enumerable.Range(0, 64).Select(i => scale * 1e-4 * Math.Exp(-Math.Pow((i - 32) / 10.0, 2))).ToArray(), 48);
+                double area = cpu.CellArea[0];
+                var ec = (double[])bins.Energy.Clone(); var ed = (double[])bins.Energy.Clone();
+                long d0 = RateEquationDevices.DeviceCalls;
+                double gc = cpu.FastPass(ec, bins, 0, area, true);
+                double gd = With(b, set, () => dev.FastPass(ed, bins, 0, area, true));
+                Assert.Equal(1L, RateEquationDevices.DeviceCalls - d0, "seed x " + scale + ": the pass ran on the device (" + RateEquationDevices.LastReason + ")");
+                Assert.Greater(gc, 0, "seed x " + scale + ": the pass gains energy");
+                Console.WriteLine("    seed x " + scale.ToString("E0") + ": gained " + gc.ToString("E4") + " J, device vs CPU " + Math.Abs(gd / gc - 1).ToString("E2"));
+                Assert.Close(gc, gd, 1e-9, 0, "seed x " + scale + ": energy gained in the pass");
+                Assert.Less(ArrayDiff(ed, ec), 1e-9, "seed x " + scale + ": bin energies after the pass");
+            }
+        }
+
         static SystemDescription Regen(double pumpW) => Sys(O("id", "rg", "type", "amplifier", "geometry", "regenerative", "roundTrips", 14, "medium", "Yb:YAG", "lengthM", 0.006,
             "slices", 16, "modeRadiusM", 0.35e-3, "spm", false, "thermalLens", false, "repRateHz", 5e4,
             "pump", O("kind", "cw", "powerW", pumpW, "wavelengthM", 940e-9, "radiusM", 0.4e-3, "passes", 2),

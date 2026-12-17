@@ -197,7 +197,7 @@ An `aperture` on a carried profile cuts the field; the spatial elements after it
   that a wave at a third of the grid's steepest angle loses 10 nepers of power crossing the layer; it is stepped with the
   propagation and booked as `grid boundary` when nothing else absorbs in the element (with material absorption, a
   `timeResponse` or ionisation it is part of `absorption`); `absorbedAtBoundaryJ` is reported by linear elements only.
-  Such an element stays on the CPU (it is a position-dependent property).
+  Such an element stays on the CPU (it is a position-dependent absorption; the note says so).
 * **Narrowband pulses:** `spectralSamples` (default 48) sets how many frequencies the profile holds. A ps pulse needs a few;
   a 2-D grid's memory scales with them.
 
@@ -356,7 +356,7 @@ w² 1 % above the law (0.05 % of w), while the solver itself follows it to 1e-5.
 A nonlinear coating (`coating.nonlinear` on a mirror, interface or face; the fitting plugin's `coating` operator) and the plugin's `kerr` and
 `freeCarriers` operators are thin layers: a few µm against Rayleigh lengths of mm to m. On a pulse that carries an exact profile, with the area taken from
 that profile, they run as a **pointwise thin screen** (the Level 1 spatial screen): the field E_m(ω) = A(ω) P_m(ω) of every grid point, an intensity in
-W/m², goes through the unchanged 1-D thin segment with an area of 1 m² (Kerr with the coating's spectral weight, then the carriers), in parallel on the CPU;
+W/m², goes through the unchanged 1-D thin segment with an area of 1 m² (Kerr with the coating's spectral weight, then the carriers), in parallel on the CPU (also in a GPU run: the element note says the screen ran on the CPU);
 the points are collapsed back to the 1-D envelope and a profile marked exact, with the layer's element as its origin. There is no diffraction inside the
 layer, so every point is exact for the layer's 1-D model; the point nearest the axis equals the 1-D run at its intensity to 1e-14. The collapsed profile is
 exact at its stored frequencies and interpolated between them. SPM gives every radius its own spectrum, so the profile after the layer changes with
@@ -381,7 +381,9 @@ carried profile: -(w/c)(n2 - n1) sag(x, y) in transmission and -2 (w/c) n sag(r)
 a nonlinear piece takes the glass thickness t(x, y) as a point-wise `n2Scale`. Checks: the near-axis phase equals the thin-lens phase (1e-9),
 a mirror screen equals the paraxial lens phase (1e-12; the reflective screen is a projected sag, so a paraboloid keeps a small spherical
 aberration under the exact propagator: [curved faces](components.md#curved-faces)), the back focal length is within 7.8e-5, and the thickness-weighted B(r) agrees to
-1e-9 (`FaceScreenTests`). The thin-element screen gives the same spherical aberration for either bending of a lens.
+1e-9 (`FaceScreenTests`). The thin-element screen gives the same spherical aberration for either bending of a lens. On a GPU the screens are
+applied on the host before and after the device propagation and the thickness scale runs in the device's Kerr kernel (equal to the CPU to
+1e-15: [GPU](../plugins/gpu.md#what-runs-on-the-device)).
 
 ## Validation
 
@@ -414,7 +416,8 @@ aberration under the exact propagator: [curved faces](components.md#curved-faces
 
 * In a scalar spatial element the `y` polarisation is propagated linearly only; use `polarization: "vector"` for coupled
   components.
-* The absorbing layer of a nonlinear element and position-dependent properties run on the CPU. Ionisation in spatial elements,
+* The absorbing layer of a nonlinear element, a position-dependent index change or absorption and an `n2Scale` that varies along z run
+  on the CPU; a static `n2Scale` (also the glass thickness of a piece with curved faces) runs on a GPU too. Ionisation in spatial elements,
   spatial χ(2) crystals and the cubic Kerr anisotropy (XPW) run on a GPU in double precision ([GPU](../plugins/gpu.md#what-runs-on-the-device)).
 * Partial coherence propagates each mode alone: coupling between modes in a nonlinear element is missing (a warning says
   so), and outputs other than energies, beam radii and `beamProfile` belong to the lowest mode.

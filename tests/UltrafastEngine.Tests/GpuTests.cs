@@ -689,6 +689,95 @@ namespace UltrafastEngine.Tests
             }
         }
 
+        // ------------------------------------------------------------------------------------------ curved faces: the glass thickness scales n2 per point
+
+        /// <summary>The self-test plate (Kerr + Raman, self-steepening; radial or cartesian) with a curved front face of radius <paramref name="frontR"/>:
+        /// the front face is a sag phase screen applied on the host before the propagation, and the glass thickness t(x, y) / d scales n2 at every
+        /// grid point (SpatialProperties.N2Scale, static: SpatialDeviceSpec.PointN2Scale on a device). <paramref name="transverse"/>: extra keys.</summary>
+        internal static RunResult CurvedPlate(string kind, int n, int tr, JsonObject compute, bool vector = false, JsonObject transverse = null, double frontR = 5e-3)
+        {
+            var (sys, run) = GpuSelfTest.ProblemJson(kind, n, tr, compute);
+            var el = (JsonObject)sys.GetArray("elements")[0];
+            el.Set("faces", O("front", O("radiusOfCurvatureM", frontR, "fresnel", false), "back", O("fresnel", false)));
+            if (transverse != null) foreach (var kv in transverse) el.GetObject("transverse").Set(kv.Key, kv.Value);
+            if (vector) run.GetObject("pulse").Set("polarization", O("angleDeg", 10.0, "ellipticity", 0.4));
+            return Simulation.Run(Systems.SystemDescription.FromJson(sys), Specs.RunSpec.FromJson(run));
+        }
+
+        private const string ThicknessNote = "n2 scaled by the glass thickness t(x, y) / d";
+
+        [Test(Category = "gpu", Reference = "cross-check: the CPU solver (SpatialEnvelopeProblem.Nonlinear with the per-point n2 scale t(x, y) / d of S3.4); a plate with a curved front face (R = 5 mm, d = 3 mm, w0 = 60 um: t / d falls to 0.97 at the grid edge), radial scalar, radial vector (elliptical: the cross-phase and anisotropic Raman terms) and cartesian vector, Kerr + Raman + self-steepening; ignoring the scale on the device moves the radial scalar output field by 1.1e-5 (measured with the scale switched off in the stepper, so the comparison can tell)", Tolerance = "1e-9 (the double-precision parity of the other spatial device tests)")]
+        public void CurvedFaces_ThicknessScaledKerr_OnTheDevice_MatchesTheCpu()
+        {
+            foreach (var b in AllDevices())
+                foreach (var (kind, tr, vector) in new[] { ("radial", 32, false), ("radial", 32, true), ("cartesian", 16, true) })
+                {
+                    string what = b.Name + " " + kind + (vector ? " vector" : " scalar");
+                    var c = CurvedPlate(kind, 512, tr, O("backend", "cpu"), vector);
+                    var d = CurvedPlate(kind, 512, tr, On(b), vector);
+                    Assert.True(c.Records[0].Notes.Any(x => x.Contains(ThicknessNote)), what + ": the thickness scale is used: " + string.Join(" | ", c.Records[0].Notes));
+                    Assert.True(OnDevice(d), what + ": ran on the device: " + Notes(d));
+                    Assert.Greater(c.Records[0].BIntegralRad, 0.5, what + ": real nonlinearity");
+                    double diff = Diff(d, c);
+                    Console.WriteLine("    " + what + ": B " + c.Records[0].BIntegralRad.ToString("F4") + " rad, device vs CPU " + diff.ToString("E2"));
+                    Assert.Less(diff, 1e-9, what + ": output field");
+                    Assert.Close(c.Records[0].BIntegralRad, d.Records[0].BIntegralRad, 1e-9, 0, what + ": B-integral");
+                    var pc = c.Output.Profile.Data; var pd = d.Output.Profile.Data;
+                    double pe = 0, pm = 0; for (int i = 0; i < pc.Length; i++) { pe = Math.Max(pe, (pc[i] - pd[i]).Magnitude); pm = Math.Max(pm, pc[i].Magnitude); }
+                    Assert.Less(pe / pm, 1e-9, what + ": transverse profile");
+                }
+        }
+
+        [Test(Category = "gpu", Reference = "definition: a spatial element with an index change or an absorption across the beam (here the absorbing boundary, an absorption in the outer grid layer) and the thickness scale of a curved face runs on the CPU under an explicit device back-end and under auto, with a note that names the reason, and gives the CPU result bit for bit (runs with or without a device: without one the note gives the back-end's own reason)", Tolerance = "bit-identical")]
+        public void CurvedFaces_WithAnAbsorbingBoundary_FallBackToTheCpu_WithANote()
+        {
+            var tb = O("absorbingBoundary", true);
+            var c = CurvedPlate("radial", 256, 24, O("backend", "cpu"), false, tb);
+            bool device = new GpuBackend[] { GpuPlugin.Cuda, GpuPlugin.OpenCl }.Any(b => b.Unavailable == null && b.Devices.Any(d => d.Usable));
+            foreach (var backend in new[] { "opencl", "auto" })
+            {
+                var r = CurvedPlate("radial", 256, 24, O("backend", backend, "gpuMinPoints", 1), false, tb);
+                string notes = Notes(r);
+                Assert.True(r.Records[0].Notes.Any(x => x.Contains(ThicknessNote)), backend + ": the thickness scale is used");
+                Assert.False(OnDevice(r), backend + ": did not run on a device: " + notes);
+                Assert.True(r.Output.Ax.SequenceEqual(c.Output.Ax) && r.Output.Profile.Data.SequenceEqual(c.Output.Profile.Data), backend + ": the CPU result bit for bit");
+                if (backend == "opencl")
+                {
+                    Assert.True(notes.Contains("opencl: ") && notes.Contains("ran on the CPU"), "opencl: the fall-back note: " + notes);
+                    if (GpuPlugin.OpenCl.Unavailable == null && GpuPlugin.OpenCl.Devices.Any(d => d.Usable))
+                        Assert.True(notes.Contains("index change or absorption across the beam") && notes.Contains("absorbingBoundary"), "opencl: the note names the reason and the key: " + notes);
+                }
+                else if (device)
+                {
+                    // auto picks only some devices (not PoCL, not an FP32-only GPU): the reason is named when auto runs the same plate without the boundary on a device
+                    Assert.True(notes.Contains("auto: ran on the CPU"), "auto: the fall-back note: " + notes);
+                    if (OnDevice(CurvedPlate("radial", 256, 24, O("backend", "auto", "gpuMinPoints", 1))))
+                        Assert.True(notes.Contains("index change or absorption across the beam"), "auto: the note names the reason: " + notes);
+                }
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "definition: the pointwise thin screen of a kerr operator on an exact carried profile (S3.2) runs on the CPU under a device back-end, with a note that says so, and gives the CPU result bit for bit (no device needed: the note depends on the back-end asked for)", Tolerance = "bit-identical")]
+        public void PointwiseKerrScreen_UnderADeviceBackEnd_RunsOnTheCpu_WithANote()
+        {
+            double w0 = 0.5e-3, n2L = 2.5e-23;
+            var src = O("id", "src", "type", "gap", "lengthM", 0.0, "material", "Vacuum", "transverse", O("model", "radial", "points", 64, "radiusM", 4 * w0, "spectralSamples", 1, "initialProfile", O("kind", "gaussian", "radiusM", w0)));
+            RunResult Run(string backend)
+            {
+                var t = O("id", "c", "type", "transform"); t.Set("operators", A(O("kind", "kerr", "n2LeffM3PerW", n2L, "selfSteepening", false)));
+                double peak = 0.3 * (Math.PI * w0 * w0 / 2) / (W(1030e-9) / C * n2L);   // on-axis B = 0.3 rad
+                return Go(Sys(src, t), Spec(O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "peakPowerW", peak),
+                    O("grid", O("auto", false, "n", 512, "windowS", 4e-12), "physics", O("selfSteepening", false, "raman", false), "compute", O("backend", backend, "gpuMinPoints", 1))));
+            }
+            var c = Run("cpu");
+            Assert.False(c.Records.SelectMany(x => x.Notes).Any(x => x.Contains("the pointwise screen ran on the CPU")), "cpu: no note");
+            var d = Run("opencl");
+            var note = d.Records.First(x => x.Id == "c").Notes.FirstOrDefault(x => x.Contains("the pointwise screen ran on the CPU"));
+            Assert.True(note != null && note.Contains("opencl back-end") && note.Contains("the result is the CPU result"), "opencl: the note: " + string.Join(" | ", d.Records.First(x => x.Id == "c").Notes));
+            Assert.True(d.Output.Profile.Exact && d.Output.Profile.Origin == "c", "the pointwise screen ran (profile exact, origin = the kerr element)");
+            Assert.True(d.Output.Ax.SequenceEqual(c.Output.Ax) && d.Output.Profile.Data.SequenceEqual(c.Output.Profile.Data), "the CPU result bit for bit");
+        }
+
         [Test(Category = "gpu", Reference = "the plasma changes the spatial result (so the parity test checks the plasma kernels), and with compute.precision mixed the element runs in double with a note (the plasma kernels exist in double only)", Tolerance = "1e-9")]
         public void SpatialPlasma_ChangesTheField_AndRunsInDoubleUnderMixed()
         {
@@ -716,6 +805,7 @@ namespace UltrafastEngine.Tests
             {
                 ("radial Kerr + Raman plate (24 points)", c => { var (s, r) = GpuSelfTest.Problem("radial", 256, 24, c); return Simulation.Run(s, r); }),
                 ("cartesian Kerr + Raman plate (16 x 16)", c => { var (s, r) = GpuSelfTest.Problem("cartesian", 128, 16, c); return Simulation.Run(s, r); }),
+                ("radial Kerr + Raman plate with a curved front face, n2 x t / d (24 points)", c => CurvedPlate("radial", 256, 24, c)),
                 ("BBO SHG 5 uJ, radial 16 points", c => SpatialCrystal("shg", Radial(16, 400e-6), c, "adaptive", 5e-6)),
                 ("BBO SHG 10 uJ, radial 16 points", c => SpatialCrystal("shg", Radial(16, 400e-6), c, "adaptive", 10e-6)),
                 (StrongRadialShg, c => SpatialCrystal("shg", Radial(16, 400e-6), c)),
