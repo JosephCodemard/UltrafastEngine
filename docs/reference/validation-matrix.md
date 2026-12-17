@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1303 tests** in 142 classes. **980** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **41** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1317 tests** in 144 classes. **991** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **41** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -15,7 +15,7 @@ Every C# test of the engine: **1303 tests** in 142 classes. **980** of them chec
 | [Photo-ionisation and plasma](#birthphasetests) | `BirthPhaseTests` | 7 | 7 |
 | [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 13 | 9 |
 | [Branched systems: ports, graph compiler, interference, loops](#branchingtests) | `BranchingTests` | 19 | 8 |
-| [Kerr lens of the 1-D beam](#carriedbeamelementstests) | `CarriedBeamElementsTests` | 4 | 4 |
+| [Kerr lens of the 1-D beam](#carriedbeamelementstests) | `CarriedBeamElementsTests` | 5 | 5 |
 | [Carried transverse profile through thin elements (area convention, curved interface, coating)](#carriedprofiletests) | `CarriedProfileTests` | 3 | 3 |
 | [Grids: the co-moving frame and the carrier](#carrierframetests) | `CarrierFrameTests` | 5 | 5 |
 | [Carrier-resolved XPW: the vector real-field model with cubic chi(3) anisotropy against the envelope model](#carrierxpwtests) | `CarrierXpwTests` | 7 | 7 |
@@ -111,11 +111,13 @@ Every C# test of the engine: **1303 tests** in 142 classes. **980** of them chec
 | [Fitting plugin: nonlinear operators (kerr, freeCarriers)](#nonlinearoperatortests) | `NonlinearOperatorTests` | 6 | 5 |
 | [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 5 | 5 |
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 11 | 8 |
+| [Overrides: modes add and transform on index and attenuation](#overridemodetests) | `OverrideModeTests` | 9 | 6 |
 | [Pedestal decomposition](#pedestaldecompositiontests) | `PedestalDecompositionTests` | 9 | 9 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
 | [Plugin authoring guide](#pluginauthoringtests) | `PluginAuthoringTests` | 5 | 2 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
+| [Transverse profile between its stored frequencies](#profilespectralinterpolationtests) | `ProfileSpectralInterpolationTests` | 4 | 4 |
 | [Nonlinear envelope propagation](#propagationtests) | `PropagationTests` | 11 | 7 |
 | [Pulse calculator: time-bandwidth product, transform limit, chirp](#pulsecalculatortests) | `PulseCalculatorTests` | 7 | 6 |
 | [Instrument read-outs on the device (FROG, d-scan, cross-correlator)](#readoutdevicetests) | `ReadoutDeviceTests` | 5 | 5 |
@@ -339,6 +341,7 @@ Kerr lens of the 1-D beam.
 | test | reference | tolerance |
 |---|---|---|
 | `Amplifier_WithTheTrackedBeam_UsesTheCarriedKerrLensedBeam` | the same run with modeRadiusM equal to the carried Kerr-lensed beam's radius where the amplifier starts | 1e-9 (the same radius); the compile-time tracked beam differs by more than 5 % in B |
+| `Crystal_BehindAFlatFace_ConvertsTheCarriedReducedQWithItsIndex` | flat front face at normal incidence into BBO (n != 1): the carried beam state is the one outside, and a BeamState holds the reduced q^ = q / n, which a flat face keeps; by hand ABCD in reduced units (waist 100 um at the cell entrance, q^ = i pi w0^2 / lambda; cell L / n; thin lens in air 1 / q^ - n_air / f; gap of air 0.1 m / n_air), q = n_BBO q^ inside, given as the crystal's own beam, gives the same SHG efficiency as the carried beam (Kerr lens negligible: 1.5 fJ) | 1e-6 (the Kerr lens at 1e-9 of the critical power moves q by about 1e-9); treating q^ as q (no factor n) would change the Rayleigh range by 1.66 |
 | `Crystal_WithTheTrackedBeam_UsesTheCarriedKerrLensedBeam` | the same run with the carried Kerr-lensed beam (q at the crystal's entrance, r.CarriedBeams of the gap, as a Gaussian in the crystal's tracking index) given as the crystal's own beam | 1e-9 (the same beam model, so the same arithmetic); the compile-time tracked beam differs by more than 5 % |
 | `ElementsWithTheirOwnBeam_IgnoreTheCarriedBeam` | an element's own beam is kept: a thin lens before it changes the carried beam but not the pulse, so its result must not change | 1e-12; with the tracked beam the same lens change moves the gain medium's B by more than 5 % |
 | `Gain_WithTheTrackedBeam_UsesTheCarriedKerrLensedBeam` | the same run with modeRadiusM equal to the carried Kerr-lensed beam's radius where the medium starts (the radius a 1-D gain medium takes from the tracked beam) | 1e-9 (the same radius); the compile-time tracked beam differs by more than 5 % in B |
@@ -1907,6 +1910,22 @@ Regressions from the open-bug sweep.
 | `SpectrumArrays_AreInGridUnits_AndTheLabelsSayHowToConvert` | Parseval for the engine's unnormalised DFT: E = sum \|A_k\|^2 dt / N = (1/2 pi) integral \|A dt\|^2 d omega; output_ax_* / output_spectrum are in grid units, not sqrt(W) and not per unit omega | 1e-9 |
 | `TiltedPlate_WithoutBeam_HasTheRefractedColoursGdd_AndMatchesTheTrackedBeam` | plane-wave phase of a tilted plate: k_z d with k_z = (w/c) sqrt(n^2 - sin^2 theta), plus the air path to the plane normal to the beam | 1e-4 |
 
+## OverrideModeTests
+
+Overrides: modes add and transform on index and attenuation.
+
+| test | reference | tolerance |
+|---|---|---|
+| `AddConstant_EqualsMaterialWithIndexPlusDn_ThroughBulkPhase` | n + dn: a constant dn added to the index equals a material with index n + dn; group delay grows by dn L / c | 1e-12 of the peak field; group delay 1e-6 |
+| `Attenuation_AddAndTransform_GiveBeerLambert` | Beer-Lambert: energy transmission exp(-alpha L) | 1e-12 |
+| `ModifiedLineIndex_KeepsTheSmoothFrame` | n + dn with dn constant: the same run as a line index with its smooth part raised by dn | 1e-12 of the peak field |
+| `ModifierThatMatchesNothing_Warns_AndAWildcardRuleWarnsOnce` | -- | -- |
+| `Priority_RunBeatsSystemBeatsData_AndModifiersApplyInOrder` | priority run > system > data > default; value = winning replace, then the modifiers by source and file order | -- |
+| `TransformMode_RoundTripsThroughTheSystemFile` | -- | -- |
+| `Transform_NEnginePlusLinearInWavelength_GivesExactlyThatArray` | exact arithmetic: n_engine + lambda_um*0.01 | 1e-15 |
+| `Transform_WithBaseIdentity_EqualsNoOverride` | identity: transform "base" returns the engine's own index | 1e-15 of the peak field |
+| `UnsupportedMode_IsAnErrorListingTheSupportedModes` | -- | -- |
+
 ## PedestalDecompositionTests
 
 Pedestal decomposition.
@@ -1976,6 +1995,17 @@ Polarisation: waveplates, Brewster windows, basis transport.
 | `BrewsterWindow_TransmitsPOnly` | Fresnel equations at Brewster's angle | 1e-10, 1e-09 |
 | `CircularLight_ReflectedAtAnAngle_BecomesElliptical_AsFresnelSays` | Fresnel equations (Born & Wolf 1.5): r_s = (cos i - n cos t)/(cos i + n cos t), r_p = (n cos i - cos t)/(n cos i + cos t); circular light reflected keeps the 90 deg phase but its amplitudes become \|r_p\|, \|r_s\|: \|S3\| = 2\|r_s r_p\|/(r_s^2 + r_p^2), \|S1\| = \|r_s^2 - r_p^2\|/(r_s^2 + r_p^2) | 1e-9 |
 | `Waveplates_RotateAndCirculariseAsExpected` | Jones calculus | 1e-09, 1e-06, 0.1 % |
+
+## ProfileSpectralInterpolationTests
+
+Transverse profile between its stored frequencies.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CurvedInitialProfile_KerrB_MatchesTheClosedForm_AtAnySampleCount` | B-integral of a Gaussian beam with wavefront curvature through a thin Kerr plate, k0 n2 (2 P / (pi w0^2)) integral (w0 / w(z))^2 dz, q(z) = q0 + z, 1 / q0 = 1 / R + 2 i / (k w0^2) (Siegman, Lasers, ch. 17, 20): initialProfile radiusM 5 mm, radiusOfCurvatureM 0.18 m, n = 1.5, d = 0.5 mm, 100 fs; with 24 and 192 stored frequencies the same B | 1e-3 (reached: -3.4e-4 at 24, 48 and 192 samples, the radial sampling of the 192-point grid (-1e-5 on 512 points); before the fix +4.9 % at 48 samples) |
+| `CurvedPlate_SpatialOnAxisB_EqualsTheOneDimensionalB_AtTheDefaultSamples` | on the axis a plano-convex piece is d thick: the spatial element's B (thickness-scaled n2, the profile built from the tracked beam behind the curved front face, R = 0.06 m, w = 5 mm, d = 0.5 mm, 100 fs) equals the 1-D element's B with the same tracked beam | 1e-3 (reached: 3e-6 at 24, 48 and 192 samples on the 192-point grid; before the fix +4.9 % at 48 and +18 % at 24); 24 samples warn and name transverse.spectralSamples |
+| `Interpolate_PhaseLinearInFrequency_IsExact` | a phase linear in omega, phi_m(omega) = tau_m (omega - omega0), with steps up to 2.5 rad between samples and a magnitude that changes linearly: the magnitude-and-phase interpolation reproduces it between the samples; the straight line between the phasors does not (it loses \|P\| as cos(delta / 2) at t = 1/2) | 1e-12 (round-off); the straight line is off by more than 10 % at the largest step |
+| `SpectralPhaseStep_OfACurvedGaussian_MatchesTheClosedForm` | phase step of the curvature phase k(omega) r^2 / 2R between stored frequencies d_omega apart: n r^2 d_omega / (2 c R); its rms over the weights \|P\|^2 of a Gaussian of radius w (r^2 has rms w^2 / sqrt 2) is n w^2 d_omega / (2 sqrt 2 c R); the interpolation error (in magnitude and phase) of a phase linear in omega is 0 | 2e-3 (the radial quadrature of r^4 on 256 points to 4.5 w; the step, 0.25 rad, stays below pi over the beam); 1e-12 |
 
 ## PropagationTests
 

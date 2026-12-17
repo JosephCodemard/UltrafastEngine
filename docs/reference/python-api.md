@@ -530,7 +530,9 @@ An instrument (docs/reference/instruments.md). Keyword arguments are its paramet
 
 Where a curve instrument takes its readings (docs/reference/instruments.md#axis-where-readings-are-taken): explicit ``values`` (e.g. your spectrometer's pixel wavelengths) or ``start``/``stop`` with ``step`` or ``points``, each reading integrating over ``bin_width`` (a number or "pixel") and blurred by a Gaussian ``resolution`` (FWHM). SI units of the axis (m for wavelengths, s for delays). Use as ``instrument("spectrometer", axis=axis(...))``.
 
-### `override(target: str, prop: str, model: Any = None, value: Any = None, mode: str = 'replace') -> dict`
+### `override(target: str, prop: str, model: Any = None, value: Any = None, mode: str = 'replace') -> 'T.Override'`
+
+One override rule (docs/reference/models.md#overrides). ``target``: "material:NAME", "element:ID" (``*`` wildcard), "type:TYPE" or "global"; ``prop``: the property ("index", "attenuation", "n2", "timeResponse", ...); ``model`` / ``value``: the new model or value (an object with ``kind``, an expression string, "@callback" or a number). ``mode``: "replace" (default), "add" (an added time response or filter; base + model for a material index or attenuation) or "transform" (an expression of ``base``, the engine's own value, alias ``n_engine`` for an index and ``alpha_engine`` for an attenuation), e.g. ``override("material:FusedSilica", "index", "n_engine + lambda_um*0.01", mode="transform")``.
 
 ### `physics(*, beam_tracking: Any = None, spatio_temporal: Any = None, transverse: Optional[Mapping[str, Any]] = None, **extra) -> 'T.Physics'`
 

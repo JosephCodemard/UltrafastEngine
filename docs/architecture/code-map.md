@@ -21,7 +21,7 @@ Paths are under `src/UltrafastEngine.Core/` unless stated. Line counts change; u
 | `Specs/` | `RunSpec` | a `run.json` in memory |
 | `Pulses/` | `PulseSpec`, `PulseField`, `FrequencyGrid`, `GridResampler` | input pulses; a field on a grid; moving between grids |
 | `Pulses/Pedestals.cs`, `Pulses/MeasuredSpectrumPreparation.cs` | | input pedestals (replica, ASE, phase noise, exponential, measured contrast trace); cleaning of a measured input spectrum (sort, merge, background, deconvolution, Gaussian tails) |
-| `Models/` | `ModelRegistry`, `ModelSpec`, `Expression`, `SpatialFields` | the replaceable models (index, beam, filter, responses), expressions, position-dependent fields |
+| `Models/` | `ModelRegistry`, `ModelSpec`, `Expression`, `Modifiers`, `SpatialFields` | the replaceable models (index, beam, filter, responses), override modes, expressions, position-dependent fields |
 | `Serialization/` | | JSON with comments, `.npz` reading and writing |
 | `Schema/` | `ComponentSpec`, `OptionRegistry`, `Validator`, `Migrations` | declarations of every key and port; generators of docs and JSON schemas; upgrades of old files |
 
@@ -117,6 +117,7 @@ The sections above describe the main flow. These tables name the remaining files
 | `Models/Interfaces.cs` | the extension points: `IRefractiveIndex`, `IAttenuation`, `ITimeDomainResponse`, `IDispersiveResponse`, `ISpectralFilter` and the others |
 | `Models/ModelSpec.cs`, `ModelRegistry.cs` | where a model value came from (system data, system override, run override) and the creation of model instances, with user callbacks |
 | `Models/Expression.cs` | compiled, vectorised math expressions such as `n2*I + 1e-4*sin(...)` |
+| `Models/Modifiers.cs` | override rules in mode `add` or `transform`: `ValueModifier` (base + model, or an expression of `base`) and the wrappers `ModifiedIndex` and `ModifiedAttenuation`, which keep the base's `IAttenuation` / `ISmoothIndex` |
 | `Models/SpatialFields.cs` | a scalar that varies with position in an element, `f(x, y, z)` |
 | `Physics/ModelImplementations.cs` | the built-in models behind those interfaces: expression and callback responses, two-photon absorption, extra Kerr terms, table and expression filters |
 | `Physics/CoatingNonlinearSegment.cs` | `CoatingNonlinearSegment`, `CoatingSolution` | the nonlinear coating of one reflection or one face crossing (`Transmission`; Level 1 Kerr with n2 Leff(omega), Level 1.5 or Level 1 free carriers, Level 1 only in transmission), the per-compile caches and counters, the validity warnings, `RunPointwise` (the pointwise screen on a carried profile); run by a core mirror or face (`coating.nonlinear`) and by the fitting plugin's `coating` operator |

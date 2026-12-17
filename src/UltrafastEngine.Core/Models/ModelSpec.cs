@@ -111,6 +111,10 @@ namespace UltrafastEngine.Models
         public override string ToString() => Describe();
     }
 
+    /// <summary>How an override rule acts: <see cref="Replace"/> the value, <see cref="Add"/> a model to it, or <see cref="Transform"/> it
+    /// with a function of the engine's own value (<c>base</c>).</summary>
+    public enum OverrideMode { Replace = 0, Add = 1, Transform = 2 }
+
     /// <summary>One line of the provenance report: which model/value was finally used for a target+property, and why.</summary>
     public sealed class ProvenanceEntry
     {
@@ -179,8 +183,9 @@ namespace UltrafastEngine.Models
     /// An override rule: <c>{"target": "element:plate1", "property": "timeResponse", "model": {...}}</c>.
     /// Targets: <c>material:NAME</c>, <c>element:ID</c>, <c>element:*</c> (all elements), <c>type:bulk</c> (all
     /// elements of a type), or <c>global</c>. Properties are listed in docs/reference/models.md.
-    /// <c>"mode": "replace"</c> (default) or <c>"add"</c> (for additive properties such as timeResponse and
-    /// filter: the model is applied in addition to the existing ones).
+    /// <c>"mode"</c>: <c>"replace"</c> (default), <c>"add"</c> (the model is applied in addition: an added time response or filter,
+    /// or base + model for an index or an attenuation) or <c>"transform"</c> (the model is a function of the engine's own value
+    /// <c>base</c>). <see cref="SupportedModes"/> says which modes a property takes; another mode is an error.
     /// </summary>
     public sealed class OverrideRule
     {
@@ -188,9 +193,48 @@ namespace UltrafastEngine.Models
         public string Property { get; set; }
         public ModelSpec Model { get; set; }
         public JsonValue RawValue { get; set; }
-        public bool Additive { get; set; }
+        public OverrideMode Mode { get; set; }
+        /// <summary>Old name of <c>Mode == OverrideMode.Add</c> (kept for callers that set it).</summary>
+        public bool Additive { get => Mode == OverrideMode.Add; set => Mode = value ? OverrideMode.Add : OverrideMode.Replace; }
+        /// <summary>Position of the rule in the order it was added to its <see cref="OverrideSet"/> (system file first, then run spec).</summary>
+        public int Order { get; internal set; }
         public ModelSource Source { get; set; }
         public string Origin { get; set; }
+
+        /// <summary>The JSON name of a mode: "replace", "add" or "transform".</summary>
+        public static string ModeName(OverrideMode m) => m == OverrideMode.Add ? "add" : m == OverrideMode.Transform ? "transform" : "replace";
+
+        /// <summary>Parse a mode name (case-insensitive); an unknown name is an error that lists the three.</summary>
+        public static OverrideMode ParseMode(string s, string origin)
+        {
+            switch ((s ?? "replace").Trim().ToLowerInvariant())
+            {
+                case "replace": return OverrideMode.Replace;
+                case "add": return OverrideMode.Add;
+                case "transform": return OverrideMode.Transform;
+                default: throw new JsonException(origin + ": unknown override mode \"" + s + "\". Modes: replace, add, transform.");
+            }
+        }
+
+        /// <summary>The modes a property takes: index and attenuation (material) take replace, add and transform; timeResponse and filter
+        /// take replace and add; every other property takes replace only.</summary>
+        public static OverrideMode[] SupportedModes(string property)
+        {
+            if (string.Equals(property, "index", StringComparison.OrdinalIgnoreCase) || string.Equals(property, "attenuation", StringComparison.OrdinalIgnoreCase))
+                return new[] { OverrideMode.Replace, OverrideMode.Add, OverrideMode.Transform };
+            if (string.Equals(property, "timeResponse", StringComparison.OrdinalIgnoreCase) || string.Equals(property, "filter", StringComparison.OrdinalIgnoreCase))
+                return new[] { OverrideMode.Replace, OverrideMode.Add };
+            return new[] { OverrideMode.Replace };
+        }
+
+        /// <summary>Throw a <see cref="ModelException"/> when this rule's mode is not one its property takes; the message lists the supported modes.</summary>
+        public void CheckMode()
+        {
+            var ok = SupportedModes(Property);
+            if (Array.IndexOf(ok, Mode) >= 0) return;
+            throw new ModelException("Override " + Target + " / " + Property + " (" + Origin + "): mode \"" + ModeName(Mode) + "\" is not supported for "
+                + Property + ". Supported modes: " + string.Join(", ", ok.Select(ModeName)) + ".");
+        }
 
         public static OverrideRule FromJson(JsonObject o, ModelSource source, string origin)
         {
@@ -198,7 +242,7 @@ namespace UltrafastEngine.Models
             {
                 Target = o.GetRequiredString("target", origin),
                 Property = o.GetRequiredString("property", origin),
-                Additive = string.Equals(o.GetString("mode", "replace"), "add", StringComparison.OrdinalIgnoreCase),
+                Mode = ParseMode(o.GetString("mode", "replace"), origin),
                 Source = source,
                 Origin = origin
             };
@@ -231,8 +275,8 @@ namespace UltrafastEngine.Models
         private readonly List<OverrideRule> _rules = new List<OverrideRule>();
         public IReadOnlyList<OverrideRule> Rules => _rules;
 
-        public void Add(OverrideRule r) => _rules.Add(r);
-        public void AddRange(IEnumerable<OverrideRule> rs) { foreach (var r in rs) _rules.Add(r); }
+        public void Add(OverrideRule r) { r.Order = _rules.Count; _rules.Add(r); }
+        public void AddRange(IEnumerable<OverrideRule> rs) { foreach (var r in rs) Add(r); }
 
         public static List<OverrideRule> Parse(JsonArray arr, ModelSource source, string origin)
         {
@@ -248,7 +292,7 @@ namespace UltrafastEngine.Models
             OverrideRule best = null;
             foreach (var r in _rules)
             {
-                if (r.Additive || !string.Equals(r.Property, property, StringComparison.OrdinalIgnoreCase) || !r.Matches(kind, id, type)) continue;
+                if (r.Mode != OverrideMode.Replace || !string.Equals(r.Property, property, StringComparison.OrdinalIgnoreCase) || !r.Matches(kind, id, type)) continue;
                 if (best == null || r.Source >= best.Source) best = r;
             }
             return best;
@@ -256,8 +300,14 @@ namespace UltrafastEngine.Models
 
         /// <summary>All add-mode rules for a property, in source order (system file before run spec).</summary>
         public IEnumerable<OverrideRule> FindAdditive(string kind, string id, string type, string property) =>
-            _rules.Where(r => r.Additive && string.Equals(r.Property, property, StringComparison.OrdinalIgnoreCase) && r.Matches(kind, id, type))
-                  .OrderBy(r => r.Source);
+            _rules.Where(r => r.Mode == OverrideMode.Add && string.Equals(r.Property, property, StringComparison.OrdinalIgnoreCase) && r.Matches(kind, id, type))
+                  .OrderBy(r => r.Source).ThenBy(r => r.Order);
+
+        /// <summary>All add- and transform-mode rules (the modifiers) for a property, ordered by source (lowest first) and then by the order
+        /// they were written. The value of the property is the winning replace rule (or the default) with each modifier applied in this order.</summary>
+        public List<OverrideRule> FindModifiers(string kind, string id, string type, string property) =>
+            _rules.Where(r => r.Mode != OverrideMode.Replace && string.Equals(r.Property, property, StringComparison.OrdinalIgnoreCase) && r.Matches(kind, id, type))
+                  .OrderBy(r => r.Source).ThenBy(r => r.Order).ToList();
 
         /// <summary>Rules that never matched anything (reported as warnings -- usually a typo in an id).</summary>
         public List<OverrideRule> Unused(Func<OverrideRule, bool> wasUsed) => _rules.Where(r => !wasUsed(r)).ToList();

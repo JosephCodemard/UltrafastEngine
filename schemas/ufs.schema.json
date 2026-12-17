@@ -349,8 +349,8 @@
         },
         "mode": {
           "type": "string",
-          "enum": ["replace", "add"],
-          "description": "replace, or add (time responses and filters) Default: replace."
+          "enum": ["replace", "add", "transform"],
+          "description": "replace (the model is the value); add (the model is added: an extra time response or filter, or base + model for a material index or attenuation); transform (an expression of base, the engine's own value: material index and attenuation). Another mode on a property is an error that lists its modes Default: replace."
         },
         "source": {
           "type": "string",

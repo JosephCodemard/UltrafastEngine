@@ -180,6 +180,8 @@ namespace UltrafastEngine.Engine
         {
             public SystemDescription Sys; public RunSpec Run; public ModelRegistry Reg; public OverrideSet Ov; public CompiledRun Out;
             public HashSet<OverrideRule> Used = new HashSet<OverrideRule>();
+            /// <summary>Modifier rules (add / transform) already reported with "User override active" (one warning per rule).</summary>
+            public HashSet<OverrideRule> ModifierWarned = new HashSet<OverrideRule>();
             public BasisTracker Basis = new BasisTracker();
             public Material EnvAir;
             public bool AirReferenced;
@@ -328,6 +330,7 @@ namespace UltrafastEngine.Engine
             var c = new Ctx { Sys = sys, Run = run, Reg = registry, Ov = new OverrideSet(), Out = new CompiledRun { System = sys, Run = run, Registry = registry } };
             c.Ov.AddRange(sys.Overrides);
             c.Ov.AddRange(run.Overrides);
+            foreach (var r in c.Ov.Rules) r.CheckMode();   // a mode the property does not take (transform on timeResponse, add on n2) is an error
             c.Out.Notes.AddRange(sys.MigrationNotes);
             c.Out.Notes.AddRange(run.MigrationNotes);
             // unknown keys (typos, options of another element type) against the option registry
@@ -632,11 +635,12 @@ namespace UltrafastEngine.Engine
             return m;
         }
 
-        /// <summary>Material-targeted overrides (rules that name <paramref name="ruleName"/>), lowest source first so higher sources win.</summary>
+        /// <summary>Material-targeted overrides (rules that name <paramref name="ruleName"/>): the replace rules lowest source first so higher
+        /// sources win, then the add / transform rules of index and attenuation on top of the result (docs/reference/models.md#modes).</summary>
         private static void ApplyMaterialOverrides(Ctx c, Material m, string ruleName)
         {
             string name = ruleName;
-            foreach (var r in c.Ov.Rules.Where(r => r.Matches("material", name, null)).OrderBy(r => r.Source))
+            foreach (var r in c.Ov.Rules.Where(r => r.Mode == OverrideMode.Replace && r.Matches("material", name, null)).OrderBy(r => r.Source).ThenBy(r => r.Order))
             {
                 var o = new JsonObject();
                 string key = r.Property;
@@ -644,6 +648,26 @@ namespace UltrafastEngine.Engine
                 else o.Set(key, r.RawValue);
                 MaterialLibrary.Apply(m, o, c.Reg, r.Source, r.Origin);
                 c.Used.Add(r);
+            }
+            foreach (var prop in new[] { "index", "attenuation" })
+            {
+                var rules = c.Ov.FindModifiers("material", name, null, prop);
+                if (rules.Count == 0) continue;
+                var mods = rules.Select(r => ValueModifier.Create(r, prop, c.Reg)).ToList();
+                var top = rules.OrderBy(r => r.Source).ThenBy(r => r.Order).Last();
+                (string Value, ModelSource Source, string Origin) had = m.Provenance.TryGetValue(prop, out var p0) ? p0 : (prop == "index" ? m.Index.Description : m.Attenuation?.Description ?? "none", ModelSource.MaterialDefault, "built-in library");
+                string desc;
+                if (prop == "index") { m.Index = ModifiedIndex.Wrap(m.Index, mods); desc = m.Index.Description; }
+                else { m.Attenuation = ModifiedAttenuation.Wrap(m.Attenuation, mods); desc = m.Attenuation.Description; }
+                // the modified value takes the highest source of its parts: a modified index from an override beats traced group-delay data
+                var src = had.Source > top.Source ? had.Source : top.Source;
+                m.Provenance[prop] = (desc, src, string.Join("; ", new[] { had.Origin }.Concat(rules.Select(r => r.Origin))));
+                foreach (var r in rules)
+                {
+                    c.Used.Add(r);
+                    if (c.ModifierWarned.Add(r))
+                        c.Out.Warnings.Add("User override active: " + r.Target + " / " + r.Property + " (" + OverrideRule.ModeName(r.Mode) + ", " + r.Origin + ") on material " + (m.Name ?? name) + ": " + desc + ".");
+                }
             }
         }
 

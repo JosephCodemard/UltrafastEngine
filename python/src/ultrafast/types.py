@@ -5690,8 +5690,8 @@ class Override(TypedDict, total=False):
     """New value (numbers may carry a unit string: "2.2E-20 m^2/W")"""
     model: Any
     """New model (an object with kind, an expression, or "@callback")"""
-    mode: Literal["replace", "add"]
-    """replace, or add (time responses and filters) Default: replace."""
+    mode: Literal["replace", "add", "transform"]
+    """replace (the model is the value); add (the model is added: an extra time response or filter, or base + model for a material index or attenuation); transform (an expression of base, the engine's own value: material index and attenuation). Another mode on a property is an error that lists its modes Default: replace."""
     source: str
     """Provenance label"""
     origin: str

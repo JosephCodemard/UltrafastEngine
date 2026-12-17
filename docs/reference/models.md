@@ -45,7 +45,7 @@ and defaults in the generated [options reference](options.md#model-kinds). One o
 
 | category | variables |
 |---|---|
-| index, attenuation | `omega` (rad/s), `lambda` (m), `lambda_um`, `lambda_nm`, `nu` (Hz) |
+| index, attenuation | `omega` (rad/s), `lambda` (m), `lambda_um`, `lambda_nm`, `nu` (Hz); in an override in mode `add` or `transform` also `base` (the engine's own value: the index, or the attenuation in 1/m), with the alias `n_engine` for an index and `alpha_engine` for an attenuation ([Modes](#modes)) |
 | filter | `omega`, `lambda`, `lambda_um`, `lambda_nm`, `domega` (= omega − omega0), `omega0` (the spec's `omega0` or `centerWavelengthM`, else the run's carrier) |
 | timeResponse | `t` (co-moving time, s), `t_lab` (lab time, s), `t_arrival` (s), `z` (m from the element start), `L` (element length, m), `I`, `Ix`, `Iy` (cycle-averaged intensity, W/m²), `I_inst` (instantaneous intensity; equal to `I` in the envelope model), `E` (real field in √W units, so that `I_inst` = E²/Aeff; 0 in the envelope model, undefined on spatial grids), `omega0`, `lambda0` (the pulse carrier, rad/s and m: the requested carrier, not the snapped centre of the frequency lattice), `Aeff` (m²), `x`, `y`, `r`, `theta` (position of the grid point on spatial models, 0 in 1-D), `spatial` (1 on spatial grids), `F` (running fluence ∫I dt, J/m²) |
 | beam | `z` (m) |
@@ -112,7 +112,7 @@ every nonlinear element. They are a list under `"overrides"` in the system file 
   only). `NAME` and `ID` may be `*` (all) or end in `*` (a prefix). Names, ids, types and properties match regardless
   of case.
 * **Value.** `value` or `model` (the same thing, in any form of the table under [Keys](#keys)). `mode` is `replace`
-  (default) or `add`; `add` exists for `timeResponse` and `filter` (an added filter acts after the element).
+  (default), `add` or `transform`: see [Modes](#modes).
 * **Element properties.** The keys an element's compiler reads through the override lookup: the numeric keys
   (`lengthM`, `aoiDeg`, `n2`, `semiDiameterM`, `focalLengthM`, `thicknessM`, ...), `material`, `beam`, `coating`,
   `raman`, `selfSteepening`, `timeResponse`, `filter`, `enabled`, `nonlinear`, `replaceKerr`, `transverse`,
@@ -126,6 +126,50 @@ every nonlinear element. They are a list under `"overrides"` in the system file 
   of the traced group delay (`dispersionSource: "data"` keeps the data).
 * **Unmatched rules** give a warning: `Override element:typo / n2 (...) matched nothing.`, or `material not used in this
   system` for a material rule.
+
+### Modes
+<span id="mode"></span>
+
+`mode` says how a rule acts on the value the engine would otherwise use (its **base**: the material's own model, or the
+winning `replace` rule).
+
+| mode | result | properties |
+|---|---|---|
+| `replace` (default) | the model is the value | every property |
+| `add` | base + model; for `timeResponse` and `filter`, the model acts in addition to the others | material `index`, `attenuation`; `timeResponse`, `filter` |
+| `transform` | the model, an expression of `base` | material `index`, `attenuation` |
+
+Another mode on a property is an error that lists the modes it takes, for example `mode "transform" is not supported
+for timeResponse. Supported modes: replace, add.` An unknown mode name is an error too.
+
+* **`add`** takes an expression (which may read `base`) or any kind of the category, whose value is the amount added:
+  `{"kind": "constant", "value": 1e-3}` (or just `1e-3`) adds Δn = 0.001 at every frequency, a `table` with `n` adds a
+  tabulated Δn(λ), a `sellmeier` adds its n(λ). For an attenuation the amount is in 1/m; a material without an
+  attenuation has base 0.
+* **`transform`** takes an expression of `base` (alias `n_engine` for an index, `alpha_engine` for an attenuation)
+  and the spectral variables of [Expression variables](#expression-variables). `"base"` gives the engine's value
+  unchanged.
+* **Order.** The value is the winning `replace` rule (or the default), then every `add` and `transform` rule of that
+  target and property in order: system file before run spec, and within one file in the order written. All of them
+  apply, not only the highest.
+* **What follows the index.** A modified index is the material's index everywhere the material is used. It keeps the
+  absorption of a model that gives both (gas lines, a refractiveindex.info page with k) unchanged, and an index with
+  narrow lines keeps its smooth part as the frame reference, with the same modifiers applied to it. Like a replaced
+  index, a modified one makes bulk elements of that material use the material model instead of traced group delay.
+* **Report.** The provenance value reads `<base> + <mode> <model>` (for example `<the material's index> + add
+  constant 0.001`), with the source of the highest rule. Every `add` or `transform` rule that acts gives one warning:
+  `User override active: material:FusedSilica / index (add, run spec overrides[0]) on material FusedSilica: ...`.
+
+```jsonc
+"overrides": [
+  { "target": "material:FusedSilica", "property": "index", "mode": "add", "value": 1e-3 },
+  { "target": "material:FusedSilica", "property": "index", "mode": "transform", "model": "n_engine + lambda_um*0.01" },
+  { "target": "material:N-BK7", "property": "attenuation", "mode": "transform", "model": "alpha_engine*2" }
+]
+```
+
+In `add` mode a callback model is a registered index callback whose output is the amount added; `transform` takes an
+expression only.
 
 ### Provenance
 
@@ -150,6 +194,11 @@ may also list the lower-priority candidates it shadowed (`shadowed`) and, for a 
   (`PropagationTests.TimeResponse_CallbackAndExpressionReproduceBuiltInKerr`); a lab-time phase modulation gives
   Bessel sidebands J_n(m) (`PropagationTests.TimeResponse_LabTimeModulationCreatesBesselSidebands`); the position and
   fluence variables (`LaserTests.ExpressionResponse_SeesPositionAndFluence`).
+* Modes: `transform` with `base` equals no override (1e-15 of the field); a constant dn in `add` mode equals a material
+  written as n + dn (1e-12 of the field) and adds dn L / c of group delay; `n_engine + lambda_um*0.01` is that array
+  (1e-15); the order and priority of replace and modifier rules; attenuation `add` / `transform` give exp(-α L)
+  absorption (1e-12); unsupported modes are errors; an index with narrow lines keeps its smooth frame
+  (`OverrideModeTests`).
 * Expressions: precedence, functions, parameters and errors (`FoundationTests.Expression_PrecedenceFunctionsAndErrors`);
   the device kernels of `expression`, `twoPhotonAbsorption` and `kerr` against the CPU to 1e-9
   (`GpuTests.ExpressionResponses_CompiledToKernels_MatchTheCpu`).
@@ -163,3 +212,6 @@ may also list the lower-priority candidates it shadowed (`shadowed`) and, for a 
 * A replace-mode `timeResponse` override also removes the element's own added responses; to keep them, use `add` and
   `"replaceKerr": true`.
 * A material override on a property that materials do not have is ignored without a warning.
+* `add` and `transform` exist only for a material's `index` and `attenuation` (and `add` for `timeResponse` and
+  `filter`); n2, field profiles and the Raman response take `replace` only. A transform cannot be a callback yet.
+* A material override does not reach the gas that `environment` or a gap's own `air` block puts in an element.

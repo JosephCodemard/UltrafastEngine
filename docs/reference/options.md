@@ -2424,7 +2424,7 @@ One override (docs/reference/models.md#overrides).
 | `property` | string |  |  | Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, enabled, ...) **Required.** |
 | `value` | any |  |  | New value (numbers may carry a unit string: "2.2E-20 m^2/W") |
 | `model` | any |  |  | New model (an object with kind, an expression, or "@callback") |
-| `mode` | `"replace"` \| `"add"` |  | replace | replace, or add (time responses and filters) |
+| `mode` | `"replace"` \| `"add"` \| `"transform"` |  | replace | replace (the model is the value); add (the model is added: an extra time response or filter, or base + model for a material index or attenuation); transform (an expression of base, the engine's own value: material index and attenuation). Another mode on a property is an error that lists its modes |
 | `source` | string |  |  | Provenance label |
 | `origin` | string |  |  | Provenance detail |
 

@@ -187,7 +187,7 @@ Only wheels are published, **no sdist** (the package needs the compiled engine),
 The extras pin the plugin wheels at exactly the core's version; `UF_WHEEL_VERSION` rewrites the pins with the version (`build/package.py _pyproject`).
 `ultrafast_plugins` is a namespace package (no `__init__.py`), so each wheel owns only its own folder and `pip uninstall` is clean.
 Measured for 1.0.0 (compressed): core 2.0 MB; ao 0.04, coatings 0.08, fitting 0.13, gpu 0.17, hitran 0.03, twin 0.03, zemax 0.06 MB.
-The NativeAOT platform wheels (`python-native`) stay release assets: pip users need the .NET 10 runtime **[owner decision P1, default]**.
+The NativeAOT platform wheels (`python-native`) stay release assets: pip users need the .NET 10 runtime.
 **Yanking:** yank a version on all eight projects together (the exact pins make a set); prefer fixing forward.
 **Check the wheels locally** (fresh virtual environments, no checkout on the path):
 `python build/package.py --python --plugins all --platform portable --no-archive --out dist`, then
