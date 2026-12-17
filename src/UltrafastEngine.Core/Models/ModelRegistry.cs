@@ -18,13 +18,17 @@ namespace UltrafastEngine.Models
     /// reg.Register&lt;IRefractiveIndex&gt;("index", "myGlass", (spec, r) =&gt; new MyGlassIndex(spec.GetRequired("temperatureK")));
     /// </code>
     /// Callbacks (from C#, Python or C) are registered by name and referenced from JSON as
-    /// <c>{"kind":"callback","name":"..."}</c> or the shorthand string <c>"@name"</c>.
+    /// <c>{"kind":"callback","name":"..."}</c> or the shorthand string <c>"@name"</c>. A model function
+    /// (<see cref="RegisterFunction"/>, one signature for index, attenuation, n2, field and delayedResponse) is looked up before the
+    /// older per-category delegates (<see cref="RegisterCallback"/>), which keep working.
+    /// Each run uses its own fork (<see cref="Fork"/>), so registering on one run does not reach another.
     /// </summary>
     public sealed class ModelRegistry
     {
         private readonly Dictionary<string, Dictionary<string, Func<ModelSpec, ModelRegistry, object>>> _factories =
             new Dictionary<string, Dictionary<string, Func<ModelSpec, ModelRegistry, object>>>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Delegate> _callbacks = new Dictionary<string, Delegate>(StringComparer.Ordinal);
+        private readonly Dictionary<string, (ModelFunction Fn, ModelFunctionFlags Flags)> _functions = new Dictionary<string, (ModelFunction, ModelFunctionFlags)>(StringComparer.Ordinal);
 
         /// <summary>A time constant of a Raman model: the key with the unit in its name ("tau1S") or, for a model built by hand, the old one ("tau1").</summary>
         internal static double TauOf(ModelSpec s, string old, double fallback, bool required = false)
@@ -79,13 +83,30 @@ namespace UltrafastEngine.Models
 
         public bool IsCarrierResolved(string name) => name != null && _carrierResolved.Contains(name);
 
-        public bool HasCallback(string name) => _callbacks.ContainsKey(name);
-        public IEnumerable<string> CallbackNames => _callbacks.Keys;
+        /// <summary>Register a model function under <paramref name="name"/> (replaces a function of that name). It serves every
+        /// category that takes a function (index, attenuation, n2, field, delayedResponse) in replace, add or transform mode, and is found
+        /// before an older callback of the same name. The function may be called from several threads at once: it must be reentrant.</summary>
+        public void RegisterFunction(string name, ModelFunction fn, ModelFunctionFlags flags = ModelFunctionFlags.None)
+        {
+            if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Model function name must be non-empty.");
+            _functions[name] = (fn ?? throw new ArgumentNullException(nameof(fn)), flags);
+            if ((flags & ModelFunctionFlags.CarrierResolved) != 0) _carrierResolved.Add(name);
+        }
+
+        /// <summary>The model function registered under <paramref name="name"/>, if any.</summary>
+        public bool TryGetFunction(string name, out ModelFunction fn, out ModelFunctionFlags flags)
+        {
+            if (name != null && _functions.TryGetValue(name, out var f)) { fn = f.Fn; flags = f.Flags; return true; }
+            fn = null; flags = ModelFunctionFlags.None; return false;
+        }
+
+        public bool HasCallback(string name) => _callbacks.ContainsKey(name) || _functions.ContainsKey(name);
+        public IEnumerable<string> CallbackNames => _callbacks.Keys.Concat(_functions.Keys.Where(k => !_callbacks.ContainsKey(k)));
 
         public T GetCallback<T>(string name, string origin) where T : Delegate
         {
             if (!_callbacks.TryGetValue(name ?? "", out var d))
-                throw new ModelException(origin + ": no callback named \"" + name + "\" is registered" + (_callbacks.Count == 0 ? " (none are)." : " (registered: " + string.Join(", ", _callbacks.Keys) + ")."));
+                throw new ModelException(origin + ": no callback named \"" + name + "\" is registered" + (!CallbackNames.Any() ? " (none are)." : " (registered: " + string.Join(", ", CallbackNames) + ")."));
             if (d is T t) return t;
             throw new ModelException(origin + ": callback \"" + name + "\" has type " + d.GetType().Name + ", but this property needs a " + typeof(T).Name + ".");
         }
@@ -96,6 +117,7 @@ namespace UltrafastEngine.Models
             var r = new ModelRegistry();
             foreach (var kv in _factories) r._factories[kv.Key] = new Dictionary<string, Func<ModelSpec, ModelRegistry, object>>(kv.Value, StringComparer.OrdinalIgnoreCase);
             foreach (var kv in _callbacks) r._callbacks[kv.Key] = kv.Value;
+            foreach (var kv in _functions) r._functions[kv.Key] = kv.Value;
             foreach (var n in _carrierResolved) r._carrierResolved.Add(n);
             return r;
         }
@@ -158,7 +180,9 @@ namespace UltrafastEngine.Models
             r.Register<IRefractiveIndex>("index", "expression", (s, _) => s.Json.Has("exprIm")
                 ? (IRefractiveIndex)new ComplexExpressionIndex(s.Json.GetString("expr") ?? s.Json.GetString("exprRe") ?? throw new ModelException(s.Origin + ": an index expression needs \"expr\" (the real part n); \"exprIm\" gives k."), s.Json.GetString("exprIm"), s.Params())
                 : new ExpressionIndex(s.Json.GetRequiredString("expr", s.Origin), s.Params()));
-            r.Register<IRefractiveIndex>("index", "callback", (s, reg) => new CallbackIndex(s.Json.GetString("name"), reg.GetCallback<IndexCallback>(s.Json.GetString("name"), s.Origin)));
+            r.Register<IRefractiveIndex>("index", "callback", (s, reg) => reg.TryGetFunction(s.Json.GetString("name"), out var fn, out var fl)
+                ? FunctionIndex.Create(s.Json.GetString("name"), Checked(fn, fl, s, ModelCategory.Index), fl, s.Params())
+                : new CallbackIndex(s.Json.GetString("name"), reg.GetCallback<IndexCallback>(s.Json.GetString("name"), s.Origin)));
             r.Register<IRefractiveIndex>("index", "ciddor", (s, _) => new CiddorAirIndex(s.GetDouble("temperatureC", 20), s.GetDouble("pressurePa", 101325), s.GetDouble("humidity", 0), s.GetDouble("co2ppm", 450)));
             r.Register<IRefractiveIndex>("index", "gas", (s, _) => new GasIndex(s.Json.GetRequiredString("species", s.Origin), s.GetDouble("pressureBar", 1.0), s.GetDouble("temperatureK", 293.15)));
             r.Register<IRefractiveIndex>("index", "refractiveindex", (s, _) => new RefractiveIndexInfoIndex(RefractiveIndexInfoPage.Load(s.Json.GetString("page") ?? s.Json.GetRequiredString("file", s.Origin)),
@@ -183,7 +207,9 @@ namespace UltrafastEngine.Models
                 return new TableAttenuation(w, a);
             });
             r.Register<IAttenuation>("attenuation", "expression", (s, _) => new FunctionAttenuation(new ExpressionIndex(s.Json.GetRequiredString("expr", s.Origin), s.Params())));
-            r.Register<IAttenuation>("attenuation", "callback", (s, reg) => new FunctionAttenuation(new CallbackIndex(s.Json.GetString("name"), reg.GetCallback<IndexCallback>(s.Json.GetString("name"), s.Origin))));
+            r.Register<IAttenuation>("attenuation", "callback", (s, reg) => reg.TryGetFunction(s.Json.GetString("name"), out var fn, out var fl)
+                ? new FunctionAttenuationModel(s.Json.GetString("name"), Checked(fn, fl, s, ModelCategory.Attenuation), fl, s.Params())
+                : (IAttenuation)new FunctionAttenuation(new CallbackIndex(s.Json.GetString("name"), reg.GetCallback<IndexCallback>(s.Json.GetString("name"), s.Origin))));
 
             // ---- delayed (Raman) response
             r.Register<IDelayedResponse>("delayedResponse", "none", (s, _) => null);
@@ -214,6 +240,13 @@ namespace UltrafastEngine.Models
             });
             r.Register<IDelayedResponse>("delayedResponse", "callback", (s, reg) =>
             {
+                if (reg.TryGetFunction(s.Json.GetString("name"), out var fn, out var fl))
+                {
+                    Checked(fn, fl, s, ModelCategory.DelayedResponse);
+                    var p = s.Params();
+                    return Split(new FunctionDelayedResponse("model function @" + s.Json.GetString("name"), t => ModelFunctions.Invoke(fn, fl, ModelCategory.DelayedResponse, OverrideMode.Replace, t.Length, null, null,
+                        new Dictionary<string, double[]>(StringComparer.Ordinal) { { "t", t } }, p, null).OutRe), s, 0);
+                }
                 var cb = reg.GetCallback<ArrayCallback>(s.Json.GetString("name"), s.Origin);
                 return Split(new FunctionDelayedResponse("callback @" + s.Json.GetString("name"), t => { var h = new double[t.Length]; cb(t, h); return h; }), s, 0);
             });
@@ -246,6 +279,12 @@ namespace UltrafastEngine.Models
             r.Register<IAperture>("aperture", "rectangular", (s, _) => new RectangularAperture(s.GetRequired("halfWidthXM"), s.GetDouble("halfWidthYM", s.GetRequired("halfWidthXM"))));
             r.Register<IAperture>("aperture", "none", (s, _) => null);
             SpatialField.Register(r);
+        }
+
+        private static ModelFunction Checked(ModelFunction fn, ModelFunctionFlags fl, ModelSpec s, ModelCategory c)
+        {
+            ModelFunctions.CheckFlags(s.Json.GetString("name"), fl, c, s.Origin);
+            return fn;
         }
 
         internal static double[] WavelengthsM(ModelSpec s)

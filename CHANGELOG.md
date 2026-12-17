@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Model functions: one callback for every modifiable property**
+- New: a model function (`Models/ModelFunction.cs`) serves a material's `index` and `attenuation`, `n2`, the field profiles and `raman` in `replace`, `add` and `transform` mode, referenced as `"@name"`. It receives the base (n + i k for an index), the variables of the property, `params` and the context (element id, layer, pass), and writes the value or the amount added; outputs are pre-filled so that writing nothing changes nothing, and a real result leaves k unchanged. Registered with `ModelRegistry.RegisterFunction` (C#), `uf_register_model_callback` with `uf_model_ctx` / `uf_model_fn` (C; `ultrafast.h`) and `Run.function(name, fn, carrier_resolved=False, complex=False, sp_pair=False)` calling `fn(base, **ctx)` (Python). A function is found before an older callback of the same name; the older callbacks are unchanged. A transform with a callback is now possible through a model function ([Models](docs/reference/models.md#model-functions), [C API](docs/reference/c-api.md#model-functions)).
+- Fixed: an override with `"value": false` (or `true`) on `raman` failed to parse ("Expected an object, found Bool"); `false` now switches the Raman response off and `true` keeps the material's. Every switch-valued override (`ghosts`, `selfSteepening`) parses the same way.
+- New tests `ModelFunctionTests` (10) and Python `test_callbacks.py` model-function tests.
+
 **Override modes for the complex index, n2, field profiles and the Raman response**
 - New: a complex index, `{"kind": "expression", "expr": ..., "exprIm": ...}` (k, positive = absorption): the material absorbs alpha = 2 omega k / c and the index is also its attenuation. In an index override in `add` / `transform` mode `exprIm` adds to or sets k, and the expressions read `k_engine`; without `exprIm` k is unchanged.
 - New: `n2` (material or element) takes `add` (a number or an expression) and `transform` (an expression of `base`, `omega0`, `lambda0`); a material rule acts at the run's carrier, an element rule at the element's. n2 stays one number per element.

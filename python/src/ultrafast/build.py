@@ -1005,7 +1005,8 @@ def override(target: str, prop: str, model: Any = None, value: Any = None, mode:
     the new model or value (an object with ``kind``, an expression string, "@callback" or a number).
     ``mode``: "replace" (default), "add" (an added time response or filter; base + model for a material index or attenuation) or
     "transform" (an expression of ``base``, the engine's own value, alias ``n_engine`` for an index and ``alpha_engine`` for an
-    attenuation), e.g. ``override("material:FusedSilica", "index", "n_engine + lambda_um*0.01", mode="transform")``."""
+    attenuation) or a model function ``"@name"`` (``Run.function``, docs/reference/models.md#model-functions), e.g.
+    ``override("material:FusedSilica", "index", "n_engine + lambda_um*0.01", mode="transform")``."""
     d = {"target": target, "property": prop, "mode": mode}
     if model is not None:
         d["model"] = model

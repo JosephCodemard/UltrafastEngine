@@ -58,7 +58,15 @@ namespace UltrafastEngine.Models
             r.Register<ISpatialField>("field", "superGaussian", (s, _) => new GaussianField(s.GetDouble("amplitude", 1.0), s.GetRequired("radiusM"), s.Json.GetInt("order", 4),
                 s.GetDouble("centerXM", 0), s.GetDouble("centerYM", 0), s.GetDouble("background", 0)));
             r.Register<ISpatialField>("field", "table", (s, _) => TableField.FromSpec(s));
-            r.Register<ISpatialField>("field", "callback", (s, reg) => new CallbackField(s.Json.GetString("name"), reg.GetCallback<FieldCallback>(s.Json.GetString("name"), s.Origin)));
+            r.Register<ISpatialField>("field", "callback", (s, reg) =>
+            {
+                if (reg.TryGetFunction(s.Json.GetString("name"), out var fn, out var fl))
+                {
+                    ModelFunctions.CheckFlags(s.Json.GetString("name"), fl, ModelCategory.Field, s.Origin);
+                    return new FunctionField(s.Json.GetString("name"), fn, fl, s.Params());
+                }
+                return new CallbackField(s.Json.GetString("name"), reg.GetCallback<FieldCallback>(s.Json.GetString("name"), s.Origin));
+            });
         }
     }
 

@@ -256,7 +256,8 @@ namespace UltrafastEngine.Models
             JsonValue mv = o["model"] ?? o["value"];
             if (mv == null) throw new JsonException(origin + ": override needs \"model\" or \"value\".");
             r.RawValue = mv;
-            r.Model = ModelSpec.FromJson(mv, source, origin);
+            // a switch ("value": false on raman, ghosts, selfSteepening ...) has no model: the compiler reads RawValue
+            r.Model = mv.Kind == JsonKind.Bool ? null : ModelSpec.FromJson(mv, source, origin);
             return r;
         }
 

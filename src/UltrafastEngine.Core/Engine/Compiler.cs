@@ -684,7 +684,7 @@ namespace UltrafastEngine.Engine
                 {
                     double w0 = c.Out.RequestedOmega0 > 0 ? c.Out.RequestedOmega0 : c.Omega0;
                     (string Value, ModelSource Source, string Origin) had = m.Provenance.TryGetValue("n2", out var p0) ? p0 : (m.N2.ToString("G4", CultureInfo.InvariantCulture) + " m^2/W", ModelSource.MaterialDefault, "built-in library");
-                    m.N2 = ScalarModifiers.Resolve(m.N2, rules, w0, out string how);
+                    m.N2 = ScalarModifiers.Resolve(m.N2, rules, w0, c.Reg, null, out string how);
                     var top = rules.Last();
                     string desc = m.N2.ToString("G6", CultureInfo.InvariantCulture) + " m^2/W (" + had.Value + " + " + how + ")";
                     m.Provenance["n2"] = (desc, had.Source > top.Source ? had.Source : top.Source, string.Join("; ", new[] { had.Origin }.Concat(rules.Select(r => r.Origin))));
@@ -733,7 +733,7 @@ namespace UltrafastEngine.Engine
             how = null;
             var rules = c.Ov.FindModifiers("element", e.Id, e.Type, property);
             if (rules.Count == 0) return value;
-            value = ScalarModifiers.Resolve(value, rules, c.Omega0, out how);
+            value = ScalarModifiers.Resolve(value, rules, c.Omega0, c.Reg, e.Id, out how);
             var top = rules.Last();
             if (top.Source > src) src = top.Source;
             foreach (var r in rules) WarnModifier(c, r, "element " + e.Id, value.ToString("G6", CultureInfo.InvariantCulture) + " (" + how + ")");
@@ -748,9 +748,10 @@ namespace UltrafastEngine.Engine
             var spec = Model(c, e, key, out src);
             origin = spec?.Origin;
             var f = spec != null ? c.Reg.Create<ISpatialField>("field", spec) : null;
+            if (f is FunctionField ff) ff.ElementId = e.Id;
             var rules = c.Ov.FindModifiers("element", e.Id, e.Type, key);
             if (rules.Count == 0) return f;
-            f = ModifiedField.Create(f ?? new ConstantField(neutral), rules, c.Reg);
+            f = ModifiedField.Create(f ?? new ConstantField(neutral), rules, c.Reg, e.Id);
             var top = rules.Last();
             if (spec == null || top.Source > src) src = top.Source;
             origin = string.Join("; ", new[] { origin }.Where(x => x != null).Concat(rules.Select(r => r.Origin)));
@@ -1500,7 +1501,9 @@ namespace UltrafastEngine.Engine
             }
             if (rr != null && rr.RawValue.Kind == JsonKind.Bool && !rr.RawValue.AsBool()) med.Rotational = null;
             if (e.Json.TryGet("raman", out var rawRaman) && rawRaman.Kind == JsonKind.Bool && !rawRaman.AsBool()) med.Rotational = null;
-            if (rr != null)
+            if (rr != null && rr.RawValue.Kind == JsonKind.Bool && rr.RawValue.AsBool()) rr = null;   // "value": true keeps the material's Raman response
+            if (rr != null && rr.Model == null) { med.Raman = null; med.RamanFraction = 0; }   // "value": false
+            else if (rr != null)
             {
                 med.Raman = c.Reg.Create<IDelayedResponse>("delayedResponse", rr.Model);
                 med.RamanFraction = rr.Model.Json.GetDouble("fR", !double.IsNaN(MaterialLibrary.DefaultRamanFraction(rr.Model.Kind)) ? MaterialLibrary.DefaultRamanFraction(rr.Model.Kind) : med.RamanFraction);

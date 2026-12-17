@@ -12,7 +12,8 @@
  *   - All input strings are UTF-8. JSON formats are documented in docs/reference/system-file.md, docs/reference/run-spec.md and
  *     docs/reference/results.md. All physical quantities are SI (m, s, rad/s, W, J).
  *   - Callbacks are vectorised: one call per solver stage with whole arrays. Return 0 on success; a non-zero
- *     return aborts the run with UF_E_CALLBACK. Callbacks are invoked on the thread that called uf_run_execute.
+ *     return aborts the run with UF_E_CALLBACK. Callbacks are invoked on the thread that called uf_run_execute,
+ *     except model functions (uf_model_fn), which may also run on worker threads and must be reentrant.
  *   - Thread safety: different handles may be used from different threads concurrently; a single handle
  *     must not be used concurrently.
  */
@@ -101,6 +102,46 @@ typedef struct uf_element_ctx {
 
 /* user element: transform the main beam's spectrum in place */
 typedef int (UF_CALL *uf_element_fn)(void* user, uf_element_ctx* ctx);
+/* Model function: one signature for every modifiable category (docs/reference/models.md#model-functions), registered with
+   uf_register_model_callback and referenced as "@name" in replace, add or transform mode. */
+#define UF_MODEL_CARRIER_RESOLVED  1   /* varies on the optical-cycle scale (kept for time-dependent categories)          */
+#define UF_MODEL_COMPLEX           2   /* writes out_im (index: the extinction coefficient k); otherwise out_im is NULL   */
+#define UF_MODEL_SP_PAIR           4   /* reserved: outputs of length 2n (s then p); no category takes a pair yet         */
+
+#define UF_MODEL_CATEGORY_INDEX             1   /* variables omega, lambda, lambda_um, lambda_nm, nu; base_im = k_engine */
+#define UF_MODEL_CATEGORY_ATTENUATION       2   /* the same variables; alpha in 1/m                                      */
+#define UF_MODEL_CATEGORY_N2                3   /* n = 1; variables omega0, lambda0 (length 1)                           */
+#define UF_MODEL_CATEGORY_FIELD             4   /* variables x, y, z, r, theta (m, rad)                                  */
+#define UF_MODEL_CATEGORY_DELAYED_RESPONSE  5   /* variable t (s); the output is the kernel h(t)                         */
+
+#define UF_MODEL_MODE_REPLACE    0
+#define UF_MODEL_MODE_ADD        1
+#define UF_MODEL_MODE_TRANSFORM  2
+
+/* What a model function sees. Arrays have length n unless lengths[] says otherwise; valid during the call only.
+   The variables come in the fixed order of the category (above); names after them starting with "signal:" are signals.
+   New fields are only ever appended. */
+typedef struct uf_model_ctx {
+    int32_t              n;
+    const double*        base_re;      /* the engine's own value (0 in replace mode)                         */
+    const double*        base_im;      /* index: k_engine; NULL in the real categories                       */
+    int32_t              n_vars;
+    const char* const*   names;        /* n_vars variable names                                              */
+    const double* const* values;       /* n_vars arrays                                                      */
+    const int32_t*       lengths;      /* their lengths                                                      */
+    int32_t              category;     /* UF_MODEL_CATEGORY_*                                                */
+    const char*          element_id;   /* "" for material properties                                         */
+    int32_t              layer;        /* coating layer, -1 when not in a layer                              */
+    int32_t              pass;         /* pass through the element (0)                                       */
+    const char*          params_json;  /* the model's "params" object as JSON ("{}" if none)                 */
+    int32_t              mode;         /* UF_MODEL_MODE_*                                                    */
+    int32_t              flags;        /* the flags it was registered with                                   */
+} uf_model_ctx;
+
+/* Write the value into out_re (and out_im for a complex index). Both are pre-filled so that writing nothing changes nothing:
+   with the base in transform mode, with 0 in add mode (the output is the amount added) and in replace mode. May be called
+   from several threads at once: the function must be reentrant. */
+typedef int (UF_CALL *uf_model_fn)(void* user, const uf_model_ctx* ctx, double* out_re, double* out_im);
 /* progress: return non-zero to cancel */
 typedef int (UF_CALL *uf_progress_fn)(void* user, const char* element_id, int32_t index, int32_t count, double fraction);
 
@@ -145,6 +186,9 @@ UF_API int UF_CALL uf_run_set_array_callback(uf_run* r, const char* name, uf_arr
 UF_API int UF_CALL uf_run_set_element_callback(uf_run* r, const char* name, uf_element_fn fn, void* user);
 UF_API int UF_CALL uf_run_set_field_callback(uf_run* r, const char* name, uf_field_fn fn, void* user);
 UF_API int UF_CALL uf_run_set_progress_callback(uf_run* r, uf_progress_fn fn, void* user);
+/* model function for index, attenuation, n2, field and delayedResponse; flags = UF_MODEL_* bits. Found before an older
+   callback of the same name. */
+UF_API int UF_CALL uf_register_model_callback(uf_run* r, const char* name, uf_model_fn fn, void* user, int32_t flags);
 UF_API int UF_CALL uf_run_execute(uf_run* r, uf_result** out);
 
 /* ---------------------------------------------------------------- results */

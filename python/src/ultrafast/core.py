@@ -454,6 +454,100 @@ class ElementContext:
         return np.fft.fftshift(np.fft.fft(np.fft.ifftshift(self.ax))) / self.n
 
 
+# Python names of model-function variables that are Python keywords
+_MODEL_KEYWORDS = {"lambda": "lambda_", "pass": "pass_"}
+
+
+def _model_keywords(fn: Callable) -> Optional[set]:
+    """The keyword names ``fn`` accepts after ``base``, or None when it takes ``**kwargs`` (then it gets every keyword)."""
+    import inspect
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):  # a builtin without a signature: pass everything
+        return None
+    if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()):
+        return None
+    return {name for name, p in sig.parameters.items()
+            if p.kind in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)}
+
+
+def _write_model_output(value: Any, n: int, out_re: np.ndarray, out_im: Optional[np.ndarray], sp_pair: bool = False) -> None:
+    """Store what a model function returned. ``out_re`` / ``out_im`` (``out_im`` None in the real categories) are pre-filled
+    so that returning None changes nothing. A real value writes ``out_re`` and leaves ``out_im`` (k unchanged); a complex value or
+    a ``(re, im)`` tuple writes both; with ``sp_pair`` a ``(s, p)`` tuple fills the first and the second half of outputs of length 2 n."""
+    if value is None:
+        return
+    if sp_pair:
+        if not isinstance(value, tuple) or len(value) != 2:
+            raise TypeError("a model function registered with sp_pair=True returns a (s, p) tuple")
+        for half, part in enumerate(value):
+            _write_model_output(part, n, out_re[half * n:(half + 1) * n], None if out_im is None else out_im[half * n:(half + 1) * n])
+        return
+    if isinstance(value, tuple):
+        if len(value) != 2:
+            raise TypeError("a model function returns a value, a complex value or a (re, im) tuple, not a tuple of %d" % len(value))
+        re, im = value
+        out_re[:] = np.broadcast_to(np.asarray(re, dtype=float), (n,))
+        if im is not None:
+            _write_imaginary(np.asarray(im, dtype=float), n, out_im)
+        return
+    a = np.asarray(value)
+    if np.iscomplexobj(a):
+        out_re[:] = np.broadcast_to(a.real.astype(float), (n,))
+        _write_imaginary(a.imag.astype(float), n, out_im)
+    else:
+        out_re[:] = np.broadcast_to(a.astype(float), (n,))
+
+
+def _write_imaginary(im: np.ndarray, n: int, out_im: Optional[np.ndarray]) -> None:
+    if out_im is None:
+        if np.any(im != 0):
+            raise TypeError("this model function returned an imaginary part, but it was not registered with complex=True "
+                            "(only an index has one: the extinction coefficient k)")
+        return
+    out_im[:] = np.broadcast_to(im, (n,))
+
+
+def _model_callback(fn: Callable[..., Any], sp_pair: bool) -> Callable:
+    """The ctypes-level adapter of :meth:`Run.function`: builds ``base`` and the keywords from ``uf_model_ctx``, calls
+    ``fn(base, **ctx)`` and stores the result."""
+    accepted = _model_keywords(fn)
+
+    def cb(user, cptr, out_re, out_im):
+        c = cptr.contents
+        n = c.n
+        width = 2 * n if sp_pair else n
+        category = N.MODEL_CATEGORIES.get(c.category, str(c.category))
+        base_re = np.ctypeslib.as_array(c.base_re, (n,)).copy() if n > 0 else np.zeros(0)
+        if c.base_im:
+            base: Any = base_re + 1j * np.ctypeslib.as_array(c.base_im, (n,))
+        else:
+            base = base_re
+        signals: Dict[str, np.ndarray] = {}
+        kw: Dict[str, Any] = {}
+        for i in range(c.n_vars):
+            name = c.names[i].decode()
+            arr = np.ctypeslib.as_array(c.values[i], (c.lengths[i],)).copy() if c.lengths[i] > 0 else np.zeros(0)
+            if name.startswith("signal:"):
+                signals[name[len("signal:"):]] = arr
+            else:
+                kw[_MODEL_KEYWORDS.get(name, name)] = arr
+        if category == "n2":   # one number: base and the carrier as scalars
+            base = float(base_re[0])
+            kw = {k: float(v[0]) for k, v in kw.items()}
+        kw.update(signals=signals, params=json.loads(c.params_json.decode()) if c.params_json else {},
+                  category=category, mode=N.MODEL_MODES.get(c.mode, str(c.mode)),
+                  element_id=c.element_id.decode() if c.element_id else "", layer=c.layer, pass_=c.pass_)
+        if accepted is not None:
+            kw = {k: v for k, v in kw.items() if k in accepted}
+        value = fn(base, **kw)
+        ore = np.ctypeslib.as_array(out_re, (width,))
+        oim = np.ctypeslib.as_array(out_im, (width,)) if out_im else None
+        _write_model_output(value, n, ore, oim, sp_pair)
+        return 0
+    return cb
+
+
 class Run(_Handle):
     """A system + a run spec (+ callbacks). Call :meth:`execute` to propagate.
 
@@ -502,6 +596,26 @@ class Run(_Handle):
         c = N.TIME_RESPONSE_FN(self._guard(cb))
         self._keep.append(c)
         _check(_lib().fn("uf_run_set_time_response_callback")(self._h, _b(name), c, None, 1 if carrier_resolved else 0))
+        return self
+
+    def function(self, name: str, fn: Callable[..., Any], carrier_resolved: bool = False, complex: bool = False,
+                 sp_pair: bool = False) -> "Run":
+        """Register a model function under ``name`` (docs/reference/models.md#model-functions). It serves a material ``index`` or
+        ``attenuation``, ``n2``, the field profiles (``indexProfile`` ...) and ``raman`` (delayed response) in replace, add and
+        transform mode: reference it as ``"@name"``.
+
+        The engine calls ``fn(base, **ctx)``. ``base`` is the engine's value (complex n + i k for an index, a float for n2, an
+        array otherwise; 0 in replace mode). ``ctx`` holds the variables of the category (``omega``, ``lambda_``, ``lambda_um``,
+        ``lambda_nm``, ``nu``; ``omega0``, ``lambda0``; ``x``, ``y``, ``z``, ``r``, ``theta``; ``t``), ``signals`` and ``params``
+        (dicts), ``category``, ``mode``, ``element_id``, ``layer`` and ``pass_``; only the keywords ``fn`` names are passed, unless
+        it takes ``**kwargs``. Return the new value (transform, replace) or the amount added (add): a real value leaves k
+        unchanged; a complex value or a ``(re, im)`` tuple sets k too and needs ``complex=True``; with ``sp_pair=True`` a
+        ``(s, p)`` tuple (reserved: no category takes a pair yet). Returning None changes nothing.
+        ``carrier_resolved`` is kept for time-dependent categories."""
+        flags = (N.MODEL_CARRIER_RESOLVED if carrier_resolved else 0) | (N.MODEL_COMPLEX if complex else 0) | (N.MODEL_SP_PAIR if sp_pair else 0)
+        c = N.MODEL_FN(self._guard(_model_callback(fn, sp_pair)))
+        self._keep.append(c)
+        _check(_lib().fn("uf_register_model_callback")(self._h, _b(name), c, None, flags))
         return self
 
     def index(self, name: str, fn: Callable[[np.ndarray], np.ndarray]) -> "Run":

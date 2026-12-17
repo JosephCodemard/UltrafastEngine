@@ -31,6 +31,7 @@ The API, by task. Every function takes SI units, with the unit in the name (`dur
 | `uf.System.load(path | dict | json)` | load a system; `.to_dict()`, `.validate()` |
 | `uf.Run(system, spec)` | spec = path, dict or JSON text |
 | `run.time_response(name, fn, carrier_resolved=False)` | `fn(ctx)` writes `ctx.dn_re` / `ctx.dn_im` or returns `dn_re` or `(dn_re, dn_im)` |
+| `run.function(name, fn, complex=False)` | `fn(base, **ctx)` -> the value: one function for `index`, `attenuation`, `n2`, field profiles and `raman` in replace, add and transform mode ([Models: model functions](models.md#model-functions)) |
 | `run.index(name, fn)` | `fn(omega) -> n` |
 | `run.filter(name, fn)` | `fn(omega) -> T` or `(T, phase)` |
 | `run.beam(name, fn)` | `fn(z) -> w` or `(wx, wy)` |

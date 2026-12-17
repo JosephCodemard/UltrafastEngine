@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1323 tests** in 145 classes. **996** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **41** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1333 tests** in 146 classes. **1005** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **41** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -103,6 +103,7 @@ Every C# test of the engine: **1323 tests** in 145 classes. **996** of them chec
 | [Memory safety: estimate and limit](#memoryestimatetests) | `MemoryEstimateTests` | 8 | 8 |
 | [Metal mirrors: Ag, Au, Al from the Rakic table, complex Fresnel reflection, ellipticity of circular light](#metalmirrortests) | `MetalMirrorTests` | 3 | 2 |
 | [GPU back-ends: Metal (Apple GPUs, single precision)](#metaltests) | `MetalTests` | 10 | 10 |
+| [Overrides: model functions (one callback for index, attenuation, n2, field and Raman)](#modelfunctiontests) | `ModelFunctionTests` | 10 | 9 |
 | [Modelled instruments: IAC, FTS, FROG from elements; study node cache and array outputs](#modelledinstrumentstests) | `ModelledInstrumentsTests` | 4 | 3 |
 | [Modulator: pixelated phase and amplitude devices (SLM, DM surface), quantisation, fill factor, chromatic rules](#modulatortests) | `ModulatorTests` | 24 | 24 |
 | [Multi-trace FROG retrieval (double FROG)](#multitraceretrievaltests) | `MultiTraceRetrievalTests` | 2 | 2 |
@@ -1784,6 +1785,23 @@ GPU back-ends: Metal (Apple GPUs, single precision).
 | `Metal_SelfTest_Passes` | G9: `ultrafast devices --selftest --backend metal` checks the FFT and the scalar and vector problems in single precision against the CPU | -- |
 | `Metal_SpatialElements_EqualOpenClSinglePrecision_ToFp32Rounding` | G7 after G9: spatial elements (radial and cartesian envelope, radial and cartesian chi(2)) on Metal meet the G7 criteria against the double-precision CPU run (energy 1e-6, spectrum L1 1e-4) and differ from OpenCL single precision on the same Apple GPU by no more than FP32 rounding (10 x OpenCL's own error against double), with the same accepted steps | energy 1e-6; Metal - OpenCL <= 10 x max(OpenCL - double, 1e-10); equal steps |
 | `Metal_Unavailable_FallsBackToTheCpu_WithTheReason` | G9: without Metal (another OS, ULTRAFAST_METAL=0, no device) the back-end is unavailable with the reason and every element runs on the CPU, bit for bit the CPU result | exact |
+
+## ModelFunctionTests
+
+Overrides: model functions (one callback for index, attenuation, n2, field and Raman).
+
+| test | reference | tolerance |
+|---|---|---|
+| `AttenuationFunction_EqualsTheExpression` | identity of two writings: attenuation add 2 and transform alpha_engine*1.5 + 0.5 | 1e-15 of the peak field |
+| `ComplexIndexFunction_EqualsExprIm_AndARealReturnKeepsK` | exprIm = k_engine + k0 written as a complex model function: exp(-4 pi k L / lambda) identical | 1e-15 of the peak field |
+| `DelayedResponseFunction_EqualsTheExpression` | kernel normalisation: a function kernel exp(-t / tau) gives the same unit-sum kernel as the expression | -- |
+| `FieldFunction_EqualsTheExpression_AndSeesTheElement` | identity of two writings: absorptionProfile transform base*2 + 1.5 on an element whose own profile is 3 /m | 1e-15 |
+| `FunctionInAParallelStudy_GivesTheRowsOfTheExpression` | Beer-Lambert exp(-alpha L) at each point of a parallel length scan; the expression and the function give the same rows | 1e-15 |
+| `IndexAddAndTransform_FunctionEqualsTheExpression` | identity of two writings of one function: expression "base + 0.01*lambda_um*lambda_um" and the same arithmetic in C# | 1e-15 of the peak field |
+| `N2Function_EqualsTheExpression` | identity of two writings: n2 add 1e-20 and transform base*lambda0/800e-9*1.5 (scalars, the element's carrier) | 1e-15 |
+| `RamanValueFalse_Parses_AndSwitchesRamanOff` | an override with "value": false on raman switches the Raman response off (fR = 0); true keeps the material's | -- |
+| `ReplaceIndex_FunctionIsFoundBeforeTheOldDelegate_AndTheOldDelegateStillWorks` | a model function in replace mode equals the expression of the same index | 1e-15 of the peak field |
+| `TransformWithAnOldDelegate_AndAPairFlag_AreErrorsThatSayWhatWorks` | -- | -- |
 
 ## ModelledInstrumentsTests
 

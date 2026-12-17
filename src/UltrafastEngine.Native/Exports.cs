@@ -44,6 +44,23 @@ namespace UltrafastEngine.Native
         public byte* ElementId, ParamsJson;
     }
 
+    /// <summary>Layout-compatible with uf_model_ctx in include/ultrafast.h (fields are only ever appended).</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct UfModelCtx
+    {
+        public int N;
+        public double* BaseRe, BaseIm;
+        public int NVars;
+        public byte** Names;
+        public double** Values;
+        public int* Lengths;
+        public int Category;
+        public byte* ElementId;
+        public int Layer, Pass;
+        public byte* ParamsJson;
+        public int Mode, Flags;
+    }
+
     internal sealed class CallbackException : Exception
     {
         public CallbackException(string m) : base(m) { }
@@ -335,6 +352,69 @@ namespace UltrafastEngine.Native
                 return Ok();
             }
             catch (Exception ex) { return Fail(ex); }
+        }
+
+        /// <summary>uf_register_model_callback: one function for index, attenuation, n2, field and delayedResponse (Models/ModelFunction.cs).
+        /// The variable names are fixed per category (ModelCall.VariableNames) and kept alive by the closure; the call marshals pointers only.</summary>
+        [UnmanagedCallersOnly(EntryPoint = "uf_register_model_callback", CallConvs = new[] { typeof(CallConvCdecl) })]
+        public static int RegisterModelCallback(IntPtr run, byte* name, IntPtr fn, IntPtr user, int flags)
+        {
+            try
+            {
+                var r = Get<NativeRun>(run); string n = Str(name);
+                if (fn == IntPtr.Zero || string.IsNullOrEmpty(n)) throw new ArgumentException("name and fn are required");
+                if ((flags & ~7) != 0) throw new ArgumentException("unknown model callback flags " + flags + " (UF_MODEL_CARRIER_RESOLVED 1, UF_MODEL_COMPLEX 2, UF_MODEL_SP_PAIR 4)");
+                var f = (delegate* unmanaged[Cdecl]<IntPtr, UfModelCtx*, double*, double*, int>)fn;
+                r.Registry.RegisterFunction(n, call => InvokeModel(f, user, flags, n, call), (ModelFunctionFlags)flags);
+                return Ok();
+            }
+            catch (Exception ex) { return Fail(ex); }
+        }
+
+        private static void InvokeModel(delegate* unmanaged[Cdecl]<IntPtr, UfModelCtx*, double*, double*, int> f, IntPtr user, int flags, string name, ModelCall call)
+        {
+            // the category's variables in their fixed order (ModelCall.VariableNames), then signals as "signal:<name>"
+            var fixedNames = ModelCall.VariableNames(call.Category);
+            var varNames = fixedNames.Where(call.Vars.ContainsKey).Concat(call.Vars.Keys.Where(k => Array.IndexOf(fixedNames, k) < 0)).ToArray();
+            var names = varNames.Concat(call.Signals.Keys.Select(k => "signal:" + k)).ToArray();
+            var arrays = varNames.Select(k => call.Vars[k]).Concat(call.Signals.Values).ToArray();
+            int nv = names.Length;
+            var nameBytes = new byte[nv][];
+            var handles = new GCHandle[2 * nv];
+            var namePtrs = new IntPtr[nv]; var valuePtrs = new IntPtr[nv]; var lengths = new int[nv];
+            var id = Encoding.UTF8.GetBytes((call.ElementId ?? "") + "\0");
+            var pj = Encoding.UTF8.GetBytes(call.ParamsJson + "\0");
+            try
+            {
+                for (int i = 0; i < nv; i++)
+                {
+                    nameBytes[i] = Encoding.UTF8.GetBytes(names[i] + "\0");
+                    handles[2 * i] = GCHandle.Alloc(nameBytes[i], GCHandleType.Pinned);
+                    handles[2 * i + 1] = GCHandle.Alloc(arrays[i], GCHandleType.Pinned);
+                    namePtrs[i] = handles[2 * i].AddrOfPinnedObject();
+                    valuePtrs[i] = handles[2 * i + 1].AddrOfPinnedObject();
+                    lengths[i] = arrays[i].Length;
+                }
+                // out_im only for an index registered as complex (UF_MODEL_COMPLEX); NULL otherwise
+                var outIm = (flags & 2) != 0 ? call.OutIm : null;
+                fixed (double* bre = call.BaseRe, bim = call.BaseIm, ore = call.OutRe, oim = outIm)
+                fixed (IntPtr* pn = namePtrs, pv = valuePtrs)
+                fixed (int* pl = lengths)
+                fixed (byte* pid = id, ppj = pj)
+                {
+                    var c = new UfModelCtx
+                    {
+                        N = call.N, BaseRe = bre, BaseIm = bim, NVars = nv, Names = (byte**)pn, Values = (double**)pv, Lengths = pl,
+                        Category = (int)call.Category, ElementId = pid, Layer = call.Layer, Pass = call.Pass, ParamsJson = ppj,
+                        Mode = (int)call.Mode, Flags = flags
+                    };
+                    Check(f(user, &c, ore, oim), name);
+                }
+            }
+            finally
+            {
+                foreach (var h in handles) if (h.IsAllocated) h.Free();
+            }
         }
 
         [UnmanagedCallersOnly(EntryPoint = "uf_run_set_index_callback", CallConvs = new[] { typeof(CallConvCdecl) })]

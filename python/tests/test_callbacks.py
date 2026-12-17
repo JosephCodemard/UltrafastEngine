@@ -1,4 +1,5 @@
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -84,3 +85,143 @@ def test_progress_cancel_and_callback_exceptions():
     run2.time_response("boom", boom)
     with pytest.raises(ValueError, match="model failed"):
         run2.execute()
+
+
+# ---------------------------------------------------------------- model functions (Run.function, uf_register_model_callback)
+from ultrafast import _native as N  # noqa: E402
+from ultrafast import core as _core  # noqa: E402
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+def plate_system(material="FusedSilica", materials=None, length=5e-3):
+    return uf.System.load(b.system("plate", [b.bulk("b", material, length)], materials=materials or {}))
+
+
+def linear_spec(overrides):
+    return b.run_spec(b.pulse(800e-9, 20e-15, energy=1e-9), physics={"nonlinear": False}, overrides=overrides)
+
+
+def output_field(res):
+    return res["output_ax_re"] + 1j * res["output_ax_im"]
+
+
+def test_model_function_index_add_and_transform_equal_the_expression():
+    seen = {}
+
+    def dn(base, lambda_um, mode, category, element_id, params):
+        seen.update(mode=mode, category=category, element_id=element_id, params=params, dtype=np.asarray(base).dtype)
+        return base + 0.01 * lambda_um * lambda_um
+
+    expr = uf.run(plate_system(), linear_spec([b.override("material:FusedSilica", "index", "base + 0.01*lambda_um*lambda_um", mode="transform")]))
+    run = uf.Run(plate_system(), linear_spec([b.override("material:FusedSilica", "index", {"kind": "callback", "name": "dn", "params": {"a": 2.0}}, mode="transform")]))
+    run.function("dn", dn)
+    got = run.execute()
+    a, c = output_field(expr), output_field(got)
+    assert np.max(np.abs(a - c)) <= 1e-15 * np.max(np.abs(a))
+    assert seen["mode"] == "transform" and seen["category"] == "index" and seen["element_id"] == "" and seen["params"] == {"a": 2.0}
+    assert np.issubdtype(seen["dtype"], np.complexfloating)    # the base of an index is n + i k
+    # add: the return value is the amount added; **kwargs receives every keyword
+    keys = set()
+
+    def add(base, **kw):
+        keys.update(kw)
+        return 0.01 * kw["lambda_um"] ** 2
+
+    run2 = uf.Run(plate_system(), linear_spec([b.override("material:FusedSilica", "index", "@add", mode="add")]))
+    run2.function("add", add)
+    expr2 = uf.run(plate_system(), linear_spec([b.override("material:FusedSilica", "index", "0.01*lambda_um*lambda_um", mode="add")]))
+    a2, c2 = output_field(expr2), output_field(run2.execute())
+    assert np.max(np.abs(a2 - c2)) <= 1e-15 * np.max(np.abs(a2))
+    assert {"omega", "lambda_", "lambda_um", "lambda_nm", "nu", "signals", "params", "category", "mode", "element_id", "layer", "pass_"} <= keys
+
+
+@pytest.mark.parametrize("form", ["complex", "tuple"])
+def test_model_function_complex_return_equals_exprIm(form):
+    mats = {"lossy": {"index": 1.45, "attenuation": 3.0}}
+    expr = uf.run(plate_system("lossy", mats), linear_spec([b.override("material:lossy", "index",
+                                                                         {"kind": "expression", "expr": "n_engine", "exprIm": "k_engine + 1e-6"}, mode="transform")]))
+    run = uf.Run(plate_system("lossy", mats), linear_spec([b.override("material:lossy", "index", "@k", mode="transform")]))
+    if form == "complex":
+        run.function("k", lambda base: base + 1e-6j, complex=True)
+    else:
+        run.function("k", lambda base: (base.real, base.imag + 1e-6), complex=True)
+    a, c = output_field(expr), output_field(run.execute())
+    assert np.max(np.abs(a - c)) <= 1e-15 * np.max(np.abs(a))
+    assert expr.summary["lossBudget"]
+
+
+def test_model_function_complex_return_without_the_flag_is_an_error():
+    run = uf.Run(plate_system(), linear_spec([b.override("material:FusedSilica", "index", "@k", mode="transform")]))
+    run.function("k", lambda base: base + 1e-6j)
+    with pytest.raises(TypeError, match="complex=True"):
+        run.execute()
+
+
+def test_model_function_n2_gets_scalars():
+    sysd = uf.System.load(b.system("flat", [b.bulk("nl", "flat", L, beam=b.constant_beam(area_m2=AREA))], materials={"flat": {"index": 1.45, "n2": N2}}))
+    expr = uf.run(sysd, spec(overrides=[b.override("element:nl", "n2", "base*lambda0/1.03e-6*1.5", mode="transform")]))
+    got = {}
+
+    def f(base, lambda0, element_id):
+        got.update(base=base, lambda0=lambda0, element_id=element_id)
+        return base * lambda0 / 1.03e-6 * 1.5
+
+    run = uf.Run(sysd, spec(overrides=[b.override("element:nl", "n2", "@f", mode="transform")]))
+    run.function("f", f)
+    res = run.execute()
+    assert isinstance(got["base"], float) and got["base"] == N2 and got["element_id"] == "nl"
+    a, c = output_field(expr), output_field(res)
+    assert np.max(np.abs(a - c)) <= 1e-15 * np.max(np.abs(a))
+
+
+def test_model_function_output_forms():
+    """The adapter's output rules without the engine: real, complex, (re, im), (s, p), None."""
+    n = 3
+    re, im = np.full(n, 7.0), np.full(n, 9.0)          # pre-filled: None leaves them
+    _core._write_model_output(None, n, re, im)
+    assert list(re) == [7.0] * 3 and list(im) == [9.0] * 3
+    _core._write_model_output(np.arange(3.0), n, re, im)  # real: k unchanged
+    assert list(re) == [0.0, 1.0, 2.0] and list(im) == [9.0] * 3
+    _core._write_model_output(np.array([1 + 2j, 3 + 4j, 5 + 6j]), n, re, im)
+    assert list(re) == [1.0, 3.0, 5.0] and list(im) == [2.0, 4.0, 6.0]
+    _core._write_model_output((2.0, np.ones(3)), n, re, im)   # scalars broadcast
+    assert list(re) == [2.0] * 3 and list(im) == [1.0] * 3
+    re2, im2 = np.zeros(2 * n), np.zeros(2 * n)
+    _core._write_model_output((np.ones(3), 2 + 1j), n, re2, im2, sp_pair=True)
+    assert list(re2) == [1, 1, 1, 2, 2, 2] and list(im2) == [0, 0, 0, 1, 1, 1]
+    with pytest.raises(TypeError, match="complex=True"):
+        _core._write_model_output(1j * np.ones(3), n, re, None)
+    with pytest.raises(TypeError, match=r"\(s, p\)"):
+        _core._write_model_output(np.ones(3), n, re2, None, sp_pair=True)
+    assert _core._model_keywords(lambda base, omega, lambda_: 0) == {"base", "omega", "lambda_"}
+    assert _core._model_keywords(lambda base, **kw: 0) is None
+
+
+def test_model_ctx_mirror_matches_the_header():
+    """``_native.ModelCtx`` has the fields of ``uf_model_ctx`` in ultrafast.h, in order (``pass`` is ``pass_``), and the flags agree."""
+    import re as _re
+    h = (REPO / "src" / "UltrafastEngine.Native" / "include" / "ultrafast.h").read_text()
+    body = _re.search(r"typedef struct uf_model_ctx \{(.*?)\} uf_model_ctx;", h, _re.S).group(1)
+    fields = []
+    for line in body.splitlines():
+        line = line.split("/*")[0].strip().rstrip(";")
+        if line:
+            fields.append(line.split()[-1].lstrip("*"))
+    assert fields == [("pass" if f == "pass_" else f) for f, _ in N.ModelCtx._fields_]
+    for name, value in (("UF_MODEL_CARRIER_RESOLVED", N.MODEL_CARRIER_RESOLVED), ("UF_MODEL_COMPLEX", N.MODEL_COMPLEX), ("UF_MODEL_SP_PAIR", N.MODEL_SP_PAIR)):
+        assert _re.search(r"#define %s\s+%d\b" % (name, value), h), name
+    for code, cat in N.MODEL_CATEGORIES.items():
+        macro = "UF_MODEL_CATEGORY_" + _re.sub(r"(?<!^)([A-Z])", r"_\1", cat).upper()
+        assert _re.search(r"#define %s\s+%d\b" % (macro, code), h), macro
+    assert "uf_register_model_callback" in N.SIGNATURES and "uf_register_model_callback" in N.EXPORTS
+
+
+def test_native_library_parses_transform_and_exprIm():
+    """A transform rule and a complex index (exprIm) through the NativeAOT library (no reflection there)."""
+    if N.library().mode != "native":
+        pytest.skip("only the hosted engine is built here (the NativeAOT library: python tools/build_engine.py --aot)")
+    res = uf.run(plate_system("lossy", {"lossy": {"index": {"kind": "expression", "expr": "1.45", "exprIm": "1e-6"}}}),
+                 linear_spec([b.override("material:lossy", "index", "n_engine + 0.001*lambda_um", mode="transform")]))
+    prov = [p for p in res.provenance() if p.get("target") == "material:lossy" and p.get("property") == "index"]
+    assert prov and "transform expression" in prov[0]["value"] and "1e-6" in prov[0]["value"]

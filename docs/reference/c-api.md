@@ -40,7 +40,7 @@ uf_release(res); uf_release(run); uf_release(sys);
 |---|---|
 | library | `uf_version()`, `uf_last_error()`, `uf_free(p)`, `uf_release(h)`, `uf_capabilities(&json)`, `uf_command(request, &json)`, `uf_devices_json(options, &json)`, `uf_set_default_backend(name)`, `uf_crystal_phase_match(request, &json)`, `uf_pulse_calc(request, &json)` |
 | system | `uf_system_load_file(path, &sys)`, `uf_system_load_json(json, &sys)`, `uf_system_to_json(sys, &json)`, `uf_system_validate(sys, &report)` |
-| run | `uf_run_create(sys, json, &run)`, `uf_run_create_file(sys, path, &run)`, the `uf_run_set_*_callback` functions below, `uf_run_execute(run, &res)` |
+| run | `uf_run_create(sys, json, &run)`, `uf_run_create_file(sys, path, &run)`, the `uf_run_set_*_callback` functions below, `uf_register_model_callback(run, name, fn, user, flags)`, `uf_run_execute(run, &res)` |
 | result | `uf_result_summary_json(res, &json)`, `uf_result_provenance_json(res, &json)`, `uf_result_array_names(res, &json)`, `uf_result_array_info(res, name, &ndim, shape4, &length)`, `uf_result_array_copy(res, name, dest, capacity)`, `uf_result_write(res, directory)` |
 
 `uf_version` and `uf_last_error` return strings owned by the library: do not free them. A Branched system is the same file with `"topology": "branched"`, so the C API has no calls of its own for it: `uf_system_load_*` takes either form, and `uf_result_summary_json` gains `graph` ([Branched systems](branches.md)).
@@ -70,6 +70,37 @@ The header names these types `uf_time_response_fn`, `uf_index_fn`, `uf_filter_fn
 
 `uf_element_ctx` carries `n`, `omega` (absolute, ascending), `t`, `omega0`, `dt`, the writable spectra
 `ax_re`, `ax_im`, `ay_re`, `ay_im`, `arrival`, `element_id`, `params_json`.
+
+### Model functions
+
+`uf_register_model_callback(run, name, fn, user, flags)` registers one function for a material's `index` and
+`attenuation`, `n2`, the field profiles and `raman`, in `replace`, `add` or `transform` mode
+([Models: model functions](models.md#model-functions)). It is found before an older callback of the same name.
+
+```c
+static int dn(void* user, const uf_model_ctx* ctx, double* out_re, double* out_im)
+{
+    const double* lambda_um = ctx->values[2];            /* index: omega, lambda, lambda_um, lambda_nm, nu */
+    for (int32_t i = 0; i < ctx->n; i++) out_re[i] = ctx->base_re[i] + 0.01 * lambda_um[i] * lambda_um[i];
+    return 0;
+}
+uf_register_model_callback(run, "dn", dn, NULL, 0);     /* used as "model": "@dn" in a transform rule */
+```
+
+`flags`: `UF_MODEL_COMPLEX` (2: the function writes `out_im`, the extinction coefficient k of an index; without it
+`out_im` is NULL), `UF_MODEL_CARRIER_RESOLVED` (1: kept for time-dependent properties) and `UF_MODEL_SP_PAIR` (4:
+reserved, outputs of length 2n with s then p; no property takes it yet). `out_re` and `out_im` are filled before the call
+with the base in `transform` mode and with 0 otherwise, so that writing nothing changes nothing; in `add` mode the
+output is the amount added.
+
+`uf_model_ctx` carries `n`, `base_re`, `base_im` (k for an index, NULL otherwise), `n_vars`, `names`, `values`,
+`lengths`, `category` (`UF_MODEL_CATEGORY_INDEX` 1, `_ATTENUATION` 2, `_N2` 3, `_FIELD` 4, `_DELAYED_RESPONSE` 5),
+`element_id` ("" for a material property), `layer` (-1: not in a coating layer), `pass` (0), `params_json`, `mode`
+(`UF_MODEL_MODE_REPLACE` 0, `_ADD` 1, `_TRANSFORM` 2) and `flags`. The variables come as a list in a fixed order per
+category: `omega`, `lambda`, `lambda_um`, `lambda_nm`, `nu` (index, attenuation); `omega0`, `lambda0` (n2, length 1);
+`x`, `y`, `z`, `r`, `theta` (field); `t` (Raman). New variables and fields are only ever appended, and names that
+start with `signal:` are signals (reserved). The function may be called from several threads at once: it must be
+reentrant.
 
 The phase-matching calculator is a plain function: `uf_crystal_phase_match(const char* request_json, char** result_json)`
 (free the result with `uf_free`); request and result as in [Crystals](crystals.md#phase-matching-calculator). `uf_pulse_calc(request_json, &result_json)` is the same for the [pulse calculator](pulse-calculator.md) (`op`: `shapes`, `limit`, `analyze`, `measure`).
@@ -121,10 +152,13 @@ Anything with a C FFI works: MATLAB (`loadlibrary('ultrafast', 'ultrafast.h')`),
 
 The C API has no test suite of its own. The example programs `run_system.cpp` and `devices.cpp` in `docs/examples/Interop/cpp` load a system, register callbacks, run and
 read arrays; the Python package uses the same exports in its native mode (`python3 python/tools/build_engine.py --aot`). The struct field lists above match `ultrafast.h`
-(`uf_response_ctx`, `uf_element_ctx`).
+(`uf_response_ctx`, `uf_element_ctx`, `uf_model_ctx`); `python/tests/test_callbacks.py` checks that the Python mirror of
+`uf_model_ctx` has the fields of the header in the same order.
 
 ## Limits
 
 * NativeAOT libraries cannot load plugin assemblies at run time; plugins are compiled in ([Plugin system](plugins.md#using-plugins)).
 * Different handles may be used from different threads; one handle must not be used concurrently.
 * Callbacks are called once per solver stage with whole arrays; a callback that is slow slows the run ([Python](python.md#performance-notes) has the same rule).
+* The header says callbacks run on the thread that called `uf_run_execute`; a model function may also run on worker
+  threads (parallel studies, transverse grids).

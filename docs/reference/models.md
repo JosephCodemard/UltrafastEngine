@@ -186,8 +186,8 @@ for timeResponse. Supported modes: replace, add.` An unknown mode name is an err
 ]
 ```
 
-In `add` mode a callback model is a registered index callback whose output is the amount added; `transform` takes an
-expression only.
+In `add` mode a callback model is a registered index callback whose output is the amount added. A
+[model function](#model-functions) works in `add` and `transform` mode in every category above: it receives the base.
 
 * **Complex index.** An index rule with `exprIm` changes k as well ([Complex index](#complex-index)):
   `{"mode": "add", "model": {"kind": "expression", "exprIm": "1e-6"}}` adds k = 10⁻⁶;
@@ -210,6 +210,66 @@ expression only.
   weighting. The anisotropic part follows the same scales, and the anisotropic fraction is the mean of the parts'.
 * **Combinations a property does not take** are errors that name what works: a number in `transform` mode, a table
   added to n2, `exprIm` on an attenuation, an unknown variable (the message lists the variables).
+
+### Model functions
+<span id="model-function"></span>
+
+A model function is one callback signature for every property that takes `add` or `transform`: a material's `index`
+and `attenuation`, `n2`, the field profiles (`indexProfile`, `absorptionProfile`, `n2Scale`, `dopingProfile`) and the
+Raman response (`raman`, a `delayedResponse`). Register it by name and reference it as `"@name"` (or
+`{"kind": "callback", "name": "name", "params": {...}}`) in `replace`, `add` or `transform` mode. A model function is
+found before an older callback of the same name (`IndexCallback`, `FieldCallback`, `ArrayCallback`, registered with
+`Run.index`, `Run.field`, `uf_run_set_index_callback` ...), which keep working as before.
+
+The engine calls the function once per evaluation with whole arrays and passes:
+
+| what | value |
+|---|---|
+| base | the engine's own value: n + i k for an index (k is the extinction coefficient, `k_engine`), a real array otherwise, one number for n2; 0 in `replace` mode |
+| variables | `index`, `attenuation`: `omega` (rad/s), `lambda` (m), `lambda_um`, `lambda_nm`, `nu` (Hz); `n2`: `omega0` (rad/s), `lambda0` (m); field: `x`, `y`, `z`, `r` (m), `theta` (rad); `raman`: `t` (s) |
+| params | the numbers of the model's `params` object |
+| context | the category, the mode, the element id (empty for a material property), the coating layer (-1: none) and the pass (0) |
+| signals | named signals: reserved, empty for now |
+
+The function returns the new value in `replace` and `transform` mode and the amount added in `add` mode. The outputs
+are filled before the call so that writing nothing changes nothing: with the base in `transform` mode, with 0 otherwise.
+A real result leaves k unchanged. To set k, register the function as complex: the modified index then becomes the
+material's absorption, α = 2ωk/c, as with `exprIm`. For `raman` the result is the kernel h(t); `add` mixes it with the
+base kernel as for any added response. The (s, p) pair flag is reserved for properties that differ between s and p
+polarisation; no property takes it yet, and a function registered with it is an error there.
+
+**C#.**
+
+```csharp
+var reg = ModelRegistry.CreateDefault();
+reg.RegisterFunction("dn", call =>
+{
+    var lu = call.Vars["lambda_um"];
+    for (int i = 0; i < call.N; i++) call.OutRe[i] = call.BaseRe[i] + 0.01 * lu[i] * lu[i];
+});                                                   // flags: ModelFunctionFlags.Complex to write call.OutIm (k)
+var result = Simulation.Run(system, run, reg);        // with {"target": "material:FusedSilica", "property": "index", "mode": "transform", "model": "@dn"}
+```
+
+**Python.** `Run.function(name, fn, carrier_resolved=False, complex=False, sp_pair=False)` calls `fn(base, **ctx)`. The
+keywords are the variables (`lambda` is `lambda_`), `signals` and `params` (dicts), `category`, `mode`, `element_id`,
+`layer` and `pass_`; only the keywords `fn` names are passed, unless it takes `**kwargs`. Return an array or a number
+(real), a complex array or a `(re, im)` tuple (with `complex=True`), or `(s, p)` with `sp_pair=True`.
+
+```python
+run = uf.Run(system, spec)            # spec overrides: {"target": "material:FusedSilica", "property": "index", "mode": "transform", "model": "@dn"}
+run.function("dn", lambda base, lambda_um: base + 0.01 * lambda_um**2)
+run.function("k", lambda base: base + 1e-6j, complex=True)     # adds k = 1e-6, n unchanged
+```
+
+**C.** `uf_register_model_callback(run, name, fn, user, flags)` with `int fn(void* user, const uf_model_ctx* ctx,
+double* out_re, double* out_im)`; `out_im` is NULL unless the function is registered with `UF_MODEL_COMPLEX` for an
+index. The variables arrive as a list (`names`, `values`, `lengths`) in the fixed order of the table above
+([C API](c-api.md#model-functions)).
+
+**Threads.** The engine may call a function from several threads at once (a parallel study, the transverse grid): a C#
+or C function must be reentrant. Python functions run one at a time (the interpreter lock). Each run has its own copy
+of the registered functions, so registering on one run does not reach another. The result of a function cannot be
+cached between runs.
 
 ### Provenance
 
@@ -249,6 +309,11 @@ may also list the lower-priority candidates it shadowed (`shadowed`) and, for a 
   the device kernels of `expression`, `twoPhotonAbsorption` and `kerr` against the CPU to 1e-9
   (`GpuTests.ExpressionResponses_CompiledToKernels_MatchTheCpu`).
 * Field kinds: expression, table and callback give the same profile (`GainTests.FieldKinds_ExpressionTableAndCallback_Agree`).
+* Model functions: the same function written as an expression and as a C# model function gives the same output field to
+  1e-15 for an index (`add`, `transform`, complex with k, `replace`), an attenuation, a field profile and n2, and the same
+  Raman kernel; an old `IndexCallback` still works and a function of the same name is found first; a function inside a
+  parallel study gives the rows of the expression; a transform with an old delegate and the (s, p) flag are errors
+  (`ModelFunctionTests`). Python `Run.function` against the expression, complex and (s, p) returns (`test_callbacks.py`).
 
 ## Limits
 
@@ -259,7 +324,10 @@ may also list the lower-priority candidates it shadowed (`shadowed`) and, for a 
   `"replaceKerr": true`.
 * A material override on a property that materials do not have is ignored without a warning.
 * `add` and `transform` exist for a material's `index` and `attenuation`, `n2` and the field profiles; `add` alone for
-  `timeResponse`, `filter` and `raman`; every other property takes `replace` only. A transform cannot be a callback yet.
+  `timeResponse`, `filter` and `raman`; every other property takes `replace` only. A transform with a callback needs a
+  [model function](#model-functions); the older per-category callbacks work in `replace` and `add` only.
+* Model functions do not serve `timeResponse`, `filter` or `beam` (these keep their own callbacks), and the (s, p) pair
+  output is not used by any property yet.
 * n2 has no frequency dependence across one pulse: an n2 rule gives one number per element (it may depend on
   `lambda0`).
 * A `raman` rule in `add` mode mixes the kernels with equal weight; it cannot set their relative strength.
