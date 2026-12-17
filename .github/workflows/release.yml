@@ -274,12 +274,13 @@ jobs:
           test "$("$RUNNER_TEMP/core/bin/ultrafast" plugins list | grep -c coatings)" = 0
           sh release/install.sh --uninstall --prefix "$RUNNER_TEMP/core"
           test ! -e "$RUNNER_TEMP/core"
-      - name: Core and coatings, then a Bragg mirror (15 pairs, R = 0.99997)
+      - name: Core and coatings, then a Bragg mirror against the quarter-wave closed form
         run: |
           set -e
           sh release/install.sh --base-url release --prefix "$RUNNER_TEMP/co" --plugins coatings --no-path
           cd "$RUNNER_TEMP"
-          echo '{"pairs": 15, "lambda0M": 8e-7}' > bragg.json
+          # explicit constant indices, so the check does not depend on the plugin's default materials
+          echo '{"pairs": 15, "lambda0M": 8e-7, "H": 2.1, "L": 1.45, "incident": 1.0, "substrate": 1.52}' > bragg.json
           "$RUNNER_TEMP/co/bin/ultrafast" command coatings.bragg bragg.json > design.json
           python - <<'EOF'
           import json, subprocess, sys
@@ -288,8 +289,11 @@ jobs:
           json.dump({"stack": design["stack"], "wavelengthsM": [8e-7], "pol": "s"}, open("resp.json", "w"))
           r = json.loads(subprocess.run([exe, "command", "coatings.response", "resp.json"], capture_output=True, text=True, check=True).stdout)
           R = r["s"]["reflectance"][0]
-          print("R =", R)
-          assert abs(R - 0.99997) < 2e-5, R
+          # (HL)^15 H of quarter waves at normal incidence (Macleod, Thin-Film Optical Filters, 2.2): Y = (nH/nL)^(2N) nH^2 / ns, R = ((n0 - Y) / (n0 + Y))^2
+          Y = (2.1 / 1.45) ** 30 * 2.1 ** 2 / 1.52
+          Rm = ((1.0 - Y) / (1.0 + Y)) ** 2
+          print("R =", R, "closed form", Rm)
+          assert abs(R - Rm) < 1e-9, (R, Rm)
           EOF
       - name: install.py installs the Python package and the plugin wheels from the same folder
         run: |

@@ -620,6 +620,7 @@ namespace UltrafastEngine.Transverse
                 if (sagBack != null) FaceScreen.Apply(ql.Profile, sagBack, idx, nOut, false, 1);
                 return ql;
             }
+            CheckSpectralSampling(ctx, prof);
             var E = TransverseOps.Expand(p.Ax, g.OmegaAbsolute, prof);
             if (sagFront != null) FaceScreen.Apply(E, g.OmegaAbsolute, sagFront, nOut, idx, false, 1);   // exact at every frequency of the grid
             var fluIn = TransverseOps.Fluence(E, n, g, basis);          // the input fluence (before the transform to k space), for the small-scale diagnostics
@@ -712,6 +713,34 @@ namespace UltrafastEngine.Transverse
             if (boundary && !absorbs) ctx.Record.Values["boundaryEnergyFraction"] = Math.Max(0, e0 - e1) / Math.Max(1e-300, e0);   // the absorber took it: that is the energy that reached the edge
             ctx.Energy(boundary && !absorbs ? "grid boundary" : absorbs ? "absorption" : (Medium != null && Medium.EffectiveRamanFraction > 0 && Medium.IsActive ? "raman+numerical" : "numerical"), e0 - e1);
             return q;
+        }
+
+        /// <summary>Energy-weighted rms phase step between neighbouring stored frequencies (<see cref="TransverseOps.SpectralPhaseStep"/>) above which
+        /// the element warns. For a quadratic phase across a Gaussian beam (a wavefront curvature) the step at radius r is sqrt(2) step_rms r^2 / w^2,
+        /// and the share of the energy where it passes pi (where the interpolated phase between the samples aliases; the magnitude is kept) is
+        /// exp(-sqrt(2) pi / step_rms): 1.2 % at 1 rad, 1.4e-4 at 0.5 rad.</summary>
+        public const double PhaseStepWarnRad = 1.0;
+
+        /// <summary>
+        /// How well the stored frequencies of the starting profile resolve its change with frequency, before it is expanded onto every frequency
+        /// of the grid (<see cref="TransverseProfile.At(double[], bool)"/>): records <c>spectralPhaseStepRad</c> and <c>spectralSamplingError</c>
+        /// (<see cref="TransverseOps.InterpolationError"/> along the phase: the error of the interpolation itself) and warns, with the fix, when the step is above <see cref="PhaseStepWarnRad"/> or the
+        /// error above <see cref="Physics.PointwiseScreen.SamplingWarnError"/>.
+        /// </summary>
+        private void CheckSpectralSampling(ActiveContext ctx, TransverseProfile prof)
+        {
+            if (prof.Omega.Length < 2) return;
+            double step = Math.Max(TransverseOps.SpectralPhaseStep(prof), prof.DataY != null ? TransverseOps.SpectralPhaseStep(prof, true) : 0);
+            double err = TransverseOps.InterpolationError(prof, alongPhase: true);
+            ctx.Record.Values["spectralPhaseStepRad"] = step;
+            ctx.Record.Values["spectralSamplingError"] = err;
+            if (step > PhaseStepWarnRad || err > Physics.PointwiseScreen.SamplingWarnError)
+            {
+                string msg = string.Format(CultureInfo.InvariantCulture,
+                    "Element '{0}': the {1} stored frequencies of the starting transverse profile do not resolve how it changes across the spectrum (phase step {2:G3} rad between neighbouring samples, limit {3:G2}; interpolation error {4:G2}, limit {5:G2}): the field between them, and the B-integral and fluence of this element, are approximate. Raise transverse.spectralSamples (of this element, or of the element that made the carried profile) until the step is below the limit",
+                    ctx.Element.Id, prof.Omega.Length, step, PhaseStepWarnRad, err, Physics.PointwiseScreen.SamplingWarnError);
+                if (!ctx.Result.Warnings.Contains(msg)) ctx.Result.Warnings.Add(msg);
+            }
         }
 
         /// <summary>

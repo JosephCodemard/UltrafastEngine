@@ -7,7 +7,7 @@ Opt-in like ``test_packaging_wheels.py``: set ``UF_WHEEL_DIR`` to the folder of 
 folder and a private ``ULTRAFAST_HOME`` and ``HOME``.
 
 * ``install.py --find-links <wheels> --plugins coatings``: the core wheel and the coatings wheel (nothing else), ``ultrafast command coatings.bragg`` and
-  ``coatings.response`` (15 pairs, R = 0.99997), ``import ultrafast_coatings``, and ``test_coatings_plugin.py`` run against the installed packages
+  ``coatings.response`` (15 quarter-wave pairs of explicit indices against the closed form, 1e-9), ``import ultrafast_coatings``, and ``test_coatings_plugin.py`` run against the installed packages
   (``ULTRAFAST_TEST_INSTALLED=1``).
 * ``--all-plugins`` installs all seven, an unknown plugin is an error, the core alone names the extra for a missing plugin.
 * A real release folder (``build/package.py --components cli python plugins.coatings``, ``release_components.py checksums``) installed by ``install.sh``
@@ -28,7 +28,11 @@ import pytest
 WHEELS = os.environ.get("UF_WHEEL_DIR")
 pytestmark = pytest.mark.skipif(not WHEELS, reason="set UF_WHEEL_DIR to the folder of built wheels (build/package.py --python)")
 REPO = Path(__file__).resolve().parents[2]
-BRAGG_R = 0.99997                                       # 15 pairs Ta2O5 / SiO2 at 800 nm on fused silica (the C1b proof)
+# 15 quarter-wave pairs (HL)^15 H of constant indices 2.1 / 1.45 on 1.52 at 800 nm, normal incidence: the closed form (Macleod, Thin-Film Optical
+# Filters, 2.2) Y = (nH / nL)^(2N) nH^2 / ns, R = ((n0 - Y) / (n0 + Y))^2; explicit indices keep the check independent of the plugin's default materials
+BRAGG = {"pairs": 15, "lambda0M": 8e-7, "H": 2.1, "L": 1.45, "incident": 1.0, "substrate": 1.52}
+_Y = (2.1 / 1.45) ** 30 * 2.1 ** 2 / 1.52
+BRAGG_R = ((1.0 - _Y) / (1.0 + _Y)) ** 2                # 0.99997940
 
 
 def _env(tmp: Path) -> dict:
@@ -62,7 +66,7 @@ def _command(exe: Path, name: str, request: dict, cwd: Path, env: dict) -> dict:
 
 
 def _bragg_peak(exe: Path, cwd: Path, env: dict) -> float:
-    design = _command(exe, "coatings.bragg", {"pairs": 15, "lambda0M": 8e-7}, cwd, env)
+    design = _command(exe, "coatings.bragg", BRAGG, cwd, env)
     reply = _command(exe, "coatings.response", {"stack": design["stack"], "wavelengthsM": [8e-7], "pol": "s"}, cwd, env)
     return reply["s"]["reflectance"][0]
 
@@ -81,7 +85,7 @@ def test_install_py_find_links_installs_exactly_the_coatings_plugin(tmp_path):
     assert "ultrafast-engine[coatings]" in r.stdout
     assert _pip_names(py, env) == {"coatings"}
     exe = bindir / ("ultrafast.exe" if os.name == "nt" else "ultrafast")
-    assert abs(_bragg_peak(exe, cwd, env) - BRAGG_R) < 2e-5
+    assert abs(_bragg_peak(exe, cwd, env) - BRAGG_R) < 1e-9
     probe = subprocess.run([str(py), "-I", "-c", "import ultrafast, ultrafast_coatings as co; print(ultrafast.__file__); print(sorted(p.id for p in ultrafast.plugins.installed()))"],
                            cwd=cwd, env=env, capture_output=True, text=True)
     assert probe.returncode == 0, probe.stderr[-2000:]
@@ -137,11 +141,11 @@ def test_a_release_folder_installs_with_install_sh_and_with_install_py(tmp_path)
         s = subprocess.run(["sh", str(REPO / "install.sh"), "--base-url", str(folder), "--prefix", str(prefix), "--plugins", "coatings", "--no-path"],
                            cwd=cwd, env=env, capture_output=True, text=True)
         assert s.returncode == 0, s.stdout[-2000:] + s.stderr[-2000:]
-        assert abs(_bragg_peak(prefix / "bin" / "ultrafast", cwd, env) - BRAGG_R) < 2e-5
+        assert abs(_bragg_peak(prefix / "bin" / "ultrafast", cwd, env) - BRAGG_R) < 1e-9
         lst = subprocess.run(["sh", str(REPO / "install.sh"), "--base-url", str(folder), "--prefix", str(prefix), "--list"], cwd=cwd, env=env, capture_output=True, text=True)
         assert lst.returncode == 0 and "[installed]" in lst.stdout and "coatings" in lst.stdout
     py, bindir = _venv(tmp_path / "pyenv") if (tmp_path / "pyenv").mkdir() is None else (None, None)
     r = _install_py(["--include", "python", "--plugins", "coatings", "--base-url", str(folder), "--dest", str(tmp_path / "dest")], py, env, cwd)
     assert r.returncode == 0, r.stdout[-2500:] + r.stderr[-2500:]
     assert _pip_names(py, env) == {"coatings"}
-    assert abs(_bragg_peak(bindir / ("ultrafast.exe" if os.name == "nt" else "ultrafast"), cwd, env) - BRAGG_R) < 2e-5
+    assert abs(_bragg_peak(bindir / ("ultrafast.exe" if os.name == "nt" else "ultrafast"), cwd, env) - BRAGG_R) < 1e-9

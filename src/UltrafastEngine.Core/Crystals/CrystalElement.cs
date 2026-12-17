@@ -209,6 +209,16 @@ namespace UltrafastEngine.Crystals
             var carried = ctx?.Path?.CarriedBeam;
             if (carried == null || !BeamFromTracking || ctx.Element == null) return null;
             var inside = Engine.CarriedBeam.Inside(ctx.Element, carried);
+            if (ctx.Element.BeamInside == null && ctx.Element.BeamIn != null && Beam is GaussianBeam tb)
+            {
+                // flat front face at normal incidence: the carried state is the one at the entrance, outside. A BeamState holds the reduced
+                // q^ = q / n, which a flat face leaves unchanged, so ToModel(TrackedIndex) gives the beam inside; the tracked entrance beam,
+                // converted the same way, must be this crystal's compile-time beam (Compiler: Track.ToModel(TrackingIndex)), or the convention broke
+                var chk = ctx.Element.BeamIn.ToModel(TrackedIndex);
+                double mis = Math.Max(Math.Abs(chk.ZrX / tb.ZrX - 1), Math.Max(Math.Abs(chk.ZrY / tb.ZrY - 1), Math.Max(Math.Abs(chk.ZwX - tb.ZwX) / tb.ZrX, Math.Abs(chk.ZwY - tb.ZwY) / tb.ZrY)));
+                if (!(mis < 1e-9))
+                    throw new InvalidOperationException("element '" + ctx.Element.Id + "': internal inconsistency: the tracked entrance beam converted with the crystal's tracking index (" + TrackedIndex.ToString("G6", CultureInfo.InvariantCulture) + ") does not reproduce its compile-time beam (mismatch " + mis.ToString("G3", CultureInfo.InvariantCulture) + "), so the carried Kerr-lensed beam cannot be converted; please report this.");
+            }
             ctx.Record?.Notes.Add("beam: the Kerr-lensed beam carried from '" + ctx.Path.CarriedBeamFrom + "' (" + inside.Describe() + " behind the front face), not the compile-time tracked beam");
             return inside.ToModel(TrackedIndex);
         }

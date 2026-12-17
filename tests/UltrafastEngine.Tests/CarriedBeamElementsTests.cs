@@ -81,6 +81,40 @@ namespace UltrafastEngine.Tests
             Assert.Greater(Math.Abs(etaCompiled / eta - 1), 0.05, "the compile-time tracked beam gives another efficiency (" + etaCompiled.ToString("G4") + " against " + eta.ToString("G4") + "), so the test can tell");
         }
 
+        [Test(Category = "crystal", Reference = "flat front face at normal incidence into BBO (n != 1): the carried beam state is the one outside, and a BeamState holds the reduced q^ = q / n, which a flat face keeps; by hand ABCD in reduced units (waist 100 um at the cell entrance, q^ = i pi w0^2 / lambda; cell L / n; thin lens in air 1 / q^ - n_air / f; gap of air 0.1 m / n_air), q = n_BBO q^ inside, given as the crystal's own beam, gives the same SHG efficiency as the carried beam (Kerr lens negligible: 1.5 fJ)", Tolerance = "1e-6 (the Kerr lens at 1e-9 of the critical power moves q by about 1e-9); treating q^ as q (no factor n) would change the Rayleigh range by 1.66")]
+        public void Crystal_BehindAFlatFace_ConvertsTheCarriedReducedQWithItsIndex()
+        {
+            const double weak = 1.5e-15, f = 0.3;
+            JsonObject sys(JsonObject last)
+            {
+                var o = O("format", "ultrafast-system", "version", 2, "name", "carried beam, flat face", "materials", O("flat", FlatMaterial(0, 1.45)));
+                var cell = O("id", "cell", "type", "bulk", "material", "flat", "lengthM", 0.04, "n2", 2.7e-20, "selfSteepening", false, "raman", false, "kerrLens", "peak");
+                o.Set("elements", new JsonArray(new JsonValue[] { cell, O("id", "lens", "type", "lens", "focalLengthM", f), O("id", "gap", "type", "gap", "lengthM", 0.1), last }));
+                return o;
+            }
+            RunResult go(JsonObject last) => Go(SystemDescription.FromJson(sys(last)), Spec(Gauss(Lam, 300e-15, weak), O("inputBeam", O("kind", "gaussian", "w0M", 100e-6), "physics", O("beamTracking", "on"))));
+            var r = go(Crystal());
+            Assert.True(r.CarriedBeams.ContainsKey("gap"), "set-up: the Kerr-lensed beam is carried to the crystal");
+            var ce = r.Compiled.Elements.First(e => e.Id == "x"); var xe = (CrystalElement)ce.Active;
+            Assert.True(xe.BeamFromTracking && ce.BeamInside == null, "set-up: tracked beam, flat front face (no beam behind a face)");
+            Assert.Greater(Math.Abs(xe.TrackedIndex - 1), 0.5, "set-up: the crystal's index is far from 1");
+            // hand ABCD in reduced units; the lens and the gap are in air (thin lens C = -n_air / f, gap B = L / n_air)
+            double w0 = 100e-6, n = xe.TrackedIndex, nAir = Materials.MaterialLibrary.BuiltIn("Air").IndexAt(2 * Math.PI * 299792458.0 / Lam);
+            var q = new System.Numerics.Complex(0, Math.PI * w0 * w0 / Lam);
+            q += 0.04 / 1.45; q = 1 / (1 / q - nAir / f); q += 0.1 / nAir;
+            var qin = n * q;
+            double zr = qin.Imaginary, w0In = Math.Sqrt(zr * Lam / (Math.PI * n));
+            var hand = O("kind", "gaussian", "w0XM", w0In, "w0YM", w0In, "zWaistXM", -qin.Real, "zWaistYM", -qin.Real, "zRayleighXM", zr, "zRayleighYM", zr);
+            double eta = Rec(r, "x").Values["conversionEfficiency"], etaHand = Rec(go(Crystal(hand)), "x").Values["conversionEfficiency"];
+            Assert.Greater(eta, 0, "set-up: some conversion");
+            Assert.Close(etaHand, eta, 1e-6, 0, "SHG efficiency with the carried beam = with the hand-ABCD beam inside");
+            // the same beam treated as if q^ were q (no factor n): clearly different, so the test can tell
+            double zrWrong = q.Imaginary, w0Wrong = Math.Sqrt(zrWrong * Lam / (Math.PI * n));
+            var wrong = O("kind", "gaussian", "w0XM", w0Wrong, "w0YM", w0Wrong, "zWaistXM", -q.Real, "zWaistYM", -q.Real, "zRayleighXM", zrWrong, "zRayleighYM", zrWrong);
+            double etaWrong = Rec(go(Crystal(wrong)), "x").Values["conversionEfficiency"];
+            Assert.Greater(Math.Abs(etaWrong / eta - 1), 0.05, "q^ taken as q gives another efficiency (" + etaWrong.ToString("G4") + " against " + eta.ToString("G4") + ")");
+        }
+
         [Test(Category = "gain", Reference = "the same run with modeRadiusM equal to the carried Kerr-lensed beam's radius where the medium starts (the radius a 1-D gain medium takes from the tracked beam)", Tolerance = "1e-9 (the same radius); the compile-time tracked beam differs by more than 5 % in B")]
         public void Gain_WithTheTrackedBeam_UsesTheCarriedKerrLensedBeam()
         {

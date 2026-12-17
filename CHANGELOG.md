@@ -2,6 +2,13 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Fixed (2026-12-17, review 2)**
+- Fixed: the transverse profile between its stored frequencies (`TransverseProfile.At`) is interpolated point by point in magnitude and phase instead of on the straight line between the complex values. With a strongly frequency-dependent phase (a converging or diverging beam of large Fresnel number, a tilt), the straight line lost magnitude off the axis and the renormalisation moved it onto the axis: the on-axis B of a plano-convex Kerr plate (R = 0.06 m, w = 5 mm, 0.5 mm, 100 fs) was 4.9 % too high with the default 48 samples and 18 % with 24. It now equals the 1-D B to 3e-6 at any sample count, and the B of a curved `initialProfile` matches the Gaussian-beam closed form to 3.4e-4 (`ProfileSpectralInterpolationTests`).
+- New: a nonlinear spatial element reports `spectralPhaseStepRad` and `spectralSamplingError` of its starting profile, and warns above 1 rad or 0.1, naming `transverse.spectralSamples`.
+- Checked: a crystal behind a flat face converts the carried Kerr-lensed beam (reduced q) with its own index, against a hand ABCD (`CarriedBeamElementsTests`); the run stops with an internal-error message if the tracked beam and the crystal's beam disagree.
+- Documented: in a curved nonlinear piece only the third-order terms follow t(x, y) / d; plasma, user responses and bulk absorption act over the full length (limitation, roadmap).
+- Installer smoke test: the Bragg mirror check uses explicit indices and the quarter-wave closed form (1e-9) instead of the plugin's default materials.
+
 **Geometry examples**
 - New examples: `thick-lens`, `brewster-polariser`, `lens-radial-b`, `ar-coated-crystal` and `coating-kerr-lens`, each checked against its closed form (lensmaker f and back focal length to 1e-9, Fresnel and the beam magnification, B(r)/B(0) = t(r)/d to 0.3 %, B from the beam inside the face to 1e-4, the coating Kerr focal length to five digits).
 

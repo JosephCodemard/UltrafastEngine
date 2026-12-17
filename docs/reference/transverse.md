@@ -200,6 +200,18 @@ An `aperture` on a carried profile cuts the field; the spatial elements after it
   Such an element stays on the CPU (it is a position-dependent absorption; the note says so).
 * **Narrowband pulses:** `spectralSamples` (default 48) sets how many frequencies the profile holds. A ps pulse needs a few;
   a 2-D grid's memory scales with them.
+* **Between the stored frequencies** the profile is interpolated point by point in magnitude and phase: |P| on a straight line, the
+  phase turned by the fraction of the wrapped step arg(P₂/P₁) (the straight line between two values, where one is below 1 % of the other
+  or zero). This is exact for a phase linear in frequency, such as the curvature phase k(ω) r²/2R of a converging or diverging beam or a
+  tilt. Before 2026-12, the profile was interpolated on the straight line between the complex values, which lost magnitude off the axis
+  where the phase turns by a large step between samples; the renormalisation then moved that energy onto the axis. A plano-convex Kerr plate
+  (R = 0.06 m, w = 5 mm, 0.5 mm, 100 fs) had an on-axis B 4.9 % too high with 48 samples and 18 % too high with 24; it now matches the
+  1-D B to 3e-6 at any count (`ProfileSpectralInterpolationTests`). Before a nonlinear spatial element runs, it reports
+  `spectralPhaseStepRad` (the energy-weighted rms phase step between neighbouring stored frequencies) and `spectralSamplingError` (the
+  error of this interpolation at the stored frequencies, 0 for a phase linear in frequency; the pointwise screen and the modulator report
+  the straight-line measure under the same key). It warns above 1 rad or 0.1: where the step at a point
+  passes π, the phase between the samples aliases there (about exp(−√2 π / step) of the energy of a curved Gaussian beam, 1.2 % at 1 rad).
+  Raise `spectralSamples` to lower the step.
 
 Worked example and checks: [Example 30](../examples/Diffraction/iris-diffraction/README.md) (Gaussian, round flat-top, uniform and square beams
 at N = 3, 2, 1 and in the far zone, against the Fresnel integral) and [Tutorial 6](../tutorials/06-diffraction.md).
@@ -381,7 +393,9 @@ carried profile: -(w/c)(n2 - n1) sag(x, y) in transmission and -2 (w/c) n sag(r)
 a nonlinear piece takes the glass thickness t(x, y) as a point-wise `n2Scale`. Checks: the near-axis phase equals the thin-lens phase (1e-9),
 a mirror screen equals the paraxial lens phase (1e-12; the reflective screen is a projected sag, so a paraboloid keeps a small spherical
 aberration under the exact propagator: [curved faces](components.md#curved-faces)), the back focal length is within 7.8e-5, and the thickness-weighted B(r) agrees to
-1e-9 (`FaceScreenTests`). The thin-element screen gives the same spherical aberration for either bending of a lens. On a GPU the screens are
+1e-9 (`FaceScreenTests`). Only the third-order terms (Kerr, Raman, orientational and cubic) follow t(x, y) / d: plasma (photo-ionisation),
+user `timeResponse` / `responses` and the bulk absorption still act over the full length d at every point, so off the axis of a convex
+piece they are overstated (by d / t, where the glass is thinner). The thin-element screen gives the same spherical aberration for either bending of a lens. On a GPU the screens are
 applied on the host before and after the device propagation and the thickness scale runs in the device's Kerr kernel (equal to the CPU to
 1e-15: [GPU](../plugins/gpu.md#what-runs-on-the-device)).
 
