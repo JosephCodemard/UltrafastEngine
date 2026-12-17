@@ -113,13 +113,15 @@ typedef int (UF_CALL *uf_element_fn)(void* user, uf_element_ctx* ctx);
 #define UF_MODEL_CATEGORY_N2                3   /* n = 1; variables omega0, lambda0 (length 1)                           */
 #define UF_MODEL_CATEGORY_FIELD             4   /* variables x, y, z, r, theta (m, rad)                                  */
 #define UF_MODEL_CATEGORY_DELAYED_RESPONSE  5   /* variable t (s); the output is the kernel h(t)                         */
+#define UF_MODEL_CATEGORY_SIGNAL            6   /* a callback signal: variable t (s), base 0; the output is the signal   */
 
 #define UF_MODEL_MODE_REPLACE    0
 #define UF_MODEL_MODE_ADD        1
 #define UF_MODEL_MODE_TRANSFORM  2
 
 /* What a model function sees. Arrays have length n unless lengths[] says otherwise; valid during the call only.
-   The variables come in the fixed order of the category (above); names after them starting with "signal:" are signals.
+   The variables come in the fixed order of the category (above); names after them starting with "signal:" are the run's signals,
+   each at t = 0 (length 1; none for a callback signal itself).
    New fields are only ever appended. */
 typedef struct uf_model_ctx {
     int32_t              n;
@@ -186,7 +188,7 @@ UF_API int UF_CALL uf_run_set_array_callback(uf_run* r, const char* name, uf_arr
 UF_API int UF_CALL uf_run_set_element_callback(uf_run* r, const char* name, uf_element_fn fn, void* user);
 UF_API int UF_CALL uf_run_set_field_callback(uf_run* r, const char* name, uf_field_fn fn, void* user);
 UF_API int UF_CALL uf_run_set_progress_callback(uf_run* r, uf_progress_fn fn, void* user);
-/* model function for index, attenuation, n2, field and delayedResponse; flags = UF_MODEL_* bits. Found before an older
+/* model function for index, attenuation, n2, field, delayedResponse and callback signals; flags = UF_MODEL_* bits. Found before an older
    callback of the same name. */
 UF_API int UF_CALL uf_register_model_callback(uf_run* r, const char* name, uf_model_fn fn, void* user, int32_t flags);
 UF_API int UF_CALL uf_run_execute(uf_run* r, uf_result** out);

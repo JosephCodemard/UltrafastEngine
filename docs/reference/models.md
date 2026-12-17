@@ -229,7 +229,7 @@ The engine calls the function once per evaluation with whole arrays and passes:
 | variables | `index`, `attenuation`: `omega` (rad/s), `lambda` (m), `lambda_um`, `lambda_nm`, `nu` (Hz); `n2`: `omega0` (rad/s), `lambda0` (m); field: `x`, `y`, `z`, `r` (m), `theta` (rad); `raman`: `t` (s) |
 | params | the numbers of the model's `params` object |
 | context | the category, the mode, the element id (empty for a material property), the coating layer (-1: none) and the pass (0) |
-| signals | named signals: reserved, empty for now |
+| signals | the run's [signals](#signals), each at t = 0 (arrays of length 1); none for a callback signal itself |
 
 The function returns the new value in `replace` and `transform` mode and the amount added in `add` mode. The outputs
 are filled before the call so that writing nothing changes nothing: with the base in `transform` mode, with 0 otherwise.
@@ -271,6 +271,60 @@ or C function must be reentrant. Python functions run one at a time (the interpr
 of the registered functions, so registering on one run does not reach another. The result of a function cannot be
 cached between runs.
 
+### Signals
+<span id="signal"></span>
+
+A signal is a named function of time that expressions and model functions read: a voltage V(t), a pump envelope, a
+modulation. Declare it under `signals` in the system file or in the run spec; a run-spec signal replaces a system-file
+signal of the same name (a run note says so).
+
+```json
+"signals": {
+  "V":  {"kind": "table", "timesS": [0, 1e-12, 2e-12], "values": [0, 5, 0], "outside": "periodic"},
+  "M":  {"kind": "expression", "expr": "m0*sin(2*pi*t/T)", "params": {"m0": 0.3, "T": 40e-12}},
+  "W":  {"expr": "1 + t/1e-12", "time": "comoving"},
+  "C":  0.5,
+  "P":  "@pump"
+}
+```
+
+| kind | written as | value |
+|---|---|---|
+| `constant` | a number, or `{"kind": "constant", "value": 0.5}` | the number |
+| `table` | `{"kind": "table", "timesS": [...], "values": [...], "outside": "hold"}` | linear interpolation; `timesS` must increase strictly. Outside the table: `hold` (the end values, the default), `zero`, or `periodic` with period `periodS` (default: the span of `timesS`; from the last point to the next period the value runs linearly back to the first) |
+| `expression` | `{"kind": "expression", "expr": "...", "params": {...}}`, or a string | an expression of `t` (s) and its `params` |
+| `callback` | `{"kind": "callback", "name": "pump"}`, or the string `"@pump"` | a function of t: a [model function](#model-functions) (C# `ModelRegistry.RegisterFunction`, C `uf_register_model_callback`, Python `Run.function`; category `signal`, variable `t`, base 0) or a C# `ArrayCallback` |
+
+`time` sets the clock of the signal: `lab` (the default, lab time `t_lab`) or `comoving` (`t`, the time in the frame of
+the pulse, 0 at its carrier group delay). Signal names are identifiers; a name of a built-in function or constant
+(`sin`, `pi`, `c`, ...) is an error, and so is a signal used in an expression that has a variable of the same name.
+
+**In expressions.** `V(x)` is the signal at the argument `x` (s). A bare `V` is the signal on the expression's own time
+axis: in a time-domain response (`timeResponse`, variables `t` and `t_lab`), `V(t_lab)` for a lab signal and `V(t)` for a
+co-moving one. The other categories have no time axis (`index`, `attenuation`, `n2`, the field profiles, and `raman`,
+whose `t` is the delay of the kernel): there a bare `V` is the signal at t = 0. Signals work in every expression-based
+model and override of these categories, in all modes. A name that is neither a variable, a signal, a parameter nor a
+constant is an error that lists the declared variables and signals.
+
+```json
+{"target": "element:cell", "property": "timeResponse", "mode": "add",
+ "model": {"kind": "expression", "expr": "1e-6*M + 2e-7*V(t_lab - 5e-12)"}}
+```
+
+**In model functions.** `ModelCall.Signals` (C#), the `signals` dict (Python) and the variables named `signal:V` (C)
+hold every signal at t = 0, as arrays of length 1. A callback signal itself receives none. A `timeResponse` callback
+reads a signal on its own time axis with `ctx.Signal("V")` (C#).
+
+**When a callback signal is called.** Once when the run is compiled (the value at t = 0), and once per nonlinear
+element, before the propagation and on the calling thread: the engine samples it on a uniform axis that covers the
+element's time window (lab or co-moving) at the grid step (at most 2^20 points) and interpolates linearly. Points outside
+that window (a `V(x)` with a shifted argument) call the function directly, possibly from worker threads; such a function
+must be reentrant. Constant, table and expression signals are pure and need nothing of the kind.
+
+**Device back-ends.** A GPU kernel inlines constant signals as numbers and expression signals as their C source. A
+table or callback signal read at a varying time keeps the element on the CPU; the run notes name the signal. A signal
+read at a constant time is a number when the expression is compiled, so it does not stop the device.
+
 ### Provenance
 
 Every resolved value is recorded in `provenance.json` (written with `outputs.json`) and in
@@ -305,6 +359,14 @@ may also list the lower-priority candidates it shadowed (`shadowed`) and, for a 
   field profiles equals no override in a spatial run (1e-15 of the field); an added absorption on an element without a
   profile starts from 0 (exp(−αL), 1e-12); an added Raman kernel has unit integral and is the mean of the parts
   (1e-12); unsupported combinations are errors (`OverrideModeExtendedTests`).
+* Signals: a constant signal equals the constant written in the override (index, attenuation, n2, absorption profile,
+  1e-15 of the field); V(t) = a + bt as a table, an expression, a model function and a C# `ArrayCallback` agree to
+  1e-12 pointwise and in a propagation; the table's `hold`, `zero` and `periodic` modes; an unknown signal is an error
+  listing the declared ones; a run-spec signal replaces a system-file signal; lab and co-moving time; a callback signal
+  is called on the calling thread only, once at compile time and once per element; the device form inlines constant
+  and expression signals and names a table signal (`SignalTests`); an expression signal on the GPU against the CPU to
+  1e-9 (`GpuTests.ExpressionSignals_InlinedIntoKernels_MatchTheCpu`). Python: a signal as a Python function, a table and
+  an expression give the same field (`test_callbacks.py`).
 * Expressions: precedence, functions, parameters and errors (`FoundationTests.Expression_PrecedenceFunctionsAndErrors`);
   the device kernels of `expression`, `twoPhotonAbsorption` and `kerr` against the CPU to 1e-9
   (`GpuTests.ExpressionResponses_CompiledToKernels_MatchTheCpu`).
@@ -328,6 +390,9 @@ may also list the lower-priority candidates it shadowed (`shadowed`) and, for a 
   [model function](#model-functions); the older per-category callbacks work in `replace` and `add` only.
 * Model functions do not serve `timeResponse`, `filter` or `beam` (these keep their own callbacks), and the (s, p) pair
   output is not used by any property yet.
+* Signals have no time axis outside a time-domain response: an `index` or `attenuation` expression reads a signal at
+  t = 0 (or at a constant time), so a time-varying linear index is not modelled by a signal alone.
+* Signals are not part of any cache key yet, and a run with a callback signal is not marked as uncacheable.
 * n2 has no frequency dependence across one pulse: an n2 rule gives one number per element (it may depend on
   `lambda0`).
 * A `raman` rule in `add` mode mixes the kernels with equal weight; it cannot set their relative strength.

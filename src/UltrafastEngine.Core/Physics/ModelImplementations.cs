@@ -13,24 +13,27 @@ namespace UltrafastEngine.Physics
     /// Delta n(t) from expressions. Variables: t (co-moving, s), t_lab (s), t_arrival (s), z (m, within the
     /// element), L (element length, m), I, Ix, Iy (cycle-averaged intensity, W/m^2), I_inst (instantaneous
     /// intensity; = I in envelope mode), E (real field, sqrt(W)/m; 0 in envelope mode), omega0, lambda0, Aeff,
-    /// plus any "params". JSON:
+    /// plus any "params" and the run's signals (a bare V is the signal at t_lab, or at t for a co-moving signal). JSON:
     /// <code>{"kind":"expression", "expr":"n2x*I + dn0*sin(2*pi*t_lab/T)", "exprIm":"0",
     ///  "params":{"n2x":1e-20,"dn0":1e-5,"T":2.7e-15}, "carrierResolved": true}</code>
     /// </summary>
-    public sealed class ExpressionTimeResponse : ITimeDomainResponse, IDeviceTimeResponse, IResponseMemory
+    public sealed class ExpressionTimeResponse : ITimeDomainResponse, IDeviceTimeResponse, IResponseMemory, ISignalReader
     {
+        /// <summary>The run's signals the expressions resolve (empty when none are declared).</summary>
+        public SignalSet Signals { get; }
         /// <summary>Declared memory of the response (key <c>memoryS</c>, s; NaN if not given): the grid planner makes the window hold it.</summary>
         public double MemoryS { get; }
         public static readonly string[] Vars = { "t", "t_lab", "t_arrival", "z", "L", "I", "Ix", "Iy", "I_inst", "E", "omega0", "lambda0", "Aeff", "x", "y", "r", "theta", "spatial", "F" };
         private readonly CompiledExpression _re, _im;
         public bool NeedsCarrierResolution { get; }
-        public ExpressionTimeResponse(ModelSpec s)
+        public ExpressionTimeResponse(ModelSpec s, SignalSet signals = null)
         {
             var p = s.Params();
+            Signals = signals ?? SignalSet.Empty;
             string re = s.Json.GetString("expr") ?? s.Json.GetString("exprRe") ?? "0";
-            _re = CompiledExpression.Compile(re, Vars, p);
+            _re = CompiledExpression.Compile(re, Vars, p, Signals);
             string im = s.Json.GetString("exprIm");
-            if (!string.IsNullOrEmpty(im)) _im = CompiledExpression.Compile(im, Vars, p);
+            if (!string.IsNullOrEmpty(im)) _im = CompiledExpression.Compile(im, Vars, p, Signals);
             NeedsCarrierResolution = s.Json.GetBool("carrierResolved", false);
             MemoryS = s.GetDouble("memoryS", double.NaN);
         }
@@ -39,6 +42,9 @@ namespace UltrafastEngine.Physics
             re = _re.ToC(variable, used); im = _im?.ToC(variable, used);
             return re != null && (_im == null || im != null);
         }
+
+        /// <summary>The signals that keep this response on the CPU (table and callback signals read with a time argument); empty otherwise.</summary>
+        public IReadOnlyList<string> CpuOnlySignals => _re.CpuOnlySignals().Concat(_im?.CpuOnlySignals() ?? new string[0]).Distinct().ToList();
 
         public string Description => "expression dn = \"" + _re.Text + "\"" + (_im != null ? " + i(\"" + _im.Text + "\")" : "") + (NeedsCarrierResolution ? " [carrier-resolved]" : "");
 
@@ -64,15 +70,17 @@ namespace UltrafastEngine.Physics
                 { "theta", new[] { Math.Atan2(c.Y, c.X) } }, { "spatial", new[] { c.Spatial ? 1.0 : 0.0 } },
                 { "F", Fluence(c) }
             };
-            var r = _re.Evaluate(b, n);
+            var r = _re.Evaluate(b, n, c.Signals);
             Array.Copy(r, dnRe, n);
-            if (_im != null) { var q = _im.Evaluate(b, n); Array.Copy(q, dnIm, n); }
+            if (_im != null) { var q = _im.Evaluate(b, n, c.Signals); Array.Copy(q, dnIm, n); }
         }
     }
 
     /// <summary>Delta n(t) from a registered callback (C#, Python, C/C++).</summary>
-    public sealed class CallbackTimeResponse : ITimeDomainResponse, IResponseMemory
+    public sealed class CallbackTimeResponse : ITimeDomainResponse, IResponseMemory, ISignalReader
     {
+        /// <summary>The run's signals (ResponseContext.Signal gives one on the context's time axis).</summary>
+        public SignalSet Signals { get; set; } = SignalSet.Empty;
         private readonly TimeResponseCallback _cb; private readonly string _name;
         public bool NeedsCarrierResolution { get; }
         /// <summary>Declared memory of the response (key <c>memoryS</c>, s; NaN if not given): the grid planner makes the window hold it.</summary>

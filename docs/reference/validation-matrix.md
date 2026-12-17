@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1333 tests** in 146 classes. **1005** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **41** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1344 tests** in 147 classes. **1015** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -78,7 +78,7 @@ Every C# test of the engine: **1333 tests** in 146 classes. **1005** of them che
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 6 | 6 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 55 | 50 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 56 | 51 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [Grid planner: B-integral estimate reuses the group delays](#groupdelayplanningtests) | `GroupDelayPlanningTests` | 3 | 1 |
@@ -130,6 +130,7 @@ Every C# test of the engine: **1333 tests** in 146 classes. **1005** of them che
 | [Regressions from the review: M^2, second moments, packets at ports, steady-state loops](#reviewregressiontests) | `ReviewRegressionTests` | 8 | 8 |
 | [Identical elements (sameAs) with transverse models](#sameastests) | `SameAsTests` | 1 | 1 |
 | [Schemas, validation and migrations](#schematests) | `SchemaTests` | 10 | 1 |
+| [Overrides: signals (named functions of time in expressions and model functions)](#signaltests) | `SignalTests` | 10 | 10 |
 | [Single-shot time-to-space cross-correlator (window, resolution, position to delay)](#singleshotcorrelatortests) | `SingleShotCorrelatorTests` | 8 | 8 |
 | [Single-shot correlator: face reflections, stripe filter, air scatter, fibre array](#singleshotdetectiontests) | `SingleShotDetectionTests` | 6 | 6 |
 | [Single-shot time-to-space cross-correlator: crossed beams propagated through the crystal](#singleshotpropagationtests) | `SingleShotPropagationTests` | 5 | 5 |
@@ -1377,6 +1378,7 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `DevicesCommand_ListsTheCpuAndTheDevice_AndTheSelfTestPasses` | -- | -- |
 | `Envelope_ScalarAndVector_MatchTheCpu_AdaptiveAndFixed` | cross-check: the CPU solver | 1e-09 |
 | `ExpressionResponses_CompiledToKernels_MatchTheCpu` | cross-check: the CPU solver (CompiledExpression.Evaluate, ExpressionTimeResponse, TwoPhotonAbsorptionResponse, ExtraKerrResponse) | 1e-09 |
+| `ExpressionSignals_InlinedIntoKernels_MatchTheCpu` | cross-check: the CPU solver (CompiledExpression.Evaluate with signals); expression and constant signals inlined into the kernel (Models/Signals.cs) | 1e-09 |
 | `FakeFp32OnlyDevice_IsTakenOnlyForSingleRuns_AlsoUnderAuto` | G2: an FP32-only device is taken only with compute.precision single (also under auto); a double run says why it does not use it | -- |
 | `Fft_BuiltInAndVendor_MatchTheManagedFft` | cross-check: the managed CPU FFT | -- |
 | `Fft_SinglePrecision_UsesTheVendorPlanWhereThereIsOne_AndIsAsAccurateAsTheBuiltInKernels` | cuFFT C2C plan for single and mixed precision, cross-check against the double-precision FFT of the same (float-rounded) input | 5e-6 (float rounding) |
@@ -2176,6 +2178,23 @@ Schemas, validation and migrations.
 | `TableFieldModel_DeclaresItsAxisArrays` | -- | -- |
 | `UnitInKeyRenames_OldNamesStillWork_AndNewOnesAreDeclared` | 1.0.0 renames (the unit goes into the key): the old names are rewritten on load with a note, give an identical run, and the new names pass the strict key check | exact |
 | `UnknownKey_IsReportedWithSuggestion` | -- | -- |
+
+## SignalTests
+
+Overrides: signals (named functions of time in expressions and model functions).
+
+| test | reference | tolerance |
+|---|---|---|
+| `CallbackSignal_SampledOncePerElementOnTheCallingThread` | behaviour: a callback signal is sampled on the calling thread, once at compile time (t = 0) and once per nonlinear element, never inside the parallel loops (radial transverse grid) | -- |
+| `ConstantSignal_EqualsTheConstantOverride` | identity: a signal of constant value 0.01 read in an override equals the number 0.01 written there (index add, attenuation add, n2 transform) | 1e-15 of the peak field |
+| `DeviceForm_InlinesConstantAndExpressionSignals` | behaviour: the device form inlines a constant signal as its literal and an expression signal as its C source; a table signal keeps the element on the CPU and the reason names it | -- |
+| `LabAndComovingTime_Definitions` | definition: t_lab = t + t_arrival; a bare lab signal is V(t_lab), a co-moving one V(t), V(x) is V at x; the static categories read V(0) | exact |
+| `LinearSignal_TableEqualsCallbackEqualsExpression` | analytic: V(t) = a + b t written four ways (a two-point table, an expression, a model function, a C# ArrayCallback) in a time-domain response dn = c V | 1e-12 of the peak field; 1e-12 relative pointwise |
+| `MissingSignal_ErrorListsTheDeclaredSignals` | behaviour: an unknown signal (bare W or W(t)) is an error that lists the declared signals; a reserved or ambiguous name is refused | -- |
+| `ModelFunctions_ReceiveTheSignals` | behaviour: model functions receive the run's signals (ModelCall.Signals, each at t = 0, length 1); a callback signal itself sees none | -- |
+| `Parser_ReportsVariablesAndSignalsUsed` | behaviour: UsedVariables / UsedSignals list what an expression reads (a bare signal reads its clock) | -- |
+| `RunSignal_ReplacesTheSystemSignalByName` | behaviour: a run-spec signal replaces a system-file signal of the same name (V: 0.01 in the system, 0.02 in the run = add 0.02); others are kept | 1e-15 of the peak field |
+| `TableOutsideModes_HoldZeroPeriodic` | analytic: table times [0, 1, 2] s, values [1, 3, 2]; hold / zero / periodic (period = span 2 s, or periodS 3 s) at t = -1, 0.5, 2.5, 7.25 | 1e-15 |
 
 ## SingleShotCorrelatorTests
 

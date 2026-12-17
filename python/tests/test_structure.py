@@ -63,7 +63,7 @@ def test_every_builder_is_grouped_or_listed_as_build_only():
     from ultrafast import build as b
     import ultrafast.components as c, ultrafast.instruments as ins, ultrafast.sources as s, ultrafast.system as sy
     grouped = set(c.__all__) | set(ins.__all__) | set(s.__all__) | set(sy.__all__)
-    build_only = {"run_spec", "physics", "grid", "tail_grid", "compute", "sampling", "save", "override", "environment", "air", "transverse",
+    build_only = {"run_spec", "physics", "grid", "tail_grid", "compute", "sampling", "save", "override", "signal", "environment", "air", "transverse",
                   "environment_region", "material", "sellmeier", "gas", "coating_gdd", "coating_quarter_wave", "coating_layer", "coating_stack", "coating_ar", "coating_ideal", "coating_gdd_ripple", "coating_nonlinear", "coating_carriers",
                   "coating_efficiency", "coating_table", "face", "faces", "coherence", "pedestal_decomposition", "delay_uniform", "delay_exponential",
                   "delay_table", "delayed_scatter"}

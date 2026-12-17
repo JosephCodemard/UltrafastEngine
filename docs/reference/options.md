@@ -28,6 +28,7 @@ An optical system: a chain of elements. More: [system-file.md](system-file.md)
 | `inputBeam` | model (beam) |  |  | Default beam for nonlinear elements without one |
 | `elements` | array of `element` |  |  | The beam path, in order **Required.** |
 | `overrides` | array of `override` |  |  | Changes to models or values (docs/reference/models.md#overrides) |
+| `signals` | object (`signal`) |  |  | Named signals of time readable in expressions and model functions, by name: a number, "@function", an expression in t, or a signal object (docs/reference/models.md#signals); a run-spec signal of the same name replaces it |
 
 ## Run spec
 
@@ -49,6 +50,7 @@ A run: the pulse, the instruments and numerical settings. More: [run-spec.md](ru
 | `instruments` | array of `instrument` |  |  | Instruments |
 | `detectors` | object |  |  | Detector presets by name: {instrument: {keys for an instrument that does not set them}, detector: {read-out}}; an instrument says "detector": "name" (docs/reference/instruments.md#detector-presets) |
 | `overrides` | array of `override` |  |  | Overrides (highest priority) |
+| `signals` | object (`signal`) |  |  | Named signals of time readable in expressions and model functions, by name: a number, "@function", an expression in t, or a signal object (docs/reference/models.md#signals); they replace system-file signals of the same name |
 | `inputBeam` | model (beam) |  |  | Default beam for nonlinear elements without one |
 | `outputs` | object (`outputs`) |  |  | Which files to write |
 | `compute` | object (`compute`) |  |  | Compute back-end and threads |
@@ -2583,6 +2585,23 @@ A camera sensor.
 Also accepts: `sensorFlat` (see *Common key groups*).
 
 No parameters of its own.
+
+### `signal`
+
+One named signal of time (docs/reference/models.md#signals).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `kind` | `"constant"` \| `"table"` \| `"expression"` \| `"callback"` |  |  | What gives the value; without it: expression with expr, table with timesS, callback with name, constant with value |
+| `time` | `"lab"` \| `"comoving"` |  | lab | The clock of a bare name in an expression: lab time t_lab, or the co-moving time t of the pulse frame |
+| `value` | number |  |  | Constant: the value |
+| `timesS` | number or array | s |  | Table: the times, strictly increasing |
+| `values` | number or array |  |  | Table: one value per time (linear interpolation) |
+| `outside` | `"hold"` \| `"zero"` \| `"periodic"` |  | hold | Table: outside the times, the end values, zero, or the table repeated with periodS |
+| `periodS` | number | s | the span of timesS | Table with outside periodic: the period |
+| `expr` | string |  |  | Expression: the value as an expression of t (s) and params |
+| `params` | object |  |  | Expression or callback: named numbers |
+| `name` | string |  |  | Callback: the registered model function (C# ModelRegistry.RegisterFunction or ArrayCallback, C uf_register_model_callback, Python Run.function) |
 
 ### `studyCoherence`
 

@@ -1,0 +1,399 @@
+// Signals.cs -- named functions of time that expressions and model functions can read (docs/reference/models.md#signals).
+//
+// A signal is declared under "signals" in the system file or the run spec ({"V": {...}}); a run-spec signal replaces a system-file
+// signal of the same name. Four kinds: a constant, a table (timesS, values; linear interpolation; outside the table hold, zero or
+// periodic), an expression in t, and a callback (a model function registered by name, a C# ArrayCallback, a C function through
+// uf_register_model_callback or a Python function through Run.function). "time" says which clock the signal follows when an
+// expression reads it bare: "lab" (default, t_lab) or "comoving" (t, the pulse frame).
+//
+// In an expression, a bare name V means the signal on the expression's own time axis (t_lab or t in a time-domain response; t = 0 in
+// the static categories index, attenuation, n2, field and delayedResponse); V(x) applies the signal to the argument x (s).
+//
+//   enum SignalKind { Constant, Table, Expression, Callback };  enum SignalTime { Lab, Comoving };  enum SignalOutside { Hold, Zero, Periodic }
+//   interface ISignalResolver   bool TryGetSignal(string name, out Signal s); IReadOnlyList<string> SignalNames
+//   sealed class SignalSpec     the parsed JSON: Name, Kind, Time, Value, TimesS, Values, Outside, PeriodS, Expr, Params, CallbackName, Source
+//     static SignalSpec FromJson(string name, JsonValue v, ModelSource source, string origin)
+//     static List<SignalSpec> ParseAll(JsonObject signals, ModelSource source, string origin)
+//     static string[] Keys                                       the keys of a signal object (declared as "signal" in Schema/BuiltInOptions.cs)
+//   sealed class Signal         a compiled signal (constant, table, expression: pure and thread-safe; callback: user code)
+//     double[] Evaluate(double[] t); string ToC(string argument)  C source for a device kernel (constant, expression) or null
+//   sealed class SignalSet : ISignalResolver   immutable after Build
+//     static SignalSet Build(IEnumerable<SignalSpec> system, IEnumerable<SignalSpec> run, ModelRegistry reg, List<string> notes)
+//     IReadOnlyDictionary<string, double[]> ReferenceValues     every signal at t = 0 (length 1): ModelCall.Signals of the static categories
+//     SignalSet SampleCallbacks(double tLabMinS, double tLabMaxS, double tMinS, double tMaxS, double dtS)
+//                                                                callback signals sampled once into tables (on the calling thread)
+//   interface ISignalReader     a time-domain response that reads signals (Signals: the run's SignalSet)
+//
+// Callback signals are user code: the engine samples them once per nonlinear element, before any parallel loop, on a uniform axis
+// covering the element's time window, and interpolates linearly; points outside the window call the function directly.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
+using UltrafastEngine.Serialization;
+
+namespace UltrafastEngine.Models
+{
+    public enum SignalKind { Constant, Table, Expression, Callback }
+
+    /// <summary>The clock a signal follows when an expression reads it bare: lab time t_lab, or the co-moving time t of the pulse frame.</summary>
+    public enum SignalTime { Lab, Comoving }
+
+    /// <summary>What a table signal gives outside its times: the end values, zero, or the table repeated.</summary>
+    public enum SignalOutside { Hold, Zero, Periodic }
+
+    /// <summary>Resolves signal names in an expression.</summary>
+    public interface ISignalResolver
+    {
+        bool TryGetSignal(string name, out Signal signal);
+        IReadOnlyList<string> SignalNames { get; }
+    }
+
+    /// <summary>A time-domain response that reads signals: the propagators sample its callback signals once per element.</summary>
+    public interface ISignalReader
+    {
+        SignalSet Signals { get; }
+    }
+
+    /// <summary>One "signals" entry as written in the system file or the run spec.</summary>
+    public sealed class SignalSpec
+    {
+        public string Name { get; private set; }
+        public SignalKind Kind { get; private set; }
+        public SignalTime Time { get; private set; }
+        public double Value { get; private set; }
+        public double[] TimesS { get; private set; }
+        public double[] Values { get; private set; }
+        public SignalOutside Outside { get; private set; }
+        /// <summary>Period of a periodic table (s); NaN = the span of the table times.</summary>
+        public double PeriodS { get; private set; } = double.NaN;
+        public string Expr { get; private set; }
+        public IReadOnlyDictionary<string, double> Params { get; private set; } = new Dictionary<string, double>();
+        public string CallbackName { get; private set; }
+        public ModelSource Source { get; private set; }
+        public string Origin { get; private set; }
+
+        /// <summary>The keys of a signal object.</summary>
+        public static readonly string[] Keys = { "kind", "time", "value", "timesS", "values", "outside", "periodS", "expr", "params", "name" };
+        private static readonly HashSet<string> Ignored = new HashSet<string>(StringComparer.Ordinal) { "comment", "_comment", "notes", "description" };
+        private static readonly Regex Identifier = new Regex("^[A-Za-z_][A-Za-z0-9_]*$");
+
+        /// <summary>Parse a "signals" object: name -> a number (constant), "@name" (callback), an expression string in t, or an object.</summary>
+        public static List<SignalSpec> ParseAll(JsonObject signals, ModelSource source, string origin)
+        {
+            var list = new List<SignalSpec>();
+            if (signals == null) return list;
+            foreach (var kv in signals) list.Add(FromJson(kv.Key, kv.Value, source, origin));
+            return list;
+        }
+
+        public static SignalSpec FromJson(string name, JsonValue v, ModelSource source, string origin)
+        {
+            string where = origin + ": signal \"" + name + "\"";
+            if (string.IsNullOrEmpty(name) || !Identifier.IsMatch(name))
+                throw new JsonException(where + ": a signal name is a letter or _ followed by letters, digits or _ (it is read as a name in expressions).");
+            if (CompiledExpression.IsReservedName(name))
+                throw new JsonException(where + ": \"" + name + "\" is a built-in function or constant of the expression language; choose another name.");
+            var s = new SignalSpec { Name = name, Source = source, Origin = where };
+            if (v == null || v.IsNull) throw new JsonException(where + ": no value; give a number, \"@function\", an expression in t or an object with \"kind\".");
+            if (v.Kind == JsonKind.Number) { s.Kind = SignalKind.Constant; s.Value = v.AsDouble(); return s; }
+            if (v.Kind == JsonKind.String)
+            {
+                string text = v.AsString();
+                if (text.StartsWith("@", StringComparison.Ordinal)) { s.Kind = SignalKind.Callback; s.CallbackName = text.Substring(1); }
+                else { s.Kind = SignalKind.Expression; s.Expr = text; }
+                return s;
+            }
+            if (v.Kind != JsonKind.Object) throw new JsonException(where + ": expected a number, a string or an object, found " + v.Kind + ".");
+            var o = v.AsObject();
+            foreach (var k in o.Keys)
+                if (!Keys.Contains(k) && !Ignored.Contains(k) && !k.StartsWith("_", StringComparison.Ordinal))
+                    throw new JsonException(where + ": unknown key \"" + k + "\". A signal takes " + string.Join(", ", Keys) + ".");
+            string kind = o.GetString("kind");
+            if (string.IsNullOrEmpty(kind))
+                kind = o.Has("expr") ? "expression" : o.Has("timesS") ? "table" : o.Has("name") ? "callback" : o.Has("value") ? "constant" : null;
+            switch ((kind ?? "").ToLowerInvariant())
+            {
+                case "constant": s.Kind = SignalKind.Constant; s.Value = o.GetRequiredDouble("value", where); break;
+                case "table":
+                    s.Kind = SignalKind.Table;
+                    s.TimesS = o.GetDoubleArray("timesS") ?? throw new JsonException(where + ": a table signal needs \"timesS\" (s) and \"values\".");
+                    s.Values = o.GetDoubleArray("values") ?? throw new JsonException(where + ": a table signal needs \"values\" (one per time).");
+                    if (s.TimesS.Length != s.Values.Length) throw new JsonException(where + ": \"timesS\" has " + s.TimesS.Length + " entries and \"values\" " + s.Values.Length + "; give one value per time.");
+                    if (s.TimesS.Length < 1) throw new JsonException(where + ": a table signal needs at least one point.");
+                    for (int i = 1; i < s.TimesS.Length; i++)
+                        if (!(s.TimesS[i] > s.TimesS[i - 1])) throw new JsonException(where + ": \"timesS\" must increase strictly (entry " + i + " is " + s.TimesS[i].ToString("G6", CultureInfo.InvariantCulture) + " s after " + s.TimesS[i - 1].ToString("G6", CultureInfo.InvariantCulture) + " s).");
+                    string outside = o.GetString("outside", "hold");
+                    switch (outside.ToLowerInvariant())
+                    {
+                        case "hold": s.Outside = SignalOutside.Hold; break;
+                        case "zero": s.Outside = SignalOutside.Zero; break;
+                        case "periodic": s.Outside = SignalOutside.Periodic; break;
+                        default: throw new JsonException(where + ": \"outside\" is \"" + outside + "\"; use hold, zero or periodic.");
+                    }
+                    s.PeriodS = o.GetDouble("periodS", double.NaN);
+                    if (s.Outside == SignalOutside.Periodic)
+                    {
+                        double span = s.TimesS[s.TimesS.Length - 1] - s.TimesS[0];
+                        double p = double.IsNaN(s.PeriodS) ? span : s.PeriodS;
+                        if (!(p > 0) || p < span) throw new JsonException(where + ": a periodic table needs a period (\"periodS\", default the span of \"timesS\") above 0 and at least the span of the times.");
+                    }
+                    break;
+                case "expression": s.Kind = SignalKind.Expression; s.Expr = o.GetRequiredString("expr", where); break;
+                case "callback": s.Kind = SignalKind.Callback; s.CallbackName = o.GetRequiredString("name", where); break;
+                default: throw new JsonException(where + ": unknown kind \"" + kind + "\"; a signal is constant, table, expression or callback.");
+            }
+            var po = o.GetObject("params");
+            if (po != null) { var p = new Dictionary<string, double>(StringComparer.Ordinal); foreach (var kv in po) p[kv.Key] = kv.Value.AsDouble(); s.Params = p; }
+            string time = o.GetString("time", "lab");
+            switch (time.ToLowerInvariant())
+            {
+                case "lab": s.Time = SignalTime.Lab; break;
+                case "comoving": s.Time = SignalTime.Comoving; break;
+                default: throw new JsonException(where + ": \"time\" is \"" + time + "\"; use lab (t_lab, the default) or comoving (t, the pulse frame).");
+            }
+            return s;
+        }
+    }
+
+    /// <summary>A compiled signal. Constant, table and expression signals are pure functions (thread-safe); a callback runs user code.</summary>
+    public sealed class Signal
+    {
+        public string Name { get; }
+        public SignalKind Kind { get; }
+        public SignalTime Time { get; }
+        public string Description { get; }
+        /// <summary>True for constant, table and expression signals: the value depends on t only and is evaluated without user code.</summary>
+        public bool IsPure => Kind != SignalKind.Callback;
+
+        private readonly double _value;
+        private readonly double[] _t, _v;
+        private readonly SignalOutside _outside;
+        private readonly double _period;
+        private readonly CompiledExpression _expr;
+        private readonly Func<double[], double[]> _callback;
+        private readonly Signal _unsampled;   // a sampled callback: the function itself, for points outside the table
+
+        private Signal(string name, SignalKind kind, SignalTime time, string description, double value = 0, double[] t = null, double[] v = null,
+            SignalOutside outside = SignalOutside.Hold, double period = double.NaN, CompiledExpression expr = null, Func<double[], double[]> callback = null, Signal unsampled = null)
+        {
+            Name = name; Kind = kind; Time = time; Description = description; _value = value; _t = t; _v = v; _outside = outside; _period = period;
+            _expr = expr; _callback = callback; _unsampled = unsampled;
+        }
+
+        /// <summary>A constant signal (for tests and code).</summary>
+        public static Signal Constant(string name, double value, SignalTime time = SignalTime.Lab) =>
+            new Signal(name, SignalKind.Constant, time, "constant " + value.ToString("G6", CultureInfo.InvariantCulture), value);
+
+        /// <summary>Compile <paramref name="spec"/>; a callback is looked up in <paramref name="reg"/> (model function first, then an ArrayCallback).</summary>
+        public static Signal Compile(SignalSpec spec, ModelRegistry reg)
+        {
+            switch (spec.Kind)
+            {
+                case SignalKind.Constant: return new Signal(spec.Name, spec.Kind, spec.Time, "constant " + spec.Value.ToString("G6", CultureInfo.InvariantCulture), spec.Value);
+                case SignalKind.Table:
+                    {
+                        double span = spec.TimesS[spec.TimesS.Length - 1] - spec.TimesS[0];
+                        return new Signal(spec.Name, spec.Kind, spec.Time, "table of " + spec.TimesS.Length + " points (outside: " + spec.Outside.ToString().ToLowerInvariant() + ")", 0,
+                            (double[])spec.TimesS.Clone(), (double[])spec.Values.Clone(), spec.Outside, double.IsNaN(spec.PeriodS) ? span : spec.PeriodS);
+                    }
+                case SignalKind.Expression:
+                    {
+                        CompiledExpression e;
+                        try { e = CompiledExpression.Compile(spec.Expr, new[] { "t" }, spec.Params); }
+                        catch (Exception ex) { throw new ModelException(spec.Origin + ": " + ex.Message + " (a signal expression reads t, in s, and its params)", ex); }
+                        return new Signal(spec.Name, spec.Kind, spec.Time, "expression \"" + spec.Expr + "\"", expr: e);
+                    }
+                default:
+                    {
+                        string name = spec.CallbackName;
+                        Func<double[], double[]> f;
+                        if (reg != null && reg.TryGetFunction(name, out var fn, out var fl))
+                        {
+                            ModelFunctions.CheckFlags(name, fl, ModelCategory.Signal, spec.Origin);
+                            var p = spec.Params;
+                            f = t => ModelFunctions.Invoke(fn, fl, ModelCategory.Signal, OverrideMode.Replace, t.Length, null, null,
+                                new Dictionary<string, double[]>(StringComparer.Ordinal) { { "t", t } }, p, "").OutRe;
+                        }
+                        else
+                        {
+                            if (reg == null) throw new ModelException(spec.Origin + ": callback signal \"@" + name + "\" needs a model registry.");
+                            var cb = reg.GetCallback<ArrayCallback>(name, spec.Origin);
+                            f = t => { var y = new double[t.Length]; cb(t, y); return y; };
+                        }
+                        return new Signal(spec.Name, spec.Kind, spec.Time, "callback @" + name, callback: f);
+                    }
+            }
+        }
+
+        /// <summary>The signal at each time of <paramref name="t"/> (s); a new array of the same length.</summary>
+        public double[] Evaluate(double[] t)
+        {
+            int n = t.Length;
+            switch (Kind)
+            {
+                case SignalKind.Constant: { var r = new double[n]; for (int i = 0; i < n; i++) r[i] = _value; return r; }
+                case SignalKind.Table: { var r = new double[n]; for (int i = 0; i < n; i++) r[i] = TableAt(t[i]); return r; }
+                case SignalKind.Expression: return _expr.Evaluate(new Dictionary<string, double[]> { { "t", t } }, n);
+                default:
+                    {
+                        if (_t == null)
+                        {
+                            var y = _callback(t);
+                            if (y == null || y.Length != n) throw new ModelException("signal \"" + Name + "\" (" + Description + ") returned " + (y == null ? "nothing" : y.Length + " values") + " for " + n + " times.");
+                            return y;
+                        }
+                        // a sampled callback: interpolate inside the sampled window, call the function for the points outside it
+                        var r = new double[n];
+                        var outside = new List<int>();
+                        double t0 = _t[0], t1 = _t[_t.Length - 1];
+                        for (int i = 0; i < n; i++) { if (t[i] >= t0 && t[i] <= t1) r[i] = TableAt(t[i]); else outside.Add(i); }
+                        if (outside.Count > 0)
+                        {
+                            var y = _unsampled.Evaluate(outside.Select(i => t[i]).ToArray());
+                            for (int k = 0; k < outside.Count; k++) r[outside[k]] = y[k];
+                        }
+                        return r;
+                    }
+            }
+        }
+
+        public double Evaluate(double t) => Evaluate(new[] { t })[0];
+
+        private double TableAt(double x)
+        {
+            int m = _t.Length;
+            double t0 = _t[0], t1 = _t[m - 1];
+            if (x < t0 || x > t1)
+            {
+                switch (_outside)
+                {
+                    case SignalOutside.Zero: return 0;
+                    case SignalOutside.Periodic:
+                        {
+                            double u = (x - t0) % _period;
+                            if (u < 0) u += _period;
+                            x = t0 + u;
+                            // between the last point and the start of the next period: from the last value to the first
+                            if (x > t1) return _v[m - 1] + (_v[0] - _v[m - 1]) * (x - t1) / (t0 + _period - t1);
+                            break;
+                        }
+                    default: return x < t0 ? _v[0] : _v[m - 1];
+                }
+            }
+            if (m == 1) return _v[0];
+            int lo = 0, hi = m - 1;
+            while (hi - lo > 1) { int mid = (lo + hi) >> 1; if (_t[mid] <= x) lo = mid; else hi = mid; }
+            double f = (x - _t[lo]) / (_t[hi] - _t[lo]);
+            return _v[lo] + (_v[hi] - _v[lo]) * f;
+        }
+
+        /// <summary>The signal at the C expression <paramref name="argument"/> as C source (constant and expression signals); null for
+        /// table and callback signals, which a device kernel does not evaluate.</summary>
+        public string ToC(string argument)
+        {
+            if (Kind == SignalKind.Constant) return CompiledExpression.CLiteral(_value);
+            if (Kind == SignalKind.Expression) return _expr.ToC(v => "(" + argument + ")");
+            return null;
+        }
+
+        /// <summary>A callback signal sampled at <paramref name="count"/> points from <paramref name="t0"/> to <paramref name="t1"/> (s).</summary>
+        internal Signal Sampled(double t0, double t1, int count)
+        {
+            if (Kind != SignalKind.Callback || _t != null) return this;
+            if (!(t1 > t0)) { t1 = t0 + 1e-18; }
+            count = Math.Max(2, count);
+            var t = new double[count];
+            for (int i = 0; i < count; i++) t[i] = t0 + (t1 - t0) * i / (count - 1);
+            var v = Evaluate(t);
+            return new Signal(Name, Kind, Time, Description + " (sampled at " + count + " points)", 0, t, v, SignalOutside.Hold, double.NaN, null, _callback, this);
+        }
+    }
+
+    /// <summary>The signals of a run: the system file's, then the run spec's (a run-spec signal replaces one of the same name). Immutable.</summary>
+    public sealed class SignalSet : ISignalResolver
+    {
+        private readonly Dictionary<string, Signal> _signals;
+        private readonly List<string> _names;
+        public static readonly SignalSet Empty = new SignalSet(new Dictionary<string, Signal>(StringComparer.Ordinal));
+
+        /// <summary>Every signal at t = 0, as an array of length 1 (what model functions of the static categories see in ModelCall.Signals).</summary>
+        public IReadOnlyDictionary<string, double[]> ReferenceValues { get; }
+        public IReadOnlyList<string> SignalNames => _names;
+        public int Count => _signals.Count;
+        public bool HasCallbacks => _signals.Values.Any(s => !s.IsPure);
+
+        private SignalSet(Dictionary<string, Signal> signals)
+        {
+            _signals = signals;
+            _names = signals.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
+            var r = new Dictionary<string, double[]>(StringComparer.Ordinal);
+            foreach (var n in _names) r[n] = new[] { signals[n].Evaluate(0.0) };
+            ReferenceValues = r;
+        }
+
+        public bool TryGetSignal(string name, out Signal signal) => _signals.TryGetValue(name ?? "", out signal);
+
+        /// <summary>A set from compiled signals (for code and tests).</summary>
+        public static SignalSet Of(params Signal[] signals)
+        {
+            var d = new Dictionary<string, Signal>(StringComparer.Ordinal);
+            foreach (var s in signals) d[s.Name] = s;
+            return new SignalSet(d);
+        }
+
+        /// <summary>Compile the signals of the system file and the run spec. A run-spec signal replaces a system-file signal of the same
+        /// name (a note says so). Callback signals are looked up in <paramref name="reg"/>; every signal is evaluated once at t = 0 here.</summary>
+        public static SignalSet Build(IEnumerable<SignalSpec> system, IEnumerable<SignalSpec> run, ModelRegistry reg, List<string> notes = null)
+        {
+            var specs = new Dictionary<string, SignalSpec>(StringComparer.Ordinal);
+            foreach (var s in system ?? Enumerable.Empty<SignalSpec>()) specs[s.Name] = s;
+            foreach (var s in run ?? Enumerable.Empty<SignalSpec>())
+            {
+                if (specs.ContainsKey(s.Name) && specs[s.Name].Source != s.Source)
+                    notes?.Add("signal \"" + s.Name + "\": the run spec's signal replaces the system file's.");
+                specs[s.Name] = s;
+            }
+            if (specs.Count == 0) return Empty;
+            var d = new Dictionary<string, Signal>(StringComparer.Ordinal);
+            foreach (var kv in specs) d[kv.Key] = Signal.Compile(kv.Value, reg);
+            return new SignalSet(d);
+        }
+
+        /// <summary>This set with every callback signal sampled once (on the calling thread) on a uniform axis: lab signals over
+        /// [tLabMin, tLabMax], co-moving ones over [tMin, tMax], with a step of about <paramref name="dtS"/> (at most 2^20 points).
+        /// Returns this set when it has no callback signal.</summary>
+        public SignalSet SampleCallbacks(double tLabMinS, double tLabMaxS, double tMinS, double tMaxS, double dtS)
+        {
+            if (!HasCallbacks) return this;
+            var d = new Dictionary<string, Signal>(StringComparer.Ordinal);
+            foreach (var kv in _signals)
+            {
+                var s = kv.Value;
+                if (s.IsPure) { d[kv.Key] = s; continue; }
+                double a = s.Time == SignalTime.Lab ? tLabMinS : tMinS, b = s.Time == SignalTime.Lab ? tLabMaxS : tMaxS;
+                double span = Math.Abs(b - a);
+                int count = dtS > 0 && span > 0 ? (int)Math.Min(1 << 20, Math.Ceiling(span / dtS) + 1) : 2;
+                d[kv.Key] = s.Sampled(Math.Min(a, b), Math.Max(a, b), count);
+            }
+            return new SignalSet(d);
+        }
+
+        /// <summary>The signal set the responses read (the first <see cref="ISignalReader"/> with signals), sampled for an element whose
+        /// co-moving axis is <paramref name="time"/> and whose frame arrives in the lab between <paramref name="tArrivalStartS"/> and
+        /// <paramref name="tArrivalEndS"/>. Null when no response reads signals.</summary>
+        public static SignalSet ForResponses(IEnumerable<ITimeDomainResponse> responses, double[] time, double tArrivalStartS, double tArrivalEndS)
+        {
+            SignalSet set = null;
+            foreach (var r in responses ?? Enumerable.Empty<ITimeDomainResponse>())
+                if (r is ISignalReader sr && sr.Signals != null && sr.Signals.Count > 0) { set = sr.Signals; break; }
+            if (set == null || time == null || time.Length == 0) return set;
+            double tMin = time[0], tMax = time[time.Length - 1];
+            double dt = time.Length > 1 ? time[1] - time[0] : 0;
+            double a0 = Math.Min(tArrivalStartS, tArrivalEndS), a1 = Math.Max(tArrivalStartS, tArrivalEndS);
+            return set.SampleCallbacks(tMin + a0, tMax + a1, tMin, tMax, dt);
+        }
+    }
+}

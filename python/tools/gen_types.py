@@ -91,6 +91,8 @@ class Gen:
         if t == "array":
             return "List[" + self.ann(s.get("items")) + "]"
         if t == "object":
+            if isinstance(s.get("additionalProperties"), dict):   # a map from names to values ("signals")
+                return "Dict[str, " + self.ann(s["additionalProperties"]) + "]"
             return "Dict[str, Any]"
         return "Any"
 

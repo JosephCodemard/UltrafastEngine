@@ -104,6 +104,23 @@
       },
       "description": "Changes to models or values (docs/reference/models.md#overrides)"
     },
+    "signals": {
+      "type": "object",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "$ref": "#/definitions/obj.signal"
+          }
+        ]
+      },
+      "description": "Named signals of time readable in expressions and model functions, by name: a number, \"@function\", an expression in t, or a signal object (docs/reference/models.md#signals); a run-spec signal of the same name replaces it"
+    },
     "$schema": {
       "type": "string",
       "description": "Path or URL of this schema (editor support)."
@@ -371,6 +388,88 @@
         }
       },
       "required": ["target", "property"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.signal": {
+      "type": "object",
+      "description": "One named signal of time (docs/reference/models.md#signals).",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["constant", "table", "expression", "callback"],
+          "description": "What gives the value; without it: expression with expr, table with timesS, callback with name, constant with value"
+        },
+        "time": {
+          "type": "string",
+          "enum": ["lab", "comoving"],
+          "description": "The clock of a bare name in an expression: lab time t_lab, or the co-moving time t of the pulse frame Default: lab."
+        },
+        "value": {
+          "type": "number",
+          "description": "Constant: the value"
+        },
+        "timesS": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Table: the times, strictly increasing [s]"
+        },
+        "values": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Table: one value per time (linear interpolation)"
+        },
+        "outside": {
+          "type": "string",
+          "enum": ["hold", "zero", "periodic"],
+          "description": "Table: outside the times, the end values, zero, or the table repeated with periodS Default: hold."
+        },
+        "periodS": {
+          "type": "number",
+          "description": "Table with outside periodic: the period [s] Default: the span of timesS."
+        },
+        "expr": {
+          "type": "string",
+          "description": "Expression: the value as an expression of t (s) and params"
+        },
+        "params": {
+          "type": "object",
+          "description": "Expression or callback: named numbers"
+        },
+        "name": {
+          "type": "string",
+          "description": "Callback: the registered model function (C# ModelRegistry.RegisterFunction or ArrayCallback, C uf_register_model_callback, Python Run.function)"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
       "patternProperties": {
         "^_": {}
       },

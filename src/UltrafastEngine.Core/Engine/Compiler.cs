@@ -327,7 +327,12 @@ namespace UltrafastEngine.Engine
         {
             Plugins.PluginManager.EnsureLoaded();
             registry = registry ?? ModelRegistry.CreateDefault();
+            // signals (docs/reference/models.md#signals): the run spec's replace the system file's by name; a registry fork resolves them
+            var signalNotes = new List<string>();
+            var signals = SignalSet.Build(sys.Signals, run.Signals, registry, signalNotes);
+            if (signals.Count > 0) registry = registry.WithSignals(signals);
             var c = new Ctx { Sys = sys, Run = run, Reg = registry, Ov = new OverrideSet(), Out = new CompiledRun { System = sys, Run = run, Registry = registry } };
+            c.Out.Notes.AddRange(signalNotes);
             c.Ov.AddRange(sys.Overrides);
             c.Ov.AddRange(run.Overrides);
             foreach (var r in c.Ov.Rules) r.CheckMode();   // a mode the property does not take (transform on timeResponse, add on n2) is an error

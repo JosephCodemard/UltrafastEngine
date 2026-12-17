@@ -4,7 +4,9 @@
 // summed in list order, uRe = (0 + re_1) + re_2 + ..., to the Kerr index change. A response that is pure arithmetic of the
 // response variables (ExpressionTimeResponse.Vars) can implement IDeviceTimeResponse and give its re and im parts as C
 // expressions; DeviceResponses.Build sums them in the same order. Callbacks (user code), frequency-resolved (Drude) responses
-// and expressions with a non-finite constant have no C form: the element then stays on the CPU.
+// and expressions with a non-finite constant have no C form: the element then stays on the CPU. Signals (Models/Signals.cs) are
+// inlined: a constant as its literal, an expression signal as its C source in the argument; a table or callback signal read with a
+// time argument keeps the element on the CPU, and the reason names the signal.
 //
 // Variables in the C source are "v_" + the expression variable name (v_t, v_t_lab, v_I, v_Ix, v_F, ...); the kernel defines
 // them per sample. "F" (the running fluence, a prefix sum over time) is the only one that is not local to a sample:
@@ -118,6 +120,11 @@ namespace UltrafastEngine.Physics
             {
                 if (r.NeedsCarrierResolution) { why = "a carrier-resolved response (" + r.Description + ")"; return null; }
                 if (r is IDispersiveResponse d && d.FrequencyResolved) { why = "a frequency-resolved response (" + r.Description + ")"; return null; }
+                if (r is ExpressionTimeResponse er && er.CpuOnlySignals.Count > 0)
+                {
+                    why = "signal " + string.Join(", ", er.CpuOnlySignals) + " in " + r.Description + ": table and callback signals are evaluated on the CPU only (constant and expression signals run on the device)";
+                    return null;
+                }
                 if (!(r is IDeviceTimeResponse dr) || !dr.TryDeviceCode(VariableName, used, out var a, out var b))
                 {
                     why = "a response without a device form (" + r.Description + ")"; return null;

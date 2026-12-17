@@ -115,9 +115,11 @@ def delay(id: str, delay_s: Optional[float] = None, length_m: Optional[float] = 
 
 def system(name: str, elements: Sequence[Mapping[str, Any]], materials: Optional[Mapping[str, Any]] = None, coatings: Optional[Mapping[str, Any]] = None,
            wavelengths_m: Optional[Sequence[float]] = None, overrides: Optional[list] = None, environment: Optional[Mapping[str, Any]] = None,
-           description: Optional[str] = None, substrates: Optional[Mapping[str, Any]] = None) -> "T.System":
+           description: Optional[str] = None, substrates: Optional[Mapping[str, Any]] = None,
+           signals: Optional[Mapping[str, Any]] = None) -> "T.System":
     """A system file. ``substrates`` defines mirror substrates by name (see :func:`substrate`); ``environment`` is the lab
-    air (:func:`environment`)."""
+    air (:func:`environment`); ``signals`` names functions of time that expressions read (:func:`signal`; a run-spec signal of the
+    same name replaces one given here)."""
     d = {"format": "ultrafast-system", "version": 2, "name": name}
     if isinstance(elements, Branched):
         d["version"] = 3
@@ -137,6 +139,8 @@ def system(name: str, elements: Sequence[Mapping[str, Any]], materials: Optional
     d["elements"] = list(elements)
     if overrides:
         d["overrides"] = list(overrides)
+    if signals:
+        d["signals"] = dict(signals)
     return d
 
 
@@ -1015,6 +1019,36 @@ def override(target: str, prop: str, model: Any = None, value: Any = None, mode:
     return d
 
 
+def signal(value: Any = None, *, times_s: Optional[Sequence[float]] = None, values: Optional[Sequence[float]] = None,
+           outside: Optional[str] = None, period_s: Optional[float] = None, expr: Optional[str] = None, function: Optional[str] = None,
+           params: Optional[Mapping[str, float]] = None, time: Optional[str] = None) -> "T.Signal":
+    """A named signal of time (docs/reference/models.md#signals), for ``signals={"V": signal(...)}`` in :func:`run_spec` or
+    :func:`system`. Give one of: ``value`` (a constant), ``times_s`` and ``values`` (a table in s, linear interpolation; ``outside``
+    "hold" (default), "zero" or "periodic" with ``period_s``, default the span of the times), ``expr`` (an expression of ``t`` in s
+    and ``params``) or ``function`` (the name of a function registered with ``Run.function``: it is called as ``fn(base, t=...)``
+    and returns the values). ``time``: the clock of a bare ``V`` in an expression, "lab" (``t_lab``, the default) or "comoving"
+    (``t``, the pulse frame). In an expression, ``V`` is the signal on the expression's own time axis (``t = 0`` in the static
+    categories index, attenuation, n2, field and delayedResponse) and ``V(x)`` the signal at ``x``; model functions receive the
+    signals as the ``signals`` dict. Example: ``signal(times_s=[0, 1e-12], values=[0, 5.0])``."""
+    given = [k for k, v in (("value", value), ("times_s", times_s), ("expr", expr), ("function", function)) if v is not None]
+    if len(given) != 1:
+        raise ValueError("signal(): give exactly one of value, times_s (with values), expr or function; got " + (", ".join(given) or "none"))
+    if times_s is not None and values is None:
+        raise ValueError("signal(): a table needs values (one per time in times_s)")
+    d: Dict[str, Any]
+    if value is not None:
+        d = {"kind": "constant", "value": float(value)}
+    elif times_s is not None:
+        d = {"kind": "table", "timesS": [float(t) for t in times_s], "values": [float(v) for v in (values or [])],
+             "outside": outside, "periodS": period_s}
+    elif expr is not None:
+        d = {"kind": "expression", "expr": expr}
+    else:
+        d = {"kind": "callback", "name": function}
+    d.update(params=dict(params) if params else None, time=time)
+    return _clean(d)
+
+
 def physics(*, beam_tracking: Any = None, spatio_temporal: Any = None, transverse: Optional[Mapping[str, Any]] = None, **extra: Any) -> "T.Physics":
     """Physics switches of a run (``run_spec(physics=...)``). ``beam_tracking``: "auto" | "on" | "off" (Gaussian q tracking from the
     ``input_beam``); ``spatio_temporal``: "auto" | "on" | "track" | "profile" | "off" -- angular / spatial dispersion and pulse-front tilt carried with
@@ -1028,12 +1062,15 @@ def run_spec(pulse: Mapping[str, Any], name: str = "run", grid: Optional[Mapping
              stepper: Optional[Mapping[str, Any]] = None, probes: Any = "all", instruments: Optional[list] = None,
              overrides: Optional[list] = None, outputs: Optional[Mapping[str, Any]] = None, input_beam: Optional[Mapping[str, Any]] = None,
              compute: Optional[Mapping[str, Any]] = None, detectors: Optional[Mapping[str, Any]] = None,
-             analysis: Optional[Mapping[str, Any]] = None, **extra: Any) -> "T.RunSpec":
+             analysis: Optional[Mapping[str, Any]] = None, signals: Optional[Mapping[str, Any]] = None, **extra: Any) -> "T.RunSpec":
     """A run spec. ``compute`` selects the compute back-end (:func:`compute`; GPU: ``compute(backend="auto")``).
+    ``signals`` names functions of time that expressions and model functions read (:func:`signal`); they replace system-file
+    signals of the same name.
     ``extra`` adds top-level keys provided by plugins, e.g. ``fit=`` (fitting plugin: ``from ultrafast_fitting import fit``)."""
     return _clean({"format": "ultrafast-run", "version": 2, "name": name, "pulse": pulse, "grid": grid, "physics": physics,
                    "stepper": stepper, "probes": probes, "instruments": instruments, "overrides": overrides,
-                   "outputs": outputs, "inputBeam": input_beam, "compute": compute, "detectors": detectors, "analysis": analysis, **extra})
+                   "outputs": outputs, "inputBeam": input_beam, "compute": compute, "detectors": detectors, "analysis": analysis,
+                   "signals": dict(signals) if signals else None, **extra})
 
 
 def compute(backend: Optional[str] = None, *, threads: Optional[int] = None, fft: Optional[str] = None, device: Optional[int] = None,

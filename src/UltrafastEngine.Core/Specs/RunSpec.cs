@@ -203,6 +203,8 @@ namespace UltrafastEngine.Specs
         /// An instrument uses one with <c>"detector": "name"</c> (docs/reference/instruments.md#detector-presets).</summary>
         public JsonObject Detectors { get; set; } = new JsonObject();
         public List<OverrideRule> Overrides { get; } = new List<OverrideRule>();
+        /// <summary>Named signals of the run ("signals", docs/reference/models.md#signals); they replace system-file signals of the same name.</summary>
+        public List<SignalSpec> Signals { get; } = new List<SignalSpec>();
         public OutputOptions Outputs { get; set; } = new OutputOptions();
         /// <summary>Compute back-end ("cpu", "auto" or a plugin's: "cuda", "opencl", "metal"); null = the process default
         /// (<see cref="Numerics.ComputeBackends.DefaultName"/>: ULTRAFAST_BACKEND or "cpu").</summary>
@@ -363,6 +365,7 @@ namespace UltrafastEngine.Specs
             if (ins != null) foreach (var i in ins) r.Instruments.Add(i.AsObject());
             r.Detectors = o.GetObject("detectors") ?? new JsonObject();
             r.Overrides.AddRange(OverrideSet.Parse(o.GetArray("overrides"), ModelSource.RunOverride, "run spec"));
+            r.Signals.AddRange(SignalSpec.ParseAll(o.GetObject("signals"), ModelSource.RunOverride, "run spec"));
             r.MigrationNotes.AddRange(migrationNotes);
             Specs.Fidelity.Apply(r, o);
             return r;

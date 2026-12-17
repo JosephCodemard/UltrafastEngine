@@ -225,3 +225,58 @@ def test_native_library_parses_transform_and_exprIm():
                  linear_spec([b.override("material:lossy", "index", "n_engine + 0.001*lambda_um", mode="transform")]))
     prov = [p for p in res.provenance() if p.get("target") == "material:lossy" and p.get("property") == "index"]
     assert prov and "transform expression" in prov[0]["value"] and "1e-6" in prov[0]["value"]
+
+
+def test_signals_python_function_equals_table_and_expression():
+    """A signal V(t) = 0.3 + 2e11 t as a Python function, a table and an expression: an index add 0.01*V reads V(0), a model function
+    receives the signals dict, and the three forms give the same field (docs/reference/models.md#signals)."""
+    calls = []
+
+    def v(base, t):
+        calls.append(len(t))
+        return 0.3 + 2e11 * t
+
+    seen = {}
+
+    def n(base, signals):
+        seen.update({k: float(a[0]) for k, a in signals.items()})
+        return base
+
+    forms = {
+        "expression": b.signal(expr="a + b*t", params={"a": 0.3, "b": 2e11}),
+        "table": b.signal(times_s=[-1e-9, 0.0, 1e-9], values=[0.3 - 200.0, 0.3, 0.3 + 200.0]),   # V(0) at a node: exact
+        "function": b.signal(function="v"),
+    }
+    fields = {}
+    for name, sig in forms.items():
+        spec = b.run_spec(b.pulse(800e-9, 20e-15, energy=1e-9), physics={"nonlinear": False}, signals={"V": sig, "K": 2.0},
+                          overrides=[b.override("material:FusedSilica", "index", "0.01*V*K", mode="add"),
+                                     b.override("material:FusedSilica", "index", "@n", mode="transform")])
+        run = uf.Run(plate_system(), spec)
+        run.function("v", v)
+        run.function("n", n)
+        fields[name] = output_field(run.execute())
+        assert seen == pytest.approx({"V": 0.3, "K": 2.0}, rel=1e-12), name
+    written = output_field(uf.run(plate_system(), linear_spec([b.override("material:FusedSilica", "index", "0.006", mode="add")])))
+    for name, f in fields.items():
+        assert np.max(np.abs(f - written)) <= 1e-12 * np.max(np.abs(written)), name
+    assert calls, "the Python signal function was called"
+
+
+def test_signal_builder_forms_and_errors():
+    assert b.signal(1.5) == {"kind": "constant", "value": 1.5}
+    assert b.signal(times_s=[0, 1e-12], values=[0, 1], outside="periodic", time="comoving") == {
+        "kind": "table", "timesS": [0.0, 1e-12], "values": [0.0, 1.0], "outside": "periodic", "time": "comoving"}
+    assert b.signal(function="f", params={"a": 1.0}) == {"kind": "callback", "name": "f", "params": {"a": 1.0}}
+    with pytest.raises(ValueError):
+        b.signal(1.0, expr="t")
+    with pytest.raises(ValueError):
+        b.signal(times_s=[0.0, 1.0])
+
+
+def test_unknown_signal_lists_the_declared_signals():
+    spec = b.run_spec(b.pulse(800e-9, 20e-15, energy=1e-9), physics={"nonlinear": False}, signals={"V": 1.0},
+                      overrides=[b.override("material:FusedSilica", "index", "base + W", mode="transform")])
+    with pytest.raises(Exception) as e:
+        uf.run(plate_system(), spec)
+    assert "declared signals: V" in str(e.value)

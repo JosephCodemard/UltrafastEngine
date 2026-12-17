@@ -37,6 +37,21 @@ namespace UltrafastEngine.Models
             return required ? s.GetRequired(key) : s.GetDouble(key, fallback);
         }
 
+        /// <summary>The run's signals (docs/reference/models.md#signals): expressions built by this registry's factories resolve signal names
+        /// here, and model functions receive their values at t = 0. Empty unless set with <see cref="WithSignals"/>.</summary>
+        public SignalSet Signals { get; private set; } = SignalSet.Empty;
+
+        /// <summary>A fork of this registry that resolves <paramref name="signals"/> (the compiler makes one per run with signals).</summary>
+        public ModelRegistry WithSignals(SignalSet signals)
+        {
+            var r = Fork();
+            r.Signals = signals ?? SignalSet.Empty;
+            return r;
+        }
+
+        /// <summary>The signal values model functions receive (null when there are none).</summary>
+        internal IReadOnlyDictionary<string, double[]> SignalValues => Signals.Count > 0 ? Signals.ReferenceValues : null;
+
         public static readonly string[] Categories = { "index", "attenuation", "timeResponse", "filter", "beam", "delayedResponse", "aperture", "field" };
 
         public void Register<T>(string category, string kind, Func<ModelSpec, ModelRegistry, T> factory) where T : class
@@ -119,6 +134,7 @@ namespace UltrafastEngine.Models
             foreach (var kv in _callbacks) r._callbacks[kv.Key] = kv.Value;
             foreach (var kv in _functions) r._functions[kv.Key] = kv.Value;
             foreach (var n in _carrierResolved) r._carrierResolved.Add(n);
+            r.Signals = Signals;
             return r;
         }
 
@@ -177,11 +193,11 @@ namespace UltrafastEngine.Models
             r.Register<IRefractiveIndex>("index", "sellmeier", (s, _) => new SellmeierIndex(s.Json.GetDoubleArray("B"), s.Json.GetDoubleArray("C"), s.GetDouble("A", 1.0), s.Json.GetString("name")));
             r.Register<IRefractiveIndex>("index", "cauchy", (s, _) => new CauchyIndex(s.Json.GetDoubleArray("coefficients")));
             r.Register<IRefractiveIndex>("index", "table", (s, _) => new TableIndex(WavelengthsM(s), s.Json.GetDoubleArray("n")));
-            r.Register<IRefractiveIndex>("index", "expression", (s, _) => s.Json.Has("exprIm")
-                ? (IRefractiveIndex)new ComplexExpressionIndex(s.Json.GetString("expr") ?? s.Json.GetString("exprRe") ?? throw new ModelException(s.Origin + ": an index expression needs \"expr\" (the real part n); \"exprIm\" gives k."), s.Json.GetString("exprIm"), s.Params())
-                : new ExpressionIndex(s.Json.GetRequiredString("expr", s.Origin), s.Params()));
+            r.Register<IRefractiveIndex>("index", "expression", (s, reg) => s.Json.Has("exprIm")
+                ? (IRefractiveIndex)new ComplexExpressionIndex(s.Json.GetString("expr") ?? s.Json.GetString("exprRe") ?? throw new ModelException(s.Origin + ": an index expression needs \"expr\" (the real part n); \"exprIm\" gives k."), s.Json.GetString("exprIm"), s.Params(), reg.Signals)
+                : new ExpressionIndex(s.Json.GetRequiredString("expr", s.Origin), s.Params(), reg.Signals));
             r.Register<IRefractiveIndex>("index", "callback", (s, reg) => reg.TryGetFunction(s.Json.GetString("name"), out var fn, out var fl)
-                ? FunctionIndex.Create(s.Json.GetString("name"), Checked(fn, fl, s, ModelCategory.Index), fl, s.Params())
+                ? FunctionIndex.Create(s.Json.GetString("name"), Checked(fn, fl, s, ModelCategory.Index), fl, s.Params(), reg.SignalValues)
                 : new CallbackIndex(s.Json.GetString("name"), reg.GetCallback<IndexCallback>(s.Json.GetString("name"), s.Origin)));
             r.Register<IRefractiveIndex>("index", "ciddor", (s, _) => new CiddorAirIndex(s.GetDouble("temperatureC", 20), s.GetDouble("pressurePa", 101325), s.GetDouble("humidity", 0), s.GetDouble("co2ppm", 450)));
             r.Register<IRefractiveIndex>("index", "gas", (s, _) => new GasIndex(s.Json.GetRequiredString("species", s.Origin), s.GetDouble("pressureBar", 1.0), s.GetDouble("temperatureK", 293.15)));
@@ -206,9 +222,9 @@ namespace UltrafastEngine.Models
                 }
                 return new TableAttenuation(w, a);
             });
-            r.Register<IAttenuation>("attenuation", "expression", (s, _) => new FunctionAttenuation(new ExpressionIndex(s.Json.GetRequiredString("expr", s.Origin), s.Params())));
+            r.Register<IAttenuation>("attenuation", "expression", (s, reg) => new FunctionAttenuation(new ExpressionIndex(s.Json.GetRequiredString("expr", s.Origin), s.Params(), reg.Signals)));
             r.Register<IAttenuation>("attenuation", "callback", (s, reg) => reg.TryGetFunction(s.Json.GetString("name"), out var fn, out var fl)
-                ? new FunctionAttenuationModel(s.Json.GetString("name"), Checked(fn, fl, s, ModelCategory.Attenuation), fl, s.Params())
+                ? new FunctionAttenuationModel(s.Json.GetString("name"), Checked(fn, fl, s, ModelCategory.Attenuation), fl, s.Params(), reg.SignalValues)
                 : (IAttenuation)new FunctionAttenuation(new CallbackIndex(s.Json.GetString("name"), reg.GetCallback<IndexCallback>(s.Json.GetString("name"), s.Origin))));
 
             // ---- delayed (Raman) response
@@ -233,9 +249,9 @@ namespace UltrafastEngine.Models
             r.Register<IDelayedResponse>("delayedResponse", "dampedOscillator", (s, _) => Split(new DampedOscillatorResponse(ModelRegistry.TauOf(s, "tau1", double.NaN, true), ModelRegistry.TauOf(s, "tau2", double.NaN, true)), s, 0));
             r.Register<IDelayedResponse>("delayedResponse", "orientational", (s, _) =>
                 new OrientationalResponse(s.GetDouble("riseS", CatalogueModels.RamanDefaults.OrientationalRiseS), s.GetDouble("decayS", CatalogueModels.RamanDefaults.OrientationalDecayS), s.GetDouble("anisotropicFraction", CatalogueModels.RamanDefaults.OrientationalAnisotropicFraction)));
-            r.Register<IDelayedResponse>("delayedResponse", "expression", (s, _) =>
+            r.Register<IDelayedResponse>("delayedResponse", "expression", (s, reg) =>
             {
-                var e = CompiledExpression.Compile(s.Json.GetRequiredString("expr", s.Origin), new[] { "t" }, s.Params());
+                var e = CompiledExpression.Compile(s.Json.GetRequiredString("expr", s.Origin), new[] { "t" }, s.Params(), reg.Signals);
                 return Split(new FunctionDelayedResponse("expression \"" + e.Text + "\"", t => e.Evaluate(new Dictionary<string, double[]> { { "t", t } }, t.Length)), s, 0);
             });
             r.Register<IDelayedResponse>("delayedResponse", "callback", (s, reg) =>
@@ -243,18 +259,18 @@ namespace UltrafastEngine.Models
                 if (reg.TryGetFunction(s.Json.GetString("name"), out var fn, out var fl))
                 {
                     Checked(fn, fl, s, ModelCategory.DelayedResponse);
-                    var p = s.Params();
+                    var p = s.Params(); var sv = reg.SignalValues;
                     return Split(new FunctionDelayedResponse("model function @" + s.Json.GetString("name"), t => ModelFunctions.Invoke(fn, fl, ModelCategory.DelayedResponse, OverrideMode.Replace, t.Length, null, null,
-                        new Dictionary<string, double[]>(StringComparer.Ordinal) { { "t", t } }, p, null).OutRe), s, 0);
+                        new Dictionary<string, double[]>(StringComparer.Ordinal) { { "t", t } }, p, null, sv).OutRe), s, 0);
                 }
                 var cb = reg.GetCallback<ArrayCallback>(s.Json.GetString("name"), s.Origin);
                 return Split(new FunctionDelayedResponse("callback @" + s.Json.GetString("name"), t => { var h = new double[t.Length]; cb(t, h); return h; }), s, 0);
             });
 
             // ---- time-domain response Delta n(t)
-            r.Register<ITimeDomainResponse>("timeResponse", "expression", (s, _) => new ExpressionTimeResponse(s));
+            r.Register<ITimeDomainResponse>("timeResponse", "expression", (s, reg) => new ExpressionTimeResponse(s, reg.Signals));
             r.Register<ITimeDomainResponse>("timeResponse", "callback", (s, reg) =>
-                new CallbackTimeResponse(s.Json.GetString("name"), reg.GetCallback<TimeResponseCallback>(s.Json.GetString("name"), s.Origin), s.Json.GetBool("carrierResolved", reg.IsCarrierResolved(s.Json.GetString("name"))), s.GetDouble("memoryS", double.NaN)));
+                new CallbackTimeResponse(s.Json.GetString("name"), reg.GetCallback<TimeResponseCallback>(s.Json.GetString("name"), s.Origin), s.Json.GetBool("carrierResolved", reg.IsCarrierResolved(s.Json.GetString("name"))), s.GetDouble("memoryS", double.NaN)) { Signals = reg.Signals });
             r.Register<ITimeDomainResponse>("timeResponse", "twoPhotonAbsorption", (s, _) => new TwoPhotonAbsorptionResponse(s.GetRequired("beta")));
             r.Register<ITimeDomainResponse>("timeResponse", "chi2", (s, _) => new Chi2Response(s.GetRequired("deffPmPerV") * 1e-12, s.GetDouble("periodM", 0), s.GetDouble("n0", double.NaN)));
             r.Register<ITimeDomainResponse>("timeResponse", "kerr", (s, _) => new ExtraKerrResponse(s.GetRequired("n2")));

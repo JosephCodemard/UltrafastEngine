@@ -61,6 +61,9 @@ namespace UltrafastEngine.Systems
         public string Topology { get; set; }
         public List<SystemElement> Elements { get; } = new List<SystemElement>();
         public List<OverrideRule> Overrides { get; } = new List<OverrideRule>();
+        /// <summary>Named signals ("signals", docs/reference/models.md#signals), parsed; <see cref="SignalsJson"/> keeps them as written.</summary>
+        public List<SignalSpec> Signals { get; } = new List<SignalSpec>();
+        public JsonObject SignalsJson { get; set; }
         /// <summary>Unknown top-level keys are preserved on round trip.</summary>
         public JsonObject Extra { get; } = new JsonObject();
         public string FilePath { get; set; }
@@ -124,7 +127,9 @@ namespace UltrafastEngine.Systems
                 k++;
             }
             s.Overrides.AddRange(OverrideSet.Parse(o.GetArray("overrides"), ModelSource.SystemOverride, "system file"));
-            var known = new HashSet<string> { "topology", "format", "version", "name", "description", "source", "sampling", "environment", "materials", "coatings", "substrates", "inputBeam", "elements", "overrides" };
+            s.SignalsJson = o.GetObject("signals");
+            s.Signals.AddRange(SignalSpec.ParseAll(s.SignalsJson, ModelSource.SystemOverride, "system file"));
+            var known = new HashSet<string> { "topology", "format", "version", "name", "description", "source", "sampling", "environment", "materials", "coatings", "substrates", "inputBeam", "elements", "overrides", "signals" };
             foreach (var kv in o) if (!known.Contains(kv.Key)) s.Extra.Set(kv.Key, kv.Value);
             return s;
         }
@@ -159,6 +164,7 @@ namespace UltrafastEngine.Systems
                     ov.Add(new JsonObject().Set("target", r.Target).Set("property", r.Property).Set(r.Model != null ? "model" : "value", r.RawValue).Set("mode", OverrideRule.ModeName(r.Mode)));
                 o.Set("overrides", ov);
             }
+            if (SignalsJson != null && SignalsJson.Count > 0) o.Set("signals", SignalsJson);
             foreach (var kv in Extra) o.Set(kv.Key, kv.Value);
             return o;
         }

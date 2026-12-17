@@ -177,7 +177,8 @@ namespace UltrafastEngine.Materials
     {
         public static readonly string[] Vars = { "omega", "lambda", "lambda_um", "lambda_nm", "nu" };
         private readonly CompiledExpression _e;
-        public ExpressionIndex(string expr, IReadOnlyDictionary<string, double> p) { _e = CompiledExpression.Compile(expr, Vars, p); }
+        /// <summary><paramref name="signals"/>: the run's signals (a bare name is the signal at t = 0; V(x) applies it to x).</summary>
+        public ExpressionIndex(string expr, IReadOnlyDictionary<string, double> p, ISignalResolver signals = null) { _e = CompiledExpression.Compile(expr, Vars, p, signals); }
         public string Description => "expression \"" + _e.Text + "\"";
         public void Evaluate(double[] omega, double[] nOut)
         {
@@ -196,7 +197,7 @@ namespace UltrafastEngine.Materials
     public sealed class ComplexExpressionIndex : IRefractiveIndex, IAttenuation
     {
         private readonly ExpressionIndex _re, _im;
-        public ComplexExpressionIndex(string expr, string exprIm, IReadOnlyDictionary<string, double> p) { _re = new ExpressionIndex(expr, p); _im = new ExpressionIndex(exprIm, p); }
+        public ComplexExpressionIndex(string expr, string exprIm, IReadOnlyDictionary<string, double> p, ISignalResolver signals = null) { _re = new ExpressionIndex(expr, p, signals); _im = new ExpressionIndex(exprIm, p, signals); }
         public string Description => _re.Description + " + i " + _im.Description;
         string IAttenuation.Description => "2 omega k / c, k = " + _im.Description;
         public void Evaluate(double[] omega, double[] nOut) => _re.Evaluate(omega, nOut);

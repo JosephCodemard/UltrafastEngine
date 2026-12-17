@@ -77,6 +77,17 @@ namespace UltrafastEngine.Models
         public bool Spatial { get; set; }
         /// <summary>Refractive index of the medium at the carrier (carrier-resolved mode; NaN if unknown).</summary>
         public double N0 { get; set; } = double.NaN;
+        /// <summary>The run's signals for this element, with callback signals sampled once before the propagation (null when no
+        /// response reads signals). Expressions read them by name; <see cref="Signal"/> gives one on this context's time axis.</summary>
+        public SignalSet Signals { get; set; }
+        /// <summary>Signal <paramref name="name"/> on this context's time axis: at <see cref="TLab"/> for a lab signal, at <see cref="T"/>
+        /// for a co-moving one. An unknown name is an error that lists the declared signals.</summary>
+        public double[] Signal(string name)
+        {
+            if (Signals == null || !Signals.TryGetSignal(name, out var s))
+                throw new ModelException("no signal named \"" + name + "\" (declared signals: " + (Signals == null || Signals.SignalNames.Count == 0 ? "none" : string.Join(", ", Signals.SignalNames)) + ").");
+            return s.Evaluate(s.Time == SignalTime.Comoving || TLab == null ? T : TLab);
+        }
         public int N => T?.Length ?? 0;
     }
 

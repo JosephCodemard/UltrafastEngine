@@ -94,13 +94,13 @@ with the base in `transform` mode and with 0 otherwise, so that writing nothing 
 output is the amount added.
 
 `uf_model_ctx` carries `n`, `base_re`, `base_im` (k for an index, NULL otherwise), `n_vars`, `names`, `values`,
-`lengths`, `category` (`UF_MODEL_CATEGORY_INDEX` 1, `_ATTENUATION` 2, `_N2` 3, `_FIELD` 4, `_DELAYED_RESPONSE` 5),
+`lengths`, `category` (`UF_MODEL_CATEGORY_INDEX` 1, `_ATTENUATION` 2, `_N2` 3, `_FIELD` 4, `_DELAYED_RESPONSE` 5, `_SIGNAL` 6),
 `element_id` ("" for a material property), `layer` (-1: not in a coating layer), `pass` (0), `params_json`, `mode`
 (`UF_MODEL_MODE_REPLACE` 0, `_ADD` 1, `_TRANSFORM` 2) and `flags`. The variables come as a list in a fixed order per
 category: `omega`, `lambda`, `lambda_um`, `lambda_nm`, `nu` (index, attenuation); `omega0`, `lambda0` (n2, length 1);
-`x`, `y`, `z`, `r`, `theta` (field); `t` (Raman). New variables and fields are only ever appended, and names that
-start with `signal:` are signals (reserved). The function may be called from several threads at once: it must be
-reentrant.
+`x`, `y`, `z`, `r`, `theta` (field); `t` (Raman, and a callback [signal](models.md#signals), category 6, base 0). New
+variables and fields are only ever appended. Names after the variables that start with `signal:` are the run's signals,
+each at t = 0 (length 1). The function may be called from several threads at once: it must be reentrant.
 
 The phase-matching calculator is a plain function: `uf_crystal_phase_match(const char* request_json, char** result_json)`
 (free the result with `uf_free`); request and result as in [Crystals](crystals.md#phase-matching-calculator). `uf_pulse_calc(request_json, &result_json)` is the same for the [pulse calculator](pulse-calculator.md) (`op`: `shapes`, `limit`, `analyze`, `measure`).

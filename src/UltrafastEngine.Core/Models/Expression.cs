@@ -19,35 +19,55 @@ namespace UltrafastEngine.Models
     /// sin cos tan asin acos atan atan2 sinh cosh tanh exp log log10 sqrt abs sign floor ceil round
     /// pow min max hypot step(x) (Heaviside) if(cond, a, b) gauss(x, sigma) sech(x) clamp(x, lo, hi).
     /// Constants: pi, e, c (speed of light, m/s), eps0, mu0, h, hbar, kB, qe.
+    ///
+    /// Signals (Models/Signals.cs, compiled with an <see cref="ISignalResolver"/>): a bare signal name V is the signal on the expression's
+    /// own time axis (t_lab, or t for a co-moving signal, when the expression declares t_lab; t = 0 otherwise); V(x) applies the signal to
+    /// x (s). <see cref="UsedVariables"/> and <see cref="UsedSignals"/> say what the expression reads.
     /// </summary>
     public sealed class CompiledExpression
     {
         public string Text { get; }
         public IReadOnlyList<string> Variables { get; }
+        /// <summary>The declared variables the expression reads (a bare signal reads its time variable).</summary>
+        public IReadOnlyCollection<string> UsedVariables { get; }
+        /// <summary>The signals the expression reads.</summary>
+        public IReadOnlyCollection<string> UsedSignals { get; }
         private readonly Node _root;
 
-        private CompiledExpression(string text, IReadOnlyList<string> variables, Node root)
+        private CompiledExpression(string text, IReadOnlyList<string> variables, Node root, IReadOnlyCollection<string> usedVariables, IReadOnlyCollection<string> usedSignals)
         {
             Text = text;
             Variables = variables;
             _root = root;
+            UsedVariables = usedVariables;
+            UsedSignals = usedSignals;
         }
 
-        /// <summary>Compile <paramref name="text"/>. Identifiers that are neither declared variables, parameters
-        /// nor built-in constants are an error (caught at load time, not mid-run).</summary>
-        public static CompiledExpression Compile(string text, IEnumerable<string> variables, IReadOnlyDictionary<string, double> parameters = null)
+        /// <summary>Compile <paramref name="text"/>. Identifiers that are neither declared variables, signals, parameters
+        /// nor built-in constants are an error that lists the declared variables and signals (caught at load time, not mid-run).</summary>
+        public static CompiledExpression Compile(string text, IEnumerable<string> variables, IReadOnlyDictionary<string, double> parameters = null) => Compile(text, variables, parameters, null);
+
+        /// <summary>As above, with the signals of <paramref name="signals"/> readable as V or V(x).</summary>
+        public static CompiledExpression Compile(string text, IEnumerable<string> variables, IReadOnlyDictionary<string, double> parameters, ISignalResolver signals)
         {
             var vars = variables?.ToList() ?? new List<string>();
-            var parser = new Parser(text, vars, parameters ?? new Dictionary<string, double>());
+            var parser = new Parser(text, vars, parameters ?? new Dictionary<string, double>(), signals);
             var root = parser.ParseAll();
-            return new CompiledExpression(text, vars, root);
+            return new CompiledExpression(text, vars, root, parser.UsedVars.OrderBy(x => x, StringComparer.Ordinal).ToList(), parser.UsedSignals.OrderBy(x => x, StringComparer.Ordinal).ToList());
         }
+
+        /// <summary>True for the names of built-in functions and constants (a signal may not take one).</summary>
+        public static bool IsReservedName(string name) => Parser.IsReserved(name);
 
         /// <summary>Evaluate over <paramref name="n"/> points. <paramref name="bindings"/> maps each declared
         /// variable to either an array of length n or a 1-element array (broadcast scalar).</summary>
-        public double[] Evaluate(IReadOnlyDictionary<string, double[]> bindings, int n)
+        public double[] Evaluate(IReadOnlyDictionary<string, double[]> bindings, int n) => Evaluate(bindings, n, null);
+
+        /// <summary>As above; <paramref name="signals"/> (may be null) replaces the compiled signals of the same name, such as the
+        /// callback signals a propagator sampled once for the element (<see cref="SignalSet.SampleCallbacks"/>).</summary>
+        public double[] Evaluate(IReadOnlyDictionary<string, double[]> bindings, int n, ISignalResolver signals)
         {
-            var ctx = new Ctx(bindings, n, Variables);
+            var ctx = new Ctx(bindings, n, Variables) { Signals = signals };
             var v = _root.Eval(ctx);
             if (v.Length == n) return v;
             var r = new double[n];
@@ -70,6 +90,7 @@ namespace UltrafastEngine.Models
         {
             public readonly int N;
             public readonly double[][] Vars;
+            public ISignalResolver Signals;
             public Ctx(IReadOnlyDictionary<string, double[]> bindings, int n, IReadOnlyList<string> names)
             {
                 N = n;
@@ -100,6 +121,8 @@ namespace UltrafastEngine.Models
             public Func<string, string> Var;
             public IReadOnlyList<string> Names;
             public HashSet<string> Used = new HashSet<string>();
+            /// <summary>Signals without a C form (table, callback) met while emitting.</summary>
+            public List<string> CpuSignals = new List<string>();
         }
 
         /// <summary>A C double literal that reads back to exactly <paramref name="v"/> (null for infinities and NaN).</summary>
@@ -123,6 +146,36 @@ namespace UltrafastEngine.Models
             var c = _root.C(e);
             if (c != null && used != null) foreach (var u in e.Used) used.Add(u);
             return c;
+        }
+
+        /// <summary>The signals that keep this expression off a device kernel (table and callback signals with a non-constant argument);
+        /// empty when <see cref="ToC"/> can inline every signal it reads.</summary>
+        public IReadOnlyList<string> CpuOnlySignals()
+        {
+            var e = new CEmit { Var = n => "v_" + n, Names = Variables };
+            _root.C(e);
+            return e.CpuSignals.Distinct().ToList();
+        }
+
+        /// <summary>A signal applied to an argument (s): the compiled signal, or the one of the same name in the evaluation's resolver.</summary>
+        private sealed class SignalNode : Node
+        {
+            private readonly string _name; private readonly Signal _signal; private readonly Node _arg;
+            public SignalNode(string name, Signal signal, Node arg) { _name = name; _signal = signal; _arg = arg; }
+            public override double[] Eval(Ctx c)
+            {
+                var a = _arg.Eval(c);
+                var s = c.Signals != null && c.Signals.TryGetSignal(_name, out var p) ? p : _signal;
+                return s.Evaluate(a);
+            }
+            public override string C(CEmit e)
+            {
+                var a = _arg.C(e);
+                if (a == null) return null;
+                var r = _signal.ToC(a);
+                if (r == null) e.CpuSignals.Add(_name + " (" + _signal.Kind.ToString().ToLowerInvariant() + ")");
+                return r;
+            }
         }
 
         private sealed class ConstNode : Node
@@ -211,7 +264,18 @@ namespace UltrafastEngine.Models
             private readonly string _s;
             private readonly List<string> _vars;
             private readonly IReadOnlyDictionary<string, double> _params;
+            private readonly ISignalResolver _signals;
             private int _p;
+            public readonly HashSet<string> UsedVars = new HashSet<string>(StringComparer.Ordinal);
+            public readonly HashSet<string> UsedSignals = new HashSet<string>(StringComparer.Ordinal);
+
+            private static readonly HashSet<string> Functions = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "sech", "exp", "log", "log10", "sqrt", "abs", "sign",
+                "floor", "ceil", "round", "step", "pow", "hypot", "min", "max", "if", "clamp", "gauss"
+            };
+
+            public static bool IsReserved(string name) => name != null && (Functions.Contains(name) || Constants.ContainsKey(name));
 
             private static readonly Dictionary<string, double> Constants = new Dictionary<string, double>(StringComparer.Ordinal)
             {
@@ -220,11 +284,35 @@ namespace UltrafastEngine.Models
                 { "kB", 1.380649e-23 }, { "qe", 1.602176634e-19 }
             };
 
-            public Parser(string s, List<string> vars, IReadOnlyDictionary<string, double> parameters)
+            public Parser(string s, List<string> vars, IReadOnlyDictionary<string, double> parameters, ISignalResolver signals = null)
             {
                 _s = s ?? throw new ArgumentNullException(nameof(s));
                 _vars = vars;
                 _params = parameters;
+                _signals = signals;
+            }
+
+            private string Declared() =>
+                "declared variables: " + (_vars.Count == 0 ? "none" : string.Join(", ", _vars))
+                + "; declared signals: " + (_signals == null || _signals.SignalNames.Count == 0 ? "none" : string.Join(", ", _signals.SignalNames));
+
+            private bool TrySignal(string id, out Signal signal)
+            {
+                signal = null;
+                return _signals != null && _signals.TryGetSignal(id, out signal) && signal != null;
+            }
+
+            /// <summary>A bare signal: on t_lab (lab) or t (co-moving) when the expression declares t_lab, else at t = 0.</summary>
+            private Node BareSignal(string id, Signal sig)
+            {
+                UsedSignals.Add(id);
+                if (_vars.Contains("t_lab"))
+                {
+                    string axis = sig.Time == SignalTime.Comoving && _vars.Contains("t") ? "t" : "t_lab";
+                    UsedVars.Add(axis);
+                    return new SignalNode(id, sig, new VarNode(_vars.IndexOf(axis)));
+                }
+                return Fold(new SignalNode(id, sig, new ConstNode(0)));
             }
 
             private Exception Error(string msg) => new FormatException("Expression error at position " + (_p + 1) + " in \"" + _s + "\": " + msg + ".");
@@ -363,13 +451,25 @@ namespace UltrafastEngine.Models
                             do { args.Add(ParseOr()); } while (Accept(","));
                             if (!Accept(")")) throw Error("missing ')' after arguments of " + id);
                         }
+                        if (!Functions.Contains(id) && TrySignal(id, out var fs))
+                        {
+                            if (args.Count != 1) throw Error("signal " + id + "() takes 1 argument (a time in s), got " + args.Count);
+                            UsedSignals.Add(id);
+                            return Fold(new SignalNode(id, fs, args[0]));
+                        }
                         return Fold(MakeCall(id, args));
                     }
                     int vi = _vars.IndexOf(id);
-                    if (vi >= 0) return new VarNode(vi);
+                    if (vi >= 0)
+                    {
+                        if (TrySignal(id, out _)) throw Error("'" + id + "' is both a variable of this expression and a signal; rename the signal");
+                        UsedVars.Add(id);
+                        return new VarNode(vi);
+                    }
+                    if (TrySignal(id, out var sig)) return BareSignal(id, sig);
                     if (_params.TryGetValue(id, out double pv)) return new ConstNode(pv);
                     if (Constants.TryGetValue(id, out double cv)) return new ConstNode(cv);
-                    throw Error("unknown name '" + id + "' (declared variables: " + (_vars.Count == 0 ? "none" : string.Join(", ", _vars)) + ")");
+                    throw Error("unknown name '" + id + "' (" + Declared() + ")");
                 }
                 throw Error("unexpected '" + ch + "'");
             }
@@ -407,7 +507,7 @@ namespace UltrafastEngine.Models
                     case "if": Arity(3); return new MapNode(v => v[0] != 0 ? v[1] : v[2], MapNode.Fmt("(({0}) != 0.0 ? ({1}) : ({2}))"), a[0], a[1], a[2]);
                     case "clamp": Arity(3); return new MapNode(v => Math.Max(v[1], Math.Min(v[2], v[0])), MapNode.Fmt("fmax({1}, fmin({2}, {0}))"), a[0], a[1], a[2]);
                     case "gauss": Arity(2); return new MapNode(v => Math.Exp(-0.5 * v[0] * v[0] / (v[1] * v[1])), MapNode.Fmt("exp(-0.5 * ({0}) * ({0}) / (({1}) * ({1})))"), a[0], a[1]);
-                    default: throw Error("unknown function '" + name + "'");
+                    default: throw Error("unknown function '" + name + "'" + (_signals != null ? " (" + Declared() + ")" : ""));
                 }
             }
         }

@@ -232,6 +232,18 @@ namespace UltrafastEngine.Schema
                     o.Set("anyOf", new JsonArray(new JsonValue[] { new JsonObject().Set("type", "number"), new JsonObject().Set("type", "array").Set("items", new JsonObject().Set("type", "number")) }));
                     break;
                 case ParamType.Object:
+                    if (p.IsMap && p.ObjectRef != null)
+                    {
+                        var sub = Validator.Resolve(p.ObjectRef);
+                        o.Set("type", "object");
+                        if (sub != null)
+                        {
+                            string dn = "obj." + p.ObjectRef;
+                            if (!defs.Has(dn)) { defs.Set(dn, new JsonObject()); defs.Set(dn, Component(sub, defs, new string[0], "_", "")); ((JsonObject)defs[dn]).AsObject().GetObject("properties")?.Remove("_"); }
+                            o.Set("additionalProperties", new JsonObject().Set("anyOf", new JsonArray(new JsonValue[] { new JsonObject().Set("type", "number"), new JsonObject().Set("type", "string"), new JsonObject().Set("$ref", "#/definitions/" + dn) })));
+                        }
+                        break;
+                    }
                     if (p.ObjectRef != null && !p.FreeForm)
                     {
                         var sub = Validator.Resolve(p.ObjectRef);

@@ -233,6 +233,43 @@ namespace UltrafastEngine.Tests
             }
         }
 
+        private static RunResult SignalResponse(JsonObject compute, JsonObject signals, JsonObject transverse)
+        {
+            var el = O("id", "p", "type", "bulk", "material", "kerr", "lengthM", 5e-3, "timeResponse", O("kind", "expression", "expr", "n2x*I*(1 + V) + 2e-6*W*exp(-(t/150e-15)^2) + 1e-6*C", "params", O("n2x", 1e-20)));
+            if (transverse == null) el.Set("beam", O("kind", "constant", "radiusM", 40e-6));
+            else { el.Set("beam", O("kind", "gaussian", "w0M", 60e-6)); el.Set("transverse", transverse); }
+            var sys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "sig",
+                "materials", O("kerr", O("index", O("kind", "constant", "value", 1.45), "n2", 2.5e-20)), "elements", A(el), "signals", signals));
+            var pulse = O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "energyJ", transverse == null ? 2e-6 : 1e-6);
+            var run = O("format", "ultrafast-run", "version", 2, "pulse", pulse, "grid", O("auto", false, "n", transverse == null ? 2048 : 512, "windowS", 2e-12), "compute", compute);
+            return Simulation.Run(sys, Specs.RunSpec.FromJson(run));
+        }
+
+        [Test(Category = "gpu", Reference = "cross-check: the CPU solver (CompiledExpression.Evaluate with signals); expression and constant signals inlined into the kernel (Models/Signals.cs)", Tolerance = "1e-09")]
+        public void ExpressionSignals_InlinedIntoKernels_MatchTheCpu()
+        {
+            // V: a lab-time expression signal (sin over the 25 ps the plate's lab window spans); W: co-moving; C: a constant
+            var signals = O("V", O("expr", "0.3*sin(2*pi*t/40e-12)"), "W", O("expr", "1 + t/1e-12", "time", "comoving"), "C", 0.5);
+            var devices = AllDevices();
+            foreach (var (name, tv) in new (string, JsonObject)[] { ("1-D", null), ("radial", O("model", "radial", "points", 24, "radiusM", 0.3e-3)) })
+            {
+                var c = SignalResponse(O("backend", "cpu"), signals, tv);
+                Assert.Greater(Diff(SignalResponse(O("backend", "cpu"), O("V", 0.0, "W", 0.0, "C", 0.0), tv), c), 1e-3, name + ": the signals change the field");
+                foreach (var b in devices)
+                {
+                    var d = SignalResponse(On(b), signals, tv);
+                    string label = b.Name + " " + name;
+                    Assert.True(OnDevice(d), label + " ran on the device: " + Notes(d));
+                    Assert.Less(Diff(d, c), 1e-9, label + ": output field");
+                }
+                // a table signal keeps the element on the CPU with a note naming it
+                var t = SignalResponse(On(devices[0]), O("V", O("timesS", A(0.0, 1e-9), "values", A(0.0, 0.3)), "W", 1.0, "C", 0.5), tv);
+                Assert.False(OnDevice(t), name + ": a table signal runs on the CPU");
+                string all = Notes(t) + " | " + string.Join(" | ", t.Compiled.Notes) + " | " + string.Join(" | ", t.Compiled.Warnings);
+                Assert.True(all.Contains("V (table)"), name + ": the note names the signal: " + all);
+            }
+        }
+
         private static RunResult PlasmaCell(JsonObject compute, string material, JsonObject materials, JsonObject ionization, JsonValue pol, double energyJ, double lam)
         {
             var el = O("id", "p", "type", "bulk", "material", material, "lengthM", 1e-3, "beam", O("kind", "constant", "areaM2", 1e-7), "ionization", ionization);

@@ -30,6 +30,8 @@
 // every one of these categories: it receives the base and writes the new value (transform) or the amount added (add).
 //
 // OverrideRule.SupportedModes lists which property takes which mode; another mode is an error.
+//
+// Expressions here read the run's signals (Models/Signals.cs, ModelRegistry.Signals) at t = 0; model functions receive them in ModelCall.Signals.
 
 using System;
 using System.Collections.Generic;
@@ -56,6 +58,7 @@ namespace UltrafastEngine.Models
         private readonly ModelFunctionFlags _fnFlags;
         private readonly IReadOnlyDictionary<string, double> _fnParams;
         private readonly ModelCategory _category;
+        private IReadOnlyDictionary<string, double[]> _fnSignals;
         public OverrideRule Rule { get; }
         public OverrideMode Mode { get; }
         public string Description { get; }
@@ -98,8 +101,8 @@ namespace UltrafastEngine.Models
                 CompiledExpression e = null, ei = null;
                 try
                 {
-                    if (text != null) e = CompiledExpression.Compile(text, Variables(category), spec.Params());
-                    if (textIm != null) ei = CompiledExpression.Compile(textIm, Variables(category), spec.Params());
+                    if (text != null) e = CompiledExpression.Compile(text, Variables(category), spec.Params(), reg?.Signals);
+                    if (textIm != null) ei = CompiledExpression.Compile(textIm, Variables(category), spec.Params(), reg?.Signals);
                 }
                 catch (ModelException) { throw; }
                 catch (Exception ex) { throw new ModelException(rule.Origin + ": " + category + " " + mode + " expression: " + ex.Message, ex); }
@@ -110,7 +113,7 @@ namespace UltrafastEngine.Models
             {
                 var cat = IsAttenuation(category) ? ModelCategory.Attenuation : ModelCategory.Index;
                 ModelFunctions.CheckFlags(spec.Json.GetString("name"), fl, cat, rule.Origin);
-                return new ValueModifier(rule, fn, fl, cat, spec.Params(), mode + " model function @" + spec.Json.GetString("name"));
+                return new ValueModifier(rule, fn, fl, cat, spec.Params(), mode + " model function @" + spec.Json.GetString("name")) { _fnSignals = reg.SignalValues };
             }
             if (rule.Mode == OverrideMode.Transform)
                 throw new ModelException(rule.Origin + ": mode transform needs an expression of base (for example \"base + 0.01*lambda_um\") or a model function; the model is "
@@ -138,7 +141,7 @@ namespace UltrafastEngine.Models
             double[] r = null, ri = null;
             if (_fn != null)
             {
-                var call = ModelFunctions.Invoke(_fn, _fnFlags, _category, Mode, n, values, k, ModelFunctions.SpectralVars(omega), _fnParams, null);
+                var call = ModelFunctions.Invoke(_fn, _fnFlags, _category, Mode, n, values, k, ModelFunctions.SpectralVars(omega), _fnParams, null, _fnSignals);
                 // the outputs are pre-filled (base in transform mode, 0 in add mode): applying them below is exact when the function wrote nothing
                 r = call.OutRe;
                 if (HasImaginary) ri = call.OutIm;
@@ -321,7 +324,7 @@ namespace UltrafastEngine.Models
                 {
                     string text = spec.Json.GetString("expr") ?? throw new ModelException(rule.Origin + ": an expression model needs \"expr\".");
                     CompiledExpression e;
-                    try { e = CompiledExpression.Compile(text, Variables, spec.Params()); }
+                    try { e = CompiledExpression.Compile(text, Variables, spec.Params(), reg?.Signals); }
                     catch (Exception ex) { throw new ModelException(rule.Origin + ": " + rule.Property + " " + mode + " expression: " + ex.Message, ex); }
                     r = e.EvaluateScalar(new Dictionary<string, double> { { "base", value }, { "omega0", omega0 }, { "lambda0", lambda0 } });
                     parts.Add(mode + " expression \"" + text + "\"");
@@ -330,7 +333,7 @@ namespace UltrafastEngine.Models
                 {
                     ModelFunctions.CheckFlags(spec.Json.GetString("name"), fl, ModelCategory.N2, rule.Origin);
                     var call = ModelFunctions.Invoke(fn, fl, ModelCategory.N2, rule.Mode, 1, new[] { value }, null,
-                        new Dictionary<string, double[]>(StringComparer.Ordinal) { { "omega0", new[] { omega0 } }, { "lambda0", new[] { lambda0 } } }, spec.Params(), elementId);
+                        new Dictionary<string, double[]>(StringComparer.Ordinal) { { "omega0", new[] { omega0 } }, { "lambda0", new[] { lambda0 } } }, spec.Params(), elementId, reg.SignalValues);
                     r = call.OutRe[0];
                     parts.Add(mode + " model function @" + spec.Json.GetString("name"));
                 }
@@ -357,9 +360,8 @@ namespace UltrafastEngine.Models
     public sealed class ModifiedField : ISpatialField
     {
         public static readonly string[] Variables = { "x", "y", "z", "r", "theta", "base" };
-        private static readonly Regex UsesZ = new Regex(@"(?<![A-Za-z0-9_])z(?![A-Za-z0-9_])");
 
-        private sealed class Part { public OverrideRule Rule; public CompiledExpression Expr; public ISpatialField Field; public ModelFunction Fn; public ModelFunctionFlags FnFlags; public IReadOnlyDictionary<string, double> FnParams; public string Description; }
+        private sealed class Part { public OverrideRule Rule; public CompiledExpression Expr; public ISpatialField Field; public ModelFunction Fn; public ModelFunctionFlags FnFlags; public IReadOnlyDictionary<string, double> FnParams; public IReadOnlyDictionary<string, double[]> FnSignals; public string Description; }
         private readonly List<Part> _parts;
         public ISpatialField Base { get; }
         public bool DependsOnZ { get; }
@@ -382,16 +384,16 @@ namespace UltrafastEngine.Models
                 {
                     string text = spec.Json.GetString("expr") ?? throw new ModelException(rule.Origin + ": an expression model needs \"expr\".");
                     CompiledExpression e;
-                    try { e = CompiledExpression.Compile(text, Variables, spec.Params()); }
+                    try { e = CompiledExpression.Compile(text, Variables, spec.Params(), reg?.Signals); }
                     catch (Exception ex) { throw new ModelException(rule.Origin + ": " + rule.Property + " " + mode + " expression: " + ex.Message, ex); }
-                    dz |= UsesZ.IsMatch(text);
+                    dz |= e.UsedVariables.Contains("z");
                     parts.Add(new Part { Rule = rule, Expr = e, Description = mode + " expression \"" + text + "\"" });
                 }
                 else if (string.Equals(spec.Kind, "callback", StringComparison.OrdinalIgnoreCase) && reg != null && reg.TryGetFunction(spec.Json.GetString("name"), out var fn, out var fl))
                 {
                     ModelFunctions.CheckFlags(spec.Json.GetString("name"), fl, ModelCategory.Field, rule.Origin);
                     dz = true;   // the engine cannot see whether a function reads z
-                    parts.Add(new Part { Rule = rule, Fn = fn, FnFlags = fl, FnParams = spec.Params(), Description = mode + " model function @" + spec.Json.GetString("name") });
+                    parts.Add(new Part { Rule = rule, Fn = fn, FnFlags = fl, FnParams = spec.Params(), FnSignals = reg.SignalValues, Description = mode + " model function @" + spec.Json.GetString("name") });
                 }
                 else if (rule.Mode == OverrideMode.Transform)
                     throw new ModelException(rule.Origin + ": mode transform on " + rule.Property + " needs an expression of base, x, y, z, r and theta (for example \"base*0.5\") or a model function; the model is "
@@ -415,7 +417,7 @@ namespace UltrafastEngine.Models
             {
                 double[] v;
                 if (p.Fn != null)
-                    v = ModelFunctions.Invoke(p.Fn, p.FnFlags, ModelCategory.Field, p.Rule.Mode, n, o, null, ModelFunctions.FieldVars(x, y, z), p.FnParams, ElementId).OutRe;
+                    v = ModelFunctions.Invoke(p.Fn, p.FnFlags, ModelCategory.Field, p.Rule.Mode, n, o, null, ModelFunctions.FieldVars(x, y, z), p.FnParams, ElementId, p.FnSignals).OutRe;
                 else if (p.Expr != null)
                 {
                     if (r == null) { r = new double[n]; th = new double[n]; for (int i = 0; i < n; i++) { r[i] = Math.Sqrt(x[i] * x[i] + y[i] * y[i]); th[i] = Math.Atan2(y[i], x[i]); } }

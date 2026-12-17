@@ -46,6 +46,9 @@ namespace UltrafastEngine.Schema
         /// <summary>Set when the parameter is deprecated: the replacement (shown in docs and warnings).</summary>
         public string DeprecatedBy;
         public string[] Aliases = new string[0];
+        /// <summary>For Object parameters with <see cref="ObjectRef"/>: a map from names to values, each a number, a string or an object of
+        /// that spec ("signals": name -> signal).</summary>
+        public bool IsMap;
         /// <summary>For Array parameters without <see cref="ObjectRef"/>: the JSON type of the items ("string", "number"), or null.</summary>
         public string ItemType;
 
@@ -109,6 +112,12 @@ namespace UltrafastEngine.Schema
         public ComponentSpec Free(string name, ParamType type, string description)
         {
             Params.Add(new ParamSpec { Name = name, Type = type, Description = description, FreeForm = true });
+            return this;
+        }
+        /// <summary>A map from names to values: each a number, a string or an object of the spec <paramref name="objectRef"/>.</summary>
+        public ComponentSpec MapOf(string name, string objectRef, string description)
+        {
+            Params.Add(new ParamSpec { Name = name, Type = ParamType.Object, ObjectRef = objectRef, Description = description, IsMap = true });
             return this;
         }
         public ComponentSpec ListOf(string name, string objectRef, string description, bool required = false)

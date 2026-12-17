@@ -354,7 +354,7 @@ namespace UltrafastEngine.Native
             catch (Exception ex) { return Fail(ex); }
         }
 
-        /// <summary>uf_register_model_callback: one function for index, attenuation, n2, field and delayedResponse (Models/ModelFunction.cs).
+        /// <summary>uf_register_model_callback: one function for index, attenuation, n2, field, delayedResponse and callback signals (Models/ModelFunction.cs, Models/Signals.cs).
         /// The variable names are fixed per category (ModelCall.VariableNames) and kept alive by the closure; the call marshals pointers only.</summary>
         [UnmanagedCallersOnly(EntryPoint = "uf_register_model_callback", CallConvs = new[] { typeof(CallConvCdecl) })]
         public static int RegisterModelCallback(IntPtr run, byte* name, IntPtr fn, IntPtr user, int flags)

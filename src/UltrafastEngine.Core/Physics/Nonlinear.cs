@@ -207,6 +207,8 @@ namespace UltrafastEngine.Physics
         private readonly double _tArrival0, _tauElement;
         private readonly string _id;
         private readonly double[] _tLab;
+        /// <summary>The signals the extra responses read, callback signals sampled once here (Models/Signals.cs); null when none.</summary>
+        private readonly Models.SignalSet _signals;
         /// <summary>Laegsgaard area weights w(omega) = [A_eff(omega0) / A_eff(omega)]^(1/4) per frequency bin, or null (constant area).</summary>
         private readonly double[] _areaW;
         /// <summary>WP K8a: the spectral weight g(omega) of the rate per frequency bin (0 at omega &lt;= 0), or null.</summary>
@@ -243,6 +245,7 @@ namespace UltrafastEngine.Physics
             if (medium.EffectiveRamanFraction > 0)
                 (_ramanKernelFreq, _ramanAnisoFreq) = RamanKernels(medium.Raman, grid, !scalar);
             _tLab = new double[n];
+            _signals = Models.SignalSet.ForResponses(medium.ExtraResponses, grid.Time, _tArrival0, _tArrival0 + _tauElement);
             _areaW = AreaWeights(medium.AreaRatio, grid.OmegaAbsolute);
             _nonPositive = NonPositiveIndices(grid.OmegaAbsolute);
             _specW = SpectralWeights(medium, grid.OmegaAbsolute);
@@ -768,7 +771,7 @@ namespace UltrafastEngine.Physics
                 var ctx = new ResponseContext
                 {
                     T = _g.Time, TArrival = tArr, TLab = _tLab, Z = z, ElementLength = LengthM, Intensity = it, IntensityX = ix, IntensityY = iy,
-                    InstantIntensity = it, Field = null, Omega0 = _g.ReportOmega, CarrierResolved = false, EffectiveAreaM2 = aeff, ElementId = _id
+                    InstantIntensity = it, Field = null, Omega0 = _g.ReportOmega, CarrierResolved = false, EffectiveAreaM2 = aeff, ElementId = _id, Signals = _signals
                 };
                 disp = DispersiveResponses.Evaluate(ctx, _m.ExtraResponses, uRe, uIm, false);
             }
@@ -977,6 +980,8 @@ namespace UltrafastEngine.Physics
         private readonly double _tArrival0, _tauElement;
         private readonly string _id;
         private readonly double[] _tLab;
+        /// <summary>The signals the extra responses read, callback signals sampled once here (Models/Signals.cs); null when none.</summary>
+        private readonly Models.SignalSet _signals;
         /// <summary>Laegsgaard area weights per field-grid bin (at |omega|), or null.</summary>
         private readonly double[] _areaW;
         public int Length { get; }
@@ -1002,6 +1007,7 @@ namespace UltrafastEngine.Physics
             _tArrival0 = tArrivalAtStart; _tauElement = elementCarrierGroupDelay;
             var g = map.Field;
             int nf = g.N;
+            _signals = Models.SignalSet.ForResponses(medium.ExtraResponses, g.Time, _tArrival0, _tArrival0 + _tauElement);
             if (medium.SpectralWeight != null) throw new InvalidOperationException("a spectral weight of the nonlinear rate (a coating Kerr path) is defined for the 1-D envelope problem only, not the carrier-resolved one");
             _areaW = medium.AreaRatio == null ? null : EnvelopeProblem.AreaWeights(medium.AreaRatio, g.OmegaAbsolute.Select(Math.Abs).ToArray());
             Length = vector ? 2 * nf : nf;
@@ -1071,7 +1077,7 @@ namespace UltrafastEngine.Physics
                 var ctx = new ResponseContext
                 {
                     T = g.Time, TArrival = tArr, TLab = _tLab, Z = z, ElementLength = LengthM, Intensity = ienv, IntensityX = ienv, IntensityY = new double[nf],
-                    InstantIntensity = iinst, Field = e, Omega0 = _map.Envelope.ReportOmega, CarrierResolved = true, EffectiveAreaM2 = aeff, ElementId = _id, N0 = N0
+                    InstantIntensity = iinst, Field = e, Omega0 = _map.Envelope.ReportOmega, CarrierResolved = true, EffectiveAreaM2 = aeff, ElementId = _id, N0 = N0, Signals = _signals
                 };
                 disp = DispersiveResponses.Evaluate(ctx, _m.ExtraResponses, dnRe, dnIm, false);
             }

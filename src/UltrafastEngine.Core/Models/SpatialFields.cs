@@ -52,7 +52,7 @@ namespace UltrafastEngine.Models
         internal static void Register(ModelRegistry r)
         {
             r.Register<ISpatialField>("field", "constant", (s, _) => new ConstantField(s.GetRequired("value")));
-            r.Register<ISpatialField>("field", "expression", (s, _) => new ExpressionField(s.Json.GetRequiredString("expr", s.Origin), s.Params()));
+            r.Register<ISpatialField>("field", "expression", (s, reg) => new ExpressionField(s.Json.GetRequiredString("expr", s.Origin), s.Params(), reg.Signals));
             r.Register<ISpatialField>("field", "gaussian", (s, _) => new GaussianField(s.GetDouble("amplitude", 1.0), s.GetRequired("radiusM"), s.Json.GetInt("order", 1),
                 s.GetDouble("centerXM", 0), s.GetDouble("centerYM", 0), s.GetDouble("background", 0)));
             r.Register<ISpatialField>("field", "superGaussian", (s, _) => new GaussianField(s.GetDouble("amplitude", 1.0), s.GetRequired("radiusM"), s.Json.GetInt("order", 4),
@@ -63,7 +63,7 @@ namespace UltrafastEngine.Models
                 if (reg.TryGetFunction(s.Json.GetString("name"), out var fn, out var fl))
                 {
                     ModelFunctions.CheckFlags(s.Json.GetString("name"), fl, ModelCategory.Field, s.Origin);
-                    return new FunctionField(s.Json.GetString("name"), fn, fl, s.Params());
+                    return new FunctionField(s.Json.GetString("name"), fn, fl, s.Params(), reg.SignalValues);
                 }
                 return new CallbackField(s.Json.GetString("name"), reg.GetCallback<FieldCallback>(s.Json.GetString("name"), s.Origin));
             });
@@ -85,7 +85,7 @@ namespace UltrafastEngine.Models
     {
         private static readonly string[] Vars = { "x", "y", "z", "r", "theta" };
         private readonly CompiledExpression _e;
-        public ExpressionField(string expr, IReadOnlyDictionary<string, double> p) { _e = CompiledExpression.Compile(expr, Vars, p); DependsOnZ = System.Text.RegularExpressions.Regex.IsMatch(expr, @"(?<![A-Za-z0-9_])z(?![A-Za-z0-9_])"); }
+        public ExpressionField(string expr, IReadOnlyDictionary<string, double> p, ISignalResolver signals = null) { _e = CompiledExpression.Compile(expr, Vars, p, signals); DependsOnZ = _e.UsedVariables.Contains("z"); }
         public string Description => "expression \"" + _e.Text + "\"";
         public bool DependsOnZ { get; }
         public void Evaluate(double[] x, double[] y, double[] z, double[] o)

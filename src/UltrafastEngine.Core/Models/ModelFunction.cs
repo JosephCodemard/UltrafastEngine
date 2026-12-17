@@ -7,7 +7,7 @@
 //
 //   delegate void ModelFunction(ModelCall call)
 //   enum ModelFunctionFlags { None, CarrierResolved = 1, Complex = 2, SpPair = 4 }   same bits as UF_MODEL_* in ultrafast.h
-//   enum ModelCategory { Index = 1, Attenuation = 2, N2 = 3, Field = 4, DelayedResponse = 5 } same codes as UF_MODEL_CATEGORY_*
+//   enum ModelCategory { Index = 1, Attenuation = 2, N2 = 3, Field = 4, DelayedResponse = 5, Signal = 6 } same codes as UF_MODEL_CATEGORY_*
 //   sealed class ModelCall      Category, Mode, N, BaseRe, BaseIm, Vars, Signals, Params, ElementId, Layer, Pass, OutRe, OutIm, ImWritten, SpPair
 //     static string[] VariableNames(ModelCategory c)     the ABI-stable order of the variables (C: ctx->names)
 //   static class ModelFunctions  Invoke(...) builds the call; FunctionIndex / FunctionAttenuation / FunctionField /
@@ -53,6 +53,8 @@ namespace UltrafastEngine.Models
         N2 = 3,
         Field = 4,
         DelayedResponse = 5,
+        /// <summary>A callback signal (Models/Signals.cs): variable t (s), base 0; the output is the signal's value.</summary>
+        Signal = 6,
     }
 
     /// <summary>
@@ -74,7 +76,8 @@ namespace UltrafastEngine.Models
         public double[] BaseRe { get; internal set; }
         public double[] BaseIm { get; internal set; }
         public IReadOnlyDictionary<string, double[]> Vars { get; internal set; }
-        /// <summary>Named signals (none yet: reserved for time-dependent signals); empty, never null.</summary>
+        /// <summary>The run's signals (docs/reference/models.md#signals), each at t = 0 as an array of length 1 (the current categories
+        /// have no time axis); empty when the run declares none or for a callback signal itself, never null.</summary>
         public IReadOnlyDictionary<string, double[]> Signals { get; internal set; }
         /// <summary>The "params" object of the model JSON (numbers).</summary>
         public IReadOnlyDictionary<string, double> Params { get; internal set; }
@@ -111,7 +114,7 @@ namespace UltrafastEngine.Models
 
         /// <summary>The variables of each category, in the order the C API lists them (<c>ctx->names</c>); new ones are only ever appended.
         /// index, attenuation: omega (rad/s), lambda (m), lambda_um, lambda_nm, nu (Hz); n2: omega0 (rad/s), lambda0 (m), each of length 1;
-        /// field: x, y, z, r, theta (m, rad); delayedResponse: t (s).</summary>
+        /// field: x, y, z, r, theta (m, rad); delayedResponse: t (s); signal: t (s).</summary>
         public static string[] VariableNames(ModelCategory c)
         {
             switch (c)
@@ -120,7 +123,8 @@ namespace UltrafastEngine.Models
                 case ModelCategory.Attenuation: return new[] { "omega", "lambda", "lambda_um", "lambda_nm", "nu" };
                 case ModelCategory.N2: return new[] { "omega0", "lambda0" };
                 case ModelCategory.Field: return new[] { "x", "y", "z", "r", "theta" };
-                case ModelCategory.DelayedResponse: return new[] { "t" };
+                case ModelCategory.DelayedResponse:
+                case ModelCategory.Signal: return new[] { "t" };
                 default: return new string[0];
             }
         }
@@ -133,6 +137,15 @@ namespace UltrafastEngine.Models
     {
         private static readonly IReadOnlyDictionary<string, double[]> NoSignals = new Dictionary<string, double[]>();
         private static readonly IReadOnlyDictionary<string, double> NoParams = new Dictionary<string, double>();
+
+        /// <summary>A copy of the signal values for one call (a function cannot change what the next call sees).</summary>
+        private static IReadOnlyDictionary<string, double[]> CopySignals(IReadOnlyDictionary<string, double[]> signals)
+        {
+            if (signals == null || signals.Count == 0) return NoSignals;
+            var d = new Dictionary<string, double[]>(StringComparer.Ordinal);
+            foreach (var kv in signals) d[kv.Key] = (double[])kv.Value.Clone();
+            return d;
+        }
 
         /// <summary>The spectral variables of an index or attenuation at <paramref name="omega"/>.</summary>
         public static Dictionary<string, double[]> SpectralVars(double[] omega)
@@ -164,7 +177,7 @@ namespace UltrafastEngine.Models
         /// <summary>Call <paramref name="fn"/> once. <paramref name="baseRe"/> (and <paramref name="baseIm"/>, index only) are the
         /// engine's values (not modified). Returns the call; its OutRe / OutIm hold the result (pre-filled as described on <see cref="ModelCall"/>).</summary>
         public static ModelCall Invoke(ModelFunction fn, ModelFunctionFlags flags, ModelCategory category, OverrideMode mode, int n, double[] baseRe, double[] baseIm,
-            IReadOnlyDictionary<string, double[]> vars, IReadOnlyDictionary<string, double> parameters, string elementId)
+            IReadOnlyDictionary<string, double[]> vars, IReadOnlyDictionary<string, double> parameters, string elementId, IReadOnlyDictionary<string, double[]> signals = null)
         {
             var bre = baseRe != null ? (double[])baseRe.Clone() : new double[n];
             double[] bim = null;
@@ -174,7 +187,7 @@ namespace UltrafastEngine.Models
             if (category == ModelCategory.Index) outIm = mode == OverrideMode.Transform ? (double[])bim.Clone() : new double[n];
             var call = new ModelCall
             {
-                Category = category, Mode = mode, N = n, BaseRe = bre, BaseIm = bim, Vars = vars, Signals = NoSignals,
+                Category = category, Mode = mode, N = n, BaseRe = bre, BaseIm = bim, Vars = vars, Signals = CopySignals(signals),
                 Params = parameters ?? NoParams, ElementId = elementId ?? "", OutRe = outRe, OutIm = outIm,
             };
             fn(call);
@@ -188,20 +201,21 @@ namespace UltrafastEngine.Models
     public class FunctionIndex : IRefractiveIndex
     {
         protected readonly ModelFunction Fn; protected readonly ModelFunctionFlags Flags; protected readonly string Name; protected readonly IReadOnlyDictionary<string, double> Params;
-        protected FunctionIndex(string name, ModelFunction fn, ModelFunctionFlags flags, IReadOnlyDictionary<string, double> p) { Name = name; Fn = fn; Flags = flags; Params = p; }
+        protected readonly IReadOnlyDictionary<string, double[]> Signals;
+        protected FunctionIndex(string name, ModelFunction fn, ModelFunctionFlags flags, IReadOnlyDictionary<string, double> p, IReadOnlyDictionary<string, double[]> signals) { Name = name; Fn = fn; Flags = flags; Params = p; Signals = signals; }
 
-        public static IRefractiveIndex Create(string name, ModelFunction fn, ModelFunctionFlags flags, IReadOnlyDictionary<string, double> p) =>
-            (flags & ModelFunctionFlags.Complex) != 0 ? new Absorbing(name, fn, flags, p) : new FunctionIndex(name, fn, flags, p);
+        public static IRefractiveIndex Create(string name, ModelFunction fn, ModelFunctionFlags flags, IReadOnlyDictionary<string, double> p, IReadOnlyDictionary<string, double[]> signals = null) =>
+            (flags & ModelFunctionFlags.Complex) != 0 ? new Absorbing(name, fn, flags, p, signals) : new FunctionIndex(name, fn, flags, p, signals);
 
         public string Description => "model function @" + Name;
 
-        protected ModelCall Call(double[] omega) => ModelFunctions.Invoke(Fn, Flags, ModelCategory.Index, OverrideMode.Replace, omega.Length, null, null, ModelFunctions.SpectralVars(omega), Params, null);
+        protected ModelCall Call(double[] omega) => ModelFunctions.Invoke(Fn, Flags, ModelCategory.Index, OverrideMode.Replace, omega.Length, null, null, ModelFunctions.SpectralVars(omega), Params, null, Signals);
 
         public void Evaluate(double[] omega, double[] nOut) => Array.Copy(Call(omega).OutRe, nOut, omega.Length);
 
         private sealed class Absorbing : FunctionIndex, IAttenuation
         {
-            public Absorbing(string name, ModelFunction fn, ModelFunctionFlags flags, IReadOnlyDictionary<string, double> p) : base(name, fn, flags, p) { }
+            public Absorbing(string name, ModelFunction fn, ModelFunctionFlags flags, IReadOnlyDictionary<string, double> p, IReadOnlyDictionary<string, double[]> signals) : base(name, fn, flags, p, signals) { }
             string IAttenuation.Description => "2 omega k / c of model function @" + Name;
             void IAttenuation.Evaluate(double[] omega, double[] alphaPerMOut)
             {
@@ -215,22 +229,24 @@ namespace UltrafastEngine.Models
     public sealed class FunctionAttenuationModel : IAttenuation
     {
         private readonly ModelFunction _fn; private readonly ModelFunctionFlags _flags; private readonly string _name; private readonly IReadOnlyDictionary<string, double> _p;
-        public FunctionAttenuationModel(string name, ModelFunction fn, ModelFunctionFlags flags, IReadOnlyDictionary<string, double> p) { _name = name; _fn = fn; _flags = flags; _p = p; }
+        private readonly IReadOnlyDictionary<string, double[]> _signals;
+        public FunctionAttenuationModel(string name, ModelFunction fn, ModelFunctionFlags flags, IReadOnlyDictionary<string, double> p, IReadOnlyDictionary<string, double[]> signals = null) { _name = name; _fn = fn; _flags = flags; _p = p; _signals = signals; }
         public string Description => "model function @" + _name + " (alpha, 1/m)";
         public void Evaluate(double[] omega, double[] alphaPerMOut) =>
-            Array.Copy(ModelFunctions.Invoke(_fn, _flags, ModelCategory.Attenuation, OverrideMode.Replace, omega.Length, null, null, ModelFunctions.SpectralVars(omega), _p, null).OutRe, alphaPerMOut, omega.Length);
+            Array.Copy(ModelFunctions.Invoke(_fn, _flags, ModelCategory.Attenuation, OverrideMode.Replace, omega.Length, null, null, ModelFunctions.SpectralVars(omega), _p, null, _signals).OutRe, alphaPerMOut, omega.Length);
     }
 
     /// <summary>A replace-mode position-dependent field from a model function (variables x, y, z, r, theta).</summary>
     public sealed class FunctionField : ISpatialField
     {
         private readonly ModelFunction _fn; private readonly ModelFunctionFlags _flags; private readonly string _name; private readonly IReadOnlyDictionary<string, double> _p;
-        public FunctionField(string name, ModelFunction fn, ModelFunctionFlags flags, IReadOnlyDictionary<string, double> p) { _name = name; _fn = fn; _flags = flags; _p = p; }
+        private readonly IReadOnlyDictionary<string, double[]> _signals;
+        public FunctionField(string name, ModelFunction fn, ModelFunctionFlags flags, IReadOnlyDictionary<string, double> p, IReadOnlyDictionary<string, double[]> signals = null) { _name = name; _fn = fn; _flags = flags; _p = p; _signals = signals; }
         /// <summary>The element the field belongs to (set by the compiler; "" otherwise).</summary>
         public string ElementId { get; set; }
         public string Description => "model function @" + _name;
         public bool DependsOnZ => true;
         public void Evaluate(double[] x, double[] y, double[] z, double[] o) =>
-            Array.Copy(ModelFunctions.Invoke(_fn, _flags, ModelCategory.Field, OverrideMode.Replace, o.Length, null, null, ModelFunctions.FieldVars(x, y, z), _p, ElementId).OutRe, o, o.Length);
+            Array.Copy(ModelFunctions.Invoke(_fn, _flags, ModelCategory.Field, OverrideMode.Replace, o.Length, null, null, ModelFunctions.FieldVars(x, y, z), _p, ElementId, _signals).OutRe, o, o.Length);
     }
 }

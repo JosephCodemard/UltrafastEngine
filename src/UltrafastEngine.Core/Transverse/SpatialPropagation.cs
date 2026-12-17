@@ -35,6 +35,8 @@ namespace UltrafastEngine.Transverse
         private readonly Complex[] _ramanKernelFreq, _ramanAnisoFreq;
         private readonly double _k0, _tArrival0, _tauElement;
         private readonly string _id;
+        /// <summary>The signals the extra responses read, callback signals sampled once in the constructor, before the parallel loops; null when none.</summary>
+        private readonly Models.SignalSet _signals;
         private readonly SpatialProperties _props;
         private readonly double[] _dnStatic, _alphaStatic, _n2Static; // per point, when independent of z
         private readonly double[] _omegaOverC;
@@ -62,6 +64,7 @@ namespace UltrafastEngine.Transverse
             _props = props != null && props.Any ? props : null;
             _g = grid; _b = basis; _m = medium; LengthM = lengthM; _id = elementId;
             _tArrival0 = tArrivalAtStart; _tauElement = elementCarrierGroupDelay;
+            _signals = Models.SignalSet.ForResponses(medium?.ExtraResponses, grid.Time, _tArrival0, _tArrival0 + _tauElement);
             _k0 = grid.ReportOmega / PhysicalConstants.SpeedOfLightMPerS;
             int n = grid.N, M = basis.M;
             _block = M * n;
@@ -310,7 +313,7 @@ namespace UltrafastEngine.Transverse
                     {
                         T = _g.Time, TArrival = tArr, TLab = tl, Z = z, ElementLength = LengthM, Intensity = I, IntensityX = Ix, IntensityY = Iy,
                         InstantIntensity = I, Field = null, Omega0 = _g.ReportOmega, CarrierResolved = false, EffectiveAreaM2 = _b.Weights[m], ElementId = _id,
-                        X = _b.X[m], Y = _b.Y[m], Spatial = true
+                        X = _b.X[m], Y = _b.Y[m], Spatial = true, Signals = _signals
                     };
                     var ure = new double[n]; var uim = new double[n];
                     disp = Physics.DispersiveResponses.Evaluate(ctx, _m.ExtraResponses, ure, uim, true);

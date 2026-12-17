@@ -35,7 +35,19 @@ namespace UltrafastEngine.Schema
                 .Free("substrates", ParamType.Object, "Mirror substrates defined in this file, by name: material, thicknessM, backCoating / backReflectance, wedgeDeg (docs/reference/coatings.md#substrate-echoes)")
                 .Model("inputBeam", "beam", "Default beam for nonlinear elements without one")
                 .ListOf("elements", "element", "The beam path, in order", required: true)
-                .ListOf("overrides", "override", "Changes to models or values (docs/reference/models.md#overrides)"));
+                .ListOf("overrides", "override", "Changes to models or values (docs/reference/models.md#overrides)")
+                .MapOf("signals", "signal", "Named signals of time readable in expressions and model functions, by name: a number, \"@function\", an expression in t, or a signal object (docs/reference/models.md#signals); a run-spec signal of the same name replaces it"));
+            add(new ComponentSpec("signal", "", "One named signal of time (docs/reference/models.md#signals).")
+                .Enum("kind", new[] { "constant", "table", "expression", "callback" }, "What gives the value; without it: expression with expr, table with timesS, callback with name, constant with value")
+                .Enum("time", new[] { "lab", "comoving" }, "The clock of a bare name in an expression: lab time t_lab, or the co-moving time t of the pulse frame", "lab")
+                .Num("value", "", "Constant: the value")
+                .Arr("timesS", "s", "Table: the times, strictly increasing")
+                .Arr("values", "", "Table: one value per time (linear interpolation)")
+                .Enum("outside", new[] { "hold", "zero", "periodic" }, "Table: outside the times, the end values, zero, or the table repeated with periodS", "hold")
+                .Num("periodS", "s", "Table with outside periodic: the period", "the span of timesS")
+                .Str("expr", "Expression: the value as an expression of t (s) and params")
+                .Free("params", ParamType.Object, "Expression or callback: named numbers")
+                .Str("name", "Callback: the registered model function (C# ModelRegistry.RegisterFunction or ArrayCallback, C uf_register_model_callback, Python Run.function)"));
             add(new ComponentSpec("samplingWavelengths", "", "Sampling wavelengths of per-wavelength arrays.")
                 .Arr("wavelengthsM", "m", "Wavelengths").Arr("wavelengthsNm", "nm", "Wavelengths in nm (alternative)"));
             add(new ComponentSpec("environment", "", "Laboratory air.")
@@ -79,6 +91,7 @@ namespace UltrafastEngine.Schema
                 .ListOf("instruments", "instrument", "Instruments")
                 .Free("detectors", ParamType.Object, "Detector presets by name: {instrument: {keys for an instrument that does not set them}, detector: {read-out}}; an instrument says \"detector\": \"name\" (docs/reference/instruments.md#detector-presets)")
                 .ListOf("overrides", "override", "Overrides (highest priority)")
+                .MapOf("signals", "signal", "Named signals of time readable in expressions and model functions, by name: a number, \"@function\", an expression in t, or a signal object (docs/reference/models.md#signals); they replace system-file signals of the same name")
                 .Model("inputBeam", "beam", "Default beam for nonlinear elements without one")
                 .Obj("outputs", "Which files to write", "outputs")
                 .Obj("compute", "Compute back-end and threads", "compute")
