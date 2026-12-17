@@ -1,6 +1,6 @@
 # Self-focusing in a glass plate (spatial model)
 
-A 4 µJ, 300 fs pulse at 1030 nm (about 3 times the critical power) crosses 10 mm of fused silica with a 100 µm collimated beam; the Kerr lens shrinks the beam to 97.4 µm against 102.5 µm without it, the wavefront curves to R = -70 mm and the pulse on axis is 234 fs against 327 fs in the wings.
+A 4 µJ, 300 fs pulse at 1030 nm (about 3 times the critical power) crosses 10 mm of fused silica with a 100 µm collimated beam; the Kerr lens shrinks the beam to 97.4 µm against 102.5 µm without it, the wavefront curves to R = -70 mm and the pulse on axis is 235 fs against 327 fs in the wings.
 
 The plate has a radial (Hankel) transverse model, so diffraction, the radially varying Kerr phase and the coupling between
 space and time are all resolved. The Kerr effect acts as a weak positive lens, because the centre of the beam has the highest intensity
@@ -110,7 +110,7 @@ Run it in the example folder. The two tabs run the same two simulations and prin
     ```
     energy 4E-06 J (T = 100.00 %), FWHM 313.1 fs (TL 199.1 fs), peak 1.226E+07 W, B = 1.55 rad
       4 uJ: beam radius after each element (um) 97.4, 97.9, 113.1, 138.2, 168.8; M2 1.08
-      4 uJ: wavefront R = -70 mm, 0.0083 waves rms beyond defocus; far-field half-angle 3.80 mrad; FWHM on axis / at r = w 234 / 327 fs
+      4 uJ: wavefront R = -70 mm, 0.0083 waves rms beyond defocus; far-field half-angle 3.80 mrad; FWHM on axis / at r = w 235 / 327 fs
       spec_whole: 100.00 % transmitted, spectral FWHM 5.34 nm, rms 2.72 nm
       spec_nf_axis: 6.38 % transmitted, spectral FWHM 6.17 nm, rms 3.64 nm
       spec_nf_wing: 0.55 % transmitted, spectral FWHM 5.09 nm, rms 2.16 nm
@@ -145,7 +145,7 @@ Diagnostics after the plate (instruments 3 to 6 on the system diagram):
 | wavefront sensor: radius of curvature | +142 mm (diverging; = R inside the glass / n) | -70 mm (the Kerr lens makes it converge) |
 | wavefront beyond defocus (mostly spherical) | 9e-6 waves rms | 0.0083 waves rms |
 | far field (f = 0.5 m): divergence half-angle | 3.28 mrad | 3.80 mrad |
-| space-time (virtual): FWHM on axis / at r = w | 300 / 300 fs | 234 / 327 fs |
+| space-time (virtual): FWHM on axis / at r = w | 300 / 300 fs | 235 / 327 fs |
 
 The space-time map shows what no single camera or autocorrelator can: the centre of the beam is compressed (SPM plus self-steepening on
 axis) while the wings are not. The intense beam is narrower at the plate exit (97.4 µm against 102.5 µm) and, after 40 mm of free

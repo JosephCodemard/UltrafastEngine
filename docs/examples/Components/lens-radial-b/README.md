@@ -1,6 +1,6 @@
 # B across the aperture of a convex plate
 
-In the spatial model a plano-convex plate (R = 0.1 m, d = 0.2 mm, beam radius 3 mm) gives each radius its own glass thickness: the B-integral read from the local spectrum at r = 0.75, 1.5 and 2.25 mm is t(r) / d times that of a flat plate to 0.3 %, and the on-axis B equals the 1-D value (4.067 against 4.056 rad).
+In the spatial model a plano-convex plate (R = 0.1 m, d = 0.2 mm, beam radius 3 mm) gives each radius its own glass thickness: the B-integral read from the local spectrum at r = 0.75, 1.5 and 2.25 mm is t(r) / d times that of a flat plate to 0.3 %, and the on-axis B equals the 1-D value (4.056 against 4.056 rad).
 
 A curved piece is thicker on the axis than at the edge, so a flat-top or wide beam gathers more nonlinear phase on the axis. The spatial (radial) model follows this: for a piece with curved faces it computes the glass thickness t(r) = d - sag(r) at each grid point and scales n2 by t(r) / d, so the Kerr phase at radius r is k0 n2 I(r) t(r) (thin-piece limit, [spatial properties](../../../reference/transverse.md#curved-faces-as-sag-screens)). The engine reports one B per element, the largest over the grid, which is the on-axis value for a beam that peaks on the axis. To see B(r), the script reads the spectrum behind a small pinhole at several radii: for a Gaussian pulse the spectral mean square width grows as 1 + 4 B² / (3 √3) with the local B, so a linear run (n2 = 0) and a nonlinear run give B(r) at each pinhole. The same plate with a flat front face gives the reference.
 
@@ -24,7 +24,7 @@ Run it in the example folder. The CLI tab runs the convex plate once and prints 
     ```
 
     ```
-      energy 0.01 J (T = 100.00 %), FWHM 104.1 fs (TL 40.23 fs), peak 8.993E+10 W, B = 4.07 rad
+      energy 0.01 J (T = 100.00 %), FWHM 104.4 fs (TL 40.31 fs), peak 8.965E+10 W, B = 4.06 rad
     ```
 
 === "Python"
@@ -100,22 +100,22 @@ Run it in the example folder. The CLI tab runs the convex plate once and prints 
     ```
 
     ```
-    energy 0.01 J (T = 100.00 %), FWHM 104.1 fs (TL 40.23 fs), peak 8.993E+10 W, B = 4.07 rad
-    B on the axis: closed form 4.0537 rad; flat plate, spatial summary 4.0534; convex plate: 1-D model 4.0564, spatial summary 4.0668, pinhole spectrum 4.0327
+    energy 0.01 J (T = 100.00 %), FWHM 104.4 fs (TL 40.31 fs), peak 8.965E+10 W, B = 4.06 rad
+    B on the axis: closed form 4.0537 rad; flat plate, spatial summary 4.0534; convex plate: 1-D model 4.0564, spatial summary 4.0561, pinhole spectrum 4.0218
     r (mm)  t/d     B flat   B convex  B convex / B flat   closed form B(r)
-     0.00   1.0000  4.0218   4.0327    1.0027              4.0564
-     0.75   0.9859  3.5530   3.5132    0.9888              3.5294
-     1.50   0.9437  2.4521   2.3214    0.9467              2.3219
-     2.25   0.8734  1.3286   1.1644    0.8764              1.1502
+     0.00   1.0000  4.0218   4.0218    1.0000              4.0564
+     0.75   0.9859  3.5530   3.5039    0.9862              3.5294
+     1.50   0.9437  2.4521   2.3163    0.9446              2.3219
+     2.25   0.8734  1.3286   1.1634    0.8757              1.1502
     checks passed
     ```
 
 ## What you get
 
-1. **B(r) follows the thickness.** For the flat plate the local B follows the beam intensity, k0 n2 I(r) d. The convex plate gives the same B(r) times t(r) / d: the ratio of the two is 0.9888, 0.9467 and 0.8764 at r = 0.75, 1.5 and 2.25 mm, against t / d = 0.9859, 0.9437 and 0.8734. The agreement is 0.3 % in each case.
-2. **The on-axis B equals the 1-D value.** The spatial summary reports 4.0668 rad for the convex plate, the 1-D element (beam model behind the curved face) 4.0564 rad (0.26 % apart), and the pinhole spectrum on the axis 4.0327 rad.
+1. **B(r) follows the thickness.** For the flat plate the local B follows the beam intensity, k0 n2 I(r) d. The convex plate gives the same B(r) times t(r) / d: the ratio of the two is 0.9862, 0.9446 and 0.8757 at r = 0.75, 1.5 and 2.25 mm, against t / d = 0.9859, 0.9437 and 0.8734: 0.03 %, 0.1 % and 0.26 % apart.
+2. **The on-axis B equals the 1-D value.** The spatial summary reports 4.0561 rad for the convex plate, the 1-D element (beam model behind the curved face) 4.0564 rad (7e-5 apart), and the pinhole spectrum on the axis 4.0218 rad, the same as for the flat plate.
 3. **What the pinhole estimate can read.** The spectral estimate has an error of about 1 % on B at large B. At small B (the wings, B below 0.6 rad here) the error in the mean square width is no longer small compared with 1.54 B², so the script stops at 2.25 mm (0.75 of the beam radius): the same estimate at 3 mm gives a ratio 2 % above t / d.
 
 ## Limits
 
-The piece is thin: t(r) scales n2, and the field is diffracted through the glass at the carrier. The beam model of the 1-D element and the spatial model were compared at R = 0.1 m with the beam radius of 3 mm; they agree to 0.3 %. With a stronger curvature the spatial on-axis B is above the 1-D value: for R = 0.06 m, a beam of 5 mm radius and d = 0.5 mm, 5 % above, independent of d, growing roughly as 1 / R², while the linear fluence on the axis agrees with the beam model to 0.6 %. This is not explained yet. A face with an index change, absorption or nonlinear gain is outside this example. Related: [thick-lens](../thick-lens/README.md), [ar-coated-crystal](../../Nonlinear/ar-coated-crystal/README.md), [spatial-kerr](../../Nonlinear/spatial-kerr/README.md).
+The piece is thin: t(r) scales n2, and the field is diffracted through the glass at the carrier. The beam model of the 1-D element and the spatial model were compared at R = 0.1 m with the beam radius of 3 mm; they agree to 7e-5 on the axis. With a stronger curvature they still agree: for R = 0.06 m, a beam of 5 mm radius and d = 0.5 mm, to 3e-6 (`ProfileSpectralInterpolationTests`). Before 2026-12-17 the spatial B was 5 % above the 1-D value in that case (growing roughly as 1 / R²): the carried profile was interpolated between its stored frequencies on the straight line between the complex values, which lost magnitude off the axis where the curvature phase turns quickly with frequency, and the renormalisation moved it onto the axis. It is now interpolated in magnitude and phase ([transverse profiles](../../../reference/transverse.md)). A face with an index change, absorption or nonlinear gain is outside this example. Related: [thick-lens](../thick-lens/README.md), [ar-coated-crystal](../../Nonlinear/ar-coated-crystal/README.md), [spatial-kerr](../../Nonlinear/spatial-kerr/README.md).
