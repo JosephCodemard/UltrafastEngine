@@ -32,7 +32,7 @@ namespace UltrafastEngine.Tests
         private static JsonObject Source(string model) { var g = Grid(model); g.Set("initialProfile", O("kind", "gaussian", "radiusM", W0)); return O("id", "src", "type", "gap", "lengthM", 0.0, "material", "Vacuum", "transverse", g); }
         private static JsonObject Kerr(JsonObject op) { var o = O("id", "k", "type", "transform"); o.Set("operators", A(op)); return o; }
 
-        [Test(Category = "transform", Reference = "peak intensity of a Gaussian beam I0 = 2 P / (pi w^2) (Siegman, Lasers, ch. 17), so the on-axis B of a thin Kerr layer is k0 n2 L P / (pi w^2 / 2); the same as with beamRadiusM (the beam models' convention)", Tolerance = "1e-4 relative (radial: on-axis value from the Hankel coefficients; cartesian: the grid point on the axis)")]
+        [Test(Category = "transform", Reference = "peak intensity of a Gaussian beam I0 = 2 P / (pi w^2) (Siegman, Lasers, ch. 17), so the on-axis B of a thin Kerr layer is k0 n2 L P / (pi w^2 / 2); the same as with beamRadiusM (the beam models' convention); SPM rms width of a Gaussian pulse, dw^2 = dw0^2 (1 + 4 B^2 / (3 sqrt 3)) (Agrawal, Nonlinear Fiber Optics, eq. 4.1.13), averaged over B uniform in [0, B0] for the Gaussian beam: dw0^2 (1 + 4 B0^2 / (9 sqrt 3))", Tolerance = "1e-4 relative (radial: on-axis value from the Hankel coefficients; cartesian: the grid point on the axis); rms spectral widths squared 1e-4 (measured 4e-6 on the axis, 2e-6 for the beam)")]
         public void KerrOperator_WithACarriedGaussianProfile_GivesTheOnAxisPeakB_AsWithTheBeamRadius()
         {
             double aPeak = Math.PI * W0 * W0 / 2, k0 = W(Lam) / C, p0 = 1.0 * aPeak / (k0 * N2L), bExpected = k0 * N2L * p0 / aPeak;
@@ -51,6 +51,15 @@ namespace UltrafastEngine.Tests
                 // intensity, the on-axis one), with the same energy
                 Assert.Close(given.Output.TotalEnergyJ(), carried.Output.TotalEnergyJ(), 1e-8, 0, model + ": energy (the default adaptive tolerance 1e-6 leaves 3e-9)");
                 Assert.Less(RmsSpectralWidth(carried.Output), RmsSpectralWidth(given.Output), model + ": the beam-integrated spectrum is narrower than the on-axis one");
+                // analytic: SPM of a transform-limited Gaussian pulse gives rms width^2 = dw0^2 (1 + 4 B^2 / (3 sqrt 3)) (Agrawal, Nonlinear Fiber Optics,
+                // eq. 4.1.13); the Gaussian beam's energy is uniform in u = I / I0 (2 pi r dr I = (pi w^2 / 2) I0 du), so the beam-integrated spectrum is
+                // the average of the 1-D spectra over B uniform in [0, B0] and its rms width^2 = dw0^2 (1 + 4 B0^2 / (9 sqrt 3))
+                double dw0 = RmsSpectralWidth(Go(Sys(Source(model)), Run(p0)).Output), b0 = bExpected;
+                double axis2 = Math.Pow(RmsSpectralWidth(given.Output) / dw0, 2), beam2 = Math.Pow(RmsSpectralWidth(carried.Output) / dw0, 2);
+                double axisRef = 1 + 4 * b0 * b0 / (3 * Math.Sqrt(3)), beamRef = 1 + 4 * b0 * b0 / (9 * Math.Sqrt(3));
+                Console.WriteLine("  " + model + ": (rms / rms0)^2 on axis " + axis2.ToString("G8") + " (analytic " + axisRef.ToString("G8") + "), beam-integrated " + beam2.ToString("G8") + " (analytic " + beamRef.ToString("G8") + ")");
+                Assert.Close(axisRef, axis2, 1e-4, 0, model + ": 1-D SPM rms width");
+                Assert.Close(beamRef, beam2, 1e-4, 0, model + ": beam-integrated rms width = average over B uniform in [0, B0]");
             }
         }
 

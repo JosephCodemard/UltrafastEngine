@@ -357,11 +357,18 @@ A nonlinear coating (`coating.nonlinear` on a mirror, interface or face; the fit
 `freeCarriers` operators are thin layers: a few µm against Rayleigh lengths of mm to m. On a pulse that carries an exact profile, with the area taken from
 that profile, they run as a **pointwise thin screen** (the Level 1 spatial screen): the field E_m(ω) = A(ω) P_m(ω) of every grid point, an intensity in
 W/m², goes through the unchanged 1-D thin segment with an area of 1 m² (Kerr with the coating's spectral weight, then the carriers), in parallel on the CPU;
-the points are collapsed back to the 1-D envelope and a profile that stays exact, with the layer's element as its origin. There is no diffraction inside the
-layer, so this is exact for the layer's 1-D model; the point nearest the axis equals the 1-D run at its intensity to 1e-14.
+the points are collapsed back to the 1-D envelope and a profile marked exact, with the layer's element as its origin. There is no diffraction inside the
+layer, so every point is exact for the layer's 1-D model; the point nearest the axis equals the 1-D run at its intensity to 1e-14. The collapsed profile is
+exact at its stored frequencies and interpolated between them. SPM gives every radius its own spectrum, so the profile after the layer changes with
+frequency even when the input's did not: it is stored at no fewer than 48 frequencies (the `transverse.spectralSamples` default), whatever the input
+had. At B0 = 1 the re-expanded fluence is then within 1.6e-3 of the peak fluence at every point and the second-moment radius within 2e-4 (with one
+stored frequency the fluence was 7.5 % off at B0 = 1 and 57 % at B0 = 3). The element reports `spectralSamplingError` (the interpolation error of
+the stored frequencies: 0.048 at B0 = 1, 0.13 at B0 = 3, where the fluence is 0.5 % off and the radius 0.3 %) and warns above 0.1: then raise
+`transverse.spectralSamples` of the source.
 
 The screen's phase at the pulse peak is B0 I(r)/I0. Near the axis it is a lens of focal length f = k w² / (4 B0) (`coatingKerrLensFocalLengthM`,
-k = n_inc ω0 / c); the second moment sees the moment-based focal length 4√2 f of [the Kerr lens in numbers](#the-kerr-lens-in-numbers), and the tests
+k = n ω0 / c with n the index of the medium the beam goes on in: the incident medium after a reflection, the substrate after a coated face in
+transmission; the plugin's `kerr` and `freeCarriers` operators take n = 1); the second moment sees the moment-based focal length 4√2 f of [the Kerr lens in numbers](#the-kerr-lens-in-numbers), and the tests
 check both (`CoatingScreenTests`). Other keys: `kerrBRad` (on axis), `coatingBeamAveragedBRad` (fluence-weighted, B0/2 for a Gaussian beam),
 `peakCarrierDensityM3` (the largest over the points) and `carrierRadiusM`. With an explicit area (`areaM2`, `beamRadiusM`, an element `beam`) the layers keep
 the 1-D path. Details and cost: [the coating on a transverse profile](../plugins/coatings.md#the-coating-on-a-transverse-profile).
@@ -372,7 +379,8 @@ A curved face at normal incidence on a spatial `bulk` piece, a thick `lens` or a
 carried profile: -(w/c)(n2 - n1) sag(x, y) in transmission and -2 (w/c) n sag(r) in reflection, with the (conic) sag of
 [curved faces](components.md#curved-faces). A lens diffracts through its glass between the front and back screens (angular spectrum), and
 a nonlinear piece takes the glass thickness t(x, y) as a point-wise `n2Scale`. Checks: the near-axis phase equals the thin-lens phase (1e-9),
-a mirror screen equals the paraxial lens phase (1e-12), the back focal length is within 7.8e-5, and the thickness-weighted B(r) agrees to
+a mirror screen equals the paraxial lens phase (1e-12; the reflective screen is a projected sag, so a paraboloid keeps a small spherical
+aberration under the exact propagator: [curved faces](components.md#curved-faces)), the back focal length is within 7.8e-5, and the thickness-weighted B(r) agrees to
 1e-9 (`FaceScreenTests`). The thin-element screen gives the same spherical aberration for either bending of a lens.
 
 ## Validation

@@ -12,6 +12,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
 using UltrafastEngine.Engine;
+using UltrafastEngine.Numerics;
 using UltrafastEngine.Physics;
 using UltrafastEngine.Pulses;
 using UltrafastEngine.Results;
@@ -147,7 +148,7 @@ namespace UltrafastEngine.Tests
         }
         private static JsonObject Gap(double d) => O("id", "g", "type", "gap", "lengthM", d, "material", "Vacuum", "transverse", O("model", "radial", "points", 384, "radiusM", 4 * W0, "spectralSamples", 1));
 
-        [Test(Category = "transverse", Reference = "paraxial moment theorem (Siegman, Lasers, ch. 17; Vlasov, Petrishchev & Talanov 1971): after a thin phase screen <r^2>(z) = <r^2>0 + (2 z / k) <r dphi/dr> + O(z^2), the average over the beam's energy in r and t (the spectrally weighted moment, by Parseval); for phi = B0 p(t) exp(-2 r^2 / w^2) on a Gaussian beam and a Gaussian pulse (power shape p) <r dphi/dr> = -(B0 / 2) (integral p^2 / integral p) = -B0 / (2 sqrt 2), the value of a thin lens of focal length 4 sqrt(2) f (f = k w^2 / (4 B0), the near-axis lens at the pulse peak); the O(z^2) terms differ by O(B0^2)", Tolerance = "1e-3 relative on the second-moment radius after a gap of one Rayleigh length (B0 = 0.05, 48 stored frequencies)")]
+        [Test(Category = "transverse", Reference = "paraxial moment theorem (Siegman, Lasers, ch. 17; Vlasov, Petrishchev & Talanov 1971): after a thin phase screen <r^2>(z) = <r^2>0 + (2 z / k) <r dphi/dr> + O(z^2), the average over the beam's energy in r and t (the spectrally weighted moment, by Parseval); for phi = B0 p(t) exp(-2 r^2 / w^2) on a Gaussian beam and a Gaussian pulse (power shape p) <r dphi/dr> = -(B0 / 2) (integral p^2 / integral p) = -B0 / (2 sqrt 2), the value of a thin lens of focal length 4 sqrt(2) f (f = k w^2 / (4 B0), the near-axis lens at the pulse peak); the O(z^2) terms differ by O(B0^2)", Tolerance = "2e-2 on the ratio (w_free^2 - w^2) screen / lens (the O(z^2) and O(B0^2) terms); 1e-3 relative on the second-moment radius after a gap of one Rayleigh length (B0 = 0.05, 48 stored frequencies)")]
         public void KerrScreen_PlusAGap_GivesTheSecondMomentRadiusOfTheEquivalentThinLens()
         {
             double b0 = 0.05, k = W(Lam) / C, f = k * W0 * W0 / (4 * b0), zr = k * W0 * W0 / 2;
@@ -159,6 +160,9 @@ namespace UltrafastEngine.Tests
             double wFree = Go(Sys(src, gap), Run(PeakFor(b0))).Output.Profile.SecondMomentRadius().Wx;
             double wEq = WLens(4 * Math.Sqrt(2) * f), wf = WLens(f);
             Console.WriteLine("  w after z_R: free " + wFree.ToString("G8") + ", screen " + wScreen.ToString("G8") + ", lens 4 sqrt2 f " + wEq.ToString("G8") + ", lens f " + wf.ToString("G8") + " m; (w_free^2 - w^2) screen / lens = " + ((wFree * wFree - wScreen * wScreen) / (wFree * wFree - wEq * wEq)).ToString("G6"));
+            // the Kerr part of w^2 (w_free^2 - w^2 is about 2 % of w^2 here, so a tolerance on w alone would hide a wrong lens): screen / lens = 1
+            double ratio = (wFree * wFree - wScreen * wScreen) / (wFree * wFree - wEq * wEq);
+            Assert.Close(1.0, ratio, 2e-2, 0, "(w_free^2 - w^2) of the screen over that of the thin lens at 4 sqrt(2) f");
             Assert.Close(wEq, wScreen, 1e-3, 0, "second-moment radius after the screen and a gap = thin lens at 4 sqrt(2) f");
             Assert.Greater(Math.Abs(wScreen - wf) / wf, 5e-3, "and not the lens at the near-axis peak f");
             Assert.Less(wScreen, wFree, "the Kerr screen focuses");
@@ -207,8 +211,8 @@ namespace UltrafastEngine.Tests
             Assert.Close(rho[top], values["peakCarrierDensityM3"], 1e-12, 0, "peakCarrierDensityM3 = the largest over the points");
         }
 
-        [Test(Category = "transverse", Slow = true, Reference = "conservation: a Kerr phase (no self-steepening, flat n2 Leff) keeps |A(t)| at every point; with carriers the energy taken out is booked: out + absorbed = in", Tolerance = "Kerr: 1e-12 per point, 1e-10 total; carriers: 1e-9 of the input energy")]
-        public void Energy_IsConservedPerPointByTheKerrScreen_AndBookedWithCarriers()
+        [Test(Category = "transverse", Slow = true, Reference = "conservation: a Kerr phase (no self-steepening, flat n2 Leff) keeps |A(t)| at every point", Tolerance = "1e-12 per point, 1e-10 total")]
+        public void Energy_IsConservedPerPointByTheKerrScreen()
         {
             var p = Input(PeakFor(1.0));
             var seg = Segment(N2L); var host = Host(out _);
@@ -220,14 +224,42 @@ namespace UltrafastEngine.Tests
             Console.WriteLine("  Kerr: largest per-point change " + worst.ToString("G3") + ", total " + Math.Abs(e1 / e0 - 1).ToString("G3"));
             Assert.Less(worst, 1e-12, "Kerr: energy per point");
             Assert.Less(Math.Abs(e1 / e0 - 1), 1e-10, "Kerr: total energy");
-            // carriers (Level 1, strong enough to absorb): through the run, out + booked absorption = in
-            var c = O("material", "H", "order", 3, "sigmaK", 3e-35, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15, "model", "level1", "leffM", 1e-6, "enhancement", 1.0, "layerIndex", 2.0);
-            var r = Go(Sys(Source(), Coating(c)), Run(PeakFor(1.0)));
-            var v = r.Records.First(x => x.Id == "c").Values;
-            double ein = r.Records.First(x => x.Id == "src").Values.TryGetValue("energyOutJ", out var eo) ? eo : Input(PeakFor(1.0)).TotalEnergyJ();
-            double eout = r.Output.TotalEnergyJ(), abs = v["freeCarrierAbsorbedJ"];
-            Console.WriteLine("  carriers: in " + ein.ToString("G10") + " J, out " + eout.ToString("G10") + " J, absorbed " + abs.ToString("G6") + " J (" + (abs / ein).ToString("G3") + "), closure " + ((eout + abs - ein) / ein).ToString("G3") + "; carrierRadiusM " + v["carrierRadiusM"].ToString("G6"));
-            Assert.Greater(abs / ein, 1e-4, "the carriers absorb");
+        }
+
+        private const double Hbar = 1.054571817e-34;
+
+        [Test(Category = "transverse", Slow = true, Reference = "photon accounting of K-photon ionisation (Couairon & Mysyrowicz, Phys. Rep. 441, 47 (2007)): every carrier takes K photons, so with no collisions, no recombination and the carrier-value Drude term (frequencyResolved false: no drift energy) the energy absorbed per area at a grid point is K hbar omega_0 Leff times the carrier density averaged through the layer; the reported density is the one at the layer's entrance, and the layer's own depletion lowers the mean by (K^2 / (2 sqrt(2K - 1))) a for a Gaussian pulse (a the point's absorbed fraction; derived here: rho(z) follows I(z)^K, the local loss fraction goes as I^(K-1), and int I^p dt is proportional to p^(-1/2)); the area-weighted sum is the reported freeCarrierAbsorbedJ; output + absorbed = input (loss budget)", Tolerance = "per point (density above 1e-3 of the largest) 3 (K a)^2 + 1e-13 / a (the absorbed energy is input - output: rounding) around 1 - (K^2 / (2 sqrt(2K - 1))) a (second order in the depletion; measured -0.6708 K a against the analytic -0.6708 K a for K = 3); freeCarrierAbsorbedJ 1e-12 of the sum; budget 1e-9 of the input energy")]
+        public void Carriers_AbsorbedEnergyPerPoint_IsKPhotonsPerCarrier()
+        {
+            int K = 3; double leff = 1e-6, depletion = K * K / (2 * Math.Sqrt(2 * K - 1));
+            var p = Input(PeakFor(1.0), 128);
+            double w0 = p.Grid.ReportOmega;
+            foreach (double sigma in new[] { 3e-39, 3e-41 })
+            {
+                var c = O("material", "H", "order", K, "sigmaK", sigma, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "model", "level1", "frequencyResolved", false);
+                var seg = Segment(0, c); var host = Host(out var values);
+                var s = seg.RunPointwise(p, seg.Solve(p, host), host, Tight(), 1, false);
+                var rho = s.PointValues("peakCarrierDensityM3");
+                int top = s.MostLoaded, bad = -1; double worst = 0, sumAbs = 0, aTop = 0;
+                for (int m = 0; m < s.M; m++)
+                {
+                    if (double.IsNaN(rho[m]) || double.IsNaN(s.AbsorbedJPerM2[m])) continue;
+                    sumAbs += s.Basis.Weights[m] * s.AbsorbedJPerM2[m];
+                    if (rho[m] < 1e-3 * rho[top]) continue;
+                    // the absorbed energy is input - output of the point: rounding of about 1e-14 of its energy, divided by a
+                    double am = s.AbsorbedJPerM2[m] / s.FluenceIn[m], ratio = s.AbsorbedJPerM2[m] / (K * Hbar * w0 * rho[m] * leff);
+                    double dev = Math.Abs(ratio - (1 - depletion * am)), tol = 3 * K * K * am * am + 1e-13 / am;
+                    if (m == top) { aTop = am; Console.WriteLine("    axis: ratio - 1 = " + (ratio - 1).ToString("G6") + ", analytic first order " + (-depletion * am).ToString("G6")); }
+                    if (dev / tol > worst) { worst = dev / tol; bad = m; }
+                }
+                s.Collapse("c"); s.Report(host, null, "coating");
+                Console.WriteLine("  sigmaK " + sigma.ToString("G3") + ": rho_max " + rho[top].ToString("G4") + " m^-3, absorbed fraction on the axis " + aTop.ToString("G4") + "; largest deviation / tolerance " + worst.ToString("G3") + " (point " + bad + ")");
+                Assert.Less(worst, 1, "sigmaK " + sigma.ToString("G3") + ": absorbed energy per area = K hbar omega_0 rho Leff (1 - (K^2 / (2 sqrt(2K - 1))) a) at every point");
+                Assert.Close(sumAbs, values["freeCarrierAbsorbedJ"], 1e-12, 0, "freeCarrierAbsorbedJ = the area-weighted sum of the points' absorbed energy");
+            }
+            // the loss budget of the run: output + booked absorption = input
+            var r = Go(Sys(Source(128), Coating(O("material", "H", "order", K, "sigmaK", 3e-37, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "model", "level1", "leffM", leff, "enhancement", 1.0, "layerIndex", 2.0))), Run(PeakFor(1.0)));
+            double ein = Input(PeakFor(1.0), 128).TotalEnergyJ(), eout = r.Output.TotalEnergyJ(), abs = r.Records.First(x => x.Id == "c").Values["freeCarrierAbsorbedJ"];
             Assert.Close(ein, eout + abs, 1e-9, 0, "out + absorbed = in");
             Assert.True(r.Output.Profile.Exact, "the profile stays exact");
         }
@@ -269,6 +301,118 @@ namespace UltrafastEngine.Tests
                 Assert.True(v.ContainsKey(key) && v[key] > 0, key + " reported");
             Assert.True(CoatingNonlinearSegment.DepthSolveCount - d0 <= 1, "the depth fields are solved once");
             Assert.Less(v["carrierRadiusM"], W0, "the carriers are narrower than the beam");
+        }
+
+        [Test(Category = "transverse", Slow = true, Reference = "conservation: a Kerr phase keeps |E_m(t)| at every point, so the fluence profile and the second-moment radius after the screen equal the input's; the collapsed profile (at least 48 stored frequencies, whatever the input's) must give them back when re-expanded, although SPM gives every radius its own spectrum", Tolerance = "re-expanded fluence 3e-3 of the peak fluence at every point, second-moment radius 1e-3 relative (B0 = 1, sources with 1 and 48 stored frequencies; measured values printed)")]
+        public void KerrScreen_CollapsedProfile_KeepsTheFluenceAndRadius_EvenFromAOneSampleSource()
+        {
+            foreach (int samples in new[] { 1, 48 })
+            {
+                var src = Source(128); src.GetObject("transverse").Set("spectralSamples", samples);
+                var p = Go(Sys(src), Run(PeakFor(1.0))).Output;
+                var seg = Segment(N2L); var host = Host(out var values);
+                var s = seg.RunPointwise(p, seg.Solve(p, host), host, Tight(), 1, true);
+                var q = s.Collapse("c"); s.Report(host, null, "coating");
+                int n = p.Grid.N; var e = TransverseOps.Expand(q.Ax, q.Grid.OmegaAbsolute, q.Profile);
+                double worst = 0, fmax = s.FluenceIn.Max();
+                for (int m = 0; m < s.M; m++)
+                {
+                    double f = 0; for (int i = 0; i < n; i++) f += e[m * n + i].Real * e[m * n + i].Real + e[m * n + i].Imaginary * e[m * n + i].Imaginary;
+                    f *= p.Grid.DTime / n;
+                    worst = Math.Max(worst, Math.Abs(f - s.FluenceIn[m]) / fmax);
+                }
+                double wIn = p.Profile.SecondMomentRadius().Wx, wOut = q.Profile.SecondMomentRadius().Wx;
+                Console.WriteLine("  source " + samples + " sample(s): " + q.Profile.Omega.Length + " stored after the screen; max |F_reexpanded - F_in| / F_max = " + worst.ToString("G3") + "; w " + (wIn * 1e3).ToString("G8") + " -> " + (wOut * 1e3).ToString("G8") + " mm (" + (wOut / wIn - 1).ToString("G3") + "); spectralSamplingError " + values["spectralSamplingError"].ToString("G3"));
+                Assert.True(q.Profile.Omega.Length >= PointwiseScreen.MinCollapseSamples, "at least the transverse default number of stored frequencies");
+                Assert.Less(worst, 3e-3, samples + " sample(s): fluence of the collapsed profile");
+                Assert.Close(wIn, wOut, 1e-3, 0, samples + " sample(s): second-moment radius of the collapsed profile");
+                Assert.False(host.Warnings.Any(w => w.Contains("stored frequencies of the profile after the pointwise screen")), "no sampling warning at B0 = 1");
+            }
+        }
+
+        /// <summary>A 31-layer quarter-wave mirror (H 2.3, L 1.45, 1030 nm; stop band about +-0.146 of the carrier).</summary>
+        private static FilmStack Mirror31() => FilmStack.FromJson(O("incident", O("n", 1.0), "substrate", O("n", 1.45), "designWavelengthM", Lam,
+            "layers", new JsonArray(Enumerable.Range(0, 31).Select(i => (JsonValue)(i % 2 == 0 ? O("n", 2.3, "name", "H", "qwot", 1.0) : O("n", 1.45, "name", "L", "qwot", 1.0))).ToArray())), null);
+
+        [Test(Category = "coatings", Slow = true, Reference = "scaling invariance of the 1-D envelope equation (as KerrScreen_PointNearTheAxis_EqualsTheOneDimensionalRunAtItsIntensity): every grid point of a Level 1.5 screen equals the 1-D Level 1.5 run of its own field at an area of 1 m^2, also a point whose band lies outside the most loaded point's (spatial chirp: a Gaussian at 0.9 omega_0 on the axis, a ring at 1.1 omega_0)", Tolerance = "1e-12 of the point's peak field; the carrier change of the ring is about 1.7e-3 of its field")]
+        public void LevelOneAndAHalf_OffAxisBand_KeepsItsCarrierChange()
+        {
+            var p0 = Go(Sys(Source(64)), Spec(O("shape", "gaussian", "centerWavelengthM", Lam, "durationFwhmS", 800e-15, "peakPowerW", 1e9), O("grid", O("auto", false, "n", 2048, "windowS", 4e-12), "physics", O("selfSteepening", false, "raman", false)))).Output;
+            var g = p0.Grid; var B = p0.Profile.Basis; int n = g.N, M = B.M; double w0 = W(Lam);
+            var om = g.OmegaAbsolute; int sh = (int)Math.Round(0.1 * w0 / (om[1] - om[0]));
+            // A(omega): the input spectrum moved to 0.9 omega_0 (axis) plus twice it at 1.1 omega_0 (ring)
+            var a = new Complex[n];
+            for (int i = 0; i < n; i++) { int i1 = i + sh, i2 = i - sh; if (i1 < n) a[i] += p0.Ax[i1]; if (i2 >= 0) a[i] += 2 * p0.Ax[i2]; }
+            double r1 = 1.5e-3, wr = 0.25e-3, nA = 0, nR = 0;
+            var data = new Complex[M * 2];
+            for (int m = 0; m < M; m++)
+            {
+                double r = B.Radius[m]; data[m * 2] = Math.Exp(-r * r / (W0 * W0)); data[m * 2 + 1] = Math.Exp(-(r - r1) * (r - r1) / (wr * wr));
+                nA += B.Weights[m] * data[m * 2].Magnitude * data[m * 2].Magnitude; nR += B.Weights[m] * data[m * 2 + 1].Magnitude * data[m * 2 + 1].Magnitude;
+            }
+            for (int m = 0; m < M; m++) { data[m * 2] /= Math.Sqrt(nA); data[m * 2 + 1] /= Math.Sqrt(nR); }
+            var prof = new TransverseProfile(B, new[] { w0 * (1 - 1e-3), w0 * (1 + 1e-3) }, data, "spatial chirp") { Exact = true, SampleWeights = new[] { 1.0, 4.0 } };
+            var p = new PulseField(g, a, new Complex[n]) { Profile = prof };
+            var st = Mirror31();
+            var c = O("material", "H", "order", 3, "sigmaK", 3e-37, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15, "model", "level1.5");
+            var seg = new CoatingNonlinearSegment { Stack = () => st, N2 = (JsonValue)0.0, Carriers = c, SelfSteepening = false, Key = "chirp-screen", Area = q => Tuple.Create(q.Profile.PeakIntensityAreaM2(), PointwiseScreen.ProfileAreaSource) };
+            var host = Host(out _);
+            var s = seg.RunPointwise(p, seg.Solve(p, host), host, null, 1, false);
+            int ring = Enumerable.Range(0, M).OrderBy(m => Math.Abs(B.Radius[m] - r1)).First();
+            // set-up: the ring's line lies outside the most loaded point's band widened by its width (the depth fields of that point alone)
+            var (t0, t1) = CoatingNonlinearSegment.Band(s.Points[s.MostLoaded].SpectralIntensity());
+            int peakBin = Array.IndexOf(om, om.OrderBy(x => Math.Abs(x - 1.1 * w0)).First());
+            Assert.True(s.MostLoaded != ring && peakBin > t1 + (t1 - t0 + 1) + 2 * Math.Max(1, n / 64), "set-up: the ring's line (bin " + peakBin + ") is outside the most loaded point's widened band (" + t0 + "-" + t1 + ")");
+            var e = TransverseOps.Expand(p.Ax, om, prof); var ain = new Complex[n]; Array.Copy(e, ring * n, ain, 0, n);
+            var seg1 = new CoatingNonlinearSegment { Stack = () => st, N2 = (JsonValue)0.0, Carriers = c, SelfSteepening = false, Key = "chirp-1d", Area = q => Tuple.Create(1.0, "the point") };
+            var r1d = seg1.Run(new PulseField(g, ain, new Complex[n]), Host(out _), null, 1, false, out _);
+            double mx = 0, d = 0, change = 0;
+            for (int i = 0; i < n; i++) { mx = Math.Max(mx, r1d.Ax[i].Magnitude); d = Math.Max(d, (r1d.Ax[i] - s.Points[ring].Ax[i]).Magnitude); change = Math.Max(change, (s.Points[ring].Ax[i] - ain[i]).Magnitude); }
+            Console.WriteLine("  ring at r = " + (B.Radius[ring] * 1e3).ToString("G4") + " mm: carrier change " + (change / mx).ToString("G3") + " of its field; max |screen - 1-D| / max = " + (d / mx).ToString("G3"));
+            Assert.Greater(change / mx, 1e-4, "the ring gets its carrier change");
+            Assert.Less(d / mx, 1e-12, "the ring point = the 1-D Level 1.5 run of its field");
+        }
+
+        [Test(Category = "coatings", Reference = "paraxial optics: a phase -n k0 r^2 / (2 f) focuses at f in a medium of index n, so the Kerr screen B0 exp(-2 r^2 / w^2) of a face in transmission (the beam goes on in the substrate, n = 1.45) has f = n_sub k0 w^2 / (4 B0); in reflection the beam returns into the incident medium (n = 1)", Tolerance = "1e-9 relative against the reported kerrBRad and the input's second-moment radius")]
+        public void KerrLensFocalLength_OfAFaceInTransmission_UsesTheSubstrateIndex()
+        {
+            var st = FilmStack.FromJson(O("incident", O("n", 1.0), "substrate", O("n", 1.45), "designWavelengthM", Lam, "layers", A(O("n", 1.2, "name", "H", "qwot", 1.0))), null);
+            var p = Input(PeakFor(0.3), 128);
+            double k0 = p.Grid.ReportOmega / C, w = p.Profile.SecondMomentRadius().Wx;
+            foreach (bool transmission in new[] { true, false })
+            {
+                var seg = new CoatingNonlinearSegment { Stack = () => st, N2 = (JsonValue)1e-18, SelfSteepening = false, Transmission = transmission, Key = "face-" + transmission, Area = q => Tuple.Create(q.Profile.PeakIntensityAreaM2(), PointwiseScreen.ProfileAreaSource) };
+                var host = Host(out var values);
+                var q2 = seg.Run(p, host, Tight(), 1, true, out _);
+                double b0 = values["kerrBRad"], n = transmission ? 1.45 : 1.0, expected = n * k0 * w * w / (4 * b0);
+                Console.WriteLine("  " + (transmission ? "transmission" : "reflection") + ": B0 " + b0.ToString("G6") + " rad, f " + values["coatingKerrLensFocalLengthM"].ToString("G8") + " m, n k0 w^2 / (4 B0) = " + expected.ToString("G8") + " m");
+                Assert.True(q2.Profile.Exact, "the pointwise screen ran");
+                Assert.Close(expected, values["coatingKerrLensFocalLengthM"], 1e-9, 0, (transmission ? "transmission: n = n_substrate" : "reflection: n = n_incident"));
+            }
+        }
+
+        [Test(Category = "transverse", Slow = true, Reference = "definition: the warnings of the pointwise screen do not depend on the thread schedule (the long-window warning of Level 1 carriers without a collision time, once per run, from the most loaded point)", Tolerance = "identical warnings, twice each at 1, 2 and 8 threads")]
+        public void ScreenWarnings_AreTheSameForAnyThreadCount()
+        {
+            var c = O("material", "H", "order", 3, "sigmaK", 3e-37, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "model", "level1", "leffM", 1e-6, "enhancement", 1.0, "layerIndex", 2.0);
+            // a new run spec per run: the once-per-run warnings are kept per compiled run (one RunSpec object reused would state them once for all)
+            RunSpec NewRun() => Spec(O("shape", "gaussian", "centerWavelengthM", Lam, "durationFwhmS", 100e-15, "peakPowerW", PeakFor(0.3)), O("grid", O("auto", false, "n", 4096, "windowS", 12e-12), "physics", O("selfSteepening", false, "raman", false)));
+            int keep = ParallelismSettings.MaxDegreeOfParallelism;
+            string first = null;
+            try
+            {
+                foreach (int threads in new[] { 1, 2, 8, 1, 2, 8 })
+                {
+                    ParallelismSettings.MaxDegreeOfParallelism = threads;
+                    var r = Go(Sys(Source(64), Coating(c)), NewRun());
+                    var ws = r.Warnings.ToList();
+                    string all = string.Join("\n", ws);
+                    Assert.Equal(1, ws.Count(w => w.Contains("frequencyResolved is on, no collisionTimeS")), threads + " thread(s): the long-window warning once");
+                    if (first == null) { first = all; Console.WriteLine("  " + ws.Count + " warning(s) on the coating"); }
+                    else Assert.True(all == first, threads + " thread(s): the same warnings as with 1 thread");
+                }
+            }
+            finally { ParallelismSettings.MaxDegreeOfParallelism = keep; }
         }
 
         [Test(Category = "transverse", Reference = "measurement (no reference value): the cost of the pointwise screen, M x the 1-D thin segment per bounce")]

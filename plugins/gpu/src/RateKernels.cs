@@ -278,8 +278,8 @@ DEVFN double uf_fn_scale(double fluence, double fsat, double g0)
 {
     if (!(g0 > 0.0) || fabs(log(g0)) < 1e-12 || !(fsat > 0.0)) return 1.0;
     double x = fluence / fsat;
-    if (x < 1e-9) return 1.0;
-    double lnArg = x < 700.0 ? log(1.0 + g0 * (exp(x) - 1.0)) : x + log(g0);
+    if (!(x > 0.0)) return 1.0;
+    double lnArg = x < 700.0 ? log1p(g0 * expm1(x)) : x + log(g0);   /* log1p / expm1: no cancellation for small x (as the CPU) */
     if (!(lnArg > 0.0)) return 1.0;
     double lnG = log(lnArg / x);
     double s = lnG / log(g0);

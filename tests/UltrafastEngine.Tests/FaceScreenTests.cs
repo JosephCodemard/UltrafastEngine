@@ -112,9 +112,10 @@ namespace UltrafastEngine.Tests
             }
         }
 
-        [Test(Category = "transverse", Reference = "mirror sign: a paraboloid (conic -1) mirror of radius R in a medium n reflects with phase -2 (w/c) n r^2 / (2R) = -k r^2 / (2 f), f = R / 2 -- the thin quadratic phase the curved mirror applies (Optics/SurfaceOptics.cs, TransverseOps.ApplyLens); through the engine, a mirror with conicConstant -1 gives the same profile as the paraxial curved mirror", Tolerance = "1e-12 (screen against ApplyLens); 1e-10 (engine profiles)")]
-        public void ReflectiveParaboloidScreen_EqualsTheMirrorFocalLengthRHalf()
+        [Test(Category = "transverse", Reference = "mirror sign: a paraboloid (conic -1) mirror of radius R in a medium n reflects with phase -2 (w/c) n r^2 / (2R) = -k r^2 / (2 f), f = R / 2 -- the thin quadratic phase the curved mirror applies (Optics/SurfaceOptics.cs, TransverseOps.ApplyLens); through the engine, a mirror with conicConstant -1 gives the same profile as the paraxial curved mirror. This pins the sign and the focal length of the reflective screen; it does not show that the paraboloid is free of aberration (the projected screen is exactly quadratic, so under the exact propagator it carries W040 = -r^4 / (8 f^3): docs/reference/components.md#curved-faces)", Tolerance = "1e-12 (screen against ApplyLens); 1e-10 (engine profiles)")]
+        public void ReflectiveParaboloidScreen_HasTheMirrorSignAndFocalLengthRHalf()
         {
+            // the sign and f = R / 2 of the reflective screen; the screen is a projection (exactly quadratic for kappa = -1), not the exact ray path
             double R = 0.4, w = W(Lam);
             var b = new RadialBasis(128, 3e-3);
             var g = Flat(b, w);
@@ -205,7 +206,7 @@ namespace UltrafastEngine.Tests
             Assert.Greater(Math.Abs(bfl / 0.10169491525 - 1), 0.02, "the effective focal length (thin phase at f) is another number (the reference can tell)");
         }
 
-        [Test(Category = "transverse", Reference = "pulse-front delay of a singlet, r^2 lambda (-dn/dlambda) / (2 c f (n - 1)) (Bor, Opt. Lett. 14, 119 (1989)): the two faces' screens give the phase delay -phi/w and the group delay -dphi/dw at r relative to the axis; their difference is Bor's delay (N-BK7, R1 = +0.1 m, R2 = -0.1 m, r = 0.25 mm at 1030 nm)", Tolerance = "1e-5 (reached: 1.5e-6, the sphere's sag against the paraboloid of Bor's formula, r^2 / 4R^2 = 1.6e-6; central difference in w over 1e-4 w0)")]
+        [Test(Category = "transverse", Reference = "pulse-front delay of a singlet, r^2 lambda (-dn/dlambda) / (2 c f (n - 1)) (Bor, Opt. Lett. 14, 119 (1989)): the two faces' screens give the phase delay +phi/w and the group delay +dphi/dw at r relative to the axis (engine convention: a later arrival is positive); group minus phase delay is -Bor's delay (at r the pulse front leads the phase front; the axis, behind the most glass, lags) (N-BK7, R1 = +0.1 m, R2 = -0.1 m, r = 0.25 mm at 1030 nm)", Tolerance = "1e-5 (reached: 1.5e-6, the sphere's sag against the paraboloid of Bor's formula, r^2 / 4R^2 = 1.6e-6; central difference in w over 1e-4 w0)")]
         public void SingletScreens_GiveBorsPulseFrontDelay()
         {
             var g = MaterialLibrary.BuiltIn("N-BK7");
@@ -216,9 +217,10 @@ namespace UltrafastEngine.Tests
             var p = Flat(b, w0 - dw, w0, w0 + dw);
             FaceScreen.Apply(p, FaceScreen.Sag(b, Face(R1), "front", out _), N(1), g.IndexAt, false, 1);
             FaceScreen.Apply(p, FaceScreen.Sag(b, Face(R2), "back", out _), g.IndexAt, N(1), false, 1);
-            // phase at r relative to the axis (below pi here, no unwrapping); the field is multiplied by exp(i phi): delay = -phi / w (phase), -dphi/dw (group)
+            // phase at r relative to the axis (below pi here, no unwrapping); the engine's convention (E = Re{A exp(-i w0 t)}, the field multiplied by
+            // exp(i phi), +GDD puts red first): delay = +phi / w (phase), +dphi/dw (group); a later arrival is a positive delay
             double Phi(int f) => (p.Data[m * 3 + f] / p.Data[0 * 3 + f]).Phase;   // point 0 is the innermost (the radial basis is ordered by radius)
-            double phaseDelay = -Phi(1) / w0, groupDelay = -(Phi(2) - Phi(0)) / (2 * dw);
+            double phaseDelay = Phi(1) / w0, groupDelay = (Phi(2) - Phi(0)) / (2 * dw);
             double lam = Lam, dl = 1e-4 * lam;
             double dndl = (g.IndexAt(2 * Math.PI * C / (lam + dl)) - g.IndexAt(2 * Math.PI * C / (lam - dl))) / (2 * dl);
             double fn1 = 1 / (1 / R1 - 1 / R2);   // f (n - 1) of the thin singlet
@@ -228,7 +230,9 @@ namespace UltrafastEngine.Tests
             double byHand = (r * r - r0 * r0) * lam * -dndl / (2 * C * fn1);
             Assert.Close(byHand, bor, 1e-14, 0, "FaceScreen.BorPulseFrontDelayS is Bor's formula");
             Assert.Greater(Math.Abs(Phi(1)), 0.3, "the lens phase at r is resolved");
-            Assert.Close(bor, groupDelay - phaseDelay, 1e-5, 0, "pulse front lags the phase front by Bor's delay");
+            Assert.Greater(bor, 0, "Bor's delay is positive for a positive lens in normal dispersion");
+            // the axis crosses the most glass and lags: at r the pulse front is ahead of the phase front by Bor's delay, relative to the axis
+            Assert.Close(-bor, groupDelay - phaseDelay, 1e-5, 0, "at r the pulse front leads the phase front by Bor's delay (relative to the axis)");
         }
 
         [Test(Category = "transverse", Reference = "spherical aberration of a thin plano-convex screen (n = 1.5, R = 0.05 m, collimated light): the screen is the thin-element approximation, W040 = -(n - 1)(1 + (n - 1)^2) r^4 / (8 R^3) against the reference sphere of the paraxial focus, the same with the curved face first or last; the Seidel values (Born & Wolf 5.3, S_I = -A^2 h Delta(u / n) per surface) are (n - 1) r^4 / (8 R^3) times 1/n^2 + (n - 1)^2 (1 - 1/n^2) = 0.583 (curved face first) and n^2 = 2.25 (flat face first): the screen gives 2.14 and 0.556 of them (a limitation of the thin screen, docs/reference/components.md#curved-faces)", Tolerance = "1e-3 against the thin-element value (r^6 fitted out over r <= 1.5 mm)")]

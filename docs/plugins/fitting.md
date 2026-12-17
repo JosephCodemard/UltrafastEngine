@@ -193,7 +193,9 @@ Gaussian of 1/e² radius w; on a radial grid the peak includes the value on the 
 the same as with `beamRadiusM`. The element note gives the area and its source. When the area comes from an exact carried
 profile, `kerr`, `freeCarriers` and `coating` run as a pointwise thin screen: every transverse grid point at its own intensity,
 so the profile gets the Kerr lens and the radial carrier density and stays exact (keys `coatingKerrLensFocalLengthM`,
-`coatingBeamAveragedBRad`, `carrierRadiusM`; [the coating on a transverse profile](coatings.md#the-coating-on-a-transverse-profile)).
+`coatingBeamAveragedBRad`, `carrierRadiusM`; [the coating on a transverse profile](coatings.md#the-coating-on-a-transverse-profile)). A transform has no
+media, so `kerr` and `freeCarriers` report the Kerr-lens focal length for a beam that goes on in vacuum or air (n = 1); in a medium of index n it is n
+times longer.
 With an explicit area (`areaM2`, `beamRadiusM`, the element's `beam`) the operators use that one area for the whole beam; a
 `coating` then marks the profile not exact, while `kerr` and `freeCarriers` leave it as it was.
 

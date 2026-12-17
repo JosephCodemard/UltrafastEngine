@@ -430,9 +430,16 @@ at the front, by symmetry). In air the engine gives f within 1e-3 of this (n_air
     tracked beam (no carried profile, or one made stale by a 1-D element) starts behind the front face, so the front face does not focus twice.
   * A thick `lens` with radii applies its front screen, diffracts through the glass between the faces (angular spectrum) and applies the
     back screen. Its exit wavefront converges to the back focal length, with the spherical aberration of the sag; with the beam tracked it
-    reports `lensPulseFrontDelayAtBeamRadiusS` (Bor, Opt. Lett. 14, 119 (1989)).
+    reports `lensPulseFrontDelayAtBeamRadiusS` (Bor, Opt. Lett. 14, 119 (1989)): r² λ (−dn/dλ) / (2 c f (n − 1)) at the tracked beam
+    radius r (the geometric mean of its x and y radii), with f (n − 1) = 1 / (1/R1 − 1/R2) from the x radii of the faces and the glass's
+    own dispersion (the lens in vacuum or air). It is positive for a positive lens in normal dispersion and means that at r the pulse front
+    is ahead of the phase front by that time, relative to the axis: the axis crosses the most glass and lags.
   * A `mirror` with `conicConstant` at normal incidence gives the profile the reflective screen -2 (w/c) n sag(r). Without the key a curved
-    mirror keeps the paraxial quadratic phase.
+    mirror keeps the paraxial quadratic phase. The reflective screen is a projection: it is not the exact optical path of the reflected rays.
+    A paraboloid (`conicConstant` -1) gets exactly the quadratic phase -k r² / (2f), f = R / 2, while the spherical wave that converges to
+    the focus is -k (√(f² + r²) − f); so under the exact (non-paraxial) diffraction of the spatial models the screen leaves a spherical
+    aberration W040 = −r⁴ / (8 f³), where a real paraboloid has none. A sphere gets −1.25 r⁴ / R³ against the Seidel value r⁴ / (4 R³)
+    in size. Both are negligible for long radii: f = 50 mm at r = 5 mm gives 0.6 wavelengths at 1030 nm, and W040 falls as 1 / f³.
   * **Glass thickness.** With a nonlinear medium the third-order response of the piece is scaled by the local thickness
     t(x, y) / d, t = d - sag_front + sag_back (clamped at 0 with a warning), through [`n2Scale`](spatial-properties.md); valid when d is much
     shorter than the Rayleigh range.

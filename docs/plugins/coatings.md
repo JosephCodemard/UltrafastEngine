@@ -518,17 +518,21 @@ When the pulse carries an exact transverse profile (a radial or cartesian run, [
 coating takes its area from that profile (no `areaM2`, `beamRadiusM` or element `beam`), the coating acts as a **pointwise thin screen** (Level 1 spatial
 screen). The engine expands the field to E_m(omega) = A(omega) P_m(omega) at every grid point m, with |E_m|² an intensity, and runs the unchanged 1-D path at each
 point with an area of 1 m²: the Kerr segment with the stack's spectral weight n2 Leff(omega), then the Level 1 or Level 1.5 carriers. The stack and the Level 1.5
-depth fields are solved once per bounce (the depth fields on the band of the most loaded point). The points are then collapsed to the 1-D envelope and a new profile,
-which stays exact, with the coating's element as its origin. A coating is a few µm thick against Rayleigh lengths of mm to m (L / z_R about 1e-5), so there is no
+depth fields are solved once per bounce (the depth fields on the union of the points' bands, so that a beam with spatial chirp keeps the carrier change of every
+point). The points are then collapsed to the 1-D envelope and a new profile, marked exact, with the coating's element as its origin; it is stored at no fewer than
+48 frequencies, as SPM gives every radius its own spectrum ([nonlinear thin screens](../reference/transverse.md#nonlinear-thin-screens)). A coating is a few µm thick against Rayleigh lengths of mm to m (L / z_R about 1e-5), so there is no
 diffraction inside it, and the pointwise screen is the exact model of Level 1 on a beam.
 
 What the screen adds:
 
 * **The coating Kerr lens.** The phase at the pulse peak is phi(r) = B0 I(r) / I0, for a Gaussian beam B0 exp(−2r²/w²) ≈ B0 − 2B0 r²/w². Near the axis this is a
-  thin lens phi = −k r²/(2f) with f = k w² / (4 B0), k = n_inc ω0 / c (n_inc: the index of the incident medium). The beam's second moment sees a weaker lens:
+  thin lens phi = −k r²/(2f) with f = k w² / (4 B0), k = n ω0 / c (n: the index of the medium the beam goes on in, the incident medium after a reflection,
+  the substrate after a coated face in transmission). The beam's second moment sees a weaker lens:
   the Gaussian phase is flatter than its parabola away from the axis (a quarter of the power), and the pulse's wings see less than its peak (1/√2 for a Gaussian
   pulse), so the second-moment radius after a gap is that of a thin lens of 4√2 f (`CoatingScreenTests`).
-* **The radial B.** Each point broadens at its own intensity, so the beam-integrated spectrum is narrower than the on-axis spectrum.
+* **The radial B.** Each point broadens at its own intensity, so the beam-integrated spectrum is narrower than the on-axis spectrum: for a Gaussian beam and
+  pulse (no self-steepening) it is the average of the 1-D spectra over B uniform in [0, B0], with rms width² = Δω0² (1 + 4 B0² / (9√3)) against
+  Δω0² (1 + 4 B0² / (3√3)) on the axis (`CarriedProfileTests`).
 * **The radial carrier density.** Below depletion rho(r) = rho0 (I(r) / I0)^K; for a Gaussian beam the density has the 1/e radius w / √(2K).
 
 Summary keys of the screen (with `kerrBRad`, the on-axis B in the peak-intensity convention, and the carrier keys below):
@@ -541,8 +545,9 @@ Summary keys of the screen (with `kerrBRad`, the on-axis B in the peak-intensity
 | `peakCarrierDensityM3` | the largest density over the grid points |
 | `carrierRadiusM` | sqrt(∫rho dA / (π rho_max)): the 1/e radius of a Gaussian density (on a radial grid rho_max is at the first radius, not on the axis) |
 
-Energies per point (J/m²) are summed with the area weights (`freeCarrierAbsorbedJ` and the Level 1.5 energies, J). Warnings come from the most loaded point;
-a free-carrier density flag is raised once. The same screen runs for the fitting plugin's [`kerr` and `freeCarriers` operators](fitting.md#nonlinear-operators).
+Energies per point (J/m²) are summed with the area weights (`freeCarrierAbsorbedJ` and the Level 1.5 energies, J). Warnings come from the most loaded point, so they
+do not depend on the number of threads; a warning that is stated once per run stays once per run, and a free-carrier density flag is raised once.
+`spectralSamplingError` is the interpolation error of the stored frequencies of the new profile (a warning above 0.1). The same screen runs for the fitting plugin's [`kerr` and `freeCarriers` operators](fitting.md#nonlinear-operators).
 
 With an explicit area (`areaM2`, `beamRadiusM` or the element's `beam`) the coating keeps the 1-D path: one Kerr phase at that area's peak intensity, and the
 profile leaves marked not exact (with a note); the next spatial element rescales it, as after a 1-D element with a length. A nonlinear face on an element with a

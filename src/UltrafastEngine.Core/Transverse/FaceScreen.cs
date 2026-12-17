@@ -22,7 +22,10 @@
 //   reflection in n1:            phi = -2 (w / c) n1(w) cos(th0) sag(x, y)   (mirror radius R > 0 focusing: f = R / 2, the engine's mirror sign)
 // The screen is the thin-element (projection) approximation: it holds while the field does not diffract over the sag depth
 // (sag / z_R << 1). It gives the paraxial focusing exactly and the r^4 sag term, but not the full Seidel spherical aberration of a
-// surface, which also depends on the ray angles (docs/reference/components.md#curved-faces).
+// surface, which also depends on the ray angles (docs/reference/components.md#curved-faces). The reflective screen is likewise a projection,
+// not the exact ray path: a paraboloid (kappa = -1) gets exactly -k r^2 / (2 f), while the wave converging to its focus is -k (sqrt(f^2 + r^2) - f),
+// so under the exact propagator it shows W040 = -r^4 / (8 f^3) (a real paraboloid has none); a sphere gets -1.25 r^4 / R^3 against the Seidel
+// r^4 / (4 R^3). Negligible for long radii (f = 50 mm, r = 5 mm: 0.6 wavelengths at 1030 nm); the exact OPD is a roadmap item.
 // Reference: Goodman, Introduction to Fourier Optics, 5.1; Bor, Opt. Lett. 14, 119 (1989) (pulse-front delay of a lens).
 
 using System;
@@ -184,9 +187,11 @@ namespace UltrafastEngine.Transverse
         }
 
         /// <summary>
-        /// Pulse-front delay of a singlet at radius r (s): the pulse front lags the phase front by r^2 lambda (-dn/dlambda) / (2 c f (n - 1))
-        /// relative to the axis (Bor, Opt. Lett. 14, 119 (1989); positive for normal dispersion). f (n - 1) is the lens's geometry,
-        /// 1 / (1 / R1 - 1 / R2) for a thin lens.
+        /// Pulse-front delay of a singlet at radius r (s), r^2 lambda (-dn/dlambda) / (2 c f (n - 1)) (Bor, Opt. Lett. 14, 119 (1989)): relative to the
+        /// axis, the pulse front at radius r is AHEAD of the phase front by this amount (positive for normal dispersion and a positive lens): the axis
+        /// crosses the most glass, where the group delay exceeds the phase delay by t (n_g - n) / c. In the engine's convention (the field times
+        /// exp(i phi), delay = +dphi/domega, phase delay +phi/omega) (group - phase delay)(r) - (group - phase delay)(0) = -this value. f (n - 1) is the
+        /// lens's geometry, 1 / (1 / R1 - 1 / R2) for a thin lens in vacuum or air.
         /// </summary>
         public static double BorPulseFrontDelayS(double r, double wavelengthM, double n, double dnDLambda, double focalLengthM) =>
             r * r * wavelengthM * -dnDLambda / (2 * C * focalLengthM * (n - 1));

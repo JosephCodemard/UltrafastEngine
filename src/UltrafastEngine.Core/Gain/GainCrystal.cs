@@ -641,18 +641,41 @@ namespace UltrafastEngine.Gain
 
         /// <summary>
         /// Factor s on the small-signal exponents of a slice so that its energy gain matches Frantz-Nodvik:
-        /// G = ln(1 + G0 (e^x - 1)) / x with x = F / F_sat; s = ln G / ln G0.
+        /// G = ln(1 + G0 (e^x - 1)) / x with x = F / F_sat; s = ln G / ln G0. Evaluated with log1p and expm1 (<see cref="Log1p"/>, <see cref="Expm1"/>):
+        /// ln(1 + G0 (e^x - 1)) written plainly loses its relative accuracy for small x (cancellation in e^x - 1 and in 1 + small), an error of up to
+        /// 4e-8 in ln G per slice that adds up over the slices; for x to 0, s = 1 - (G0 - 1) x / (2 ln G0) + O(x^2).
         /// </summary>
         public static double FrantzNodvikScale(double fluence, double fsat, double g0)
         {
             if (!(g0 > 0) || Math.Abs(Math.Log(g0)) < 1e-12 || !(fsat > 0)) return 1;
             double x = fluence / fsat;
-            if (x < 1e-9) return 1;
-            double lnArg = x < 700 ? Math.Log(1 + g0 * (Math.Exp(x) - 1)) : x + Math.Log(g0);
+            if (!(x > 0)) return 1;
+            double lnArg = x < 700 ? Log1p(g0 * Expm1(x)) : x + Math.Log(g0);
             if (!(lnArg > 0)) return 1;
             double lnG = Math.Log(lnArg / x);
             double s = lnG / Math.Log(g0);
             return Math.Max(0, Math.Min(1, s));
+        }
+
+        /// <summary>e^x - 1 to a few ulps for every x (Kahan's form (u - 1) x / ln u with u = e^x; .NET's ExpM1 is Exp(x) - 1, and net48 has none).</summary>
+        public static double Expm1(double x)
+        {
+            if (Math.Abs(x) < 1e-5) return x + x * x / 2 + x * x * x / 6;
+            double u = Math.Exp(x);
+            if (u == 1.0) return x;
+            double um1 = u - 1.0;
+            if (um1 == -1.0) return -1.0;
+            if (double.IsInfinity(u)) return u;
+            return um1 * x / Math.Log(u);
+        }
+
+        /// <summary>ln(1 + y) to a few ulps for every y > -1 (Goldberg's form ln(u) y / (u - 1) with u = 1 + y).</summary>
+        public static double Log1p(double y)
+        {
+            double u = 1.0 + y;
+            if (u == 1.0) return y;
+            if (double.IsInfinity(u)) return Math.Log(u);
+            return Math.Log(u) * y / (u - 1.0);
         }
 
         // ------------------------------------------------------------------------------------------ fast (energy) model

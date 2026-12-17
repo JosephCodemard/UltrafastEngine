@@ -357,12 +357,15 @@ namespace UltrafastEngine.Physics
 
         // ------------------------------------------------------------------ the pointwise thin screen (S3.2)
 
-        /// <summary>The index of the incident medium at the carrier (1 without a stack): k = n omega_0 / c of the Kerr lens.</summary>
+        /// <summary>The index of the incident medium at the carrier (1 without a stack).</summary>
         public double IncidentIndex(double omega0) => HasStack ? Stack().Incident.IndexAt(omega0) : 1.0;
+        /// <summary>The index of the medium the beam goes on in after the coating, at the carrier: k = n omega_0 / c of the Kerr lens. A reflection returns
+        /// into the incident medium; a face in transmission (<see cref="Transmission"/>) sends the beam into the substrate. 1 without a stack.</summary>
+        public double KerrLensIndex(double omega0) => !HasStack ? 1.0 : Transmission ? Stack().Substrate.IndexAt(omega0) : Stack().Incident.IndexAt(omega0);
 
         /// <summary>The reflection's nonlinear part on a pulse with an exact transverse profile, as a pointwise thin screen (<see cref="PointwiseScreen"/>):
         /// the same 1-D path (Kerr with the spectral weight, then the Level 1 or Level 1.5 carriers) at every grid point with a beam area of 1 m^2, the stack
-        /// solved once (<paramref name="sol"/>) and, for Level 1.5, the depth fields once on the band of the most loaded point after its Kerr step. The
+        /// solved once (<paramref name="sol"/>) and, for Level 1.5, the depth fields once on the union of the points' bands after the Kerr step. The
         /// profile leaves exact with origin = this element. Returns null when the pulse has no exact profile.</summary>
         public PointwiseScreen RunPointwise(PulseField p, CoatingSolution sol, ICoatingSegmentHost host, ActiveContext ctx, double sign, bool kerrOnly, int index = 0)
         {
@@ -379,8 +382,16 @@ namespace UltrafastEngine.Physics
             string where = host.SpecWhere("coating");
             if (CarrierModel(where) == "level1.5")
             {
-                // the depth fields once, on the band of the most loaded point (the broadest spectrum), widened by its width on each side
-                var f = DepthFields(s.Points[s.MostLoaded], host);
+                // the depth fields once, on the union of the points' bands (with spatial chirp an off-axis point's band need not lie inside the most loaded
+                // point's), widened by its width on each side
+                int u0 = int.MaxValue, u1 = -1;
+                for (int m = 0; m < s.M; m++)
+                {
+                    if (!(s.FluenceIn[m] > 0)) continue;
+                    var (a0, a1) = Band(s.Points[m].SpectralIntensity());
+                    u0 = Math.Min(u0, a0); u1 = Math.Max(u1, a1);
+                }
+                var f = DepthFields(s.Points[s.MostLoaded], host, u1 >= 0 ? (u0, u1) : ((int, int)?)null);
                 s.Map(host, (int m, PulseField pt, PointHost h, ActiveContext c, out double a) => RunLevelOneAndAHalf(pt, sol, 1.0, h, c, out a, f));
                 return s;
             }
@@ -404,7 +415,7 @@ namespace UltrafastEngine.Physics
             s.Report(host, ctx, "coating");
             if (sign > 0)
             {
-                if (sol.N2LeffCarrier != 0) s.ReportKerr(host, sol.N2LeffCarrier, b0, IncidentIndex(p.Grid.ReportOmega), "coating");
+                if (sol.N2LeffCarrier != 0) s.ReportKerr(host, sol.N2LeffCarrier, b0, KerrLensIndex(p.Grid.ReportOmega), "coating");
                 if (!kerrOnly && Carriers != null)
                 {
                     string where = host.SpecWhere("coating");
@@ -460,10 +471,10 @@ namespace UltrafastEngine.Physics
 
         /// <summary>The fields of the carrier layers at their sample depths on the pulse's band (cached per compile and grid, like <see cref="Solve"/>: a cached
         /// band that holds the pulse's band is used; a new one is solved its width wider on each side; the cache holds at most <see cref="DepthCacheBytes"/>).</summary>
-        private CoatingDepthFields DepthFields(PulseField p, ICoatingSegmentHost host)
+        private CoatingDepthFields DepthFields(PulseField p, ICoatingSegmentHost host, (int first, int last)? band = null)
         {
             var g = p.Grid;
-            var (b0, b1) = Band(p.SpectralIntensity());
+            var (b0, b1) = band ?? Band(p.SpectralIntensity());
             string prefix = CacheKey(g) + "#" + DepthPanelsPerHalfPeriod + "#";
             DepthCache d = null;
             if (host.CacheOwner != null)

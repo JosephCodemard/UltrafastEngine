@@ -230,11 +230,49 @@ namespace UltrafastEngine.Tests
             double flat = k0 / A * p0 * L * MeanFactor(G);
             Assert.True(Math.Abs(exact / flat - 1) > 0.02, "set-up: the dispersion must change B (" + (exact / flat - 1).ToString("G3") + ")");
             double e8 = Math.Abs(DispersiveB(8, G, p0, host) / exact - 1), e16 = Math.Abs(DispersiveB(16, G, p0, host) / exact - 1), e32 = Math.Abs(DispersiveB(32, G, p0, host) / exact - 1);
-            // measured: 4.50e-4 at 8 slices, 1.13e-4 at 16, 2.80e-5 at 32 (factor 3.98 and 4.05 per halving); 64 slices 6.4e-6, then a floor of
-            // a few 1e-6 (-1.3e-6 at 256, -3.8e-6 at 512) that is not the quadrature. Before the fix: 1.46e-2, 7.3e-3, 3.6e-3 at 8, 16, 32 slices.
+            // measured: 4.50e-4 at 8 slices, 1.13e-4 at 16, 2.80e-5 at 32 (factor 3.98 and 4.05 per halving); 64 slices 6.4e-6, 4.4e-7 at 256 and
+            // 2.5e-8 at 1024 (the floor of a few 1e-6 from cancellation in the Frantz-Nodvik scale is gone: GainWithDispersion_B_AtManySlices_HasNoRoundingFloor).
+            // Before the fix: 1.46e-2, 7.3e-3, 3.6e-3 at 8, 16, 32 slices.
             Assert.True(e16 < 1.5e-4, "16 slices: relative error of B " + e16.ToString("G3") + " (exact " + exact.ToString("G6") + ")");
             Assert.True(e32 < 4e-5, "32 slices: relative error of B " + e32.ToString("G3"));
             Assert.True(e8 / e16 > 3.5 && e8 / e16 < 4.5 && e16 / e32 > 3.5 && e16 / e32 < 4.5, "second order: halving the slice cuts the error 4x, not " + (e8 / e16).ToString("G3") + " and " + (e16 / e32).ToString("G3"));
+        }
+
+        [Test(Category = "gain", Reference = "Frantz & Nodvik, J. Appl. Phys. 34, 2346 (1963): ln G = ln(ln(1 + G0 (e^x - 1)) / x); its expansion for small x = F / F_sat (derived here): s = ln G / ln G0 = 1 + (a x + (b - a^2 / 2) x^2) / ln G0 with a = (1 - G0) / 2, b = 1/6 - G0 / 2 + G0^2 / 3", Tolerance = "1e-12 absolute on s for x from 1e-12 to 1e-6 (the series' third-order term is below 1e-15 there); the plain ln(1 + G0 (e^x - 1)) was off by up to 3e-6 in s between x = 1e-9 and 1e-6 (measured 5.7e-14 now)")]
+        public void FrantzNodvikScale_AtSmallFluence_MatchesItsSeries()
+        {
+            double worst = 0;
+            foreach (double g0 in new[] { Math.Exp(Math.Log(10) / 64), Math.Exp(Math.Log(10) / 512), 10.0, 0.5 })
+                foreach (double x in new[] { 1e-12, 5e-10, 1e-9, 2e-9, 5e-9, 2e-8, 1e-7, 1e-6 })
+                {
+                    double lnG0 = Math.Log(g0), a = (1 - g0) / 2, b = 1.0 / 6 - g0 / 2 + g0 * g0 / 3;
+                    double series = 1 + (a * x + (b - a * a / 2) * x * x) / lnG0;
+                    double s = GainCrystal.FrantzNodvikScale(x, 1.0, g0);
+                    worst = Math.Max(worst, Math.Abs(s - Math.Max(0, Math.Min(1, series))));
+                }
+            Console.WriteLine("  largest |s - series| = " + worst.ToString("G3"));
+            Assert.Less(worst, 1e-12, "Frantz-Nodvik scale against its small-fluence series");
+            // and the stable helpers against their series at small arguments, and the plain forms where those are accurate
+            Assert.Close(1e-10 + 0.5e-20, GainCrystal.Expm1(1e-10), 1e-15, 0, "expm1(1e-10)");
+            Assert.Close(Math.Exp(0.3) - 1, GainCrystal.Expm1(0.3), 1e-14, 0, "expm1(0.3)");
+            Assert.Close(1e-10 - 0.5e-20, GainCrystal.Log1p(1e-10), 1e-15, 0, "log1p(1e-10)");
+            Assert.Close(Math.Log(1.3), GainCrystal.Log1p(0.3), 1e-14, 0, "log1p(0.3)");
+        }
+
+        [Test(Category = "gain", Slow = true, Reference = "as GainWithDispersion_B_IsSecondOrderInTheSliceLength: B = k0 n2 / A * int_0^L P0 G^(z/L) / sqrt(1 + (beta2 z / T0^2)^2) dz (Agrawal, Nonlinear Fiber Optics, eq. 3.2.10)", Tolerance = "1e-7 relative at 1024 slices (measured 2.5e-8, the quadrature error expected from 6.4e-6 at 64 slices; before the stable Frantz-Nodvik scale a floor of a few 1e-6 from cancellation in ln(1 + G0 (e^x - 1)))")]
+        public void GainWithDispersion_B_AtManySlices_HasNoRoundingFloor()
+        {
+            double gdd = 6e4, T0 = 300e-15, G = 10;
+            var host = Dispersive(gdd);
+            double A = Math.PI * ModeRadius * ModeRadius / 2, p0 = 1e-9 * Fsat() * A / 5.3e-13;
+            double k0 = Grid().OmegaCenter / GainMedium.C, beta2 = gdd * 1e-30 / L, g = Math.Log(G) / L;
+            Func<double, double> peak = z => p0 * Math.Exp(g * z) / Math.Sqrt(1 + Math.Pow(beta2 * z / (T0 * T0), 2));
+            int m = 20000; double h = L / m, sum = peak(0) + peak(L);
+            for (int i = 1; i < m; i++) sum += (i % 2 == 1 ? 4 : 2) * peak(i * h);
+            double exact = k0 / A * sum * h / 3;
+            double e256 = DispersiveB(256, G, p0, host) / exact - 1, e1024 = DispersiveB(1024, G, p0, host) / exact - 1;
+            Console.WriteLine("  relative error of B: " + e256.ToString("G3") + " at 256 slices, " + e1024.ToString("G3") + " at 1024");
+            Assert.Less(Math.Abs(e1024), 1e-7, "1024 slices: relative error of B");
         }
     }
 }

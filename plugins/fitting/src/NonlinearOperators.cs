@@ -135,7 +135,8 @@ namespace UltrafastEngine.Plugins.Fitting
         }
 
         /// <summary>The kerr on an exact carried profile: a pointwise thin screen (core <see cref="PointwiseScreen"/>), every grid point at its own intensity
-        /// (area 1 m^2), CPU; the profile stays exact. The Kerr lens is reported with k = omega_0 / c (the transform sits in vacuum or air).</summary>
+        /// (area 1 m^2), CPU; the profile stays exact. The Kerr lens is reported with k = omega_0 / c, n = 1: the transform has no media, so it is taken to sit in
+        /// vacuum or air (in a medium of index n the focal length is n times the reported one; the applied phase does not depend on n).</summary>
         private PulseField RunScreen(PulseField p, ActiveContext ctx, double sign, double n2c, double b0)
         {
             var host = new TransformSegmentHost(Context, Index);

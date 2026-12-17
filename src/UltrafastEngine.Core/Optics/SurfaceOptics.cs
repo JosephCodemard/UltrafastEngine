@@ -182,7 +182,7 @@ namespace UltrafastEngine.Optics
                 FaceScreen.Apply(prof, s, nMed, nMed, true, 1);
                 checks.Add((s, 2 * nMed(w0), "mirror"));
                 nRatio = nMed(w0);
-                ctx.Note("conic mirror on the profile: reflective sag screen -2 (w/c) n sag(r), conic constant " + MirrorConic.ToString("G6", CultureInfo.InvariantCulture));
+                ctx.Note("conic mirror on the profile: reflective sag screen -2 (w/c) n sag(r) (the projected sag, not the exact ray path: a paraboloid keeps W040 = -r^4 / (8 f^3) under the exact propagator), conic constant " + MirrorConic.ToString("G6", CultureInfo.InvariantCulture));
             }
             double sagMax = 0;
             foreach (var (sag, fac, name) in checks)

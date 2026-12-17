@@ -65,7 +65,9 @@ grows to include:
 
 1. **Curved faces on the transverse field:** a ray-angle-dependent model, so the spherical aberration of a lens depends on its bending (the thin
    sag screen gives 2.14 and 0.556 of the Seidel value for a plano-convex lens with the curved or the flat face first); a tilt linear phase for
-   tilted curved faces on spatial grids; and sag screens for the spatial grids of crystals and gain media.
+   tilted curved faces on spatial grids; and sag screens for the spatial grids of crystals and gain media. For conic mirrors, the exact ray optical
+   path difference in place of the projected sag (for a paraboloid, -k (√(f² + r²) − f)), so that a paraboloid is free of spherical aberration
+   under the exact propagator.
 2. **Pulse switching:** a `pockelsCell` element and a pulse picker for repetition-rate studies.
 3. **GPU coverage:** carrier-resolved propagation on the device; the full-model pass of `gain` and `amplifier` elements on the device (the
    rate-equation jobs already run there); benchmarks on a data-centre GPU at the full double-precision rate, and device timings of the

@@ -814,7 +814,9 @@ namespace UltrafastEngine.Engine
                         ce.ReportedValues["lensPrincipalPlaneFrontM"] = tx.FrontPrincipalPlaneM;
                         if (!double.IsInfinity(fxl) && Math.Abs(fxl - fyl) > 1e-9 * Math.Abs(fxl)) ce.ReportedValues["lensEffectiveFocalLengthYM"] = ty.EffectiveFocalLengthM;
                         ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "thick lens: effective focal length {0:G8} m, back focal length {1:G8} m (principal planes {2:G5} / {3:G5} m inside the back / front vertex); a carried transverse profile gets the sag phase screens of the two faces with diffraction through the glass between them (the lens focuses the profile)", tx.EffectiveFocalLengthM, tx.BackFocalLengthM, tx.BackPrincipalPlaneM, tx.FrontPrincipalPlaneM));
-                        // pulse-front delay at the tracked beam radius (Bor, Opt. Lett. 14, 119 (1989)): r^2 lambda (-dn/dlambda) / (2 c f (n - 1)), f (n - 1) from the radii
+                        // pulse-front delay at the tracked beam radius (Bor, Opt. Lett. 14, 119 (1989)): r^2 lambda (-dn/dlambda) / (2 c f (n - 1)), f (n - 1) from the radii;
+                        // positive: the pulse front at r is ahead of the axis's (relative to the phase front). It uses the x radii of the faces (RadiusXM) and
+                        // the geometric mean of the tracked beam's x and y radii, and the glass's own dispersion (a lens in vacuum or air)
                         double geom = 1 / ((double.IsInfinity(lensFaces.Front.RadiusXM) ? 0 : 1 / lensFaces.Front.RadiusXM) - (double.IsInfinity(lensFaces.Back.RadiusXM) ? 0 : 1 / lensFaces.Back.RadiusXM));
                         if (c.Track != null && !double.IsInfinity(geom))
                         {
