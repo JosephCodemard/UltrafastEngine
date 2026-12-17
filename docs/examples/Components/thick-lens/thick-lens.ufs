@@ -1,0 +1,17 @@
+{
+  // A biconvex thick lens in vacuum, then 98.305 mm of vacuum: the back focal length of the lensmaker's equation.
+  "$schema": "../../../../schemas/ufs.schema.json",
+  "format": "ultrafast-system",
+  "version": 2,
+  "name": "thick-lens",
+  "materials": {
+    // a glass of constant index 1.5 and no nonlinearity, so that the numbers of the lensmaker's equation are exact
+    "glass15": { "index": { "kind": "constant", "value": 1.5 }, "n2": 0 }
+  },
+  "elements": [
+    // radii in the Smith / Zemax convention: R1 > 0 (centre of curvature downstream), R2 < 0; no focalLengthM, the engine computes it
+    { "id": "lens", "type": "lens", "material": "glass15", "thicknessM": 0.01, "medium": "Vacuum",
+      "faces": { "front": { "radiusOfCurvatureM": 0.1, "fresnel": false }, "back": { "radiusOfCurvatureM": -0.1, "fresnel": false } } },
+    { "id": "focus", "type": "gap", "lengthM": 0.098305084745762711, "material": "Vacuum" }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "title": "B across the aperture of a convex plate",
+  "summary": "In the spatial model a plano-convex plate (R = 0.1 m, d = 0.2 mm, beam radius 3 mm) gives each radius its own glass thickness: the B-integral read from the local spectrum at r = 0.75, 1.5 and 2.25 mm is t(r) / d times that of a flat plate to 0.3 %, and the on-axis B equals the 1-D value (4.067 against 4.056 rad).",
+  "group": "Components",
+  "script": "lens_radial_b.py",
+  "plugins": [],
+  "figures": ["hero.png"],
+  "wave": 2,
+  "python": true
+}

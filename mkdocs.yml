@@ -69,6 +69,8 @@ nav:
           - Air-glass MPC: examples/Nonlinear/hybrid-air-glass-mpc/README.md
           - Carrier-resolved: examples/Nonlinear/carrier-resolved/README.md
           - Spatial Kerr: examples/Nonlinear/spatial-kerr/README.md
+          - AR-coated crystal: examples/Nonlinear/ar-coated-crystal/README.md
+          - Coating Kerr lens: examples/Nonlinear/coating-kerr-lens/README.md
           - Filament in air: examples/Nonlinear/filament/README.md
           - Supercontinuum: examples/Nonlinear/supercontinuum/README.md
           - NER, measured input: examples/Nonlinear/ner-measured-input/README.md
@@ -99,6 +101,9 @@ nav:
           - Polarisation and coatings: examples/Components/polarization-coatings/README.md
           - Components and beam tracking: examples/Components/components/README.md
           - Chirped mirror: examples/Components/chirped-mirror-nonlinear/README.md
+          - Thick lens: examples/Components/thick-lens/README.md
+          - Brewster polariser: examples/Components/brewster-polariser/README.md
+          - Convex plate, B across the aperture: examples/Components/lens-radial-b/README.md
           - Mirror reverse engineering: examples/Components/coatings-reverse-engineering/README.md
       - Adaptive optics:
           - Overview: examples/AdaptiveOptics/README.md

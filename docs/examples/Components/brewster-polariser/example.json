@@ -1,0 +1,10 @@
+{
+  "title": "A Brewster plate as a polariser",
+  "summary": "A 20 mm glass plate (n = 1.5) cut at Brewster's angle passes p light with T = 1.000000 and s light with T = 0.72633 (Fresnel 0.72633), magnifies the beam in the plane of incidence by cos θ2 / cos θ1 = 1.4996, and gets B = 0.2702 rad (p) and 0.2303 rad (s) from the beam inside, equal to the closed form to 1e-5, where the entrance beam would give 0.4051 rad.",
+  "group": "Components",
+  "script": "brewster_polariser.py",
+  "plugins": [],
+  "figures": ["hero.png"],
+  "wave": 2,
+  "python": true
+}

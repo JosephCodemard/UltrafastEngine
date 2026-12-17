@@ -2,6 +2,9 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Geometry examples**
+- New examples: `thick-lens`, `brewster-polariser`, `lens-radial-b`, `ar-coated-crystal` and `coating-kerr-lens`, each checked against its closed form (lensmaker f and back focal length to 1e-9, Fresnel and the beam magnification, B(r)/B(0) = t(r)/d to 0.3 %, B from the beam inside the face to 1e-4, the coating Kerr focal length to five digits).
+
 **Curved faces and conic mirrors on the transverse field: sag phase screens and the glass thickness**
 - New: a spatial `bulk` element with curved faces at normal incidence takes them as thin phase screens, -(w/c)(n2 - n1) sag(x, y) (`Transverse/FaceScreen.cs`): the front face acts on a carried profile, the back face on the field leaving. A field built from the tracked beam (no carried profile, or one made stale by a 1-D element) starts behind the front face and gets no second front focusing. With a nonlinear medium, n2 is scaled by the glass thickness t(x, y) / d, t = d - sag_front + sag_back (clamped at 0 with a warning; valid for d much shorter than the Rayleigh range).
 - Changed: a `lens` with radii now acts on a carried profile through its two faces' sag screens with diffraction through the glass between them, instead of the thin phase at the effective focal length (its exit wavefront converges to the back focal length; spherical aberration from the sag). A `mirror` with `conicConstant` (normal incidence) gives the profile the reflective sag screen -2 (w/c) n sag(r); without the key a curved mirror keeps the paraxial quadratic phase. The thick lens reports `lensPulseFrontDelayAtBeamRadiusS` (Bor, Opt. Lett. 14, 119 (1989)) when the beam is tracked.

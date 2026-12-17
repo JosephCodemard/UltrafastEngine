@@ -1,0 +1,17 @@
+{
+  // A plano-convex plate of a model nonlinear glass (n = 1.5, n2 = 5e-19 m^2/W, ten times fused silica so that B is measurable):
+  // convex front face of radius 0.1 m, flat back face, 0.2 mm thick on the axis. The spatial model (radial grid) gives each radius
+  // its own glass thickness t(r) = d - sag(r), which scales n2 point by point: the Kerr phase is k n2 I(r) t(r) / d at radius r.
+  "$schema": "../../../../schemas/ufs.schema.json",
+  "format": "ultrafast-system",
+  "version": 2,
+  "name": "plano-convex-plate",
+  "materials": {
+    "kerrglass": { "index": { "kind": "constant", "value": 1.5 }, "n2": 5e-19 }
+  },
+  "elements": [
+    { "id": "plate", "type": "bulk", "material": "kerrglass", "lengthM": 0.2e-3,
+      "faces": { "front": { "radiusOfCurvatureM": 0.1, "fresnel": false }, "back": { "fresnel": false } },
+      "transverse": { "model": "radial", "points": 512, "radiusM": 12e-3 } }
+  ]
+}

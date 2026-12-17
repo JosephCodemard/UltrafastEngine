@@ -1,0 +1,10 @@
+{
+  "title": "An AR-coated crystal and the beam inside its front face",
+  "summary": "A 20 mm crystal (n = 1.8, n2 = 5e-20 m^2/W) behind a 50 µm waist gets B = 0.291 rad with MgF2 anti-reflection coatings and 0.268 rad bare, and 0.362 rad when its front face is curved (R = +0.02 m); all three equal the closed form for the beam inside the front face to 1e-4, while holding the entrance beam over the crystal would give 0.437 rad.",
+  "group": "Nonlinear",
+  "script": "ar_coated_crystal.py",
+  "plugins": [],
+  "figures": ["hero.png"],
+  "wave": 2,
+  "python": true
+}
