@@ -32,7 +32,7 @@ and defaults in the generated [options reference](options.md#model-kinds). One o
 
 | category (where it is used) | kinds |
 |---|---|
-| `index` (material `index`) | `constant` (`value`), `sellmeier` (`B`, `C`, `A` default 1), `cauchy` (`coefficients`), `table` (`wavelengthsM`, or `wavelengthsUm` / `wavelengthsNm`, with `n`), `expression`, `callback`, `ciddor` (air: `temperatureC` 20, `pressurePa` 101325, `humidity` 0, `co2ppm` 450), `gas` (Borzsonyi et al., Appl. Opt. 47, 4856 (2008): `species`, `pressureBar` 1, `temperatureK` 293.15), `library` (a built-in material by `name`), `refractiveindex` (a refractiveindex.info page: [Materials](materials.md#refractiveindexinfo-pages)) |
+| `index` (material `index`) | `constant` (`value`), `sellmeier` (`B`, `C`, `A` default 1), `cauchy` (`coefficients`), `table` (`wavelengthsM`, or `wavelengthsUm` / `wavelengthsNm`, with `n`), `expression` (`expr` for n, optional `exprIm` for k: [Complex index](#complex-index)), `callback`, `ciddor` (air: `temperatureC` 20, `pressurePa` 101325, `humidity` 0, `co2ppm` 450), `gas` (Borzsonyi et al., Appl. Opt. 47, 4856 (2008): `species`, `pressureBar` 1, `temperatureK` 293.15), `library` (a built-in material by `name`), `refractiveindex` (a refractiveindex.info page: [Materials](materials.md#refractiveindexinfo-pages)) |
 | `attenuation` (material; power attenuation α in 1/m) | `constant`, `table` (`alphaPerM`, or `internalTransmission` with `thicknessM`), `expression`, `callback`, `refractiveindex` (from the page's k), `none` |
 | `delayedResponse` (material `raman`) | `silica` (alias `blowWood`), `linAgrawal`, `hollenbeck`, `dampedOscillator` (`tau1S`, `tau2S`), `orientational` (`riseS`, `decayS`), `expression` in `t`, `callback`, `none`. Shapes, default fR and anisotropic fractions: [Nonlinear physics: Raman models](nonlinear.md#raman-models); `fR` and `anisotropicFraction` go in the same object |
 | `timeResponse` (element key or override) | `expression` (`expr` or `exprRe` for Δn_re, `exprIm` for Δn_im, `carrierResolved`), `callback`, `kerr` (an extra `n2`, m²/W), `twoPhotonAbsorption` (`beta`, m/W), `chi2` (`deffPmPerV`, optional `periodM` for quasi-phase matching and `n0`; carrier-resolved: [Crystals](crystals.md)) |
@@ -45,12 +45,13 @@ and defaults in the generated [options reference](options.md#model-kinds). One o
 
 | category | variables |
 |---|---|
-| index, attenuation | `omega` (rad/s), `lambda` (m), `lambda_um`, `lambda_nm`, `nu` (Hz); in an override in mode `add` or `transform` also `base` (the engine's own value: the index, or the attenuation in 1/m), with the alias `n_engine` for an index and `alpha_engine` for an attenuation ([Modes](#modes)) |
+| index, attenuation | `omega` (rad/s), `lambda` (m), `lambda_um`, `lambda_nm`, `nu` (Hz); in an override in mode `add` or `transform` also `base` (the engine's own value: the index, or the attenuation in 1/m), with the alias `n_engine` for an index and `alpha_engine` for an attenuation, and `k_engine` (the extinction coefficient, from the material's attenuation) for an index ([Modes](#modes)) |
+| n2 (override in mode `add` or `transform`) | `base` (m²/W), `omega0` (rad/s), `lambda0` (m): the carrier of the element (for a `material:` rule, the carrier of the run's input pulse) |
 | filter | `omega`, `lambda`, `lambda_um`, `lambda_nm`, `domega` (= omega − omega0), `omega0` (the spec's `omega0` or `centerWavelengthM`, else the run's carrier) |
 | timeResponse | `t` (co-moving time, s), `t_lab` (lab time, s), `t_arrival` (s), `z` (m from the element start), `L` (element length, m), `I`, `Ix`, `Iy` (cycle-averaged intensity, W/m²), `I_inst` (instantaneous intensity; equal to `I` in the envelope model), `E` (real field in √W units, so that `I_inst` = E²/Aeff; 0 in the envelope model, undefined on spatial grids), `omega0`, `lambda0` (the pulse carrier, rad/s and m: the requested carrier, not the snapped centre of the frequency lattice), `Aeff` (m²), `x`, `y`, `r`, `theta` (position of the grid point on spatial models, 0 in 1-D), `spatial` (1 on spatial grids), `F` (running fluence ∫I dt, J/m²) |
 | beam | `z` (m) |
 | delayedResponse | `t` (s) |
-| field | `x`, `y`, `z`, `r`, `theta` |
+| field | `x`, `y`, `z`, `r`, `theta`; in an override in mode `add` or `transform` also `base` (the element's own profile) |
 
 A name is looked up as a variable first, then in `"params": {...}`, then among the constants `pi`, `e`, `c`, `eps0`,
 `mu0`, `h`, `hbar`, `kB`, `qe` (SI values). Names are case-sensitive (`e` is Euler's number, `E` the field).
@@ -60,6 +61,23 @@ hypot min max if clamp gauss`; `step(x)` is 1 for x ≥ 0, `if(c, a, b)` is a wh
 and comparisons give 1 or 0. An expression is compiled once and evaluated over whole arrays (one call per solver
 stage). With a GPU back-end the `expression`, `kerr` and `twoPhotonAbsorption` time responses are translated into a
 device kernel, so the element stays on the device ([GPU](../plugins/gpu.md#what-runs-on-the-device)).
+
+### Complex index
+
+An `expression` index with `exprIm` is complex, n + i k: `expr` gives n and `exprIm` the extinction coefficient k
+(positive k is absorption; the engine's fields go as e^{−iωt}). The material then absorbs with the power coefficient
+α = 2ωk / c (1/m), so a length L transmits exp(−4πkL / λ) of the energy at each wavelength. The index becomes the
+material's attenuation as well, unless the material also gives `attenuation`.
+
+```jsonc
+"materials": { "dyed": { "index": { "kind": "expression", "expr": "1.45", "exprIm": "2e-6*(lambda_um/0.8)" } } }
+```
+
+In an override in mode `add` or `transform` (see [Modes](#modes)) `exprIm` changes k: `add` adds it to the
+material's k, `transform` sets k to it, and both expressions read `n_engine`, `k_engine` (k = α c / (2ω) of the
+material's attenuation, 0 without one) and `base` (= `n_engine`). Without `exprIm` k is unchanged; without `expr` n is
+unchanged. When `exprIm` is present the modified index is the material's attenuation from then on, and attenuation
+rules apply on top of it.
 
 ### The time-domain response
 <span id="time-response"></span>
@@ -136,8 +154,8 @@ winning `replace` rule).
 | mode | result | properties |
 |---|---|---|
 | `replace` (default) | the model is the value | every property |
-| `add` | base + model; for `timeResponse` and `filter`, the model acts in addition to the others | material `index`, `attenuation`; `timeResponse`, `filter` |
-| `transform` | the model, an expression of `base` | material `index`, `attenuation` |
+| `add` | base + model; for `timeResponse` and `filter`, the model acts in addition to the others; for `raman`, the kernels are mixed (below) | material `index`, `attenuation`; `n2` (material or element); `indexProfile`, `absorptionProfile`, `n2Scale`, `dopingProfile`; `timeResponse`, `filter`, `raman` |
+| `transform` | the model, an expression of `base` | material `index`, `attenuation`; `n2`; `indexProfile`, `absorptionProfile`, `n2Scale`, `dopingProfile` |
 
 Another mode on a property is an error that lists the modes it takes, for example `mode "transform" is not supported
 for timeResponse. Supported modes: replace, add.` An unknown mode name is an error too.
@@ -171,6 +189,28 @@ for timeResponse. Supported modes: replace, add.` An unknown mode name is an err
 In `add` mode a callback model is a registered index callback whose output is the amount added; `transform` takes an
 expression only.
 
+* **Complex index.** An index rule with `exprIm` changes k as well ([Complex index](#complex-index)):
+  `{"mode": "add", "model": {"kind": "expression", "exprIm": "1e-6"}}` adds k = 10⁻⁶;
+  `{"mode": "transform", "model": {"kind": "expression", "expr": "n_engine", "exprIm": "k_engine*2"}}` doubles the
+  absorption.
+* **n2.** `add` takes a number (m²/W) or an expression; `transform` an expression of `base`, `omega0` and `lambda0`.
+  A `material:` rule acts on the material's n2 once, at the carrier of the run's input pulse; an `element:` or
+  `type:` rule acts on the element's n2 (the element's own `n2`, a replace rule or the material's) at the carrier of
+  that element. n2 stays one number per element: an expression in `lambda0` lets it follow the carrier (after a
+  frequency conversion, for example), but there is no n2(ω) across the spectrum of one pulse.
+* **Field profiles.** `indexProfile`, `absorptionProfile`, `n2Scale` and `dopingProfile` take `add` (an expression,
+  which may read `base`, or any field kind) and `transform` (an expression of `base`, `x`, `y`, `z`, `r`, `theta`).
+  The base is the element's own profile or the winning replace rule; without either it is the neutral value: 0 for
+  `indexProfile` and `absorptionProfile`, 1 for `n2Scale` and `dopingProfile`.
+* **Raman.** `raman` in `add` mode adds delayed responses (any `delayedResponse` kind) to the material's or the
+  element's own. Every part is scaled to unit integral, and the sum is divided by the number of parts, so the kernel
+  keeps unit integral (the engine normalises every Raman kernel to unit sum): one added response gives an equal mix
+  (h_base + h_added) / 2, whatever the strengths written in the models. The Raman fraction fR stays the base's; set
+  `ramanFraction` (material) or `fR` (element) to change it, or write the whole kernel in a replace rule for another
+  weighting. The anisotropic part follows the same scales, and the anisotropic fraction is the mean of the parts'.
+* **Combinations a property does not take** are errors that name what works: a number in `transform` mode, a table
+  added to n2, `exprIm` on an attenuation, an unknown variable (the message lists the variables).
+
 ### Provenance
 
 Every resolved value is recorded in `provenance.json` (written with `outputs.json`) and in
@@ -199,6 +239,12 @@ may also list the lower-priority candidates it shadowed (`shadowed`) and, for a 
   (1e-15); the order and priority of replace and modifier rules; attenuation `add` / `transform` give exp(-α L)
   absorption (1e-12); unsupported modes are errors; an index with narrow lines keeps its smooth frame
   (`OverrideModeTests`).
+* Complex index, n2, fields and Raman: `exprIm` = k0 gives exp(−4πk0L/λ) at every spectral sample in replace, add and
+  transform mode, and a real-only transform keeps k (1e-12); an n2 `add` multiplies the B-integral by (n2 + dn2)/n2 (1e-12,
+  fixed steps and grid at B ≈ 0.1 rad) and equals a material written with n2 + dn2 exactly; `transform "base"` on three
+  field profiles equals no override in a spatial run (1e-15 of the field); an added absorption on an element without a
+  profile starts from 0 (exp(−αL), 1e-12); an added Raman kernel has unit integral and is the mean of the parts
+  (1e-12); unsupported combinations are errors (`OverrideModeExtendedTests`).
 * Expressions: precedence, functions, parameters and errors (`FoundationTests.Expression_PrecedenceFunctionsAndErrors`);
   the device kernels of `expression`, `twoPhotonAbsorption` and `kerr` against the CPU to 1e-9
   (`GpuTests.ExpressionResponses_CompiledToKernels_MatchTheCpu`).
@@ -212,6 +258,11 @@ may also list the lower-priority candidates it shadowed (`shadowed`) and, for a 
 * A replace-mode `timeResponse` override also removes the element's own added responses; to keep them, use `add` and
   `"replaceKerr": true`.
 * A material override on a property that materials do not have is ignored without a warning.
-* `add` and `transform` exist only for a material's `index` and `attenuation` (and `add` for `timeResponse` and
-  `filter`); n2, field profiles and the Raman response take `replace` only. A transform cannot be a callback yet.
+* `add` and `transform` exist for a material's `index` and `attenuation`, `n2` and the field profiles; `add` alone for
+  `timeResponse`, `filter` and `raman`; every other property takes `replace` only. A transform cannot be a callback yet.
+* n2 has no frequency dependence across one pulse: an n2 rule gives one number per element (it may depend on
+  `lambda0`).
+* A `raman` rule in `add` mode mixes the kernels with equal weight; it cannot set their relative strength.
+* An index rule whose real part reads `k_engine` sees k = 0 in the smooth part of an index with narrow lines (the frame
+  reference only).
 * A material override does not reach the gas that `environment` or a gap's own `air` block puts in an element.

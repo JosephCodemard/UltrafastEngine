@@ -1,26 +1,40 @@
 // Modifiers.cs -- override rules in mode "add" or "transform" acting on the engine's own value of a property (docs/reference/models.md#modes).
 //
-// A modifier takes the value the engine would use (the material's index, its attenuation) and changes it: "add" gives base + model,
-// "transform" gives an expression of base. The compiler finds the winning replace rule (or the default), then wraps the model in one
-// ModifiedIndex / ModifiedAttenuation that applies every modifier in order (OverrideSet.FindModifiers: by source, then file order).
+// A modifier takes the value the engine would use (the material's index, its attenuation, an element's n2, a field profile, a Raman
+// kernel) and changes it: "add" gives base + model, "transform" gives an expression of base. The compiler finds the winning replace rule
+// (or the default), then wraps the model in one wrapper that applies every modifier in order (OverrideSet.FindModifiers: by source, then
+// file order).
 //
-//   sealed class ValueModifier
+//   sealed class ValueModifier                               spectral properties: material index (complex) and attenuation
 //     static ValueModifier Create(OverrideRule rule, string category, ModelRegistry reg)   category "index" or "attenuation"
-//     static string[] Variables(string category)        omega, lambda, lambda_um, lambda_nm, nu, base and the alias (n_engine / alpha_engine)
-//     void Apply(double[] omega, double[] values)        in place: values = base on entry, the modified value on return
-//     OverrideRule Rule; string Description              "add constant 0.001", "transform expression \"base*1.01\""
+//     static string[] Variables(string category)        omega, lambda, lambda_um, lambda_nm, nu, base and the aliases
+//                                                        (index: n_engine, k_engine; attenuation: alpha_engine)
+//     void Apply(double[] omega, double[] values, double[] k)   in place: n (or alpha) and k = base on entry, modified on return;
+//                                                        "exprIm" sets (transform) or adds to (add) k; k may be null (attenuation)
+//     bool HasImaginary; OverrideRule Rule; string Description
 //   class ModifiedIndex : IRefractiveIndex
-//     static IRefractiveIndex Wrap(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods)   keeps IAttenuation and ISmoothIndex of the base:
-//       the attenuation of a Kramers-Kronig model passes through unchanged; the smooth part (frame reference) gets the same modifiers
+//     static IRefractiveIndex Wrap(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation = null)
+//       k_engine = baseAttenuation c / (2 omega); with an "exprIm" the wrapper is an IAttenuation giving alpha = 2 omega k / c,
+//       otherwise it keeps IAttenuation of the base unchanged; ISmoothIndex of the base gets the same modifiers (k_engine = 0 there)
 //   class ModifiedAttenuation : IAttenuation
 //     static IAttenuation Wrap(IAttenuation b, IReadOnlyList<ValueModifier> mods)       null base = 0 1/m; keeps the ISmoothIndex marker
+//   static class ScalarModifiers                             scalar properties (n2)
+//     static double Resolve(double value, IReadOnlyList<OverrideRule> rules, double omega0, out string description)
+//       variables base, omega0 (rad/s), lambda0 (m): the carrier of the element (or of the run, for a material)
+//   class ModifiedField : ISpatialField                      indexProfile, absorptionProfile, n2Scale, dopingProfile
+//     static ModifiedField Create(ISpatialField b, IReadOnlyList<OverrideRule> rules, ModelRegistry reg)   variables x, y, z, r, theta, base
+//   class ModifiedDelayedResponse : IVectorDelayedResponse    raman (delayedResponse) in add mode
+//     h = (h_base / S_base + h_1 / S_1 + ...) / (1 + count), every part at unit integral on the sample times: the sum has unit integral
 //
-// Only index and attenuation take modifiers here; the other properties reject add / transform (OverrideRule.SupportedModes).
+// OverrideRule.SupportedModes lists which property takes which mode; another mode is an error.
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using UltrafastEngine.Materials;
+using UltrafastEngine.Numerics;
 
 namespace UltrafastEngine.Models
 {
@@ -28,24 +42,33 @@ namespace UltrafastEngine.Models
     /// One add- or transform-mode override rule, ready to act on an array of values of a spectral property (index, attenuation).
     /// Add: values + model, where the model is an expression (it may read <c>base</c>) or any kind of the category (a constant, a table,
     /// a Sellmeier, a callback): its value is the added amount. Transform: the model must be an expression of <c>base</c>.
+    /// For an index, <c>exprIm</c> gives the imaginary part k (positive = absorption): it replaces k (transform) or adds to it (add);
+    /// without it k is unchanged.
     /// </summary>
     public sealed class ValueModifier
     {
-        private readonly CompiledExpression _expr;
+        private readonly CompiledExpression _expr, _exprIm;
         private readonly Func<double[], double[]> _model;
         public OverrideRule Rule { get; }
         public OverrideMode Mode { get; }
         public string Description { get; }
+        /// <summary>True when the rule changes the imaginary part k of an index ("exprIm").</summary>
+        public bool HasImaginary => _exprIm != null;
+        /// <summary>True when the rule is an expression (it may read k_engine, so the wrapper needs the base attenuation).</summary>
+        internal bool IsExpression => _expr != null || _exprIm != null;
 
-        private ValueModifier(OverrideRule rule, CompiledExpression expr, Func<double[], double[]> model, string description)
+        private ValueModifier(OverrideRule rule, CompiledExpression expr, CompiledExpression exprIm, Func<double[], double[]> model, string description)
         {
-            Rule = rule; Mode = rule.Mode; _expr = expr; _model = model; Description = description;
+            Rule = rule; Mode = rule.Mode; _expr = expr; _exprIm = exprIm; _model = model; Description = description;
         }
 
+        private static bool IsAttenuation(string category) => string.Equals(category, "attenuation", StringComparison.OrdinalIgnoreCase);
+
         /// <summary>The expression variables of a modifier of <paramref name="category"/>: the spectral variables of the index models,
-        /// <c>base</c> (the engine's own value) and its alias, <c>n_engine</c> for an index or <c>alpha_engine</c> for an attenuation.</summary>
+        /// <c>base</c> (the engine's own value) and its aliases: <c>n_engine</c> and <c>k_engine</c> (the extinction coefficient) for an
+        /// index, <c>alpha_engine</c> for an attenuation.</summary>
         public static string[] Variables(string category) =>
-            ExpressionIndex.Vars.Concat(new[] { "base", string.Equals(category, "attenuation", StringComparison.OrdinalIgnoreCase) ? "alpha_engine" : "n_engine" }).ToArray();
+            ExpressionIndex.Vars.Concat(IsAttenuation(category) ? new[] { "base", "alpha_engine" } : new[] { "base", "n_engine", "k_engine" }).ToArray();
 
         public static ValueModifier Create(OverrideRule rule, string category, ModelRegistry reg)
         {
@@ -54,17 +77,27 @@ namespace UltrafastEngine.Models
             string mode = OverrideRule.ModeName(rule.Mode);
             if (string.Equals(spec.Kind, "expression", StringComparison.OrdinalIgnoreCase))
             {
-                string text = spec.Json.GetString("expr") ?? throw new ModelException(rule.Origin + ": an expression model needs \"expr\".");
-                CompiledExpression e;
-                try { e = CompiledExpression.Compile(text, Variables(category), spec.Params()); }
+                string text = spec.Json.GetString("expr") ?? spec.Json.GetString("exprRe");
+                string textIm = spec.Json.GetString("exprIm");
+                if (text == null && textIm == null) throw new ModelException(rule.Origin + ": an expression model needs \"expr\" (or \"exprIm\" for an index).");
+                if (textIm != null && IsAttenuation(category))
+                    throw new ModelException(rule.Origin + ": \"exprIm\" belongs to an index override (the extinction coefficient k); an attenuation is real (1/m). Put the expression in \"expr\".");
+                CompiledExpression e = null, ei = null;
+                try
+                {
+                    if (text != null) e = CompiledExpression.Compile(text, Variables(category), spec.Params());
+                    if (textIm != null) ei = CompiledExpression.Compile(textIm, Variables(category), spec.Params());
+                }
+                catch (ModelException) { throw; }
                 catch (Exception ex) { throw new ModelException(rule.Origin + ": " + category + " " + mode + " expression: " + ex.Message, ex); }
-                return new ValueModifier(rule, e, null, mode + " expression \"" + text + "\"");
+                string d = mode + " expression " + (text != null ? "\"" + text + "\"" : "") + (textIm != null ? (text != null ? " + i " : "i ") + "\"" + textIm + "\"" : "");
+                return new ValueModifier(rule, e, ei, null, d);
             }
             if (rule.Mode == OverrideMode.Transform)
                 throw new ModelException(rule.Origin + ": mode transform needs an expression of base (for example \"base + 0.01*lambda_um\"); the model is "
                     + spec.Describe() + ". Use mode add to add a " + spec.Kind + " model to the engine's value.");
             Func<double[], double[]> f;
-            if (string.Equals(category, "attenuation", StringComparison.OrdinalIgnoreCase))
+            if (IsAttenuation(category))
             {
                 var a = reg.Create<IAttenuation>("attenuation", spec) ?? throw new ModelException(rule.Origin + ": mode add needs an attenuation model with a value; kind " + spec.Kind + " has none.");
                 f = w => { var y = new double[w.Length]; a.Evaluate(w, y); return y; };
@@ -74,30 +107,41 @@ namespace UltrafastEngine.Models
                 var n = reg.Create<IRefractiveIndex>("index", spec) ?? throw new ModelException(rule.Origin + ": mode add needs an index model with a value; kind " + spec.Kind + " has none.");
                 f = w => { var y = new double[w.Length]; n.Evaluate(w, y); return y; };
             }
-            return new ValueModifier(rule, null, f, mode + " " + spec.Describe());
+            return new ValueModifier(rule, null, null, f, mode + " " + spec.Describe());
         }
 
-        /// <summary>Apply the rule in place: <paramref name="values"/> holds the base value at each <paramref name="omega"/> on entry.</summary>
-        public void Apply(double[] omega, double[] values)
+        /// <summary>Apply the rule in place: <paramref name="values"/> holds the base value (n or alpha) at each <paramref name="omega"/> on entry,
+        /// <paramref name="k"/> (index only, may be null) the base extinction coefficient. Both expressions see the values before this rule.</summary>
+        public void Apply(double[] omega, double[] values, double[] k = null)
         {
             int n = omega.Length;
-            double[] r;
-            if (_expr != null)
+            double[] r = null, ri = null;
+            if (IsExpression)
             {
                 var b = (double[])values.Clone();   // the expression may return the bound array itself (expr "base")
+                var kb = k != null ? (double[])k.Clone() : new double[n];
                 var l = new double[n]; var lu = new double[n]; var ln = new double[n]; var nu = new double[n];
                 for (int i = 0; i < n; i++) { l[i] = Wl.OmegaToLambdaM(omega[i]); lu[i] = l[i] * 1e6; ln[i] = l[i] * 1e9; nu[i] = omega[i] / (2 * Math.PI); }
-                var bind = new Dictionary<string, double[]> { { "omega", omega }, { "lambda", l }, { "lambda_um", lu }, { "lambda_nm", ln }, { "nu", nu }, { "base", b }, { "n_engine", b }, { "alpha_engine", b } };
-                r = _expr.Evaluate(bind, n);
+                var bind = new Dictionary<string, double[]> { { "omega", omega }, { "lambda", l }, { "lambda_um", lu }, { "lambda_nm", ln }, { "nu", nu }, { "base", b }, { "n_engine", b }, { "alpha_engine", b }, { "k_engine", kb } };
+                if (_expr != null) r = _expr.Evaluate(bind, n);
+                if (_exprIm != null) ri = _exprIm.Evaluate(bind, n);
             }
             else r = _model(omega);
-            if (Mode == OverrideMode.Transform) for (int i = 0; i < n; i++) values[i] = r[i];
-            else for (int i = 0; i < n; i++) values[i] += r[i];
+            if (r != null)
+            {
+                if (Mode == OverrideMode.Transform) for (int i = 0; i < n; i++) values[i] = r[i];
+                else for (int i = 0; i < n; i++) values[i] += r[i];
+            }
+            if (ri != null && k != null)
+            {
+                if (Mode == OverrideMode.Transform) for (int i = 0; i < n; i++) k[i] = ri[i];
+                else for (int i = 0; i < n; i++) k[i] += ri[i];
+            }
         }
 
-        internal static void ApplyAll(IReadOnlyList<ValueModifier> mods, double[] omega, double[] values)
+        internal static void ApplyAll(IReadOnlyList<ValueModifier> mods, double[] omega, double[] values, double[] k = null)
         {
-            for (int k = 0; k < mods.Count; k++) mods[k].Apply(omega, values);
+            for (int j = 0; j < mods.Count; j++) mods[j].Apply(omega, values, k);
         }
 
         internal static string Describe(string baseDescription, IReadOnlyList<ValueModifier> mods) =>
@@ -105,24 +149,38 @@ namespace UltrafastEngine.Models
     }
 
     /// <summary>A refractive index with add / transform modifiers applied to its base model. Use <see cref="Wrap"/>: the wrapper offers
-    /// <see cref="IAttenuation"/> (unchanged, from the base) and <see cref="ISmoothIndex"/> (the base's smooth part with the same
-    /// modifiers) exactly when the base does, so the frame of a gas with narrow lines stays on its smooth part.</summary>
+    /// <see cref="IAttenuation"/> when the base does (its attenuation unchanged) or when a modifier sets the imaginary part (then
+    /// alpha = 2 omega k / c from the modified k), and <see cref="ISmoothIndex"/> (the base's smooth part with the same modifiers) exactly
+    /// when the base does, so the frame of a gas with narrow lines stays on its smooth part.</summary>
     public class ModifiedIndex : IRefractiveIndex
     {
+        private const double C = PhysicalConstants.SpeedOfLightMPerS;
         public IRefractiveIndex Base { get; }
         public IReadOnlyList<ValueModifier> Modifiers { get; }
+        /// <summary>The attenuation k_engine is computed from (the material's attenuation before the modifiers), or null (k = 0).</summary>
+        public IAttenuation BaseAttenuation { get; }
+        /// <summary>True when a modifier sets the imaginary part: the wrapper's attenuation is then the modified one.</summary>
+        public bool ChangesAttenuation { get; }
 
-        protected ModifiedIndex(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods) { Base = b; Modifiers = mods; }
+        protected ModifiedIndex(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation, bool changesAttenuation)
+        {
+            Base = b; Modifiers = mods; BaseAttenuation = baseAttenuation; ChangesAttenuation = changesAttenuation;
+        }
 
-        public static IRefractiveIndex Wrap(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods)
+        /// <summary>Wrap <paramref name="b"/> with <paramref name="mods"/>. <paramref name="baseAttenuation"/> is the absorption the engine
+        /// would use with this index (the material's attenuation): it gives k_engine and, when no modifier sets k, nothing else.</summary>
+        public static IRefractiveIndex Wrap(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation = null) => WrapCore(b, mods, baseAttenuation, false);
+
+        private static IRefractiveIndex WrapCore(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation, bool frameOnly)
         {
             if (b == null) throw new ArgumentNullException(nameof(b));
             if (mods == null || mods.Count == 0) return b;
-            bool smooth = b is ISmoothIndex, att = b is IAttenuation;
-            if (smooth && att) return new SmoothAbsorbing(b, mods);
-            if (smooth) return new Smooth_(b, mods);
-            if (att) return new Absorbing(b, mods);
-            return new ModifiedIndex(b, mods);
+            bool changesK = !frameOnly && mods.Any(m => m.HasImaginary);
+            bool smooth = b is ISmoothIndex, att = b is IAttenuation || changesK;
+            if (smooth && att) return new SmoothAbsorbing(b, mods, baseAttenuation, changesK);
+            if (smooth) return new Smooth_(b, mods, baseAttenuation);
+            if (att) return new Absorbing(b, mods, baseAttenuation, changesK);
+            return new ModifiedIndex(b, mods, baseAttenuation, false);
         }
 
         public string Description => ValueModifier.Describe(Base.Description, Modifiers);
@@ -130,25 +188,52 @@ namespace UltrafastEngine.Models
         public void Evaluate(double[] omega, double[] nOut)
         {
             Base.Evaluate(omega, nOut);
-            ValueModifier.ApplyAll(Modifiers, omega, nOut);
+            ValueModifier.ApplyAll(Modifiers, omega, nOut, NeedsK ? BaseK(omega) : null);
+        }
+
+        private bool NeedsK => ChangesAttenuation || (BaseAttenuation != null && Modifiers.Any(m => m.IsExpression));
+
+        /// <summary>k_engine = alpha c / (2 omega) of the base attenuation (0 without one or at omega = 0).</summary>
+        private double[] BaseK(double[] omega)
+        {
+            var k = new double[omega.Length];
+            if (BaseAttenuation == null) return k;
+            BaseAttenuation.Evaluate(omega, k);
+            for (int i = 0; i < k.Length; i++) k[i] = omega[i] > 0 ? k[i] * C / (2 * omega[i]) : 0;
+            return k;
+        }
+
+        /// <summary>The power attenuation alpha = 2 omega k / c (1/m) of the modified complex index.</summary>
+        protected void EvaluateModifiedAttenuation(double[] omega, double[] alphaOut)
+        {
+            var n = new double[omega.Length];
+            Base.Evaluate(omega, n);
+            var k = BaseK(omega);
+            ValueModifier.ApplyAll(Modifiers, omega, n, k);
+            for (int i = 0; i < omega.Length; i++) alphaOut[i] = 2 * omega[i] * k[i] / C;
         }
 
         private class Absorbing : ModifiedIndex, IAttenuation
         {
-            public Absorbing(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods) : base(b, mods) { }
-            string IAttenuation.Description => ((IAttenuation)Base).Description;
-            void IAttenuation.Evaluate(double[] omega, double[] alphaPerMOut) => ((IAttenuation)Base).Evaluate(omega, alphaPerMOut);
+            public Absorbing(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation, bool changesK) : base(b, mods, baseAttenuation, changesK) { }
+            string IAttenuation.Description => ChangesAttenuation ? "2 omega k / c of " + Description : ((IAttenuation)Base).Description;
+            void IAttenuation.Evaluate(double[] omega, double[] alphaPerMOut)
+            {
+                if (ChangesAttenuation) EvaluateModifiedAttenuation(omega, alphaPerMOut);
+                else ((IAttenuation)Base).Evaluate(omega, alphaPerMOut);
+            }
         }
 
+        // the smooth (frame-reference) part gets the same modifiers with k_engine = 0: it only sets the frame velocity
         private sealed class Smooth_ : ModifiedIndex, ISmoothIndex
         {
-            public Smooth_(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods) : base(b, mods) { Smooth = Wrap(((ISmoothIndex)b).Smooth, mods); }
+            public Smooth_(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation) : base(b, mods, baseAttenuation, false) { Smooth = WrapCore(((ISmoothIndex)b).Smooth, mods, null, true); }
             public IRefractiveIndex Smooth { get; }
         }
 
         private sealed class SmoothAbsorbing : Absorbing, ISmoothIndex
         {
-            public SmoothAbsorbing(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods) : base(b, mods) { Smooth = Wrap(((ISmoothIndex)b).Smooth, mods); }
+            public SmoothAbsorbing(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation, bool changesK) : base(b, mods, baseAttenuation, changesK) { Smooth = WrapCore(((ISmoothIndex)b).Smooth, mods, null, true); }
             public IRefractiveIndex Smooth { get; }
         }
     }
@@ -181,6 +266,172 @@ namespace UltrafastEngine.Models
         {
             public Lines(IAttenuation b, IReadOnlyList<ValueModifier> mods) : base(b, mods) { }
             public IRefractiveIndex Smooth => ((ISmoothIndex)Base).Smooth;
+        }
+    }
+
+    /// <summary>Add / transform rules on a scalar property (n2). The model is a number (add only) or an expression of <c>base</c>,
+    /// <c>omega0</c> (rad/s) and <c>lambda0</c> (m), the carrier where the value is used: a scalar n2 may follow the carrier, but it is one
+    /// number per element (no n2(omega)).</summary>
+    public static class ScalarModifiers
+    {
+        public static readonly string[] Variables = { "base", "omega0", "lambda0" };
+
+        /// <summary>Apply <paramref name="rules"/> (in order) to <paramref name="value"/>; <paramref name="description"/> lists them.</summary>
+        public static double Resolve(double value, IReadOnlyList<OverrideRule> rules, double omega0, out string description)
+        {
+            var parts = new List<string>();
+            double lambda0 = omega0 > 0 ? 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / omega0 : double.NaN;
+            foreach (var rule in rules)
+            {
+                string mode = OverrideRule.ModeName(rule.Mode);
+                var spec = rule.Model ?? throw new ModelException(rule.Origin + ": an override in mode " + mode + " needs a model.");
+                double r;
+                if (string.Equals(spec.Kind, "expression", StringComparison.OrdinalIgnoreCase))
+                {
+                    string text = spec.Json.GetString("expr") ?? throw new ModelException(rule.Origin + ": an expression model needs \"expr\".");
+                    CompiledExpression e;
+                    try { e = CompiledExpression.Compile(text, Variables, spec.Params()); }
+                    catch (Exception ex) { throw new ModelException(rule.Origin + ": " + rule.Property + " " + mode + " expression: " + ex.Message, ex); }
+                    r = e.EvaluateScalar(new Dictionary<string, double> { { "base", value }, { "omega0", omega0 }, { "lambda0", lambda0 } });
+                    parts.Add(mode + " expression \"" + text + "\"");
+                }
+                else if (string.Equals(spec.Kind, "constant", StringComparison.OrdinalIgnoreCase) && rule.Mode == OverrideMode.Add)
+                {
+                    r = spec.GetRequired("value");
+                    parts.Add(mode + " " + r.ToString("G6", CultureInfo.InvariantCulture));
+                }
+                else if (rule.Mode == OverrideMode.Transform)
+                    throw new ModelException(rule.Origin + ": mode transform on " + rule.Property + " needs an expression of base, omega0 and lambda0 (for example \"base*1.1\"); the model is " + spec.Describe() + ".");
+                else
+                    throw new ModelException(rule.Origin + ": mode add on " + rule.Property + " takes a number or an expression of base, omega0 and lambda0; the model is " + spec.Describe() + ".");
+                value = rule.Mode == OverrideMode.Transform ? r : value + r;
+            }
+            description = string.Join(" + ", parts);
+            return value;
+        }
+    }
+
+    /// <summary>A position-dependent field (indexProfile, absorptionProfile, n2Scale, dopingProfile) with add / transform rules applied to
+    /// its base: the element's own profile or the winning replace rule, or the neutral value (0 for an index change or an absorption, 1 for
+    /// a scale or a doping factor). Add takes an expression (it may read <c>base</c>) or any field kind; transform an expression of
+    /// <c>base</c>, <c>x</c>, <c>y</c>, <c>z</c>, <c>r</c>, <c>theta</c>.</summary>
+    public sealed class ModifiedField : ISpatialField
+    {
+        public static readonly string[] Variables = { "x", "y", "z", "r", "theta", "base" };
+        private static readonly Regex UsesZ = new Regex(@"(?<![A-Za-z0-9_])z(?![A-Za-z0-9_])");
+
+        private sealed class Part { public OverrideRule Rule; public CompiledExpression Expr; public ISpatialField Field; public string Description; }
+        private readonly List<Part> _parts;
+        public ISpatialField Base { get; }
+        public bool DependsOnZ { get; }
+        public string Description => Base.Description + " + " + string.Join(" + ", _parts.Select(p => p.Description));
+
+        private ModifiedField(ISpatialField b, List<Part> parts, bool dz) { Base = b; _parts = parts; DependsOnZ = dz; }
+
+        public static ModifiedField Create(ISpatialField b, IReadOnlyList<OverrideRule> rules, ModelRegistry reg)
+        {
+            if (b == null) throw new ArgumentNullException(nameof(b));
+            var parts = new List<Part>(); bool dz = b.DependsOnZ;
+            foreach (var rule in rules)
+            {
+                string mode = OverrideRule.ModeName(rule.Mode);
+                var spec = rule.Model ?? throw new ModelException(rule.Origin + ": an override in mode " + mode + " needs a model.");
+                if (string.Equals(spec.Kind, "expression", StringComparison.OrdinalIgnoreCase))
+                {
+                    string text = spec.Json.GetString("expr") ?? throw new ModelException(rule.Origin + ": an expression model needs \"expr\".");
+                    CompiledExpression e;
+                    try { e = CompiledExpression.Compile(text, Variables, spec.Params()); }
+                    catch (Exception ex) { throw new ModelException(rule.Origin + ": " + rule.Property + " " + mode + " expression: " + ex.Message, ex); }
+                    dz |= UsesZ.IsMatch(text);
+                    parts.Add(new Part { Rule = rule, Expr = e, Description = mode + " expression \"" + text + "\"" });
+                }
+                else if (rule.Mode == OverrideMode.Transform)
+                    throw new ModelException(rule.Origin + ": mode transform on " + rule.Property + " needs an expression of base, x, y, z, r and theta (for example \"base*0.5\"); the model is "
+                        + spec.Describe() + ". Use mode add to add a " + spec.Kind + " field.");
+                else
+                {
+                    var f = reg.Create<ISpatialField>("field", spec) ?? throw new ModelException(rule.Origin + ": mode add needs a field with a value; kind " + spec.Kind + " has none.");
+                    dz |= f.DependsOnZ;
+                    parts.Add(new Part { Rule = rule, Field = f, Description = mode + " " + f.Description });
+                }
+            }
+            return new ModifiedField(b, parts, dz);
+        }
+
+        public void Evaluate(double[] x, double[] y, double[] z, double[] o)
+        {
+            int n = o.Length;
+            Base.Evaluate(x, y, z, o);
+            double[] r = null, th = null;
+            foreach (var p in _parts)
+            {
+                double[] v;
+                if (p.Expr != null)
+                {
+                    if (r == null) { r = new double[n]; th = new double[n]; for (int i = 0; i < n; i++) { r[i] = Math.Sqrt(x[i] * x[i] + y[i] * y[i]); th[i] = Math.Atan2(y[i], x[i]); } }
+                    var b = (double[])o.Clone();
+                    v = p.Expr.Evaluate(new Dictionary<string, double[]> { { "x", x }, { "y", y }, { "z", z }, { "r", r }, { "theta", th }, { "base", b } }, n);
+                }
+                else { v = new double[n]; p.Field.Evaluate(x, y, z, v); }
+                if (p.Rule.Mode == OverrideMode.Transform) for (int i = 0; i < n; i++) o[i] = v[i];
+                else for (int i = 0; i < n; i++) o[i] += v[i];
+            }
+        }
+    }
+
+    /// <summary>A delayed (Raman) response with add-mode responses: every part is scaled to unit integral on the sample times, and the sum
+    /// is divided by the number of parts, so the kernel has unit integral again (the engine normalises every Raman kernel to unit sum).
+    /// Each part enters with equal weight; the Raman fraction fR stays the base's. The anisotropic part h_b follows the same scales.</summary>
+    public sealed class ModifiedDelayedResponse : IVectorDelayedResponse
+    {
+        private readonly IDelayedResponse[] _parts;
+        public IDelayedResponse Base { get; }
+        public IReadOnlyList<IDelayedResponse> Added { get; }
+        public string Description => (Base?.Description ?? "none") + " + " + string.Join(" + ", Added.Select(a => "add " + a.Description)) + " (renormalised to unit integral)";
+
+        public ModifiedDelayedResponse(IDelayedResponse b, IReadOnlyList<IDelayedResponse> added)
+        {
+            Base = b; Added = added;
+            _parts = (b != null ? new[] { b } : new IDelayedResponse[0]).Concat(added.Where(a => a != null)).ToArray();
+            if (_parts.Length == 0) throw new ArgumentException("no delayed response to add", nameof(added));
+        }
+
+        public double AnisotropicFraction => _parts.Average(p => p is IVectorDelayedResponse v ? v.AnisotropicFraction : 0);
+
+        public double[] Evaluate(double[] t) => Combine(t, false);
+        public double[] EvaluateAnisotropic(double[] t) => Combine(t, true);
+
+        private double[] Combine(double[] t, bool anisotropic)
+        {
+            int n = t.Length;
+            var o = new double[n];
+            foreach (var p in _parts)
+            {
+                var h = p.Evaluate(t);
+                double s = Integral(t, h);
+                double sc = s > 0 ? 1.0 / (s * _parts.Length) : 1.0 / _parts.Length;
+                if (anisotropic)
+                {
+                    if (!(p is IVectorDelayedResponse v) || v.AnisotropicFraction == 0) continue;
+                    h = v.EvaluateAnisotropic(t);
+                }
+                for (int i = 0; i < n; i++) o[i] += h[i] * sc;
+            }
+            return o;
+        }
+
+        /// <summary>The integral of h over t: the sum times the step on an equally spaced axis (the engine's grids, as the kernel normalisation
+        /// does), the trapezoid rule otherwise (the planner's logarithmic axis).</summary>
+        private static double Integral(double[] t, double[] h)
+        {
+            int n = t.Length;
+            if (n < 2) return n == 1 ? h[0] : 0;
+            double dt = t[1] - t[0]; bool uniform = true;
+            for (int i = 2; i < n && uniform; i++) uniform = Math.Abs(t[i] - t[i - 1] - dt) <= 1e-9 * Math.Abs(dt);
+            double s = 0;
+            if (uniform) { for (int i = 0; i < n; i++) s += h[i]; return s * dt; }
+            for (int i = 1; i < n; i++) s += 0.5 * (h[i] + h[i - 1]) * (t[i] - t[i - 1]);
+            return s;
         }
     }
 }

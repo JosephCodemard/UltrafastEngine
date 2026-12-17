@@ -868,7 +868,7 @@ namespace UltrafastEngine.Gain
             s.SingleShotPumpS = c.Num(e, "pumpDurationS", j.GetObject("pump")?.GetDouble("pumpDurationS", double.NaN) ?? double.NaN);   // element key, or inside "pump"
             s.Ase = j.GetBool("ase", false); s.AseSeed = j.GetInt("aseSeed", 7);
             s.AseModel = AseSpec.FromJson(j["aseModel"]);
-            if (j.Has("dopingProfile")) s.Doping = c.Registry.Create<ISpatialField>("field", ModelSpec.FromJson(j["dopingProfile"], ModelSource.SystemData, origin + ".dopingProfile"));
+            s.Doping = c.Field(e, "dopingProfile", 1.0);   // the element's own profile or a replace rule, then add / transform rules (base 1)
             s.Properties = c.SpatialProperties(e);
             if (!amplifier)
             {

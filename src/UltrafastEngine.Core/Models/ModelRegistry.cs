@@ -155,7 +155,9 @@ namespace UltrafastEngine.Models
             r.Register<IRefractiveIndex>("index", "sellmeier", (s, _) => new SellmeierIndex(s.Json.GetDoubleArray("B"), s.Json.GetDoubleArray("C"), s.GetDouble("A", 1.0), s.Json.GetString("name")));
             r.Register<IRefractiveIndex>("index", "cauchy", (s, _) => new CauchyIndex(s.Json.GetDoubleArray("coefficients")));
             r.Register<IRefractiveIndex>("index", "table", (s, _) => new TableIndex(WavelengthsM(s), s.Json.GetDoubleArray("n")));
-            r.Register<IRefractiveIndex>("index", "expression", (s, _) => new ExpressionIndex(s.Json.GetRequiredString("expr", s.Origin), s.Params()));
+            r.Register<IRefractiveIndex>("index", "expression", (s, _) => s.Json.Has("exprIm")
+                ? (IRefractiveIndex)new ComplexExpressionIndex(s.Json.GetString("expr") ?? s.Json.GetString("exprRe") ?? throw new ModelException(s.Origin + ": an index expression needs \"expr\" (the real part n); \"exprIm\" gives k."), s.Json.GetString("exprIm"), s.Params())
+                : new ExpressionIndex(s.Json.GetRequiredString("expr", s.Origin), s.Params()));
             r.Register<IRefractiveIndex>("index", "callback", (s, reg) => new CallbackIndex(s.Json.GetString("name"), reg.GetCallback<IndexCallback>(s.Json.GetString("name"), s.Origin)));
             r.Register<IRefractiveIndex>("index", "ciddor", (s, _) => new CiddorAirIndex(s.GetDouble("temperatureC", 20), s.GetDouble("pressurePa", 101325), s.GetDouble("humidity", 0), s.GetDouble("co2ppm", 450)));
             r.Register<IRefractiveIndex>("index", "gas", (s, _) => new GasIndex(s.Json.GetRequiredString("species", s.Origin), s.GetDouble("pressureBar", 1.0), s.GetDouble("temperatureK", 293.15)));

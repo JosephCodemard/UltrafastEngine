@@ -2,6 +2,14 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Override modes for the complex index, n2, field profiles and the Raman response**
+- New: a complex index, `{"kind": "expression", "expr": ..., "exprIm": ...}` (k, positive = absorption): the material absorbs alpha = 2 omega k / c and the index is also its attenuation. In an index override in `add` / `transform` mode `exprIm` adds to or sets k, and the expressions read `k_engine`; without `exprIm` k is unchanged.
+- New: `n2` (material or element) takes `add` (a number or an expression) and `transform` (an expression of `base`, `omega0`, `lambda0`); a material rule acts at the run's carrier, an element rule at the element's. n2 stays one number per element.
+- New: `indexProfile`, `absorptionProfile`, `n2Scale` and `dopingProfile` take `add` and `transform` (variables `x`, `y`, `z`, `r`, `theta`, `base`); the base is the element's profile, or 0 / 1 without one. `dopingProfile` now also takes replace rules.
+- New: `raman` takes `add`: the parts are scaled to unit integral and averaged (equal weight, fR unchanged).
+- Changed: a number in `transform` mode, a table added to n2, `exprIm` on an attenuation and a `kind: none` Raman in `add` mode are errors that say what works. Schema: `model:index` kind `expression` declared (`expr`, `exprRe`, `exprIm`, `params`).
+- New tests `OverrideModeExtendedTests` (6); `OverrideModeTests.UnsupportedMode_IsAnErrorListingTheSupportedModes` now checks `kerrAnisotropy` instead of `n2`.
+
 **Override modes add and transform for a material's index and attenuation**
 - New: an override on a material `index` or `attenuation` takes `"mode": "add"` (the engine's value plus the model: a constant, a table, any index or attenuation kind, or an expression) or `"mode": "transform"` (an expression of `base`, the engine's own value; `n_engine` is an alias for an index, `alpha_engine` for an attenuation), for example `n_engine + lambda_um*0.01`. The value is the winning replace rule (or the default) with every add / transform rule applied in order: system file before run spec, then file order. A modified index keeps the frame of an index with narrow lines and the absorption of a Kramers-Kronig model, and replaces traced group delay as a replaced index does. The provenance reads `<base> + <mode> <model>`, and each such rule gives the warning `User override active: TARGET / PROPERTY (mode, origin) ...` once (`Models/Modifiers.cs`; [Models](docs/reference/models.md#modes)).
 - Changed: a mode that a property does not take is an error that lists its modes (transform on `timeResponse` or `filter`; add on `n2` and every other property, which was silently a replace on a material or matched nothing on an element); an unknown mode name is an error (it was read as replace). The schema's `override.mode` gains `transform`; the Python builder `override(..., mode="transform")` returns the typed `Override`.

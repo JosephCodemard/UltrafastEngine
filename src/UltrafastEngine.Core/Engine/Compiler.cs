@@ -535,6 +535,7 @@ namespace UltrafastEngine.Engine
             MaterialLookup = n => GetMaterial(c, n),
             NumFn = (e, k, f) => Num(c, e, k, f), StrFn = (e, k, f) => Str(c, e, k, f), FindFn = (e, k) => Find(c, e, k),
             PropertiesFn = e => ReadSpatialProperties(c, e),
+            FieldFn = (e, k, neutral) => ResolveField(c, e, k, neutral, out _, out _),
             TrackedFn = n => TrackedBeam(c, n),
             TrackFn = () => c.Track,
             SetTrackFn = t => c.Track = t,
@@ -657,18 +658,104 @@ namespace UltrafastEngine.Engine
                 var top = rules.OrderBy(r => r.Source).ThenBy(r => r.Order).Last();
                 (string Value, ModelSource Source, string Origin) had = m.Provenance.TryGetValue(prop, out var p0) ? p0 : (prop == "index" ? m.Index.Description : m.Attenuation?.Description ?? "none", ModelSource.MaterialDefault, "built-in library");
                 string desc;
-                if (prop == "index") { m.Index = ModifiedIndex.Wrap(m.Index, mods); desc = m.Index.Description; }
+                if (prop == "index")
+                {
+                    // k_engine comes from the material's attenuation; an "exprIm" makes the modified index the material's absorption
+                    // (alpha = 2 omega k / c), as a replace-mode index that gives both n and alpha does (MaterialLibrary.Apply)
+                    m.Index = ModifiedIndex.Wrap(m.Index, mods, m.Attenuation);
+                    desc = m.Index.Description;
+                    if (m.Index is ModifiedIndex mi && mi.ChangesAttenuation)
+                    {
+                        m.Attenuation = (IAttenuation)m.Index;
+                        var srcA = had.Source > top.Source ? had.Source : top.Source;
+                        m.Provenance["attenuation"] = (m.Attenuation.Description, srcA, string.Join("; ", rules.Where(r => mods[rules.IndexOf(r)].HasImaginary).Select(r => r.Origin)));
+                    }
+                }
                 else { m.Attenuation = ModifiedAttenuation.Wrap(m.Attenuation, mods); desc = m.Attenuation.Description; }
                 // the modified value takes the highest source of its parts: a modified index from an override beats traced group-delay data
                 var src = had.Source > top.Source ? had.Source : top.Source;
                 m.Provenance[prop] = (desc, src, string.Join("; ", new[] { had.Origin }.Concat(rules.Select(r => r.Origin))));
-                foreach (var r in rules)
+                foreach (var r in rules) WarnModifier(c, r, "material " + (m.Name ?? name), desc);
+            }
+            // n2: one number at the run's carrier (lambda0 / omega0 of the input pulse; an element rule sees the element's carrier)
+            {
+                var rules = c.Ov.FindModifiers("material", name, null, "n2");
+                if (rules.Count > 0)
                 {
-                    c.Used.Add(r);
-                    if (c.ModifierWarned.Add(r))
-                        c.Out.Warnings.Add("User override active: " + r.Target + " / " + r.Property + " (" + OverrideRule.ModeName(r.Mode) + ", " + r.Origin + ") on material " + (m.Name ?? name) + ": " + desc + ".");
+                    double w0 = c.Out.RequestedOmega0 > 0 ? c.Out.RequestedOmega0 : c.Omega0;
+                    (string Value, ModelSource Source, string Origin) had = m.Provenance.TryGetValue("n2", out var p0) ? p0 : (m.N2.ToString("G4", CultureInfo.InvariantCulture) + " m^2/W", ModelSource.MaterialDefault, "built-in library");
+                    m.N2 = ScalarModifiers.Resolve(m.N2, rules, w0, out string how);
+                    var top = rules.Last();
+                    string desc = m.N2.ToString("G6", CultureInfo.InvariantCulture) + " m^2/W (" + had.Value + " + " + how + ")";
+                    m.Provenance["n2"] = (desc, had.Source > top.Source ? had.Source : top.Source, string.Join("; ", new[] { had.Origin }.Concat(rules.Select(r => r.Origin))));
+                    foreach (var r in rules) WarnModifier(c, r, "material " + (m.Name ?? name), desc);
                 }
             }
+            // raman in add mode: the added kernels and the material's own, each at unit integral, averaged (fR stays the material's)
+            {
+                var rules = c.Ov.FindModifiers("material", name, null, "raman");
+                if (rules.Count > 0)
+                {
+                    m.Raman = AddDelayedResponses(c, m.Raman, rules);
+                    var top = rules.Last();
+                    (string Value, ModelSource Source, string Origin) had = m.Provenance.TryGetValue("raman", out var p0) ? p0 : ("", ModelSource.MaterialDefault, "built-in library");
+                    string desc = m.Raman.Description + ", fR = " + m.RamanFraction.ToString("G3", CultureInfo.InvariantCulture);
+                    m.Provenance["raman"] = (desc, had.Source > top.Source ? had.Source : top.Source, string.Join("; ", new[] { had.Origin }.Concat(rules.Select(r => r.Origin))));
+                    foreach (var r in rules) WarnModifier(c, r, "material " + (m.Name ?? name), desc);
+                }
+            }
+        }
+
+        /// <summary>Mark an add / transform rule used and give its one "User override active" warning.</summary>
+        private static void WarnModifier(Ctx c, OverrideRule r, string where, string desc)
+        {
+            c.Used.Add(r);
+            if (c.ModifierWarned.Add(r))
+                c.Out.Warnings.Add("User override active: " + r.Target + " / " + r.Property + " (" + OverrideRule.ModeName(r.Mode) + ", " + r.Origin + ") on " + where + ": " + desc + ".");
+        }
+
+        /// <summary>A Raman response with add-mode responses (<see cref="ModifiedDelayedResponse"/>).</summary>
+        private static IDelayedResponse AddDelayedResponses(Ctx c, IDelayedResponse b, IReadOnlyList<OverrideRule> rules)
+        {
+            var added = new List<IDelayedResponse>();
+            foreach (var r in rules)
+            {
+                if (r.Model == null || r.RawValue.Kind == JsonKind.Bool) throw new ModelException(r.Origin + ": mode add on raman needs a delayed-response model (for example {\"kind\": \"dampedOscillator\", ...}).");
+                var h = c.Reg.Create<IDelayedResponse>("delayedResponse", r.Model) ?? throw new ModelException(r.Origin + ": mode add on raman needs a delayed-response model with a kernel; kind " + r.Model.Kind + " has none.");
+                added.Add(h);
+            }
+            return added.Count == 0 ? b : new ModifiedDelayedResponse(b, added);
+        }
+
+        /// <summary>A scalar element property with the add / transform rules of that element applied (n2; the carrier of the element).</summary>
+        private static double ResolveScalar(Ctx c, SystemElement e, string property, double value, ref ModelSource src, out string how)
+        {
+            how = null;
+            var rules = c.Ov.FindModifiers("element", e.Id, e.Type, property);
+            if (rules.Count == 0) return value;
+            value = ScalarModifiers.Resolve(value, rules, c.Omega0, out how);
+            var top = rules.Last();
+            if (top.Source > src) src = top.Source;
+            foreach (var r in rules) WarnModifier(c, r, "element " + e.Id, value.ToString("G6", CultureInfo.InvariantCulture) + " (" + how + ")");
+            return value;
+        }
+
+        /// <summary>A position-dependent field of an element (indexProfile, absorptionProfile, n2Scale, dopingProfile): the winning replace
+        /// rule or the element's own key, then the add / transform rules on top; base <paramref name="neutral"/> when neither gives one.
+        /// Null when there is nothing at all.</summary>
+        private static ISpatialField ResolveField(Ctx c, SystemElement e, string key, double neutral, out ModelSource src, out string origin)
+        {
+            var spec = Model(c, e, key, out src);
+            origin = spec?.Origin;
+            var f = spec != null ? c.Reg.Create<ISpatialField>("field", spec) : null;
+            var rules = c.Ov.FindModifiers("element", e.Id, e.Type, key);
+            if (rules.Count == 0) return f;
+            f = ModifiedField.Create(f ?? new ConstantField(neutral), rules, c.Reg);
+            var top = rules.Last();
+            if (spec == null || top.Source > src) src = top.Source;
+            origin = string.Join("; ", new[] { origin }.Where(x => x != null).Concat(rules.Select(r => r.Origin)));
+            foreach (var r in rules) WarnModifier(c, r, "element " + e.Id, f.Description);
+            return f;
         }
 
         // ================================================================================== overrides helpers
@@ -683,9 +770,10 @@ namespace UltrafastEngine.Engine
         private static double Num(Ctx c, SystemElement e, string property, double fallback, out ModelSource src)
         {
             var r = Find(c, e, property);
-            if (r != null) { src = r.Source; return r.RawValue.AsDouble(); }
-            src = e.Json.Has(property) ? ModelSource.SystemData : ModelSource.EngineDefault;
-            return e.Json.GetDouble(property, fallback);
+            double v;
+            if (r != null) { src = r.Source; v = r.RawValue.AsDouble(); }
+            else { src = e.Json.Has(property) ? ModelSource.SystemData : ModelSource.EngineDefault; v = e.Json.GetDouble(property, fallback); }
+            return ResolveScalar(c, e, property, v, ref src, out _);   // add / transform rules (n2 only: OverrideRule.SupportedModes)
         }
 
         private static double Num(Ctx c, SystemElement e, string property, double fallback) => Num(c, e, property, fallback, out _);
@@ -1385,7 +1473,12 @@ namespace UltrafastEngine.Engine
             bool n2InElement = n2r == null && e.Json.Has("n2");   // the element's own n2 (documented: overrides the material's)
             if (n2r != null) med.N2 = n2r.RawValue.AsDouble();
             else if (n2InElement) med.N2 = e.Json.GetDouble("n2", med.N2);
-            c.Out.Provenance.Record("element:" + e.Id, "n2", med.N2.ToString("G4", CultureInfo.InvariantCulture) + " m^2/W", n2r?.Source ?? (n2InElement ? ModelSource.SystemData : (m.Provenance.TryGetValue("n2", out var np) ? np.Source : ModelSource.MaterialDefault)), n2r?.Origin ?? (n2InElement ? "element " + e.Id : "material " + m.Name));
+            var n2Src = n2r?.Source ?? (n2InElement ? ModelSource.SystemData : (m.Provenance.TryGetValue("n2", out var np) ? np.Source : ModelSource.MaterialDefault));
+            // element add / transform rules, at this element's carrier; a fibre's own material already has them (CompilerFiber reads n2 with Num)
+            string n2How = null;
+            bool fibreN2 = n2r == null && m.Name != null && m.Name.StartsWith("fiber:", StringComparison.Ordinal);
+            if (!fibreN2) med.N2 = ResolveScalar(c, e, "n2", med.N2, ref n2Src, out n2How);
+            c.Out.Provenance.Record("element:" + e.Id, "n2", med.N2.ToString("G4", CultureInfo.InvariantCulture) + " m^2/W" + (n2How != null ? " (" + n2How + ")" : ""), n2Src, n2r?.Origin ?? (n2InElement ? "element " + e.Id : "material " + m.Name));
             // cubic anisotropy of the electronic Kerr response: element > override > material; orientation from the element
             var kar = Find(c, e, "kerrAnisotropy");
             med.KerrAnisotropy = kar != null ? kar.RawValue.AsDouble() : e.Json.Has("kerrAnisotropy") ? e.Json.GetDouble("kerrAnisotropy", 0) : m.KerrAnisotropy;
@@ -1414,6 +1507,14 @@ namespace UltrafastEngine.Engine
                 if (med.Raman == null) med.RamanFraction = 0;
             }
             if (e.Json.Has("fR") && med.Raman != null) med.RamanFraction = e.Json.GetDouble("fR", med.RamanFraction);   // the element's own Raman fraction
+            {
+                var ramanAdds = c.Ov.FindModifiers("element", e.Id, e.Type, "raman");   // add-mode Raman responses of this element (fR unchanged)
+                if (ramanAdds.Count > 0)
+                {
+                    med.Raman = AddDelayedResponses(c, med.Raman, ramanAdds);
+                    foreach (var r in ramanAdds) WarnModifier(c, r, "element " + e.Id, med.Raman.Description + ", fR = " + med.RamanFraction.ToString("G3", CultureInfo.InvariantCulture));
+                }
+            }
             var ssr = Find(c, e, "selfSteepening");
             if (ssr != null) med.EnableSelfSteepening = ssr.RawValue.AsBool();
             else if (e.Json.Has("selfSteepening")) med.EnableSelfSteepening = e.Json.GetBool("selfSteepening", med.EnableSelfSteepening);   // the element's own switch (fibres pass theirs on)
@@ -1577,10 +1678,9 @@ namespace UltrafastEngine.Engine
         {
             ISpatialField F(string key)
             {
-                var spec = Model(c, e, key, out var src);
-                if (spec == null) return null;
-                var f = c.Reg.Create<ISpatialField>("field", spec);
-                c.Out.Provenance.Record("element:" + e.Id, key, f.Description, src, spec.Origin);
+                var f = ResolveField(c, e, key, key == "n2Scale" ? 1.0 : 0.0, out var src, out var origin);
+                if (f == null) return null;
+                c.Out.Provenance.Record("element:" + e.Id, key, f.Description, src, origin);
                 return f;
             }
             var p = new SpatialProperties { IndexChange = F("indexProfile"), Absorption = F("absorptionProfile"), N2Scale = F("n2Scale") };
@@ -2266,6 +2366,10 @@ namespace UltrafastEngine.Engine
         internal Func<SystemElement, SpatialProperties> PropertiesFn;
         /// <summary>The element's position-dependent properties (indexProfile, absorptionProfile, n2Scale), or null.</summary>
         public SpatialProperties SpatialProperties(SystemElement e) => PropertiesFn(e);
+        internal Func<SystemElement, string, double, ISpatialField> FieldFn;
+        /// <summary>A position-dependent field key of the element (e.g. dopingProfile) with its replace, add and transform overrides; base
+        /// <paramref name="neutral"/> when only add / transform rules give one; null when there is none.</summary>
+        public ISpatialField Field(SystemElement e, string key, double neutral) => FieldFn(e, key, neutral);
         public double Num(SystemElement e, string key, double fallback) => NumFn(e, key, fallback);
         internal Func<JsonObject, string, bool, CompiledElement> CompileFn;
         /// <summary>Compile a nested element (e.g. inside an oscillator cavity); its id becomes "prefix.id".</summary>

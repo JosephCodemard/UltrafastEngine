@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1317 tests** in 144 classes. **991** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **41** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1323 tests** in 145 classes. **996** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **41** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -111,6 +111,7 @@ Every C# test of the engine: **1317 tests** in 144 classes. **991** of them chec
 | [Fitting plugin: nonlinear operators (kerr, freeCarriers)](#nonlinearoperatortests) | `NonlinearOperatorTests` | 6 | 5 |
 | [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 5 | 5 |
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 11 | 8 |
+| [Overrides: complex index, n2, field profiles and Raman in add / transform mode](#overridemodeextendedtests) | `OverrideModeExtendedTests` | 6 | 5 |
 | [Overrides: modes add and transform on index and attenuation](#overridemodetests) | `OverrideModeTests` | 9 | 6 |
 | [Pedestal decomposition](#pedestaldecompositiontests) | `PedestalDecompositionTests` | 9 | 9 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
@@ -1909,6 +1910,19 @@ Regressions from the open-bug sweep.
 | `SequentialSplitter_FedBeamOutsideTheGrid_IsReportedAndBooked_NotRenormalised` | -- | -- |
 | `SpectrumArrays_AreInGridUnits_AndTheLabelsSayHowToConvert` | Parseval for the engine's unnormalised DFT: E = sum \|A_k\|^2 dt / N = (1/2 pi) integral \|A dt\|^2 d omega; output_ax_* / output_spectrum are in grid units, not sqrt(W) and not per unit omega | 1e-9 |
 | `TiltedPlate_WithoutBeam_HasTheRefractedColoursGdd_AndMatchesTheTrackedBeam` | plane-wave phase of a tilted plate: k_z d with k_z = (w/c) sqrt(n^2 - sin^2 theta), plus the air path to the plane normal to the beam | 1e-4 |
+
+## OverrideModeExtendedTests
+
+Overrides: complex index, n2, field profiles and Raman in add / transform mode.
+
+| test | reference | tolerance |
+|---|---|---|
+| `ComplexIndex_ExprIm_GivesBeerLambert_InReplaceAddAndTransform` | Beer-Lambert for a complex index n + i k: \|t(omega)\|^2 = exp(-4 pi k L / lambda), alpha = 2 omega k / c | 1e-12 per spectral sample |
+| `FieldAdd_OnAnElementWithoutProfile_StartsFromTheNeutralValue` | Beer-Lambert exp(-alpha L) for a uniform added absorption (base 0) | 1e-12 |
+| `FieldTransform_WithBaseIdentity_EqualsNoOverride_InASpatialRun` | identity: transform "base" on indexProfile, absorptionProfile and n2Scale returns the element's own profiles | 1e-15 of the peak field |
+| `N2_AddAndTransform_ScaleTheBIntegral` | B = (omega0 / c) n2 I L for pure SPM without dispersion: linear in n2, so B(n2 + dn2) / B(n2) = (n2 + dn2) / n2 | 1e-12 |
+| `RamanAdd_GivesAUnitIntegralKernel_TheMeanOfTheParts` | kernel normalisation: every Raman kernel has unit integral on the grid; add gives (K_base + K_added) / 2 | 1e-12 |
+| `UnsupportedModeOrModel_IsAnErrorThatSaysWhatWorks` | -- | -- |
 
 ## OverrideModeTests
 

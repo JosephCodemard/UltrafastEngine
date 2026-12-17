@@ -189,6 +189,26 @@ namespace UltrafastEngine.Materials
         }
     }
 
+    /// <summary>A complex index n + i k from two expressions in omega, lambda (m), lambda_um, lambda_nm, nu (Hz): <c>expr</c> gives n,
+    /// <c>exprIm</c> the extinction coefficient k (positive = absorption, E ~ e^{-i omega t}). As an attenuation it gives the power
+    /// absorption coefficient alpha = 2 omega k / c (1/m), so a material with this index absorbs exp(-4 pi k L / lambda).
+    /// JSON: <c>{"kind":"expression","expr":"1.45","exprIm":"1e-6"}</c></summary>
+    public sealed class ComplexExpressionIndex : IRefractiveIndex, IAttenuation
+    {
+        private readonly ExpressionIndex _re, _im;
+        public ComplexExpressionIndex(string expr, string exprIm, IReadOnlyDictionary<string, double> p) { _re = new ExpressionIndex(expr, p); _im = new ExpressionIndex(exprIm, p); }
+        public string Description => _re.Description + " + i " + _im.Description;
+        string IAttenuation.Description => "2 omega k / c, k = " + _im.Description;
+        public void Evaluate(double[] omega, double[] nOut) => _re.Evaluate(omega, nOut);
+        /// <summary>The extinction coefficient k at each frequency.</summary>
+        public void EvaluateK(double[] omega, double[] kOut) => _im.Evaluate(omega, kOut);
+        void IAttenuation.Evaluate(double[] omega, double[] alphaPerMOut)
+        {
+            _im.Evaluate(omega, alphaPerMOut);
+            for (int i = 0; i < omega.Length; i++) alphaPerMOut[i] *= 2 * omega[i] / Wl.C;
+        }
+    }
+
     /// <summary>Index from a registered <see cref="IndexCallback"/> (C#, Python or C).</summary>
     public sealed class CallbackIndex : IRefractiveIndex
     {

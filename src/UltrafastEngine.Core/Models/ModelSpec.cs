@@ -77,7 +77,7 @@ namespace UltrafastEngine.Models
             string kind = o.GetString("kind");
             if (string.IsNullOrEmpty(kind))
             {
-                if (o.Has("expr")) kind = "expression";
+                if (o.Has("expr") || o.Has("exprIm")) kind = "expression";
                 else if (o.Has("callback")) { kind = "callback"; o.Set("name", o.GetString("callback")); }
                 else if (o.Has("value")) kind = "constant";
                 else throw new JsonException(origin + ": model object needs a \"kind\" (or \"expr\" / \"callback\" / \"value\").");
@@ -216,13 +216,20 @@ namespace UltrafastEngine.Models
             }
         }
 
-        /// <summary>The modes a property takes: index and attenuation (material) take replace, add and transform; timeResponse and filter
-        /// take replace and add; every other property takes replace only.</summary>
+        /// <summary>Properties that take replace, add and transform: a material's index and attenuation, n2 (material or element) and the
+        /// position-dependent fields of an element.</summary>
+        private static readonly string[] AllModes = { "index", "attenuation", "n2", "indexProfile", "absorptionProfile", "n2Scale", "dopingProfile" };
+        /// <summary>Properties that take replace and add: an added time response, filter or Raman (delayed) response.</summary>
+        private static readonly string[] ReplaceAdd = { "timeResponse", "filter", "raman" };
+
+        /// <summary>The modes a property takes: index, attenuation, n2 and the fields (indexProfile, absorptionProfile, n2Scale,
+        /// dopingProfile) take replace, add and transform; timeResponse, filter and raman take replace and add; every other property
+        /// takes replace only.</summary>
         public static OverrideMode[] SupportedModes(string property)
         {
-            if (string.Equals(property, "index", StringComparison.OrdinalIgnoreCase) || string.Equals(property, "attenuation", StringComparison.OrdinalIgnoreCase))
+            if (AllModes.Any(p => string.Equals(p, property, StringComparison.OrdinalIgnoreCase)))
                 return new[] { OverrideMode.Replace, OverrideMode.Add, OverrideMode.Transform };
-            if (string.Equals(property, "timeResponse", StringComparison.OrdinalIgnoreCase) || string.Equals(property, "filter", StringComparison.OrdinalIgnoreCase))
+            if (ReplaceAdd.Any(p => string.Equals(p, property, StringComparison.OrdinalIgnoreCase)))
                 return new[] { OverrideMode.Replace, OverrideMode.Add };
             return new[] { OverrideMode.Replace };
         }

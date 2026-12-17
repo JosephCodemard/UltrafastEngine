@@ -63,7 +63,7 @@ namespace UltrafastEngine.Schema
                 .Str("property", "Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, enabled, ...)", required: true)
                 .P("value", ParamType.Any, "", "New value (numbers may carry a unit string: \"2.2E-20 m^2/W\")")
                 .P("model", ParamType.Any, "", "New model (an object with kind, an expression, or \"@callback\")")
-                .Enum("mode", new[] { "replace", "add", "transform" }, "replace (the model is the value); add (the model is added: an extra time response or filter, or base + model for a material index or attenuation); transform (an expression of base, the engine's own value: material index and attenuation). Another mode on a property is an error that lists its modes", "replace")
+                .Enum("mode", new[] { "replace", "add", "transform" }, "replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, n2 or field profile); transform (an expression of base, the engine's own value: index, attenuation, n2, indexProfile, absorptionProfile, n2Scale, dopingProfile). Another mode on a property is an error that lists its modes", "replace")
                 .Str("source", "Provenance label").Str("origin", "Provenance detail"));
 
             add(new ComponentSpec("run", "", "A run: the pulse, the instruments and numerical settings.").DocAt("reference/run-spec.md")

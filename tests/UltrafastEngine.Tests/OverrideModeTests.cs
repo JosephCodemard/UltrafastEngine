@@ -168,8 +168,8 @@ namespace UltrafastEngine.Tests
             Assert.True(m != null && m.Contains("mode \"transform\" is not supported for timeResponse") && m.Contains("Supported modes: replace, add."), "timeResponse transform: " + m);
             m = Message(O("target", "element:b", "property", "filter", "mode", "transform", "model", O("kind", "constant", "value", 0.5)));
             Assert.True(m != null && m.Contains("Supported modes: replace, add."), "filter transform: " + m);
-            m = Message(O("target", "material:FusedSilica", "property", "n2", "mode", "add", "value", 1e-21));
-            Assert.True(m != null && m.Contains("Supported modes: replace."), "n2 add (until n2 takes modifiers): " + m);
+            m = Message(O("target", "material:FusedSilica", "property", "kerrAnisotropy", "mode", "add", "value", 0.1));
+            Assert.True(m != null && m.Contains("Supported modes: replace."), "kerrAnisotropy add: " + m);
             m = Message(O("target", "material:FusedSilica", "property", "index", "mode", "multiply", "value", 2.0));
             Assert.True(m != null && m.Contains("Modes: replace, add, transform."), "unknown mode: " + m);
             m = Message(O("target", "material:FusedSilica", "property", "index", "mode", "transform", "value", 1.5));

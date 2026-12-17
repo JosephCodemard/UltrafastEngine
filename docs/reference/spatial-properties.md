@@ -40,6 +40,19 @@ A callback receives whole arrays of points (one z per call) and must return one 
 once per element if they do not depend on z, otherwise at every step. An expression depends on z when the token `z` appears
 in it; a table when its axes contain `z`; a callback always counts as z-dependent, so it is called at every step.
 
+**Overrides.** The four field keys (with gain `dopingProfile`) take override rules in every mode: `replace` gives a new
+profile, `add` adds a field (any kind, or an expression that may read `base`) and `transform` is an expression of
+`base`, `x`, `y`, `z`, `r` and `theta`. The base is the element's own profile, or 0 (`indexProfile`,
+`absorptionProfile`) or 1 (`n2Scale`, `dopingProfile`) when the element has none
+([Models: modes](models.md#modes)):
+
+```jsonc
+"overrides": [
+  { "target": "element:rod", "property": "indexProfile", "mode": "add", "model": "-1e-6*(r/1e-3)^2" },
+  { "target": "element:rod", "property": "n2Scale", "mode": "transform", "model": "base*0.9" }
+]
+```
+
 **Thickness-derived scale.** A spatial `bulk` piece with curved faces gets an `n2Scale` of t(x, y) / d from its faces, t = d - sag_front + sag_back
 (clamped at 0 with a warning), so the Kerr phase follows the glass thickness across the beam ([curved faces](components.md#curved-faces)). It is a
 static profile and multiplies a scale you give.

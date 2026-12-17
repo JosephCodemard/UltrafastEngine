@@ -2424,7 +2424,7 @@ One override (docs/reference/models.md#overrides).
 | `property` | string |  |  | Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, enabled, ...) **Required.** |
 | `value` | any |  |  | New value (numbers may carry a unit string: "2.2E-20 m^2/W") |
 | `model` | any |  |  | New model (an object with kind, an expression, or "@callback") |
-| `mode` | `"replace"` \| `"add"` \| `"transform"` |  | replace | replace (the model is the value); add (the model is added: an extra time response or filter, or base + model for a material index or attenuation); transform (an expression of base, the engine's own value: material index and attenuation). Another mode on a property is an error that lists its modes |
+| `mode` | `"replace"` \| `"add"` \| `"transform"` |  | replace | replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, n2 or field profile); transform (an expression of base, the engine's own value: index, attenuation, n2, indexProfile, absorptionProfile, n2Scale, dopingProfile). Another mode on a property is an error that lists its modes |
 | `source` | string |  |  | Provenance label |
 | `origin` | string |  |  | Provenance detail |
 
@@ -3052,6 +3052,17 @@ Constant index.
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `value` | number |  |  | Index |
+
+### index / `expression`
+
+n from an expression in omega, lambda, lambda_um, lambda_nm, nu and params; with exprIm a complex index n + i k (absorption alpha = 2 omega k / c). In an add / transform override the expressions also read base (n_engine) and k_engine. More: [models.md#complex-index](models.md#complex-index)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `expr` | string |  |  | Real part n (an override in add / transform mode: the added amount or the new n) |
+| `exprRe` | string |  |  | Alternative name of expr |
+| `exprIm` | string |  |  | Imaginary part k, the extinction coefficient (positive = absorption); without it k is unchanged |
+| `params` | object |  |  | Named constants used in the expressions |
 
 ### index / `refractiveindex`
 

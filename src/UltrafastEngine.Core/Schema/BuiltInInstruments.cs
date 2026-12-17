@@ -278,6 +278,10 @@ namespace UltrafastEngine.Schema
             add(new ComponentSpec("model:index", "sellmeier", "Sellmeier: n^2 = A + sum B lambda^2 / (lambda^2 - C) (lambda in um, C in um^2).").DocAt(D + "kinds-per-category")
                 .Arr("B", "", "B coefficients").Arr("C", "um^2", "C coefficients").Num("A", "", "Constant term", "1"));
             add(new ComponentSpec("model:index", "constant", "Constant index.").Num("value", "", "Index"));
+            add(new ComponentSpec("model:index", "expression", "n from an expression in omega, lambda, lambda_um, lambda_nm, nu and params; with exprIm a complex index n + i k (absorption alpha = 2 omega k / c). In an add / transform override the expressions also read base (n_engine) and k_engine.").DocAt(D + "complex-index")
+                .Str("expr", "Real part n (an override in add / transform mode: the added amount or the new n)").Str("exprRe", "Alternative name of expr")
+                .Str("exprIm", "Imaginary part k, the extinction coefficient (positive = absorption); without it k is unchanged")
+                .Free("params", ParamType.Object, "Named constants used in the expressions"));
             add(new ComponentSpec("model:index", "refractiveindex", "A refractiveindex.info page (bundled, imported, a file, or ULTRAFAST_RII_PATH).").DocAt("reference/materials.md#refractiveindexinfo-pages")
                 .Str("page", "Page name (\"main/SiO2/Malitson\") or file").Str("file", "YAML file (alternative)")
                 .Num("pressureBar", "bar", "Gas pressure (density scaling from the page's SPECS)").Num("temperatureK", "K", "Temperature")

@@ -193,6 +193,11 @@ is 2 cm⁻¹ on one of thirteen modes. The default fR of 0.18 is the value commo
 
 Molecular gases have their rotational Raman response as an anisotropic tensor response instead ([Gases](gases.md)).
 
+**Overrides.** A `raman` override in `add` mode adds a delayed response to the material's or the element's own; the
+parts are scaled to unit integral and averaged, so the kernel keeps unit sum and fR stays the base's
+([Models: modes](models.md#modes)). An `n2` override in `add` or `transform` mode changes the one n2 of an element; it
+may follow the carrier through `lambda0` / `omega0`, but the engine has no n2(ω) across the spectrum of a pulse.
+
 **Sampling.** Every kernel is sampled on the time grid and normalised there to unit sum, so the delayed fraction is
 exactly fR whatever the step (an analytic normalisation is off by a few % when the step is not much smaller than the
 12 fs oscillation). On a grid whose step is longer than 0.5 fs the response is evaluated on a finer sub-grid and
