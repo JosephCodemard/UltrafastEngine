@@ -7,7 +7,8 @@
 //                            compile and grid, so the 46 copies of a multipass mirror solve the stack once.
 //   CoatingNonlinearSegment  one configured coating: Stack (null: a table route that the caller solves, TableSolver), N2 (n2M2PerW: a number or by
 //                            layer / material), Carriers, SelfSteepening, AoiDeg, IsP, Transmission (a face: TransmissionWeights, Level 1 carriers
-//                            only), Key (cache identity), Area (the beam area and its source);
+//                            only), Key (cache identity), Perturbation (what perturbs the stack's materials, also in the cache keys;
+//                            static PerturbationFingerprint(stack)), Area (the beam area and its source);
 //                            test switches DepthPanelsPerHalfPeriod, InstantaneousFields, HigherOrder, DepthCacheBytes, DepthFieldLimitBytes.
 //     CoatingSolution Solve(PulseField p, ICoatingSegmentHost host)
 //     PulseField Run(PulseField p, ICoatingSegmentHost host, ActiveContext ctx, double sign, bool kerrOnly, out double absorbedJ)
@@ -163,7 +164,35 @@ namespace UltrafastEngine.Physics
         public static string Fingerprint(FrequencyGrid g) => string.Join("|", g.N, g.DTime.ToString("R", CultureInfo.InvariantCulture),
             g.OmegaCenter.ToString("R", CultureInfo.InvariantCulture), g.ReportOmega.ToString("R", CultureInfo.InvariantCulture));
 
-        private string CacheKey(FrequencyGrid g) => Key + "#" + (IsP ? "p" : "s") + (Transmission ? "#T" : "") + "#" + AoiDeg.ToString("R", CultureInfo.InvariantCulture) + "#" + Fingerprint(g);
+        /// <summary>The perturbation of the stack's materials (override rules on their index, attenuation and n2, with every number of the rule) as
+        /// text, part of the cache keys: two coatings with the same spec whose layers are perturbed differently never share an entry. Set by the
+        /// creator from <see cref="PerturbationFingerprint"/>; "" when nothing is perturbed.</summary>
+        public string Perturbation { get; set; } = "";
+
+        /// <summary>What perturbs the materials of <paramref name="s"/> (layers, incident medium, substrate): each material's index and attenuation
+        /// descriptions, its n2, the full JSON of every add / transform rule on it and the provenance of its values. Reads no index value, so it
+        /// never calls user code.</summary>
+        public static string PerturbationFingerprint(FilmStack s)
+        {
+            if (s == null) return "";
+            string Rules(IEnumerable<Models.ValueModifier> mods) => string.Join(",", mods.Select(m => m.Rule == null ? m.Description
+                : m.Rule.Target + "/" + m.Rule.Property + "/" + Models.OverrideRule.ModeName(m.Rule.Mode) + "/" + (m.Rule.Model?.Json?.ToJson(false) ?? m.Rule.RawValue?.ToJson(false) ?? "")));
+            string One(Material m)
+            {
+                if (m == null) return "-";
+                var parts = new List<string> { m.Name ?? "", m.Index?.Description ?? "", m.Attenuation?.Description ?? "", m.N2.ToString("R", CultureInfo.InvariantCulture) };
+                if (m.Index is Models.ModifiedIndex mi) parts.Add("index:" + Rules(mi.Modifiers));
+                if (m.Attenuation is Models.ModifiedAttenuation ma) parts.Add("attenuation:" + Rules(ma.Modifiers));
+                foreach (var kv in m.Provenance.OrderBy(x => x.Key, StringComparer.Ordinal)) parts.Add(kv.Key + "=" + kv.Value.Value + "@" + kv.Value.Source);
+                return string.Join("~", parts);
+            }
+            var distinct = new List<Material>();
+            foreach (var m in new[] { s.Incident, s.Substrate }.Concat(s.Layers.Select(l => l.Material))) if (m != null && !distinct.Any(x => ReferenceEquals(x, m))) distinct.Add(m);
+            // by position: which layer has which material, then each distinct material once
+            return string.Join(",", s.Layers.Select(l => distinct.FindIndex(x => ReferenceEquals(x, l.Material)))) + "|" + string.Join("|", distinct.Select(One));
+        }
+
+        private string CacheKey(FrequencyGrid g) => Key + (string.IsNullOrEmpty(Perturbation) ? "" : "#perturbation:" + Perturbation) + "#" + (IsP ? "p" : "s") + (Transmission ? "#T" : "") + "#" + AoiDeg.ToString("R", CultureInfo.InvariantCulture) + "#" + Fingerprint(g);
 
         /// <summary>The coating's numbers on the pulse's grid (cached per compile and grid: identical copies solve the stack once).</summary>
         public CoatingSolution Solve(PulseField p, ICoatingSegmentHost host)

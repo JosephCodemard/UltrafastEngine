@@ -121,10 +121,12 @@ namespace UltrafastEngine.Engine
             // name gives another key
             string key = o.ToString() + "|" + stack.Description + "|" + string.Join(";", fs.Layers.Select((x, l) => fs.LayerNames[l] + ":" + x.Material.Name + ":" + x.ThicknessM.ToString("R", CultureInfo.InvariantCulture) + IndexFingerprint(x.Material, c.Omega0)))
                 + "|" + incident.Name + IndexFingerprint(incident, c.Omega0) + "|" + substrate.Name + IndexFingerprint(substrate, c.Omega0) + (transmission ? "|T" : "");
+            // and the perturbation of the materials (override rules with their numbers): the index samples above miss a change elsewhere in the band
+            string perturbation = CoatingNonlinearSegment.PerturbationFingerprint(fs);
             CoatingNonlinearSegment Make(bool p) => new CoatingNonlinearSegment
             {
                 Stack = () => fs, N2 = n2Spec, Carriers = carriers, SelfSteepening = o.GetBool("selfSteepening", true), AoiDeg = aoiRad * 180 / Math.PI, IsP = p,
-                Key = key, Area = Area, Transmission = transmission,
+                Key = key, Perturbation = perturbation, Area = Area, Transmission = transmission,
                 SinglePolarisationAdvice = transmission ? "a polariser before the element, or a pulse that is s or p polarised at this face" : "a polariser before the mirror, or a pulse that is s or p polarised at this surface",
             };
             var seg = new CoatingFaceSegment { ElementId = e.Id, S = Make(false), P = Make(true), Basis = basis, CompileKey = (object)c.Run ?? c.Sys, HasCarriers = carriers != null, KeyPath = keyNl, Transmission = transmission };

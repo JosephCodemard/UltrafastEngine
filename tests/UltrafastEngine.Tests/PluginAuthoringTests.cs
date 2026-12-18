@@ -102,6 +102,21 @@ namespace UltrafastEngine.Tests
             Assert.True(SchemaGenerator.SystemSchema().GetObject("definitions").Has("element.attenuator"), "plugin element in the schema");
         }
 
+        // a plugin loaded in the process (here the sample, by the other tests of this class) must not leak into the schemas generated for the
+        // shipped plugins: SchemaTests.CommittedSchemasAndReference_AreUpToDate runs in the same process
+        [Test(Category = "plugins")]
+        public void SamplePlugin_StaysOutOfTheShippedSchemas_AndIsInTheFullOnes()
+        {
+            EnsureLoaded();
+            Assert.Equal("my-plugin", ModelRegistry.CreateDefault().KindOrigin("index", "flatIndex"), "the kind is recorded under the plugin's id");
+            var shipped = new[] { "core", "fitting", "zemax", "ao" };
+            string sys = SchemaGenerator.SystemSchema(shipped).ToJson(false), run = SchemaGenerator.RunSchema(shipped).ToJson(false);
+            Assert.False(sys.Contains("flatIndex") || run.Contains("flatIndex"), "model kind of the sample left out");
+            Assert.False(sys.Contains("\"attenuator\""), "element of the sample left out");
+            Assert.True(SchemaGenerator.SystemSchema(shipped.Concat(new[] { "my-plugin" })).ToJson(false).Contains("flatIndex"), "asked for: included");
+            Assert.True(SchemaGenerator.SystemSchema().ToJson(false).Contains("flatIndex"), "no filter: every loaded plugin");
+        }
+
         [Test(Category = "plugins", Reference = "a frequency-independent index has no dispersion: GDD of a slab = 0 (fused silica at 1030 nm: about 19 fs^2 per mm)", Tolerance = "1e-12, 1e-3 fs^2")]
         public void FlatIndexModelKind_IsCreatedFromJson_AndEvaluatesToTheValue()
         {

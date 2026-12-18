@@ -658,6 +658,8 @@ that cheaper without changing the answer.
   start, the constraint rounds of a [shape-metric fit](#shape-metrics-terms-and-constraints) and a Python loop over similar fits reuse each other's work. A hit returns the
   numbers a cold run computes: a warm fit equals the cold fit bit for bit. Least recently used entries are dropped above the size bound.
   Evaluations whose full result is needed (the final report, the Jacobian runs that feed the predictions, fits with shape terms) are always simulated.
+  A fit whose system or run refers to a callback (a model function, a callback model or signal, a user element) does not use the cache: user code
+  may give other values for the same JSON. The note `callback: not cached: ...` says so ([Callbacks and caches](../reference/models.md#callbacks-and-caches)).
   A plugin model that changes its behaviour under the same name inside one process is not noticed: restart, or call `WarmStartCache.Shared.Clear()`.
 
 The device test (`FittingBatchTests.Batch_OnADevice_ConditionsShareLaunches_AndEqualSequential`) ran on PoCL (OpenCL on the CPU); it also runs on CUDA when a CUDA device is present.

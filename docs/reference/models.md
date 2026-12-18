@@ -268,8 +268,8 @@ index. The variables arrive as a list (`names`, `values`, `lengths`) in the fixe
 
 **Threads.** The engine may call a function from several threads at once (a parallel study, the transverse grid): a C#
 or C function must be reentrant. Python functions run one at a time (the interpreter lock). Each run has its own copy
-of the registered functions, so registering on one run does not reach another. The result of a function cannot be
-cached between runs.
+of the registered functions, so registering on one run does not reach another. The result of a function is never
+cached between runs ([Callbacks and caches](#callbacks-and-caches)).
 
 ### Signals
 <span id="signal"></span>
@@ -400,6 +400,32 @@ say why.
 **Threads.** The time-varying part is computed from state that does not change during the element, so a spatial (transverse) run
 gives the same result with one thread and with many. A time-dependent model function is user code and must be reentrant.
 
+### Callbacks and caches
+
+The caches that skip repeated work are keyed by content: the same JSON gives the same result. A callback breaks that rule,
+because its values come from your code and may change between two calls with the same JSON. So the engine never caches
+what a callback gives:
+
+* An element is **volatile** when its own JSON, or a rule addressed to it (`element:ID`), refers to a callback: a model
+  function or an older callback (`"@name"`, `{"kind": "callback"}`), a user element, or a callback signal named in an
+  expression. A callback in a `material:` or `type:` rule, in the materials, the environment or the pulse can reach any
+  element, so then every element is volatile.
+* Studies: the node cache of a branched system neither stores nor reuses a volatile element, nor anything it feeds; the
+  elements upstream of it are still reused. The prefix cache of a sequential system does not restart after a volatile
+  element (it restarts at the first one, or not at all). The point cache (`cache`) is off. The study notes say so with a
+  note that starts `callback: not cached` and names the elements or rules.
+* Fits: the warm-start cache of the fitting plugin is off, with the same note.
+* Expressions, tables and constant signals are pure functions of the JSON: they stay cached. The signals in force are part
+  of every node key, so a changed signal (in the JSON, or set in code) never returns a stale element run.
+* Nonlinear coatings: the per-compile caches of a coating's solution and depth fields are keyed by the coating, the grid and
+  the full rules that perturb the materials of its stack, so two coatings whose layers are perturbed differently never share
+  an entry.
+
+**Reentrancy.** A study runs its points in parallel (`parallel`), and the transverse grid runs its points on several
+threads: a C# or C function may be called from several threads at once and must be reentrant (no shared state written
+without a lock). With a pure function, a parallel study gives the same rows as a serial one, bit for bit. Python functions
+run one at a time (the interpreter lock); a callback signal is sampled on the calling thread.
+
 ### Provenance
 
 Every resolved value is recorded in `provenance.json` (written with `outputs.json`) and in
@@ -459,6 +485,13 @@ may also list the lower-priority candidates it shadowed (`shadowed`) and, for a 
   Raman kernel; an old `IndexCallback` still works and a function of the same name is found first; a function inside a
   parallel study gives the rows of the expression; a transform with an old delegate and the (s, p) flag are errors
   (`ModelFunctionTests`). Python `Run.function` against the expression, complex and (s, p) returns (`test_callbacks.py`).
+* Callbacks and caches: a study with an expression override reuses 22 element runs from the node cache and gives the rows of
+  the full study (1e-12); the same override as a C# model function gives the same rows, reuses only the element upstream of
+  it and notes `callback: not cached`; a C# callback before the varied element turns the prefix cache off, and the parallel
+  study equals the serial one bit for bit; a signal changed in code reuses no element run and equals a fresh run (1e-12), and a
+  study over a signal value equals the full study; the coating cache key holds the rule parameters (`CallbackCacheTests`).
+  A spatial run with a time-varying index gives the same field with 1 and with all threads
+  (`TimeVaryingIndexTests.SpatialGrid_OneThreadEqualsManyThreads`).
 
 ## Limits
 

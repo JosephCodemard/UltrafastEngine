@@ -58,7 +58,18 @@ namespace UltrafastEngine.Models
         {
             if (!_factories.TryGetValue(category, out var t)) _factories[category] = t = new Dictionary<string, Func<ModelSpec, ModelRegistry, object>>(StringComparer.OrdinalIgnoreCase);
             t[kind] = (s, r) => factory(s, r);
+            if (_registeringOrigin != null) _kindOrigins[category + ":" + kind] = _registeringOrigin;
+            else _kindOrigins.Remove(category + ":" + kind);
         }
+
+        // the plugin whose configurator is registering kinds now (null: the core or user code)
+        private string _registeringOrigin;
+        private readonly Dictionary<string, string> _kindOrigins = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The id of the plugin that registered <paramref name="kind"/> of <paramref name="category"/> through
+        /// <see cref="AddDefaultConfigurator"/> (PluginContext.RegisterModels), or null for a built-in kind or one registered by code.
+        /// The schema generators use it to leave out the kinds of plugins they were not asked for.</summary>
+        public string KindOrigin(string category, string kind) => _kindOrigins.TryGetValue(category + ":" + kind, out var o) ? o : null;
 
         public IEnumerable<string> KindsFor(string category) =>
             _factories.TryGetValue(category, out var t) ? t.Keys.OrderBy(k => k) : Enumerable.Empty<string>();
@@ -134,6 +145,7 @@ namespace UltrafastEngine.Models
             foreach (var kv in _callbacks) r._callbacks[kv.Key] = kv.Value;
             foreach (var kv in _functions) r._functions[kv.Key] = kv.Value;
             foreach (var n in _carrierResolved) r._carrierResolved.Add(n);
+            foreach (var kv in _kindOrigins) r._kindOrigins[kv.Key] = kv.Value;
             r.Signals = Signals;
             return r;
         }
@@ -142,16 +154,23 @@ namespace UltrafastEngine.Models
         private static readonly object _defaultLock = new object();
         private static ModelRegistry _default;
 
-        private static readonly List<Action<ModelRegistry>> _configurators = new List<Action<ModelRegistry>>();
+        private static readonly List<(Action<ModelRegistry> Configure, string Origin)> _configurators = new List<(Action<ModelRegistry>, string)>();
 
-        /// <summary>Plugins: add models to every default registry (applied now to the cached default and to all later forks).</summary>
-        public static void AddDefaultConfigurator(Action<ModelRegistry> configure)
+        /// <summary>Plugins: add models to every default registry (applied now to the cached default and to all later forks).
+        /// <paramref name="origin"/> is the plugin id the kinds are recorded under (<see cref="KindOrigin"/>).</summary>
+        public static void AddDefaultConfigurator(Action<ModelRegistry> configure, string origin = null)
         {
             lock (_defaultLock)
             {
-                _configurators.Add(configure);
-                if (_default != null) configure(_default);
+                _configurators.Add((configure, origin));
+                if (_default != null) _default.Configure(configure, origin);
             }
+        }
+
+        private void Configure(Action<ModelRegistry> configure, string origin)
+        {
+            _registeringOrigin = origin;
+            try { configure(this); } finally { _registeringOrigin = null; }
         }
 
         /// <summary>A registry with every built-in kind (and every plugin model) registered. Returns a fresh fork each call.</summary>
@@ -163,7 +182,7 @@ namespace UltrafastEngine.Models
                 if (_default == null)
                 {
                     _default = new ModelRegistry(); BuiltInModels.RegisterAll(_default);
-                    foreach (var c in _configurators) c(_default);
+                    foreach (var c in _configurators) _default.Configure(c.Configure, c.Origin);
                 }
                 return _default.Fork();
             }

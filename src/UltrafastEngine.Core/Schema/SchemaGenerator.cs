@@ -305,7 +305,19 @@ namespace UltrafastEngine.Schema
         private static List<string> ModelKinds(string category)
         {
             var fromSpecs = OptionRegistry.InCategory("model:" + category).Select(s => s.Name).ToList();
-            try { fromSpecs.AddRange(ModelRegistry.CreateDefault().KindsFor(category)); } catch { }
+            // kinds registered at run time: the core's and those of the first-party plugins always; another plugin's (a user's, or a test's
+            // sample plugin) only when the generator was asked for that plugin's origin, so a plugin loaded in the process does not leak into
+            // the shipped schemas
+            try
+            {
+                var reg = ModelRegistry.CreateDefault();
+                foreach (var k in reg.KindsFor(category))
+                {
+                    string origin = reg.KindOrigin(category, k);
+                    if (_origins == null || origin == null || _origins.Contains(origin) || Plugins.PluginManager.FirstPartyIds.Contains(origin, StringComparer.OrdinalIgnoreCase)) fromSpecs.Add(k);
+                }
+            }
+            catch { }
             return fromSpecs.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
         }
     }

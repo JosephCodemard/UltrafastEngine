@@ -96,6 +96,8 @@ time trace, which a study output does not give.
 * **Whole arrays** (`arrayOutputs`): `["spec/spectrum"]` keeps an instrument's array per point in `study.npz`, with one row per point. Give `output` to write it. [Example 34](../examples/Diagnostics/modelled-instruments/README.md) builds a FROG trace this way.
 * **Prefix caching** (`prefixCache`, default true): when every varied parameter acts on elements after some index,
   each point restarts there from the nominal run's pulse instead of recomputing the elements before. In a Branched system a node cache replaces the restart, and `prefixCache` only controls whether finished nodes are reused.
+  What a callback gives is never cached: the restart and the node cache stop at an element that uses one, the point cache is off,
+  and a note starting `callback: not cached` says so ([Callbacks and caches](models.md#callbacks-and-caches)).
 * `parallel` runs points at the same time (each run also uses multiple cores for its FFTs).
 * **Device ensembles** (`"ensemble"`, default on with a GPU back-end): when the run's `compute.backend` is `cuda`, `opencl` or `auto` with a
   device, the points of a batch run together, and their 1-D envelope elements are integrated as one ensemble, up to `ensemble` points (default

@@ -97,24 +97,29 @@ namespace UltrafastEngine.Plugins.Fitting
         private ICoatingSegmentHost Host => new TransformSegmentHost(Context, Index);
 
         /// <summary>The core segment of this operator as its JSON reads now (fit values may change between evaluations).</summary>
-        private CoatingNonlinearSegment Segment() => new CoatingNonlinearSegment
+        private CoatingNonlinearSegment Segment()
         {
-            Stack = HasStack ? (Func<FilmStack>)(() =>
+            var stack = HasStack && !Spec.Has("gammaTable") ? Stack() : null;
+            return new CoatingNonlinearSegment
             {
-                if (Spec.Has("gammaTable")) throw new JsonException("transform coating: give \"stack\" or \"gammaTable\", not both");
-                return Stack();
-            }) : null,
-            TableSolver = HasStack ? null : (Func<FrequencyGrid, CoatingSolution>)FromTables,
-            N2 = Spec.Has("n2M2PerW") ? Spec["n2M2PerW"] : null,
-            Carriers = Carriers,
-            SelfSteepening = SelfSteepening,
-            AoiDeg = Num("aoiDeg", 0),
-            IsP = IsP,
-            Key = Spec.ToString(),
-            Area = p => { double a = BeamArea.For(this, p, out string src); return Tuple.Create(a, src); },
-            DepthPanelsPerHalfPeriod = DepthPanelsPerHalfPeriod, InstantaneousFields = InstantaneousFields, HigherOrder = HigherOrder,
-            DepthCacheBytes = DepthCacheBytes, DepthFieldLimitBytes = DepthFieldLimitBytes,
-        };
+                Stack = HasStack ? (Func<FilmStack>)(() =>
+                {
+                    if (Spec.Has("gammaTable")) throw new JsonException("transform coating: give \"stack\" or \"gammaTable\", not both");
+                    return stack;
+                }) : null,
+                TableSolver = HasStack ? null : (Func<FrequencyGrid, CoatingSolution>)FromTables,
+                N2 = Spec.Has("n2M2PerW") ? Spec["n2M2PerW"] : null,
+                Carriers = Carriers,
+                SelfSteepening = SelfSteepening,
+                AoiDeg = Num("aoiDeg", 0),
+                IsP = IsP,
+                Key = Spec.ToString(),
+                Perturbation = CoatingNonlinearSegment.PerturbationFingerprint(stack),
+                Area = p => { double a = BeamArea.For(this, p, out string src); return Tuple.Create(a, src); },
+                DepthPanelsPerHalfPeriod = DepthPanelsPerHalfPeriod, InstantaneousFields = InstantaneousFields, HigherOrder = HigherOrder,
+                DepthCacheBytes = DepthCacheBytes, DepthFieldLimitBytes = DepthFieldLimitBytes,
+            };
+        }
 
         /// <summary>The coating's numbers on the pulse's grid (cached per compile and grid: identical copies solve the stack once).</summary>
         public CoatingSolution Solve(PulseField p) => Segment().Solve(p, Host);

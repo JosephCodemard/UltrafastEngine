@@ -116,7 +116,7 @@ namespace UltrafastEngine.Plugins
         }
 
         /// <summary>Models (index, timeResponse, filter, beam, ...) added to every default model registry.</summary>
-        public void RegisterModels(Action<ModelRegistry> configure) => ModelRegistry.AddDefaultConfigurator(configure);
+        public void RegisterModels(Action<ModelRegistry> configure) => ModelRegistry.AddDefaultConfigurator(configure, Plugin?.Id);
 
         public void RegisterInstrumentHook(IInstrumentHook hook) => PluginManager.InstrumentHooks.Add(hook);
         public void RegisterRunMode(IRunMode mode) => PluginManager.RunModes.Add(mode);

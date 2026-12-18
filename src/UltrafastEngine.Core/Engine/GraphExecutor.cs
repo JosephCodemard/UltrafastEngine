@@ -3,7 +3,7 @@
 //   partial class Executor
 //     void RunGraph(ExecutionState st)     every stage in order; fills res.Output, res.At["id#port"], res.Graph
 //   class GraphCache                       what elements gave, by a key of everything upstream, for studies
-//     int Hits; bool Store
+//     int Hits; bool Store                 an element that uses a callback (CallbackUse) and everything it feeds have no key: never cached
 //
 // Each element's input ports hold queues of packets. An element takes what is queued, merged where the packets are coherent
 // and fit a window, runs once per packet through RunElement (the same code a Sequential system uses), and delivers each output
@@ -47,9 +47,11 @@ namespace UltrafastEngine.Engine
     {
         private const int MaxPackets = 2000;
 
-        /// <summary>The key of each element outside loops: a hash of its JSON, what feeds it, and the run. Same key, same output.</summary>
-        private static Dictionary<string, string> NodeKeys(CompiledRun cr)
+        /// <summary>The key of each element outside loops: a hash of its JSON, what feeds it, the run and the signals in force. Same key, same output.
+        /// An element that uses a callback (<see cref="CallbackUse"/>) gets no key, and so neither does anything it feeds: user code is never cached.</summary>
+        internal static Dictionary<string, string> NodeKeys(CompiledRun cr)
         {
+            var callbacks = CallbackUse.Of(cr.System, cr.Run);
             var keys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var sysJson = cr.System.ToJson(); sysJson.Remove("elements");
             var runJson = (JsonObject)JsonValue.Parse(cr.Run.Raw.ToJson(false));
@@ -71,11 +73,16 @@ namespace UltrafastEngine.Engine
                 }
                 runJson.Set("overrides", shared);
             }
-            string global = sysJson.ToJson(false) + runJson.ToJson(false);
+            // the signals in force, as parsed (a signal set in code, not in the JSON, still changes every key)
+            var signals = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (var sg in cr.System.Signals) signals[sg.Name] = sg.Fingerprint();
+            foreach (var sg in cr.Run?.Signals ?? new List<SignalSpec>()) signals[sg.Name] = sg.Fingerprint();
+            string global = sysJson.ToJson(false) + runJson.ToJson(false) + "|signals:" + string.Join(";", signals.Values);
             foreach (var stage in cr.Graph.Stages)
             {
                 if (stage.Loop != null) continue;
                 string id = stage.Ids[0];
+                if (callbacks.Uses(id)) continue;
                 var sources = cr.Graph.Edges.Where(e => string.Equals(e.To, id, StringComparison.OrdinalIgnoreCase)).OrderBy(e => e.ToPort, StringComparer.Ordinal).ToList();
                 if (sources.Any(e => !keys.ContainsKey(e.From))) continue;
                 var el = cr.System.Elements.First(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));

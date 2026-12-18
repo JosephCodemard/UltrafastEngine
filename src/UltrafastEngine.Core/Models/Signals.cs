@@ -20,6 +20,7 @@
 //     static SignalSpec FromJson(string name, JsonValue v, ModelSource source, string origin)
 //     static List<SignalSpec> ParseAll(JsonObject signals, ModelSource source, string origin)
 //     static string[] Keys                                       the keys of a signal object (declared as "signal" in Schema/BuiltInOptions.cs)
+//     string Fingerprint()                                       everything that decides the values, as text (study node cache keys)
 //   sealed class Signal         a compiled signal (constant, table, expression: pure and thread-safe; callback: user code)
 //     double[] Evaluate(double[] t); string ToC(string argument)  C source for a device kernel (constant, expression) or null
 //   sealed class SignalSet : ISignalResolver   immutable after Build
@@ -85,6 +86,16 @@ namespace UltrafastEngine.Models
         public double Default { get; private set; }
         public ModelSource Source { get; private set; }
         public string Origin { get; private set; }
+
+        /// <summary>Everything that decides the signal's values, as text (the study node cache keys hold it, so a changed signal changes the key).
+        /// Numbers are written round-trip; a callback is named only: its values are user code and are never cached.</summary>
+        public string Fingerprint()
+        {
+            string R(double v) => v.ToString("R", CultureInfo.InvariantCulture);
+            string Arr(double[] a) => a == null ? "-" : string.Join(",", a.Select(R));
+            string Map(IReadOnlyDictionary<string, double> m) => m == null ? "-" : string.Join(",", m.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + "=" + R(kv.Value)));
+            return string.Join("|", Name, Kind, Time, R(Value), Arr(TimesS), Arr(Values), Outside, R(PeriodS), Expr ?? "-", Map(Params), CallbackName ?? "-", Map(Elements), R(Default));
+        }
 
         /// <summary>The keys of a signal object.</summary>
         public static readonly string[] Keys = { "kind", "time", "value", "timesS", "values", "outside", "periodS", "expr", "params", "name", "elements", "default" };

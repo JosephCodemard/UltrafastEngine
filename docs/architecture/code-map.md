@@ -47,9 +47,10 @@ Paths are under `src/UltrafastEngine.Core/` unless stated. Line counts change; u
 | file | main classes | what it does |
 |---|---|---|
 | `Engine/Executor.cs` | `Executor`, `ElementRecord` | `Execute`; `RunElement` runs one element on one pulse (Pre is split where a nonlinear coating segment runs: `CompiledElement.FaceSegments`); instruments; `ProfilesInUse` (`outputs.keepProfiles: "used"` drops unread profiles) |
-| `Engine/CompilerCoatingNonlinear.cs` | `Compiler` (`AddCoatingNonlinear`) | `coating.nonlinear` on a mirror or an interface in reflection, or on a face in transmission: reads and checks the keys (layer indices mirrored for a back face), the beam area, builds the s and p segments (cache key with index fingerprints) and a `FaceSegmentSlot` before the surface's term in Pre or Post |
+| `Engine/CompilerCoatingNonlinear.cs` | `Compiler` (`AddCoatingNonlinear`) | `coating.nonlinear` on a mirror or an interface in reflection, or on a face in transmission: reads and checks the keys (layer indices mirrored for a back face), the beam area, builds the s and p segments (cache key with index fingerprints and the perturbation fingerprint of the stack's materials, `CoatingNonlinearSegment.PerturbationFingerprint`) and a `FaceSegmentSlot` before the surface's term in Pre or Post |
 | `Engine/CoatingFaceSegment.cs` | `FaceSegmentSlot`, `CoatingFaceSegment`, `CoreSegmentHost` | a nonlinear coating on a surface: where it runs in Pre or Post, s or p from the pulse at the surface, the planner's B per watt (`BPerW`), `Execute` / `Invert` (backward: Kerr with -n2), the record host |
-| `Engine/GraphExecutor.cs` | `Executor` (partial), `GraphCache` | `RunGraph`: queues at ports, loops, the graph budget, the study node cache |
+| `Engine/GraphExecutor.cs` | `Executor` (partial), `GraphCache` | `RunGraph`: queues at ports, loops, the graph budget, the study node cache (keys hold the parsed signals; an element that uses a callback, and what it feeds, has no key) |
+| `Engine/CallbackUse.cs` | `CallbackUse` | which elements of a run use user code (a model function, a callback model or signal, a user element; `Of(system, run)` from the JSON alone): the node, prefix, point and fit warm-start caches skip them with the note `callback: not cached` |
 | `Engine/MultiPort.cs` | `BeamPacket`, `Packets`, `MergeContext`, `SplitterCoefficients`, `BeamSplitterElement`, `BeamTiltElement`, `DelayTerm` | beams at ports; how packets merge, with mode overlap; the splitter family (parametric, or complex coefficients r, t, r', t' of a coating stack with its absorption booked) |
 | `Engine/CompilerSplitterCoating.cs` | `Compiler` (`ReadSplitterCoating`, `SplitterSubstrate`, `CompileChirpedMirrorCoating`) | a `coating` on a splitter (r, t from the medium side, r', t' from the substrate side, s and p onto x and y) or on a chirped mirror (r^bounces, `BounceCoating`); a coating together with a parametric ratio key is an error naming both |
 | `Engine/PathLedger.cs` | `PathLedger` | carrier phase, delay and totals of one path; the carried Kerr-lensed beam |
@@ -58,7 +59,7 @@ Paths are under `src/UltrafastEngine.Core/` unless stated. Line counts change; u
 | `Engine/MeasuredField.cs` | `MeasuredFieldElement` | the `measuredField` element: the beam replaced by a measured spectrum, a phase and an energy |
 | `Engine/AuxBeams.cs` | `AuxBeamSpec`, `VirtualInput` | beams on ports with no beamline |
 | `Engine/TailLedger.cs` | `TailLedger` | delayed light outside the main window |
-| `Engine/Studies.cs` | `Studies`, `StudySpec` | scans and optimisation: frozen grid (union over the range ends), prefix cache, point cache (`cache`), instruments skipped when unused |
+| `Engine/Studies.cs` | `Studies`, `StudySpec` | scans and optimisation: frozen grid (union over the range ends), prefix cache, point cache (`cache`), instruments skipped when unused; callbacks turn the point cache off and stop the prefix before them |
 | `Specs/Fidelity.cs` | `FidelityPlan`, `Fidelity` | the run-level `fidelity` bundles (applied in `RunSpec.FromJson`) and the unreliability warnings after a run |
 | `Numerics/Fp32Emulation.cs` | `Fp32EmulatedBackend` | `cpu-fp32`: nonlinear operator in single precision, for the FP32 study |
 | `Engine/PartialCoherence.cs` | `PartialCoherence` | a run over coherent modes |

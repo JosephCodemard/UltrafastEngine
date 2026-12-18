@@ -225,6 +225,22 @@ namespace UltrafastEngine.Engine
             }
             int parallel = LimitParallel(spec.Parallel, run.Threads, run.MemoryLimitBytes, nominal.Compiled.Memory?.TotalBytes ?? 0, res.Notes);
             int first = spec.PrefixCache && spec.FreezeGrid && !branched ? FirstAffected(system, spec.Parameters) : 0;
+            // user code (callbacks) is never cached: the prefix stops before the first element that uses one, the point cache is off, and
+            // the node cache gives such an element (and what it feeds) no key (CallbackUse, docs/reference/models.md#callbacks-and-caches)
+            var callbacks = CallbackUse.Of(system, run);
+            if (callbacks.Any)
+            {
+                var what = new List<string>();
+                if (cache != null) what.Add("the node cache runs these elements and everything they feed at every point");
+                if (first > 0)
+                {
+                    int volatileAt = system.Elements.FindIndex(e => callbacks.Uses(e.Id));
+                    if (volatileAt >= 0 && volatileAt < first) { first = volatileAt; what.Add(first > 0 ? "the prefix cache restarts at element #" + first + " (" + system.Elements[first].Id + ")" : "the prefix cache is off"); }
+                }
+                if (spec.CacheDir != null) what.Add("the point cache is off");
+                if (what.Count > 0) res.Notes.Add(callbacks.Note(string.Join("; ", what)));
+            }
+            bool pointCache = spec.CacheDir != null && !callbacks.Any;
             var kept = new System.Collections.Concurrent.ConcurrentDictionary<double[], double[][]>();
             if (first > 0) res.Notes.Add("prefix cache: every point restarts at element #" + first + " (" + system.Elements[first].Id + ")");
             int done = 0, total = 0;
@@ -234,7 +250,7 @@ namespace UltrafastEngine.Engine
             (double[] Out, string Err) Eval(double[] values)
             {
                 cancel.ThrowIfCancellationRequested();
-                string cacheFile = spec.CacheDir != null && spec.ArrayOutputs.Count == 0 ? PointCacheFile(spec, sysJson, runJson, values) : null;
+                string cacheFile = pointCache && spec.ArrayOutputs.Count == 0 ? PointCacheFile(spec, sysJson, runJson, values) : null;
                 if (cacheFile != null && TryReadPoint(cacheFile, spec.Outputs.Count, out var hit))
                 {
                     Interlocked.Increment(ref cached);
@@ -332,7 +348,7 @@ namespace UltrafastEngine.Engine
                 int launches = ensembleGates.Sum(g => g.Launches), members = ensembleGates.Sum(g => g.Members), largest = ensembleGates.Max(g => g.Largest);
                 res.Notes.Add(string.Format(CultureInfo.InvariantCulture, "device ensembles: {0} element propagations in {1} launches (largest {2} points)", members, launches, largest));
             }
-            if (spec.CacheDir != null) res.Notes.Add("point cache " + spec.CacheDir + ": " + cached + " of " + res.Evaluations + " points read from it");
+            if (pointCache) res.Notes.Add("point cache " + spec.CacheDir + ": " + cached + " of " + res.Evaluations + " points read from it");
             if (cache != null) res.Notes.Add("node cache: " + cache.Hits + " element runs reused from the nominal run");
             res.ElapsedS = sw.Elapsed.TotalSeconds;
             return res;

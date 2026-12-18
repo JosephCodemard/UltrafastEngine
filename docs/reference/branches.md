@@ -264,7 +264,8 @@ A study of a Branched system reuses elements upstream of what it changes: output
 of everything that feeds them, so a delay scan runs an expensive amplifier once. Results are the same (`prefixCache:
 false` turns it off), and the note `node cache: N element runs reused from the nominal run` gives the count. Loops always
 rerun. `"arrayOutputs": ["spec/spectrum"]` keeps a whole instrument array per point, in `study.npz`, with one row per
-point. A FROG trace is a delay scan of a spectrometer.
+point. A FROG trace is a delay scan of a spectrometer. An element that uses a callback, and everything it feeds, is run at every
+point ([Callbacks and caches](models.md#callbacks-and-caches)).
 
 ### Checking a system
 

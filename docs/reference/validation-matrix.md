@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1354 tests** in 148 classes. **1024** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1362 tests** in 149 classes. **1029** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -15,6 +15,7 @@ Every C# test of the engine: **1354 tests** in 148 classes. **1024** of them che
 | [Photo-ionisation and plasma](#birthphasetests) | `BirthPhaseTests` | 7 | 7 |
 | [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 13 | 9 |
 | [Branched systems: ports, graph compiler, interference, loops](#branchingtests) | `BranchingTests` | 19 | 8 |
+| [Caches and callbacks: user code is never cached](#callbackcachetests) | `CallbackCacheTests` | 7 | 5 |
 | [Kerr lens of the 1-D beam](#carriedbeamelementstests) | `CarriedBeamElementsTests` | 5 | 5 |
 | [Carried transverse profile through thin elements (area convention, curved interface, coating)](#carriedprofiletests) | `CarriedProfileTests` | 3 | 3 |
 | [Grids: the co-moving frame and the carrier](#carrierframetests) | `CarrierFrameTests` | 5 | 5 |
@@ -116,7 +117,7 @@ Every C# test of the engine: **1354 tests** in 148 classes. **1024** of them che
 | [Overrides: modes add and transform on index and attenuation](#overridemodetests) | `OverrideModeTests` | 9 | 6 |
 | [Pedestal decomposition](#pedestaldecompositiontests) | `PedestalDecompositionTests` | 9 | 9 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
-| [Plugin authoring guide](#pluginauthoringtests) | `PluginAuthoringTests` | 5 | 2 |
+| [Plugin authoring guide](#pluginauthoringtests) | `PluginAuthoringTests` | 6 | 2 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
 | [Transverse profile between its stored frequencies](#profilespectralinterpolationtests) | `ProfileSpectralInterpolationTests` | 4 | 4 |
@@ -337,6 +338,20 @@ Branched systems: ports, graph compiler, interference, loops.
 | `TwoSourcesOnOnePort_AreAnError_NamingThePort` | -- | -- |
 | `UnusedPorts_RaiseAlerts_AndBecomeVirtual_UnlessDeclared` | -- | -- |
 | `Validate_PrintsTheGraph` | -- | -- |
+
+## CallbackCacheTests
+
+Caches and callbacks: user code is never cached.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CallbackOverride_IsNeverCached_AndEqualsTheExpression` | identity: the same n2 add as an expression and as a C# model function; only the element upstream of the callback is reused (5 runs) | 1e-12 relative |
+| `CallbackUse_FindsElementRulesGlobalRulesAndCallbackSignals` | -- | -- |
+| `ChangedSignal_NeverReturnsAStaleNode` | identity: a node-cached run after a signal change = a fresh run with the new signal; no element is reused | 1e-12 relative |
+| `CoatingPerturbationFingerprint_HoldsTheRuleParameters` | -- | -- |
+| `ExpressionOverride_StudyStillHitsTheNodeCache` | identity: node-cached study = full study; count of reused element runs 4 x 5 + 2 = 22 | 1e-12 relative |
+| `ParallelStudyWithACallback_EqualsTheSerialStudy_AndTurnsThePrefixCacheOff` | identity: parallel study = serial study bit for bit; callback = expression with the prefix cache | 0 (parallel), 1e-12 (expression) |
+| `StudyOverASignal_WithTheNodeCache_EqualsTheFullStudy` | identity: a study over a signal value with the node cache = without it | 1e-12 relative |
 
 ## CarriedBeamElementsTests
 
@@ -2004,6 +2019,7 @@ Plugin authoring guide.
 | `FlatIndexModelKind_IsCreatedFromJson_AndEvaluatesToTheValue` | a frequency-independent index has no dispersion: GDD of a slab = 0 (fused silica at 1030 nm: about 19 fs^2 per mm) | 1e-12, 1e-3 fs^2 |
 | `Guide_PluginClass_IsTheCompiledSample` | -- | -- |
 | `Guide_PluginJson_NamesTheSamplePlugin` | -- | -- |
+| `SamplePlugin_StaysOutOfTheShippedSchemas_AndIsInTheFullOnes` | -- | -- |
 
 ## PluginTests
 
