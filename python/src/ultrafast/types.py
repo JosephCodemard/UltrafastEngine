@@ -6008,8 +6008,8 @@ class Sensor(TypedDict, total=False):
 
 class Signal(TypedDict, total=False):
     """One named signal of time (docs/reference/models.md#signals)."""
-    kind: Literal["constant", "table", "expression", "callback"]
-    """What gives the value; without it: expression with expr, table with timesS, callback with name, constant with value"""
+    kind: Literal["constant", "table", "expression", "callback", "perPass", "byElement"]
+    """What gives the value; without it: expression with expr, table with timesS, callback with name, constant with value, byElement with elements. perPass and byElement are read in index and attenuation overrides only"""
     time: Literal["lab", "comoving"]
     """The clock of a bare name in an expression: lab time t_lab, or the co-moving time t of the pulse frame Default: lab."""
     value: float
@@ -6017,9 +6017,9 @@ class Signal(TypedDict, total=False):
     timesS: Union[float, List[float]]
     """Table: the times, strictly increasing [s]"""
     values: Union[float, List[float]]
-    """Table: one value per time (linear interpolation)"""
+    """Table: one value per time (linear interpolation); perPass: one value per pass, the first for pass 0"""
     outside: Literal["hold", "zero", "periodic"]
-    """Table: outside the times, the end values, zero, or the table repeated with periodS Default: hold."""
+    """Table: outside the times, the end values, zero, or the table repeated with periodS; perPass: after the last pass, the last value, zero, or the values repeated Default: hold."""
     periodS: float
     """Table with outside periodic: the period [s] Default: the span of timesS."""
     expr: str
@@ -6028,6 +6028,10 @@ class Signal(TypedDict, total=False):
     """Expression or callback: named numbers"""
     name: str
     """Callback: the registered model function (C# ModelRegistry.RegisterFunction or ArrayCallback, C uf_register_model_callback, Python Run.function)"""
+    elements: Dict[str, Any]
+    """byElement: the value per element id, {"id": number} (ids match regardless of case)"""
+    default: float
+    """byElement: the value of an element that elements does not name Default: 0."""
     comment: Any
     """Free text."""
     description: Any

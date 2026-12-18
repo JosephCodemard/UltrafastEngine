@@ -399,8 +399,8 @@
       "properties": {
         "kind": {
           "type": "string",
-          "enum": ["constant", "table", "expression", "callback"],
-          "description": "What gives the value; without it: expression with expr, table with timesS, callback with name, constant with value"
+          "enum": ["constant", "table", "expression", "callback", "perPass", "byElement"],
+          "description": "What gives the value; without it: expression with expr, table with timesS, callback with name, constant with value, byElement with elements. perPass and byElement are read in index and attenuation overrides only"
         },
         "time": {
           "type": "string",
@@ -437,12 +437,12 @@
               }
             }
           ],
-          "description": "Table: one value per time (linear interpolation)"
+          "description": "Table: one value per time (linear interpolation); perPass: one value per pass, the first for pass 0"
         },
         "outside": {
           "type": "string",
           "enum": ["hold", "zero", "periodic"],
-          "description": "Table: outside the times, the end values, zero, or the table repeated with periodS Default: hold."
+          "description": "Table: outside the times, the end values, zero, or the table repeated with periodS; perPass: after the last pass, the last value, zero, or the values repeated Default: hold."
         },
         "periodS": {
           "type": "number",
@@ -459,6 +459,14 @@
         "name": {
           "type": "string",
           "description": "Callback: the registered model function (C# ModelRegistry.RegisterFunction or ArrayCallback, C uf_register_model_callback, Python Run.function)"
+        },
+        "elements": {
+          "type": "object",
+          "description": "byElement: the value per element id, {\"id\": number} (ids match regardless of case)"
+        },
+        "default": {
+          "type": "number",
+          "description": "byElement: the value of an element that elements does not name Default: 0."
         },
         "comment": {
           "description": "Free text."

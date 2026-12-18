@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1344 tests** in 147 classes. **1015** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1354 tests** in 148 classes. **1024** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -144,6 +144,7 @@ Every C# test of the engine: **1344 tests** in 147 classes. **1015** of them che
 | [Branched systems: glass in beam splitters and polarising splitters](#splitterglasstests) | `SplitterGlassTests` | 8 | 7 |
 | [Study grid union and point cache](#studycachetests) | `StudyCacheTests` | 3 | 0 |
 | [Coherent tile source: N sub-beams with piston, tilt and delay; combined far field, grating lobes, phase and delay errors](#tilesourcetests) | `TileSourceTests` | 11 | 11 |
+| [Overrides: time, pass and element in the index (time-varying index)](#timevaryingindextests) | `TimeVaryingIndexTests` | 10 | 9 |
 | [Cross-correlator (TOCC)](#toccinstrumenttests) | `ToccInstrumentTests` | 11 | 10 |
 | [Fitting plugin: transforms in the native library and in multipass cells](#transformspeedtests) | `TransformSpeedTests` | 4 | 4 |
 | [Fitting plugin: transforms, backward propagation, fits](#transformtests) | `TransformTests` | 25 | 4 |
@@ -2373,6 +2374,23 @@ Coherent tile source: N sub-beams with piston, tilt and delay; combined far fiel
 | `TiltedTile_FocusesAtFocalLengthTimesAngle` | a tile tilted by theta (tileTiltXRad) focuses at F theta (Goodman, Fourier optics ch. 5) | 1 % |
 | `TophatTile_HasTheSlitFarField` | a tophat tile on a line grid is a slit of width 2a: its far field is sinc^2 with the first zero at F lambda / (2 a) (Fraunhofer, Goodman sec. 4.4); a = 8.5 grid steps so that the slit holds exactly 17 samples | 1 grid step of the focal plane |
 | `UnequalAmplitudes_CostTheCombiningEfficiency` | two in-phase tiles with amplitudes a_1, a_2 (unit total energy): the on-axis far-field peak scales as \|a_1 + a_2\|^2 / (a_1^2 + a_2^2); [1, 0.5] gives 0.9 of the equal-amplitude peak | 1 % |
+
+## TimeVaryingIndexTests
+
+Overrides: time, pass and element in the index (time-varying index).
+
+| test | reference | tolerance |
+|---|---|---|
+| `ByElementSignalAndModelFunction_SeeTheElementAndThePass` | analytic: group delay (n + dn) L / c per element | 1e-12 |
+| `FrequencyDependentTimeVaryingPart_IsWarnedAndStaysOnTheCpu` | the time-varying part depends on frequency: a warning; a device kernel names it | -- |
+| `LabAndComovingTime_DifferByTheArrivalPhase` | analytic: centroid shift ratio lab / co-moving = [sin(Omega (T_A + tau)) - sin(Omega T_A)] / (Omega tau) | 1e-3 relative |
+| `LabTimeIndexModulation_GivesBesselSidebands` | phase modulation: Bessel sidebands, energy ratio (J1(m)/J0(m))^2 with m = k0 dn0 L sinc(Omega tau / 2) | 1e-3 relative |
+| `LoopRoundTrips_CountAsPasses` | analytic: absorption sum_k E_k (1 - exp(-a_k L)) of the runs of a ring leg with a per-pass attenuation | 1e-12 relative |
+| `Modulation_ReachesOnlyTheTargetedMaterial` | identity: an element of another material is unchanged | 0 |
+| `PassSignalsOutsideTheIndex_AreErrorsNamingTheVariables` | -- | -- |
+| `PerPassSignal_Over46Passes_Equals46ExplicitOverrides` | identity: perPass signal over 46 passes = 46 explicit overrides | 1e-12 of the peak field |
+| `SpatialGrid_OneThreadEqualsManyThreads` | identity: 1 thread = all threads on a radial grid | 0 |
+| `TimeIndependentExpression_EqualsTheStaticRule` | identity: a rule reading t_lab with no time dependence equals the static rule | 1e-15 of the peak field |
 
 ## ToccInstrumentTests
 

@@ -2592,16 +2592,18 @@ One named signal of time (docs/reference/models.md#signals).
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `kind` | `"constant"` \| `"table"` \| `"expression"` \| `"callback"` |  |  | What gives the value; without it: expression with expr, table with timesS, callback with name, constant with value |
+| `kind` | `"constant"` \| `"table"` \| `"expression"` \| `"callback"` \| `"perPass"` \| `"byElement"` |  |  | What gives the value; without it: expression with expr, table with timesS, callback with name, constant with value, byElement with elements. perPass and byElement are read in index and attenuation overrides only |
 | `time` | `"lab"` \| `"comoving"` |  | lab | The clock of a bare name in an expression: lab time t_lab, or the co-moving time t of the pulse frame |
 | `value` | number |  |  | Constant: the value |
 | `timesS` | number or array | s |  | Table: the times, strictly increasing |
-| `values` | number or array |  |  | Table: one value per time (linear interpolation) |
-| `outside` | `"hold"` \| `"zero"` \| `"periodic"` |  | hold | Table: outside the times, the end values, zero, or the table repeated with periodS |
+| `values` | number or array |  |  | Table: one value per time (linear interpolation); perPass: one value per pass, the first for pass 0 |
+| `outside` | `"hold"` \| `"zero"` \| `"periodic"` |  | hold | Table: outside the times, the end values, zero, or the table repeated with periodS; perPass: after the last pass, the last value, zero, or the values repeated |
 | `periodS` | number | s | the span of timesS | Table with outside periodic: the period |
 | `expr` | string |  |  | Expression: the value as an expression of t (s) and params |
 | `params` | object |  |  | Expression or callback: named numbers |
 | `name` | string |  |  | Callback: the registered model function (C# ModelRegistry.RegisterFunction or ArrayCallback, C uf_register_model_callback, Python Run.function) |
+| `elements` | object |  |  | byElement: the value per element id, {"id": number} (ids match regardless of case) |
+| `default` | number |  | 0 | byElement: the value of an element that elements does not name |
 
 ### `studyCoherence`
 
@@ -3074,13 +3076,14 @@ Constant index.
 
 ### index / `expression`
 
-n from an expression in omega, lambda, lambda_um, lambda_nm, nu and params; with exprIm a complex index n + i k (absorption alpha = 2 omega k / c). In an add / transform override the expressions also read base (n_engine) and k_engine. More: [models.md#complex-index](models.md#complex-index)
+n from an expression in omega, lambda, lambda_um, lambda_nm, nu and params; with exprIm a complex index n + i k (absorption alpha = 2 omega k / c). In an add / transform override the expressions also read base (n_engine), k_engine, t, t_lab (s) and pass (docs/reference/models.md#time-in-the-index). More: [models.md#complex-index](models.md#complex-index)
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `expr` | string |  |  | Real part n (an override in add / transform mode: the added amount or the new n) |
 | `exprRe` | string |  |  | Alternative name of expr |
 | `exprIm` | string |  |  | Imaginary part k, the extinction coefficient (positive = absorption); without it k is unchanged |
+| `carrierResolved` | boolean |  | false | An override that reads t or t_lab and changes on the optical-cycle scale: propagate the element with the real field |
 | `params` | object |  |  | Named constants used in the expressions |
 
 ### index / `refractiveindex`

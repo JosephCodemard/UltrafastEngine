@@ -119,7 +119,8 @@ def test_model_function_index_add_and_transform_equal_the_expression():
     got = run.execute()
     a, c = output_field(expr), output_field(got)
     assert np.max(np.abs(a - c)) <= 1e-15 * np.max(np.abs(a))
-    assert seen["mode"] == "transform" and seen["category"] == "index" and seen["element_id"] == "" and seen["params"] == {"a": 2.0}
+    # an index is evaluated for the element that propagates through the material (docs/reference/models.md#time-in-the-index)
+    assert seen["mode"] == "transform" and seen["category"] == "index" and seen["element_id"] == "b" and seen["params"] == {"a": 2.0}
     assert np.issubdtype(seen["dtype"], np.complexfloating)    # the base of an index is n + i k
     # add: the return value is the amount added; **kwargs receives every keyword
     keys = set()
@@ -228,7 +229,8 @@ def test_native_library_parses_transform_and_exprIm():
 
 
 def test_signals_python_function_equals_table_and_expression():
-    """A signal V(t) = 0.3 + 2e11 t as a Python function, a table and an expression: an index add 0.01*V reads V(0), a model function
+    """A signal V(t) = 0.3 + 2e11 t as a Python function, a table and an expression: an index add 0.01*V(0) reads V at t = 0 (a bare V
+    would read V(t_lab) and make the index time-varying: docs/reference/models.md#time-in-the-index), a model function
     receives the signals dict, and the three forms give the same field (docs/reference/models.md#signals)."""
     calls = []
 
@@ -250,7 +252,7 @@ def test_signals_python_function_equals_table_and_expression():
     fields = {}
     for name, sig in forms.items():
         spec = b.run_spec(b.pulse(800e-9, 20e-15, energy=1e-9), physics={"nonlinear": False}, signals={"V": sig, "K": 2.0},
-                          overrides=[b.override("material:FusedSilica", "index", "0.01*V*K", mode="add"),
+                          overrides=[b.override("material:FusedSilica", "index", "0.01*V(0)*K", mode="add"),
                                      b.override("material:FusedSilica", "index", "@n", mode="transform")])
         run = uf.Run(plate_system(), spec)
         run.function("v", v)
@@ -268,8 +270,12 @@ def test_signal_builder_forms_and_errors():
     assert b.signal(times_s=[0, 1e-12], values=[0, 1], outside="periodic", time="comoving") == {
         "kind": "table", "timesS": [0.0, 1e-12], "values": [0.0, 1.0], "outside": "periodic", "time": "comoving"}
     assert b.signal(function="f", params={"a": 1.0}) == {"kind": "callback", "name": "f", "params": {"a": 1.0}}
+    assert b.signal(per_pass=[0, 1e-6], outside="zero") == {"kind": "perPass", "values": [0.0, 1e-6], "outside": "zero"}
+    assert b.signal(by_element={"a": 1}, default=0.5) == {"kind": "byElement", "elements": {"a": 1.0}, "default": 0.5}
     with pytest.raises(ValueError):
         b.signal(1.0, expr="t")
+    with pytest.raises(ValueError):
+        b.signal(per_pass=[1.0], value=2.0)
     with pytest.raises(ValueError):
         b.signal(times_s=[0.0, 1.0])
 
@@ -280,3 +286,24 @@ def test_unknown_signal_lists_the_declared_signals():
     with pytest.raises(Exception) as e:
         uf.run(plate_system(), spec)
     assert "declared signals: V" in str(e.value)
+
+
+def test_model_function_sees_the_pass_and_the_times():
+    """An index model function on a material crossed by three elements receives pass_ = 0, 1, 2 and the element id, and t and t_lab at
+    the reference (arrays of length 1); a perPass signal equals the same values written per element (docs/reference/models.md#time-in-the-index)."""
+    seen = set()
+
+    def n(base, pass_, element_id, t, t_lab):
+        assert len(t) == 1 and len(t_lab) == 1
+        seen.add((element_id, pass_))
+        return base + 1e-4 * pass_
+
+    sys3 = uf.System.load(b.system("three", [b.bulk("a", "FusedSilica", 1e-3), b.bulk("b", "FusedSilica", 1e-3), b.bulk("c", "FusedSilica", 1e-3)]))
+    run = uf.Run(sys3, linear_spec([b.override("material:FusedSilica", "index", "@n", mode="transform")]))
+    run.function("n", n)
+    f = output_field(run.execute())
+    assert {("a", 0), ("b", 1), ("c", 2)} <= seen
+    spec = b.run_spec(b.pulse(800e-9, 20e-15, energy=1e-9), physics={"nonlinear": False}, signals={"V": b.signal(per_pass=[0.0, 1e-4, 2e-4])},
+                      overrides=[b.override("material:FusedSilica", "index", "V", mode="add")])
+    g = output_field(uf.run(sys3, spec))
+    assert np.max(np.abs(f - g)) <= 1e-12 * np.max(np.abs(f))

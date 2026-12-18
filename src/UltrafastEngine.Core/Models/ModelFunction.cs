@@ -85,7 +85,8 @@ namespace UltrafastEngine.Models
         public string ElementId { get; internal set; }
         /// <summary>The coating layer, or -1 (not in a layer).</summary>
         public int Layer { get; internal set; } = -1;
-        /// <summary>The pass number through the element (0 for now).</summary>
+        /// <summary>Index and attenuation: the 0-based count of earlier passes through elements of the material in this run (loop round
+        /// trips included); 0 elsewhere and for a material outside an element.</summary>
         public int Pass { get; internal set; }
         public double[] OutRe { get; internal set; }
         public double[] OutIm { get; internal set; }
@@ -113,14 +114,16 @@ namespace UltrafastEngine.Models
         }
 
         /// <summary>The variables of each category, in the order the C API lists them (<c>ctx->names</c>); new ones are only ever appended.
-        /// index, attenuation: omega (rad/s), lambda (m), lambda_um, lambda_nm, nu (Hz); n2: omega0 (rad/s), lambda0 (m), each of length 1;
+        /// index, attenuation: omega (rad/s), lambda (m), lambda_um, lambda_nm, nu (Hz), then t and t_lab (s: co-moving and lab time; length
+        /// 1 at the reference t = 0, t_lab = the element's entry time, or length n with omega at the carrier in the time-varying part);
+        /// n2: omega0 (rad/s), lambda0 (m), each of length 1;
         /// field: x, y, z, r, theta (m, rad); delayedResponse: t (s); signal: t (s).</summary>
         public static string[] VariableNames(ModelCategory c)
         {
             switch (c)
             {
                 case ModelCategory.Index:
-                case ModelCategory.Attenuation: return new[] { "omega", "lambda", "lambda_um", "lambda_nm", "nu" };
+                case ModelCategory.Attenuation: return new[] { "omega", "lambda", "lambda_um", "lambda_nm", "nu", "t", "t_lab" };
                 case ModelCategory.N2: return new[] { "omega0", "lambda0" };
                 case ModelCategory.Field: return new[] { "x", "y", "z", "r", "theta" };
                 case ModelCategory.DelayedResponse:
@@ -147,13 +150,14 @@ namespace UltrafastEngine.Models
             return d;
         }
 
-        /// <summary>The spectral variables of an index or attenuation at <paramref name="omega"/>.</summary>
-        public static Dictionary<string, double[]> SpectralVars(double[] omega)
+        /// <summary>The variables of an index or attenuation at <paramref name="omega"/>: the spectral ones, and t and t_lab (s; null: 0).</summary>
+        public static Dictionary<string, double[]> SpectralVars(double[] omega, double[] t = null, double[] tLab = null)
         {
             int n = omega.Length;
             var l = new double[n]; var lu = new double[n]; var ln = new double[n]; var nu = new double[n];
             for (int i = 0; i < n; i++) { l[i] = Wl.OmegaToLambdaM(omega[i]); lu[i] = l[i] * 1e6; ln[i] = l[i] * 1e9; nu[i] = omega[i] / (2 * Math.PI); }
-            return new Dictionary<string, double[]>(StringComparer.Ordinal) { { "omega", omega }, { "lambda", l }, { "lambda_um", lu }, { "lambda_nm", ln }, { "nu", nu } };
+            return new Dictionary<string, double[]>(StringComparer.Ordinal) { { "omega", omega }, { "lambda", l }, { "lambda_um", lu }, { "lambda_nm", ln }, { "nu", nu },
+                { "t", t != null ? (double[])t.Clone() : new double[1] }, { "t_lab", tLab != null ? (double[])tLab.Clone() : new double[1] } };
         }
 
         /// <summary>The position variables of a field (r and theta from x and y).</summary>
@@ -177,7 +181,7 @@ namespace UltrafastEngine.Models
         /// <summary>Call <paramref name="fn"/> once. <paramref name="baseRe"/> (and <paramref name="baseIm"/>, index only) are the
         /// engine's values (not modified). Returns the call; its OutRe / OutIm hold the result (pre-filled as described on <see cref="ModelCall"/>).</summary>
         public static ModelCall Invoke(ModelFunction fn, ModelFunctionFlags flags, ModelCategory category, OverrideMode mode, int n, double[] baseRe, double[] baseIm,
-            IReadOnlyDictionary<string, double[]> vars, IReadOnlyDictionary<string, double> parameters, string elementId, IReadOnlyDictionary<string, double[]> signals = null)
+            IReadOnlyDictionary<string, double[]> vars, IReadOnlyDictionary<string, double> parameters, string elementId, IReadOnlyDictionary<string, double[]> signals = null, int pass = 0)
         {
             var bre = baseRe != null ? (double[])baseRe.Clone() : new double[n];
             double[] bim = null;
@@ -188,7 +192,7 @@ namespace UltrafastEngine.Models
             var call = new ModelCall
             {
                 Category = category, Mode = mode, N = n, BaseRe = bre, BaseIm = bim, Vars = vars, Signals = CopySignals(signals),
-                Params = parameters ?? NoParams, ElementId = elementId ?? "", OutRe = outRe, OutIm = outIm,
+                Params = parameters ?? NoParams, ElementId = elementId ?? "", OutRe = outRe, OutIm = outIm, Pass = pass,
             };
             fn(call);
             if ((flags & ModelFunctionFlags.Complex) != 0 && outIm != null) call.ImWritten = true;

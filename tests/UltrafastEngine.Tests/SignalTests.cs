@@ -185,10 +185,13 @@ namespace UltrafastEngine.Tests
         [Test(Reference = "behaviour: UsedVariables / UsedSignals list what an expression reads (a bare signal reads its clock)")]
         public void Parser_ReportsVariablesAndSignalsUsed()
         {
-            var set = SignalSet.Of(Signal.Constant("V", 2.0), Signal.Constant("W", 3.0, SignalTime.Comoving), Signal.Constant("U", 1.0));
+            Signal Expr(string name, string expr, string time) => Signal.Compile(SignalSpec.FromJson(name, O("expr", expr, "time", time), ModelSource.RunOverride, "test"), null);
+            var set = SignalSet.Of(Expr("V", "2 + t", "lab"), Expr("W", "3 + t", "comoving"), Signal.Constant("U", 1.0), Signal.Constant("K", 4.0, SignalTime.Comoving));
             var e = CompiledExpression.Compile("I*V + W + U(t_lab*0) + 2", ExpressionTimeResponse.Vars, null, set);
             Assert.Equal("I, t, t_lab", string.Join(", ", e.UsedVariables), "variables");
             Assert.Equal("U, V, W", string.Join(", ", e.UsedSignals), "signals");
+            var k = CompiledExpression.Compile("I*K + U", ExpressionTimeResponse.Vars, null, set);
+            Assert.Equal("I", string.Join(", ", k.UsedVariables), "a bare constant signal is a number: it reads no clock");
             var s = CompiledExpression.Compile("base*V", ModifiedField.Variables, null, set);
             Assert.Equal("base", string.Join(", ", s.UsedVariables), "a static category reads no clock");
             Assert.Equal(0, CompiledExpression.Compile("1 + 2", new[] { "t" }).UsedVariables.Count, "nothing used");

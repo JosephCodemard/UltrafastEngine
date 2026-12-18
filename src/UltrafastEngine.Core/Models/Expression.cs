@@ -22,7 +22,10 @@ namespace UltrafastEngine.Models
     ///
     /// Signals (Models/Signals.cs, compiled with an <see cref="ISignalResolver"/>): a bare signal name V is the signal on the expression's
     /// own time axis (t_lab, or t for a co-moving signal, when the expression declares t_lab; t = 0 otherwise); V(x) applies the signal to
-    /// x (s). <see cref="UsedVariables"/> and <see cref="UsedSignals"/> say what the expression reads.
+    /// x (s). A constant signal is a number. A perPass signal reads the pass number (bare: V(pass); V(k): the value of pass k) and a
+    /// byElement signal the element the value is for (bare only); both need an expression that declares the variable pass (index and
+    /// attenuation overrides), and an expression elsewhere that reads one is an error.
+    /// <see cref="UsedVariables"/> and <see cref="UsedSignals"/> say what the expression reads.
     /// </summary>
     public sealed class CompiledExpression
     {
@@ -91,6 +94,8 @@ namespace UltrafastEngine.Models
             public readonly int N;
             public readonly double[][] Vars;
             public ISignalResolver Signals;
+            /// <summary>True while the parser folds constants: a byElement signal has no value yet.</summary>
+            public bool Folding;
             public Ctx(IReadOnlyDictionary<string, double[]> bindings, int n, IReadOnlyList<string> names)
             {
                 N = n;
@@ -164,6 +169,7 @@ namespace UltrafastEngine.Models
             public SignalNode(string name, Signal signal, Node arg) { _name = name; _signal = signal; _arg = arg; }
             public override double[] Eval(Ctx c)
             {
+                if (c.Folding && _signal.Kind == SignalKind.ByElement) throw new InvalidOperationException("a byElement signal is resolved per element");
                 var a = _arg.Eval(c);
                 var s = c.Signals != null && c.Signals.TryGetSignal(_name, out var p) ? p : _signal;
                 return s.Evaluate(a);
@@ -302,10 +308,22 @@ namespace UltrafastEngine.Models
                 return _signals != null && _signals.TryGetSignal(id, out signal) && signal != null;
             }
 
-            /// <summary>A bare signal: on t_lab (lab) or t (co-moving) when the expression declares t_lab, else at t = 0.</summary>
+            /// <summary>A perPass or byElement signal needs the pass variable (an index or attenuation override).</summary>
+            private void CheckContextual(string id, Signal sig)
+            {
+                if (sig.IsContextual && !_vars.Contains("pass"))
+                    throw Error("signal '" + id + "' is " + (sig.Kind == SignalKind.PerPass ? "perPass" : "byElement") + ": it has a value per pass or per element, which only index and attenuation overrides know (the expressions with the variable pass); here use a signal of time (" + Declared() + ")");
+            }
+
+            /// <summary>A bare signal: a constant is a number; perPass reads pass; byElement is resolved per element; a signal of time is on
+            /// t_lab (lab) or t (co-moving) when the expression declares t_lab, else at t = 0.</summary>
             private Node BareSignal(string id, Signal sig)
             {
                 UsedSignals.Add(id);
+                CheckContextual(id, sig);
+                if (sig.Kind == SignalKind.Constant) return Fold(new SignalNode(id, sig, new ConstNode(0)));
+                if (sig.Kind == SignalKind.PerPass) { UsedVars.Add("pass"); return new SignalNode(id, sig, new VarNode(_vars.IndexOf("pass"))); }
+                if (sig.Kind == SignalKind.ByElement) return new SignalNode(id, sig, new ConstNode(0));
                 if (_vars.Contains("t_lab"))
                 {
                     string axis = sig.Time == SignalTime.Comoving && _vars.Contains("t") ? "t" : "t_lab";
@@ -401,7 +419,7 @@ namespace UltrafastEngine.Models
                 // Constant folding keeps parameter-only sub-expressions out of the inner loop.
                 try
                 {
-                    var ctx = new Ctx(new Dictionary<string, double[]>(), 1, new string[0]);
+                    var ctx = new Ctx(new Dictionary<string, double[]>(), 1, new string[0]) { Folding = true };
                     var v = n.Eval(ctx);
                     if (v.Length == 1) return new ConstNode(v[0]);
                 }
@@ -453,7 +471,9 @@ namespace UltrafastEngine.Models
                         }
                         if (!Functions.Contains(id) && TrySignal(id, out var fs))
                         {
-                            if (args.Count != 1) throw Error("signal " + id + "() takes 1 argument (a time in s), got " + args.Count);
+                            CheckContextual(id, fs);
+                            if (fs.Kind == SignalKind.ByElement) throw Error("signal " + id + " is byElement: write it bare (" + id + "), it takes the value of the element");
+                            if (args.Count != 1) throw Error("signal " + id + "() takes 1 argument (" + (fs.Kind == SignalKind.PerPass ? "a pass number" : "a time in s") + "), got " + args.Count);
                             UsedSignals.Add(id);
                             return Fold(new SignalNode(id, fs, args[0]));
                         }

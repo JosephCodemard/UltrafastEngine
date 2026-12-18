@@ -38,16 +38,18 @@ namespace UltrafastEngine.Schema
                 .ListOf("overrides", "override", "Changes to models or values (docs/reference/models.md#overrides)")
                 .MapOf("signals", "signal", "Named signals of time readable in expressions and model functions, by name: a number, \"@function\", an expression in t, or a signal object (docs/reference/models.md#signals); a run-spec signal of the same name replaces it"));
             add(new ComponentSpec("signal", "", "One named signal of time (docs/reference/models.md#signals).")
-                .Enum("kind", new[] { "constant", "table", "expression", "callback" }, "What gives the value; without it: expression with expr, table with timesS, callback with name, constant with value")
+                .Enum("kind", new[] { "constant", "table", "expression", "callback", "perPass", "byElement" }, "What gives the value; without it: expression with expr, table with timesS, callback with name, constant with value, byElement with elements. perPass and byElement are read in index and attenuation overrides only")
                 .Enum("time", new[] { "lab", "comoving" }, "The clock of a bare name in an expression: lab time t_lab, or the co-moving time t of the pulse frame", "lab")
                 .Num("value", "", "Constant: the value")
                 .Arr("timesS", "s", "Table: the times, strictly increasing")
-                .Arr("values", "", "Table: one value per time (linear interpolation)")
-                .Enum("outside", new[] { "hold", "zero", "periodic" }, "Table: outside the times, the end values, zero, or the table repeated with periodS", "hold")
+                .Arr("values", "", "Table: one value per time (linear interpolation); perPass: one value per pass, the first for pass 0")
+                .Enum("outside", new[] { "hold", "zero", "periodic" }, "Table: outside the times, the end values, zero, or the table repeated with periodS; perPass: after the last pass, the last value, zero, or the values repeated", "hold")
                 .Num("periodS", "s", "Table with outside periodic: the period", "the span of timesS")
                 .Str("expr", "Expression: the value as an expression of t (s) and params")
                 .Free("params", ParamType.Object, "Expression or callback: named numbers")
-                .Str("name", "Callback: the registered model function (C# ModelRegistry.RegisterFunction or ArrayCallback, C uf_register_model_callback, Python Run.function)"));
+                .Str("name", "Callback: the registered model function (C# ModelRegistry.RegisterFunction or ArrayCallback, C uf_register_model_callback, Python Run.function)")
+                .Free("elements", ParamType.Object, "byElement: the value per element id, {\"id\": number} (ids match regardless of case)")
+                .Num("default", "", "byElement: the value of an element that elements does not name", "0"));
             add(new ComponentSpec("samplingWavelengths", "", "Sampling wavelengths of per-wavelength arrays.")
                 .Arr("wavelengthsM", "m", "Wavelengths").Arr("wavelengthsNm", "nm", "Wavelengths in nm (alternative)"));
             add(new ComponentSpec("environment", "", "Laboratory air.")

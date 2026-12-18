@@ -1021,18 +1021,22 @@ def override(target: str, prop: str, model: Any = None, value: Any = None, mode:
 
 def signal(value: Any = None, *, times_s: Optional[Sequence[float]] = None, values: Optional[Sequence[float]] = None,
            outside: Optional[str] = None, period_s: Optional[float] = None, expr: Optional[str] = None, function: Optional[str] = None,
-           params: Optional[Mapping[str, float]] = None, time: Optional[str] = None) -> "T.Signal":
+           params: Optional[Mapping[str, float]] = None, time: Optional[str] = None, per_pass: Optional[Sequence[float]] = None,
+           by_element: Optional[Mapping[str, float]] = None, default: Optional[float] = None) -> "T.Signal":
     """A named signal of time (docs/reference/models.md#signals), for ``signals={"V": signal(...)}`` in :func:`run_spec` or
     :func:`system`. Give one of: ``value`` (a constant), ``times_s`` and ``values`` (a table in s, linear interpolation; ``outside``
     "hold" (default), "zero" or "periodic" with ``period_s``, default the span of the times), ``expr`` (an expression of ``t`` in s
     and ``params``) or ``function`` (the name of a function registered with ``Run.function``: it is called as ``fn(base, t=...)``
     and returns the values). ``time``: the clock of a bare ``V`` in an expression, "lab" (``t_lab``, the default) or "comoving"
-    (``t``, the pulse frame). In an expression, ``V`` is the signal on the expression's own time axis (``t = 0`` in the static
-    categories index, attenuation, n2, field and delayedResponse) and ``V(x)`` the signal at ``x``; model functions receive the
-    signals as the ``signals`` dict. Example: ``signal(times_s=[0, 1e-12], values=[0, 5.0])``."""
-    given = [k for k, v in (("value", value), ("times_s", times_s), ("expr", expr), ("function", function)) if v is not None]
+    (``t``, the pulse frame). In an expression, ``V`` is the signal on the expression's own time axis (``t_lab`` in a time response
+    and in an index or attenuation override, ``t = 0`` in n2, field and delayedResponse) and ``V(x)`` the signal at ``x``; model
+    functions receive the signals as the ``signals`` dict. Two kinds are not functions of time and are read in index and attenuation
+    overrides only: ``per_pass`` (one value per pass through the elements of the material, the first for pass 0; ``outside`` "hold",
+    "zero" or "periodic" after the last) and ``by_element`` (``{"element id": value}``, ``default`` for the others; docs/reference/
+    models.md#time-in-the-index). Example: ``signal(times_s=[0, 1e-12], values=[0, 5.0])``, ``signal(per_pass=[0, 1e-6, 2e-6])``."""
+    given = [k for k, v in (("value", value), ("times_s", times_s), ("expr", expr), ("function", function), ("per_pass", per_pass), ("by_element", by_element)) if v is not None]
     if len(given) != 1:
-        raise ValueError("signal(): give exactly one of value, times_s (with values), expr or function; got " + (", ".join(given) or "none"))
+        raise ValueError("signal(): give exactly one of value, times_s (with values), expr, function, per_pass or by_element; got " + (", ".join(given) or "none"))
     if times_s is not None and values is None:
         raise ValueError("signal(): a table needs values (one per time in times_s)")
     d: Dict[str, Any]
@@ -1043,6 +1047,10 @@ def signal(value: Any = None, *, times_s: Optional[Sequence[float]] = None, valu
              "outside": outside, "periodS": period_s}
     elif expr is not None:
         d = {"kind": "expression", "expr": expr}
+    elif per_pass is not None:
+        d = {"kind": "perPass", "values": [float(v) for v in per_pass], "outside": outside}
+    elif by_element is not None:
+        d = {"kind": "byElement", "elements": {str(k): float(v) for k, v in by_element.items()}, "default": None if default is None else float(default)}
     else:
         d = {"kind": "callback", "name": function}
     d.update(params=dict(params) if params else None, time=time)

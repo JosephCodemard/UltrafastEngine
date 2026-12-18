@@ -6,12 +6,17 @@
 // uf_register_model_callback or a Python function through Run.function). "time" says which clock the signal follows when an
 // expression reads it bare: "lab" (default, t_lab) or "comoving" (t, the pulse frame).
 //
-// In an expression, a bare name V means the signal on the expression's own time axis (t_lab or t in a time-domain response; t = 0 in
-// the static categories index, attenuation, n2, field and delayedResponse); V(x) applies the signal to the argument x (s).
+// In an expression, a bare name V means the signal on the expression's own time axis (t_lab or t in a time-domain response and in an
+// index or attenuation override; t = 0 in n2, field and delayedResponse); V(x) applies the signal to the argument x (s).
 //
-//   enum SignalKind { Constant, Table, Expression, Callback };  enum SignalTime { Lab, Comoving };  enum SignalOutside { Hold, Zero, Periodic }
+// Two more kinds are not functions of time: "perPass" (values[pass], the pass number of the element through a matching element, read
+// where the expression has the variable pass: index and attenuation overrides) and "byElement" (a number per element id, with a
+// default; read in the same places, resolved for the element the value is for by SignalSet.ForElement).
+//
+//   enum SignalKind { Constant, Table, Expression, Callback, PerPass, ByElement };  enum SignalTime { Lab, Comoving };  enum SignalOutside { Hold, Zero, Periodic }
 //   interface ISignalResolver   bool TryGetSignal(string name, out Signal s); IReadOnlyList<string> SignalNames
-//   sealed class SignalSpec     the parsed JSON: Name, Kind, Time, Value, TimesS, Values, Outside, PeriodS, Expr, Params, CallbackName, Source
+//   sealed class SignalSpec     the parsed JSON: Name, Kind, Time, Value, TimesS, Values, Outside, PeriodS, Expr, Params, CallbackName,
+//                               Elements, Default, Source
 //     static SignalSpec FromJson(string name, JsonValue v, ModelSource source, string origin)
 //     static List<SignalSpec> ParseAll(JsonObject signals, ModelSource source, string origin)
 //     static string[] Keys                                       the keys of a signal object (declared as "signal" in Schema/BuiltInOptions.cs)
@@ -20,6 +25,8 @@
 //   sealed class SignalSet : ISignalResolver   immutable after Build
 //     static SignalSet Build(IEnumerable<SignalSpec> system, IEnumerable<SignalSpec> run, ModelRegistry reg, List<string> notes)
 //     IReadOnlyDictionary<string, double[]> ReferenceValues     every signal at t = 0 (length 1): ModelCall.Signals of the static categories
+//     SignalSet ForElement(string elementId)                    byElement signals replaced by the element's value (constants)
+//     IReadOnlyDictionary<string, double[]> ValuesFor(string elementId, int pass)   ReferenceValues for one element and pass
 //     SignalSet SampleCallbacks(double tLabMinS, double tLabMaxS, double tMinS, double tMaxS, double dtS)
 //                                                                callback signals sampled once into tables (on the calling thread)
 //   interface ISignalReader     a time-domain response that reads signals (Signals: the run's SignalSet)
@@ -36,7 +43,7 @@ using UltrafastEngine.Serialization;
 
 namespace UltrafastEngine.Models
 {
-    public enum SignalKind { Constant, Table, Expression, Callback }
+    public enum SignalKind { Constant, Table, Expression, Callback, PerPass, ByElement }
 
     /// <summary>The clock a signal follows when an expression reads it bare: lab time t_lab, or the co-moving time t of the pulse frame.</summary>
     public enum SignalTime { Lab, Comoving }
@@ -72,11 +79,15 @@ namespace UltrafastEngine.Models
         public string Expr { get; private set; }
         public IReadOnlyDictionary<string, double> Params { get; private set; } = new Dictionary<string, double>();
         public string CallbackName { get; private set; }
+        /// <summary>byElement: the value per element id (ids match regardless of case).</summary>
+        public IReadOnlyDictionary<string, double> Elements { get; private set; }
+        /// <summary>byElement: the value of an element that <see cref="Elements"/> does not name.</summary>
+        public double Default { get; private set; }
         public ModelSource Source { get; private set; }
         public string Origin { get; private set; }
 
         /// <summary>The keys of a signal object.</summary>
-        public static readonly string[] Keys = { "kind", "time", "value", "timesS", "values", "outside", "periodS", "expr", "params", "name" };
+        public static readonly string[] Keys = { "kind", "time", "value", "timesS", "values", "outside", "periodS", "expr", "params", "name", "elements", "default" };
         private static readonly HashSet<string> Ignored = new HashSet<string>(StringComparer.Ordinal) { "comment", "_comment", "notes", "description" };
         private static readonly Regex Identifier = new Regex("^[A-Za-z_][A-Za-z0-9_]*$");
 
@@ -113,7 +124,7 @@ namespace UltrafastEngine.Models
                     throw new JsonException(where + ": unknown key \"" + k + "\". A signal takes " + string.Join(", ", Keys) + ".");
             string kind = o.GetString("kind");
             if (string.IsNullOrEmpty(kind))
-                kind = o.Has("expr") ? "expression" : o.Has("timesS") ? "table" : o.Has("name") ? "callback" : o.Has("value") ? "constant" : null;
+                kind = o.Has("expr") ? "expression" : o.Has("timesS") ? "table" : o.Has("name") ? "callback" : o.Has("value") ? "constant" : o.Has("elements") ? "byElement" : null;
             switch ((kind ?? "").ToLowerInvariant())
             {
                 case "constant": s.Kind = SignalKind.Constant; s.Value = o.GetRequiredDouble("value", where); break;
@@ -143,7 +154,36 @@ namespace UltrafastEngine.Models
                     break;
                 case "expression": s.Kind = SignalKind.Expression; s.Expr = o.GetRequiredString("expr", where); break;
                 case "callback": s.Kind = SignalKind.Callback; s.CallbackName = o.GetRequiredString("name", where); break;
-                default: throw new JsonException(where + ": unknown kind \"" + kind + "\"; a signal is constant, table, expression or callback.");
+                case "perpass":
+                    {
+                        s.Kind = SignalKind.PerPass;
+                        s.Values = o.GetDoubleArray("values") ?? throw new JsonException(where + ": a perPass signal needs \"values\", one per pass (the first for pass 0).");
+                        if (s.Values.Length < 1) throw new JsonException(where + ": a perPass signal needs at least one value.");
+                        string pout = o.GetString("outside", "hold");
+                        switch (pout.ToLowerInvariant())
+                        {
+                            case "hold": s.Outside = SignalOutside.Hold; break;
+                            case "zero": s.Outside = SignalOutside.Zero; break;
+                            case "periodic": s.Outside = SignalOutside.Periodic; break;
+                            default: throw new JsonException(where + ": \"outside\" is \"" + pout + "\"; use hold (the last value), zero or periodic (the values repeated).");
+                        }
+                        break;
+                    }
+                case "byelement":
+                    {
+                        s.Kind = SignalKind.ByElement;
+                        var eo = o.GetObject("elements") ?? throw new JsonException(where + ": a byElement signal needs \"elements\": {\"elementId\": value, ...}.");
+                        var d = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var kv in eo)
+                        {
+                            if (kv.Value == null || kv.Value.Kind != JsonKind.Number) throw new JsonException(where + ": \"elements\" maps element ids to numbers; \"" + kv.Key + "\" is not a number.");
+                            d[kv.Key] = kv.Value.AsDouble();
+                        }
+                        s.Elements = d;
+                        s.Default = o.GetDouble("default", 0.0);
+                        break;
+                    }
+                default: throw new JsonException(where + ": unknown kind \"" + kind + "\"; a signal is constant, table, expression, callback, perPass or byElement.");
             }
             var po = o.GetObject("params");
             if (po != null) { var p = new Dictionary<string, double>(StringComparer.Ordinal); foreach (var kv in po) p[kv.Key] = kv.Value.AsDouble(); s.Params = p; }
@@ -165,8 +205,10 @@ namespace UltrafastEngine.Models
         public SignalKind Kind { get; }
         public SignalTime Time { get; }
         public string Description { get; }
-        /// <summary>True for constant, table and expression signals: the value depends on t only and is evaluated without user code.</summary>
+        /// <summary>True for every kind but callback: the value is evaluated without user code.</summary>
         public bool IsPure => Kind != SignalKind.Callback;
+        /// <summary>True for perPass and byElement signals: their value depends on the element and the pass, not on time.</summary>
+        public bool IsContextual => Kind == SignalKind.PerPass || Kind == SignalKind.ByElement;
 
         private readonly double _value;
         private readonly double[] _t, _v;
@@ -175,6 +217,7 @@ namespace UltrafastEngine.Models
         private readonly CompiledExpression _expr;
         private readonly Func<double[], double[]> _callback;
         private readonly Signal _unsampled;   // a sampled callback: the function itself, for points outside the table
+        private readonly IReadOnlyDictionary<string, double> _elements;   // byElement
 
         private Signal(string name, SignalKind kind, SignalTime time, string description, double value = 0, double[] t = null, double[] v = null,
             SignalOutside outside = SignalOutside.Hold, double period = double.NaN, CompiledExpression expr = null, Func<double[], double[]> callback = null, Signal unsampled = null)
@@ -199,6 +242,12 @@ namespace UltrafastEngine.Models
                         return new Signal(spec.Name, spec.Kind, spec.Time, "table of " + spec.TimesS.Length + " points (outside: " + spec.Outside.ToString().ToLowerInvariant() + ")", 0,
                             (double[])spec.TimesS.Clone(), (double[])spec.Values.Clone(), spec.Outside, double.IsNaN(spec.PeriodS) ? span : spec.PeriodS);
                     }
+                case SignalKind.PerPass:
+                    return new Signal(spec.Name, spec.Kind, spec.Time, "per pass, " + spec.Values.Length + " values (outside: " + spec.Outside.ToString().ToLowerInvariant() + ")", 0,
+                        null, (double[])spec.Values.Clone(), spec.Outside);
+                case SignalKind.ByElement:
+                    return new Signal(spec.Name, spec.Kind, spec.Time, "by element, " + spec.Elements.Count + " ids (default " + spec.Default.ToString("G6", CultureInfo.InvariantCulture) + ")", spec.Default)
+                        .WithElements(new Dictionary<string, double>((IDictionary<string, double>)spec.Elements, StringComparer.OrdinalIgnoreCase));
                 case SignalKind.Expression:
                     {
                         CompiledExpression e;
@@ -228,13 +277,31 @@ namespace UltrafastEngine.Models
             }
         }
 
-        /// <summary>The signal at each time of <paramref name="t"/> (s); a new array of the same length.</summary>
+        private Signal(Signal s, IReadOnlyDictionary<string, double> elements) : this(s.Name, s.Kind, s.Time, s.Description, s._value) { _elements = elements; }
+        private Signal WithElements(IReadOnlyDictionary<string, double> elements) => new Signal(this, elements);
+
+        /// <summary>A perPass signal from its values (for code and tests).</summary>
+        public static Signal PerPass(string name, double[] values, SignalOutside outside = SignalOutside.Hold) =>
+            new Signal(name, SignalKind.PerPass, SignalTime.Lab, "per pass, " + values.Length + " values", 0, null, (double[])values.Clone(), outside);
+
+        /// <summary>The value of a byElement signal for <paramref name="elementId"/> (its default when the id is not listed); the signal
+        /// itself for every other kind.</summary>
+        public Signal ForElement(string elementId)
+        {
+            if (Kind != SignalKind.ByElement) return this;
+            double v = _elements != null && elementId != null && _elements.TryGetValue(elementId, out var x) ? x : _value;
+            return new Signal(Name, SignalKind.Constant, Time, "by element: " + v.ToString("G6", CultureInfo.InvariantCulture) + " for " + (string.IsNullOrEmpty(elementId) ? "no element" : "'" + elementId + "'"), v);
+        }
+
+        /// <summary>The signal at each time of <paramref name="t"/> (s); a new array of the same length. A perPass signal reads the
+        /// argument as the pass number (rounded); a byElement signal not yet resolved for an element gives its default.</summary>
         public double[] Evaluate(double[] t)
         {
             int n = t.Length;
             switch (Kind)
             {
-                case SignalKind.Constant: { var r = new double[n]; for (int i = 0; i < n; i++) r[i] = _value; return r; }
+                case SignalKind.Constant: case SignalKind.ByElement: { var r = new double[n]; for (int i = 0; i < n; i++) r[i] = _value; return r; }
+                case SignalKind.PerPass: { var r = new double[n]; for (int i = 0; i < n; i++) r[i] = PassValue(t[i]); return r; }
                 case SignalKind.Table: { var r = new double[n]; for (int i = 0; i < n; i++) r[i] = TableAt(t[i]); return r; }
                 case SignalKind.Expression: return _expr.Evaluate(new Dictionary<string, double[]> { { "t", t } }, n);
                 default:
@@ -261,6 +328,20 @@ namespace UltrafastEngine.Models
         }
 
         public double Evaluate(double t) => Evaluate(new[] { t })[0];
+
+        private double PassValue(double x)
+        {
+            int m = _v.Length;
+            if (double.IsNaN(x)) return double.NaN;
+            double rk = Math.Round(x);
+            if (rk >= 0 && rk < m) return _v[(int)rk];
+            switch (_outside)
+            {
+                case SignalOutside.Zero: return 0;
+                case SignalOutside.Periodic: { double u = rk % m; if (u < 0) u += m; return _v[(int)u]; }
+                default: return rk < 0 ? _v[0] : _v[m - 1];
+            }
+        }
 
         private double TableAt(double x)
         {
@@ -324,6 +405,8 @@ namespace UltrafastEngine.Models
         public IReadOnlyList<string> SignalNames => _names;
         public int Count => _signals.Count;
         public bool HasCallbacks => _signals.Values.Any(s => !s.IsPure);
+        /// <summary>True when a byElement signal is declared (<see cref="ForElement"/> changes the set).</summary>
+        public bool HasByElement => _signals.Values.Any(s => s.Kind == SignalKind.ByElement);
 
         private SignalSet(Dictionary<string, Signal> signals)
         {
@@ -335,6 +418,29 @@ namespace UltrafastEngine.Models
         }
 
         public bool TryGetSignal(string name, out Signal signal) => _signals.TryGetValue(name ?? "", out signal);
+
+        /// <summary>This set with every byElement signal replaced by its value for <paramref name="elementId"/> (a constant); this set
+        /// when it has none.</summary>
+        public SignalSet ForElement(string elementId)
+        {
+            if (!HasByElement) return this;
+            var d = new Dictionary<string, Signal>(StringComparer.Ordinal);
+            foreach (var kv in _signals) d[kv.Key] = kv.Value.ForElement(elementId);
+            return new SignalSet(d);
+        }
+
+        /// <summary>Every signal as model functions of index and attenuation see it (arrays of length 1): at t = 0, a perPass signal at
+        /// <paramref name="pass"/>, a byElement signal for <paramref name="elementId"/>.</summary>
+        public IReadOnlyDictionary<string, double[]> ValuesFor(string elementId, int pass)
+        {
+            var r = new Dictionary<string, double[]>(StringComparer.Ordinal);
+            foreach (var n in _names)
+            {
+                var s = _signals[n];
+                r[n] = new[] { s.Kind == SignalKind.PerPass ? s.Evaluate((double)pass) : s.ForElement(elementId).Evaluate(0.0) };
+            }
+            return r;
+        }
 
         /// <summary>A set from compiled signals (for code and tests).</summary>
         public static SignalSet Of(params Signal[] signals)

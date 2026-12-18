@@ -5,19 +5,25 @@
 // (or the default), then wraps the model in one wrapper that applies every modifier in order (OverrideSet.FindModifiers: by source, then
 // file order).
 //
+//   sealed class ModifierContext                             the element a value is for: ElementId, Pass, TRefLabS, and the times T, TLab
+//                                                        (null: the reference times t = 0, t_lab = TRefLabS); the executor sets Pass and
+//                                                        TRefLabS before each run of the element (Engine/Executor.cs)
+//     ModifierContext AtTimes(double[] t, double[] tLab)  a copy with the times of one evaluation (Physics/TimeVaryingIndex.cs)
 //   sealed class ValueModifier                               spectral properties: material index (complex) and attenuation
 //     static ValueModifier Create(OverrideRule rule, string category, ModelRegistry reg)   category "index" or "attenuation"
-//     static string[] Variables(string category)        omega, lambda, lambda_um, lambda_nm, nu, base and the aliases
+//     static string[] Variables(string category)        omega, lambda, lambda_um, lambda_nm, nu, t, t_lab, pass, base and the aliases
 //                                                        (index: n_engine, k_engine; attenuation: alpha_engine)
-//     void Apply(double[] omega, double[] values, double[] k)   in place: n (or alpha) and k = base on entry, modified on return;
-//                                                        "exprIm" sets (transform) or adds to (add) k; k may be null (attenuation)
-//     bool HasImaginary; OverrideRule Rule; string Description
+//     void Apply(double[] omega, double[] values, double[] k, ModifierContext ctx = null)   in place: n (or alpha) and k = base on entry,
+//                                                        modified on return; "exprIm" sets (transform) or adds to (add) k; k may be null
+//     bool HasImaginary, UsesTime, IsContextual; OverrideRule Rule; string Description
 //   class ModifiedIndex : IRefractiveIndex
 //     static IRefractiveIndex Wrap(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation = null)
+//     IRefractiveIndex WithContext(ModifierContext ctx)  the same wrapper evaluated for one element (and pass, and times)
 //       k_engine = baseAttenuation c / (2 omega); with an "exprIm" the wrapper is an IAttenuation giving alpha = 2 omega k / c,
 //       otherwise it keeps IAttenuation of the base unchanged; ISmoothIndex of the base gets the same modifiers (k_engine = 0 there)
 //   class ModifiedAttenuation : IAttenuation
 //     static IAttenuation Wrap(IAttenuation b, IReadOnlyList<ValueModifier> mods)       null base = 0 1/m; keeps the ISmoothIndex marker
+//     IAttenuation WithContext(ModifierContext ctx)
 //   static class ScalarModifiers                             scalar properties (n2)
 //     static double Resolve(double value, IReadOnlyList<OverrideRule> rules, double omega0, out string description)
 //       variables base, omega0 (rad/s), lambda0 (m): the carrier of the element (or of the run, for a material)
@@ -31,7 +37,10 @@
 //
 // OverrideRule.SupportedModes lists which property takes which mode; another mode is an error.
 //
-// Expressions here read the run's signals (Models/Signals.cs, ModelRegistry.Signals) at t = 0; model functions receive them in ModelCall.Signals.
+// Index and attenuation expressions read t (co-moving time, s), t_lab (lab time, s) and pass (0-based count of earlier passes through
+// elements of the material, loop round trips included), and the run's signals: bare V on t_lab (or t), perPass signals at pass, byElement
+// signals for the element. Without a context (a material outside an element) t = t_lab = 0 and pass = 0. The other categories read the
+// signals at t = 0; model functions receive them in ModelCall.Signals.
 
 using System;
 using System.Collections.Generic;
@@ -43,6 +52,45 @@ using UltrafastEngine.Numerics;
 
 namespace UltrafastEngine.Models
 {
+    /// <summary>
+    /// The element an index or attenuation value is for. One context belongs to one compiled element: the executor sets <see cref="Pass"/>
+    /// and <see cref="TRefLabS"/> before each run of that element (single-threaded, between elements); the propagators read it, and the
+    /// time-varying index makes a copy with the times of each evaluation (<see cref="AtTimes"/>). Without times the values are those at the
+    /// reference: t = 0 (the centre of the pulse frame) and t_lab = <see cref="TRefLabS"/> (when the frame centre enters the element).
+    /// </summary>
+    public sealed class ModifierContext
+    {
+        public string ElementId { get; }
+        /// <summary>The key the passes are counted under (the material name).</summary>
+        public string PassKey { get; }
+        /// <summary>0-based count of earlier runs of elements with the same <see cref="PassKey"/> in this run.</summary>
+        public int Pass { get; set; }
+        /// <summary>Lab time (s) at which the centre of the pulse frame enters the element.</summary>
+        public double TRefLabS { get; set; }
+        /// <summary>The run's signals with byElement signals resolved for this element (null: none declared).</summary>
+        public SignalSet Signals { get; }
+        /// <summary>Co-moving and lab times of one evaluation (s), or null (the reference).</summary>
+        public double[] T { get; private set; }
+        public double[] TLab { get; private set; }
+
+        public ModifierContext(string elementId, string passKey, SignalSet runSignals)
+        {
+            ElementId = elementId ?? ""; PassKey = passKey ?? "";
+            Signals = runSignals != null && runSignals.Count > 0 ? runSignals.ForElement(ElementId) : null;
+        }
+
+        private ModifierContext(ModifierContext c) { ElementId = c.ElementId; PassKey = c.PassKey; Pass = c.Pass; TRefLabS = c.TRefLabS; Signals = c.Signals; }
+
+        /// <summary>A copy holding the times of one evaluation (arrays of the same length, or length 1).</summary>
+        public ModifierContext AtTimes(double[] t, double[] tLab) => new ModifierContext(this) { T = t, TLab = tLab };
+
+        /// <summary>The signal values a model function sees (arrays of length 1) for this element and pass; null without signals.</summary>
+        internal IReadOnlyDictionary<string, double[]> SignalValues(SignalSet runSignals) =>
+            runSignals != null && runSignals.Count > 0 ? runSignals.ValuesFor(ElementId, Pass) : null;
+
+        public override string ToString() => string.Format(CultureInfo.InvariantCulture, "element {0}, pass {1}, t_lab reference {2:G6} s", ElementId, Pass, TRefLabS);
+    }
+
     /// <summary>
     /// One add- or transform-mode override rule, ready to act on an array of values of a spectral property (index, attenuation).
     /// Add: values + model, where the model is an expression (it may read <c>base</c>) or any kind of the category (a constant, a table,
@@ -59,6 +107,8 @@ namespace UltrafastEngine.Models
         private readonly IReadOnlyDictionary<string, double> _fnParams;
         private readonly ModelCategory _category;
         private IReadOnlyDictionary<string, double[]> _fnSignals;
+        private SignalSet _runSignals;
+        private bool _fnTimeDependent;
         public OverrideRule Rule { get; }
         public OverrideMode Mode { get; }
         public string Description { get; }
@@ -67,6 +117,15 @@ namespace UltrafastEngine.Models
         /// <summary>True when the rule reads the base (an expression or a model function: it may read k_engine, so the wrapper needs the
         /// base attenuation).</summary>
         internal bool IsExpression => _expr != null || _exprIm != null || _fn != null;
+        /// <summary>True when the value depends on time: an expression reads t or t_lab (a bare signal of time reads t_lab), or a model
+        /// function is declared with "timeDependent": true. The element then gets a time-varying index response.</summary>
+        public bool UsesTime => Uses("t") || Uses("t_lab") || _fnTimeDependent;
+        /// <summary>True when the value depends on the element it is for: time, pass, a perPass or byElement signal, or a model function
+        /// (which receives the element id and the pass).</summary>
+        public bool IsContextual => UsesTime || Uses("pass") || _fn != null || ReadsContextualSignal(_expr) || ReadsContextualSignal(_exprIm);
+        private bool Uses(string v) => (_expr != null && _expr.UsedVariables.Contains(v)) || (_exprIm != null && _exprIm.UsedVariables.Contains(v));
+        private bool ReadsContextualSignal(CompiledExpression e) =>
+            e != null && _runSignals != null && e.UsedSignals.Any(n => _runSignals.TryGetSignal(n, out var sg) && sg.IsContextual);
 
         private ValueModifier(OverrideRule rule, CompiledExpression expr, CompiledExpression exprIm, Func<double[], double[]> model, string description)
         {
@@ -84,7 +143,10 @@ namespace UltrafastEngine.Models
         /// <c>base</c> (the engine's own value) and its aliases: <c>n_engine</c> and <c>k_engine</c> (the extinction coefficient) for an
         /// index, <c>alpha_engine</c> for an attenuation.</summary>
         public static string[] Variables(string category) =>
-            ExpressionIndex.Vars.Concat(IsAttenuation(category) ? new[] { "base", "alpha_engine" } : new[] { "base", "n_engine", "k_engine" }).ToArray();
+            ExpressionIndex.Vars.Concat(TimeVariables).Concat(IsAttenuation(category) ? new[] { "base", "alpha_engine" } : new[] { "base", "n_engine", "k_engine" }).ToArray();
+
+        /// <summary>The context variables of index and attenuation overrides: co-moving time t (s), lab time t_lab (s), pass number.</summary>
+        public static readonly string[] TimeVariables = { "t", "t_lab", "pass" };
 
         public static ValueModifier Create(OverrideRule rule, string category, ModelRegistry reg)
         {
@@ -107,13 +169,14 @@ namespace UltrafastEngine.Models
                 catch (ModelException) { throw; }
                 catch (Exception ex) { throw new ModelException(rule.Origin + ": " + category + " " + mode + " expression: " + ex.Message, ex); }
                 string d = mode + " expression " + (text != null ? "\"" + text + "\"" : "") + (textIm != null ? (text != null ? " + i " : "i ") + "\"" + textIm + "\"" : "");
-                return new ValueModifier(rule, e, ei, null, d);
+                return new ValueModifier(rule, e, ei, null, d) { _runSignals = reg?.Signals };
             }
             if (string.Equals(spec.Kind, "callback", StringComparison.OrdinalIgnoreCase) && reg != null && reg.TryGetFunction(spec.Json.GetString("name"), out var fn, out var fl))
             {
                 var cat = IsAttenuation(category) ? ModelCategory.Attenuation : ModelCategory.Index;
                 ModelFunctions.CheckFlags(spec.Json.GetString("name"), fl, cat, rule.Origin);
-                return new ValueModifier(rule, fn, fl, cat, spec.Params(), mode + " model function @" + spec.Json.GetString("name")) { _fnSignals = reg.SignalValues };
+                return new ValueModifier(rule, fn, fl, cat, spec.Params(), mode + " model function @" + spec.Json.GetString("name"))
+                    { _fnSignals = reg.SignalValues, _runSignals = reg.Signals, _fnTimeDependent = spec.Json.GetBool("timeDependent", false) };
             }
             if (rule.Mode == OverrideMode.Transform)
                 throw new ModelException(rule.Origin + ": mode transform needs an expression of base (for example \"base + 0.01*lambda_um\") or a model function; the model is "
@@ -134,14 +197,17 @@ namespace UltrafastEngine.Models
         }
 
         /// <summary>Apply the rule in place: <paramref name="values"/> holds the base value (n or alpha) at each <paramref name="omega"/> on entry,
-        /// <paramref name="k"/> (index only, may be null) the base extinction coefficient. Both expressions see the values before this rule.</summary>
-        public void Apply(double[] omega, double[] values, double[] k = null)
+        /// <paramref name="k"/> (index only, may be null) the base extinction coefficient. Both expressions see the values before this rule.
+        /// <paramref name="ctx"/> gives the element, the pass and the times (null: t = t_lab = 0, pass 0, no element).</summary>
+        public void Apply(double[] omega, double[] values, double[] k = null, ModifierContext ctx = null)
         {
             int n = omega.Length;
             double[] r = null, ri = null;
+            double[] tv = ctx?.T ?? Zero, tl = ctx?.TLab ?? (ctx != null ? new[] { ctx.TRefLabS } : Zero), pv = new double[] { ctx?.Pass ?? 0 };
             if (_fn != null)
             {
-                var call = ModelFunctions.Invoke(_fn, _fnFlags, _category, Mode, n, values, k, ModelFunctions.SpectralVars(omega), _fnParams, null, _fnSignals);
+                var vars = ModelFunctions.SpectralVars(omega, tv, tl);
+                var call = ModelFunctions.Invoke(_fn, _fnFlags, _category, Mode, n, values, k, vars, _fnParams, ctx?.ElementId, ctx != null ? ctx.SignalValues(_runSignals) : _fnSignals, ctx?.Pass ?? 0);
                 // the outputs are pre-filled (base in transform mode, 0 in add mode): applying them below is exact when the function wrote nothing
                 r = call.OutRe;
                 if (HasImaginary) ri = call.OutIm;
@@ -152,9 +218,11 @@ namespace UltrafastEngine.Models
                 var kb = k != null ? (double[])k.Clone() : new double[n];
                 var l = new double[n]; var lu = new double[n]; var ln = new double[n]; var nu = new double[n];
                 for (int i = 0; i < n; i++) { l[i] = Wl.OmegaToLambdaM(omega[i]); lu[i] = l[i] * 1e6; ln[i] = l[i] * 1e9; nu[i] = omega[i] / (2 * Math.PI); }
-                var bind = new Dictionary<string, double[]> { { "omega", omega }, { "lambda", l }, { "lambda_um", lu }, { "lambda_nm", ln }, { "nu", nu }, { "base", b }, { "n_engine", b }, { "alpha_engine", b }, { "k_engine", kb } };
-                if (_expr != null) r = _expr.Evaluate(bind, n);
-                if (_exprIm != null) ri = _exprIm.Evaluate(bind, n);
+                var bind = new Dictionary<string, double[]> { { "omega", omega }, { "lambda", l }, { "lambda_um", lu }, { "lambda_nm", ln }, { "nu", nu }, { "base", b }, { "n_engine", b }, { "alpha_engine", b }, { "k_engine", kb },
+                    { "t", tv }, { "t_lab", tl }, { "pass", pv } };
+                ISignalResolver sig = ctx?.Signals;
+                if (_expr != null) r = _expr.Evaluate(bind, n, sig);
+                if (_exprIm != null) ri = _exprIm.Evaluate(bind, n, sig);
             }
             else r = _model(omega);
             if (r != null)
@@ -169,9 +237,11 @@ namespace UltrafastEngine.Models
             }
         }
 
-        internal static void ApplyAll(IReadOnlyList<ValueModifier> mods, double[] omega, double[] values, double[] k = null)
+        private static readonly double[] Zero = { 0.0 };
+
+        internal static void ApplyAll(IReadOnlyList<ValueModifier> mods, double[] omega, double[] values, double[] k = null, ModifierContext ctx = null)
         {
-            for (int j = 0; j < mods.Count; j++) mods[j].Apply(omega, values, k);
+            for (int j = 0; j < mods.Count; j++) mods[j].Apply(omega, values, k, ctx);
         }
 
         internal static string Describe(string baseDescription, IReadOnlyList<ValueModifier> mods) =>
@@ -191,26 +261,45 @@ namespace UltrafastEngine.Models
         public IAttenuation BaseAttenuation { get; }
         /// <summary>True when a modifier sets the imaginary part: the wrapper's attenuation is then the modified one.</summary>
         public bool ChangesAttenuation { get; }
+        /// <summary>The element, pass and times the modifiers are evaluated for (null: none, t = t_lab = 0, pass 0).</summary>
+        public ModifierContext Context { get; private set; }
+        /// <summary>True when a modifier depends on the element, the pass or time (<see cref="ValueModifier.IsContextual"/>).</summary>
+        public bool IsContextual => Modifiers.Any(m => m.IsContextual);
+        /// <summary>True when a modifier depends on time.</summary>
+        public bool UsesTime => Modifiers.Any(m => m.UsesTime);
+        private bool _frameOnly;
 
         protected ModifiedIndex(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation, bool changesAttenuation)
         {
             Base = b; Modifiers = mods; BaseAttenuation = baseAttenuation; ChangesAttenuation = changesAttenuation;
         }
 
+        /// <summary>The same wrapper (same base, modifiers and shape) evaluated for <paramref name="ctx"/>. A base attenuation that is itself a
+        /// modified attenuation gets the context too.</summary>
+        public IRefractiveIndex WithContext(ModifierContext ctx)
+        {
+            var att = BaseAttenuation is ModifiedAttenuation ma ? ma.WithContext(ctx) : BaseAttenuation;
+            var w = (ModifiedIndex)WrapCore(Base, Modifiers, att, _frameOnly, ctx);
+            return w;
+        }
+
         /// <summary>Wrap <paramref name="b"/> with <paramref name="mods"/>. <paramref name="baseAttenuation"/> is the absorption the engine
         /// would use with this index (the material's attenuation): it gives k_engine and, when no modifier sets k, nothing else.</summary>
-        public static IRefractiveIndex Wrap(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation = null) => WrapCore(b, mods, baseAttenuation, false);
+        public static IRefractiveIndex Wrap(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation = null) => WrapCore(b, mods, baseAttenuation, false, null);
 
-        private static IRefractiveIndex WrapCore(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation, bool frameOnly)
+        private static IRefractiveIndex WrapCore(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation, bool frameOnly, ModifierContext ctx)
         {
             if (b == null) throw new ArgumentNullException(nameof(b));
             if (mods == null || mods.Count == 0) return b;
             bool changesK = !frameOnly && mods.Any(m => m.HasImaginary);
             bool smooth = b is ISmoothIndex, att = b is IAttenuation || changesK;
-            if (smooth && att) return new SmoothAbsorbing(b, mods, baseAttenuation, changesK);
-            if (smooth) return new Smooth_(b, mods, baseAttenuation);
-            if (att) return new Absorbing(b, mods, baseAttenuation, changesK);
-            return new ModifiedIndex(b, mods, baseAttenuation, false);
+            ModifiedIndex w;
+            if (smooth && att) w = new SmoothAbsorbing(b, mods, baseAttenuation, changesK, ctx);
+            else if (smooth) w = new Smooth_(b, mods, baseAttenuation, ctx);
+            else if (att) w = new Absorbing(b, mods, baseAttenuation, changesK);
+            else w = new ModifiedIndex(b, mods, baseAttenuation, false);
+            w.Context = ctx; w._frameOnly = frameOnly;
+            return w;
         }
 
         public string Description => ValueModifier.Describe(Base.Description, Modifiers);
@@ -218,7 +307,7 @@ namespace UltrafastEngine.Models
         public void Evaluate(double[] omega, double[] nOut)
         {
             Base.Evaluate(omega, nOut);
-            ValueModifier.ApplyAll(Modifiers, omega, nOut, NeedsK ? BaseK(omega) : null);
+            ValueModifier.ApplyAll(Modifiers, omega, nOut, NeedsK ? BaseK(omega) : null, Context);
         }
 
         private bool NeedsK => ChangesAttenuation || (BaseAttenuation != null && Modifiers.Any(m => m.IsExpression));
@@ -239,7 +328,7 @@ namespace UltrafastEngine.Models
             var n = new double[omega.Length];
             Base.Evaluate(omega, n);
             var k = BaseK(omega);
-            ValueModifier.ApplyAll(Modifiers, omega, n, k);
+            ValueModifier.ApplyAll(Modifiers, omega, n, k, Context);
             for (int i = 0; i < omega.Length; i++) alphaOut[i] = 2 * omega[i] * k[i] / C;
         }
 
@@ -257,13 +346,13 @@ namespace UltrafastEngine.Models
         // the smooth (frame-reference) part gets the same modifiers with k_engine = 0: it only sets the frame velocity
         private sealed class Smooth_ : ModifiedIndex, ISmoothIndex
         {
-            public Smooth_(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation) : base(b, mods, baseAttenuation, false) { Smooth = WrapCore(((ISmoothIndex)b).Smooth, mods, null, true); }
+            public Smooth_(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation, ModifierContext ctx) : base(b, mods, baseAttenuation, false) { Smooth = WrapCore(((ISmoothIndex)b).Smooth, mods, null, true, ctx); }
             public IRefractiveIndex Smooth { get; }
         }
 
         private sealed class SmoothAbsorbing : Absorbing, ISmoothIndex
         {
-            public SmoothAbsorbing(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation, bool changesK) : base(b, mods, baseAttenuation, changesK) { Smooth = WrapCore(((ISmoothIndex)b).Smooth, mods, null, true); }
+            public SmoothAbsorbing(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation, bool changesK, ModifierContext ctx) : base(b, mods, baseAttenuation, changesK) { Smooth = WrapCore(((ISmoothIndex)b).Smooth, mods, null, true, ctx); }
             public IRefractiveIndex Smooth { get; }
         }
     }
@@ -274,8 +363,23 @@ namespace UltrafastEngine.Models
     {
         public IAttenuation Base { get; }
         public IReadOnlyList<ValueModifier> Modifiers { get; }
+        /// <summary>The element, pass and times the modifiers are evaluated for (null: none).</summary>
+        public ModifierContext Context { get; private set; }
+        /// <summary>True when a modifier, or the base (a modified index with an "exprIm"), depends on the element, the pass or time.</summary>
+        public bool IsContextual => Modifiers.Any(m => m.IsContextual) || (Base is ModifiedIndex mi && mi.IsContextual) || (Base is ModifiedAttenuation ma && ma.IsContextual);
+        /// <summary>True when a modifier or the base depends on time.</summary>
+        public bool UsesTime => Modifiers.Any(m => m.UsesTime) || (Base is ModifiedIndex mi && mi.UsesTime) || (Base is ModifiedAttenuation ma && ma.UsesTime);
 
         protected ModifiedAttenuation(IAttenuation b, IReadOnlyList<ValueModifier> mods) { Base = b; Modifiers = mods; }
+
+        /// <summary>The same wrapper evaluated for <paramref name="ctx"/>; a base that is a modified index or attenuation gets the context too.</summary>
+        public IAttenuation WithContext(ModifierContext ctx)
+        {
+            IAttenuation b = Base is ModifiedIndex mi ? (IAttenuation)mi.WithContext(ctx) : Base is ModifiedAttenuation ma ? ma.WithContext(ctx) : Base;
+            var w = b is ISmoothIndex ? new Lines(b, Modifiers) : new ModifiedAttenuation(b, Modifiers);
+            w.Context = ctx;
+            return w;
+        }
 
         public static IAttenuation Wrap(IAttenuation b, IReadOnlyList<ValueModifier> mods)
         {
@@ -289,7 +393,7 @@ namespace UltrafastEngine.Models
         {
             if (Base != null) Base.Evaluate(omega, alphaPerMOut);
             else Array.Clear(alphaPerMOut, 0, omega.Length);
-            ValueModifier.ApplyAll(Modifiers, omega, alphaPerMOut);
+            ValueModifier.ApplyAll(Modifiers, omega, alphaPerMOut, null, Context);
         }
 
         private sealed class Lines : ModifiedAttenuation, ISmoothIndex

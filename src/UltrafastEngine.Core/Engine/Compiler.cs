@@ -67,6 +67,9 @@ namespace UltrafastEngine.Engine
         public List<LinearTerm> Pre { get; } = new List<LinearTerm>();
         public NonlinearSegment Nonlinear { get; set; }
         public List<LinearTerm> Post { get; } = new List<LinearTerm>();
+        /// <summary>The element an index or attenuation override is evaluated for (time, pass, element; docs/reference/models.md#time-in-the-index),
+        /// or null. The executor sets its pass and reference lab time before each run of the element.</summary>
+        public Models.ModifierContext IndexContext { get; set; }
         /// <summary>Optional: called with the pulse entering the element just before it is executed (run-time
         /// adjustments such as a gain scaled to a target output, and reports that need the actual pulse).</summary>
         public Action<Pulses.PulseField, ElementRecord> Prepare { get; set; }
@@ -182,6 +185,8 @@ namespace UltrafastEngine.Engine
             public HashSet<OverrideRule> Used = new HashSet<OverrideRule>();
             /// <summary>Modifier rules (add / transform) already reported with "User override active" (one warning per rule).</summary>
             public HashSet<OverrideRule> ModifierWarned = new HashSet<OverrideRule>();
+            /// <summary>Elements compiled so far per pass key (material name): the pass of a Sequential element at compile time.</summary>
+            public Dictionary<string, int> PassCount = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             public BasisTracker Basis = new BasisTracker();
             public Material EnvAir;
             public bool AirReferenced;
@@ -457,6 +462,7 @@ namespace UltrafastEngine.Engine
             foreach (var loop in c.Out.Graph.Stages.Where(s => s.Loop != null).Select(s => s.Loop))
                 if (loop.Members.All(id => c.Out.Elements.First(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase)).GroupDelayAt(c.Out.RequestedOmega0) == 0))
                     throw new JsonException("The loop entered at '" + loop.Entry + "' has no delay around it: give it a path.");
+            WarnContextualMaterialsOutsideBulk(c);
             var ids = c.Out.Elements.GroupBy(x => x.Id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
             if (ids.Count > 0) c.Out.Warnings.Add("Duplicate element ids: " + string.Join(", ", ids) + " (overrides and probes address the first match).");
 
@@ -1436,6 +1442,7 @@ namespace UltrafastEngine.Engine
             }
             ce.LengthM = Num(c, e, "lengthM", double.NaN, out var lenSrc);
             if (double.IsNaN(ce.LengthM) || ce.LengthM < 0) throw new JsonException("needs a non-negative \"lengthM\".");
+            var tvi = BindElementMaterial(c, e, ce, ref m);
             ce.InsideMaterial = m;
 
             var background = new List<LinearTerm>();
@@ -1563,6 +1570,15 @@ namespace UltrafastEngine.Engine
             }
 
             bool wantNl = c.Run.Physics.Nonlinear && Bool(c, e, "nonlinear", !isGap) && med.IsActive && ce.LengthM > 0; // gaps are linear unless asked
+            // a time-varying index needs a segment: added to the element's responses (after a replace-mode timeResponse rule, which it
+            // survives), or, where the element is linear (physics.nonlinear false, nonlinear false, nothing nonlinear), alone with Kerr off
+            bool tviOnly = false;
+            if (tvi != null && ce.LengthM > 0)
+            {
+                if (wantNl) med.ExtraResponses.Add(tvi);
+                else { med = TimeVaryingIndexMedium(tvi); wantNl = true; tviOnly = true; ce.Notes.Add("time-varying index: the element is propagated in a segment that holds only the time-varying part (Kerr, Raman and other responses off), as it is linear otherwise"); }
+                c.Out.Provenance.Record("element:" + e.Id, "index (time-varying part)", tvi.Description, m.Provenance.TryGetValue("index", out var tvp) ? tvp.Source : ModelSource.SystemOverride, "material " + m.Name);
+            }
             var props = ReadSpatialProperties(c, e);
             // transverse (spatial) model: element > override > run default (physics.transverse)
             var tvOv = Find(c, e, "transverse");
@@ -1593,7 +1609,7 @@ namespace UltrafastEngine.Engine
                 ce.Active = sb;
                 c.Out.Provenance.Record("element:" + e.Id, "transverse", tv.Model + (tv.Model == "radial" ? " (" + tv.Points + " points)" : " (" + tv.Nx + " x " + tv.Ny + ")") + ", transport " + tv.Transport, tvOv?.Source ?? ModelSource.SystemData, tvOv?.Origin ?? "system file");
                 if (wantNl && med.EffectiveRamanFraction > 0) c.Out.Provenance.Record("element:" + e.Id, "raman", med.Raman.Description + ", fR = " + med.RamanFraction.ToString("G3", CultureInfo.InvariantCulture), rr?.Source ?? ModelSource.MaterialDefault, rr?.Origin ?? "material " + m.Name);
-                if (wantNl) ReportNonlinearCatalogue(c, e, m, med, n2r != null || n2InElement, kar != null || e.Json.Has("kerrAnisotropy"), rr != null);
+                if (wantNl && !tviOnly) ReportNonlinearCatalogue(c, e, m, med, n2r != null || n2InElement, kar != null || e.Json.Has("kerrAnisotropy"), rr != null);
                 return;
             }
             IBeamModel beam = null; bool beamTracked = false;
@@ -1616,6 +1632,17 @@ namespace UltrafastEngine.Engine
                     bspec = ModelSpec.WithGaussianBeamDefaults(bspec, c.Omega0, () => m.IndexAt(c.Omega0));   // on a copy: the system's JSON stays as written
                     beam = c.Reg.Create<IBeamModel>("beam", bspec);
                     c.Out.Provenance.Record("element:" + e.Id, "beam", beam.Description, bsrc, bspec.Origin);
+                }
+                else if (beam == null && tvi != null)
+                {
+                    // the time-varying index needs no intensity: a nominal beam (1 m^2) carries the segment
+                    if (!tviOnly)
+                    {
+                        c.Out.Warnings.Add("Element '" + e.Id + "' is nonlinear (n2 = " + med.N2.ToString("G3", CultureInfo.InvariantCulture) + ") but has no beam; its Kerr and other intensity-driven responses are left out (the time-varying index is kept). Add \"beam\" (or inputBeam).");
+                        med = TimeVaryingIndexMedium(tvi); tviOnly = true;
+                    }
+                    beam = new ConstantBeam { Wx = Math.Sqrt(2 / Math.PI), Wy = Math.Sqrt(2 / Math.PI), Area = 1.0 };
+                    ce.Notes.Add("time-varying index without a beam: a nominal beam of 1 m^2 carries the segment (the reported peak intensity is not meaningful)");
                 }
                 else if (beam == null)
                 {
@@ -1640,9 +1667,62 @@ namespace UltrafastEngine.Engine
                 seg.Background.AddRange(background);
                 ce.Nonlinear = seg;
                 if (med.EffectiveRamanFraction > 0) c.Out.Provenance.Record("element:" + e.Id, "raman", med.Raman.Description + ", fR = " + med.RamanFraction.ToString("G3", CultureInfo.InvariantCulture), rr?.Source ?? ModelSource.MaterialDefault, rr?.Origin ?? "material " + m.Name);
-                ReportNonlinearCatalogue(c, e, m, med, n2r != null || n2InElement, kar != null || e.Json.Has("kerrAnisotropy"), rr != null);
+                if (!tviOnly) ReportNonlinearCatalogue(c, e, m, med, n2r != null || n2InElement, kar != null || e.Json.Has("kerrAnisotropy"), rr != null);
             }
             else ce.Pre.AddRange(background);
+        }
+
+        /// <summary>The medium of an element that is linear apart from its time-varying index: Kerr, Raman and self-steepening off.</summary>
+        private static NonlinearMedium TimeVaryingIndexMedium(TimeVaryingIndexResponse tvi)
+        {
+            var m = new NonlinearMedium { N2 = 0, ReplaceKerr = true, EnableRaman = false, EnableSelfSteepening = false };
+            m.ExtraResponses.Add(tvi);
+            return m;
+        }
+
+        /// <summary>When an index or attenuation rule of the element's material reads the element, the pass or time, bind a copy of the
+        /// material to a <see cref="ModifierContext"/> of this element (<paramref name="m"/> becomes the copy) and return the time-varying
+        /// part as a response (null when no rule reads time). docs/reference/models.md#time-in-the-index.</summary>
+        private static TimeVaryingIndexResponse BindElementMaterial(Ctx c, SystemElement e, CompiledElement ce, ref Material m)
+        {
+            if (!ElementMaterial.IsContextual(m)) return null;
+            string key = m.Name ?? "";
+            c.PassCount.TryGetValue(key, out int pass);
+            c.PassCount[key] = pass + 1;
+            var ctx = new ModifierContext(e.Id, key, c.Reg.Signals) { Pass = pass };
+            m = ElementMaterial.Bind(m, ctx);
+            ce.IndexContext = ctx;
+            if (!ElementMaterial.UsesTime(m))
+            {
+                ce.Notes.Add("index / attenuation of material " + key + ": evaluated for this element (pass counted over the elements of " + key + ", loop round trips included)");
+                return null;
+            }
+            var mods = new List<ValueModifier>();
+            if (m.Index is ModifiedIndex mi) mods.AddRange(mi.Modifiers);
+            for (var a = m.Attenuation; a != null;)
+            {
+                if (a is ModifiedAttenuation ma) { mods.AddRange(ma.Modifiers); a = ma.Base; }
+                else if (a is ModifiedIndex ai && !ReferenceEquals(a, m.Index)) { mods.AddRange(ai.Modifiers); a = null; }
+                else a = null;
+            }
+            bool carrier = mods.Any(x => x.UsesTime && x.Rule?.Model != null && x.Rule.Model.Json.GetBool("carrierResolved", false));
+            var tvi = new TimeVaryingIndexResponse(ctx, m.Index, m.Attenuation, carrier);
+            ce.Notes.Add("index / attenuation of material " + key + " depends on time: the static part is taken at t = 0, t_lab = the entry time of the pulse frame; the change from it, at the carrier, is a time-domain response of the element");
+            return tvi.Any ? tvi : null;
+        }
+
+        /// <summary>A material whose index or attenuation rules read the element, the pass or time is evaluated per element in the elements that
+        /// propagate through it (bulk, gap, medium, plates, fibres). Other elements of that material use the value at t = 0, pass 0: say so.</summary>
+        private static void WarnContextualMaterialsOutsideBulk(Ctx c)
+        {
+            foreach (var kv in c.Out.Materials)
+            {
+                if (!ElementMaterial.IsContextual(kv.Value)) continue;
+                var others = c.Out.Elements.Where(x => x.IndexContext == null && x.Source != null && string.Equals(x.Source.Json.GetString("material", null), kv.Key, StringComparison.OrdinalIgnoreCase)).Select(x => x.Id + " (" + x.Type + ")").Distinct().ToList();
+                if (others.Count > 0)
+                    c.Out.Warnings.Add("Material " + kv.Key + " has an index or attenuation override that reads the element, the pass or time; element(s) " + string.Join(", ", others)
+                        + " use the material outside a bulk propagation and take the value at t = 0, t_lab = 0, pass 0. Only bulk, gap, medium, plate and fibre elements evaluate it per element and pass.");
+            }
         }
 
         /// <summary>Transverse (lab x, y) components of the cubic axes [100], [010], [001] for a crystal cut with the propagation direction

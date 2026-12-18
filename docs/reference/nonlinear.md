@@ -44,7 +44,8 @@ follows the element's beam model, so the focusing inside a multipass-cell pass i
 cross-phase modulation with the coherent term of an isotropic χ(3), the delayed response with its isotropic (h_a) and
 anisotropic (h_b) parts, self-steepening (the factor 1 + Ω/ω0, `selfSteepening`; a fibre may set its own shock time and a
 frequency-dependent area: [Fibres](fibers.md#frequency-dependent-effective-area)), and user responses
-Δn_user(t, t_lab, z, I, ...) (`timeResponse`). With γ = n2 ω0 / (c A_eff) this is the generalised nonlinear Schrödinger
+Δn_user(t, t_lab, z, I, ...) (`timeResponse`), and the time-varying part of an index or attenuation override that reads
+`t` or `t_lab` ([Time in the index](models.md#time-in-the-index)). With γ = n2 ω0 / (c A_eff) this is the generalised nonlinear Schrödinger
 equation of Agrawal (*Nonlinear Fiber Optics*) and Dudley, Genty & Coen (Rev. Mod. Phys. 78, 1135 (2006)). A purely <!-- style: ignore -->
 x-polarised pulse in an isotropic medium propagates A_x only (half the cost); for it the split of the delayed response
 does not matter (h_a + h_b = h_R).
@@ -382,6 +383,13 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
 
 ## Limits
 
+* **Index and attenuation overrides that vary in time.** A rule on a material's `index` or `attenuation` that reads `t` or
+  `t_lab` is split into a static part n(ω, t_ref), which gives the element's dispersion, and the change from it at the
+  carrier, Δn(ω0, t), which acts as a time-domain response ([Time in the index](models.md#time-in-the-index)). The sum is
+  n(ω, t) exactly when the change does not depend on frequency. It is valid when the change is slow against the pulse's
+  spectral structure, or when the element runs the carrier-resolved model (`"carrierResolved": true` in the rule's model, or
+  `physics.fieldMode` `"carrier"`) for a change on the optical-cycle scale; the run warns in both cases. The change is added to
+  any `timeResponse` of the element: a modulation written both as an index rule and as a `timeResponse` acts twice.
 * **Spectrum reaching zero frequency.** A pulse of a few cycles (10 fs at 2 µm is 1.5 cycles) broadened by SPM (B = 3)
   reaches ω = 0. The real field has no light at ω ≤ 0, so the envelope solver gives the nonlinear drive no share there
   (the projection P₊): on such a grid the envelope at ω > 0 is the analytic signal of the field, and the element

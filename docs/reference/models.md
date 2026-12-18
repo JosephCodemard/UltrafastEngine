@@ -45,7 +45,7 @@ and defaults in the generated [options reference](options.md#model-kinds). One o
 
 | category | variables |
 |---|---|
-| index, attenuation | `omega` (rad/s), `lambda` (m), `lambda_um`, `lambda_nm`, `nu` (Hz); in an override in mode `add` or `transform` also `base` (the engine's own value: the index, or the attenuation in 1/m), with the alias `n_engine` for an index and `alpha_engine` for an attenuation, and `k_engine` (the extinction coefficient, from the material's attenuation) for an index ([Modes](#modes)) |
+| index, attenuation | `omega` (rad/s), `lambda` (m), `lambda_um`, `lambda_nm`, `nu` (Hz); in an override in mode `add` or `transform` also `base` (the engine's own value: the index, or the attenuation in 1/m), with the alias `n_engine` for an index and `alpha_engine` for an attenuation, and `k_engine` (the extinction coefficient, from the material's attenuation) for an index ([Modes](#modes)), and `t`, `t_lab` (s) and `pass` ([Time in the index](#time-in-the-index)) |
 | n2 (override in mode `add` or `transform`) | `base` (m²/W), `omega0` (rad/s), `lambda0` (m): the carrier of the element (for a `material:` rule, the carrier of the run's input pulse) |
 | filter | `omega`, `lambda`, `lambda_um`, `lambda_nm`, `domega` (= omega − omega0), `omega0` (the spec's `omega0` or `centerWavelengthM`, else the run's carrier) |
 | timeResponse | `t` (co-moving time, s), `t_lab` (lab time, s), `t_arrival` (s), `z` (m from the element start), `L` (element length, m), `I`, `Ix`, `Iy` (cycle-averaged intensity, W/m²), `I_inst` (instantaneous intensity; equal to `I` in the envelope model), `E` (real field in √W units, so that `I_inst` = E²/Aeff; 0 in the envelope model, undefined on spatial grids), `omega0`, `lambda0` (the pulse carrier, rad/s and m: the requested carrier, not the snapped centre of the frequency lattice), `Aeff` (m²), `x`, `y`, `r`, `theta` (position of the grid point on spatial models, 0 in 1-D), `spatial` (1 on spatial grids), `F` (running fluence ∫I dt, J/m²) |
@@ -226,10 +226,10 @@ The engine calls the function once per evaluation with whole arrays and passes:
 | what | value |
 |---|---|
 | base | the engine's own value: n + i k for an index (k is the extinction coefficient, `k_engine`), a real array otherwise, one number for n2; 0 in `replace` mode |
-| variables | `index`, `attenuation`: `omega` (rad/s), `lambda` (m), `lambda_um`, `lambda_nm`, `nu` (Hz); `n2`: `omega0` (rad/s), `lambda0` (m); field: `x`, `y`, `z`, `r` (m), `theta` (rad); `raman`: `t` (s) |
+| variables | `index`, `attenuation`: `omega` (rad/s), `lambda` (m), `lambda_um`, `lambda_nm`, `nu` (Hz), `t`, `t_lab` (s; length 1 at the reference, see [Time in the index](#time-in-the-index)); `n2`: `omega0` (rad/s), `lambda0` (m); field: `x`, `y`, `z`, `r` (m), `theta` (rad); `raman`: `t` (s) |
 | params | the numbers of the model's `params` object |
-| context | the category, the mode, the element id (empty for a material property), the coating layer (-1: none) and the pass (0) |
-| signals | the run's [signals](#signals), each at t = 0 (arrays of length 1); none for a callback signal itself |
+| context | the category, the mode, the element id, the coating layer (-1: none) and the pass. For `index` and `attenuation` the element and the pass are those of the element being compiled or run (empty and 0 for a material outside an element); elsewhere the element id is empty for a material property and the pass is 0 |
+| signals | the run's [signals](#signals), each at t = 0 (arrays of length 1), a `perPass` signal at the pass and a `byElement` signal for the element; none for a callback signal itself |
 
 The function returns the new value in `replace` and `transform` mode and the amount added in `add` mode. The outputs
 are filled before the call so that writing nothing changes nothing: with the base in `transform` mode, with 0 otherwise.
@@ -302,7 +302,9 @@ the pulse, 0 at its carrier group delay). Signal names are identifiers; a name o
 **In expressions.** `V(x)` is the signal at the argument `x` (s). A bare `V` is the signal on the expression's own time
 axis: in a time-domain response (`timeResponse`, variables `t` and `t_lab`), `V(t_lab)` for a lab signal and `V(t)` for a
 co-moving one. The other categories have no time axis (`index`, `attenuation`, `n2`, the field profiles, and `raman`,
-whose `t` is the delay of the kernel): there a bare `V` is the signal at t = 0. Signals work in every expression-based
+whose `t` is the delay of the kernel): there a bare `V` is the signal at t = 0. In an `index` or `attenuation` override a bare
+`V` is `V(t_lab)` (or `V(t)`), so the index follows the signal in time ([Time in the index](#time-in-the-index)); write `V(0)` for
+the value at t = 0. A constant signal is a number everywhere and reads no clock. Signals work in every expression-based
 model and override of these categories, in all modes. A name that is neither a variable, a signal, a parameter nor a
 constant is an error that lists the declared variables and signals.
 
@@ -315,6 +317,14 @@ constant is an error that lists the declared variables and signals.
 hold every signal at t = 0, as arrays of length 1. A callback signal itself receives none. A `timeResponse` callback
 reads a signal on its own time axis with `ctx.Signal("V")` (C#).
 
+Two more kinds are not functions of time. They are read only where the expression has the variable `pass`, that is, in
+`index` and `attenuation` overrides ([Time in the index](#time-in-the-index)); anywhere else they are an error.
+
+| kind | written as | value |
+|---|---|---|
+| `perPass` | `{"kind": "perPass", "values": [...], "outside": "hold"}` | `values[pass]`; after the last pass the last value (`hold`), 0 (`zero`) or the values repeated (`periodic`). A bare `V` is `V(pass)`; `V(k)` is the value of pass k |
+| `byElement` | `{"kind": "byElement", "elements": {"cell1": 1e-6, "cell2": 2e-6}, "default": 0}` | the value of the element the index is evaluated for (ids match regardless of case), `default` (0) for the others. Written bare only |
+
 **When a callback signal is called.** Once when the run is compiled (the value at t = 0), and once per nonlinear
 element, before the propagation and on the calling thread: the engine samples it on a uniform axis that covers the
 element's time window (lab or co-moving) at the grid step (at most 2^20 points) and interpolates linearly. Points outside
@@ -324,6 +334,71 @@ must be reentrant. Constant, table and expression signals are pure and need noth
 **Device back-ends.** A GPU kernel inlines constant signals as numbers and expression signals as their C source. A
 table or callback signal read at a varying time keeps the element on the CPU; the run notes name the signal. A signal
 read at a constant time is a number when the expression is compiled, so it does not stop the device.
+
+### Time in the index
+<span id="time-varying-index"></span>
+
+An `add` or `transform` rule on a material's `index` or `attenuation` may read three more variables:
+
+| variable | value |
+|---|---|
+| `t` | co-moving time (s): 0 at the centre of the pulse frame |
+| `t_lab` | lab time (s): `t` plus the time at which the frame reaches the point in the element (the arrival time of the element's entrance plus the group delay up to that point) |
+| `pass` | the 0-based count of earlier passes through elements of that material in this run: the first element of the material is pass 0, the next pass 1, and an element in a [loop](branches.md) counts once per round trip (and once per packet). Elements of other materials do not count |
+
+Other position or intensity variables (`z`, `I`, `layer`) are not variables of an index: an expression that names one is an
+error that lists the valid variables. Use a `timeResponse` for an intensity-driven change, a field profile (`indexProfile`) for a
+change with position.
+
+```jsonc
+"signals":   { "V": {"kind": "table", "timesS": [0, 5e-12, 1e-11], "values": [0, 1, 0], "outside": "periodic"},
+               "P": {"kind": "perPass", "values": [0, 2e-6, 4e-6, 6e-6]} },
+"overrides": [
+  { "target": "material:LiNbO3", "property": "index", "mode": "add", "model": "1e-5*V" },          // follows V(t_lab)
+  { "target": "material:glass",  "property": "index", "mode": "add", "model": "P" },               // P[pass]
+  { "target": "material:cell",   "property": "attenuation", "mode": "add", "model": "50*step(t)" } // absorbing after the pulse centre
+]
+```
+
+**How the engine splits it.** Every element that propagates through the material (`bulk`, `gap`, `medium`, plates and fibres) gets
+its own copy of the material, evaluated for that element and its pass:
+
+* the **static part** n(ω, t_ref), with t_ref: `t` = 0 and `t_lab` = the time the frame enters the element, is the element's
+  dispersion and absorption, as for any other index;
+* the **time-varying part** Δn(t) = [n(ω0, t) − n(ω0, t_ref)] + i [k(ω0, t) − k(ω0, t_ref)] (k = α c / (2ω) for an attenuation)
+  is a time-domain response of the element ([The time-domain response](#the-time-domain-response)), evaluated at the carrier ω0.
+
+The sum is n(ω, t) exactly when the time-varying part does not depend on frequency. Otherwise its dispersion is dropped, which
+matters when the change is fast against the pulse (its sidebands then sit at frequencies where the change differs). The run warns,
+once per element, when the time-varying part changes the phase over the element by more than 0.01 rad between the carrier and 3
+rms spectral widths off it, and, in the envelope model, when the change is faster than a tenth of the carrier frequency; then set
+`"carrierResolved": true` in the rule's model (the element runs with the real field), or `physics.fieldMode` `"carrier"`. A rule
+that reads none of `t`, `t_lab` and a bare signal of time has no time-varying part.
+
+**An element that is otherwise linear.** A time-varying index is never dropped silently: an element with
+`physics.nonlinear` false, `"nonlinear": false` or no nonlinear term gets a segment that holds only the time-varying part (Kerr,
+Raman and self-steepening off), with a note; an element without a beam gets a nominal 1 m² beam for it (the change needs no
+intensity). A `replace`-mode `timeResponse` rule does not remove it.
+
+**Double counting.** The time-varying part and a `timeResponse` are added. Describe one change in one place: a modulation written
+both as an index rule reading `t_lab` and as a `timeResponse` acts twice.
+
+**Model functions.** An index or attenuation model function receives `pass` (`ModelCall.Pass`, Python `pass_`), the element id and
+`t`, `t_lab` at the reference (arrays of length 1). The engine cannot see whether a function depends on time: give
+`"timeDependent": true` in the model (`{"kind": "callback", "name": "dn", "timeDependent": true}`) and the time-varying part calls
+it again with `t`, `t_lab` arrays of the pulse window and ω at the carrier.
+
+**Other elements of the material** (prisms, lenses, crystals, coatings) take the value at t = 0, `t_lab` = 0, pass 0; the run warns
+and names them.
+
+**Report.** The record of each such element has `indexPass` (the pass of its first run; a loop element merges its runs into one
+record). The provenance lists `index (time-varying part)`.
+
+**Device back-ends.** The time-varying part is evaluated on the CPU: an element that has one stays on the CPU, and the run notes
+say why.
+
+**Threads.** The time-varying part is computed from state that does not change during the element, so a spatial (transverse) run
+gives the same result with one thread and with many. A time-dependent model function is user code and must be reentrant.
 
 ### Provenance
 
@@ -367,6 +442,14 @@ may also list the lower-priority candidates it shadowed (`shadowed`) and, for a 
   and expression signals and names a table signal (`SignalTests`); an expression signal on the GPU against the CPU to
   1e-9 (`GpuTests.ExpressionSignals_InlinedIntoKernels_MatchTheCpu`). Python: a signal as a Python function, a table and
   an expression give the same field (`test_callbacks.py`).
+* Time in the index: a lab-time modulation d sin(Ωt_lab) of the index gives the Bessel sideband ratio (J1(m)/J0(m))², with m = k0 d L
+  sinc(Ωτ/2), to 1e-3; a rule that reads `t_lab` without depending on it equals the static rule to 1e-15 of the field; a `perPass`
+  signal over 46 passes equals 46 materials with one override each to 1e-12; the absorption of a ring leg with a per-pass attenuation
+  over its round trips (1e-12); lab against co-moving time: the ratio of the spectral-centroid shifts is [sin(Ω(T_A + τ)) − sin(ΩT_A)]/(Ωτ)
+  (1e-3); an element of another material is unchanged; `byElement` signals and model functions see the element and the pass; a
+  spatial run gives the same field with 1 and with all threads; the frequency-dependence warning and the device note
+  (`TimeVaryingIndexTests`). Python: a model function receives `pass_`, `t` and `t_lab`, and a `perPass` signal equals it
+  (`test_callbacks.py`).
 * Expressions: precedence, functions, parameters and errors (`FoundationTests.Expression_PrecedenceFunctionsAndErrors`);
   the device kernels of `expression`, `twoPhotonAbsorption` and `kerr` against the CPU to 1e-9
   (`GpuTests.ExpressionResponses_CompiledToKernels_MatchTheCpu`).
@@ -390,8 +473,11 @@ may also list the lower-priority candidates it shadowed (`shadowed`) and, for a 
   [model function](#model-functions); the older per-category callbacks work in `replace` and `add` only.
 * Model functions do not serve `timeResponse`, `filter` or `beam` (these keep their own callbacks), and the (s, p) pair
   output is not used by any property yet.
-* Signals have no time axis outside a time-domain response: an `index` or `attenuation` expression reads a signal at
-  t = 0 (or at a constant time), so a time-varying linear index is not modelled by a signal alone.
+* The time-varying part of an index is taken at the carrier: its dispersion is dropped (a warning says when it matters).
+* `pass` counts the runs of the elements of a material within one run; inside an `oscillator` or `resonator` element the cavity
+  restarts the count on every round trip. A loop element's record keeps the pass of its first run only.
+* Index and attenuation are the only categories with `t`, `t_lab` and `pass`; `n2` and the field profiles have no time, and
+  `perPass` and `byElement` signals are errors there.
 * Signals are not part of any cache key yet, and a run with a callback signal is not marked as uncacheable.
 * n2 has no frequency dependence across one pulse: an n2 rule gives one number per element (it may depend on
   `lambda0`).

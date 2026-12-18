@@ -167,6 +167,8 @@ namespace UltrafastEngine.Engine
                 res.Notes.Add("prefix cache: elements before #" + first + " reused from the nominal run");
             }
             var st = new ExecutionState { Cr = cr, Res = res, Tail = tail, TailKeys = tailKeys, SnapPoints = snapPoints, AxisOf = AxisOf, Progress = progress, Cancel = cancel, Count = count };
+            // the elements reused from the nominal run count as passes (index overrides that read pass)
+            for (int ei = 0; ei < first; ei++) { var ic = cr.Elements[ei].IndexContext; if (ic != null && cr.Elements[ei].Enabled) { st.Passes.TryGetValue(ic.PassKey, out int p0); st.Passes[ic.PassKey] = p0 + 1; } }
             bool branched = cr.Graph?.IsBranched == true;
             if (measure && cr.Run.Outputs?.KeepProfiles == "used") st.KeepProfiles = ProfilesInUse(cr);
             if (branched) RunGraph(st);
@@ -215,6 +217,18 @@ namespace UltrafastEngine.Engine
             return res;
         }
 
+        /// <summary>The rms angular-frequency width (rad/s) of the pulse's spectrum (power-weighted).</summary>
+        private static double RmsSpectralWidth(PulseField p)
+        {
+            var s = p.SpectralIntensity(); var w = p.Grid.OmegaAbsolute;
+            double s0 = 0, s1 = 0, s2 = 0;
+            for (int i = 0; i < s.Length; i++) { s0 += s[i]; s1 += s[i] * w[i]; }
+            if (!(s0 > 0)) return 0;
+            double m = s1 / s0;
+            for (int i = 0; i < s.Length; i++) s2 += s[i] * (w[i] - m) * (w[i] - m);
+            return Math.Sqrt(s2 / s0);
+        }
+
         /// <summary>What every element of a run shares while it executes.</summary>
         private sealed class ExecutionState
         {
@@ -225,6 +239,8 @@ namespace UltrafastEngine.Engine
             public string InputPort; public Dictionary<string, PulseField> LastOutputs; public Dictionary<string, double> LastByproductTilts;
             /// <summary>outputs.keepProfiles = "used": the element ids whose profile is read later (null = keep all); LastId the previous element.</summary>
             public HashSet<string> KeepProfiles; public List<string> Pending = new List<string>();
+            /// <summary>Runs so far per pass key (the material of an index override that reads pass; docs/reference/models.md#time-in-the-index).</summary>
+            public Dictionary<string, int> Passes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             /// <summary>outputs.zSnapshots: the sink of the nonlinear element being run (set by PropagateEnvelope / PropagateField, finished after the element).</summary>
             public ZSnapshotSink ZSnap;
         }
@@ -260,6 +276,15 @@ namespace UltrafastEngine.Engine
             progress?.Invoke(el.Id, ei, count, 0.0);
             var rec = new ElementRecord { Index = ei, Id = el.Id, Type = el.Type, Label = el.Label, LengthM = el.LengthM, Probe = el.Probe, EnergyInJ = pulse.TotalEnergyJ() };
             rec.Notes.AddRange(el.Notes);
+            if (el.IndexContext != null)
+            {
+                // the pass through elements of this material (loop round trips and packets included) and the lab time the frame enters
+                var ic = el.IndexContext;
+                st.Passes.TryGetValue(ic.PassKey, out int pass);
+                ic.Pass = pass; ic.TRefLabS = arrival;
+                st.Passes[ic.PassKey] = pass + 1;
+                rec.Values["indexPass"] = pass;
+            }
             var own = new DispersionPoint();
             double omegaIn = pulse.Grid.OmegaCenter;
             // the Kerr-lensed beam carried from an earlier kerrLens element (null: the compile-time tracked beam holds); CarriedBeam.cs
@@ -423,6 +448,11 @@ namespace UltrafastEngine.Engine
                     seg = seg.WithBeam(lensed);
                 }
                 seg = DropNegligiblePlasma(seg, pulse, rec);
+                foreach (var tv in seg.Medium.ExtraResponses.OfType<TimeVaryingIndexResponse>())
+                {
+                    string why = tv.ValidityWarning(grid.Time, PulseMetrics.TemporalPower(pulse), arrival, grid.ReportOmega, 3 * RmsSpectralWidth(pulse), seg.LengthM, seg.CarrierResolved);
+                    if (why != null) { string w = "Element '" + el.Id + "' (time-varying index): " + why + "."; if (!res.Warnings.Contains(w)) res.Warnings.Add(w); }
+                }
                 var stats = new StepStatistics();
                 double lowFraction = double.NaN, inputNonPositive = 0;
                 var pulseBefore = pulse;
