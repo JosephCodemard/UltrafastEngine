@@ -283,7 +283,7 @@ signal of the same name (a run note says so).
   "V":  {"kind": "table", "timesS": [0, 1e-12, 2e-12], "values": [0, 5, 0], "outside": "periodic"},
   "M":  {"kind": "expression", "expr": "m0*sin(2*pi*t/T)", "params": {"m0": 0.3, "T": 40e-12}},
   "W":  {"expr": "1 + t/1e-12", "time": "comoving"},
-  "C":  0.5,
+  "biasV": 0.5,
   "P":  "@pump"
 }
 ```
@@ -336,8 +336,8 @@ be reentrant. Constant, table and expression signals are pure and need nothing o
 
 **Sampling limits.** A signal is sampled at no more than 2^20 points per element. When the element's window needs more
 (a lab-time signal over a long element: the window spans the transit time), the step becomes coarser than the grid step
-and the record of the element gets a note that starts `callback signal "V": sampled at 1048576 points (the cap)` and names
-the step: changes faster than that step are smoothed. Split the element, or write the signal as an expression or a
+and the record of the element gets a note naming the step (it begins `callback signal "V": sampled at 1048576 points
+(the cap)`); changes faster than that step are smoothed. Split the element, or write the signal as an expression or a
 table. A sampled signal that changes on the scale of its step (a second difference larger than half its range: content
 above a sixth of the sampling rate) gets a warning: the sidebands it writes on the pulse may fall outside the grid's
 bandwidth and alias. Raise `grid.n` at the same `grid.windowS` until the signal is smooth on the step.
@@ -389,7 +389,7 @@ time-varying attenuation (or an imaginary part, `exprIm`) is booked as `absorpti
 
 The sum of the two parts is n(ω, t) when the time-varying part does not depend on frequency: exact for a change that is
 slow against the optical cycle; for a faster one the order of "multiply by Δn(t)" and "weight by ω" matters, at relative
-order |dΔn/dt| / (ω0 Δn) (see the envelope-model warning below). When the time-varying part depends on frequency, its dispersion is dropped, which
+order |dΔn/dt| / (ω0 Δn) (the run warns for a change this fast in the envelope model: see below). When the time-varying part depends on frequency, its dispersion is dropped, which
 matters when the change is fast against the pulse (its sidebands then sit at frequencies where the change differs). The run warns,
 once per element, when the time-varying part changes the phase over the element by more than 0.01 rad between the carrier and 3
 rms spectral widths off it, and, in the envelope model, when the change is faster than a tenth of the carrier frequency; then set
@@ -439,8 +439,8 @@ what a callback gives:
   element, so then every element is volatile.
 * Studies: the node cache of a branched system neither stores nor reuses a volatile element, nor anything it feeds; the
   elements upstream of it are still reused. The prefix cache of a sequential system does not restart after a volatile
-  element (it restarts at the first one, or not at all). The point cache (`cache`) is off. The study notes say so with a
-  note that starts `callback: not cached` and names the elements or rules.
+  element (it restarts at the first one, or not at all). The point cache (`cache`) is off. The study notes say so in a
+  note starting `callback: not cached` and names the elements or rules.
 * Fits: the warm-start cache of the fitting plugin is off, with the same note.
 * Expressions, tables and constant signals are pure functions of the JSON: they stay cached. The signals in force are part
   of every node key, so a changed signal (in the JSON, or set in code) never returns a stale element run.

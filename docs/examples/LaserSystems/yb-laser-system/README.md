@@ -39,7 +39,7 @@ Run it in the example folder. The two tabs run the same simulation and print the
     ```
 
     ```
-    energy 0.0001984 J (gain x1.984E+08), FWHM 1095 fs (TL 1093 fs), peak 1.642E+08 W, B = 0.0128 rad
+    energy 0.0001985 J (gain x1.985E+08), FWHM 1095 fs (TL 1093 fs), peak 1.642E+08 W, B = 0.0129 rad
     ```
 
 === "Python"
@@ -81,7 +81,7 @@ Run it in the example folder. The two tabs run the same simulation and print the
     ```
 
     ```
-    energy 0.0001984 J (gain x1.984E+08), FWHM 1095 fs (TL 1093 fs), peak 1.642E+08 W, B = 0.0128 rad
+    energy 0.0001985 J (gain x1.985E+08), FWHM 1095 fs (TL 1093 fs), peak 1.642E+08 W, B = 0.0129 rad
       oscillator: 1.08 W, 13.5 nJ, 886 fs, 1.26 nm (soliton: theory 885 fs), QML parameter 6.3, 1700 round trips
       stretched 128 ps; amplified 277 uJ, 2.77 W, gain 2.9E+04, f_th = 15 cm, 1.16 nm
       compressed 198 uJ, 1.09 ps, Strehl 0.99946

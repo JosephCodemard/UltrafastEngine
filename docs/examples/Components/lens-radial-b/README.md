@@ -1,6 +1,6 @@
 # B across the aperture of a convex plate
 
-In the spatial model a plano-convex plate (R = 0.1 m, d = 0.2 mm, beam radius 3 mm) gives each radius its own glass thickness: the B-integral read from the local spectrum at r = 0.75, 1.5 and 2.25 mm is t(r) / d times that of a flat plate to 0.3 %, and the on-axis B equals the 1-D value (4.056 against 4.056 rad).
+In the spatial model a plano-convex plate (R = 0.1 m, d = 0.2 mm, beam radius 3 mm) gives each radius its own glass thickness: the B-integral read from the local spectrum at r = 0.75, 1.5 and 2.25 mm is t(r) / d times that of a flat plate to 0.3 %, and the on-axis B equals the 1-D value (4.056 against 4.056 rad, 7e-5 apart).
 
 A curved piece is thicker on the axis than at the edge, so a flat-top or wide beam gathers more nonlinear phase on the axis. The spatial (radial) model follows this: for a piece with curved faces it computes the glass thickness t(r) = d - sag(r) at each grid point and scales n2 by t(r) / d, so the Kerr phase at radius r is k0 n2 I(r) t(r) (thin-piece limit, [spatial properties](../../../reference/transverse.md#curved-faces-as-sag-screens)). The engine reports one B per element, the largest over the grid, which is the on-axis value for a beam that peaks on the axis. To see B(r), the script reads the spectrum behind a small pinhole at several radii: for a Gaussian pulse the spectral mean square width grows as 1 + 4 B² / (3 √3) with the local B, so a linear run (n2 = 0) and a nonlinear run give B(r) at each pinhole. The same plate with a flat front face gives the reference.
 
@@ -54,7 +54,8 @@ Run it in the example folder. The CLI tab runs the convex plate once and prints 
     pinholes = [{"kind": "spectrometer", "name": "r%d" % i, "at": "plate",
                  "sampling": {"plane": "near", "aperture": {"kind": "pinhole", "radiusM": 100e-6, "centerXM": float(r)}}} for i, r in enumerate(RADII_M)]
     spec = b.run_spec(b.pulse(LAM, TAU_S, energy=E_J), physics=b.physics(selfSteepening=False, raman=False),
-                      input_beam={"kind": "gaussian", "w0M": W_M}, instruments=pinholes)
+                      input_beam={"kind": "gaussian", "w0M": W_M}, instruments=pinholes,
+                      fidelity="full")             # the default: quick fidelity replaces the spatial model by the 1-D beam model
 
 
     def rms_freq2(inst):

@@ -53,7 +53,8 @@ Run it in the example folder. The CLI tab runs the p-polarised pulse; the Python
 
     def run(pol):
         spec = b.run_spec(b.pulse(LAM, TAU_S, energy=E_J, polarization=pol), physics=b.physics(selfSteepening=False, raman=False),
-                          input_beam={"kind": "gaussian", "w0M": W0_M, "zWaistM": 0.0})
+                          input_beam={"kind": "gaussian", "w0M": W0_M, "zWaistM": 0.0},
+                          fidelity="full")                 # the default: quick fidelity makes the polarisation scalar (p and s averaged)
         return uf.run(system, spec)
 
 
