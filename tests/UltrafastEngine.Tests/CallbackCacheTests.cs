@@ -157,6 +157,53 @@ namespace UltrafastEngine.Tests
             Assert.Equal(6, NodeHits(cached), "reused element runs: " + string.Join("; ", cached.Notes));
         }
 
+        // Finding: a rule that reads "pass" depends on how many runs of elements of the same material came first, in any branch. A splitter
+        // feeds two arms, each with a plate; the rule adds 1e-4 * pass to the glass index, so the plate that runs second is delayed by
+        // 1e-4 L / c more. Changing the material of the plate that runs first (glass -> other, which has no rule) moves the second plate
+        // to pass 0. With the node cache filled by the first system, the second must not reuse the second plate's stored output.
+        [Test(Reference = "identity: a node-cached run after a sibling branch changes the pass count = a fresh run; group delay (n + 1e-4 pass) L / c", Tolerance = "1e-12")]
+        public void PassCountingRule_SiblingBranchChange_NeverReturnsAStaleNode()
+        {
+            const double L = 2e-3, n = 1.5;
+            SystemDescription Arms(string firstMaterial, string secondMaterial)
+            {
+                var o = O("format", "ultrafast-system", "version", 1, "name", "arms",
+                    "materials", O("glass", O("index", O("kind", "constant", "value", n)), "other", O("index", O("kind", "constant", "value", n))));
+                o.Set("elements", A(
+                    El("bs1", "beamSplitter", O("c", "p", "d", "q")),
+                    El("p", "bulk", "bs2:1", "material", firstMaterial, "lengthM", L),
+                    El("q", "bulk", "bs2:2", "material", secondMaterial, "lengthM", L),
+                    El("bs2", "beamSplitter", O("c", "end", "d", "virtual"))));
+                var sys = SystemDescription.FromJson(o); sys.Topology = SystemGraph.Branched;
+                return sys;
+            }
+            var run = Spec(Gauss(Lam, Tau, 1e-9), O("physics", O("nonlinear", false), "overrides", A(Rule("material:glass", "index", "add", "1e-4*pass"))));
+            var both = Arms("glass", "glass");
+            var cache = new GraphCache();
+            var c1 = Compiler.Compile(both, run); c1.GraphCache = cache; cache.Store = true;
+            var first = Executor.Execute(c1);
+            cache.Store = false;
+            // which arm runs second (stage order): it has pass 1
+            var second = first.Records.Single(r => r.Values.TryGetValue("indexPass", out var p) && p == 1).Id;
+            string other = second == "p" ? "q" : "p";
+            Assert.Close((n + 1e-4) * L / C, first.Records.Single(r => r.Id == second).Own.GroupDelayS, 1e-12, 0, "the second arm is at pass 1");
+            // the arm that ran first is now of the other material: the second arm is at pass 0
+            var changed = other == "p" ? Arms("other", "glass") : Arms("glass", "other");
+            var c2 = Compiler.Compile(changed, run); c2.GraphCache = cache;
+            var cachedRun = Executor.Execute(c2);
+            var fresh = Go(changed, run);
+            double gCached = cachedRun.Records.Single(r => r.Id == second).Own.GroupDelayS, gFresh = fresh.Records.Single(r => r.Id == second).Own.GroupDelayS;
+            Assert.Close(n * L / C, gFresh, 1e-12, 0, "fresh run: the second arm is at pass 0");
+            Assert.Close(gFresh, gCached, 1e-12, 0, "cached run = fresh run for the second arm");
+            Assert.Equal(0, (int)cachedRun.Records.Single(r => r.Id == second).Values["indexPass"], "pass of the second arm");
+            // the same system again: every element is reused, and the pass numbers after a cache hit stay right
+            int hits = cache.Hits;
+            var c3 = Compiler.Compile(both, run); c3.GraphCache = cache;
+            var again = Executor.Execute(c3);
+            Assert.Greater(cache.Hits, hits, "the unchanged system reuses element runs");
+            Assert.Close((n + 1e-4) * L / C, again.Records.Single(r => r.Id == second).Own.GroupDelayS, 1e-12, 0, "cached second arm at pass 1");
+        }
+
         [Test]
         public void CallbackUse_FindsElementRulesGlobalRulesAndCallbackSignals()
         {

@@ -120,15 +120,15 @@ namespace UltrafastEngine.Physics
             foreach (var r in responses)
             {
                 if (r.NeedsCarrierResolution) { why = "a carrier-resolved response (" + r.Description + ")"; return null; }
+                if (r is TimeVaryingIndexResponse)
+                {
+                    why = "a time-varying index or attenuation override (" + r.Description + "): it is evaluated through the material's index on the CPU";
+                    return null;
+                }
                 if (r is IDispersiveResponse d && d.FrequencyResolved) { why = "a frequency-resolved response (" + r.Description + ")"; return null; }
                 if (r is ExpressionTimeResponse er && er.CpuOnlySignals.Count > 0)
                 {
                     why = "signal " + string.Join(", ", er.CpuOnlySignals) + " in " + r.Description + ": table and callback signals are evaluated on the CPU only (constant and expression signals run on the device)";
-                    return null;
-                }
-                if (r is TimeVaryingIndexResponse)
-                {
-                    why = "a time-varying index or attenuation override (" + r.Description + "): it is evaluated through the material's index on the CPU";
                     return null;
                 }
                 if (!(r is IDeviceTimeResponse dr) || !dr.TryDeviceCode(VariableName, used, out var a, out var b))

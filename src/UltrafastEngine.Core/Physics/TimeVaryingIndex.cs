@@ -9,13 +9,19 @@
 //   time part     Delta n(t) = [n(omega0, t) - n(omega0, t_ref)] + i [k(omega0, t) - k(omega0, t_ref)], a time-domain response of the
 //                 element's nonlinear segment (k from the attenuation: k = alpha c / (2 omega)), only when a rule reads time.
 //
-// The sum is n(omega, t) exactly when the time-varying part does not depend on frequency; otherwise its dispersion is dropped (the
+// The sum is n(omega, t) to first order in the rate of change when the time-varying part does not depend on frequency; otherwise its dispersion is dropped (the
 // executor warns when that changes the phase by more than 0.01 rad over the pulse spectrum, or when the change is on the optical-cycle
 // scale in the envelope model).
 //
-//   sealed class TimeVaryingIndexResponse : ITimeDomainResponse
+//   sealed class TimeVaryingIndexResponse : IDispersiveResponse, ISignalReader
 //     TimeVaryingIndexResponse(ModifierContext ctx, IRefractiveIndex index, IAttenuation attenuation, bool carrierResolved)
-//     void Evaluate(ResponseContext c, double[] dnRe, double[] dnIm)        Delta n(t) at the carrier c.Omega0; pure, thread-safe
+//     void Evaluate(ResponseContext c, double[] dnRe, double[] dnIm)        Delta n(t) at the carrier c.Omega0; pure, thread-safe; reads the
+//                                                                          callback signals sampled once per element (c.Signals)
+//     bool Absorbs                                                         the attenuation varies in time (energy change booked as absorption)
+//
+// The propagators apply Delta n(t) with the weight omega / c at each frequency omega of the light (IDispersiveResponse with a flat factor),
+// in every element whatever its self-steepening setting: i (omega / c) F[Delta n A]. This is the phase omega Delta n L / c of an index
+// change that does not depend on frequency, group delay Delta n L / c included.
 //     string ValidityWarning(double[] t, double[] power, double tArrivalS, double omega0, double bandwidthRadPerS, double lengthM, bool carrierResolved)
 //   static class ElementMaterial
 //     static bool IsContextual(Material m)            the index or the attenuation has a rule that depends on element, pass or time
@@ -33,7 +39,7 @@ using UltrafastEngine.Numerics;
 namespace UltrafastEngine.Physics
 {
     /// <summary>The time-dependent part of an index or attenuation override, as a time-domain response (see the file header).</summary>
-    public sealed class TimeVaryingIndexResponse : ITimeDomainResponse
+    public sealed class TimeVaryingIndexResponse : IDispersiveResponse, ISignalReader
     {
         private const double C = PhysicalConstants.SpeedOfLightMPerS;
         private readonly ModifierContext _ctx;
@@ -42,6 +48,18 @@ namespace UltrafastEngine.Physics
 
         public bool NeedsCarrierResolution { get; }
         public ModifierContext Context => _ctx;
+        /// <summary>The element's signals (byElement resolved): the propagators sample its callback signals once per element, on the calling
+        /// thread, and pass them in <see cref="ResponseContext.Signals"/> (<see cref="SignalSet.ForResponses"/>).</summary>
+        public SignalSet Signals => _ctx.Signals;
+        /// <summary>True when the attenuation varies in time (an imaginary Delta n): the element's energy change is then booked as absorption.</summary>
+        public bool Absorbs => _attenuation != null;
+
+        // the change acts on each frequency of the light with its own weight omega / c (the phase of an index n over L is omega n L / c),
+        // whatever the element's self-steepening: exact for a change that does not depend on frequency, and it carries the group delay
+        // Delta n L / c of a slow change (Physics/DispersiveResponses.cs)
+        public bool FrequencyResolved => true;
+        public void EvaluateSplit(ResponseContext c, double[] dnRe, double[] dnIm, double[] dispRe, double[] dispIm) => Evaluate(c, dispRe, dispIm);
+        public System.Numerics.Complex Spectral(double omegaAbs, double omegaRef) => System.Numerics.Complex.One;
 
         public TimeVaryingIndexResponse(ModifierContext ctx, IRefractiveIndex index, IAttenuation attenuation, bool carrierResolved)
         {
@@ -62,32 +80,36 @@ namespace UltrafastEngine.Physics
         private static IAttenuation Rebind(IAttenuation a, ModifierContext ctx) =>
             a is ModifiedIndex mi ? (IAttenuation)mi.WithContext(ctx) : a is ModifiedAttenuation ma ? ma.WithContext(ctx) : a;
 
-        /// <summary>Delta n at <paramref name="omega0"/> for the times <paramref name="t"/>, <paramref name="tLab"/> (s), minus the reference.</summary>
-        public void EvaluateAt(double omega0, double[] t, double[] tLab, double[] dnRe, double[] dnIm)
+        /// <summary>Delta n at <paramref name="omega0"/> for the times <paramref name="t"/>, <paramref name="tLab"/> (s), minus the reference.
+        /// <paramref name="sampled"/>: the signals with callbacks sampled for this element (null: the run's, callbacks called directly).</summary>
+        public void EvaluateAt(double omega0, double[] t, double[] tLab, double[] dnRe, double[] dnIm, SignalSet sampled = null)
         {
             int n = t.Length;
-            var timed = _ctx.AtTimes(t, tLab);
+            var ctx = sampled != null && _ctx.Signals != null ? _ctx.WithSignals(sampled.ForElement(_ctx.ElementId)) : _ctx;
+            var timed = ctx.AtTimes(t, tLab);
             var om = new double[n];
             for (int i = 0; i < n; i++) om[i] = omega0;
             var w1 = new[] { omega0 };
             if (_index != null)
             {
                 var v = new double[n]; Rebind(_index, timed).Evaluate(om, v);
-                var r = new double[1]; Rebind(_index, _ctx).Evaluate(w1, r);
+                var r = new double[1]; Rebind(_index, ctx).Evaluate(w1, r);
                 for (int i = 0; i < n; i++) dnRe[i] = v[i] - r[0];
             }
             else Array.Clear(dnRe, 0, n);
             if (_attenuation != null && omega0 > 0)
             {
                 var a = new double[n]; Rebind(_attenuation, timed).Evaluate(om, a);
-                var r = new double[1]; Rebind(_attenuation, _ctx).Evaluate(w1, r);
+                var r = new double[1]; Rebind(_attenuation, ctx).Evaluate(w1, r);
                 double s = C / (2 * omega0);   // k = alpha c / (2 omega): a positive imaginary part is absorption
                 for (int i = 0; i < n; i++) dnIm[i] = (a[i] - r[0]) * s;
             }
             else Array.Clear(dnIm, 0, n);
         }
 
-        public void Evaluate(ResponseContext c, double[] dnRe, double[] dnIm) => EvaluateAt(c.Omega0, c.T, c.TLab, dnRe, dnIm);
+        /// <summary>Delta n(t) of one evaluation of the nonlinear rate: the callback signals come sampled in <see cref="ResponseContext.Signals"/>
+        /// (sampled once per element on the calling thread), so no user code runs here (this runs on pool threads in a transverse grid).</summary>
+        public void Evaluate(ResponseContext c, double[] dnRe, double[] dnIm) => EvaluateAt(c.Omega0, c.T, c.TLab, dnRe, dnIm, c.Signals);
 
         /// <summary>
         /// A warning when the split into a static part and a part at the carrier is not accurate for this pulse, or null.

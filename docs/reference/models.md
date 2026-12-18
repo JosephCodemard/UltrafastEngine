@@ -327,9 +327,20 @@ Two more kinds are not functions of time. They are read only where the expressio
 
 **When a callback signal is called.** Once when the run is compiled (the value at t = 0), and once per nonlinear
 element, before the propagation and on the calling thread: the engine samples it on a uniform axis that covers the
-element's time window (lab or co-moving) at the grid step (at most 2^20 points) and interpolates linearly. Points outside
-that window (a `V(x)` with a shifted argument) call the function directly, possibly from worker threads; such a function
-must be reentrant. Constant, table and expression signals are pure and need nothing of the kind.
+element's time window (lab or co-moving) at the grid step and interpolates linearly. This holds for a `timeResponse` and
+for an index or attenuation rule ([Time in the index](#time-in-the-index)) alike: the propagation, including the parallel
+points of a transverse grid, reads the samples, never the function. The static part of an index rule is evaluated at one
+reference time; the engine calls the function once per new time there, not once per frequency. Points outside the sampled
+window (a `V(x)` with a shifted argument) call the function directly, possibly from worker threads; such a function must
+be reentrant. Constant, table and expression signals are pure and need nothing of the kind.
+
+**Sampling limits.** A signal is sampled at no more than 2^20 points per element. When the element's window needs more
+(a lab-time signal over a long element: the window spans the transit time), the step becomes coarser than the grid step
+and the record of the element gets a note that starts `callback signal "V": sampled at 1048576 points (the cap)` and names
+the step: changes faster than that step are smoothed. Split the element, or write the signal as an expression or a
+table. A sampled signal that changes on the scale of its step (a second difference larger than half its range: content
+above a sixth of the sampling rate) gets a warning: the sidebands it writes on the pulse may fall outside the grid's
+bandwidth and alias. Raise `grid.n` at the same `grid.windowS` until the signal is smooth on the step.
 
 **Device back-ends.** A GPU kernel inlines constant signals as numbers and expression signals as their C source. A
 table or callback signal read at a varying time keeps the element on the CPU; the run notes name the signal. A signal
@@ -368,7 +379,17 @@ its own copy of the material, evaluated for that element and its pass:
 * the **time-varying part** Δn(t) = [n(ω0, t) − n(ω0, t_ref)] + i [k(ω0, t) − k(ω0, t_ref)] (k = α c / (2ω) for an attenuation)
   is a time-domain response of the element ([The time-domain response](#the-time-domain-response)), evaluated at the carrier ω0.
 
-The sum is n(ω, t) exactly when the time-varying part does not depend on frequency. Otherwise its dispersion is dropped, which
+**Weight.** The time-varying part acts on each frequency ω of the light with the weight ω/c, as a static index does
+(the phase of an index n over a length L is ωnL/c): the rate is i(ω/c) F[Δn(t) A(t)]. This holds in every element,
+whatever its `physics.selfSteepening` setting or shock time, and in the carrier-resolved model too. A slow change therefore
+delays the pulse by Δn L/c, as a static index would: Δn = 10⁻³ over 1 cm delays it by 33 fs. A rising index also lowers the
+frequency of the light, so the field's energy changes without any absorption: the record books that change, with the
+solver's error, as `time-varying index+numerical` (`time-varying index+raman+numerical` in a Raman element). Only a
+time-varying attenuation (or an imaginary part, `exprIm`) is booked as `absorption`.
+
+The sum of the two parts is n(ω, t) when the time-varying part does not depend on frequency: exact for a change that is
+slow against the optical cycle; for a faster one the order of "multiply by Δn(t)" and "weight by ω" matters, at relative
+order |dΔn/dt| / (ω0 Δn) (see the envelope-model warning below). When the time-varying part depends on frequency, its dispersion is dropped, which
 matters when the change is fast against the pulse (its sidebands then sit at frequencies where the change differs). The run warns,
 once per element, when the time-varying part changes the phase over the element by more than 0.01 rad between the carrier and 3
 rms spectral widths off it, and, in the envelope model, when the change is faster than a tenth of the carrier frequency; then set
@@ -377,7 +398,7 @@ that reads none of `t`, `t_lab` and a bare signal of time has no time-varying pa
 
 **An element that is otherwise linear.** A time-varying index is never dropped silently: an element with
 `physics.nonlinear` false, `"nonlinear": false` or no nonlinear term gets a segment that holds only the time-varying part (Kerr,
-Raman and self-steepening off), with a note; an element without a beam gets a nominal 1 m² beam for it (the change needs no
+Raman and self-steepening off; the time-varying part keeps its ω/c weight), with a note; an element without a beam gets a nominal 1 m² beam for it (the change needs no
 intensity). A `replace`-mode `timeResponse` rule does not remove it.
 
 **Double counting.** The time-varying part and a `timeResponse` are added. Describe one change in one place: a modulation written
@@ -398,7 +419,13 @@ record). The provenance lists `index (time-varying part)`.
 say why.
 
 **Threads.** The time-varying part is computed from state that does not change during the element, so a spatial (transverse) run
-gives the same result with one thread and with many. A time-dependent model function is user code and must be reentrant.
+gives the same result with one thread and with many. Callback signals in the rule are sampled once per element on the calling thread
+([When a callback signal is called](#signals)). A time-dependent model function is user code and must be reentrant.
+
+**Caches.** In a branched system the pass that reaches an element depends on the elements of the same material that ran before it, in
+any branch. The node key of such an element holds the keys of all of them, so a study that changes a sibling branch (another
+material, or an element switched off) never reuses a stored output with the wrong pass; an element reused from the cache counts its
+passes again, so the elements after it see the same pass numbers as without the cache.
 
 ### Callbacks and caches
 
@@ -468,8 +495,13 @@ may also list the lower-priority candidates it shadowed (`shadowed`) and, for a 
   and expression signals and names a table signal (`SignalTests`); an expression signal on the GPU against the CPU to
   1e-9 (`GpuTests.ExpressionSignals_InlinedIntoKernels_MatchTheCpu`). Python: a signal as a Python function, a table and
   an expression give the same field (`test_callbacks.py`).
-* Time in the index: a lab-time modulation d sin(Ωt_lab) of the index gives the Bessel sideband ratio (J1(m)/J0(m))², with m = k0 d L
-  sinc(Ωτ/2), to 1e-3; a rule that reads `t_lab` without depending on it equals the static rule to 1e-15 of the field; a `perPass`
+* Time in the index: a lab-time modulation d sin(Ωt_lab) of the index at 20 GHz (Ω/ω0 = 6.9·10⁻⁵, so the ω/ω0 weight of the
+  sidebands stays below the tolerance) gives the Bessel sideband ratio (J1(m)/J0(m))², with m = k0 d L sinc(Ωτ/2), to 1e-3; a slow
+  ramp Δn = d t_lab/τ delays the pulse by d L/(2c) (1e-3) in an otherwise linear element and in a Kerr element with and without
+  self-steepening, and books the energy factor exp(−d) as `time-varying index+numerical` (1e-4); a real time-varying index in a Raman
+  element is not booked as absorption, a time-varying attenuation is; a callback signal in an index rule on a transverse grid is
+  called from the calling thread only, a bounded number of times, gives the same field with 1 and with all threads and equals the
+  same line as a table (1e-12); the sampling cap note and the aliasing warning; a rule that reads `t_lab` without depending on it equals the static rule to 1e-15 of the field; a `perPass`
   signal over 46 passes equals 46 materials with one override each to 1e-12; the absorption of a ring leg with a per-pass attenuation
   over its round trips (1e-12); lab against co-moving time: the ratio of the spectral-centroid shifts is [sin(Ω(T_A + τ)) − sin(ΩT_A)]/(Ωτ)
   (1e-3); an element of another material is unchanged; `byElement` signals and model functions see the element and the pass; a
@@ -489,7 +521,9 @@ may also list the lower-priority candidates it shadowed (`shadowed`) and, for a 
   the full study (1e-12); the same override as a C# model function gives the same rows, reuses only the element upstream of
   it and notes `callback: not cached`; a C# callback before the varied element turns the prefix cache off, and the parallel
   study equals the serial one bit for bit; a signal changed in code reuses no element run and equals a fresh run (1e-12), and a
-  study over a signal value equals the full study; the coating cache key holds the rule parameters (`CallbackCacheTests`).
+  study over a signal value equals the full study; the coating cache key holds the rule parameters; a rule reading `pass` in two
+  sibling branches: changing the material of the branch that runs first gives a cached run equal to a fresh one (group delay
+  (n + 10⁻⁴ pass) L/c, 1e-12) (`CallbackCacheTests`).
   A spatial run with a time-varying index gives the same field with 1 and with all threads
   (`TimeVaryingIndexTests.SpatialGrid_OneThreadEqualsManyThreads`).
 
@@ -511,7 +545,6 @@ may also list the lower-priority candidates it shadowed (`shadowed`) and, for a 
   restarts the count on every round trip. A loop element's record keeps the pass of its first run only.
 * Index and attenuation are the only categories with `t`, `t_lab` and `pass`; `n2` and the field profiles have no time, and
   `perPass` and `byElement` signals are errors there.
-* Signals are not part of any cache key yet, and a run with a callback signal is not marked as uncacheable.
 * n2 has no frequency dependence across one pulse: an n2 rule gives one number per element (it may depend on
   `lambda0`).
 * A `raman` rule in `add` mode mixes the kernels with equal weight; it cannot set their relative strength.

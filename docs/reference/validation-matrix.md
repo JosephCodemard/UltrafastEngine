@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1362 tests** in 149 classes. **1029** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1367 tests** in 149 classes. **1034** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -15,7 +15,7 @@ Every C# test of the engine: **1362 tests** in 149 classes. **1029** of them che
 | [Photo-ionisation and plasma](#birthphasetests) | `BirthPhaseTests` | 7 | 7 |
 | [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 13 | 9 |
 | [Branched systems: ports, graph compiler, interference, loops](#branchingtests) | `BranchingTests` | 19 | 8 |
-| [Caches and callbacks: user code is never cached](#callbackcachetests) | `CallbackCacheTests` | 7 | 5 |
+| [Caches and callbacks: user code is never cached](#callbackcachetests) | `CallbackCacheTests` | 8 | 6 |
 | [Kerr lens of the 1-D beam](#carriedbeamelementstests) | `CarriedBeamElementsTests` | 5 | 5 |
 | [Carried transverse profile through thin elements (area convention, curved interface, coating)](#carriedprofiletests) | `CarriedProfileTests` | 3 | 3 |
 | [Grids: the co-moving frame and the carrier](#carrierframetests) | `CarrierFrameTests` | 5 | 5 |
@@ -145,7 +145,7 @@ Every C# test of the engine: **1362 tests** in 149 classes. **1029** of them che
 | [Branched systems: glass in beam splitters and polarising splitters](#splitterglasstests) | `SplitterGlassTests` | 8 | 7 |
 | [Study grid union and point cache](#studycachetests) | `StudyCacheTests` | 3 | 0 |
 | [Coherent tile source: N sub-beams with piston, tilt and delay; combined far field, grating lobes, phase and delay errors](#tilesourcetests) | `TileSourceTests` | 11 | 11 |
-| [Overrides: time, pass and element in the index (time-varying index)](#timevaryingindextests) | `TimeVaryingIndexTests` | 10 | 9 |
+| [Overrides: time, pass and element in the index (time-varying index)](#timevaryingindextests) | `TimeVaryingIndexTests` | 14 | 13 |
 | [Cross-correlator (TOCC)](#toccinstrumenttests) | `ToccInstrumentTests` | 11 | 10 |
 | [Fitting plugin: transforms in the native library and in multipass cells](#transformspeedtests) | `TransformSpeedTests` | 4 | 4 |
 | [Fitting plugin: transforms, backward propagation, fits](#transformtests) | `TransformTests` | 25 | 4 |
@@ -351,6 +351,7 @@ Caches and callbacks: user code is never cached.
 | `CoatingPerturbationFingerprint_HoldsTheRuleParameters` | -- | -- |
 | `ExpressionOverride_StudyStillHitsTheNodeCache` | identity: node-cached study = full study; count of reused element runs 4 x 5 + 2 = 22 | 1e-12 relative |
 | `ParallelStudyWithACallback_EqualsTheSerialStudy_AndTurnsThePrefixCacheOff` | identity: parallel study = serial study bit for bit; callback = expression with the prefix cache | 0 (parallel), 1e-12 (expression) |
+| `PassCountingRule_SiblingBranchChange_NeverReturnsAStaleNode` | identity: a node-cached run after a sibling branch changes the pass count = a fresh run; group delay (n + 1e-4 pass) L / c | 1e-12 |
 | `StudyOverASignal_WithTheNodeCache_EqualsTheFullStudy` | identity: a study over a signal value with the node cache = without it | 1e-12 relative |
 
 ## CarriedBeamElementsTests
@@ -2398,13 +2399,17 @@ Overrides: time, pass and element in the index (time-varying index).
 | test | reference | tolerance |
 |---|---|---|
 | `ByElementSignalAndModelFunction_SeeTheElementAndThePass` | analytic: group delay (n + dn) L / c per element | 1e-12 |
+| `CallbackSignalInAnIndexRule_IsSampledOncePerElement_OnTheCallingThread` | identity: callback signal = table signal (a line), 1 thread = all threads; calls from one thread only | 1e-12 of the peak field; 0 between thread counts |
+| `CallbackSignalSampling_NotesTheCapAndWarnsOfAliasing` | behaviour: note when the sampling cap of a callback signal sets the step; aliasing warning for a signal that changes on the step | -- |
 | `FrequencyDependentTimeVaryingPart_IsWarnedAndStaysOnTheCpu` | the time-varying part depends on frequency: a warning; a device kernel names it | -- |
 | `LabAndComovingTime_DifferByTheArrivalPhase` | analytic: centroid shift ratio lab / co-moving = [sin(Omega (T_A + tau)) - sin(Omega T_A)] / (Omega tau) | 1e-3 relative |
-| `LabTimeIndexModulation_GivesBesselSidebands` | phase modulation: Bessel sidebands, energy ratio (J1(m)/J0(m))^2 with m = k0 dn0 L sinc(Omega tau / 2) | 1e-3 relative |
+| `LabTimeIndexModulation_GivesBesselSidebands` | phase modulation: Bessel sidebands, energy ratio (J1(m)/J0(m))^2 with m = k0 dn0 L sinc(Omega tau / 2), Omega / omega0 = 6.9e-5 | 1e-3 relative |
 | `LoopRoundTrips_CountAsPasses` | analytic: absorption sum_k E_k (1 - exp(-a_k L)) of the runs of a ring leg with a per-pass attenuation | 1e-12 relative |
 | `Modulation_ReachesOnlyTheTargetedMaterial` | identity: an element of another material is unchanged | 0 |
 | `PassSignalsOutsideTheIndex_AreErrorsNamingTheVariables` | -- | -- |
 | `PerPassSignal_Over46Passes_Equals46ExplicitOverrides` | identity: perPass signal over 46 passes = 46 explicit overrides | 1e-12 of the peak field |
+| `RealTimeVaryingIndexInARamanElement_IsNotBookedAsAbsorption` | behaviour: a real time-varying index is not absorption; a time-varying attenuation is | -- |
+| `SlowIndexChange_DelaysThePulseBy_DnLOverC_InEveryElement` | analytic: delay d L / (2 c) of a slow index ramp dn = d t_lab / tau; energy factor exp(-d) booked as time-varying index | 1e-3 relative (delay), 1e-4 relative (booked energy) |
 | `SpatialGrid_OneThreadEqualsManyThreads` | identity: 1 thread = all threads on a radial grid | 0 |
 | `TimeIndependentExpression_EqualsTheStaticRule` | identity: a rule reading t_lab with no time dependence equals the static rule | 1e-15 of the peak field |
 

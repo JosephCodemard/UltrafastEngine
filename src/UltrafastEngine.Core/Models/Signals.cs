@@ -29,11 +29,15 @@
 //     SignalSet ForElement(string elementId)                    byElement signals replaced by the element's value (constants)
 //     IReadOnlyDictionary<string, double[]> ValuesFor(string elementId, int pass)   ReferenceValues for one element and pass
 //     SignalSet SampleCallbacks(double tLabMinS, double tLabMaxS, double tMinS, double tMaxS, double dtS)
-//                                                                callback signals sampled once into tables (on the calling thread)
+//                                                                callback signals sampled once into tables (on the calling thread), at most
+//                                                                MaxSamples (2^20) points; SamplingNotes (the cap set the step) and
+//                                                                SamplingWarnings (a signal that changes on the step: its sidebands may alias)
+//     SignalSet Memoized()                                      callbacks remember their values at single times (static index evaluations)
 //   interface ISignalReader     a time-domain response that reads signals (Signals: the run's SignalSet)
 //
 // Callback signals are user code: the engine samples them once per nonlinear element, before any parallel loop, on a uniform axis
-// covering the element's time window, and interpolates linearly; points outside the window call the function directly.
+// covering the element's time window, and interpolates linearly; points outside the window call the function directly. This holds for
+// time-domain responses and for index and attenuation rules (Physics/TimeVaryingIndex.cs reads the sampled set it is given).
 
 using System;
 using System.Collections.Generic;
@@ -391,6 +395,32 @@ namespace UltrafastEngine.Models
             return null;
         }
 
+        /// <summary>A callback signal that remembers its values at single times: an evaluation at up to 16 times calls the function only for
+        /// the times not seen before (the static part of a material evaluates the index one frequency at a time, all at the same reference
+        /// time). Longer evaluations call the function directly. Other kinds, and a sampled callback, are returned unchanged.</summary>
+        internal Signal Memoized()
+        {
+            if (Kind != SignalKind.Callback || _t != null || _callback == null) return this;
+            var seen = new System.Collections.Concurrent.ConcurrentDictionary<double, double>();
+            var f = _callback;
+            Func<double[], double[]> memo = t =>
+            {
+                if (t.Length > 16) return f(t);
+                var r = new double[t.Length];
+                var missing = new List<int>();
+                for (int i = 0; i < t.Length; i++) if (!seen.TryGetValue(t[i], out r[i])) missing.Add(i);
+                if (missing.Count == 0) return r;
+                var y = f(missing.Select(i => t[i]).ToArray());
+                if (y == null || y.Length != missing.Count) return f(t);   // let Evaluate report the wrong length
+                for (int k = 0; k < missing.Count; k++) { r[missing[k]] = y[k]; seen[t[missing[k]]] = y[k]; }
+                return r;
+            };
+            return new Signal(Name, Kind, Time, Description, callback: memo);
+        }
+
+        /// <summary>The sampled values of a sampled callback signal (null otherwise).</summary>
+        internal double[] SampledValues => Kind == SignalKind.Callback && _t != null ? _v : null;
+
         /// <summary>A callback signal sampled at <paramref name="count"/> points from <paramref name="t0"/> to <paramref name="t1"/> (s).</summary>
         internal Signal Sampled(double t0, double t1, int count)
         {
@@ -419,12 +449,21 @@ namespace UltrafastEngine.Models
         /// <summary>True when a byElement signal is declared (<see cref="ForElement"/> changes the set).</summary>
         public bool HasByElement => _signals.Values.Any(s => s.Kind == SignalKind.ByElement);
 
-        private SignalSet(Dictionary<string, Signal> signals)
+        /// <summary>Notes on how the callback signals of this set were sampled (<see cref="SampleCallbacks"/>): the cap on the points.</summary>
+        public IReadOnlyList<string> SamplingNotes { get; private set; } = new string[0];
+        /// <summary>Warnings from the sampling: a signal that changes on the scale of the sampling step (its sidebands may alias).</summary>
+        public IReadOnlyList<string> SamplingWarnings { get; private set; } = new string[0];
+
+        /// <summary>The most points a callback signal is sampled at for one element (2^20).</summary>
+        public const int MaxSamples = 1 << 20;
+
+        // reference: the values at t = 0 to keep (a set derived from another one: no signal is evaluated again, so no callback runs here)
+        private SignalSet(Dictionary<string, Signal> signals, IReadOnlyDictionary<string, double[]> reference = null)
         {
             _signals = signals;
             _names = signals.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
             var r = new Dictionary<string, double[]>(StringComparer.Ordinal);
-            foreach (var n in _names) r[n] = new[] { signals[n].Evaluate(0.0) };
+            foreach (var n in _names) r[n] = reference != null && reference.TryGetValue(n, out var v) ? v : new[] { signals[n].Evaluate(0.0) };
             ReferenceValues = r;
         }
 
@@ -436,8 +475,13 @@ namespace UltrafastEngine.Models
         {
             if (!HasByElement) return this;
             var d = new Dictionary<string, Signal>(StringComparer.Ordinal);
-            foreach (var kv in _signals) d[kv.Key] = kv.Value.ForElement(elementId);
-            return new SignalSet(d);
+            var keep = new Dictionary<string, double[]>(StringComparer.Ordinal);
+            foreach (var kv in _signals)
+            {
+                d[kv.Key] = kv.Value.ForElement(elementId);
+                if (kv.Value.Kind != SignalKind.ByElement) keep[kv.Key] = ReferenceValues[kv.Key];
+            }
+            return new SignalSet(d, keep) { SamplingNotes = SamplingNotes, SamplingWarnings = SamplingWarnings };
         }
 
         /// <summary>Every signal as model functions of index and attenuation see it (arrays of length 1): at t = 0, a perPass signal at
@@ -448,9 +492,20 @@ namespace UltrafastEngine.Models
             foreach (var n in _names)
             {
                 var s = _signals[n];
-                r[n] = new[] { s.Kind == SignalKind.PerPass ? s.Evaluate((double)pass) : s.ForElement(elementId).Evaluate(0.0) };
+                // the values at t = 0 were taken when the set was made (a callback is not called again here)
+                r[n] = s.Kind == SignalKind.PerPass ? new[] { s.Evaluate((double)pass) } : s.Kind == SignalKind.ByElement ? new[] { s.ForElement(elementId).Evaluate(0.0) } : new[] { ReferenceValues[n][0] };
             }
             return r;
+        }
+
+        /// <summary>This set with every callback signal remembering its values at single times (<see cref="Signal.Memoized"/>); this set
+        /// when it has no callback. The values at t = 0 are kept (no callback runs here).</summary>
+        public SignalSet Memoized()
+        {
+            if (!HasCallbacks) return this;
+            var d = new Dictionary<string, Signal>(StringComparer.Ordinal);
+            foreach (var kv in _signals) d[kv.Key] = kv.Value.Memoized();
+            return new SignalSet(d, ReferenceValues) { SamplingNotes = SamplingNotes, SamplingWarnings = SamplingWarnings };
         }
 
         /// <summary>A set from compiled signals (for code and tests).</summary>
@@ -480,22 +535,38 @@ namespace UltrafastEngine.Models
         }
 
         /// <summary>This set with every callback signal sampled once (on the calling thread) on a uniform axis: lab signals over
-        /// [tLabMin, tLabMax], co-moving ones over [tMin, tMax], with a step of about <paramref name="dtS"/> (at most 2^20 points).
-        /// Returns this set when it has no callback signal.</summary>
+        /// [tLabMin, tLabMax], co-moving ones over [tMin, tMax], with a step of about <paramref name="dtS"/> (at most <see cref="MaxSamples"/>
+        /// points). Returns this set when it has no callback signal. When the cap sets a coarser step, <see cref="SamplingNotes"/> says so;
+        /// when a sampled signal changes on the scale of its step (a second difference above its half range: content above a sixth of the
+        /// sampling rate), <see cref="SamplingWarnings"/> says that the sidebands it writes on the pulse may alias in the grid window.</summary>
         public SignalSet SampleCallbacks(double tLabMinS, double tLabMaxS, double tMinS, double tMaxS, double dtS)
         {
             if (!HasCallbacks) return this;
             var d = new Dictionary<string, Signal>(StringComparer.Ordinal);
+            var notes = new List<string>(); var warnings = new List<string>();
             foreach (var kv in _signals)
             {
                 var s = kv.Value;
                 if (s.IsPure) { d[kv.Key] = s; continue; }
                 double a = s.Time == SignalTime.Lab ? tLabMinS : tMinS, b = s.Time == SignalTime.Lab ? tLabMaxS : tMaxS;
                 double span = Math.Abs(b - a);
-                int count = dtS > 0 && span > 0 ? (int)Math.Min(1 << 20, Math.Ceiling(span / dtS) + 1) : 2;
-                d[kv.Key] = s.Sampled(Math.Min(a, b), Math.Max(a, b), count);
+                double wanted = dtS > 0 && span > 0 ? Math.Ceiling(span / dtS) + 1 : 2;
+                int count = (int)Math.Min(MaxSamples, wanted);
+                var sampled = s.Sampled(Math.Min(a, b), Math.Max(a, b), count);
+                d[kv.Key] = sampled;
+                double step = count > 1 ? span / (count - 1) : 0;
+                if (wanted > MaxSamples)
+                    notes.Add(string.Format(CultureInfo.InvariantCulture, "callback signal \"{0}\": sampled at {1} points (the cap) over {2:G4} s, a step of {3:G4} s instead of the grid step {4:G4} s; it is interpolated linearly between the points, so changes faster than about {3:G3} s are smoothed (split the element, or make the signal an expression or a table)", kv.Key, count, span, step, dtS));
+                var v = sampled.SampledValues;
+                if (v != null && v.Length >= 3)
+                {
+                    double lo = v.Min(), hi = v.Max(), d2 = 0;
+                    for (int i = 1; i < v.Length - 1; i++) d2 = Math.Max(d2, Math.Abs(v[i + 1] - 2 * v[i] + v[i - 1]));
+                    if (hi > lo && d2 > 0.5 * (hi - lo))
+                        warnings.Add(string.Format(CultureInfo.InvariantCulture, "callback signal \"{0}\" changes on the scale of its sampling step ({1:G3} s): it has content above a sixth of the sampling rate, so the sidebands it writes on the pulse may fall outside the grid's bandwidth and alias; raise grid.n at the same grid.windowS (a finer time step) until the signal is smooth on the step", kv.Key, step));
+                }
             }
-            return new SignalSet(d);
+            return new SignalSet(d, ReferenceValues) { SamplingNotes = notes, SamplingWarnings = warnings };
         }
 
         /// <summary>The signal set the responses read (the first <see cref="ISignalReader"/> with signals), sampled for an element whose

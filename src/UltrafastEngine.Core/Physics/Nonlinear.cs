@@ -65,6 +65,24 @@ namespace UltrafastEngine.Physics
         }
         public bool NeedsCarrierResolution => ExtraResponses.Any(r => r.NeedsCarrierResolution);
         public bool IsActive => (!ReplaceKerr && N2 != 0) || ExtraResponses.Count > 0 || Rotational != null;
+
+        /// <summary>True when an extra response may absorb: every user or built-in response except a time-varying index override whose
+        /// attenuation does not vary (a real Delta n(t) does not absorb).</summary>
+        public bool ResponsesMayAbsorb => ExtraResponses.Any(r => !(r is TimeVaryingIndexResponse tv) || tv.Absorbs);
+
+        /// <summary>The mechanism the energy change of a nonlinear segment of this medium is booked to: "absorption" when
+        /// <paramref name="linearAbsorbs"/> or a response may absorb; otherwise the parts that change the energy, joined by "+":
+        /// "time-varying index" (a real Delta n(t) shifts the frequency: the modulation does work on the light), "raman" (energy given to
+        /// the medium), then "numerical" (solver error).</summary>
+        public string EnergyMechanism(bool linearAbsorbs)
+        {
+            if (linearAbsorbs || ResponsesMayAbsorb) return "absorption";
+            var parts = new List<string>();
+            if (ExtraResponses.Any(r => r is TimeVaryingIndexResponse)) parts.Add("time-varying index");
+            if (EffectiveRamanFraction > 0) parts.Add("raman");
+            parts.Add("numerical");
+            return string.Join("+", parts);
+        }
         public double EffectiveRamanFraction => EnableRaman && Raman != null ? RamanFraction : 0.0;
 
         /// <summary>A copy of this medium without one of its extra responses (the executor drops a negligible plasma term).</summary>
@@ -146,6 +164,13 @@ namespace UltrafastEngine.Physics
         double AreaAt(double z);
     }
 
+    /// <summary>Optional: a problem whose time-domain responses read signals, sampled once for the element (callbacks: on the calling thread,
+    /// before any parallel loop). The CPU steppers copy the set's sampling notes and warnings into the step statistics.</summary>
+    public interface ISampledSignals
+    {
+        Models.SignalSet SampledSignals { get; }
+    }
+
     /// <summary>Optional: a problem that reports, after each <see cref="IPropagationProblem.Nonlinear"/> call, the ratio of the power-weighted
     /// mean index change over the pulse to its peak (for the pulse-averaged B-integral).</summary>
     public interface IMeanIndexChange
@@ -178,6 +203,8 @@ namespace UltrafastEngine.Physics
         public double BIntegralPulseAveragedRad { get; set; } = double.NaN;
         public string Representation { get; set; } = "envelope";
         public List<string> Notes { get; } = new List<string>();
+        /// <summary>Warnings of the integration (without the element id; the executor adds it and puts them in the run's warnings).</summary>
+        public List<string> Warnings { get; } = new List<string>();
         /// <summary>Optional (CPU steppers): positions (m, ascending, the last may be the element length) at which <see cref="OnSnapshot"/> is called with the
         /// propagated state (a copy; the lab-frame solution at that z, as RK4IP step ends are); the steppers end a step exactly on each position.</summary>
         public double[] SnapshotZ { get; set; }
@@ -194,8 +221,9 @@ namespace UltrafastEngine.Physics
     /// basis (XPM 2/3 plus the coherent term, so circular light correctly sees 2/3 of the linear SPM).
     /// When the input is purely x-polarised and the medium is isotropic, only Ax is propagated.
     /// </summary>
-    public sealed class EnvelopeProblem : IPropagationProblem, IMeanIndexChange
+    public sealed class EnvelopeProblem : IPropagationProblem, IMeanIndexChange, ISampledSignals
     {
+        public Models.SignalSet SampledSignals => _signals;
         /// <summary>Power-weighted mean over peak of the index change in the last <see cref="Nonlinear"/> call.</summary>
         public double LastMeanToPeak { get; private set; }
         private readonly FrequencyGrid _g;
@@ -968,8 +996,9 @@ namespace UltrafastEngine.Physics
     /// A_y^2 A_x* / 3 term and <see cref="EnvelopeProblem.AddCubicTerm"/>; the Raman part is cycle-averaged as in the scalar form,
     /// with the Hellwarth tensor: n2 fR [ (h_a * I + h_b * I_x) e_x + (h_b * Re(a_x a_y^*)) e_y ] (<see cref="EnvelopeProblem.VectorRaman"/>).
     /// </summary>
-    public sealed class FieldProblem : IPropagationProblem
+    public sealed class FieldProblem : IPropagationProblem, ISampledSignals
     {
+        public Models.SignalSet SampledSignals => _signals;
         /// <summary>Index at the carrier (handed to responses, e.g. chi(2)).</summary>
         public double N0 { get; set; } = double.NaN;
         private bool _dealias => _m.ExtraResponses.Any(r => r is Chi2Response);
@@ -1268,6 +1297,11 @@ namespace UltrafastEngine.Physics
         /// <summary>The managed CPU steppers.</summary>
         public static Complex[] PropagateCpu(IPropagationProblem p, Complex[] a0, StepperSettings st, StepStatistics stats, Action<double> progress = null)
         {
+            if (p is ISampledSignals ss && ss.SampledSignals != null && stats != null)
+            {
+                foreach (var n in ss.SampledSignals.SamplingNotes) if (!stats.Notes.Contains(n)) stats.Notes.Add(n);
+                foreach (var w in ss.SampledSignals.SamplingWarnings) if (!stats.Warnings.Contains(w)) stats.Warnings.Add(w);
+            }
             if (string.Equals(st.Method, "rk4ip", StringComparison.OrdinalIgnoreCase) || string.Equals(st.Method, "fixed", StringComparison.OrdinalIgnoreCase))
                 return FixedRk4Ip(p, a0, st, stats, progress);
             return AdaptiveErk43Ip(p, a0, st, stats, progress);

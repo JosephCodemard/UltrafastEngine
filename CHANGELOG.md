@@ -2,6 +2,14 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Time-varying index: review fixes**
+- Fixed: a callback signal read by an index or attenuation rule was called at every evaluation of the nonlinear rate, on the worker threads of a transverse grid. It is now sampled once per element on the calling thread, as for a `timeResponse` (`TimeVaryingIndexResponse` reads the sampled set; the static part remembers the values at its reference time).
+- Fixed: the time-varying part of an index acted with the weight omega0 / c in an element that is otherwise linear (no group delay: a slow dn of 1e-3 over 1 cm lost its 33 fs delay) and with omega / omega0 times that weight in a Kerr element with self-steepening (or 1 + tau (omega - omega0) with a user shock time). It now acts with omega / c at every frequency in every element.
+- Fixed: a real time-varying index in a nonlinear element booked the element's energy change (Raman transfer and solver error included) as `absorption`. It is booked as `time-varying index+numerical` (`+raman+` in a Raman element); a time-varying attenuation still absorbs.
+- Fixed: the study node cache keyed an element whose material rule reads `pass` on its upstream elements only, so a change in a sibling branch that changed the pass count could return a stale output; and an element reused from the cache did not count its passes. The key now holds the keys of every earlier element of the same material, and a reused element counts its passes again.
+- New: a note when the 2^20-point cap sets the sampling step of a callback signal, and a warning when a sampled callback signal changes on the scale of its step (its sidebands may alias).
+- New tests in `TimeVaryingIndexTests` (4: group delay d L / (2 c) in three kinds of element and the booked energy exp(-d); booking in a Raman element; callback sampling on one thread on a radial grid; the sampling note and warning) and `CallbackCacheTests.PassCountingRule_SiblingBranchChange_NeverReturnsAStaleNode`; the Bessel sideband test runs at 20 GHz (Omega / omega0 = 6.9e-5).
+
 **Callbacks are never cached**
 - New: an element that uses a callback (a model function, an older callback model, a callback signal named in an expression, a user element) is volatile (`Engine/CallbackUse.cs`): the study node cache neither stores nor reuses it nor anything it feeds, the sequential prefix cache does not restart after it, the study point cache and the fitting plugin's warm-start cache are off. The study or fit notes say so with `callback: not cached: ...`. A callback in a material or type rule, the materials, the environment or the pulse makes every element volatile. Expressions, tables and constant signals stay cached (docs/reference/models.md#callbacks-and-caches).
 - Fixed: the study node keys hold the parsed signals, so a signal changed in code (not in the JSON) no longer returns a stale element run.

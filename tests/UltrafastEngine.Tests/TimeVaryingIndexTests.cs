@@ -3,7 +3,10 @@
 // t_lab without depending on it equals the static rule exactly; a perPass signal over 46 passes equals 46 materials with one override
 // each; a loop round trip counts as a pass; lab against co-moving time is the analytic shift of the spectral centroid; the change
 // reaches only the elements of the targeted material; byElement signals and model functions get the element and the pass; perPass and
-// byElement signals are errors where there is no pass; the result does not depend on the number of threads on a spatial grid.
+// byElement signals are errors where there is no pass; the result does not depend on the number of threads on a spatial grid; a slow
+// index ramp delays the pulse by its d L / (2 c) in every kind of element (weight omega / c) and books its energy change as
+// "time-varying index"; a callback signal in an index rule is sampled once per element on the calling thread; the sampling cap note
+// and the aliasing warning.
 
 using System;
 using System.Linq;
@@ -62,14 +65,18 @@ namespace UltrafastEngine.Tests
         // Phase modulation exp(i m sin(Omega t)) of a pulse much longer than 1/Omega: the spectrum is sum_n J_n(m) A(omega - n Omega), so the
         // energy in the first sideband over the energy at the carrier is (J1(m)/J0(m))^2. dn = dn0 sin(Omega t_lab) seen by a frame that
         // crosses the element in tau = n L / c: phi(t) = k0 dn0 int_0^L sin(Omega (t + tau z / L)) dz, a sine of amplitude m = k0 dn0 L sinc(Omega tau / 2).
-        [Test(Reference = "phase modulation: Bessel sidebands, energy ratio (J1(m)/J0(m))^2 with m = k0 dn0 L sinc(Omega tau / 2)", Tolerance = "1e-3 relative")]
+        // The engine applies the change with the weight omega / c at each frequency (the phase omega dn L / c), so sideband n is driven with
+        // (omega0 + n Omega) / omega0 instead of 1: a relative change of the sideband energy of order 2 Omega / omega0. At 20 GHz on 1030 nm,
+        // Omega / omega0 = 6.9e-5, so that change (about 1.4e-4) stays well inside the 1e-3 tolerance; at 1 THz (3.4e-3) it would be 0.7 %.
+        [Test(Reference = "phase modulation: Bessel sidebands, energy ratio (J1(m)/J0(m))^2 with m = k0 dn0 L sinc(Omega tau / 2), Omega / omega0 = 6.9e-5", Tolerance = "1e-3 relative")]
         public void LabTimeIndexModulation_GivesBesselSidebands()
         {
-            double L = 1e-5, n = 1.0, fm = 1e12, Om = 2 * Math.PI * fm, k0 = W(Lam) / C, mTarget = 0.5, dn0 = mTarget / (k0 * L);
+            double L = 1e-5, n = 1.0, fm = 20e9, Om = 2 * Math.PI * fm, k0 = W(Lam) / C, mTarget = 0.5, dn0 = mTarget / (k0 * L);
             double tau = n * L / C, m = k0 * dn0 * L * Sinc(Om * tau / 2);
+            Assert.Less(Om / W(Lam), 1e-4, "Omega / omega0 small enough that the omega / omega0 weighting of the sidebands is below the tolerance");
             var sys = System(O("mod", Flat(n)), Bulk("cell", "mod", L));
             var rules = A(Rule("material:mod", "index", "add", O("kind", "expression", "expr", "d*sin(W*t_lab)", "params", O("d", dn0, "W", Om))));
-            var r = Go(sys, Linear(Gauss(Lam, 3e-12, 1e-9), rules, grid: O("windowS", 40e-12)));
+            var r = Go(sys, Linear(Gauss(Lam, 150e-12, 1e-9), rules, grid: O("windowS", 2e-9)));
             var g = r.Output.Grid; var s = r.Output.SpectralIntensity();
             double Band(double centre) { double acc = 0; for (int i = 0; i < g.N; i++) if (Math.Abs(g.OmegaAbsolute[i] - centre) < 0.4 * Om) acc += s[i]; return acc; }
             double ratio = Band(g.OmegaCenter + Om) / Band(g.OmegaCenter), j0 = BesselJ(0, m), j1 = BesselJ(1, m);
@@ -77,7 +84,7 @@ namespace UltrafastEngine.Tests
             Assert.Close(j1 * j1 / (j0 * j0), Band(g.OmegaCenter - Om) / Band(g.OmegaCenter), 1e-3, 0, "the lower sideband too");
             Assert.True(r.Compiled.Elements[0].Nonlinear != null, "physics.nonlinear false: the element still gets a segment for its time-varying index");
             Assert.True(r.Compiled.Elements[0].Notes.Any(x => x.Contains("only the time-varying part")), "and a note says so");
-            Assert.False(r.Warnings.Any(w => w.Contains("time-varying index")), "a frequency-independent change at 1 THz is within the model: no warning");
+            Assert.False(r.Warnings.Any(w => w.Contains("time-varying index")), "a frequency-independent change at 20 GHz is within the model: no warning");
         }
 
         // identity: an expression that reads t_lab but does not depend on it gives a time-varying part of exactly 0; both runs carry an extra
@@ -249,5 +256,120 @@ namespace UltrafastEngine.Tests
             double change = 0; for (int i = 0; i < one.Output.Ax.Length; i++) change = Math.Max(change, (one.Output.Ax[i] - none.Output.Ax[i]).Magnitude);
             Assert.Greater(change, 1e-2 * one.Output.Ax.Max(z => z.Magnitude), "the modulation acts");
         }
+
+        // A slow index change acts on every frequency with the weight omega / c, so it delays the pulse by dn L / c as a static index does.
+        // dn = d t_lab / tau on a flat index n = 1 (no dispersion), tau = L / c the transit time, the element first (entry at t_lab = 0, where
+        // dn = 0): the pulse centre sees dn = d z / L at depth z, so its delay is int_0^L dn / c dz = d L / (2 c) (first order in d: corrections
+        // of relative order d = 1e-4). The same index ramp changes the frequency of the light by -omega0 d (d phi / dt = k0 d L / tau), so the
+        // energy falls by the factor exp(-d) (dE/dz = -(1/c) int (d dn / dt) |A|^2 dt with d dn / dt = d / tau), and nothing absorbs: the
+        // change is booked as "time-varying index+numerical". The same delay holds in a Kerr element (n2 negligible) with and without
+        // self-steepening: the weighting does not depend on the element's steepening setting.
+        [Test(Reference = "analytic: delay d L / (2 c) of a slow index ramp dn = d t_lab / tau; energy factor exp(-d) booked as time-varying index", Tolerance = "1e-3 relative (delay), 1e-4 relative (booked energy)")]
+        public void SlowIndexChange_DelaysThePulseBy_DnLOverC_InEveryElement()
+        {
+            double L = 1e-2, d = 1e-4, tau = L / C, expected = d * L / (2 * C);
+            JsonObject Mat(bool kerr) => kerr ? O("index", O("kind", "constant", "value", 1.0), "n2", 1e-30) : Flat(1.0);
+            var rule = A(Rule("material:mod", "index", "add", O("kind", "expression", "expr", "d*t_lab/tau", "params", O("d", d, "tau", tau))));
+            var pulse = Gauss(Lam, 200e-15, 1e-12);
+            var grid = O("auto", false, "n", 2048, "windowS", 8e-12);
+            double Delay(bool kerr, bool steepening, bool withRule, out RunResult r)
+            {
+                var sys = System(O("mod", Mat(kerr)), O("id", "cell", "type", "bulk", "material", "mod", "lengthM", L, "beam", O("kind", "constant", "areaM2", 1e-6)));
+                // fixed RK4IP steps: the energy change (1e-4 of the pulse) is resolved to 1e-7 relative with 1000 steps (1.1e-4 with 100); the
+                // adaptive stepper's default tolerance leaves 1.7e-6 of the pulse energy as solver error, 1.7 % of the change
+                var extra = O("physics", O("nonlinear", kerr, "selfSteepening", steepening, "raman", false), "grid", grid, "stepper", O("method", "rk4ip", "steps", 1000), "overrides", withRule ? rule : A());
+                r = Go(sys, Spec(pulse, extra));
+                return TemporalCentroid(r.Output);
+            }
+            foreach (var (kerr, steep, what) in new[] { (false, false, "time-varying index only"), (true, true, "Kerr element with self-steepening"), (true, false, "Kerr element without self-steepening") })
+            {
+                double shift = Delay(kerr, steep, true, out var r) - Delay(kerr, steep, false, out _);
+                Assert.Close(expected, shift, 1e-3, 0, what + ": delay d L / (2 c) = " + expected.ToString("G4") + " s");
+                if (!kerr)
+                {
+                    var rec = r.Records[0];
+                    Assert.False(rec.LossJ.ContainsKey("absorption"), what + ": a real index change does not absorb: " + string.Join(", ", rec.LossJ.Keys));
+                    double ein = r.Compiled.Input.TotalEnergyJ();
+                    Assert.Close(ein * (1 - Math.Exp(-d)), rec.LossJ["time-varying index+numerical"], 1e-4, 0, what + ": energy given to the modulation");
+                }
+            }
+        }
+
+        // Finding: a real time-varying index in a Raman element was booked as "absorption". A real Delta n(t) books the energy change as
+        // "time-varying index+raman+numerical"; a time-varying attenuation absorbs.
+        [Test(Reference = "behaviour: a real time-varying index is not absorption; a time-varying attenuation is")]
+        public void RealTimeVaryingIndexInARamanElement_IsNotBookedAsAbsorption()
+        {
+            var sys = Sys(O("id", "b", "type", "bulk", "material", "FusedSilica", "lengthM", 5e-3, "beam", O("kind", "constant", "areaM2", 1e-8)));
+            RunResult Run(string property, string expr) => Go(sys, Spec(Gauss(800e-9, 50e-15, 2e-7), O("physics", O("raman", true), "stepper", O("method", "rk4ip", "steps", 40),
+                "overrides", A(Rule("material:FusedSilica", property, "add", expr)))));
+            var real = Run("index", "1e-6*sin(2e12*t_lab)");
+            var keys = real.Records[0].LossJ.Keys.ToList();
+            Assert.True(real.Records[0].BIntegralRad > 0.1 && real.Compiled.Elements[0].Nonlinear.Medium.EffectiveRamanFraction > 0, "a Kerr + Raman element");
+            Assert.False(keys.Contains("absorption"), "no absorption: " + string.Join(", ", keys));
+            Assert.True(keys.Contains("time-varying index+raman+numerical"), "booked to the time-varying index, Raman and the solver: " + string.Join(", ", keys));
+            var lossy = Run("attenuation", "1*(1 + sin(2e12*t_lab))");
+            Assert.True(lossy.Records[0].LossJ.ContainsKey("absorption"), "a time-varying attenuation absorbs: " + string.Join(", ", lossy.Records[0].LossJ.Keys));
+        }
+
+        // Finding: a callback signal read by an index rule was called at every evaluation of the nonlinear rate, on the pool threads of the
+        // transverse grid. It is sampled once per element on the calling thread: the calls come from one thread and are few, the result does
+        // not depend on the number of threads, and V(t) = a + b t as a callback equals the same line as a two-point table (linear interpolation
+        // of a line is exact).
+        [Test(Reference = "identity: callback signal = table signal (a line), 1 thread = all threads; calls from one thread only", Tolerance = "1e-12 of the peak field; 0 between thread counts")]
+        public void CallbackSignalInAnIndexRule_IsSampledOncePerElement_OnTheCallingThread()
+        {
+            const double a = 10, b = 1e13;
+            var threads = new global::System.Collections.Concurrent.ConcurrentDictionary<int, int>();
+            int calls = 0;
+            var reg = ModelRegistry.CreateDefault();
+            reg.RegisterCallback("volts", new ArrayCallback((t, y) =>
+            {
+                global::System.Threading.Interlocked.Increment(ref calls);
+                threads.AddOrUpdate(Environment.CurrentManagedThreadId, 1, (k, v) => v + 1);
+                for (int i = 0; i < t.Length; i++) y[i] = a + b * t[i];
+            }));
+            var sys = System(O("glass", O("index", O("kind", "constant", "value", 1.45), "n2", 2.5e-20)),
+                O("id", "b", "type", "bulk", "material", "glass", "lengthM", 2e-3, "beam", O("kind", "gaussian", "w0M", 0.2e-3), "transverse", O("model", "radial", "points", 32, "radiusM", 0.8e-3)));
+            RunResult Run(int n, JsonValue signal) => Go(sys, Spec(Gauss(Lam, 300e-15, 2e-6), O("compute", O("threads", n), "grid", O("auto", false, "n", 512, "windowS", 8e-12),
+                "signals", O("V", signal), "overrides", A(Rule("material:glass", "index", "add", "1e-5*V")))), reg);
+            var callback = O("kind", "callback", "name", "volts");
+            var one = Run(1, callback);
+            int callsOne = calls;
+            calls = 0; threads.Clear();
+            var many = Run(0, callback);
+            Assert.Equal(1, threads.Count, "every call of the callback comes from the calling thread (" + threads.Count + " threads)");
+            Assert.True(calls > 0 && calls <= 20 && callsOne <= 20, "a bounded number of calls per run: " + callsOne + " (1 thread), " + calls + " (all threads)");
+            double diff = 0; for (int i = 0; i < one.Output.Ax.Length; i++) diff = Math.Max(diff, (one.Output.Ax[i] - many.Output.Ax[i]).Magnitude);
+            Assert.Equal(0.0, diff, "1 thread = all threads");
+            // the table spans +-1 ns (the element's lab window is within +-20 ps): a wider one would add the rounding of its large end values
+            var table = Run(0, O("kind", "table", "timesS", A(-1e-9, 1e-9), "values", A(a - b * 1e-9, a + b * 1e-9)));
+            Assert.Close(0, FieldDifference(table, many), 0, 1e-12, "callback = table");
+            var none = Go(sys, Spec(Gauss(Lam, 300e-15, 2e-6), O("grid", O("auto", false, "n", 512, "windowS", 8e-12))));
+            Assert.Greater(FieldDifference(none, many), 1e-3, "the signal acts");
+        }
+
+        // a callback signal over a window longer than 2^20 grid steps is sampled at 2^20 points: a note names the step; a callback that changes
+        // on the scale of the grid step (content near the Nyquist frequency) gets a warning that its sidebands may alias, a smooth one does not
+        [Test(Reference = "behaviour: note when the sampling cap of a callback signal sets the step; aliasing warning for a signal that changes on the step")]
+        public void CallbackSignalSampling_NotesTheCapAndWarnsOfAliasing()
+        {
+            var reg = ModelRegistry.CreateDefault();
+            reg.RegisterCallback("slow", new ArrayCallback((t, y) => { for (int i = 0; i < t.Length; i++) y[i] = 1e9 * t[i]; }));
+            double dt = 4e-12 / 1024;
+            reg.RegisterCallback("fast", new ArrayCallback((t, y) => { for (int i = 0; i < t.Length; i++) y[i] = Math.Cos(2 * Math.PI * 0.4 / dt * t[i]); }));
+            reg.RegisterCallback("smooth", new ArrayCallback((t, y) => { for (int i = 0; i < t.Length; i++) y[i] = Math.Cos(2 * Math.PI * 0.02 / dt * t[i]); }));
+            RunResult Run(double lengthM, JsonObject signal) => Go(System(O("mod", Flat(1.0)), Bulk("cell", "mod", lengthM)),
+                Linear(Gauss(Lam, 300e-15, 1e-9), A(Rule("material:mod", "index", "add", "1e-9*V")), O("V", signal), O("auto", false, "n", 1024, "windowS", 4e-12)), reg);
+            // 10 m: the lab window spans the transit time 33 ns, 8.6e6 grid steps
+            var capped = Run(10, O("kind", "callback", "name", "slow"));
+            Assert.True(capped.Records[0].Notes.Any(n => n.Contains("callback signal \"V\"") && n.Contains("1048576 points (the cap)")), "note: " + string.Join(" | ", capped.Records[0].Notes));
+            var fast = Run(1e-3, O("kind", "callback", "name", "fast", "time", "comoving"));
+            Assert.True(fast.Warnings.Any(w => w.Contains("callback signal \"V\"") && w.Contains("alias")), "aliasing warning: " + string.Join(" | ", fast.Warnings));
+            var smooth = Run(1e-3, O("kind", "callback", "name", "smooth", "time", "comoving"));
+            Assert.False(smooth.Warnings.Any(w => w.Contains("alias")), "no warning for a smooth signal: " + string.Join(" | ", smooth.Warnings));
+            Assert.False(smooth.Records[0].Notes.Any(n => n.Contains("(the cap)")), "no cap note for a 1 mm element");
+        }
+
     }
 }

@@ -25,8 +25,9 @@ namespace UltrafastEngine.Transverse
     /// crystal (<see cref="NonlinearMedium.HasCubicAnisotropy"/>), the anisotropic delta_ijkl term that generates the
     /// cross-polarised wave (XPW), with the same arithmetic as the 1-D <see cref="Physics.EnvelopeProblem"/>.
     /// </summary>
-    public sealed class SpatialEnvelopeProblem : IPropagationProblem, IStaticRate
+    public sealed class SpatialEnvelopeProblem : IPropagationProblem, IStaticRate, Physics.ISampledSignals
     {
+        public Models.SignalSet SampledSignals => _signals;
         /// <summary>Phase / attenuation rate (1/m) of the position-dependent terms where the beam is (step control; not part of the B-integral).</summary>
         public double StaticPhaseRate { get; private set; }
         private readonly FrequencyGrid _g;
@@ -694,6 +695,7 @@ namespace UltrafastEngine.Transverse
             ctx.Record.Representation = basis.Describe() + " x " + n + " samples";
             stats.Representation = ctx.Record.Representation;
             foreach (var s in stats.Notes) ctx.Note(s);
+            foreach (var w in stats.Warnings) { string msg = "Element '" + ctx.Record.Id + "': " + w + "."; if (ctx.Result != null && !ctx.Result.Warnings.Contains(msg)) ctx.Result.Warnings.Add(msg); }
             double e1 = q.TotalEnergyJ();
             if (inputNonPositive > 0) { ctx.Energy("spectrum at non-positive frequency", inputNonPositive); e0 -= inputNonPositive; }
             // WP fix-8a: the spectrum reached zero frequency (the drive is kept off omega <= 0): flag it as the 1-D model does (WP P11)
@@ -712,9 +714,9 @@ namespace UltrafastEngine.Transverse
                     ctx.Note("the spectrum reached zero frequency: nonlinear drive kept off omega <= 0 (positive-frequency equation)");
                 }
             }
-            bool absorbs = Bg(ctx).Any(b => b.Mechanism == "absorption") || (Medium?.ExtraResponses.Count ?? 0) > 0 || Properties?.Absorption != null;
+            bool absorbs = Bg(ctx).Any(b => b.Mechanism == "absorption") || (Medium?.ResponsesMayAbsorb ?? false) || Properties?.Absorption != null;
             if (boundary && !absorbs) ctx.Record.Values["boundaryEnergyFraction"] = Math.Max(0, e0 - e1) / Math.Max(1e-300, e0);   // the absorber took it: that is the energy that reached the edge
-            ctx.Energy(boundary && !absorbs ? "grid boundary" : absorbs ? "absorption" : (Medium != null && Medium.EffectiveRamanFraction > 0 && Medium.IsActive ? "raman+numerical" : "numerical"), e0 - e1);
+            ctx.Energy(boundary && !absorbs ? "grid boundary" : absorbs ? "absorption" : (Medium != null && Medium.IsActive ? Medium.EnergyMechanism(false) : "numerical"), e0 - e1);
             return q;
         }
 

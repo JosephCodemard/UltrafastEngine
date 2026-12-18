@@ -9,6 +9,7 @@
 //                                                        (null: the reference times t = 0, t_lab = TRefLabS); the executor sets Pass and
 //                                                        TRefLabS before each run of the element (Engine/Executor.cs)
 //     ModifierContext AtTimes(double[] t, double[] tLab)  a copy with the times of one evaluation (Physics/TimeVaryingIndex.cs)
+//     ModifierContext WithSignals(SignalSet s)            a copy reading the element's sampled signals (callbacks sampled once per element)
 //   sealed class ValueModifier                               spectral properties: material index (complex) and attenuation
 //     static ValueModifier Create(OverrideRule rule, string category, ModelRegistry reg)   category "index" or "attenuation"
 //     static string[] Variables(string category)        omega, lambda, lambda_um, lambda_nm, nu, t, t_lab, pass, base and the aliases
@@ -68,7 +69,7 @@ namespace UltrafastEngine.Models
         /// <summary>Lab time (s) at which the centre of the pulse frame enters the element.</summary>
         public double TRefLabS { get; set; }
         /// <summary>The run's signals with byElement signals resolved for this element (null: none declared).</summary>
-        public SignalSet Signals { get; }
+        public SignalSet Signals { get; private set; }
         /// <summary>Co-moving and lab times of one evaluation (s), or null (the reference).</summary>
         public double[] T { get; private set; }
         public double[] TLab { get; private set; }
@@ -76,7 +77,8 @@ namespace UltrafastEngine.Models
         public ModifierContext(string elementId, string passKey, SignalSet runSignals)
         {
             ElementId = elementId ?? ""; PassKey = passKey ?? "";
-            Signals = runSignals != null && runSignals.Count > 0 ? runSignals.ForElement(ElementId) : null;
+            // callbacks remember their values at single times: the static part evaluates the index one frequency at a time at the reference
+            Signals = runSignals != null && runSignals.Count > 0 ? runSignals.ForElement(ElementId).Memoized() : null;
         }
 
         private ModifierContext(ModifierContext c) { ElementId = c.ElementId; PassKey = c.PassKey; Pass = c.Pass; TRefLabS = c.TRefLabS; Signals = c.Signals; }
@@ -84,9 +86,16 @@ namespace UltrafastEngine.Models
         /// <summary>A copy holding the times of one evaluation (arrays of the same length, or length 1).</summary>
         public ModifierContext AtTimes(double[] t, double[] tLab) => new ModifierContext(this) { T = t, TLab = tLab };
 
+        /// <summary>A copy reading <paramref name="signals"/> (the element's signals with the callbacks sampled once, Physics/TimeVaryingIndex.cs)
+        /// instead of the run's; this context when <paramref name="signals"/> is null.</summary>
+        public ModifierContext WithSignals(SignalSet signals) => signals == null ? this : new ModifierContext(this) { Signals = signals, T = T, TLab = TLab };
+
         /// <summary>The signal values a model function sees (arrays of length 1) for this element and pass; null without signals.</summary>
-        internal IReadOnlyDictionary<string, double[]> SignalValues(SignalSet runSignals) =>
-            runSignals != null && runSignals.Count > 0 ? runSignals.ValuesFor(ElementId, Pass) : null;
+        internal IReadOnlyDictionary<string, double[]> SignalValues(SignalSet runSignals)
+        {
+            var s = Signals ?? runSignals;   // the context's own (possibly sampled) set: its values at t = 0 were taken when it was made
+            return s != null && s.Count > 0 ? s.ValuesFor(ElementId, Pass) : null;
+        }
 
         public override string ToString() => string.Format(CultureInfo.InvariantCulture, "element {0}, pass {1}, t_lab reference {2:G6} s", ElementId, Pass, TRefLabS);
     }

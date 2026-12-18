@@ -484,9 +484,9 @@ namespace UltrafastEngine.Engine
                     tail.CrossPhase(pulseBefore, pulse, grid.ReportOmega / PhysicalConstants.SpeedOfLightMPerS * seg.Medium.N2 * inv);
                 }
                 double eAfter = pulse.TotalEnergyJ();
-                // energy change inside a nonlinear segment: absorption if the medium absorbs (linear attenuation or
-                // an imaginary index response); otherwise Raman (energy given to the medium) plus solver error
-                bool absorbs = seg.Background.Any(b => b.Mechanism == "absorption") || seg.Medium.ExtraResponses.Count > 0;
+                // energy change inside a nonlinear segment: absorption if the medium absorbs (linear attenuation or a response that may
+                // absorb); otherwise the time-varying index (a real Delta n(t)), Raman (energy given to the medium) and solver error
+                bool absorbs = seg.Background.Any(b => b.Mechanism == "absorption");
                 // WP P11: the envelope solver projects the nonlinear drive onto omega > 0 (EnvelopeProblem), so nothing is dropped at
                 // omega <= 0 any more (before, that light was lost and booked as 'spectrum at non-positive frequency'); the model is at its edge
                 if (lowFraction > 1e-7)
@@ -495,7 +495,7 @@ namespace UltrafastEngine.Engine
                     res.Flag("zeroFrequency", el.Id, lowFraction, 1e-7, msg);
                     rec.Notes.Add("the spectrum reached zero frequency: nonlinear drive projected onto omega > 0 (positive-frequency equation), no energy dropped");
                 }
-                AddLoss(rec, absorbs ? "absorption" : (seg.Medium.EffectiveRamanFraction > 0 ? "raman+numerical" : "numerical"), eBefore - eAfter);
+                AddLoss(rec, seg.Medium.EnergyMechanism(absorbs), eBefore - eAfter);
                 rec.Steps = stats; rec.BIntegralRad = stats.BIntegralRad;
                 if (!seg.CarrierResolved && stats.BIntegralRad > 0)
                 {
@@ -514,6 +514,7 @@ namespace UltrafastEngine.Engine
                 for (int k = 0; k <= 200; k++) minA = Math.Min(minA, seg.Beam.EffectiveArea(seg.LengthM * k / 200.0));
                 rec.PeakIntensityWPerM2 = Math.Max(Results.PulseMetrics.TemporalPower(pulse).Max(), 0) / minA;
                 foreach (var n in stats.Notes) rec.Notes.Add(n);
+                foreach (var w in stats.Warnings) { string msg = "Element '" + el.Id + "': " + w + "."; if (!res.Warnings.Contains(msg)) res.Warnings.Add(msg); }
             }
             if (splitNarrow) pulse = ApplyLinear(tail, pulse, narrowHalf, AxisOf(pulse.Grid), rec, ref own, AxisOf, cr.Run.Grid.TailExactSteps);
             pulse = ApplyWithSegments(pulse, el.Post, true);
