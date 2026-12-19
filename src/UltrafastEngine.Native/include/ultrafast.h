@@ -117,6 +117,9 @@ typedef int (UF_CALL *uf_element_fn)(void* user, uf_element_ctx* ctx);
 #define UF_MODEL_CATEGORY_IONIZATION_RATE   7   /* ionisation rate W (1/s per neutral) of one channel: I, I_inst (W/m^2),
                                                    E (V/m, NaN unless carrier-resolved), omega0, lambda0, n0, t, t_lab, x, y, z;
                                                    base = the built-in rate (transform, add)                             */
+#define UF_MODEL_CATEGORY_RECOMBINATION     8   /* recombination (trapping) rate 1/(m^3 s): state-dependent, expressions
+                                                   only; a model function is refused (the code names the category)      */
+#define UF_MODEL_CATEGORY_AVALANCHE         9   /* avalanche rate 1/(m^3 s): state-dependent, expressions only           */
 
 #define UF_MODEL_MODE_REPLACE    0
 #define UF_MODEL_MODE_ADD        1

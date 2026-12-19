@@ -7,7 +7,8 @@
 //
 //   delegate void ModelFunction(ModelCall call)
 //   enum ModelFunctionFlags { None, CarrierResolved = 1, Complex = 2, SpPair = 4 }   same bits as UF_MODEL_* in ultrafast.h
-//   enum ModelCategory { Index = 1, Attenuation = 2, N2 = 3, Field = 4, DelayedResponse = 5, Signal = 6, IonizationRate = 7 }
+//   enum ModelCategory { Index = 1, Attenuation = 2, N2 = 3, Field = 4, DelayedResponse = 5, Signal = 6, IonizationRate = 7,
+//                        Recombination = 8, Avalanche = 9 }
 //                                same codes as UF_MODEL_CATEGORY_*
 //   sealed class ModelCall      Category, Mode, N, BaseRe, BaseIm, Vars, Signals, Params, ElementId, Layer, Pass, OutRe, OutIm, ImWritten, SpPair
 //     static string[] VariableNames(ModelCategory c)     the ABI-stable order of the variables (C: ctx->names)
@@ -59,6 +60,12 @@ namespace UltrafastEngine.Models
         /// <summary>A photo-ionisation rate W (1/s per neutral) of one plasma channel (Physics/UserIonizationRate.cs): variables I, I_inst,
         /// E, omega0, lambda0, n0, t, t_lab, x, y, z along the time axis of one evaluation; base = the channel's built-in rate.</summary>
         IonizationRate = 7,
+        /// <summary>A recombination (trapping) loss rate (1/(m^3 s)) of a plasma (Physics/UserPlasmaRates.cs): variables rho, rho_n_left, I, t,
+        /// t_lab, omega0, lambda0, n0. State-dependent: expressions only (a model function is refused); the code names the category in the C API.</summary>
+        Recombination = 8,
+        /// <summary>An avalanche generation rate (1/(m^3 s)) of a plasma (Physics/UserPlasmaRates.cs): variables rho, I, sigma, U, n0, omega0,
+        /// lambda0, tau_c, t, t_lab. State-dependent: expressions only (a model function is refused).</summary>
+        Avalanche = 9,
     }
 
     /// <summary>
@@ -123,7 +130,9 @@ namespace UltrafastEngine.Models
         /// n2: omega0 (rad/s), lambda0 (m), each of length 1;
         /// field: x, y, z, r, theta (m, rad); delayedResponse: t (s); signal: t (s);
         /// ionizationRate: I (W/m^2, cycle-averaged), I_inst (W/m^2), E (V/m, carrier-resolved only, else NaN), omega0 (rad/s), lambda0 (m),
-        /// n0, t, t_lab (s), x, y, z (m); I, I_inst, E, t and t_lab have length n, the others length 1.</summary>
+        /// n0, t, t_lab (s), x, y, z (m); I, I_inst, E, t and t_lab have length n, the others length 1;
+        /// recombination: rho (1/m^3), rho_n_left (1/m^3), I (W/m^2), t, t_lab (s), omega0 (rad/s), lambda0 (m), n0;
+        /// avalanche: rho (1/m^3), I (W/m^2), sigma (m^2), U (J), n0, omega0 (rad/s), lambda0 (m), tau_c, t, t_lab (s).</summary>
         public static string[] VariableNames(ModelCategory c)
         {
             switch (c)
@@ -135,6 +144,8 @@ namespace UltrafastEngine.Models
                 case ModelCategory.DelayedResponse:
                 case ModelCategory.Signal: return new[] { "t" };
                 case ModelCategory.IonizationRate: return new[] { "I", "I_inst", "E", "omega0", "lambda0", "n0", "t", "t_lab", "x", "y", "z" };
+                case ModelCategory.Recombination: return new[] { "rho", "rho_n_left", "I", "t", "t_lab", "omega0", "lambda0", "n0" };
+                case ModelCategory.Avalanche: return new[] { "rho", "I", "sigma", "U", "n0", "omega0", "lambda0", "tau_c", "t", "t_lab" };
                 default: return new string[0];
             }
         }

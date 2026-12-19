@@ -214,6 +214,9 @@ namespace UltrafastEngine.Models
         /// <summary>ionizationRate in mode replace: true when the rate is a function of the instantaneous field (its ionisation power is divided
         /// by the instantaneous intensity in carrier-resolved mode); null when the rule does not say (false).</summary>
         public bool? QuasiStatic { get; set; }
+        /// <summary>avalanche: where the energy of the avalanche electrons comes from, "drude" (the inverse-bremsstrahlung absorption the Drude
+        /// index books) or "field" (U per electron, an extra absorption at the carrier); null when the rule does not say ("drude").</summary>
+        public string EnergyFrom { get; set; }
         /// <summary>True for a rule on coating layers (it has "layer").</summary>
         public bool IsLayerRule => Layer != null && !Layer.IsNull;
 
@@ -234,7 +237,7 @@ namespace UltrafastEngine.Models
 
         /// <summary>Properties that take replace, add and transform: a material's index and attenuation, n2 (material or element) and the
         /// position-dependent fields of an element.</summary>
-        private static readonly string[] AllModes = { "index", "attenuation", "extinction", "n2", "indexProfile", "absorptionProfile", "n2Scale", "dopingProfile", "ionizationRate" };
+        private static readonly string[] AllModes = { "index", "attenuation", "extinction", "n2", "indexProfile", "absorptionProfile", "n2Scale", "dopingProfile", "ionizationRate", "recombination", "trapping", "avalanche" };
         /// <summary>Properties that take replace and add: an added time response, filter or Raman (delayed) response.</summary>
         private static readonly string[] ReplaceAdd = { "timeResponse", "filter", "raman" };
 
@@ -260,7 +263,7 @@ namespace UltrafastEngine.Models
             if (Array.IndexOf(ok, Mode) >= 0) return;
             if (ok.Length == 1 && !IsKnownProperty(Property))
                 throw new ModelException("Override " + Target + " / " + Property + " (" + Origin + "): mode \"" + ModeName(Mode) + "\" needs a property that takes it, and \"" + Property
-                    + "\" is not one. Properties with add / transform: index, attenuation, extinction, n2, indexProfile, absorptionProfile, n2Scale, dopingProfile, ionizationRate, raman (add), timeResponse (add), filter (add) and the numbers "
+                    + "\" is not one. Properties with add / transform: index, attenuation, extinction, n2, indexProfile, absorptionProfile, n2Scale, dopingProfile, ionizationRate, recombination (trapping), avalanche, raman (add), timeResponse (add), filter (add) and the numbers "
                     + string.Join(", ", OverridableProperties.All.Select(p => p.Name).Distinct()) + ".");
             throw new ModelException("Override " + Target + " / " + Property + " (" + Origin + "): mode \"" + ModeName(Mode) + "\" is not supported for "
                 + Property + ". Supported modes: " + string.Join(", ", ok.Select(ModeName)) + ".");
@@ -317,6 +320,14 @@ namespace UltrafastEngine.Models
                 if (r.QuasiStatic == true && r.Mode != OverrideMode.Replace)
                     throw new JsonException(origin + ": quasiStatic belongs to mode replace; in add and transform mode the rate follows the built-in rate's own form (cycle-averaged, or quasi-static where the built-in model has a static limit in carrier-resolved mode).");
             }
+            if (o.Has("energyFrom"))
+            {
+                if (!string.Equals(r.Property, "avalanche", StringComparison.OrdinalIgnoreCase))
+                    throw new JsonException(origin + ": \"energyFrom\" belongs to a rule with property \"avalanche\" (where the energy of the avalanche electrons comes from).");
+                string ef = o.GetString("energyFrom", "").Trim().ToLowerInvariant();
+                if (ef != "drude" && ef != "field") throw new JsonException(origin + ": energyFrom must be \"drude\" (the Drude heating already booked, the default) or \"field\" (U per avalanche electron taken from the field); got \"" + o.GetString("energyFrom", "") + "\".");
+                r.EnergyFrom = ef;
+            }
             return r;
         }
 
@@ -330,6 +341,7 @@ namespace UltrafastEngine.Models
             if (Slices > 0) o.Set("slices", Slices);
             if (Channel != null) o.Set("channel", Channel);
             if (QuasiStatic.HasValue) o.Set("quasiStatic", QuasiStatic.Value);
+            if (EnergyFrom != null) o.Set("energyFrom", EnergyFrom);
             return o;
         }
 

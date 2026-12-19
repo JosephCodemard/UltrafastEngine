@@ -15,7 +15,9 @@
 //
 // The Euler path is today's forward-Euler loop, unchanged term by term (bit-identical results). A channel with a user ionisation rate
 // (Physics/UserIonizationRate.cs) takes W from an array evaluated once over the samples; the RK4 path interpolates that array linearly. The RK4 path samples the outputs
-// (density before sample i, ionisation power at sample i) at the grid times and integrates between them with sub-steps.
+// (density before sample i, ionisation power at sample i) at the grid times and integrates between them with sub-steps. User recombination
+// and avalanche rates (Physics/UserPlasmaRates.cs) depend on the density: a StateRateEvaluator evaluates them at every sample (Euler) or
+// stage (RK4); without them both paths are unchanged.
 using System;
 using UltrafastEngine.Models;
 using UltrafastEngine.Numerics;
@@ -105,6 +107,8 @@ namespace UltrafastEngine.Physics
         private readonly bool[] _quasiStatic;
         // user ionisation rates (ExpressionIonizationRate): W of channel k at every sample, evaluated once (drive-only); null for a built-in channel
         private readonly double[][] _user;
+        // user recombination / avalanche rates (state-dependent; null when the plasma has none)
+        private readonly StateRateEvaluator _hooks;
 
         public PlasmaRates(PlasmaResponse p, ResponseContext ctx)
         {
@@ -124,6 +128,21 @@ namespace UltrafastEngine.Physics
                 _user[k] = new double[ctx.N];
                 u.RateArray(ctx, _n0, _user[k]);
             }
+            if (p.Hooks != null && !p.Hooks.IsEmpty) _hooks = p.Hooks.NewEvaluator(p, ctx, _n0, _sigma, _uMean);
+        }
+
+        /// <summary>The neutrals left over all channels (1/m^3), from the depletion states ionised[off + k].</summary>
+        private double NeutralsLeft(double[] ionised, int off)
+        {
+            double s = 0;
+            for (int k = 0; k < _k; k++) s += Math.Max(0, _p.Channels[k].DensityM3 - ionised[off + k]);
+            return s;
+        }
+
+        /// <summary>Reports the largest avalanche excess of this call to the response (the warning).</summary>
+        private void Finish()
+        {
+            if (_hooks != null && _hooks.ExcessRatio > 0) _p.NoteAvalancheExcess(_hooks.ExcessRatio, _hooks.ExcessT, _hooks.ExcessRho, _hooks.ExcessI);
         }
 
         /// <summary>The rate of channel k at sample i + s (s in [0, 1]): a user rate interpolated linearly between its samples, a built-in model at
@@ -146,6 +165,7 @@ namespace UltrafastEngine.Physics
             {
                 double I = ctx.Intensity[i];
                 double gen = 0, loss = 0;
+                double nLeft = _hooks != null && _hooks.NeedsNeutralsLeft ? NeutralsLeft(ionised, 0) : 0;
                 for (int k = 0; k < K; k++)
                 {
                     var ch = _p.Channels[k];
@@ -158,12 +178,25 @@ namespace UltrafastEngine.Physics
                     if (driftDeficit != null && !quasiStatic && g > 0 && _p.DriftTable(k) is double[] tab) driftDeficit[i] += g * (1 - BirthPhase.FromTable(tab, I));
                     ionised[k] = Math.Min(ch.DensityM3, ionised[k] + g * dt);
                 }
-                double aval = _p.Avalanche ? _sigma * I / _uMean * r : 0;
-                rho[i] = r; lossWPerM3[i] = loss;
-                double drho = gen + aval - (double.IsInfinity(_p.RecombinationTimeS) ? 0 : r / _p.RecombinationTimeS) - _p.RecombinationBetaM3PerS * r * r;
+                double drho;
+                if (_hooks == null)
+                {
+                    double aval = _p.Avalanche ? _sigma * I / _uMean * r : 0;
+                    rho[i] = r; lossWPerM3[i] = loss;
+                    drho = gen + aval - (double.IsInfinity(_p.RecombinationTimeS) ? 0 : r / _p.RecombinationTimeS) - _p.RecombinationBetaM3PerS * r * r;
+                }
+                else
+                {
+                    double aval = _hooks.Avalanche(i, 0, r, I, true, out double fieldPart);
+                    // energyFrom "field": the field pays U per avalanche electron of those rules (booked with the ionisation power)
+                    if (fieldPart > 0) loss += fieldPart * _uMean;
+                    rho[i] = r; lossWPerM3[i] = loss;
+                    drho = gen + aval - _hooks.Recombination(i, 0, r, I, nLeft);
+                }
                 r = Math.Max(0, r + drho * dt);
                 if (r > peak) peak = r;
             }
+            Finish();
             return peak;
         }
 
@@ -187,10 +220,16 @@ namespace UltrafastEngine.Physics
                     if (quasiStatic && lossQuasiStaticWPerM3 != null) lossQuasiStaticWPerM3[i] += g * ch.Rate.EnergyJ; else loss += g * ch.Rate.EnergyJ;
                     if (driftDeficit != null && !quasiStatic && g > 0 && _p.DriftTable(k) is double[] tab) driftDeficit[i] += g * (1 - BirthPhase.FromTable(tab, I));
                 }
+                if (_hooks != null)
+                {
+                    _hooks.Avalanche(i, 0, y[0], I, true, out double fieldPart);
+                    if (fieldPart > 0) loss += fieldPart * _uMean;
+                }
                 rho[i] = y[0]; lossWPerM3[i] = loss;
                 if (i + 1 < n) RateSystem.Rk4Interval(this, i, ctx.T[i + 1] - ctx.T[i], y, w);
                 if (y[0] > peak) peak = y[0];
             }
+            Finish();
             return peak;
         }
 
@@ -206,7 +245,8 @@ namespace UltrafastEngine.Physics
                 double g = RateAt(k, i, s, I, iInst) * Math.Max(0, _p.Channels[k].DensityM3 - y[1 + k]);
                 dy[1 + k] = g; gen += g;
             }
-            dy[0] = gen + (_p.Avalanche ? _sigma * I / _uMean * r : 0) - Recombination(r);
+            if (_hooks == null) dy[0] = gen + (_p.Avalanche ? _sigma * I / _uMean * r : 0) - Recombination(r);
+            else dy[0] = gen + _hooks.Avalanche(i, s, r, I, false, out _) - _hooks.Recombination(i, s, r, I, _hooks.NeedsNeutralsLeft ? NeutralsLeft(y, 1) : 0);
         }
 
         public double MaxRate(int i, double[] y)
@@ -218,7 +258,14 @@ namespace UltrafastEngine.Physics
             // monotonic in the intensity, so the larger end of the interval bounds them)
             double max = 0;
             for (int k = 0; k < _k; k++) max = Math.Max(max, _user != null && _user[k] != null ? Math.Max(_user[k][i], _user[k][j]) : Rate(k, I, iInst));
-            double rhoRate = (_p.Avalanche ? _sigma * I / _uMean : 0) + (double.IsInfinity(_p.RecombinationTimeS) ? 0 : 1 / _p.RecombinationTimeS) + 2 * _p.RecombinationBetaM3PerS * Math.Max(0, y[0]);
+            double rhoRate;
+            if (_hooks == null) rhoRate = (_p.Avalanche ? _sigma * I / _uMean : 0) + (double.IsInfinity(_p.RecombinationTimeS) ? 0 : 1 / _p.RecombinationTimeS) + 2 * _p.RecombinationBetaM3PerS * Math.Max(0, y[0]);
+            else
+            {
+                // user rates: |d(A - R)/d rho| at both ends of the interval (a difference quotient; exact for rates linear in rho)
+                double nLeft = _hooks.NeedsNeutralsLeft ? NeutralsLeft(y, 1) : 0, r0 = Math.Max(0, y[0]);
+                rhoRate = Math.Max(_hooks.RhoRateBound(i, 0, r0, _ctx.Intensity[i], nLeft), _hooks.RhoRateBound(i, 1, r0, _ctx.Intensity[j], nLeft));
+            }
             return max + rhoRate;
         }
 

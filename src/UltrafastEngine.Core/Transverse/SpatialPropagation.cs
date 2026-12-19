@@ -694,6 +694,9 @@ namespace UltrafastEngine.Transverse
             RecordBoundary(ctx, basis, flu, double.NaN);
             ctx.Record.Steps = stats; ctx.Record.BIntegralRad = stats.BIntegralRad;
             if (Medium != null) foreach (var rr in Medium.ExtraResponses.OfType<IReportingResponse>()) rr.Report(ctx.Record.Values);
+            if (Medium != null && ctx.Result != null)
+                foreach (var wr in Medium.ExtraResponses.OfType<Physics.IWarningResponse>())
+                    foreach (var w in wr.RunWarnings) { string msg = "Element '" + ctx.Record.Id + "': " + w + "."; if (!ctx.Result.Warnings.Contains(msg)) ctx.Result.Warnings.Add(msg); }
             ctx.Record.Representation = basis.Describe() + " x " + n + " samples";
             stats.Representation = ctx.Record.Representation;
             foreach (var s in stats.Notes) ctx.Note(s);

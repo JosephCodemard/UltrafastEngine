@@ -822,6 +822,50 @@ namespace UltrafastEngine.Engine
             }
         }
 
+        /// <summary>The rules on properties "recombination" (alias "trapping") and "avalanche" that address element <paramref name="e"/> (by id or
+        /// type), its material or global, as state-dependent rates of the plasma <paramref name="pr"/> (Physics/UserPlasmaRates.cs): per property the
+        /// winning replace rule (highest source, the later one on a tie), then the add and transform rules in order. Each rule warns once ("User
+        /// override active") and is recorded in the provenance; the element runs on the CPU (a note names the hook).</summary>
+        private static void ApplyStateRateRules(Ctx c, SystemElement e, Material m, PlasmaResponse pr, CompiledElement ce)
+        {
+            string Fingerprint(string name)
+            {
+                var spec = (c.Run.Signals ?? new List<SignalSpec>()).LastOrDefault(x => x.Name == name) ?? c.Sys.Signals.LastOrDefault(x => x.Name == name);
+                return spec != null ? spec.Fingerprint() : name;
+            }
+            foreach (var kind in new[] { StateRateKind.Recombination, StateRateKind.Avalanche })
+            {
+                string[] props = kind == StateRateKind.Recombination ? new[] { "recombination", "trapping" } : new[] { "avalanche" };
+                var mine = c.Ov.Rules.Where(r => !r.IsLayerRule && props.Any(p => string.Equals(r.Property, p, StringComparison.OrdinalIgnoreCase))
+                    && (r.Matches("element", e.Id, e.Type) || r.Matches("material", m.Name, null) || r.Matches("global", null, null))).ToList();
+                if (mine.Count == 0) continue;
+                OverrideRule rep = null;
+                foreach (var r in mine) if (r.Mode == OverrideMode.Replace && (rep == null || r.Source >= rep.Source)) rep = r;
+                var ordered = mine.Where(r => r.Mode != OverrideMode.Replace).OrderBy(r => r.Source).ThenBy(r => r.Order).ToList();
+                if (rep != null) ordered.Insert(0, rep);
+                foreach (var r in mine.Where(r => r.Mode == OverrideMode.Replace && r != rep))
+                {
+                    c.Used.Add(r);
+                    c.Out.Warnings.Add(props[0] + " rule " + r.Target + " (" + r.Origin + ") on element " + e.Id + " is shadowed by the replace rule of " + rep.Origin + ".");
+                }
+                var hooks = pr.Hooks ?? (pr.Hooks = new PlasmaRateHooks());
+                var list = kind == StateRateKind.Recombination ? hooks.Recombination : hooks.Avalanche;
+                string builtIn = kind == StateRateKind.Recombination
+                    ? "rho/tau_rec + beta rho^2 (tau_rec = " + pr.RecombinationTimeS.ToString("R", CultureInfo.InvariantCulture) + " s, beta = " + pr.RecombinationBetaM3PerS.ToString("R", CultureInfo.InvariantCulture) + " m^3/s)"
+                    : pr.Avalanche ? "sigma I / U rho (Drude)" : "none (ionization.avalanche false)";
+                foreach (var r in ordered)
+                {
+                    var rule = StateRateRule.Create(r, kind, pr, c.Reg, Fingerprint);
+                    list.Add(rule);
+                    WarnModifier(c, r, "element " + e.Id, rule.Description);
+                }
+                var pe = c.Out.Provenance.Record("element:" + e.Id, props[0], string.Join("; ", list.Select(x => x.Description)), ordered.Max(r => r.Source), string.Join("; ", ordered.Select(r => r.Origin)));
+                pe.Shadowed.Add("built-in: " + builtIn);
+                ce.Notes.Add(props[0] + ": " + hooks.DeviceReason);
+                if (hooks.ReadsSignals != null && pr.Signals == null) pr.Signals = hooks.ReadsSignals;
+            }
+        }
+
         /// <summary>The engine's own value of a plasma input of a material (for add / transform on "ionization.KEY"): the material's data
         /// (catalogue) for a solid, NaN where there is none.</summary>
         private static double IonizationBase(Material m, string key)
@@ -1701,6 +1745,7 @@ namespace UltrafastEngine.Engine
                 var ionObj = OverlayNested(c, e, ionV.Kind == JsonKind.Object ? ionV.AsObject() : null, "ionization", key => IonizationBase(m, key));
                 var pr = PlasmaResponse.For(m, c.Omega0, ionObj, out _);
                 ApplyIonizationRateRules(c, e, m, pr, ce);
+                ApplyStateRateRules(c, e, m, pr, ce);
                 med.ExtraResponses.Add(pr);
                 if (pr.Integrator == RateIntegrator.Rk4)
                     ce.Notes.Add("ionization.integrator rk4: the electron density is integrated with classical Runge-Kutta, sub-steps so that rate x step <= " + RateSystem.MaxRateStep.ToString(CultureInfo.InvariantCulture) + ", the intensity interpolated linearly between samples (forward Euler on the time grid is the default); the element runs on the CPU");

@@ -5685,13 +5685,13 @@ class Override(TypedDict, total=False):
     target: str
     """material:NAME, element:ID (trailing * wildcard), element:*, type:TYPE or global; a layer rule: element:ID, type:TYPE or coating:NAME"""
     property: str
-    """Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, ionizationRate, enabled, ...); a layer rule: index, extinction (k) or n2"""
+    """Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, ionizationRate, recombination, avalanche, enabled, ...); a layer rule: index, extinction (k) or n2"""
     value: Any
     """New value (numbers may carry a unit string: "2.2E-20 m^2/W")"""
     model: Any
     """New model (an object with kind, an expression, or "@callback")"""
     mode: Literal["replace", "add", "transform"]
-    """replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, any number of an element, a nested key such as ionization.sigmaK, or a field profile); transform (an expression of base, the engine's own value: index, attenuation, every overridable number (docs/reference/models.md#overridable-properties), indexProfile, absorptionProfile, n2Scale, dopingProfile, ionizationRate). Another mode on a property is an error that lists its modes Default: replace."""
+    """replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, any number of an element, a nested key such as ionization.sigmaK, or a field profile); transform (an expression of base, the engine's own value: index, attenuation, every overridable number (docs/reference/models.md#overridable-properties), indexProfile, absorptionProfile, n2Scale, dopingProfile, ionizationRate, recombination (alias trapping), avalanche). Another mode on a property is an error that lists its modes Default: replace."""
     layer: Any
     """Makes the rule a layer rule on a stack or quarterWave coating (docs/reference/coatings.md#overriding-layers): the layer(s) to change, by layer name (or H / L / M of a quarterWave design), material name, catalogue alias or index from 0 at the incident side, or an array of them. A key that names no layer is an error listing the valid names (for an element or coating target)"""
     face: Literal["front", "back"]
@@ -5702,6 +5702,8 @@ class Override(TypedDict, total=False):
     """property ionizationRate: the plasma channel whose rate the rule changes (a gas: its species, such as N2; a solid: the material name); without it every channel. A name that is not a channel is an error listing the channels"""
     quasiStatic: bool
     """property ionizationRate, mode replace: the rate is a function of the instantaneous field (it reads E or I_inst); in carrier-resolved mode its ionisation power is booked at the field crests (divided by the instantaneous intensity) Default: false."""
+    energyFrom: Literal["drude", "field"]
+    """property avalanche: where the energy of the avalanche electrons comes from: drude (the inverse-bremsstrahlung absorption the Drude index already books; a warning when the rate times U exceeds it) or field (U per electron the rule adds, taken from the field as an extra absorption at the carrier) Default: drude."""
     weight: float
     """mode add on raman: the share of the added kernel in the sum (positive; each part, the material's own kernel included, enters with its own integral when no weight is given; the sum keeps unit integral)"""
     source: str

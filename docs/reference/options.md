@@ -2424,15 +2424,16 @@ One override (docs/reference/models.md#overrides).
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `target` | string |  |  | material:NAME, element:ID (trailing * wildcard), element:*, type:TYPE or global; a layer rule: element:ID, type:TYPE or coating:NAME **Required.** |
-| `property` | string |  |  | Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, ionizationRate, enabled, ...); a layer rule: index, extinction (k) or n2 **Required.** |
+| `property` | string |  |  | Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, ionizationRate, recombination, avalanche, enabled, ...); a layer rule: index, extinction (k) or n2 **Required.** |
 | `value` | any |  |  | New value (numbers may carry a unit string: "2.2E-20 m^2/W") |
 | `model` | any |  |  | New model (an object with kind, an expression, or "@callback") |
-| `mode` | `"replace"` \| `"add"` \| `"transform"` |  | replace | replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, any number of an element, a nested key such as ionization.sigmaK, or a field profile); transform (an expression of base, the engine's own value: index, attenuation, every overridable number (docs/reference/models.md#overridable-properties), indexProfile, absorptionProfile, n2Scale, dopingProfile, ionizationRate). Another mode on a property is an error that lists its modes |
+| `mode` | `"replace"` \| `"add"` \| `"transform"` |  | replace | replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, any number of an element, a nested key such as ionization.sigmaK, or a field profile); transform (an expression of base, the engine's own value: index, attenuation, every overridable number (docs/reference/models.md#overridable-properties), indexProfile, absorptionProfile, n2Scale, dopingProfile, ionizationRate, recombination (alias trapping), avalanche). Another mode on a property is an error that lists its modes |
 | `layer` | any |  |  | Makes the rule a layer rule on a stack or quarterWave coating (docs/reference/coatings.md#overriding-layers): the layer(s) to change, by layer name (or H / L / M of a quarterWave design), material name, catalogue alias or index from 0 at the incident side, or an array of them. A key that names no layer is an error listing the valid names (for an element or coating target) |
 | `face` | `"front"` \| `"back"` |  | every coating of the element | Layer rule: only the coating of this face of the element (faces.front / faces.back, coatingFront / coatingBack) |
 | `slices` | integer |  | 0 | Layer rule with a depth profile (an expression of z_layer): sublayers per layer, each with the profile at its centre; 0 = automatic (64 per quarter-wave of optical thickness at the carrier, 16 to 4096) |
 | `channel` | string |  |  | property ionizationRate: the plasma channel whose rate the rule changes (a gas: its species, such as N2; a solid: the material name); without it every channel. A name that is not a channel is an error listing the channels |
 | `quasiStatic` | boolean |  | false | property ionizationRate, mode replace: the rate is a function of the instantaneous field (it reads E or I_inst); in carrier-resolved mode its ionisation power is booked at the field crests (divided by the instantaneous intensity) |
+| `energyFrom` | `"drude"` \| `"field"` |  | drude | property avalanche: where the energy of the avalanche electrons comes from: drude (the inverse-bremsstrahlung absorption the Drude index already books; a warning when the rate times U exceeds it) or field (U per electron the rule adds, taken from the field as an extra absorption at the carrier) |
 | `weight` | number |  |  | mode add on raman: the share of the added kernel in the sum (positive; each part, the material's own kernel included, enters with its own integral when no weight is given; the sum keeps unit integral) |
 | `source` | string |  |  | Provenance label |
 | `origin` | string |  |  | Provenance detail |
@@ -2697,6 +2698,20 @@ Absorption from the k data of a refractiveindex.info page.
 | `file` | string |  |  | YAML file (alternative) |
 | `pressureBar` | number | bar |  | Gas pressure |
 | `temperatureK` | number | K |  | Temperature |
+
+### avalanche / `drude`
+
+The built-in sigma I / U rho (sigma the Drude avalanche cross-section, U the mean ionisation energy). More: [ionization.md#user-recombination-and-avalanche-rates](ionization.md#user-recombination-and-avalanche-rates)
+
+No parameters of its own.
+
+### avalanche / `expression`
+
+Avalanche generation rate (1/(m^3 s)) from an expression in rho (1/m^3), I (W/m^2), sigma (m^2), U (J), n0, omega0 (rad/s), lambda0 (m), tau_c, t, t_lab (s), base (1/(m^3 s); add and transform), signals and the entries of params; also a bare string. Evaluated at every time sample; a model function is refused. More: [ionization.md#user-recombination-and-avalanche-rates](ionization.md#user-recombination-and-avalanche-rates)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `expr` | string |  |  | The generation rate (1/(m^3 s)) **Required.** |
 
 ### beam / `constant`
 
@@ -3188,6 +3203,23 @@ W(I) on intensity nodes, linear in ln W against ln I between them (a power law i
 |---|---|---|---|---|
 | `intensityWPerM2` | number or array | W/m^2 |  | Cycle-averaged intensities, increasing **Required.** |
 | `ratePerS` | number or array | 1/s |  | Rates at the nodes **Required.** |
+
+### recombination / `expression`
+
+Recombination (trapping) loss rate (1/(m^3 s)) from an expression in rho (1/m^3), rho_n_left (1/m^3), I (W/m^2), t, t_lab (s), omega0 (rad/s), lambda0 (m), n0, base (1/(m^3 s); add and transform), signals and the entries of params; also a bare string. Evaluated at every time sample; a model function is refused. More: [ionization.md#user-recombination-and-avalanche-rates](ionization.md#user-recombination-and-avalanche-rates)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `expr` | string |  |  | The loss rate (1/(m^3 s)) **Required.** |
+
+### recombination / `linearQuadratic`
+
+The built-in rho / tau_rec + beta rho^2; the numbers default to the element's ionization keys. More: [ionization.md#user-recombination-and-avalanche-rates](ionization.md#user-recombination-and-avalanche-rates)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `recombinationTimeS` | number | s |  | Linear recombination time tau_rec |
+| `recombinationBetaM3PerS` | number | m^3/s |  | Quadratic recombination coefficient beta |
 
 ### timeResponse / `callback`
 

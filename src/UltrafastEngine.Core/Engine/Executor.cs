@@ -524,6 +524,8 @@ namespace UltrafastEngine.Engine
                     rec.BIntegralBeamAveragedRad = 0.5 * rec.BIntegralPulseAveragedRad;   // Gaussian beam: int I^2 dA / int I dA = I0 / 2
                 }
                 foreach (var rr in seg.Medium.ExtraResponses.OfType<IReportingResponse>()) rr.Report(rec.Values);
+                foreach (var wr in seg.Medium.ExtraResponses.OfType<IWarningResponse>())
+                    foreach (var w in wr.RunWarnings) { string msg = "Element '" + el.Id + "': " + w + "."; if (!res.Warnings.Contains(msg)) res.Warnings.Add(msg); }
                 double minA = double.PositiveInfinity;
                 for (int k = 0; k <= 200; k++) minA = Math.Min(minA, seg.Beam.EffectiveArea(seg.LengthM * k / 200.0));
                 rec.PeakIntensityWPerM2 = Math.Max(Results.PulseMetrics.TemporalPower(pulse).Max(), 0) / minA;

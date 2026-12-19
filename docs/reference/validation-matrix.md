@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1428 tests** in 155 classes. **1088** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1437 tests** in 156 classes. **1097** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -149,6 +149,7 @@ Every C# test of the engine: **1428 tests** in 155 classes. **1088** of them che
 | [FFTs, SIMD kernels and studies](#speedstudytests) | `SpeedStudyTests` | 6 | 2 |
 | [Branched systems: splitters and chirped mirrors with a coating stack](#splittercoatingtests) | `SplitterCoatingTests` | 12 | 12 |
 | [Branched systems: glass in beam splitters and polarising splitters](#splitterglasstests) | `SplitterGlassTests` | 8 | 7 |
+| [Photo-ionisation and plasma](#staterateoverridetests) | `StateRateOverrideTests` | 9 | 9 |
 | [Study grid union and point cache](#studycachetests) | `StudyCacheTests` | 3 | 0 |
 | [Coherent tile source: N sub-beams with piston, tilt and delay; combined far field, grating lobes, phase and delay errors](#tilesourcetests) | `TileSourceTests` | 11 | 11 |
 | [Overrides: time, pass and element in the index (time-varying index)](#timevaryingindextests) | `TimeVaryingIndexTests` | 14 | 13 |
@@ -2472,6 +2473,22 @@ Branched systems: glass in beam splitters and polarising splitters.
 | `SplitterWithGlass_EqualsTheSplitterAndAPlateInEachArm_InAMachZehnder` | linearity: glass after a lossless 2x2 split equals a plate in each arm (Mach-Zehnder output, interference included) | 1e-12 |
 | `SplitterWithoutGlass_IsUnchanged_AndBadGlassKeysAreRefused` | -- | -- |
 | `TransmittedGlass_DelaysThePulse_ByTheGroupIndex` | group delay of fused silica, Malitson, JOSA 55, 1205 (1965): n_g L / c through the transmitted glass | 2e-5 |
+
+## StateRateOverrideTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `AvalancheEnergy_WarnsWhenTooFast_AndFieldBooksUPerElectron` | energy accounting: a Drude-heated avalanche rate above sigma I rho / U (= 2 k0 Im(dn_D) I / U) warns, the built-in rate written out does not; energyFrom field books U x (avalanche rate) at every sample | 1e-12 (booked power) |
+| `AvalancheFromTheField_LedgerCloses_AndTheRunWarns` | energy ledger: with energyFrom field the plate absorbs more and input - output = the booked losses; a run with a too-fast Drude-heated avalanche carries the warning with the element | 1e-11 of the input energy |
+| `DrudeAvalancheWrittenAsAnExpression_EqualsTheBuiltIn` | identity: sigma*I/U*rho written as an avalanche expression is the built-in Drude avalanche (and kind drude by name); no avalanche warning | 1e-12 (output field, energy, peak density) |
+| `LinearRecombinationWrittenAsAnExpression_EqualsTheBuiltIn` | identity: rho/tau_rec written as a recombination expression is the built-in linearQuadratic term (tau_rec = 30 fs, beta = 0 in a solid) | 1e-12 (output field, energy, peak density) |
+| `ModelFunctionsAndWrongKeys_AreErrors` | error messages: a model function is refused and the message names the expression and the population history callback; energyFrom belongs to avalanche; a kind a rate does not take lists the forms | exact |
+| `PureLinearRecombination_Euler_EqualsTheDiscreteClosedForm` | forward Euler of d rho/dt = -rho/tau: rho_i = rho0 (1 - dt/tau)^i (discrete closed form); add of a second channel rho/tau2 = (1 - dt (1/tau + 1/tau2))^i; transform 2*base = (1 - 2 dt/tau)^i | 1e-12 |
+| `Recombination_Rk4_MatchesTheExponentialAndTheQuadraticClosedForms` | d rho/dt = -rho/tau: rho0 exp(-t/tau); d rho/dt = -beta rho^2: rho0 / (1 + beta rho0 t) (classical RK4 on samples dt = 0.01 tau, ionization.integrator rk4) | 1e-8 |
+| `SpatialCpuRun_OneThreadEqualsFour` | determinism: the spatial CPU run with one worker thread = with four (per-point evaluators, no shared scratch) | bit for bit |
+| `StudyCache_HitsWithExpressions` | the study node cache keys an element with user recombination and avalanche expressions by their text: 4 x 3 + 2 = 14 reused element runs, the same outputs as uncached runs | 1e-12 relative |
 
 ## StudyCacheTests
 

@@ -288,6 +288,13 @@ namespace UltrafastEngine.Physics
         void Report(IDictionary<string, double> values);
     }
 
+    /// <summary>A response that found something during the run the user should know (the executor adds each, prefixed with the element, to the
+    /// run's warnings once).</summary>
+    public interface IWarningResponse
+    {
+        IReadOnlyList<string> RunWarnings { get; }
+    }
+
     /// <summary>
     /// Photo-ionisation and plasma (docs/reference/ionization.md), a time-domain response evaluated along the co-moving
     /// time at every point (1-D: the on-axis intensity; spatial grids: each point):
@@ -298,7 +305,7 @@ namespace UltrafastEngine.Physics
     /// cross section. Several species (air: N2 and O2) ionise independently. In carrier-resolved mode the quasi-static
     /// (ADK) rate at the instantaneous field is used where the model has one.
     /// </summary>
-    public sealed class PlasmaResponse : IDispersiveResponse, IReportingResponse, ISignalReader
+    public sealed class PlasmaResponse : IDispersiveResponse, IReportingResponse, ISignalReader, IWarningResponse
     {
         public sealed class Channel
         {
@@ -311,6 +318,9 @@ namespace UltrafastEngine.Physics
         public SignalSet Signals { get; set; }
         /// <summary>True when a channel has a user ionisation rate (override property ionizationRate).</summary>
         public bool HasUserRate => Channels.Any(ch => ch.Rate is ExpressionIonizationRate);
+        /// <summary>The user recombination (trapping) and avalanche rates (override properties recombination, trapping, avalanche; null: none).</summary>
+        public PlasmaRateHooks Hooks { get; set; }
+        private double _avalancheExcess, _excessT, _excessRho, _excessI;
         /// <summary>Why the device plasma kernel cannot run this response (null when it can): the RK4 integrator, or a user ionisation rate that
         /// depends on more than I.</summary>
         public string DeviceReason
@@ -318,6 +328,7 @@ namespace UltrafastEngine.Physics
             get
             {
                 if (Integrator == RateIntegrator.Rk4) return RateSystem.Rk4DeviceReason;
+                if (Hooks != null && !Hooks.IsEmpty) return Hooks.DeviceReason;
                 foreach (var ch in Channels) if (ch.Rate is ExpressionIonizationRate u && u.DeviceReason != null) return u.DeviceReason;
                 return null;
             }
@@ -356,9 +367,33 @@ namespace UltrafastEngine.Physics
         private readonly object _lock = new object();
 
         public string Description => "plasma" + (FrequencyResolved ? " (Drude index at every frequency)" : " (Drude index at the carrier)") + (InitialDensityM3 > 0 ? string.Format(CultureInfo.InvariantCulture, ", prepared " + "{0:G3} /m^3", InitialDensityM3) : "") + ": " + string.Join(", ", Channels.Select(c => c.Name + " " + c.Rate.Description + string.Format(CultureInfo.InvariantCulture, " ({0:G3} /m^3)", c.DensityM3))) +
-            string.Format(CultureInfo.InvariantCulture, ", tau_c = {0:G3} fs{1}{2}", CollisionTimeS * 1e15, Avalanche ? ", avalanche" : "", double.IsInfinity(RecombinationTimeS) ? "" : ", tau_rec = " + (RecombinationTimeS * 1e15).ToString("G3", CultureInfo.InvariantCulture) + " fs") + (Integrator == RateIntegrator.Rk4 ? ", rk4 integrator" : "");
+            string.Format(CultureInfo.InvariantCulture, ", tau_c = {0:G3} fs{1}{2}", CollisionTimeS * 1e15, Avalanche ? ", avalanche" : "", double.IsInfinity(RecombinationTimeS) ? "" : ", tau_rec = " + (RecombinationTimeS * 1e15).ToString("G3", CultureInfo.InvariantCulture) + " fs") + (Integrator == RateIntegrator.Rk4 ? ", rk4 integrator" : "") + (Hooks != null && !Hooks.IsEmpty ? "; " + Hooks.Description : "");
         public bool NeedsCarrierResolution => false;
         public double PeakElectronDensityM3 { get { lock (_lock) return _peakRho; } }
+
+        /// <summary>The avalanche warning: a user avalanche rate whose energy comes from the Drude heating (energyFrom "drude") made electrons
+        /// faster than that heating pays for them, at the worst sample.</summary>
+        public IReadOnlyList<string> RunWarnings
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    if (!(_avalancheExcess > 0)) return new string[0];
+                    return new[] { string.Format(CultureInfo.InvariantCulture,
+                        "avalanche faster than the Drude heating allows: the user avalanche rate times the mean ionisation energy U {0} (worst at t = {1:G4} fs, electron density {2:G3} /m^3, intensity {3:G3} W/m^2), so those electrons take energy the field never gave. "
+                        + "Set \"energyFrom\": \"field\" on the avalanche rule (the field then pays U per electron), or lower the rate",
+                        double.IsInfinity(_avalancheExcess) ? "is positive where the inverse-bremsstrahlung power 2 k0 Im(dn_Drude) I that pays for it is 0 (ionization.absorption off)"
+                            : "is " + _avalancheExcess.ToString("G4", CultureInfo.InvariantCulture) + " times the inverse-bremsstrahlung power 2 k0 Im(dn_Drude) I that pays for it", _excessT * 1e15, _excessRho, _excessI) };
+                }
+            }
+        }
+
+        /// <summary>Records the largest avalanche excess of a History call (<see cref="RunWarnings"/>).</summary>
+        internal void NoteAvalancheExcess(double ratio, double t, double rho, double I)
+        {
+            lock (_lock) if (ratio > _avalancheExcess) { _avalancheExcess = ratio; _excessT = t; _excessRho = rho; _excessI = I; }
+        }
 
         public void Report(IDictionary<string, double> values)
         {
@@ -571,7 +606,7 @@ namespace UltrafastEngine.Physics
             double ib = Absorption ? 2 * k0 * drude * rhoBoundM3 / wt * I * M * T : 0;
             lossFraction = energyJ > 0 ? (absorbedPerVolume + ib) * lengthM * areaM2 / energyJ : double.PositiveInfinity;
             // a user ionisation rate may depend on time, position or signals, and need not grow with I: the bound does not hold for it
-            return InitialDensityM3 <= 0 && !HasUserRate && phaseRad < 1e-6 && lossFraction < 1e-9;
+            return InitialDensityM3 <= 0 && !HasUserRate && (Hooks == null || Hooks.IsEmpty) && phaseRad < 1e-6 && lossFraction < 1e-9;
         }
 
         /// <summary>Plasma response for a material: gases from GasData (air = N2 + O2), dielectrics from their

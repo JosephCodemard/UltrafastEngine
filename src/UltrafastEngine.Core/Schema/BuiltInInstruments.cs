@@ -329,6 +329,15 @@ namespace UltrafastEngine.Schema
                 .Num("ionizationEv", "eV", "Ionisation potential").Num("zEff", "", "Effective charge"));
             add(new ComponentSpec("model:ionizationRate", "adk", "The built-in ADK tunnel rate of a gas channel.").DocAt(IR)
                 .Num("ionizationEv", "eV", "Ionisation potential").Num("zEff", "", "Effective charge"));
+            // recombination (trapping) and avalanche rate kinds (Physics/UserPlasmaRates.cs): override properties recombination, trapping, avalanche
+            const string SR = "reference/ionization.md#user-recombination-and-avalanche-rates";
+            add(new ComponentSpec("model:recombination", "expression", "Recombination (trapping) loss rate (1/(m^3 s)) from an expression in rho (1/m^3), rho_n_left (1/m^3), I (W/m^2), t, t_lab (s), omega0 (rad/s), lambda0 (m), n0, base (1/(m^3 s); add and transform), signals and the entries of params; also a bare string. Evaluated at every time sample; a model function is refused.").DocAt(SR).Open()
+                .Str("expr", "The loss rate (1/(m^3 s))", null, true));
+            add(new ComponentSpec("model:recombination", "linearQuadratic", "The built-in rho / tau_rec + beta rho^2; the numbers default to the element's ionization keys.").DocAt(SR)
+                .Num("recombinationTimeS", "s", "Linear recombination time tau_rec").Num("recombinationBetaM3PerS", "m^3/s", "Quadratic recombination coefficient beta"));
+            add(new ComponentSpec("model:avalanche", "expression", "Avalanche generation rate (1/(m^3 s)) from an expression in rho (1/m^3), I (W/m^2), sigma (m^2), U (J), n0, omega0 (rad/s), lambda0 (m), tau_c, t, t_lab (s), base (1/(m^3 s); add and transform), signals and the entries of params; also a bare string. Evaluated at every time sample; a model function is refused.").DocAt(SR).Open()
+                .Str("expr", "The generation rate (1/(m^3 s))", null, true));
+            add(new ComponentSpec("model:avalanche", "drude", "The built-in sigma I / U rho (sigma the Drude avalanche cross-section, U the mean ionisation energy).").DocAt(SR));
             const string TR = "reference/models.md#the-time-domain-response";
             const string MEM = "How long (s) the index change lasts after the light that drives it; the auto grid makes the window hold it (needed when the response convolves the intensity on the periodic window)";
             add(new ComponentSpec("model:timeResponse", "expression", "Delta n(t) = expr + i exprIm from expressions in t, I, F (running fluence), ... and the entries of params, added to the Kerr response or replacing it.").DocAt(TR).Open()

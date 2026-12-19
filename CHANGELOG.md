@@ -2,6 +2,13 @@
 
 ## 1.0.0 (2026-12-04)
 
+**User recombination and avalanche rates**
+- New: override properties `recombination` (alias `trapping`) and `avalanche` change the density-dependent terms of the plasma density equation in bulk elements (1-D and spatial): `replace` (the built-in term is removed), `add` (an extra channel) or `transform` (`base` = the rate before the rule). The model is an expression in 1/(m^3 s) of `rho`, `rho_n_left`, `I`, `t`, `t_lab`, `omega0`, `lambda0`, `n0` (recombination) or `rho`, `I`, `sigma`, `U`, `n0`, `omega0`, `lambda0`, `tau_c`, `t`, `t_lab` (avalanche), signals and params, or the built-in kind by name (`linearQuadratic`, `drude`). The expressions are evaluated at every sample (and RK4 stage) inside the density integration; a model function is refused with a message that names the alternative.
+- New: rule key `energyFrom` on `avalanche`: `drude` (default; the Drude heating pays, with the warning "avalanche faster than the Drude heating allows" when the rate times U exceeds 2 k0 Im(dn_Drude) I) or `field` (U per added avalanche electron booked as an absorption at the carrier).
+- New: model function category codes `UF_MODEL_CATEGORY_RECOMBINATION` 8 and `_AVALANCHE` 9 in `ultrafast.h` (Python `MODEL_CATEGORIES`); no callback receives them.
+- GPU: an element with such a rule runs on the CPU with a note naming the hook; it is cached by its expression text and never skipped by `ionization.skipNegligible`.
+- Tests: `StateRateOverrideTests` (9).
+
 **User ionisation rate**
 - New: override property `ionizationRate` changes a plasma channel's rate W (1/s per neutral) in bulk elements (1-D and spatial): `replace`, `add` or `transform` (`base` = the built-in rate), addressed by element, type, material or `global`, with the new rule key `channel` (a species, or a solid's material; an unknown channel is an error listing the channels). The model is a constant, a table W(I) (`intensityWPerM2`, `ratePerS`; log-log interpolation), an expression of `I`, `I_inst`, `E` (V/m, carrier-resolved only), `omega0`, `lambda0`, `n0`, `t`, `t_lab`, `x`, `y`, `z`, signals and params, a model function, or a built-in kind by name (`mpi`, `keldysh`, `ppt`, `adk`). New rule key `quasiStatic` (replace mode): the rate is a function of the instantaneous field and its power is booked at the field crests in carrier-resolved mode.
 - New: model function category `ionizationRate` (`UF_MODEL_CATEGORY_IONIZATION_RATE` 7 in `ultrafast.h`; Python `MODEL_CATEGORIES`).

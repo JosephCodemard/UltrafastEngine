@@ -229,6 +229,74 @@ one `User override active` warning, and the provenance lists the rate under the 
 
 User ionisation rates act on bulk elements (1-D and spatial). Crystals and coatings keep their built-in rates.
 
+### User recombination and avalanche rates
+
+Two more override properties change the terms of the density equation that depend on the electron density itself:
+
+* `recombination` (also accepted as `trapping`, the same property): the loss rate R in 1/(m³ s). The built-in is kind
+  `linearQuadratic`, ρ/τ_rec + β ρ².
+* `avalanche`: the generation rate A in 1/(m³ s). The built-in is kind `drude`, σ I / U ρ, with σ the avalanche
+  cross-section of [Plasma](#plasma) and U the mean ionisation energy of the channels.
+
+The density then follows dρ/dt = Σ_k W_k (ρ_n,k − ρ_k,ionised) + A − R. Address the rules as for
+[User ionisation rate](#user-ionisation-rate) (`element:ID`, `type:bulk`, `material:NAME`, `global`; there is no
+`channel`).
+
+```jsonc
+"overrides": [
+  // a trap with a 150 fs lifetime that fills up: the loss slows as the traps saturate
+  { "target": "element:plate", "property": "trapping", "mode": "replace",
+    "model": { "expr": "rho/tauTrap * (1 - rho/nTrap)", "params": { "tauTrap": 150e-15, "nTrap": 1e26 } } },
+  // an extra avalanche channel that takes its energy from the field
+  { "target": "element:plate", "property": "avalanche", "mode": "add", "energyFrom": "field",
+    "model": "0.5*sigma*I/U*rho" }
+]
+```
+
+| mode | the rate becomes |
+|---|---|
+| `replace` | the model; the built-in term is removed |
+| `add` | the rate before the rule + the model (an extra channel) |
+| `transform` | the model, an expression of `base` (the rate before the rule, 1/(m³ s)) |
+
+The model is an expression (a bare string, or `{"kind": "expression", "expr": ..., "params": ...}`) or the built-in kind
+by name: `{"kind": "linearQuadratic"}` for `recombination`, with `recombinationTimeS` and `recombinationBetaM3PerS`
+defaulting to the element's own `ionization` values, and `{"kind": "drude"}` for `avalanche`. A constant or a table is
+refused (it would not depend on the density: write it as an expression). Several rules apply in order: the replace
+rule with the highest source first, then the `add` and `transform` rules.
+
+| property | variables (units) |
+|---|---|
+| `recombination` | `rho` (1/m³), `rho_n_left` (the neutrals left over all channels, 1/m³), `I` (cycle-averaged intensity, W/m²), `t`, `t_lab` (s), `omega0` (rad/s), `lambda0` (m), `n0` |
+| `avalanche` | `rho` (1/m³), `I` (W/m²), `sigma` (the built-in avalanche cross-section, m²), `U` (mean ionisation energy, J), `n0`, `omega0` (rad/s), `lambda0` (m), `tau_c` (collision time, s), `t`, `t_lab` (s) |
+
+Both also read the run's [signals](models.md#signals), the entries of `params` and, in `add` and `transform` mode, `base`.
+
+**Evaluated at every sample.** The rates depend on the density, so they are evaluated at every time sample (and at
+every stage of `ionization.integrator` `rk4`) inside the density integration, by a compiled form of the expression that
+does not allocate memory. That is why a model function is refused here: a call into Python or C at every sample would be
+far too slow; write the rate as an expression. A rate that is not a finite number stops the run with a
+message naming the sample. The density is kept at or above 0. With `rk4`, the sub-steps follow the largest rate of change
+of A − R with respect to ρ, estimated from the expression.
+
+**Energy of the avalanche electrons.** In the built-in model the energy U of each avalanche electron comes out of the
+inverse-bremsstrahlung absorption that the Drude index already books (2 k0 Im(Δn_D) I = σ I ρ per volume), so no
+extra loss is booked. The rule key `energyFrom` says where a user avalanche rate takes its energy from:
+
+* `drude` (the default): the same. If the user rate times U exceeds 2 k0 Im(Δn_D) I at any sample, the run warns
+  "avalanche faster than the Drude heating allows", naming the worst time, density and intensity: those electrons would
+  take energy the field never gave.
+* `field`: the field pays U for every avalanche electron the rule adds (an extra absorption at the carrier, booked with
+  the ionisation loss of the element), on top of the Drude absorption.
+
+**GPU and caches.** An element with a user recombination or avalanche rate runs on the CPU; the run notes name the
+hook (these expressions are not evaluated in the device plasma kernel). The expression text is part of the element's
+cache key, so study node caches reuse the element. Each rule gives one `User override active` warning, the provenance
+lists the rates under the element, and `ionization.skipNegligible` never skips an element with such a rule.
+
+These rules act on bulk elements (1-D and spatial). Crystals and coatings keep their built-in recombination and
+avalanche.
+
 ### In χ(2) crystals
 
 A `crystal` element takes the same `ionization` key (`true` or an object). It is **off by default and set per element**:
