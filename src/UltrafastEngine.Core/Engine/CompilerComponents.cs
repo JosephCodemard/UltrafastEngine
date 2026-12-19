@@ -89,7 +89,9 @@ namespace UltrafastEngine.Engine
         /// <summary>The layer rules (overrides with "layer") for the coating <paramref name="co"/> at <paramref name="key"/> of element <paramref name="e"/>:
         /// rules on the element, its type or the coating's name; a rule with "face" only on that face (a key with "front" / "back"). Null when none.
         /// Each rule that changes a layer is marked used, warns once ("User override active") and records provenance under the element.</summary>
-        private static LayerPerturbation LayerRules(Ctx c, SystemElement e, JsonObject co, string key)
+        /// <paramref name="allowTime"/>: the coating's reflection runs a time-varying part (a mirror or an interface in reflection); elsewhere a
+        /// rule that depends on time is an error.
+        private static LayerPerturbation LayerRules(Ctx c, SystemElement e, JsonObject co, string key, bool allowTime = false)
         {
             string k = (key ?? "").ToLowerInvariant();
             string face = k.Contains("front") ? "front" : k.Contains("back") ? "back" : null;
@@ -97,7 +99,7 @@ namespace UltrafastEngine.Engine
             string name = co?.GetString("name", null);
             if (name != null) rules.AddRange(c.Ov.FindLayerRules("coating", name, null, face).Where(r => !rules.Contains(r)));
             if (rules.Count == 0) return null;
-            var p = new LayerPerturbation(rules, c.Reg, c.Omega0, e.Id);
+            var p = new LayerPerturbation(rules, c.Reg, c.Omega0, e.Id, allowTime);
             p.Applied += (r, layer, desc) =>
             {
                 c.Used.Add(r);

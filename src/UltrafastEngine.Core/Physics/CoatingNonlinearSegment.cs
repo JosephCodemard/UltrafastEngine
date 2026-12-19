@@ -11,7 +11,11 @@
 //                            static PerturbationFingerprint(stack)), Area (the beam area and its source);
 //                            test switches DepthPanelsPerHalfPeriod, InstantaneousFields, HigherOrder, DepthCacheBytes, DepthFieldLimitBytes.
 //     CoatingSolution Solve(PulseField p, ICoatingSegmentHost host)
-//     PulseField Run(PulseField p, ICoatingSegmentHost host, ActiveContext ctx, double sign, bool kerrOnly, out double absorbedJ)
+//     PulseField Run(PulseField p, ICoatingSegmentHost host, ActiveContext ctx, double sign, bool kerrOnly, out double absorbedJ, ..., LayerModulationBooking booking)
+//                            then RunTimeVarying(q, host, ctx, sign, booking): a time-varying layer index (layer override rules that read time) as a
+//                            first-order term on the reflected pulse (Physics/CoatingLayerModulation.cs; Level 1.5, or Level 1 with carriers.model
+//                            "level1"); TimeOnly: a coating without "nonlinear" that runs only that part; TimeVaryingLayers. A stack whose layer rules
+//                            call user code skips the per-compile caches (note "callback: not cached").
 //     PointwiseScreen RunPointwise(p, sol, host, ctx, sign, kerrOnly)  (S3.2: on an exact carried profile with the area from it, Run runs the same
 //                            1-D path at every transverse grid point, Physics/PointwiseScreen.cs; the profile stays exact. With an explicit area the
 //                            1-D path runs on the whole beam and the profile is marked not exact)
@@ -90,6 +94,21 @@ namespace UltrafastEngine.Physics
         /// <summary>The advice in the two-polarisation error (how to make the light one polarisation).</summary>
         public string SinglePolarisationAdvice { get; set; } = "a polariser before the mirror, or a linearly polarised pulse along x = \"polarization\"";
         public bool HasStack => Stack != null;
+        /// <summary>True for a coating without "nonlinear" whose layers have a time-varying index: the segment runs only that part
+        /// (<see cref="RunTimeVarying"/>).</summary>
+        public bool TimeOnly { get; set; }
+        private bool[] _tvMask; private bool _tvKnown;
+        /// <summary>The stack layers whose index changes in time (layer override rules that read time; Physics/CoatingLayerModulation.cs), or null.</summary>
+        public bool[] TimeVaryingLayers
+        {
+            get
+            {
+                if (!_tvKnown) { _tvMask = HasStack ? CoatingLayerModulation.TimeVaryingLayers(Stack().Layers) : null; _tvKnown = true; }
+                return _tvMask;
+            }
+        }
+        /// <summary>True when a layer's index or attenuation runs user code: the per-compile caches are skipped (solved at every reflection).</summary>
+        private bool UserCode => HasStack && CoatingLayerModulation.CallsUserCode(Stack().Layers);
 
         /// <summary>Gauss-Legendre panels per standing-wave half period at the top of the solved band (6 depths per panel); 2 converges the density and the
         /// blue shift to 1e-3 (CoatingLevelOneAndAHalfTests).</summary>
@@ -200,7 +219,7 @@ namespace UltrafastEngine.Physics
             var g = p.Grid;
             string key = CacheKey(g);
             Dictionary<string, CoatingSolution> d = null;
-            if (host.CacheOwner != null)
+            if (host.CacheOwner != null && !UserCode)
             {
                 d = PerCompile.GetOrCreateValue(host.CacheOwner);
                 lock (d) if (d.TryGetValue(key, out var hit)) return hit;
@@ -318,7 +337,87 @@ namespace UltrafastEngine.Physics
         /// </summary>
         /// <paramref name="solution"/>: the solution to run with instead of this configuration's own (the s and p weights mixed by power share, for a pulse
         /// with both components at oblique incidence: <see cref="Mixed"/>); the two-polarisation check is then skipped (the caller made that choice).
-        public PulseField Run(PulseField p, ICoatingSegmentHost host, ActiveContext ctx, double sign, bool kerrOnly, out double absorbedJ, int index = 0, CoatingSolution solution = null)
+        /// <paramref name="booking"/> (or null): filled with what the time-varying layer index did (<see cref="RunTimeVarying"/>), which runs after the
+        /// Kerr and carrier parts (all three are first-order terms of the same reflection, so their order does not matter at first order).
+        public PulseField Run(PulseField p, ICoatingSegmentHost host, ActiveContext ctx, double sign, bool kerrOnly, out double absorbedJ, int index = 0, CoatingSolution solution = null,
+            LayerModulationBooking booking = null)
+        {
+            absorbedJ = double.NaN;
+            // a coating whose only nonlinear-coating part is a time-varying layer index (no "nonlinear" key): no Kerr, no carriers, no beam area
+            if (sign > 0 && UserCode)
+            {
+                string note = Engine.CallbackUse.NotePrefix + ": " + host.Label("coating") + ": a layer rule calls user code, so the coating's solution and depth fields are solved again at every reflection";
+                if (!host.Notes.Contains(note)) host.Notes.Add(note);
+            }
+            var q = TimeOnly ? p : RunCore(p, host, ctx, sign, kerrOnly, out absorbedJ, index, solution);
+            return RunTimeVarying(q, host, ctx, sign, booking);
+        }
+
+        // ------------------------------------------------------------------ time-varying layer index (Physics/CoatingLayerModulation.cs)
+
+        /// <summary>Change of the reflected field above which the first-order time-varying layer term warns.</summary>
+        public const double LayerChangeWarnSize = 0.05;
+
+        /// <summary>
+        /// The time-varying index of the stack's layers on one reflection (before r(omega)): d eps_j(t) = 2 n_j Delta n_j(t) at the carrier,
+        /// Delta n the change from the reference (t = 0, t_lab = 0) that the surface's r(omega) holds, evaluated once on the calling thread for the
+        /// times of the pulse window (t_lab = t + the arrival time of the frame at the element), then the first-order depth sum of the changed
+        /// layers (Level 1.5: every frequency's field; Level 1, carriers.model "level1": the carrier standing wave). <paramref name="sign"/> -1:
+        /// backward propagation (the change with the opposite sign, its first-order inverse). The pulse unchanged (the same object) when no layer
+        /// changes in time or the change is 0 at every time.
+        /// </summary>
+        public PulseField RunTimeVarying(PulseField q, ICoatingSegmentHost host, ActiveContext ctx, double sign, LayerModulationBooking booking = null)
+        {
+            var mask = TimeVaryingLayers;
+            if (mask == null) return q;
+            var g = q.Grid; var s = Stack();
+            double w0 = g.ReportOmega, arrival = ctx?.ArrivalS ?? 0;
+            var t = g.Time; var tl = new double[t.Length];
+            for (int i = 0; i < t.Length; i++) tl[i] = t[i] + arrival;
+            // user code (model functions, callback signals) here, on the calling thread, before any parallel loop
+            var dEps = CoatingLayerModulation.DeltaEpsilon(s.Layers, mask, w0, t, tl, sign);
+            if (dEps.All(x => x == null)) return q;
+            var used = new bool[mask.Length];
+            for (int l = 0; l < used.Length; l++) used[l] = dEps[l] != null;
+            var f = DepthFields(q, host, null, used, "layers " + string.Join("", used.Select(b => b ? '1' : '0')));
+            bool level1 = Carriers != null && CarrierModel(host.SpecWhere("coating")) == "level1";
+            if (level1 || InstantaneousFields) f = f.InstantaneousLimit();
+            bool two = q.Ay.Any(z => z != Complex.Zero);
+            var res = CoatingLayerModulation.Run(f, q.Ax, g.OmegaAbsolute, g.DTime, dEps, two ? q.Ay : null);
+            var r = q.WithSpectrum(SpectralTransform.TimeToFreq(res.Temporal), two ? SpectralTransform.TimeToFreq(res.TemporalY) : q.Ay);
+            if (booking != null)
+            {
+                booking.Applied = true; booking.Before = q; booking.AbsorbedJ = res.AbsorbedJ; booking.WorkJ = res.WorkJ;
+                booking.EnergyChangeJ = q.TotalEnergyJ() - r.TotalEnergyJ();
+            }
+            if (sign <= 0) return r;
+            var names = Enumerable.Range(0, used.Length).Where(l => used[l]).Select(l => s.LayerNames != null && l < s.LayerNames.Count ? s.LayerNames[l] : l.ToString(CultureInfo.InvariantCulture)).Distinct().ToList();
+            host.AddValue("coatingLayerModulationChange", res.FirstOrderSize);
+            host.AddValue("layerModulationAbsorbedJ", res.AbsorbedJ, sum: true);
+            host.Notes.Add(string.Format(CultureInfo.InvariantCulture,
+                "{0}: time-varying index of layer(s) {1} ({2}): first-order term of the change from t = 0, t_lab = 0 over {3} depths and {4} frequency bins; change {5:G3} of the field; absorbed {6:G3} J (imaginary part), {7:G3} J given to the modulation (real part)",
+                host.Label("coating, time-varying layers"), string.Join(", ", names), level1 ? "Level 1: the carrier standing wave" : "Level 1.5: the field of every frequency", f.Samples, f.BandCount, res.FirstOrderSize, res.AbsorbedJ, res.WorkJ));
+            string where = host.Where("coating, time-varying layers");
+            if (res.FirstOrderSize > LayerChangeWarnSize)
+            {
+                string w = string.Format(CultureInfo.InvariantCulture, "{0}: the time-varying layer index changes the reflected field by {1:G2} of its value; the term is first order in the index change, so expect errors of about {1:G2} squared relative or more -- use a smaller change, or check with the coatings plugin's Level 2 / 3 models", where, res.FirstOrderSize);
+                if (!host.Warnings.Contains(w)) host.Warnings.Add(w);
+            }
+            double rate = CoatingLayerModulation.RelativeRate(dEps, t, Results.PulseMetrics.TemporalPower(q));
+            if (rate > 0.1 * w0)
+            {
+                string w = string.Format(CultureInfo.InvariantCulture, "{0}: the layer index changes at a rate of {1:G3} rad/s where the pulse has power, more than a tenth of the carrier frequency; the envelope model and the first-order term at the carrier do not resolve a change on the optical-cycle scale", where, rate);
+                if (!host.Warnings.Contains(w)) host.Warnings.Add(w);
+            }
+            if (res.WeakBins > 0 && res.WeakFraction > 1e-3)
+            {
+                string w = string.Format(CultureInfo.InvariantCulture, "{0}: the change was dropped at {1} frequencies where |r|^2 < {2:G2} ({3:G2} of the first-order change): the pulse's band reaches where the stack does not reflect; check the spectrum against the stop band", where, res.WeakBins, CoatingCarrierResponse.WeakReflectance, res.WeakFraction);
+                if (!host.Warnings.Contains(w)) host.Warnings.Add(w);
+            }
+            return r;
+        }
+
+        private PulseField RunCore(PulseField p, ICoatingSegmentHost host, ActiveContext ctx, double sign, bool kerrOnly, out double absorbedJ, int index, CoatingSolution solution)
         {
             absorbedJ = double.NaN;
             bool two = p.Ay.Any(z => z != Complex.Zero);
@@ -500,13 +599,15 @@ namespace UltrafastEngine.Physics
 
         /// <summary>The fields of the carrier layers at their sample depths on the pulse's band (cached per compile and grid, like <see cref="Solve"/>: a cached
         /// band that holds the pulse's band is used; a new one is solved its width wider on each side; the cache holds at most <see cref="DepthCacheBytes"/>).</summary>
-        private CoatingDepthFields DepthFields(PulseField p, ICoatingSegmentHost host, (int first, int last)? band = null)
+        /// <paramref name="sampled"/>: the layers to sample (null: the carrier layers, carriers.material); <paramref name="tag"/> names that choice in the
+        /// cache key.
+        private CoatingDepthFields DepthFields(PulseField p, ICoatingSegmentHost host, (int first, int last)? band = null, bool[] sampled = null, string tag = "carriers")
         {
             var g = p.Grid;
             var (b0, b1) = band ?? Band(p.SpectralIntensity());
-            string prefix = CacheKey(g) + "#" + DepthPanelsPerHalfPeriod + "#";
+            string prefix = CacheKey(g) + "#" + DepthPanelsPerHalfPeriod + "#" + tag + "#";
             DepthCache d = null;
-            if (host.CacheOwner != null)
+            if (host.CacheOwner != null && !UserCode)
             {
                 d = PerCompileDepth.GetOrCreateValue(host.CacheOwner);
                 // any cached band that holds this pulse's band serves it (the spectrum of a multipass cell broadens a little from pass to pass)
@@ -519,14 +620,15 @@ namespace UltrafastEngine.Physics
             }
             string key = prefix + b0 + "-" + b1;
             var s = Stack();
-            var cl = FilmLayerSelector.Select(s.LayerNames, MaterialNames(s), Carriers["material"], host.SpecWhere("coating"), "carriers.material");
+            var cl = sampled ?? FilmLayerSelector.Select(s.LayerNames, MaterialNames(s), Carriers["material"], host.SpecWhere("coating"), "carriers.material");
             double wTop = Math.Max(g.ReportOmega, g.OmegaAbsolute[b1]);
             int ns = CoatingDepthFields.Depths(s.Incident, s.Layers, ThetaRad, g.ReportOmega, wTop, cl, DepthPanelsPerHalfPeriod, out _).Count;
             long bytes = CoatingDepthFields.FieldBytes(ns, b1 - b0 + 1, IsP);
             if (bytes > DepthFieldLimitBytes)
                 throw new Models.ModelException(string.Format(CultureInfo.InvariantCulture,
-                    "{0}: the Level 1.5 depth fields need {1:G3} GB ({2} depths x {3} frequency bins of the pulse's band{4}), more than the limit of {5:G3} GB. Use a grid with fewer points or a narrower time window, select fewer carrier layers in carriers.material, or use carriers.model \"level1\"",
-                    host.Where("coating"), bytes / 1e9, ns, b1 - b0 + 1, IsP ? ", x and z" : "", DepthFieldLimitBytes / 1e9));
+                    "{0}: the Level 1.5 depth fields need {1:G3} GB ({2} depths x {3} frequency bins of the pulse's band{4}), more than the limit of {5:G3} GB. Use a grid with fewer points or a narrower time window, {6}",
+                    host.Where("coating"), bytes / 1e9, ns, b1 - b0 + 1, IsP ? ", x and z" : "", DepthFieldLimitBytes / 1e9,
+                    sampled == null ? "select fewer carrier layers in carriers.material, or use carriers.model \"level1\"" : "or give fewer layers a time-dependent index (layer override rules)"));
             System.Threading.Interlocked.Increment(ref _depthSolveCount);
             var f = CoatingDepthFields.Solve(s.Incident, s.Substrate, s.Layers, ThetaRad, IsP, g.ReportOmega, g.OmegaAbsolute, cl, DepthPanelsPerHalfPeriod, b0, b1);
             if (bytes > DepthCacheBytes)

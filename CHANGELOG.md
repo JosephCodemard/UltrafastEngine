@@ -2,6 +2,13 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Time-dependent coating layers in reflection**
+- New: a layer rule that reads `t`, `t_lab`, a signal of time or a model function with `"timeDependent": true` acts on the coating of a mirror or an interface in reflection: the transfer matrix takes the layer at t = 0, `t_lab` = 0, and the change from it, dε_j(t) = 2 n_j Δn_j(t) (complex: an imaginary part absorbs), acts as a first-order term on the reflected pulse through the first-order reflection formula, read out at every frequency (Level 1.5) or with the carrier standing wave (`carriers.model` "level1") (`Physics/CoatingLayerModulation.cs`, docs/reference/coatings.md#time-dependent-layers).
+- New: a coating without `nonlinear` gets a segment that holds only the change; it acts also with `physics.nonlinear` false; a change that is 0 at every time is bit for bit the plain mirror. The energy is booked as `absorption` (imaginary part), `time-varying index` (real part) and `transmitted (time-varying layer index)`.
+- New: the change is evaluated once per reflection on the calling thread; the depth sum runs in fixed chunks (1 thread = all threads). A coating whose layer rules call user code skips its per-compile caches (note `callback: not cached`) and runs its loops over frequencies on the calling thread.
+- A time-dependent layer rule on a face, an interface in transmission or in the coatings plugin is an error naming where it acts.
+- New tests `LayerTimeVaryingTests` (7).
+
 **Overrides on coating layers**
 - New: override rules with `layer` change the `index`, `extinction` (k) or `n2` of chosen layers of a `stack` or `quarterWave` coating in replace, add or transform mode, in the transfer matrix and everything built on the stack (`Physics/LayerOverrides.cs`). Targets `element:ID`, `type:TYPE`, `coating:NAME`; `face` picks the front or back face of an element; layers are named as elsewhere (layer name, `H` / `L` / `M` of a design, material, alias, index). Each changed layer gets its own copy of the material.
 - New: a depth profile `z_layer` / `d_layer` in an index or extinction expression; the layer is cut into `slices` sublayers (automatic: 64 per quarter-wave of optical thickness).

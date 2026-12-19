@@ -10,7 +10,8 @@
 //
 // Main class
 //   LayerPerturbation
-//     LayerPerturbation(IEnumerable<OverrideRule> rules, ModelRegistry reg, double omega0, string elementId = null)
+//     LayerPerturbation(IEnumerable<OverrideRule> rules, ModelRegistry reg, double omega0, string elementId = null, bool allowTime = false)
+//     bool UsesTime                                  a rule depends on time (only with allowTime; the coating then has a time-varying part)
 //     static LayerPerturbation FromJson(JsonArray overrides, reg, omega0, origin)   the rules of one stack (coatings plugin): AllStrict
 //     static void CheckRule(OverrideRule r)          target (element / type / coating), property (index, extinction, n2); "extinction" needs "layer"
 //     void Bind(IList<string> layerNames, IList<string> materialNames, string origin)
@@ -27,7 +28,9 @@
 //
 // Variables of index and extinction expressions: those of an index override (omega, lambda, lambda_um, lambda_nm, nu, base, n_engine,
 // k_engine; for extinction base = k_engine = k) plus z_layer (m, depth inside the layer from its incident-side boundary, the sublayer centre)
-// and d_layer (m, the layer's thickness). t and t_lab are refused here: a time-dependent layer index acts in the nonlinear coating levels.
+// and d_layer (m, the layer's thickness). t and t_lab: allowed only where the reflection runs the time-varying part (allowTime: a mirror or an
+// interface in reflection); the transfer matrix then takes the layer at the reference t = 0, t_lab = 0 and the change from it acts as a
+// first-order term on the reflected pulse (Physics/CoatingLayerModulation.cs); elsewhere they are an error.
 // Model functions receive z_layer and d_layer as variables and the layer in ModelCall.Layer; an (s, p) pair is refused (one index serves s and p).
 using System;
 using System.Collections.Generic;
@@ -101,7 +104,13 @@ namespace UltrafastEngine.Physics
         /// <summary>Called once per rule and layer it changes: (rule, layer index, description of the new value).</summary>
         public event Action<OverrideRule, int, string> Applied;
 
-        public LayerPerturbation(IEnumerable<OverrideRule> rules, ModelRegistry reg, double omega0, string elementId = null)
+        /// <summary>True when a rule depends on time (t, t_lab, a signal of time, a model function with "timeDependent"): the coating then has
+        /// a time-varying part (Physics/CoatingLayerModulation.cs).</summary>
+        public bool UsesTime { get; }
+
+        /// <paramref name="allowTime"/>: true where the coating's reflection runs the time-varying part (a mirror or an interface in reflection);
+        /// elsewhere a time-dependent rule is an error.
+        public LayerPerturbation(IEnumerable<OverrideRule> rules, ModelRegistry reg, double omega0, string elementId = null, bool allowTime = false)
         {
             _rules = (rules ?? Enumerable.Empty<OverrideRule>()).Where(r => r.IsLayerRule).OrderBy(r => r.Source).ThenBy(r => r.Order).ToList();
             foreach (var r in _rules) { CheckRule(r); r.CheckMode(); }
@@ -114,9 +123,12 @@ namespace UltrafastEngine.Physics
                 var r = _rules[i];
                 if (r.Mode == OverrideMode.Replace || Is(r, "n2")) continue;
                 var m = ValueModifier.Create(r, Is(r, "extinction") ? "extinction" : "index", _reg, DepthVariables);
-                if (m.UsesTime)
+                if (m.UsesTime && !allowTime)
                     throw new ModelException(r.Origin + ": a layer override that depends on time (t, t_lab, a signal of time or a model function with \"timeDependent\") "
-                        + "is not part of the linear transfer matrix: the static coating uses one index per layer. Remove the time dependence here.");
+                        + "acts only in the reflection of a mirror or of an interface with mode \"reflect\", as a first-order term on the reflected pulse; this coating is used "
+                        + "in transmission (a face, an interface with mode \"refract\") or in the coatings plugin's linear analysis, where the transfer matrix has one index per layer. "
+                        + "Remove the time dependence here, or put the coating on a mirror.");
+                if (m.UsesTime) UsesTime = true;
                 _mods[i] = m;
             }
         }
@@ -275,12 +287,24 @@ namespace UltrafastEngine.Physics
                 foreach (int i in n2) desc[i] = dn2;
             }
             // the rules with every number: two layers perturbed differently never share a cache entry (CoatingNonlinearSegment.PerturbationFingerprint)
+            // user code (a model function, a callback model or signal): the coating's caches and parallel loops treat the layer as volatile
+            // (CoatingLayerModulation.CallsUserCode)
+            if (ids.Any(i => _mods[i] != null ? _mods[i].CallsUserCode : Engine.CallbackUse.HasCallback(_rules[i].Model?.Json ?? _rules[i].RawValue, CallbackSignals())))
+                c.Provenance[CoatingLayerModulation.UserCodeKey] = ("layer rule calls user code", _rules[ids.Last()].Source, where);
             c.Provenance["layerOverride"] = (string.Join(",", ids.Select(i => RuleText(_rules[i]))) + (slices > 1 ? "|slices " + slices : ""), _rules[ids.Last()].Source, where);
             if (report)
                 foreach (int i in ids)
                     if (_reported.Add((_rules[i], layer)))
                         Applied?.Invoke(_rules[i], layer, where + ": " + (desc.TryGetValue(i, out var s) ? s : _rules[i].Property) + (slices > 1 ? " (depth profile, " + slices + " sublayers)" : ""));
             return c;
+        }
+
+        private List<string> CallbackSignals()
+        {
+            var res = new List<string>();
+            var sg = _reg.Signals;
+            if (sg != null) foreach (var n in sg.SignalNames) if (sg.TryGetSignal(n, out var x) && !x.IsPure) res.Add(n);
+            return res;
         }
 
         private static string RuleText(OverrideRule r) =>

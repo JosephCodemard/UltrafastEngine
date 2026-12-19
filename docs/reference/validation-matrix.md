@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1376 tests** in 150 classes. **1039** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1383 tests** in 151 classes. **1045** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -95,6 +95,7 @@ Every C# test of the engine: **1376 tests** in 150 classes. **1039** of them che
 | [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 11 | 11 |
 | [Lasers: Haus master equation, absorbers, cavities, apertures, carrier-resolved χ(2)](#lasertests) | `LaserTests` | 12 | 7 |
 | [Overrides: coating layers (index, extinction, n2) in the transfer matrix](#layeroverridetests) | `LayerOverrideTests` | 9 | 5 |
+| [Overrides: time-dependent coating layers in reflection (first-order term)](#layertimevaryingtests) | `LayerTimeVaryingTests` | 7 | 6 |
 | [Lens sampling warning](#lenssamplingtests) | `LensSamplingTests` | 1 | 1 |
 | [Component sheet: linear elements and splitters at 515 nm / 1030 nm / 2 um, 1 ps / 10 fs, Sequential = Branched](#linearcomponenttests) | `LinearComponentTests` | 5 | 4 |
 | [Loss budget and overrides](#lossandoverridetests) | `LossAndOverrideTests` | 4 | 1 |
@@ -1668,6 +1669,20 @@ Overrides: coating layers (index, extinction, n2) in the transfer matrix.
 | `SharedMaterial_IsNeverChanged_AndThePerturbationReachesTheCacheFingerprint` | -- | -- |
 | `WrongLayer_IsAnError_ListingTheValidNames` | -- | -- |
 | `ZeroPerturbation_IsBitIdentical_AndBaseIsTheLayersDispersiveIndex` | Identity: a zero change and the transform "base" leave every value of the stack unchanged | bit for bit; 1e-15 on n |
+
+## LayerTimeVaryingTests
+
+Overrides: time-dependent coating layers in reflection (first-order term).
+
+| test | reference | tolerance |
+|---|---|---|
+| `ConstantDnDuringThePulse_EqualsTheStaticTransferMatrix_ToSecondOrder_SAndP` | Transfer matrix (Abeles) r(n + d) / r(n); perturbation theory: the first-order term equals it to O(d^2) | difference ratio for d -> d/2 between 3.5 and 4.5; difference below 2 % of the change |
+| `ImaginaryChange_IsBookedAsAbsorption_WithTheAbsorptanceOfTheStaticStack` | Transfer matrix: absorptance A = 1 - R - T of the n + i k stack (Abeles); first-order perturbation; energy closure | relative error below A, ratio for k -> k/2 between 1.8 and 2.2; closure 1e-9 of the input |
+| `ModelFunction_EqualsTheExpression_IsCalledFromTheCallingThread_AndThreadCountsAgree` | Identity: model function = expression; 1 thread = all threads; user code only on the calling thread | 1e-12 of the peak field; 0 between thread counts |
+| `SlowDnOfT_ReflectedPhase_EqualsTheQuasiStaticTransferMatrix_Levels1And1Point5_SAndP` | Quasi-static transfer matrix (Abeles): arg r(n + dn(t)) - arg r(n), over the pulse's band (Level 1.5) and at the carrier (Level 1); first-order perturbation d r = i k0^2/(2 beta0) int d eps E^2 dz | 1e-3 of the largest phase |
+| `Study_WithTheExpressionKeepsThePrefixCache_WithTheModelFunctionTurnsItOff` | Identity: a study with the expression (prefix cache) = the study with the model function (no cache) | 1e-12 relative |
+| `TimeDependentLayerRules_AreRefusedWhereTheReflectionDoesNotRunThem` | -- | -- |
+| `ZeroChange_IsBitIdentical_ToThePlainMirror` | Identity: a change that is 0 at every time leaves the mirror's output unchanged | bit for bit |
 
 ## LensSamplingTests
 

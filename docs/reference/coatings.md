@@ -202,9 +202,10 @@ nonlinear coating's layer fields, the coatings plugin's commands). The rule has 
 * A key that names no layer is an error that lists the valid layer and material names (for `element:ID` and
   `coating:NAME` targets); a `type:` or wildcard target skips a stack without that layer, and warns that it matched
   nothing when no stack has it. A layer rule on a coating without layers (`ideal`, `gdd`, `table`, ...) is an error.
-* Static only: an expression of `t` or `t_lab` (or a model function with `timeDependent`) is refused here. A model
-  function registered with the (s, p) pair flag is refused too: one index serves both polarisations in the transfer
-  matrix.
+* Time: an expression of `t` or `t_lab` (a signal of time, or a model function with `timeDependent`) acts only in the
+  reflection of a mirror or of an interface with mode `"reflect"` ([Time-dependent layers](#time-dependent-layers));
+  on a face, an interface in transmission and in the coatings plugin it is an error. A model function registered with
+  the (s, p) pair flag is refused: one index serves both polarisations in the transfer matrix.
 * Every rule gives one warning `User override active: ...` and a provenance entry per layer, for example
   `element:M1` / `coating.layers[0].index`. A callback in a layer rule makes the element volatile
   ([Callbacks and caches](models.md#callbacks-and-caches)); the nonlinear coating's caches are keyed by the rules.
@@ -224,6 +225,58 @@ r = uf.command({"command": "coatings.response", "stack": stack, "wavelengthsM": 
                 "overrides": [b.override("coating:*", "index", 0.01, mode="add", layer="H")]})
 ```
 
+### Time-dependent layers
+
+A layer rule that reads `t` or `t_lab` (or a signal of time, or a model function with `"timeDependent": true`) on the
+coating of a mirror, or of an interface with mode `"reflect"`, changes the layer during the pulse. The engine splits it
+in two parts:
+
+* the **static part**, the layer at t = 0 and `t_lab` = 0, is in the transfer matrix that gives the reflection r(ω), as
+  for any layer rule;
+* the **change** from it, Δn_j(t) = [n_j(ω0, t) − n_j(ω0, ref)] + i [k_j(ω0, t) − k_j(ω0, ref)] at the carrier, acts as a
+  first-order term on the reflected pulse. It enters the first-order reflection formula of a thin film,
+  dr(ω) = i k0² / (2β0) ∫ dε E² dz, with dε_j(t) = 2 n_j Δn_j(t): the polarisation dε_j(t) e_j(t) of the linear internal
+  field at the sample depths of the changed layers is read out at every frequency with that frequency's field (the
+  Level 1.5 read-out of the [nonlinear coating](../plugins/coatings.md#level-1-nonlinear-coating)). With `carriers.model`
+  `"level1"` on the coating the carrier standing wave is used instead (a stack that answers at once). A positive
+  imaginary part is absorption (fields go as e^{−iωt}).
+
+`t` is the co-moving time (0 at the centre of the pulse frame) and `t_lab` = t + the time the frame reaches the mirror.
+The change is evaluated once per reflection for the whole time window, on the calling thread (a model function or a
+callback signal is never called from a worker thread); the sum over the depths gives the same result with one thread
+and with many.
+
+```json
+{"signals": {"V": {"kind": "table", "timesS": [0, 1e-9, 2e-9], "values": [0, 100, 0]}},
+ "overrides": [{"target": "element:M1", "layer": "H", "property": "index", "mode": "add", "model": "2e-7*V"}]}
+```
+
+* **A coating without `nonlinear`.** The mirror gets a segment that holds only the change (no Kerr effect, no
+  carriers, no beam area needed); a change that is 0 at every time leaves the output bit for bit as without the rule.
+  With `nonlinear` the change runs after the Kerr and carrier parts of the same reflection (all are first order, so their
+  order does not matter at that order).
+* **`physics.nonlinear` false.** The change still acts: it does not depend on the intensity, and it is never dropped
+  silently (as a [time-varying index](models.md#time-in-the-index) in a bulk element). The Kerr and carrier parts of
+  `nonlinear` are not affected by this rule.
+* **The field, not the frame.** The carrier phase and group delay of every linear term go to the co-moving frame. The
+  change is not a linear term: a change that is constant during the pulse moves its phase and delay in the field
+  itself, by r(n + Δn)/r(n) at each frequency (to first order). A static rule with the same value changes the frame
+  instead.
+* **Energy.** The work of the induced current on the field is split: its imaginary part is booked as `absorption`, its
+  real part (energy exchanged with the modulation) as `time-varying index`, and the rest of the change before r(ω) as
+  `transmitted (time-varying layer index)`. The ledger closes.
+* **Validity.** First order in Δn: the run warns when the reflected field changes by more than 5 %. The change must be
+  slower than a tenth of the carrier frequency (the run warns otherwise). Level 1.5 holds for a change on the scale of
+  the pulse; Level 1 also needs a change slow against the stack's response time (its group delay).
+* **Both polarisations.** A pulse with s and p components is accepted up to 5° of incidence (the s fields serve both);
+  above, it is an error: make the light s or p at the mirror.
+* **Caches and user code.** A model function or callback in a layer rule makes the element volatile
+  ([Callbacks and caches](models.md#callbacks-and-caches)); the coating's own solution and depth fields are then solved
+  again at every reflection (a note starting `callback: not cached`), and its loops over frequencies run on the calling
+  thread. Expressions and tables keep every cache.
+* **Not yet.** A face in transmission, an interface with mode `"refract"`, the coatings plugin's commands and the
+  fitting plugin's `coating` operator refuse a time-dependent layer rule.
+
 ## Validation
 
 | check | reference | test |
@@ -238,6 +291,7 @@ r = uf.command({"command": "coatings.response", "stack": stack, "wavelengthsM": 
 | surface scatter: loss is the TIS outside the mode and follows λ⁻² | TIS formula | `DelayedLightTests.SurfaceScatter_LossIsTheTisOutsideTheMode_AndFollowsLambdaMinusTwo` |
 | mirror echo follows the coating's transmission and the back face | 2 n_g d cos θ_t / c | `DelayedLightTests.MirrorEcho_LeakageFollowsTheCoatingTransmissionAndTheBackFace` |
 | layer overrides: a constant dn equals a layer of index n + dn (r and t, s and p, 0 and 45 deg); zero change bit for bit; an imaginary dn absorbed in its layer only; a linear dn(z) converges as 1/N^2 | transfer matrix, midpoint rule | `LayerOverrideTests` |
+| time-dependent layers: a slow dn(t) gives the phase of the quasi-static transfer matrix (Level 1.5 over the band, Level 1 at the carrier; s and p at 45 deg, 1e-3); a zero change is bit for bit; a change constant during the pulse equals r(n + dn) / r(n) to second order; an imaginary change is booked as the absorptance of the n + i k stack to first order and the ledger closes; 1 thread = all threads; a model function equals the expression | transfer matrix, first-order perturbation | `LayerTimeVaryingTests` |
 
 ## Limits
 

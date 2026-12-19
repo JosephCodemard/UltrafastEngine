@@ -144,6 +144,12 @@ namespace UltrafastEngine.Models
         /// <summary>True when the value depends on the element it is for: time, pass, a perPass or byElement signal, or a model function
         /// (which receives the element id and the pass).</summary>
         public bool IsContextual => UsesTime || Uses("pass") || _fn != null || ReadsContextualSignal(_expr) || ReadsContextualSignal(_exprIm);
+        /// <summary>True when evaluating the rule runs user code: a model function, an older callback model, or a callback signal read by an
+        /// expression. Such a value may change between two calls with the same JSON: it is not cached, and it is evaluated on the calling thread.</summary>
+        public bool CallsUserCode => _fn != null || string.Equals(Rule?.Model?.Kind, "callback", StringComparison.OrdinalIgnoreCase)
+            || ReadsCallbackSignal(_expr) || ReadsCallbackSignal(_exprIm);
+        private bool ReadsCallbackSignal(CompiledExpression e) =>
+            e != null && _runSignals != null && e.UsedSignals.Any(n => _runSignals.TryGetSignal(n, out var sg) && !sg.IsPure);
         private bool Uses(string v) => (_expr != null && _expr.UsedVariables.Contains(v)) || (_exprIm != null && _exprIm.UsedVariables.Contains(v));
         private bool ReadsContextualSignal(CompiledExpression e) =>
             e != null && _runSignals != null && e.UsedSignals.Any(n => _runSignals.TryGetSignal(n, out var sg) && sg.IsContextual);

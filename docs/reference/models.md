@@ -410,7 +410,8 @@ both as an index rule reading `t_lab` and as a `timeResponse` acts twice.
 it again with `t`, `t_lab` arrays of the pulse window and ω at the carrier.
 
 **Other elements of the material** (prisms, lenses, crystals, coatings) take the value at t = 0, `t_lab` = 0, pass 0; the run warns
-and names them.
+and names them. To change a coating layer in time, give the rule `layer` and target the mirror
+([Time-dependent layers](coatings.md#time-dependent-layers)).
 
 **Report.** The record of each such element has `indexPass` (the pass of its first run; a loop element merges its runs into one
 record). The provenance lists `index (time-varying part)`.
@@ -446,7 +447,8 @@ what a callback gives:
   of every node key, so a changed signal (in the JSON, or set in code) never returns a stale element run.
 * Nonlinear coatings: the per-compile caches of a coating's solution and depth fields are keyed by the coating, the grid and
   the full rules that perturb the materials of its stack, so two coatings whose layers are perturbed differently never share
-  an entry.
+  an entry. A coating whose layer rules call user code skips these caches (solved again at every reflection, note
+  `callback: not cached`) and runs its loops over frequencies on the calling thread.
 
 **Reentrancy.** A study runs its points in parallel (`parallel`), and the transverse grid runs its points on several
 threads: a C# or C function may be called from several threads at once and must be reentrant (no shared state written
@@ -461,8 +463,11 @@ or the coating (`coating:NAME`); `face` (`front` / `back`) picks one face of an 
 copy of the material, so nothing else changes. Index and extinction expressions read the variables of an index
 override plus `z_layer` (m, depth in the layer) and `d_layer` (m, its thickness); a rule that reads `z_layer` slices the
 layer (`slices`, or automatic). A model function receives `z_layer` and `d_layer` among its variables and the layer index in
-`ModelCall.Layer`. Time (`t`, `t_lab`) and (s, p) pairs are refused in the static transfer matrix. Details, the coatings
-plugin's `overrides` and the errors: [Surfaces: overriding layers](coatings.md#overriding-layers).
+`ModelCall.Layer`. On the coating of a mirror (or an interface in reflection) a rule may also read time (`t`, `t_lab`, a
+signal of time, a model function with `"timeDependent": true`): the transfer matrix takes the layer at t = 0, `t_lab` = 0
+and the change from it acts as a first-order term on the reflected pulse, also with `physics.nonlinear` false
+([Time-dependent layers](coatings.md#time-dependent-layers)); elsewhere time is refused. (s, p) pairs are refused. Details,
+the coatings plugin's `overrides` and the errors: [Surfaces: overriding layers](coatings.md#overriding-layers).
 
 ```json
 {"target": "element:M1", "layer": "H", "property": "index", "mode": "add", "model": {"kind": "expression", "expr": "1e-3 * z_layer / d_layer"}}

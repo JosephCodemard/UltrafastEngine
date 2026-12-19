@@ -392,6 +392,11 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
   spectral structure, or when the element runs the carrier-resolved model (`"carrierResolved": true` in the rule's model, or
   `physics.fieldMode` `"carrier"`) for a change on the optical-cycle scale; the run warns in both cases. The change is added to
   any `timeResponse` of the element: a modulation written both as an index rule and as a `timeResponse` acts twice.
+* **Coating layers that vary in time.** A layer rule that reads time on a mirror's coating acts as a first-order term in the
+  index change on the reflected pulse ([Time-dependent layers](coatings.md#time-dependent-layers)), with the static part
+  (t = 0, `t_lab` = 0) in the reflection r(ω). It holds while the change of the reflected field is small (the run warns
+  above 5 %) and the change is slower than a tenth of the carrier frequency (the run warns otherwise); the Level 1 form also
+  needs a change slow against the stack's response time. It acts whatever `physics.nonlinear` says.
 * **Spectrum reaching zero frequency.** A pulse of a few cycles (10 fs at 2 µm is 1.5 cycles) broadened by SPM (B = 3)
   reaches ω = 0. The real field has no light at ω ≤ 0, so the envelope solver gives the nonlinear drive no share there
   (the projection P₊): on such a grid the envelope at ω > 0 is the analytic signal of the field, and the element

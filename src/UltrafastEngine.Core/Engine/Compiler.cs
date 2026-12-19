@@ -1853,7 +1853,7 @@ namespace UltrafastEngine.Engine
                 else co = cv.AsObject();
                 if (co.Has("nonlinear") && mode != "reflect")
                     throw new JsonException("coating.nonlinear acts in reflection only (a mirror, or an interface with mode \"reflect\"); this " + type + " has mode \"" + mode + "\" -- remove \"nonlinear\" or use mode \"reflect\".");
-                coating = CoatingFactory.Create(co, n => GetMaterial(c, n), c.Omega0, "element " + e.Id + ".coating", allowNonlinear: mode == "reflect", perturb: LayerRules(c, e, co, "coating"));
+                coating = CoatingFactory.Create(co, n => GetMaterial(c, n), c.Omega0, "element " + e.Id + ".coating", allowNonlinear: mode == "reflect", perturb: LayerRules(c, e, co, "coating", allowTime: mode == "reflect"));
                 coatingJson = co;
                 coatingDesc = coating.Description;
                 c.Out.Provenance.Record("element:" + e.Id, "coating", coating.Description, cr?.Source ?? ModelSource.SystemData, cr?.Origin ?? "system file");
@@ -1897,7 +1897,9 @@ namespace UltrafastEngine.Engine
                 ce.Pre.Add(new InterfaceTerm(ce.Label, before, after, coating, mode, aoi, basis));
             }
             // a nonlinear coating (coating.nonlinear): its segment runs on the field before the surface's reflection r(omega)
-            if (coatingJson != null && coatingJson.Has("nonlinear"))
+            // a time-varying layer index (layer rules that read time) runs in the same segment; without "nonlinear" the segment holds only that part
+            bool tvLayers = coating is StackCoating tvs && CoatingLayerModulation.TimeVaryingLayers(tvs.Layers) != null;
+            if (coatingJson != null && (coatingJson.Has("nonlinear") || tvLayers))
                 AddCoatingNonlinear(c, e, ce, coatingJson, coating as StackCoating, before, after, aoi0, basis, ce.Pre[ce.Pre.Count - 1]);
             double sigma = Num(c, e, "roughnessRmsM", 0);
             if (sigma > 0) ce.Pre.Add(new ScatterTerm(sigma, before, after, mode, aoi));
@@ -2383,7 +2385,8 @@ namespace UltrafastEngine.Engine
             }
 
             var tau = c.Out.Elements.Where(x => x.Enabled).Select(x => x.ActiveGroupDelay == null ? (Func<double, double>)x.GroupDelayAt : w => x.GroupDelayAt(w) + x.ActiveGroupDelay(w)).ToList();
-            bool anyNl = c.Out.Elements.Any(x => x.Nonlinear != null || x.FaceSegments.Count > 0 || x.PassSegments.Count > 0);
+            // a segment that holds only a time-varying layer index (no Kerr, no carriers) is linear in the field: it does not make the run nonlinear
+            bool anyNl = c.Out.Elements.Any(x => x.Nonlinear != null || x.FaceSegments.Any(f => !f.Segment.TimeOnly) || x.PassSegments.Count > 0);
             // spectral margin: nonlinear broadening scales with the B-integral (estimated from the input peak power)
             // the peak power at each nonlinear element follows the dispersion of the elements before it (a stretched pulse
             // in an amplifier has a much lower peak power than the input), so the B estimate applies their group delays

@@ -618,7 +618,8 @@ namespace UltrafastEngine.Physics
             var sc = ThinFilmFields.Solve(incident, substrate, layers, omegaC, xiOf(omegaC), p);
             res.RCarrier = sc.R;
             Fill(sc, xiOf(omegaC), (j, x, z) => { res.CarrierX[j] = x; res.CarrierZ[j] = z; });
-            Parallel.For(k0, k1 + 1, k =>
+            // a layer index from user code (a model function or callback signal) is evaluated on the calling thread only
+            CoatingLayerModulation.For(CoatingLayerModulation.CallsUserCode(layers), k0, k1 + 1, k =>
             {
                 double w = omegas[k];
                 if (!(w > 0.2 * omegaC)) return;
@@ -1026,7 +1027,7 @@ namespace UltrafastEngine.Physics
             }
             var outW = new double[omegas.Length];
             int invalid = 0;
-            Parallel.For(0, omegas.Length, i =>
+            CoatingLayerModulation.For(CoatingLayerModulation.CallsUserCode(layers), 0, omegas.Length, i =>
             {
                 double w = omegas[i];
                 if (!(w > 0)) { outW[i] = 0; return; }
@@ -1113,7 +1114,7 @@ namespace UltrafastEngine.Physics
             var outW = new double[omegas.Length];
             var beyond = new bool[omegas.Length];
             int invalid = 0, beyondCount = 0;
-            Parallel.For(0, omegas.Length, i =>
+            CoatingLayerModulation.For(CoatingLayerModulation.CallsUserCode(layers), 0, omegas.Length, i =>
             {
                 double w = omegas[i];
                 if (!(w > 0)) { outW[i] = 0; return; }

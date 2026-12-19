@@ -14,7 +14,10 @@
 //                       the layers without n2. The cache key holds the index of every layer and medium at three frequencies (IndexFingerprint);
 //                       a back face (reversed) mirrors the layer indices of n2M2PerW and carriers.material (MirrorLayerIndices).
 //
-// Docs: docs/reference/components.md (mirror, interface), docs/plugins/coatings.md#level-1-nonlinear-coating.
+//                       A coating without "nonlinear" whose layers have a time-varying index (layer rules that read time) gets a segment that
+//                       holds only that part (TimeOnly: n2 0, no carriers, a nominal area; the grid planner does not count it as nonlinear).
+//
+// Docs: docs/reference/components.md (mirror, interface), docs/plugins/coatings.md#level-1-nonlinear-coating, docs/reference/coatings.md#time-dependent-layers.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -37,10 +40,16 @@ namespace UltrafastEngine.Engine
             string keyNl = keyPath + ".nonlinear";
             string where = "element '" + e.Id + "' " + keyNl;
             string what = transmission ? "face" : "mirror";
-            var nl = coatingJson["nonlinear"];
+            // a coating without "nonlinear" whose layers have a time-varying index (layer override rules that read time): a segment with only that part
+            // (no Kerr: n2 0; no carriers; a nominal area, the change needs no intensity)
+            bool timeOnly = !coatingJson.Has("nonlinear");
+            var nl = timeOnly ? new JsonObject().Set("n2M2PerW", 0.0).Set("areaM2", 1.0) : coatingJson["nonlinear"];
             if (nl.Kind != JsonKind.Object) throw new JsonException(where + " must be an object {n2M2PerW, carriers, selfSteepening, areaM2 | beamRadiusM}.");
             var o = nl.AsObject();
             if (stack == null) throw new JsonException(where + ": needs a coating of kind \"stack\" or \"quarterWave\".");
+            bool tvLayers = CoatingLayerModulation.TimeVaryingLayers(stack.Layers) != null;
+            if (tvLayers && transmission)
+                throw new JsonException(where + ": a time-varying layer index acts in reflection only (a mirror, or an interface with mode \"reflect\").");
             // the stack as the core thin-film code sees it: layers from the incident medium, with names (a layer's "name", else its material)
             var names = new List<string>();
             var lj = coatingJson.GetArray("layers");
@@ -67,7 +76,7 @@ namespace UltrafastEngine.Engine
             var n2 = CoatingNonlinearSegment.LayerN2(fs, n2Spec, out var unset);
             var carriers = o.GetObject("carriers");
             if (o.Has("carriers") && carriers == null) throw new JsonException(where + ".carriers must be an object {material, order, sigmaK, ...}.");
-            if (n2.All(v => v == 0) && carriers == null)
+            if (n2.All(v => v == 0) && carriers == null && !tvLayers)
             {
                 // a "nonlinear" that does nothing is most likely a missing n2: say so as a warning, naming the layers whose catalogue n2 is 0
                 string msg = "Element '" + e.Id + "' " + keyNl + ": n2 is 0 in every layer and there are no carriers, so the " + what + " is linear"
@@ -78,7 +87,8 @@ namespace UltrafastEngine.Engine
                 return null;
             }
             double areaSpec = double.NaN; string areaSource = null;
-            if (o.Has("areaM2")) { areaSpec = o.GetDouble("areaM2", double.NaN); areaSource = keyNl + ".areaM2"; }
+            if (timeOnly) { areaSpec = 1.0; areaSource = "a nominal 1 m^2 (the time-varying layer index needs no intensity)"; }
+            else if (o.Has("areaM2")) { areaSpec = o.GetDouble("areaM2", double.NaN); areaSource = keyNl + ".areaM2"; }
             else if (o.Has("beamRadiusM")) { double w = o.GetDouble("beamRadiusM", double.NaN); areaSpec = Math.PI * w * w / 2; areaSource = keyNl + ".beamRadiusM"; }
             if (areaSource != null && !(areaSpec > 0)) throw new JsonException(where + ": areaM2 / beamRadiusM must be > 0.");
             // the area when nothing is given on the coating: the element's beam, else (at run time) a carried profile, else the tracked beam or inputBeam
@@ -126,10 +136,10 @@ namespace UltrafastEngine.Engine
             CoatingNonlinearSegment Make(bool p) => new CoatingNonlinearSegment
             {
                 Stack = () => fs, N2 = n2Spec, Carriers = carriers, SelfSteepening = o.GetBool("selfSteepening", true), AoiDeg = aoiRad * 180 / Math.PI, IsP = p,
-                Key = key, Perturbation = perturbation, Area = Area, Transmission = transmission,
+                Key = key, Perturbation = perturbation, Area = Area, Transmission = transmission, TimeOnly = timeOnly,
                 SinglePolarisationAdvice = transmission ? "a polariser before the element, or a pulse that is s or p polarised at this face" : "a polariser before the mirror, or a pulse that is s or p polarised at this surface",
             };
-            var seg = new CoatingFaceSegment { ElementId = e.Id, S = Make(false), P = Make(true), Basis = basis, CompileKey = (object)c.Run ?? c.Sys, HasCarriers = carriers != null, KeyPath = keyNl, Transmission = transmission };
+            var seg = new CoatingFaceSegment { ElementId = e.Id, S = Make(false), P = Make(true), Basis = basis, CompileKey = (object)c.Run ?? c.Sys, HasCarriers = carriers != null, KeyPath = timeOnly ? keyPath : keyNl, Transmission = transmission };
             // compile-time checks of what the run would refuse
             if (carriers != null)
             {
@@ -145,10 +155,15 @@ namespace UltrafastEngine.Engine
             double n2LeffP = aoiRad != 0 ? CoatingNonlinearSegment.N2LeffAtCarrier(fs, n2, aoiRad, true, c.Omega0, transmission) : n2Leff;
             double aC = areaSource != null ? areaSpec : elementArea > 0 ? elementArea : fallbackArea;
             if (aC > 0) { double k0 = c.Omega0 / PhysicalConstants.SpeedOfLightMPerS; seg.BPerWAtCarrier = k0 * n2Leff / aC; seg.BPerWAtCarrierP = k0 * n2LeffP / aC; }
-            seg.Description = string.Format(CultureInfo.InvariantCulture, "nonlinear coating (Level 1 Kerr{0}{1}), n2 Leff(carrier, s) = {2:G4} m^3/W, {3}",
+            string tvNames = tvLayers ? string.Join(", ", Enumerable.Range(0, stack.Layers.Count).Where(l => CoatingLayerModulation.UsesTime(stack.Layers[l].Material)).Select(l => fs.LayerNames[l]).Distinct()) : null;
+            seg.Description = timeOnly
+                ? "time-varying index of coating layer(s) " + tvNames + " (first-order term on the reflected pulse, before the reflection)"
+                : string.Format(CultureInfo.InvariantCulture, "nonlinear coating (Level 1 Kerr{0}{1}), n2 Leff(carrier, s) = {2:G4} m^3/W, {3}{4}",
                 carriers != null ? ", free carriers " + seg.S.CarrierModel(where) + " in " + carriers["material"].ToJson(false) : "", o.GetBool("selfSteepening", true) ? ", self-steepening" : "", n2Leff,
-                transmission ? (keyPath.Contains("back") ? "back face" : "front face") + " in transmission, before t(omega)" : "before the reflection");
-            ce.Notes.Add(keyNl + ": " + seg.Description + (unset.Count > 0 ? "; no n2 for " + string.Join(", ", unset) + " (catalogue n2 is 0: give n2M2PerW)" : "")
+                transmission ? (keyPath.Contains("back") ? "back face" : "front face") + " in transmission, before t(omega)" : "before the reflection",
+                tvLayers ? "; time-varying index of layer(s) " + tvNames : "");
+            if (timeOnly) ce.Notes.Add(keyPath + ": " + seg.Description + "; the static part (t = 0, t_lab = 0) is in the reflection r(omega), and the change acts whatever physics.nonlinear says (it is not an intensity effect)");
+            else ce.Notes.Add(keyNl + ": " + seg.Description + (unset.Count > 0 ? "; no n2 for " + string.Join(", ", unset) + " (catalogue n2 is 0: give n2M2PerW)" : "")
                 + (Math.Abs(aoiRad) > 0 ? string.Format(CultureInfo.InvariantCulture, "; at the carrier's angle of incidence {0:G4} deg", aoiRad * 180 / Math.PI) : ""));
             if (atBackVertex && areaSource == null && !(elementArea > 0))
             {
