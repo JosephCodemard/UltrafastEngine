@@ -10,11 +10,15 @@
 //     static IIonizationRate Create(OverrideRule rule, PlasmaResponse.Channel ch, IIonizationRate baseRate, double omega0, double n0,
 //                                   ModelRegistry reg, Func<string, string> signalFingerprint)
 //                                   a replace rule with a built-in kind returns that kind's own class (no wrapper: identical paths)
-//     void RateArray(ResponseContext ctx, double n0, double[] w)   W at every sample of ctx (vectorised; reentrant)
+//     void RateArray(ResponseContext ctx, double n0, double[] w, double[] crest = null, double[] birth = null)
+//                                    W at every sample of ctx (vectorised; reentrant); crest: the part of W made at the field crests (booked
+//                                    per instantaneous intensity in carrier-resolved mode), birth: the part that keeps the built-in model's
+//                                    birth-phase drift energy (envelope model)
 //     double Rate(double I)          the same at one cycle-averaged intensity, t = t_lab = 0, x = y = z = 0 (tables, bounds, the device table)
 //     double StaticRate(double E)    the base's in add / transform mode (the birth phase of the built-in), NaN in replace mode
-//     bool IsQuasiStatic             the ionisation power is made at the field crests (divided by I_inst in carrier-resolved mode)
-//     string DeviceReason            null when the rate depends on I only (tabulated into the device plasma kernel), else why the CPU runs it
+//     bool IsQuasiStatic             some of the ionisation power is made at the field crests (divided by I_inst in carrier-resolved mode)
+//     string DeviceReason            null when the rate depends on I only and vanishes below the device table (tabulated into the device
+//                                    plasma kernel), else why the CPU runs it
 //     static string[] Variables(OverrideMode m)   I, I_inst, E, omega0, lambda0, n0, t, t_lab, x, y, z (+ base in add / transform)
 //
 // Variables (units): I cycle-averaged intensity (W/m^2), I_inst instantaneous intensity n0 c eps0 E^2 (W/m^2; = I on an envelope),
@@ -49,11 +53,41 @@ namespace UltrafastEngine.Physics
 
         public IIonizationRate Base { get; }
         public OverrideMode Mode { get; }
-        /// <summary>Replace mode: the key quasiStatic. Add / transform: the base's form (see <see cref="IsQuasiStatic"/>).</summary>
+        /// <summary>The key quasiStatic: in replace mode the whole rate, in add mode the part the rule adds is made at the field crests.</summary>
         public bool QuasiStaticKey { get; }
-        /// <summary>Null when the rate (and every user rate below it) depends on I only: tabulated for the device plasma kernel; else why the CPU runs it.</summary>
-        public string DeviceReason => _deviceReason ?? (Base as ExpressionIonizationRate)?.DeviceReason;
+        /// <summary>Null when the rate (and every user rate below it) depends on I only and vanishes below the device table: tabulated for the device
+        /// plasma kernel; else why the CPU runs it.</summary>
+        public string DeviceReason => _deviceReason ?? (Base as ExpressionIonizationRate)?.DeviceReason ?? WingReason();
         private readonly string _deviceReason;
+        private string _wingReason; private bool _wingDone;
+
+        /// <summary>Largest rate (1/s) below the lower end of the device table (<see cref="PlasmaDeviceSpec.LnIMin"/>, 1e8 W/m^2) that the device may
+        /// take as 0: over a 1 ns window it ionises less than 1e-15 of the neutrals, below the rounding of the neutral density.</summary>
+        public const double DeviceWingRatePerS = 1e-6;
+
+        /// <summary>Why the device cannot take the rate although it depends on I only: the device table starts at 1e8 W/m^2 and gives W = 0 below,
+        /// so a rate that stays above <see cref="DeviceWingRatePerS"/> there (a constant, a table or an expression with W(0) &gt; 0) would differ
+        /// from the CPU in the wings of the pulse. Null when the device result is the CPU's.</summary>
+        private string WingReason()
+        {
+            lock (this)
+            {
+                if (_wingDone) return _wingReason;
+                _wingDone = true;
+                double worst = 0, at = 0;
+                // the lower end of the table and 40 e-folds below it (a rate may have a floor or a hump there), then I -> 0
+                for (int j = 0; j <= 41; j++)
+                {
+                    double I = j <= 40 ? Math.Exp(PlasmaDeviceSpec.LnIMin - j) : 1e-300, w;
+                    try { w = Rate(I); } catch (ModelException) { continue; }
+                    if (w > worst) { worst = w; at = I; }
+                }
+                if (worst > DeviceWingRatePerS)
+                    _wingReason = string.Format(CultureInfo.InvariantCulture, "the user ionisation rate of channel {0} is {1:G3} /s at I = {2:G3} W/m^2, below the device rate table (which starts at 1e8 W/m^2 and gives 0 there), so the device would leave out the ionisation in the wings of the pulse; the CPU runs the element. Make the rate vanish at low intensity (for example a power of I) to run it on the device",
+                        _channel, worst, at);
+                return _wingReason;
+            }
+        }
         public double EnergyJ => Base.EnergyJ;
         public string Description { get; }
         /// <summary>True when the rate calls user code (a model function): the element is not cached and runs on the CPU.</summary>
@@ -70,14 +104,18 @@ namespace UltrafastEngine.Physics
         private readonly IIonizationRate _builtIn;
         private readonly double _omega0, _n0;
         private readonly string _origin;
+        private string _channel = "?";
 
         /// <summary>The signals the rate reads (null: none), for <see cref="PlasmaResponse.Signals"/>.</summary>
         public SignalSet ReadsSignals => _expr != null && _expr.UsedSignals.Count > 0 ? _signals : (Base as ExpressionIonizationRate)?.ReadsSignals;
 
-        /// <summary>True when the ionisation power is made at the crests of the field: replace mode with quasiStatic true, or add / transform on a
-        /// base that is quasi-static (a built-in model with a static limit, or a quasi-static user rate). Acts in carrier-resolved mode only.</summary>
+        /// <summary>True when some of the ionisation power is made at the crests of the field: replace mode with quasiStatic true, add mode on a
+        /// quasi-static base (a built-in model with a static limit, or a quasi-static user rate) or with quasiStatic true (the added part), transform
+        /// on a quasi-static base. Acts in carrier-resolved mode only; <see cref="RateArray"/> says which part (crest).</summary>
         public bool IsQuasiStatic => Mode == OverrideMode.Replace ? QuasiStaticKey
-            : Base is ExpressionIonizationRate u ? u.IsQuasiStatic : !double.IsNaN(Base.StaticRate(1));
+            : Mode == OverrideMode.Add ? QuasiStaticKey || BaseQuasiStatic : BaseQuasiStatic;
+
+        private bool BaseQuasiStatic => Base is ExpressionIonizationRate u ? u.IsQuasiStatic : !double.IsNaN(Base.StaticRate(1));
 
         private ExpressionIonizationRate(IIonizationRate b, OverrideMode mode, bool quasiStatic, Form form, double omega0, double n0, string origin)
         {
@@ -114,8 +152,8 @@ namespace UltrafastEngine.Physics
                     {
                         double v = spec.GetRequired("value");
                         if (!(v >= 0) || double.IsInfinity(v)) throw new ModelException(origin + ": a constant rate must be a finite number >= 0 (1/s); got " + v.ToString("R", CultureInfo.InvariantCulture) + ".");
-                        return new ExpressionIonizationRate(baseRate, mode, qs, Form.Constant, omega0, n0, origin, v, null, null, null, null, 0, p, null, null, null,
-                            "user rate (" + modeName + "): constant " + v.ToString("R", CultureInfo.InvariantCulture) + " /s" + BaseText(mode, baseRate), null);
+                        return Named(ch.Name, new ExpressionIonizationRate(baseRate, mode, qs, Form.Constant, omega0, n0, origin, v, null, null, null, null, 0, p, null, null, null,
+                            "user rate (" + modeName + "): constant " + v.ToString("R", CultureInfo.InvariantCulture) + " /s" + BaseText(mode, baseRate), null));
                     }
                 case "table":
                     {
@@ -128,8 +166,8 @@ namespace UltrafastEngine.Physics
                             if (!(tw[i] >= 0) || double.IsInfinity(tw[i])) throw new ModelException(origin + ": ratePerS must be finite and >= 0 (entry " + i + ").");
                         }
                         string fp = string.Join(",", ti.Concat(tw).Select(x => x.ToString("R", CultureInfo.InvariantCulture)));
-                        return new ExpressionIonizationRate(baseRate, mode, qs, Form.Table, omega0, n0, origin, 0, (double[])ti.Clone(), (double[])tw.Clone(), null, null, 0, p, null, null, null,
-                            "user rate (" + modeName + "): table W(I), " + ti.Length + " nodes [" + fp + "]" + BaseText(mode, baseRate), null);
+                        return Named(ch.Name, new ExpressionIonizationRate(baseRate, mode, qs, Form.Table, omega0, n0, origin, 0, (double[])ti.Clone(), (double[])tw.Clone(), null, null, 0, p, null, null, null,
+                            "user rate (" + modeName + "): table W(I), " + ti.Length + " nodes [" + fp + "]" + BaseText(mode, baseRate), null));
                     }
                 case "expression":
                     {
@@ -141,8 +179,8 @@ namespace UltrafastEngine.Physics
                         catch (ModelException e) { throw new ModelException(origin + ": " + e.Message, e); }
                         string sfp = ex.UsedSignals.Count == 0 ? "" : " [signals " + string.Join("; ", ex.UsedSignals.Select(n => signalFingerprint?.Invoke(n) ?? n)) + "]";
                         string pfp = p.Count == 0 ? "" : " [params " + string.Join(",", p.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + "=" + kv.Value.ToString("R", CultureInfo.InvariantCulture))) + "]";
-                        return new ExpressionIonizationRate(baseRate, mode, qs, Form.Expression, omega0, n0, origin, 0, null, null, ex, null, 0, p, null, signals, null,
-                            "user rate (" + modeName + "): expression \"" + text + "\"" + pfp + sfp + BaseText(mode, baseRate), DeviceReasonOf(ex, signals, text, mode, qs, p));
+                        return Named(ch.Name, new ExpressionIonizationRate(baseRate, mode, qs, Form.Expression, omega0, n0, origin, 0, null, null, ex, null, 0, p, null, signals, null,
+                            "user rate (" + modeName + "): expression \"" + text + "\"" + pfp + sfp + BaseText(mode, baseRate), DeviceReasonOf(ex, signals, text, mode, qs, p)));
                     }
                 case "callback":
                     {
@@ -150,20 +188,22 @@ namespace UltrafastEngine.Physics
                         if (!reg.TryGetFunction(name, out var fn, out var fl))
                             throw new ModelException(origin + ": no model function named \"" + name + "\" is registered" + (!reg.CallbackNames.Any() ? " (none are)." : " (registered: " + string.Join(", ", reg.CallbackNames) + ").") + " An ionisation rate takes a model function (C#: ModelRegistry.RegisterFunction; Python: Run.function; C: uf_register_model_callback).");
                         ModelFunctions.CheckFlags(name, fl, ModelCategory.IonizationRate, origin);
-                        return new ExpressionIonizationRate(baseRate, mode, qs, Form.Callback, omega0, n0, origin, 0, null, null, null, fn, fl, p, reg.SignalValues, null, null,
+                        return Named(ch.Name, new ExpressionIonizationRate(baseRate, mode, qs, Form.Callback, omega0, n0, origin, 0, null, null, null, fn, fl, p, reg.SignalValues, null, null,
                             "user rate (" + modeName + "): model function @" + name + BaseText(mode, baseRate),
-                            "the ionisation rate of channel " + ch.Name + " is a model function (@" + name + "), user code the device kernel cannot call; the CPU runs the element");
+                            "the ionisation rate of channel " + ch.Name + " is a model function (@" + name + "), user code the device kernel cannot call; the CPU runs the element"));
                     }
                 default:
                     {
                         if (ch.BuiltIn == null) throw new ModelException(origin + ": unknown ionisation rate kind \"" + kind + "\". Kinds: constant, table, expression, callback.");
                         var b = ch.BuiltIn(kind.ToLowerInvariant(), spec.Json);   // throws with the kinds this channel takes
                         if (mode == OverrideMode.Replace) return b;
-                        return new ExpressionIonizationRate(baseRate, mode, qs, Form.BuiltIn, omega0, n0, origin, 0, null, null, null, null, 0, p, null, null, b,
-                            "user rate (" + modeName + "): " + b.Description + BaseText(mode, baseRate), null);
+                        return Named(ch.Name, new ExpressionIonizationRate(baseRate, mode, qs, Form.BuiltIn, omega0, n0, origin, 0, null, null, null, null, 0, p, null, null, b,
+                            "user rate (" + modeName + "): " + b.Description + BaseText(mode, baseRate), null));
                     }
             }
         }
+
+        private static ExpressionIonizationRate Named(string channel, ExpressionIonizationRate r) { r._channel = channel; return r; }
 
         private static string BaseText(OverrideMode m, IIonizationRate b) => m == OverrideMode.Replace ? "" : "; base " + b.Description;
 
@@ -197,21 +237,35 @@ namespace UltrafastEngine.Physics
 
         /// <summary>W at every sample of <paramref name="ctx"/> into <paramref name="w"/> (length ctx.N); <paramref name="n0"/> is the index at the
         /// carrier (E = sign(field) sqrt(I_inst / (n0 c eps0)) in carrier-resolved mode). The base, where needed, is evaluated as the built-in does:
-        /// at the instantaneous field when it is quasi-static and the mode is carrier-resolved, else at I. Reentrant.</summary>
-        public void RateArray(ResponseContext ctx, double n0, double[] w)
+        /// at the instantaneous field when it is quasi-static and the mode is carrier-resolved, else at I. Reentrant.
+        /// <paramref name="crest"/> (optional) gets the part of W made at the field crests in carrier-resolved mode (its ionisation power is divided by
+        /// the instantaneous intensity; 0 on an envelope): all of W in replace mode with quasiStatic, the base's crest part plus (with quasiStatic) the
+        /// added part in add mode, all of W on a quasi-static base in transform mode. <paramref name="birth"/> (optional) gets the part that keeps the
+        /// built-in model's birth-phase drift energy (envelope model): the base's part in add mode (an added rate has a uniform birth phase), all of W
+        /// in transform mode on a base with a static limit, 0 in replace mode. Both lie between 0 and W.</summary>
+        public void RateArray(ResponseContext ctx, double n0, double[] w, double[] crest = null, double[] birth = null)
         {
             int n = ctx.N;
             var I = ctx.Intensity;
             var inst = ctx.InstantIntensity ?? I;
             bool carrier = ctx.CarrierResolved && ctx.InstantIntensity != null;
-            double[] baseArr = null;
+            bool parts = crest != null || birth != null;
+            double[] baseArr = null, baseCrest = null, baseBirth = null;
             if (Mode != OverrideMode.Replace)
             {
                 baseArr = new double[n];
-                if (Base is ExpressionIonizationRate ub) ub.RateArray(ctx, n0, baseArr);
-                else if (carrier && !double.IsNaN(Base.StaticRate(1)))
+                if (parts && Mode == OverrideMode.Add) { baseCrest = new double[n]; baseBirth = new double[n]; }
+                bool staticBase = !double.IsNaN(Base.StaticRate(1));
+                if (Base is ExpressionIonizationRate ub) ub.RateArray(ctx, n0, baseArr, baseCrest, baseBirth);
+                else if (carrier && staticBase)
                     for (int i = 0; i < n; i++) baseArr[i] = Base.StaticRate(FieldOf(inst[i], n0));
                 else for (int i = 0; i < n; i++) baseArr[i] = Base.Rate(I[i]);
+                if (baseCrest != null && !(Base is ExpressionIonizationRate))
+                {
+                    // a built-in base: made at the crests in carrier-resolved mode when it has a static limit, and its births keep its birth phase
+                    if (carrier && staticBase) Array.Copy(baseArr, baseCrest, n);
+                    if (staticBase) Array.Copy(baseArr, baseBirth, n);
+                }
             }
             double[] u;
             switch (_form)
@@ -226,7 +280,13 @@ namespace UltrafastEngine.Physics
             }
             if (u != null) for (int i = 0; i < n; i++) w[i] = u[i];
             // add: base + the user part (a model function's OutRe is the amount added); transform: the user value is the rate
-            if (Mode == OverrideMode.Add) for (int i = 0; i < n; i++) w[i] = baseArr[i] + w[i];
+            if (Mode == OverrideMode.Add)
+                for (int i = 0; i < n; i++)
+                {
+                    if (crest != null) crest[i] = baseCrest[i] + (QuasiStaticKey && carrier ? w[i] : 0);
+                    if (birth != null) birth[i] = baseBirth[i];
+                    w[i] = baseArr[i] + w[i];
+                }
             for (int i = 0; i < n; i++)
             {
                 double v = w[i];
@@ -235,6 +295,24 @@ namespace UltrafastEngine.Physics
                     throw new ModelException(_origin + ": the rate is " + v.ToString(CultureInfo.InvariantCulture) + " at sample " + i + " (t = " + (ctx.T != null && i < ctx.T.Length ? ctx.T[i].ToString("G4", CultureInfo.InvariantCulture) : "?") + " s, I = "
                         + I[i].ToString("G4", CultureInfo.InvariantCulture) + " W/m^2). An ionisation rate must be a finite number >= 0 (1/s): check the expression where the intensity is 0 (a power of I, a log of I).");
                 w[i] = 0;   // a negative rate would un-ionise: 0
+            }
+            if (!parts) return;
+            if (Mode != OverrideMode.Add)
+            {
+                bool allCrest = carrier && (Mode == OverrideMode.Replace ? QuasiStaticKey : BaseQuasiStatic);
+                bool allBirth = Mode == OverrideMode.Transform && !double.IsNaN(Base.StaticRate(1));
+                for (int i = 0; i < n; i++)
+                {
+                    if (crest != null) crest[i] = allCrest ? w[i] : 0;
+                    if (birth != null) birth[i] = allBirth ? w[i] : 0;
+                }
+                return;
+            }
+            // add: each part between 0 and the (clamped) total
+            for (int i = 0; i < n; i++)
+            {
+                if (crest != null) crest[i] = Math.Min(w[i], Math.Max(0, crest[i]));
+                if (birth != null) birth[i] = Math.Min(w[i], Math.Max(0, birth[i]));
             }
         }
 

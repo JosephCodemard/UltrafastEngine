@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1457 tests** in 158 classes. **1117** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1464 tests** in 158 classes. **1124** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -91,7 +91,7 @@ Every C# test of the engine: **1457 tests** in 158 classes. **1117** of them che
 | [Instrument device models: resolution, acceptance, detectors, filters](#instrumentdevicetests) | `InstrumentDeviceTests` | 8 | 3 |
 | [Instrument fixes: band edges, IAC peak, cross-correlator resolution and arms](#instrumentfixestests) | `InstrumentFixesTests` | 5 | 5 |
 | [Instruments: autocorrelators, spectrometer, compressor, polarimeter, d-scan](#instrumenttests) | `InstrumentTests` | 5 | 4 |
-| [Photo-ionisation and plasma](#ionizationrateoverridetests) | `IonizationRateOverrideTests` | 11 | 11 |
+| [Photo-ionisation and plasma](#ionizationrateoverridetests) | `IonizationRateOverrideTests` | 14 | 14 |
 | [Photo-ionisation and plasma](#ionizationtests) | `IonizationTests` | 17 | 15 |
 | [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 11 | 11 |
 | [Lasers: Haus master equation, absorbers, cavities, apertures, carrier-resolved χ(2)](#lasertests) | `LaserTests` | 12 | 7 |
@@ -126,7 +126,7 @@ Every C# test of the engine: **1457 tests** in 158 classes. **1117** of them che
 | [Plugin authoring guide](#pluginauthoringtests) | `PluginAuthoringTests` | 6 | 2 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
-| [Photo-ionisation and plasma](#populationtests) | `PopulationTests` | 11 | 11 |
+| [Photo-ionisation and plasma](#populationtests) | `PopulationTests` | 13 | 13 |
 | [Transverse profile between its stored frequencies](#profilespectralinterpolationtests) | `ProfileSpectralInterpolationTests` | 4 | 4 |
 | [Nonlinear envelope propagation](#propagationtests) | `PropagationTests` | 11 | 7 |
 | [Pulse calculator: time-bandwidth product, transform limit, chirp](#pulsecalculatortests) | `PulseCalculatorTests` | 7 | 6 |
@@ -151,7 +151,7 @@ Every C# test of the engine: **1457 tests** in 158 classes. **1117** of them che
 | [FFTs, SIMD kernels and studies](#speedstudytests) | `SpeedStudyTests` | 6 | 2 |
 | [Branched systems: splitters and chirped mirrors with a coating stack](#splittercoatingtests) | `SplitterCoatingTests` | 12 | 12 |
 | [Branched systems: glass in beam splitters and polarising splitters](#splitterglasstests) | `SplitterGlassTests` | 8 | 7 |
-| [Photo-ionisation and plasma](#staterateoverridetests) | `StateRateOverrideTests` | 9 | 9 |
+| [Photo-ionisation and plasma](#staterateoverridetests) | `StateRateOverrideTests` | 11 | 11 |
 | [Study grid union and point cache](#studycachetests) | `StudyCacheTests` | 3 | 0 |
 | [Coherent tile source: N sub-beams with piston, tilt and delay; combined far field, grating lobes, phase and delay errors](#tilesourcetests) | `TileSourceTests` | 11 | 11 |
 | [Overrides: time, pass and element in the index (time-varying index)](#timevaryingindextests) | `TimeVaryingIndexTests` | 14 | 13 |
@@ -1606,17 +1606,20 @@ Photo-ionisation and plasma.
 
 | test | reference | tolerance |
 |---|---|---|
+| `AddedConstantRate_BooksIpPerElectron_EnvelopeAndCarrierResolved` | energy per electron of an added constant rate W_c on ADK at 1e16 W/m^2 (ADK there below 1e-60 /s): forward Euler gives g_i = W_c rho_n (1 - W_c dt)^i, and the field must lose g_i Ip = 2 k0 Im(dn) I at every sample: on the envelope split path without the birth-phase refund of the built-in (which would take kappa (1 - f) U_p off each added electron), in carrier-resolved mode divided by the cycle-averaged I (with quasiStatic on the add rule: by the instantaneous I) | 1e-12 |
 | `BuiltInKindsByName_ReplaceAndAdd` | built-in kinds by name and add mode: replace with {kind: ppt} = the element's own PPT channel; add with an MPI model = base + sigma I^K | bit for bit; 1e-15 |
 | `CallbackAndTable_EqualTheExpression` | identity: a model function returning sigma I^3 = the expression sigma*I^3; a table W(I) = the expression at its nodes (and between them, a power law being straight in ln W / ln I) | 1e-15 (function, nodes); 1e-12 between nodes |
 | `ExpressionOfI_RunsOnTheDevice_AndMatchesTheCpu` | cross-check: the CPU solver; an expression of I alone is tabulated into the device plasma kernel (ln W against ln I: exact for a power law) | 1e-12 (field, energy, peak density) |
 | `ExpressionRate_GaussianPulse_GivesTheClosedFormDensity` | MPI generation without depletion by a resolved Gaussian I0 exp(-4 ln2 t^2/tau^2): rho_end = sigma_K rho_n I0^K tau sqrt(pi / (4 ln2 K)) (rectangle rule, spectrally accurate) | 1e-10 |
 | `MpiWrittenAsAnExpression_EqualsTheBuiltInRate` | identity: sigma_K I^K as an expression is the built-in MPI rate (MpiRate) | 1e-12 (peak density, output field) |
+| `QuasiStaticExpression_CarrierResolved_EqualsTheBuiltInAdk` | identity: the static ADK rate (Ammosov, Delone & Krainov 1986) of \|E\| written as an expression with quasiStatic = the built-in ADK in carrier-resolved mode (density, field); energy: with the plasma index set to 0 (no Drude drift energy) the field loses Ip per electron, rho_final Ip A L, and without quasiStatic about 2 Ip (the crests' power divided by the cycle-averaged I) | 1e-10 (density, field); 1e-3 (energy per electron) |
 | `RateOfTime_StaysOnTheCpu_WithANote` | the device route: a rate that reads t keeps the element on the CPU with a note naming the hook; a rate of I does not | exact |
+| `RateThatStaysAboveZeroAtLowIntensity_StaysOnTheCpu` | the device route: the device rate table starts at 1e8 W/m^2 and gives W = 0 below, so a rate above 1e-6 /s there (a constant, a flat table, an expression with W(0) > 0, a constant added to the built-in) keeps the element on the CPU with a note; sigma I^11 does not (1e-98 /s at 1e8 W/m^2) | exact |
 | `SpatialCpuRun_OneThreadEqualsFour` | determinism: the spatial CPU run with one worker thread = with four (the rate is evaluated per point, reentrant) | bit for bit |
 | `StudyCache_HitsWithAnExpression_NotWithAModelFunction` | identity: the same rate as an expression (node cache: 4 x 3 + 2 = 14 reused element runs) and as a model function (only the upstream delay reused, 3; note "callback: not cached") | 1e-12 relative |
 | `TransformBase_OnKeldyshAndPpt_IsNoOverrideBitForBit` | identity: transform with the expression base is the built-in rate (Keldysh in fused silica, PPT in argon with its birth-phase term) | bit for bit |
 | `TwiceTheBase_GivesTwiceTheDensity` | linearity of d rho/dt = W rho_n without depletion: twice the rate gives twice the density (Keldysh and PPT; rho / rho_n below 1e-8) | 1e-8 |
-| `WrongChannel_IsAnErrorListingTheChannels` | error messages: a channel the plasma does not have lists the channels; quasiStatic and channel belong to ionizationRate rules | exact |
+| `WrongChannel_IsAnErrorListingTheChannels` | error messages: a channel the plasma does not have lists the channels; quasiStatic (replace and add) and channel belong to ionizationRate rules | exact |
 
 ## IonizationTests
 
@@ -2167,11 +2170,13 @@ Photo-ionisation and plasma.
 |---|---|---|
 | `CoupledTrapping_ConservesRhoPlusS_AndMatchesTheClosedForm` | trapping coupled to the plasma: d rho/dt = -rho/tau_tr (the population's rate on rho), dS/dt = rho/tau_tr: rho + S = rho0 (a linear invariant RK4 keeps to rounding), S = rho0 (1 - exp(-t/tau_tr)) | 1e-12 (rho + S), 1e-8 (S) |
 | `Errors_NameTheFix` | errors: a population on a mirror or in a coating layer is refused (bulk elements only), couplesTo without photo-ionisation, an unknown rate key, a taken state name, a missing callback | exact |
+| `EstimateAlongZ_IntegratesUnequallySpacedSamples` | quadrature: the population's estimate integrates over z; exp(-z / l) sampled at unequal positions (dense near 0, sparse near L, duplicates as the stages of a step) against l (1 - exp(-L / l)); a quadratic exactly | 2e-5 (composite Simpson on these spacings: sum of h^5 f/90 about 1e-5 of the integral); 1e-12 (quadratic) |
 | `ExponentialDecay_Rk4_MatchesTheClosedForm` | dN/dt = -N/tau: N0 exp(-t/tau) (classical RK4 on samples dt = 0.01 tau; at the sub-step limit RK4 leaves about T h^4 / 120, below 1e-8 here) | 1e-8 |
 | `HistoryCallback_EqualsTheExpressions` | identity: a history callback that returns the histories of the same expressions gives the same output field and absorbed energy as the expressions | 1e-15 (field), 1e-12 (absorbed) |
 | `ImpulsiveExcitation_EmittedFraction_MatchesTheClosedForm` | impulsively excited state: G(t) = G0 exp(-t^2/s^2), absorbed K hbar omega0 G, decay 1/tau = 1/tau_rad + 1/tau_nr: emitted in the window / absorbed = tau_nr/(tau_rad + tau_nr) (1 - exp(-T/tau) exp(s^2/(4 tau^2))) hbar omega_em / (K hbar omega0) (the Gaussian's exact correction); emitting more than absorbed warns | 1e-6 |
 | `Ledger_Closes_AndTheSplitAddsUpToTheAbsorbedEnergy` | energy ledger: two-photon excitation (absorbedPower beta I^2, G = beta I^2 / (2 hbar omega0)), fluorescence X/tau_rad at 600 nm, Kerr on: input - output = booked losses; emitted + stored + heat = absorbed | 1e-11 of the input (ledger), 1e-12 (split) |
 | `PlasmaIndex_ReadsACoupledPopulationState` | a plasmaIndex replace rule dn = a X reads the coupled state X (dX/dt = -X/tau from X0): dn = a X0 exp(-t/tau) at the carrier | 1e-8 |
+| `PopulationBesideLinearAbsorption_TakesItsBeerLambertShare` | Beer-Lambert with two absorbers: a population with absorbedPower a I beside a material attenuation alpha; the power falls as exp(-(a + alpha) z), so the population takes a / (a + alpha) of the lost energy (here 1/2, (a + alpha) L = 1). Its estimate integrates its absorbed power over the step positions (16 fixed RK4IP steps: composite Simpson over the stage positions, error of order (a + alpha)^4 h^4, below 1e-6; the mean over the evaluations times L, the estimate before, is 2.6e-3 off here) | 1e-5 (share), 1e-6 (transmission exp(-1)) |
 | `SaturableAbsorber_SteadyState_TransmitsTheSiegmanEnergy` | saturable absorber in steady state (pulse 10 ps >> tau = 10 fs, thin sample alpha0 L = 0.01): alpha = alpha0 / (1 + I/I_sat), I_sat = hbar omega / (2 sigma tau) (Siegman, Lasers, ch. 7); transmitted energy from ln(I_out/I_in) + (I_out - I_in)/I_sat = -alpha0 L at every time sample | 1e-4 (transmitted energy) |
 | `SpatialCpuRun_OneThreadEqualsFour` (slow) | determinism: a spatial CPU run with a coupled population and an uncoupled one, one worker thread = four (per-point evaluations, tallies summed per point in a fixed order) | bit for bit |
 | `StudyCache_HitsWithExpressions_NotWithAHistoryCallback` | the study node cache keys an element with a population of expressions by their text (4 x 3 + 2 = 14 reused element runs, the cached nominal point = a direct run); with a history callback only the upstream delay is reused (3) and the study notes "callback: not cached" | 1e-12 relative |
@@ -2516,9 +2521,11 @@ Photo-ionisation and plasma.
 
 | test | reference | tolerance |
 |---|---|---|
+| `AvalancheAfterAPlasmaIndexReplace_WarnsUnlessTheIndexAbsorptionPaysForIt` | energy accounting: the built-in avalanche sigma I rho / U costs U sigma I rho = 2 k0 Im(dn_D) I per volume; after a plasmaIndex replace rule the applied 2 k0 dk I pays for it: dk = 0 warns, dk = dk_D / 2 warns with the ratio 2, dk = dk_D written out and an add rule are silent | exact (warning or none; ratio to 4 digits) |
 | `AvalancheEnergy_WarnsWhenTooFast_AndFieldBooksUPerElectron` | energy accounting: a Drude-heated avalanche rate above sigma I rho / U (= 2 k0 Im(dn_D) I / U) warns, the built-in rate written out does not; energyFrom field books U x (avalanche rate) at every sample | 1e-12 (booked power) |
 | `AvalancheFromTheField_LedgerCloses_AndTheRunWarns` | energy ledger: with energyFrom field the plate absorbs more and input - output = the booked losses; a run with a too-fast Drude-heated avalanche carries the warning with the element | 1e-11 of the input energy |
 | `DrudeAvalancheWrittenAsAnExpression_EqualsTheBuiltIn` | identity: sigma*I/U*rho written as an avalanche expression is the built-in Drude avalanche (and kind drude by name); no avalanche warning | 1e-12 (output field, energy, peak density) |
+| `EnergyFromField_WithAbsorptionOff_IsAnErrorNamingTheFix` | error message: energyFrom field books U per avalanche electron as absorption, which ionization.absorption false switches off; the message names the switch | exact |
 | `LinearRecombinationWrittenAsAnExpression_EqualsTheBuiltIn` | identity: rho/tau_rec written as a recombination expression is the built-in linearQuadratic term (tau_rec = 30 fs, beta = 0 in a solid) | 1e-12 (output field, energy, peak density) |
 | `ModelFunctionsAndWrongKeys_AreErrors` | error messages: a model function is refused and the message names the expression and the population history callback; energyFrom belongs to avalanche; a kind a rate does not take lists the forms | exact |
 | `PureLinearRecombination_Euler_EqualsTheDiscreteClosedForm` | forward Euler of d rho/dt = -rho/tau: rho_i = rho0 (1 - dt/tau)^i (discrete closed form); add of a second channel rho/tau2 = (1 - dt (1/tau + 1/tau2))^i; transform 2*base = (1 - 2 dt/tau)^i | 1e-12 |

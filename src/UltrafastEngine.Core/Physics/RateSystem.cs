@@ -110,6 +110,13 @@ namespace UltrafastEngine.Physics
         private readonly bool[] _quasiStatic;
         // user ionisation rates (ExpressionIonizationRate): W of channel k at every sample, evaluated once (drive-only); null for a built-in channel
         private readonly double[][] _user;
+        // of a user rate: the part made at the field crests (carrier-resolved: booked per instantaneous intensity) and the part that keeps the
+        // built-in model's birth phase (envelope: the drift-deficit refund); the rest is a cycle-averaged rate with a uniform birth phase
+        private readonly double[][] _userCrest, _userBirth;
+        // false when a user plasma index decides what the Drude heating is: the avalanche energy is then checked after the index (PlasmaResponse.Run)
+        private readonly bool _checkAvalanche;
+        /// <summary>Optional output: the avalanche power density whose energy comes from the Drude heating, (A - field part) U (W/m^3), at every sample.</summary>
+        public double[] AvalancheDrudeWPerM3 { get; set; }
         // user recombination / avalanche rates (state-dependent; null when the plasma has none)
         private readonly StateRateEvaluator _hooks;
         // populations coupled to this plasma (null when there are none): states after rho and the depletion states
@@ -131,11 +138,12 @@ namespace UltrafastEngine.Physics
             for (int k = 0; k < _k; k++)
             {
                 if (!(p.Channels[k].Rate is ExpressionIonizationRate u)) continue;
-                if (_user == null) _user = new double[_k][];
+                if (_user == null) { _user = new double[_k][]; _userCrest = new double[_k][]; _userBirth = new double[_k][]; }
                 _quasiStatic[k] = ctx.CarrierResolved && ctx.InstantIntensity != null && u.IsQuasiStatic;
-                _user[k] = new double[ctx.N];
-                u.RateArray(ctx, _n0, _user[k]);
+                _user[k] = new double[ctx.N]; _userCrest[k] = new double[ctx.N]; _userBirth[k] = new double[ctx.N];
+                u.RateArray(ctx, _n0, _user[k], _userCrest[k], _userBirth[k]);
             }
+            _checkAvalanche = !p.HasIndexHooks;
             if (p.Hooks != null && !p.Hooks.IsEmpty) _hooks = p.Hooks.NewEvaluator(p, ctx, _n0, _sigma, _uMean);
             if (p.Populations.Count > 0)
             {
@@ -170,6 +178,28 @@ namespace UltrafastEngine.Physics
         private double Rate(int k, double I, double iInst) => _quasiStatic[k] ? _p.Channels[k].Rate.StaticRate(Field(iInst)) : _p.Channels[k].Rate.Rate(I);
         private double Recombination(double r) => (double.IsInfinity(_p.RecombinationTimeS) ? 0 : r / _p.RecombinationTimeS) + _p.RecombinationBetaM3PerS * r * r;
 
+        /// <summary>Books the ionisation power of channel k at sample i (generation g = W avail): a built-in channel as a whole (at the crests when
+        /// quasi-static, else cycle-averaged; the birth-phase deficit when it has a static limit); a user rate by parts (<see cref="ExpressionIonizationRate.RateArray"/>):
+        /// its crest part at the crests, the rest cycle-averaged, and only its birth part gets the deficit.</summary>
+        private void Book(int k, int i, double g, double avail, bool quasiStatic, double I, ref double loss, double[] driftDeficit, double[] lossQuasiStaticWPerM3)
+        {
+            var ch = _p.Channels[k];
+            if (_user != null && _user[k] != null)
+            {
+                double gc = quasiStatic && lossQuasiStaticWPerM3 != null ? Math.Min(g, _userCrest[k][i] * avail) : 0;
+                if (gc > 0) lossQuasiStaticWPerM3[i] += gc * ch.Rate.EnergyJ;
+                loss += (g - gc) * ch.Rate.EnergyJ;
+                if (driftDeficit != null && !quasiStatic && g > 0 && _p.DriftTable(k) is double[] ut)
+                {
+                    double gb = Math.Min(g, _userBirth[k][i] * avail);
+                    if (gb > 0) driftDeficit[i] += gb * (1 - BirthPhase.FromTable(ut, I));
+                }
+                return;
+            }
+            if (quasiStatic && lossQuasiStaticWPerM3 != null) lossQuasiStaticWPerM3[i] += g * ch.Rate.EnergyJ; else loss += g * ch.Rate.EnergyJ;
+            if (driftDeficit != null && !quasiStatic && g > 0 && _p.DriftTable(k) is double[] tab) driftDeficit[i] += g * (1 - BirthPhase.FromTable(tab, I));
+        }
+
         /// <summary>Forward Euler on the sample grid: today's loop of <see cref="PlasmaResponse.History"/>, term by term. Returns the peak density.</summary>
         public double Euler(double[] rho, double[] lossWPerM3, double[] driftDeficit, double[] lossQuasiStaticWPerM3)
         {
@@ -190,22 +220,23 @@ namespace UltrafastEngine.Physics
                     double avail = Math.Max(0, ch.DensityM3 - ionised[k]);
                     double g = W * avail;
                     gen += g;
-                    if (quasiStatic && lossQuasiStaticWPerM3 != null) lossQuasiStaticWPerM3[i] += g * ch.Rate.EnergyJ; else loss += g * ch.Rate.EnergyJ;
-                    if (driftDeficit != null && !quasiStatic && g > 0 && _p.DriftTable(k) is double[] tab) driftDeficit[i] += g * (1 - BirthPhase.FromTable(tab, I));
+                    Book(k, i, g, avail, quasiStatic, I, ref loss, driftDeficit, lossQuasiStaticWPerM3);
                     ionised[k] = Math.Min(ch.DensityM3, ionised[k] + g * dt);
                 }
                 double drho;
                 if (_hooks == null)
                 {
                     double aval = _p.Avalanche ? _sigma * I / _uMean * r : 0;
+                    if (AvalancheDrudeWPerM3 != null) AvalancheDrudeWPerM3[i] = aval * _uMean;
                     rho[i] = r; lossWPerM3[i] = loss;
                     drho = gen + aval - (double.IsInfinity(_p.RecombinationTimeS) ? 0 : r / _p.RecombinationTimeS) - _p.RecombinationBetaM3PerS * r * r;
                 }
                 else
                 {
-                    double aval = _hooks.Avalanche(i, 0, r, I, true, out double fieldPart);
+                    double aval = _hooks.Avalanche(i, 0, r, I, _checkAvalanche, out double fieldPart);
                     // energyFrom "field": the field pays U per avalanche electron of those rules (booked with the ionisation power)
                     if (fieldPart > 0) loss += fieldPart * _uMean;
+                    if (AvalancheDrudeWPerM3 != null) AvalancheDrudeWPerM3[i] = (aval - fieldPart) * _uMean;
                     rho[i] = r; lossWPerM3[i] = loss;
                     drho = gen + aval - _hooks.Recombination(i, 0, r, I, nLeft);
                 }
@@ -238,17 +269,19 @@ namespace UltrafastEngine.Physics
                 {
                     var ch = _p.Channels[k];
                     bool quasiStatic = _quasiStatic[k];
-                    double g = RateAt(k, i, 0, I, quasiStatic ? ctx.InstantIntensity[i] : 0) * Math.Max(0, ch.DensityM3 - y[1 + k]);
+                    double avail = Math.Max(0, ch.DensityM3 - y[1 + k]);
+                    double g = RateAt(k, i, 0, I, quasiStatic ? ctx.InstantIntensity[i] : 0) * avail;
                     gen += g;
-                    if (quasiStatic && lossQuasiStaticWPerM3 != null) lossQuasiStaticWPerM3[i] += g * ch.Rate.EnergyJ; else loss += g * ch.Rate.EnergyJ;
-                    if (driftDeficit != null && !quasiStatic && g > 0 && _p.DriftTable(k) is double[] tab) driftDeficit[i] += g * (1 - BirthPhase.FromTable(tab, I));
+                    Book(k, i, g, avail, quasiStatic, I, ref loss, driftDeficit, lossQuasiStaticWPerM3);
                 }
-                double aval = _p.Avalanche ? _sigma * I / _uMean * y[0] : 0;
+                double aval = _p.Avalanche ? _sigma * I / _uMean * y[0] : 0, drudePart = aval;
                 if (_hooks != null)
                 {
-                    aval = _hooks.Avalanche(i, 0, y[0], I, true, out double fieldPart);
+                    aval = _hooks.Avalanche(i, 0, y[0], I, _checkAvalanche, out double fieldPart);
                     if (fieldPart > 0) loss += fieldPart * _uMean;
+                    drudePart = aval - fieldPart;
                 }
+                if (AvalancheDrudeWPerM3 != null) AvalancheDrudeWPerM3[i] = drudePart * _uMean;
                 rho[i] = y[0]; lossWPerM3[i] = loss;
                 if (_pops != null) { gIon[i] = gen; gAval[i] = aval; foreach (var r in _pops) r.Record(i, y); }
                 if (i + 1 < n) RateSystem.Rk4Interval(this, i, ctx.T[i + 1] - ctx.T[i], y, w);

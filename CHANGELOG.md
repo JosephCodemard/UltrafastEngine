@@ -2,6 +2,15 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Review fixes to the user rate hooks**
+- Fixed: with a `plasmaIndex` rule the avalanche energy is checked against the absorption the index applies (2 k0 dk I after the rules), for the built-in avalanche too; a replace rule without enough dk now warns "avalanche faster than the plasma absorption allows" (before, electrons appeared that the field never paid for, silently).
+- Fixed: a user ionisation rate that stays above 1e-6 /s below the device rate table (1e8 W/m^2: a constant, a flat table, W(0) > 0) keeps the element on the CPU with a note; the device gave W = 0 there.
+- Fixed: in `add` mode of `ionizationRate` the built-in and the added parts are booked separately: the added part gets no birth-phase refund (envelope) and is divided by the cycle-averaged intensity in carrier-resolved mode; `quasiStatic` is now taken in `add` mode for the added part.
+- Fixed: the population's own estimate of its absorbed energy (beside other absorbers) integrates over the step positions along the element (composite Simpson) instead of averaging the evaluations (2.6e-3 off with 16 RK4IP steps at (a + alpha) L = 1).
+- Changed: `energyFrom` `field` with `ionization.absorption` false is an error naming the fix (nothing was booked).
+- Docs: a population with gain books nothing under its label (ionization.md, user populations).
+- Tests: `IonizationRateOverrideTests` +3, `StateRateOverrideTests` +2, `PopulationTests` +2.
+
 **User populations**
 - New: override property `population` adds named states (densities, 1/m^3) with user rate equations to a bulk element (1-D and spatial models, CPU): `states` (`initialM3`, `energyJ`), `rates` (1/(m^3 s)), `index` / `indexIm` (dn, dk at the carrier), `absorbedPower` (W/m^3 taken from the field), `emission` (re-emitted power, booked), `label`, `params`; expressions in the state names, `I`, `I_inst`, `E`, `F`, `t`, `t_lab`, `omega0`, `k0`, `n0`, `x`, `y`, `z`, signals and params. The states are integrated with classical RK4 from `initialM3` at every pass.
 - New: `"couplesTo": "plasma"` integrates the states with the element's photo-ionisation density (rho, G_ion, G_aval readable; a rate under `rho` changes the density; the plasma then runs rk4 with a note); the `plasmaIndex` hook reads the coupled states by name.

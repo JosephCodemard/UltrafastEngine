@@ -320,8 +320,8 @@ namespace UltrafastEngine.Models
             {
                 if (!ion) throw new JsonException(origin + ": \"quasiStatic\" belongs to a rule with property \"ionizationRate\".");
                 r.QuasiStatic = o.GetBool("quasiStatic", false);
-                if (r.QuasiStatic == true && r.Mode != OverrideMode.Replace)
-                    throw new JsonException(origin + ": quasiStatic belongs to mode replace; in add and transform mode the rate follows the built-in rate's own form (cycle-averaged, or quasi-static where the built-in model has a static limit in carrier-resolved mode).");
+                if (r.QuasiStatic == true && r.Mode == OverrideMode.Transform)
+                    throw new JsonException(origin + ": quasiStatic belongs to mode replace (the whole rate) and add (the added part); in transform mode the rate follows the built-in rate's own form (cycle-averaged, or quasi-static where the built-in model has a static limit in carrier-resolved mode).");
             }
             if (o.Has("energyFrom"))
             {

@@ -210,19 +210,25 @@ negative rate is taken as 0; a rate that is not a finite number stops the run wi
 
 **Carrier-resolved mode.** `I` is still the cycle-averaged intensity, so a rate of `I` is a cycle-averaged rate and its
 ionisation power is divided by `I`, as for MPI and Keldysh. A rate written in terms of the instantaneous field (`E` or
-`I_inst`, such as a quasi-static tunnelling rate) needs `"quasiStatic": true` on the rule (mode `replace` only): its power
-is then made at the crests of the field and divided by the instantaneous intensity, as the built-in ADK rate does. In
-`add` and `transform` mode the rule follows the built-in model: quasi-static where that model has a static limit (PPT,
-ADK) in carrier-resolved mode, and `base` is then the built-in rate at the instantaneous field. Whether a rate of the
-instantaneous field is valid at all (the quasi-static limit, γ ≪ 1) is the user's responsibility; the envelope model
-cannot represent it and uses the cycle-averaged form.
+`I_inst`, such as a quasi-static tunnelling rate) needs `"quasiStatic": true` on the rule (modes `replace` and `add`):
+its power is then made at the crests of the field and divided by the instantaneous intensity, as the built-in ADK rate
+does. In `add` mode the two parts are booked separately: the built-in part as the built-in model books it (at the
+crests where that model has a static limit, PPT and ADK), the added part as a cycle-averaged rate, or at the crests with
+`"quasiStatic": true`. In `transform` mode the rule follows the built-in model: quasi-static where that model has a
+static limit, and `base` is then the built-in rate at the instantaneous field. Whether a rate of the instantaneous field
+is valid at all (the quasi-static limit, γ ≪ 1) is the user's responsibility; the envelope model cannot represent it and
+uses the cycle-averaged form.
 
-**Birth phase.** In `add` and `transform` mode the electrons keep the built-in model's birth-phase drift energy
-([Plasma](#plasma)); a `replace` rule has none (as MPI and Keldysh).
+**Birth phase.** In `transform` mode the electrons keep the built-in model's birth-phase drift energy
+([Plasma](#plasma)). In `add` mode only the built-in part keeps it: the electrons of the added rate have a uniform birth
+phase (as MPI and Keldysh), so each costs the field its ionisation energy and the full cycle-averaged drift energy. A
+`replace` rule has no birth-phase weighting.
 
 **GPU.** A rate that reads only `I` (with `params`, `base` and constant signals) is tabulated against ln I and runs in the
-device plasma kernel. A rate of time, position, the field or a signal of time, and every model function, keep the element
-on the CPU; the run notes say which rule. **Caches.** An expression or table is part of the element's cache key; a model
+device plasma kernel. The table starts at 10⁸ W/m² and gives W = 0 below, so a rate that stays above 10⁻⁶ /s there (a
+constant, a table that does not fall to 0, an expression with W(0) > 0) keeps the element on the CPU with a note: the
+device would leave out the ionisation in the wings of the pulse. A rate of time, position, the field or a signal of time,
+and every model function, keep the element on the CPU; the run notes say which rule. **Caches.** An expression or table is part of the element's cache key; a model
 function makes the element volatile (not cached, [Callbacks and caches](models.md#callbacks-and-caches)). Each rule gives
 one `User override active` warning, and the provenance lists the rate under the element. The
 `ionization.skipNegligible` bound does not hold for a user rate, so an element with one is never skipped.
@@ -288,7 +294,13 @@ extra loss is booked. The rule key `energyFrom` says where a user avalanche rate
   "avalanche faster than the Drude heating allows", naming the worst time, density and intensity: those electrons would
   take energy the field never gave.
 * `field`: the field pays U for every avalanche electron the rule adds (an extra absorption at the carrier, booked with
-  the ionisation loss of the element), on top of the Drude absorption.
+  the ionisation loss of the element), on top of the Drude absorption. With `ionization.absorption` false the plasma
+  books no absorption at all, so `energyFrom` `field` is then an error that names the fix.
+
+With a [user plasma index](#user-plasma-index) the absorption that pays for the avalanche is the one the index applies,
+2 k0 dk I per volume after the `plasmaIndex` rules (a `replace` rule removes the Drude inverse bremsstrahlung). The check
+then runs after the index, for the built-in avalanche and for user rules alike, and warns "avalanche faster than the
+plasma absorption allows" when the avalanche rate times U exceeds that absorption.
 
 **GPU and caches.** An element with a user recombination or avalanche rate runs on the CPU; the run notes name the
 hook (these expressions are not evaluated in the device plasma kernel). The expression text is part of the element's
@@ -347,7 +359,9 @@ ionisation energy (Σ W U ρ_n per volume) is not a Drude term: it stays as it i
 
 **Energy.** The loss from dk, 2 k0 dk I per volume, is booked with the rest of the element's loss under `absorption`,
 as the Drude absorption is, so the energy ledger closes. A replace rule also removes the inverse-bremsstrahlung absorption
-that pays for the built-in avalanche electrons; the run notes say so, and the user dk then has to book that loss.
+that pays for the built-in avalanche electrons; the run notes say so, and the user dk then has to book that loss. When
+the avalanche takes more energy than the applied dk absorbs, the run warns ([energy of the avalanche
+electrons](#user-recombination-and-avalanche-rates)).
 
 **GPU and caches.** An element with a user plasma index runs on the CPU; the run notes name the hook. The expression
 text is part of the element's cache key (study node caches reuse the element); a model function makes the element
@@ -436,9 +450,12 @@ run.population("pop", pop)
 
 **Energy.** The field's loss to a population is booked as `population LABEL: absorbed`. When the population is the only
 thing in the element that takes energy (no plasma, no linear absorption, no Raman), that is the element's whole energy
-change; otherwise it is the population's own estimate (its absorbed power integrated over time and the beam, averaged
-over the propagation steps, times the length), and the rest keeps its mechanism. Either way input − output equals the
-booked losses. The record's values split the absorbed energy exactly: `populationEmittedJ.LABEL` (re-emitted in the time
+change; otherwise it is the population's own estimate (its absorbed power integrated over time and the beam, and over
+the positions of the propagation steps along the element, weighted by the distance between them), and the rest keeps its
+mechanism. Either way input − output equals the booked losses. A population that gives energy to the field (a negative
+`absorbedPower` or `indexIm`: gain) books nothing under its label; the energy it gives stays in the element's other
+mechanism (`absorption` or the energy change of the nonlinear segment), so the ledger still closes, but the gain is not
+reported separately. The record's values split the absorbed energy exactly: `populationEmittedJ.LABEL` (re-emitted in the time
 window), `populationStoredJ.LABEL` (the change of Σ `energyJ` N_s over the window), `populationHeatJ.LABEL` (the rest), with
 `populationAbsorbedJ.LABEL` = emitted + stored + heat. `populationEmittedAfterWindowJ.LABEL` is the part of the stored
 energy that emitting states re-emit after the window when they decay linearly with the light off (computed analytically,

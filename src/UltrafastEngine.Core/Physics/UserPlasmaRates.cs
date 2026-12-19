@@ -81,6 +81,8 @@ namespace UltrafastEngine.Physics
             string vars = string.Join(", ", Variables(kind, r.Mode));
             var spec = r.Model ?? throw new ModelException(origin + ": a " + name + " rate needs a model: an expression (1/(m^3 s)) in " + vars + ", or {\"kind\": \"" + builtInKind + "\"}.");
             bool field = string.Equals(r.EnergyFrom, "field", StringComparison.OrdinalIgnoreCase);
+            if (field && kind == StateRateKind.Avalanche && !p.Absorption)
+                throw new ModelException(origin + ": \"energyFrom\": \"field\" books U per avalanche electron as an absorption of the field, but ionization.absorption is false on this element, so the plasma books no absorption and those electrons would cost the field nothing. Set ionization.absorption true, or leave energyFrom out.");
             string modeName = OverrideRule.ModeName(r.Mode);
             string energy = kind == StateRateKind.Avalanche ? (field ? "; energy from the field (U per electron)" : "; energy from the Drude heating") : "";
             switch (spec.Kind.ToLowerInvariant())

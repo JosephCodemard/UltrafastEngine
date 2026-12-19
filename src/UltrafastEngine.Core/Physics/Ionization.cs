@@ -322,11 +322,11 @@ namespace UltrafastEngine.Physics
         public PlasmaRateHooks Hooks { get; set; }
         /// <summary>The user plasma-index rules (override property plasmaIndex, Physics/UserPlasmaIndex.cs; null: none).</summary>
         public PlasmaIndexHooks IndexHooks { get; set; }
-        private bool HasIndexHooks => IndexHooks != null && !IndexHooks.IsEmpty;
+        internal bool HasIndexHooks => IndexHooks != null && !IndexHooks.IsEmpty;
         /// <summary>Populations coupled to this plasma (override property population with "couplesTo": "plasma", Physics/UserPopulation.cs): their
         /// states are integrated with the density (RK4) and their index acts at the carrier.</summary>
         public List<PopulationResponse> Populations { get; } = new List<PopulationResponse>();
-        private double _avalancheExcess, _excessT, _excessRho, _excessI;
+        private double _avalancheExcess, _excessT, _excessRho, _excessI; private bool _excessAfterIndex;
         /// <summary>Why the device plasma kernel cannot run this response (null when it can): the RK4 integrator, or a user ionisation rate that
         /// depends on more than I.</summary>
         public string DeviceReason
@@ -389,6 +389,12 @@ namespace UltrafastEngine.Physics
                 lock (_lock)
                 {
                     if (!(_avalancheExcess > 0)) return pw;
+                    if (_excessAfterIndex)
+                        return pw.Concat(new[] { string.Format(CultureInfo.InvariantCulture,
+                            "avalanche faster than the plasma absorption allows: the avalanche rate times the mean ionisation energy U {0} (worst at t = {1:G4} fs, electron density {2:G3} /m^3, intensity {3:G3} W/m^2), so those electrons take energy the field never gave. "
+                            + "The user plasma index (plasmaIndex) decides the absorption: give it an absorption (exprIm, dk) that pays for the avalanche (a replace rule removes the Drude inverse bremsstrahlung), set \"energyFrom\": \"field\" on an avalanche rule, or lower the avalanche rate (ionization.avalanche false for the built-in one)",
+                            double.IsInfinity(_avalancheExcess) ? "is positive where the absorbed power 2 k0 dk I of the plasma index is 0"
+                                : "is " + _avalancheExcess.ToString("G4", CultureInfo.InvariantCulture) + " times the absorbed power 2 k0 dk I of the plasma index (after the plasmaIndex rules)", _excessT * 1e15, _excessRho, _excessI) }).ToList();
                     return pw.Concat(new[] { string.Format(CultureInfo.InvariantCulture,
                         "avalanche faster than the Drude heating allows: the user avalanche rate times the mean ionisation energy U {0} (worst at t = {1:G4} fs, electron density {2:G3} /m^3, intensity {3:G3} W/m^2), so those electrons take energy the field never gave. "
                         + "Set \"energyFrom\": \"field\" on the avalanche rule (the field then pays U per electron), or lower the rate",
@@ -399,9 +405,9 @@ namespace UltrafastEngine.Physics
         }
 
         /// <summary>Records the largest avalanche excess of a History call (<see cref="RunWarnings"/>).</summary>
-        internal void NoteAvalancheExcess(double ratio, double t, double rho, double I)
+        internal void NoteAvalancheExcess(double ratio, double t, double rho, double I, bool afterIndex = false)
         {
-            lock (_lock) if (ratio > _avalancheExcess) { _avalancheExcess = ratio; _excessT = t; _excessRho = rho; _excessI = I; }
+            lock (_lock) if (ratio > _avalancheExcess) { _avalancheExcess = ratio; _excessT = t; _excessRho = rho; _excessI = I; _excessAfterIndex = afterIndex; }
         }
 
         public void Report(IDictionary<string, double> values)
@@ -439,8 +445,13 @@ namespace UltrafastEngine.Physics
 
         /// <summary><see cref="History"/>, returning the histories of the coupled populations (null when there are none).</summary>
         public PopulationHistory[] HistoryWithPopulations(ResponseContext ctx, double[] rho, double[] lossWPerM3, double[] driftDeficit = null, double[] lossQuasiStaticWPerM3 = null)
+            => HistoryWithPopulations(ctx, rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3, null);
+
+        /// <summary><see cref="HistoryWithPopulations(ResponseContext, double[], double[], double[], double[])"/>; <paramref name="avalancheDrudeWPerM3"/>
+        /// (optional) gets the avalanche power density whose energy comes from the Drude heating at every sample.</summary>
+        internal PopulationHistory[] HistoryWithPopulations(ResponseContext ctx, double[] rho, double[] lossWPerM3, double[] driftDeficit, double[] lossQuasiStaticWPerM3, double[] avalancheDrudeWPerM3)
         {
-            var rates = new PlasmaRates(this, ctx);
+            var rates = new PlasmaRates(this, ctx) { AvalancheDrudeWPerM3 = avalancheDrudeWPerM3 };
             double peak = Integrator == RateIntegrator.Rk4 ? rates.Rk4(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3) : rates.Euler(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3);
             lock (_lock) if (peak > _peakRho) _peakRho = peak;
             return rates.Populations;
@@ -487,7 +498,9 @@ namespace UltrafastEngine.Physics
             // cycle-averaged rate is smooth and divided by the cycle-averaged intensity (the mean of E² / A_eff); that of a quasi-static rate is made at the
             // crests, where E² / A_eff is twice the mean, so it is divided by the instantaneous intensity (else each electron would cost 2 Ip).
             var lossStatic = ctx.CarrierResolved && ctx.InstantIntensity != null && Enumerable.Range(0, Channels.Count).Any(ChannelQuasiStatic) ? new double[n] : null;
-            var pops = HistoryWithPopulations(ctx, rho, loss, deficit, lossStatic);
+            // with a user plasma index the Drude heating that pays for the avalanche is what the index absorbs: checked after it, below
+            var avalW = HasIndexHooks ? new double[n] : null;
+            var pops = HistoryWithPopulations(ctx, rho, loss, deficit, lossStatic, avalW);
             var dRe = dispRe ?? dnRe; var dIm = dispIm ?? dnIm;
             // coupled populations (Physics/UserPopulation.cs): their index acts at the carrier
             if (pops != null) foreach (var h in pops) for (int i = 0; i < n; i++) { dnRe[i] += h.Dn[i]; dnIm[i] += h.Dk[i]; }
@@ -500,6 +513,17 @@ namespace UltrafastEngine.Physics
                 bRe = new double[n]; bIm = new double[n]; var uRe = new double[n]; var uIm = new double[n];
                 IndexHooks.Apply(ctx, this, n0, drude, wt, rho, bRe, bIm, uRe, uIm, pops);
                 for (int i = 0; i < n; i++) { dnRe[i] += uRe[i]; dnIm[i] += uIm[i]; }
+                // the avalanche electrons whose energy comes from the Drude heating against the absorption 2 k0 dk I the index applies (a replace rule
+                // removes the Drude inverse bremsstrahlung; the user dk is what pays then)
+                double worst = 0; int at = -1;
+                for (int i = 0; i < n; i++)
+                {
+                    double need = avalW[i];
+                    if (!(need > 0)) continue;
+                    double heat = Math.Max(0, 2 * k0 * (bIm[i] + uIm[i]) * ctx.Intensity[i]);
+                    if (need > heat * (1 + 1e-9)) { double ratio = heat > 0 ? need / heat : double.PositiveInfinity; if (ratio > worst) { worst = ratio; at = i; } }
+                }
+                if (at >= 0) NoteAvalancheExcess(worst, ctx.T != null && at < ctx.T.Length ? ctx.T[at] : 0, rho[at], ctx.Intensity[at], true);
             }
             for (int i = 0; i < n; i++)
             {

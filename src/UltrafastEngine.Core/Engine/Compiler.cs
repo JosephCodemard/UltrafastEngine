@@ -905,7 +905,7 @@ namespace UltrafastEngine.Engine
             ce.Notes.Add(prop + ": the user index map acts at the carrier only (an instantaneous index in carrier-resolved mode); ionization.frequencyResolved applies to the built-in Drude part only"
                 + (hooks.ReplacesBuiltIn ? ", which the replace rule removes" : ""));
             if (hooks.ReplacesBuiltIn && pr.Avalanche)
-                ce.Notes.Add(prop + ": the replace rule removes the inverse-bremsstrahlung absorption that pays for the avalanche electrons; the absorption (dk) of the user map books the field's loss");
+                ce.Notes.Add(prop + ": the replace rule removes the inverse-bremsstrahlung absorption that pays for the avalanche electrons; the absorption (dk) of the user map books the field's loss, and the run warns when the avalanche takes more energy than that dk absorbs");
             ce.Notes.Add(prop + ": " + hooks.DeviceReason);
             if (hooks.ReadsSignals != null && pr.Signals == null) pr.Signals = hooks.ReadsSignals;
         }

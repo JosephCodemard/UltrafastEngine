@@ -1,7 +1,7 @@
 // PopulationTests.cs -- the override property "population" (Physics/UserPopulation.cs, docs/reference/ionization.md#user-populations): user rate
 // equations with named states against closed forms (exponential decay, two-level saturation under a step drive, coupled trapping with the
 // plasma), the saturable absorber's steady state (Siegman, Lasers, ch. 7) in a full run, the energy ledger (input - output = booked losses;
-// emitted + stored + heat = absorbed; the emitted fraction of an impulsively excited state), a plasmaIndex reading a coupled state, the
+// emitted + stored + heat = absorbed; the population's share beside a linear absorption (Beer-Lambert) and its estimate integrated over z; the emitted fraction of an impulsively excited state), a plasmaIndex reading a coupled state, the
 // history callback = the expressions, 1 = 4 threads in a spatial run, and the study node cache (hit with expressions, no hit and a note with a
 // history callback).
 using System;
@@ -168,6 +168,35 @@ namespace UltrafastEngine.Tests
             Assert.True(r.Compiled.Provenance.Entries.Any(p => p.Target == "element:plate" && p.Property == "population" && p.Value.Contains("beta*I^2")), "provenance");
             Assert.True(r.Records[0].Notes.Any(n => n.StartsWith("population dye: ") && n.Contains("CPU")), "note: " + string.Join(" | ", r.Records[0].Notes));
             Assert.False(r.Warnings.Any(w => w.Contains("re-emits more")), "no energy-conservation warning");
+        }
+
+        [Test(Reference = "Beer-Lambert with two absorbers: a population with absorbedPower a I beside a material attenuation alpha; the power falls as exp(-(a + alpha) z), so the population takes a / (a + alpha) of the lost energy (here 1/2, (a + alpha) L = 1). Its estimate integrates its absorbed power over the step positions (16 fixed RK4IP steps: composite Simpson over the stage positions, error of order (a + alpha)^4 h^4, below 1e-6; the mean over the evaluations times L, the estimate before, is 2.6e-3 off here)", Tolerance = "1e-5 (share), 1e-6 (transmission exp(-1))")]
+        public void PopulationBesideLinearAbsorption_TakesItsBeerLambertShare()
+        {
+            double a = 5000, alpha = 5000, L = 1e-4;
+            var o = O("format", "ultrafast-system", "version", 2, "name", "t", "materials", O("m", O("index", O("kind", "constant", "value", 1.45), "n2", 0.0, "attenuation", O("kind", "constant", "value", alpha))));
+            o.Set("elements", A(O("id", "plate", "type", "bulk", "material", "m", "lengthM", L, "beam", O("kind", "constant", "areaM2", 1e-8))));
+            var model = O("states", O("X", 0.0), "rates", O("X", "0*X"), "absorbedPower", "a*I", "params", O("a", a), "label", "lin");
+            var extra = O("physics", O("selfSteepening", false, "raman", false), "compute", O("backend", "cpu"), "grid", O("auto", false, "n", 1024, "windowS", 2e-12),
+                "stepper", O("method", "rk4ip", "steps", 16), "overrides", A(Rule("element:plate", model)));
+            var r = Go(SystemDescription.FromJson(o), Spec(Gauss(800e-9, 100e-15, 1e-9), extra));
+            double ein = r.Input.TotalEnergyJ(), eout = r.Output.TotalEnergyJ(), lost = ein - eout;
+            Assert.Close(Math.Exp(-(a + alpha) * L), eout / ein, 1e-6, 0, "transmission exp(-(a + alpha) L)");
+            Assert.Close(a / (a + alpha) * lost, r.Records[0].LossJ["population lin: absorbed"], 1e-5, 0, "the population's share of the loss");
+            double booked = r.Records.Sum(x => x.LossJ.Values.Sum());
+            Assert.Close(lost, booked, 0, 1e-11 * ein, "input - output = booked losses");
+        }
+
+        [Test(Reference = "quadrature: the population's estimate integrates over z; exp(-z / l) sampled at unequal positions (dense near 0, sparse near L, duplicates as the stages of a step) against l (1 - exp(-L / l)); a quadratic exactly", Tolerance = "2e-5 (composite Simpson on these spacings: sum of h^5 f/90 about 1e-5 of the integral); 1e-12 (quadratic)")]
+        public void EstimateAlongZ_IntegratesUnequallySpacedSamples()
+        {
+            double L = 1.0, l = 0.7;
+            var zs = new List<double> { 0, 0.01, 0.01, 0.02, 0.04, 0.04, 0.07, 0.1, 0.15, 0.2, 0.2, 0.3, 0.4, 0.5, 0.6, 0.65, 0.7, 0.8, 0.85, 0.9, 0.95, 1.0 };
+            var s = zs.Select(z => (z, Math.Exp(-z / l))).ToList();
+            Assert.Close(l * (1 - Math.Exp(-L / l)), PopulationResponse.IntegrateAlongZ(s, L), 2e-5, 0, "exp(-z/l)");
+            Assert.Close(L * L * L / 3 + L, PopulationResponse.IntegrateAlongZ(zs.Select(z => (z, z * z + 1)).ToList(), L), 1e-12, 0, "z^2 + 1");
+            // the old estimate (the mean of the evaluations times L) is far off on these samples
+            Assert.Greater(Math.Abs(s.Average(x => x.Item2) * L / (l * (1 - Math.Exp(-L / l))) - 1), 0.05, "count weighting is biased here");
         }
 
         [Test(Reference = "impulsively excited state: G(t) = G0 exp(-t^2/s^2), absorbed K hbar omega0 G, decay 1/tau = 1/tau_rad + 1/tau_nr: emitted in the window / absorbed = tau_nr/(tau_rad + tau_nr) (1 - exp(-T/tau) exp(s^2/(4 tau^2))) hbar omega_em / (K hbar omega0) (the Gaussian's exact correction); emitting more than absorbed warns", Tolerance = "1e-6")]

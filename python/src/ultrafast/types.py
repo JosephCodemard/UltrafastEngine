@@ -5701,7 +5701,7 @@ class Override(TypedDict, total=False):
     channel: str
     """property ionizationRate: the plasma channel whose rate the rule changes (a gas: its species, such as N2; a solid: the material name); without it every channel. A name that is not a channel is an error listing the channels"""
     quasiStatic: bool
-    """property ionizationRate, mode replace: the rate is a function of the instantaneous field (it reads E or I_inst); in carrier-resolved mode its ionisation power is booked at the field crests (divided by the instantaneous intensity) Default: false."""
+    """property ionizationRate, mode replace or add: the rate (in add mode the added part) is a function of the instantaneous field (it reads E or I_inst); in carrier-resolved mode its ionisation power is booked at the field crests (divided by the instantaneous intensity) Default: false."""
     energyFrom: Literal["drude", "field"]
     """property avalanche: where the energy of the avalanche electrons comes from: drude (the inverse-bremsstrahlung absorption the Drude index already books; a warning when the rate times U exceeds it) or field (U per electron the rule adds, taken from the field as an extra absorption at the carrier) Default: drude."""
     weight: float

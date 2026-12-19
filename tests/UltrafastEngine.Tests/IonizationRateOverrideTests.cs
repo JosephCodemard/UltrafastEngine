@@ -2,7 +2,9 @@
 // sigma_K I^K written as an expression = the built-in MPI rate (density and output field); the closed-form density of a resolved Gaussian
 // without depletion; transform "base" on Keldysh and PPT = no override bit for bit; "2*base" doubles the density; a model function = the
 // expression; a table W(I) = the expression at its nodes; the device route (a rate of I is tabulated into the plasma kernel) and the CPU
-// fall-back with a note for a rate of time; 1 = N threads on a spatial CPU run; the study node cache with an expression and without it for
+// fall-back with a note for a rate of time or a rate that stays above 0 below the device table; an added constant rate books Ip per electron
+// (no birth-phase refund, cycle-averaged unless quasiStatic); the static ADK rate as a quasiStatic expression = the built-in ADK in
+// carrier-resolved mode, Ip per electron; 1 = N threads on a spatial CPU run; the study node cache with an expression and without it for
 // a model function; errors for a channel or kind that does not exist.
 using System;
 using System.Collections.Generic;
@@ -199,13 +201,13 @@ namespace UltrafastEngine.Tests
 
         // ------------------------------------------------------------------------------------- errors
 
-        [Test(Reference = "error messages: a channel the plasma does not have lists the channels; quasiStatic and channel belong to ionizationRate rules", Tolerance = "exact")]
+        [Test(Reference = "error messages: a channel the plasma does not have lists the channels; quasiStatic (replace and add) and channel belong to ionizationRate rules", Tolerance = "exact")]
         public void WrongChannel_IsAnErrorListingTheChannels()
         {
             try { ArgonCell(A(Rule("element:p", "replace", "1e3", "channel", "Xe"))); throw new Exception("no error for channel Xe"); }
             catch (ModelException ex) { Assert.True(ex.Message.Contains("\"Xe\"") && ex.Message.Contains("Channels: Ar"), "message lists the channels: " + ex.Message); }
             Assert.Throws<JsonException>(() => OverrideRule.FromJson(O("target", "element:p", "property", "n2", "value", 1e-20, "channel", "Ar"), ModelSource.RunOverride, "test"), "channel on n2");
-            Assert.Throws<JsonException>(() => OverrideRule.FromJson(Rule("element:p", "add", "1", "quasiStatic", true), ModelSource.RunOverride, "test"), "quasiStatic in add mode");
+            Assert.Throws<JsonException>(() => OverrideRule.FromJson(Rule("element:p", "transform", "base", "quasiStatic", true), ModelSource.RunOverride, "test"), "quasiStatic in transform mode");
             try { MpiPlate(A(Rule("element:plate", "replace", "s*I^3"))); throw new Exception("no error for an unknown name"); }
             catch (ModelException ex) { Assert.True(ex.Message.Contains("ionizationRate") && ex.Message.Contains("I_inst"), "message names the rule and the variables: " + ex.Message); }
         }
@@ -261,6 +263,123 @@ namespace UltrafastEngine.Tests
                 Assert.False(OnDevice(d), b.Name + ": a rate of time runs on the CPU");
                 Assert.Less(FieldDiff(d, cpu), 1e-15, b.Name + ": the CPU result");
             }
+        }
+
+        [Test(Reference = "the device route: the device rate table starts at 1e8 W/m^2 and gives W = 0 below, so a rate above 1e-6 /s there (a constant, a flat table, an expression with W(0) > 0, a constant added to the built-in) keeps the element on the CPU with a note; sigma I^11 does not (1e-98 /s at 1e8 W/m^2)", Tolerance = "exact")]
+        public void RateThatStaysAboveZeroAtLowIntensity_StaysOnTheCpu()
+        {
+            var mpi = new MpiRate(1e-186, 11, 15.76);
+            var ch = new PlasmaResponse.Channel { Name = "Ar", Rate = mpi, DensityM3 = 2.5e25 };
+            string Reason(string mode, JsonValue model) => ((ExpressionIonizationRate)ExpressionIonizationRate.Create(OverrideRule.FromJson(Rule("element:p", mode, model), ModelSource.RunOverride, "test"), ch, mpi, W(800e-9), 1, ModelRegistry.CreateDefault(), null)).DeviceReason;
+            Assert.True(Reason("replace", O("kind", "expression", "expr", "s*I^11", "params", O("s", 1e-186))) == null, "sigma I^11: on the device");
+            Assert.True(Reason("add", O("kind", "expression", "expr", "s*I^11", "params", O("s", 1e-186))) == null, "base + sigma I^11: on the device");
+            foreach (var (name, mode, model) in new (string, string, JsonValue)[]
+            {
+                ("constant", "replace", 1e3), ("constant added to the built-in", "add", 1e3),
+                ("flat table", "replace", O("kind", "table", "intensityWPerM2", new[] { 1e14, 1e16 }, "ratePerS", new[] { 1e2, 1e2 })),
+                ("expression with W(0) > 0", "replace", O("kind", "expression", "expr", "w0 + s*I^11", "params", O("w0", 1.0, "s", 1e-186))),
+            })
+            {
+                var why = Reason(mode, model);
+                Assert.True(why != null && why.Contains("1e8 W/m^2") && why.Contains("channel Ar") && why.Contains("CPU"), name + ": " + (why ?? "no reason"));
+            }
+            // in a run: the note under the element, and the device (if any) leaves the element to the CPU. The rate w I / (I + 1e8 W/m^2) is
+            // 500 /s at 1e8 W/m^2 and falls as I in the far wings (a rate with W(0) > 0 books its ionisation power over I -> 0 there)
+            var ov = A(Rule("element:p", "add", O("kind", "expression", "expr", "w*I/(I + 1e8)", "params", O("w", 1e3))));
+            var cpu = ArgonMpi(O("backend", "cpu"), ov);
+            Assert.True(cpu.Records[0].Notes.Any(n => n.StartsWith("ionizationRate: ") && n.Contains("1e8 W/m^2")), "note: " + string.Join(" | ", cpu.Records[0].Notes));
+            foreach (var b in Devices())
+            {
+                var d = ArgonMpi(O("backend", b.Name, "gpuMinPoints", 1), ov);
+                Assert.False(OnDevice(d), b.Name + ": a rate above 0 below the table runs on the CPU");
+                Assert.Less(FieldDiff(d, cpu), 1e-15, b.Name + ": the CPU result");
+            }
+        }
+
+        // ------------------------------------------------------------------------------------- booking of an added rate
+
+        private const double IpArEv = 15.76, Qe = 1.602176634e-19;
+
+        /// <summary>One argon channel (ADK, Ip 15.76 eV, 2.5e25 /m^3, n0 = 1) with a rule; no avalanche, no recombination, a collision time of 1 s
+        /// (no inverse bremsstrahlung to speak of).</summary>
+        private static PlasmaResponse AddedToAdk(JsonObject rule)
+        {
+            var adk = new AdkRate(IpArEv, 1, 1, 1.0);
+            var p = new PlasmaResponse { Avalanche = false, N0 = 1.0, CollisionTimeS = 1.0 };
+            var ch = new PlasmaResponse.Channel { Name = "Ar", Rate = adk, DensityM3 = 2.5e25 };
+            p.Channels.Add(ch);
+            ch.Rate = ExpressionIonizationRate.Create(OverrideRule.FromJson(rule, ModelSource.RunOverride, "test"), ch, adk, W(800e-9), 1.0, ModelRegistry.CreateDefault(), null);
+            return p;
+        }
+
+        [Test(Reference = "energy per electron of an added constant rate W_c on ADK at 1e16 W/m^2 (ADK there below 1e-60 /s): forward Euler gives g_i = W_c rho_n (1 - W_c dt)^i, and the field must lose g_i Ip = 2 k0 Im(dn) I at every sample: on the envelope split path without the birth-phase refund of the built-in (which would take kappa (1 - f) U_p off each added electron), in carrier-resolved mode divided by the cycle-averaged I (with quasiStatic on the add rule: by the instantaneous I)", Tolerance = "1e-12")]
+        public void AddedConstantRate_BooksIpPerElectron_EnvelopeAndCarrierResolved()
+        {
+            double wc = 1e9, rhoN = 2.5e25, I = 1e16, dt = 0.05e-15, w0 = W(800e-9), k0 = w0 / C, ip = IpArEv * Qe; int n = 400;
+            var t = new double[n]; var iav = new double[n]; var inst = new double[n]; var field = new double[n];
+            for (int i = 0; i < n; i++)
+            {
+                t[i] = -10e-15 + i * dt; iav[i] = I;
+                double c = Math.Cos(w0 * t[i]); inst[i] = 2 * I * c * c; field[i] = Math.Sqrt(2 * I / (C * 8.8541878128e-12)) * c;
+            }
+            double Expected(int i, double intensity) => wc * rhoN * Math.Pow(1 - wc * dt, i) * ip / (2 * k0 * intensity);
+            var rule = Rule("element:x", "add", wc, "channel", "Ar");
+            // envelope, frequency-resolved (split) path: the deficit refund of the birth phase applies to the ADK part only
+            var env = new ResponseContext { T = t, TLab = (double[])t.Clone(), Intensity = iav, InstantIntensity = iav, Omega0 = w0 };
+            var p = AddedToAdk(rule);
+            Assert.True(BirthPhase.Applies(p.Channels[0].Rate), "the channel keeps the ADK birth-phase table (the refund would act)");
+            var re = new double[n]; var im = new double[n];
+            p.EvaluateSplit(env, re, im, new double[n], new double[n]);
+            for (int i = 0; i < n; i += 13) Assert.Close(Expected(i, I), im[i], 1e-12, 0, "envelope: Ip per added electron, sample " + i);
+            // carrier-resolved: the added constant rate is cycle-averaged (divided by I), with quasiStatic it is made at the crests (divided by I_inst)
+            var car = new ResponseContext { T = t, TLab = (double[])t.Clone(), Intensity = iav, InstantIntensity = inst, Field = field, Omega0 = w0, CarrierResolved = true };
+            re = new double[n]; im = new double[n];
+            AddedToAdk(rule).Evaluate(car, re, im);
+            for (int i = 0; i < n; i += 13) Assert.Close(Expected(i, I), im[i], 1e-12, 0, "carrier-resolved: added part divided by I, sample " + i);
+            re = new double[n]; im = new double[n];
+            AddedToAdk(Rule("element:x", "add", wc, "channel", "Ar", "quasiStatic", true)).Evaluate(car, re, im);
+            for (int i = 0; i < n; i += 13) if (inst[i] > 0) Assert.Close(Expected(i, inst[i]), im[i], 1e-12, 0, "carrier-resolved, quasiStatic: added part divided by I_inst, sample " + i);
+        }
+
+        // ------------------------------------------------------------------------------------- quasiStatic in carrier-resolved mode
+
+        /// <summary>A 20 um argon cell (0.1 bar, no Kerr, no avalanche, no recombination, collision time 1e-3 s), 2 um, 30 fs, 3.2 mJ on 1e-7 m^2,
+        /// carrier-resolved (fieldHarmonic 12), ADK, CPU.</summary>
+        private static RunResult CarrierArgon(JsonArray overrides)
+        {
+            var o = O("format", "ultrafast-system", "version", 2, "name", "cell", "materials", O("argon", O("gas", O("species", "Ar", "pressureBar", 0.1), "n2", 0.0)));
+            o.Set("elements", A(O("id", "cell", "type", "bulk", "material", "argon", "lengthM", 2e-5, "beam", O("kind", "constant", "areaM2", 1e-7),
+                "ionization", O("model", "adk", "avalanche", false, "recombinationTimeS", 1e30, "collisionTimeS", 1e-3, "skipNegligible", false))));
+            var run = O("format", "ultrafast-run", "version", 2, "physics", O("selfSteepening", false, "fieldMode", "carrier", "fieldHarmonic", 12), "stepper", O("tolerance", 1e-10), "compute", O("backend", "cpu"));
+            run.Set("pulse", O("shape", "gaussian", "centerWavelengthM", 2e-6, "durationFwhmS", 30e-15, "energyJ", 3.2e-3));
+            if (overrides != null) run.Set("overrides", overrides);
+            return Simulation.Run(SystemDescription.FromJson(o), RunSpec.FromJson(run));
+        }
+
+        [Test(Reference = "identity: the static ADK rate (Ammosov, Delone & Krainov 1986) of |E| written as an expression with quasiStatic = the built-in ADK in carrier-resolved mode (density, field); energy: with the plasma index set to 0 (no Drude drift energy) the field loses Ip per electron, rho_final Ip A L, and without quasiStatic about 2 Ip (the crests' power divided by the cycle-averaged I)", Tolerance = "1e-10 (density, field); 1e-3 (energy per electron)")]
+        public void QuasiStaticExpression_CarrierResolved_EqualsTheBuiltInAdk()
+        {
+            // W = C2 (2l+1) Ip (2 k^3 / F)^(2 n* - 1) exp(-2 k^3 / (3 F)) / t_au, F = |E| / E_au, k = sqrt(2 Ip) (atomic units), Z = 1, l = 1
+            double ipAu = IpArEv * Qe / 4.3597447222071e-18, kap = Math.Sqrt(2 * ipAu), ns = 1 / kap, ls = ns - 1, k3 = Math.Pow(2 * ipAu, 1.5);
+            double c2 = Math.Exp(2 * ns * Math.Log(2) - Math.Log(ns) - IonizationMath.LogGamma(ns + ls + 1) - IonizationMath.LogGamma(ns - ls));
+            double a = c2 * 3 * ipAu / 2.4188843265857e-17, b = 2 * k3 * 5.14220674763e11, pw = 2 * ns - 1;
+            var adk = new AdkRate(IpArEv, 1, 1);
+            foreach (double e in new[] { 3e10, 6e10, 1.2e11 })
+                Assert.Close(adk.StaticRate(e), a * Math.Exp(pw * Math.Log(b / e) - b / (3 * e)), 1e-12, 0, "the expression's constants at E = " + e);
+            JsonObject Expr(bool qs) => Rule("element:cell", "replace", O("kind", "expression", "expr", "A*exp(p*log(B/(abs(E) + 1e-30)) - B/(3*(abs(E) + 1e-30)))", "params", O("A", a, "B", b, "p", pw)), "quasiStatic", qs);
+            var built = CarrierArgon(null);
+            var user = CarrierArgon(A(Expr(true)));
+            double rb = built.Records[0].Values["peakElectronDensityM3"];
+            Assert.Greater(rb, 1e19, "the cell ionises");
+            Assert.Close(rb, user.Records[0].Values["peakElectronDensityM3"], 1e-10, 0, "peak electron density");
+            Assert.Less(FieldDiff(user, built), 1e-10, "output field");
+            // energy: no plasma index (no drift energy from the Drude current), so the field pays the ionisation energy only
+            var zero = O("target", "element:cell", "property", "plasmaIndex", "mode", "replace", "model", "0*rho");
+            double PerElectronEv(RunResult r) => (r.Input.TotalEnergyJ() - r.Output.TotalEnergyJ()) / (r.Records[0].Values["peakElectronDensityM3"] * 1e-7 * 2e-5) / Qe;
+            var qs = CarrierArgon(A(Expr(true), zero));
+            Assert.Close(IpArEv, PerElectronEv(qs), 1e-3, 0, "energy per electron with quasiStatic (eV)");
+            var avg = CarrierArgon(A(Expr(false), zero));
+            Assert.Greater(PerElectronEv(avg), 1.5 * IpArEv, "without quasiStatic the crests' power is divided by the cycle-averaged intensity: about 2 Ip per electron (the test tells them apart)");
         }
 
         // ------------------------------------------------------------------------------------- threads and caches

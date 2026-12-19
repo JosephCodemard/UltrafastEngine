@@ -203,6 +203,41 @@ namespace UltrafastEngine.Tests
             }
         }
 
+        [Test(Reference = "energy accounting: the built-in avalanche sigma I rho / U costs U sigma I rho = 2 k0 Im(dn_D) I per volume; after a plasmaIndex replace rule the applied 2 k0 dk I pays for it: dk = 0 warns, dk = dk_D / 2 warns with the ratio 2, dk = dk_D written out and an add rule are silent", Tolerance = "exact (warning or none; ratio to 4 digits)")]
+        public void AvalancheAfterAPlasmaIndexReplace_WarnsUnlessTheIndexAbsorptionPaysForIt()
+        {
+            double I = 1e16, rho0 = 1e24, dt = 0.5e-15; int n = 200;
+            var ctx = Lit(dt, n, I);
+            const string dn = "-rho/(2*n0*rho_c*(1 + 1/(omega0*tau_c)^2))", dk = "rho/(2*n0*rho_c*(1 + 1/(omega0*tau_c)^2))/(omega0*tau_c)";
+            PlasmaResponse With(string mode, JsonValue model)
+            {
+                var p = Prepared(rho0, true, RateIntegrator.Euler);
+                p.IndexHooks = new PlasmaIndexHooks();
+                p.IndexHooks.Rules.Add(PlasmaIndexRule.Create(OverrideRule.FromJson(O("target", "element:x", "property", "plasmaIndex", "mode", mode, "model", model), ModelSource.RunOverride, "test"), ModelRegistry.CreateDefault(), null));
+                var re = new double[n]; var im = new double[n];
+                p.Evaluate(ctx, re, im);
+                return p;
+            }
+            var none = With("replace", dn);
+            Assert.True(none.RunWarnings.Count == 1 && none.RunWarnings[0].StartsWith("avalanche faster than the plasma absorption allows") && none.RunWarnings[0].Contains("exprIm") && none.RunWarnings[0].Contains("is 0"),
+                "dk = 0 after a replace rule: " + string.Join(" | ", none.RunWarnings));
+            var half = With("replace", O("kind", "expression", "expr", dn, "exprIm", "0.5*" + dk));
+            Assert.True(half.RunWarnings.Count == 1 && half.RunWarnings[0].Contains("is 2 times"), "dk = dk_D / 2: " + string.Join(" | ", half.RunWarnings));
+            Assert.Equal(0, With("replace", O("kind", "expression", "expr", dn, "exprIm", dk)).RunWarnings.Count, "dk_D written out: silent");
+            Assert.Equal(0, With("add", O("kind", "expression", "exprIm", "1e-3*" + dk)).RunWarnings.Count, "an add rule keeps the Drude dk: silent");
+        }
+
+        [Test(Reference = "error message: energyFrom field books U per avalanche electron as absorption, which ionization.absorption false switches off; the message names the switch", Tolerance = "exact")]
+        public void EnergyFromField_WithAbsorptionOff_IsAnErrorNamingTheFix()
+        {
+            var p = new PlasmaResponse { Avalanche = true, N0 = 1.45, Absorption = false };
+            var r = OverrideRule.FromJson(Rule("element:x", "avalanche", "add", "sigma*I/U*rho", "energyFrom", "field"), ModelSource.RunOverride, "test");
+            try { StateRateRule.Create(r, StateRateKind.Avalanche, p, ModelRegistry.CreateDefault(), null); throw new Exception("no error for energyFrom field with absorption off"); }
+            catch (ModelException ex) { Assert.True(ex.Message.Contains("ionization.absorption") && ex.Message.Contains("energyFrom"), "message: " + ex.Message); }
+            p.Absorption = true;
+            Assert.True(StateRateRule.Create(r, StateRateKind.Avalanche, p, ModelRegistry.CreateDefault(), null).EnergyFromField, "with absorption on it is taken");
+        }
+
         // ------------------------------------------------------------------------------------- errors
 
         [Test(Reference = "error messages: a model function is refused and the message names the expression and the population history callback; energyFrom belongs to avalanche; a kind a rate does not take lists the forms", Tolerance = "exact")]

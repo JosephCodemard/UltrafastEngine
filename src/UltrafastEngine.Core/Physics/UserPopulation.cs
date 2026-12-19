@@ -21,7 +21,7 @@
 //
 // Energy ledger (per execution of the element): the field's loss to a population is booked as "population <label>: absorbed". When the
 // population is the only thing in the element that takes energy, that is the element's whole energy change; otherwise it is the
-// population's own estimate (the absorbed power integrated over time and the beam, averaged over the propagation steps, times the length),
+// population's own estimate (the absorbed power integrated over time and the beam, and over the step positions along the element),
 // and the rest keeps its mechanism. The absorbed energy is split (exact by construction, in the record's values): re-emitted (fluorescence)
 // in the window, the change of the stored energy (sum of energyJ x N_s) over the window (of which the part of linearly decaying emitting
 // states that leaves after the window is re-emitted after the window, booked analytically), and the remainder, heat.
@@ -36,6 +36,7 @@
 //     PopulationHistory Histories(ResponseContext ctx)            one evaluation, alone (uncoupled)
 //     static IReadOnlyList<PopulationResponse> In(NonlinearMedium m); static void ResetAll(NonlinearMedium m)
 //     static double Book(NonlinearMedium m, double lostJ, double lengthM, bool othersTakeEnergy, Action<string, double> energy, values, notes)
+//     static double IntegrateAlongZ(samples (z, f), double lengthM)   the population's estimate over z (composite Simpson, positive weights)
 //   sealed class PopulationHistory                                states, dn, dk, loss and emitted power at the samples, the tallies of one evaluation
 //   sealed class PopulationRun (internal)                         per evaluation (one worker): Derivative / RateBound / Finish
 using System;
@@ -572,6 +573,8 @@ namespace UltrafastEngine.Physics
         private sealed class PointTally
         {
             public double Abs, Em, Stored, After, Initial; public int Count;
+            // the absorbed energy per unit length of each evaluation and where it was made (z inside the element), in the order of the evaluations
+            public readonly List<(double Z, double Abs)> AlongZ = new List<(double, double)>();
         }
         private readonly object _lock = new object();
         private readonly SortedDictionary<(double, double), PointTally> _points = new SortedDictionary<(double, double), PointTally>();
@@ -620,6 +623,7 @@ namespace UltrafastEngine.Physics
             {
                 if (!_points.TryGetValue((ctx.X, ctx.Y), out var p)) _points[(ctx.X, ctx.Y)] = p = new PointTally();
                 p.Abs += w * h.AbsorbedJPerM3; p.Em += w * h.EmittedJPerM3; p.Stored += w * h.StoredChangeJPerM3; p.After += w * h.AfterWindowJPerM3; p.Initial += w * h.InitialStoredJPerM3; p.Count++;
+                p.AlongZ.Add((ctx.Z, w * h.AbsorbedJPerM3));
                 for (int q = 0; q < h.States.Length; q++)
                 {
                     var a = h.States[q];
@@ -644,20 +648,71 @@ namespace UltrafastEngine.Physics
         }
 
         /// <summary>The totals of this execution, summed over the points in a fixed order: absorbed, emitted, stored change, after window, initial
-        /// stored (J/m: per unit length, summed over the evaluations of each point), and the absorbed energy per unit length averaged over the
-        /// evaluations (J/m).</summary>
-        internal (double Abs, double Em, double Stored, double After, double Initial, double PerLength) Totals()
+        /// stored (J/m: per unit length, summed over the evaluations of each point).</summary>
+        internal (double Abs, double Em, double Stored, double After, double Initial) Totals()
         {
             lock (_lock)
             {
-                double a = 0, e = 0, s = 0, f = 0, i0 = 0, pl = 0;
-                foreach (var p in _points.Values)
-                {
-                    a += p.Abs; e += p.Em; s += p.Stored; f += p.After; i0 += p.Initial;
-                    if (p.Count > 0) pl += p.Abs / p.Count;
-                }
-                return (a, e, s, f, i0, pl);
+                double a = 0, e = 0, s = 0, f = 0, i0 = 0;
+                foreach (var p in _points.Values) { a += p.Abs; e += p.Em; s += p.Stored; f += p.After; i0 += p.Initial; }
+                return (a, e, s, f, i0);
             }
+        }
+
+        /// <summary>The population's own estimate of the energy it took from the field in an element of length <paramref name="lengthM"/> (J): at each
+        /// point, the absorbed energy per unit length of the evaluations against their position z, integrated over z (<see cref="IntegrateAlongZ"/>),
+        /// summed over the points in a fixed order. Weighting by z, not by count, keeps the estimate right when the steps differ in length or an
+        /// adaptive step was rejected.</summary>
+        internal double EstimatedAbsorbedJ(double lengthM)
+        {
+            lock (_lock)
+            {
+                double sum = 0;
+                foreach (var p in _points.Values) sum += IntegrateAlongZ(p.AlongZ, lengthM);
+                return sum;
+            }
+        }
+
+        /// <summary>The integral over z in [0, <paramref name="lengthM"/>] of samples (z, f): samples at the same z (to 1e-9 of the span) are averaged
+        /// (the stages of a step that share a position), then a quadratic through each pair of intervals of the distinct positions is integrated (composite Simpson for
+        /// unequal spacing, where the two lengths differ by at most a factor 2: all weights stay positive), the trapezoid elsewhere and for a last
+        /// single interval, and the end values are held out to 0 and
+        /// <paramref name="lengthM"/>. One distinct position (or no length): the mean times the length.</summary>
+        internal static double IntegrateAlongZ(IReadOnlyList<(double Z, double Abs)> samples, double lengthM)
+        {
+            int m = samples.Count;
+            if (m == 0) return 0;
+            var order = Enumerable.Range(0, m).OrderBy(i => samples[i].Z).ThenBy(i => i).ToArray();
+            var zs = new List<double>(); var fs = new List<double>();
+            // positions closer than 1e-9 of the span are one position (z + h of a step and the start of the next differ by rounding)
+            double span = Math.Max(Math.Abs(samples[order[m - 1]].Z - samples[order[0]].Z), lengthM > 0 ? lengthM : 0), eps = 1e-9 * span;
+            for (int a = 0; a < m;)
+            {
+                double z = samples[order[a]].Z, sum = 0, zsum = 0; int b = a;
+                while (b < m && samples[order[b]].Z - z <= eps) { sum += samples[order[b]].Abs; zsum += samples[order[b]].Z; b++; }
+                zs.Add(zsum / (b - a)); fs.Add(sum / (b - a)); a = b;
+            }
+            int q = zs.Count;
+            if (q == 1 || !(lengthM > 0)) return fs.Average() * (lengthM > 0 ? lengthM : 1);
+            double total = fs[0] * Math.Max(0, zs[0]) + fs[q - 1] * Math.Max(0, lengthM - zs[q - 1]);
+            // Simpson over a pair of intervals whose lengths differ by at most a factor 2 (then every weight is >= 0, so rounding differences in the
+            // samples are not amplified); otherwise, and for a last single interval, the trapezoid
+            int k = 0;
+            while (k + 1 < q)
+            {
+                if (k + 2 < q)
+                {
+                    double h0 = zs[k + 1] - zs[k], h1 = zs[k + 2] - zs[k + 1];
+                    if (h1 <= 2 * (1 + 1e-9) * h0 && h0 <= 2 * (1 + 1e-9) * h1)
+                    {
+                        total += (h0 + h1) / 6 * ((2 - h1 / h0) * fs[k] + (h0 + h1) * (h0 + h1) / (h0 * h1) * fs[k + 1] + (2 - h0 / h1) * fs[k + 2]);
+                        k += 2; continue;
+                    }
+                }
+                total += 0.5 * (fs[k] + fs[k + 1]) * (zs[k + 1] - zs[k]);
+                k++;
+            }
+            return total;
         }
 
         public void Report(IDictionary<string, double> values)
@@ -725,7 +780,7 @@ namespace UltrafastEngine.Physics
             var pops = In(m);
             if (pops.Count == 0) return lostJ;
             var tot = pops.Select(p => p.Totals()).ToArray();
-            var est = tot.Select(t => Math.Max(0, t.PerLength * lengthM)).ToArray();
+            var est = pops.Select(p => Math.Max(0, p.EstimatedAbsorbedJ(lengthM))).ToArray();
             double sum = est.Sum();
             var booked = new double[pops.Count];
             if (!(sum > 0)) { /* nothing absorbed: the populations take no energy */ }
@@ -751,7 +806,7 @@ namespace UltrafastEngine.Physics
                 values["populationHeatJ." + label] = heat;
                 if (a != 0)
                     notes.Add(string.Format(CultureInfo.InvariantCulture, "population {0}: the field lost {1:G4} J to it{2}: re-emitted (fluorescence) {3:G4} J, stored (change over the window) {4:G4} J (of which re-emitted after the window {5:G4} J), heat {6:G4} J",
-                        label, a, othersTakeEnergy ? " (its own estimate: the absorbed power over time and beam, averaged over the propagation steps, times the length; the element's other losses keep their mechanisms)" : "", em, st, after, heat));
+                        label, a, othersTakeEnergy ? " (its own estimate: the absorbed power over time and beam, integrated over the propagation steps along the element; the element's other losses keep their mechanisms)" : "", em, st, after, heat));
                 foreach (var n in p.Notes()) notes.Add(n);
             }
             return rest;

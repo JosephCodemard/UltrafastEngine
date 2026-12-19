@@ -1039,7 +1039,7 @@
         },
         "quasiStatic": {
           "type": "boolean",
-          "description": "property ionizationRate, mode replace: the rate is a function of the instantaneous field (it reads E or I_inst); in carrier-resolved mode its ionisation power is booked at the field crests (divided by the instantaneous intensity) Default: false."
+          "description": "property ionizationRate, mode replace or add: the rate (in add mode the added part) is a function of the instantaneous field (it reads E or I_inst); in carrier-resolved mode its ionisation power is booked at the field crests (divided by the instantaneous intensity) Default: false."
         },
         "energyFrom": {
           "type": "string",
