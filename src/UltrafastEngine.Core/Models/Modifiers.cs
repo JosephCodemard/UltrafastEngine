@@ -34,7 +34,7 @@
 //   class ModifiedField : ISpatialField                      indexProfile, absorptionProfile, n2Scale, dopingProfile
 //     static ModifiedField Create(ISpatialField b, IReadOnlyList<OverrideRule> rules, ModelRegistry reg)   variables x, y, z, r, theta, base
 //   class ModifiedDelayedResponse : IVectorDelayedResponse    raman (delayedResponse) in add mode
-//     h = (h_base / S_base + h_1 / S_1 + ...) / (1 + count), every part at unit integral on the sample times: the sum has unit integral
+//     h = sum_i w_i h_i / S_i / sum_i w_i, every part at unit integral on the sample times; w_i = its own integral S_i, or the rule's "weight"
 //
 // A model function (Models/ModelFunction.cs, "@name" registered with ModelRegistry.RegisterFunction) works in add and transform mode in
 // every one of these categories: it receives the base and writes the new value (transform) or the amount added (add).
@@ -578,24 +578,59 @@ namespace UltrafastEngine.Models
         }
     }
 
-    /// <summary>A delayed (Raman) response with add-mode responses: every part is scaled to unit integral on the sample times, and the sum
-    /// is divided by the number of parts, so the kernel has unit integral again (the engine normalises every Raman kernel to unit sum).
-    /// Each part enters with equal weight; the Raman fraction fR stays the base's. The anisotropic part h_b follows the same scales.</summary>
+    /// <summary>A delayed (Raman) response with add-mode responses. Every part is scaled to unit integral on the sample times and enters with
+    /// a weight w_i: the kernel is h = sum_i w_i h_i / S_i / sum_i w_i (S_i the integral of part i), so it has unit integral again (the engine
+    /// normalises every Raman kernel to unit sum). A part without an explicit weight (the base, or an added part without "weight") counts with
+    /// its own integral S_i, which is what adding the kernels means: a band with a tenth of the base's integral enters with a tenth of its
+    /// weight. An explicit weight is the part's share relative to the integrals of the others. A part with an integral that is not positive
+    /// and no explicit weight is an error. The Raman fraction fR stays the base's; the anisotropic part h_b follows the same scales.</summary>
     public sealed class ModifiedDelayedResponse : IVectorDelayedResponse
     {
         private readonly IDelayedResponse[] _parts;
+        private readonly double[] _weights;   // NaN: the part's own integral
         public IDelayedResponse Base { get; }
         public IReadOnlyList<IDelayedResponse> Added { get; }
-        public string Description => (Base?.Description ?? "none") + " + " + string.Join(" + ", Added.Select(a => "add " + a.Description)) + " (renormalised to unit integral)";
+        public string Description => (Base?.Description ?? "none") + " + " + string.Join(" + ", Added.Select((a, i) => "add " + a.Description + (!double.IsNaN(_weights[(Base != null ? 1 : 0) + i]) ? " (weight " + _weights[(Base != null ? 1 : 0) + i].ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + ")" : ""))) + " (weighted by integral, unit integral)";
 
-        public ModifiedDelayedResponse(IDelayedResponse b, IReadOnlyList<IDelayedResponse> added)
+        public ModifiedDelayedResponse(IDelayedResponse b, IReadOnlyList<IDelayedResponse> added, IReadOnlyList<double> weights = null)
         {
             Base = b; Added = added;
-            _parts = (b != null ? new[] { b } : new IDelayedResponse[0]).Concat(added.Where(a => a != null)).ToArray();
+            var parts = new List<IDelayedResponse>(); var w = new List<double>();
+            if (b != null) { parts.Add(b); w.Add(double.NaN); }
+            for (int i = 0; i < added.Count; i++)
+                if (added[i] != null) { parts.Add(added[i]); w.Add(weights != null && i < weights.Count ? weights[i] : double.NaN); }
+            _parts = parts.ToArray(); _weights = w.ToArray();
             if (_parts.Length == 0) throw new ArgumentException("no delayed response to add", nameof(added));
         }
 
-        public double AnisotropicFraction => _parts.Average(p => p is IVectorDelayedResponse v ? v.AnisotropicFraction : 0);
+        /// <summary>Weights of the parts on the time axis <paramref name="t"/>: explicit weight or own integral; an unusable integral is an error.</summary>
+        private double[] Shares(double[] t, double[] integrals)
+        {
+            var sh = new double[_parts.Length]; double sum = 0;
+            for (int i = 0; i < sh.Length; i++)
+            {
+                sh[i] = double.IsNaN(_weights[i]) ? integrals[i] : _weights[i];
+                if (!(sh[i] > 0) || !(integrals[i] > 0))
+                    throw new ModelException("Raman add: the kernel of \"" + _parts[i].Description + "\" has an integral of " + integrals[i].ToString("G4", System.Globalization.CultureInfo.InvariantCulture)
+                        + ", which is not positive, so it cannot be weighted into the sum. Give it a positive kernel, or a positive \"weight\" with a kernel of positive integral.");
+                sum += sh[i];
+            }
+            for (int i = 0; i < sh.Length; i++) sh[i] /= sum;
+            return sh;
+        }
+
+        public double AnisotropicFraction
+        {
+            get
+            {
+                // the shares depend on the kernels: evaluate them on a representative axis (the weights of explicit parts need no axis)
+                var t = Enumerable.Range(0, 4096).Select(i => i * 2e-15).ToArray();
+                var s = Shares(t, _parts.Select(p => Integral(t, p.Evaluate(t))).ToArray());
+                double f = 0;
+                for (int i = 0; i < _parts.Length; i++) f += s[i] * (_parts[i] is IVectorDelayedResponse v ? v.AnisotropicFraction : 0);
+                return f;
+            }
+        }
 
         public double[] Evaluate(double[] t) => Combine(t, false);
         public double[] EvaluateAnisotropic(double[] t) => Combine(t, true);
@@ -604,16 +639,18 @@ namespace UltrafastEngine.Models
         {
             int n = t.Length;
             var o = new double[n];
-            foreach (var p in _parts)
+            var hs = _parts.Select(p => p.Evaluate(t)).ToArray();
+            var ints = hs.Select(h => Integral(t, h)).ToArray();
+            var share = Shares(t, ints);
+            for (int k = 0; k < _parts.Length; k++)
             {
-                var h = p.Evaluate(t);
-                double s = Integral(t, h);
-                double sc = s > 0 ? 1.0 / (s * _parts.Length) : 1.0 / _parts.Length;
+                var h = hs[k];
                 if (anisotropic)
                 {
-                    if (!(p is IVectorDelayedResponse v) || v.AnisotropicFraction == 0) continue;
+                    if (!(_parts[k] is IVectorDelayedResponse v) || v.AnisotropicFraction == 0) continue;
                     h = v.EvaluateAnisotropic(t);
                 }
+                double sc = share[k] / ints[k];
                 for (int i = 0; i < n; i++) o[i] += h[i] * sc;
             }
             return o;

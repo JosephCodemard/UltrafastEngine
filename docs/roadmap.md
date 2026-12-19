@@ -69,6 +69,10 @@ Also in this update:
 * χ(3) four-wave mixing between crystal fields.
 * Multi-stage and molecular ionisation (MO-ADK, Yudin-Ivanov), including ions that ionise again.
 * Plasma attachment and diffusion.
+* Electron and hole densities as separate states, and a hot-electron temperature, with their own Drude terms (in version 1.0.0 a user
+  population and plasma index can model them).
+* Population states that persist between passes of the same element, for multipass cells and incubation (in version 1.0.0 every pass
+  starts from the initial densities).
 * THz generation extensions: tilted pulse front, two-colour plasma THz and THz material dispersion.
 
 **Propagation**

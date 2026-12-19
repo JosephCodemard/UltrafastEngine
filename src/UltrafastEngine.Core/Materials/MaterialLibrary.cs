@@ -173,6 +173,32 @@ namespace UltrafastEngine.Materials
 
         /// <summary>Apply the properties present in <paramref name="o"/> onto <paramref name="m"/> (used both for
         /// definitions and for material-targeted overrides).</summary>
+        /// <summary>The plasma inputs of a solid that a material-level override can change (properties of target material:NAME).</summary>
+        public static readonly string[] IonizationKeys = { "bandGapEv", "effectiveMass", "neutralDensityM3", "collisionTimeS", "recombinationTimeS" };
+
+        /// <summary>A copy of the material's plasma data (catalogue or generic defaults) for <paramref name="key"/> to be changed; a gas is an error.</summary>
+        public static SolidIonizationData IonizationCopy(Material m, string key)
+        {
+            if (m.IsGas) throw new ModelException("Override of " + key + " on material " + m.Name + ": the material is a gas, which has no band gap, effective mass or solid-state plasma inputs. Use the ionization object of the element (ionizationEv, neutralDensityM3, collisionTimeS, recombinationTimeS).");
+            var d = m.Ionization ?? SolidIonizationData.For(m.Name) ?? new SolidIonizationData();
+            return new SolidIonizationData { BandGapEv = d.BandGapEv, EffectiveMass = d.EffectiveMass, NeutralDensityM3 = d.NeutralDensityM3, CollisionTimeS = d.CollisionTimeS, RecombinationTimeS = d.RecombinationTimeS };
+        }
+
+        public static double GetIonization(SolidIonizationData d, string key) =>
+            key == "bandGapEv" ? d.BandGapEv : key == "effectiveMass" ? d.EffectiveMass : key == "neutralDensityM3" ? d.NeutralDensityM3 : key == "collisionTimeS" ? d.CollisionTimeS : d.RecombinationTimeS;
+
+        public static void SetIonization(SolidIonizationData d, string key, double v)
+        {
+            switch (key)
+            {
+                case "bandGapEv": d.BandGapEv = v; break;
+                case "effectiveMass": d.EffectiveMass = v; break;
+                case "neutralDensityM3": d.NeutralDensityM3 = v; break;
+                case "collisionTimeS": d.CollisionTimeS = v; break;
+                default: d.RecombinationTimeS = v; break;
+            }
+        }
+
         public static void Apply(Material m, JsonObject o, ModelRegistry reg, ModelSource source, string origin)
         {
             if (o.Has("index"))
@@ -224,6 +250,14 @@ namespace UltrafastEngine.Materials
                 m.Attenuation = reg.Create<IAttenuation>("attenuation", ModelSpec.FromJson(o["attenuation"], source, origin + ".attenuation"));
                 m.Provenance["attenuation"] = (m.Attenuation?.Description ?? "none", source, origin);
             }
+            foreach (var key in IonizationKeys)
+                if (o.Has(key))
+                {
+                    var d = IonizationCopy(m, key);
+                    SetIonization(d, key, o.GetDouble(key, 0));
+                    m.Ionization = d;
+                    m.Provenance[key] = (o.GetDouble(key, 0).ToString("G6", System.Globalization.CultureInfo.InvariantCulture), source, origin);
+                }
             if (o.Has("lidt")) m.Lidt = LidtSpec.FromJson(o.GetObject("lidt"));
             if (o.Has("notes")) m.Notes = o.GetString("notes");
         }

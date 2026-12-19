@@ -2,6 +2,13 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Overriding every number**
+- New: every numeric element key (`lengthM`, `aoiDeg`, `focalLengthM`, `kerrAnisotropy`, `fR`, ...) takes an override rule in `replace`, `add` or `transform` mode; an integer property gives an error for a result that is not whole; a rule on an unknown property in `add` / `transform` mode is an error that lists the valid names. Counts, seeds, solver limits and the keys read as whole objects (gain `pump`, `inversion`, fibre `rateEquations`, coating `nonlinear.carriers`) stay replace-only, each with its reason.
+- New: nested numbers `ionization.sigmaK`, `.photons`, `.bandGapEv`, `.effectiveMass`, `.neutralDensityM3`, `.collisionTimeS`, `.recombinationTimeS`, `.recombinationBetaM3PerS`, `.electronDensityM3`, `.ionizationEv`, `.zEff` and `lidt.fluenceJPerCm2`, `lidt.pulseDurationS`; material-level `bandGapEv`, `effectiveMass`, `neutralDensityM3`, `collisionTimeS`, `recombinationTimeS` in all three modes (a gas is an error).
+- Changed: a Raman `add` rule weights the kernels by their integral (a band with a tenth of the integral of the base enters with a tenth of the weight) instead of averaging them with equal weights; the new optional `weight` key sets a part's share; an integral that is not positive is an error. The sum keeps unit integral; the anisotropic fraction is the weighted mean.
+- Docs: `docs/reference/models.md` lists every overridable property (generated from the list the tests use).
+- Tests: `OverridablePropertiesTests` (9: every schema number is read through the override lookup or on the reasoned allow-list, replace / add / transform, whole numbers, error listing valid names, ionization and lidt keys, material keys, per-layer n2 = the coating written with the sum, table in the docs); `RamanAdd_WeightsTheKernelsByTheirIntegral`.
+
 **Time-dependent coating layers: review fixes**
 - Fixed: the first-order term takes the permittivity change about the layer's complex index, dε = (N + ΔN)² − N² with N = n + ik (it used 2 n Δn with the real n: for a silver layer, n 0.13 and k 4, phase and absorption were about 30 times wrong; Level 1.5 now agrees with Level 2 to 1.4e-4 of the change). Lossless layers change by ΔN² only. Same in the coatings plugin's Levels 1 and 1.5.
 - Changed: the change already present when the pulse arrives (t = 0, `t_lab` = the arrival) is taken exactly, through the transfer matrix of the stack of that moment, and only the change across the pulse is a first-order term (a large slow drift was a first-order term about `t_lab` = 0). New record value `coatingLayerChangeAtArrival`; plugin value `layerChangeAtArrival`. The capacitor-stack example's numbers are unchanged or re-checked.

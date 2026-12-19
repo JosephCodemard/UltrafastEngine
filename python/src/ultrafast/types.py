@@ -5691,13 +5691,15 @@ class Override(TypedDict, total=False):
     model: Any
     """New model (an object with kind, an expression, or "@callback")"""
     mode: Literal["replace", "add", "transform"]
-    """replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, n2 or field profile); transform (an expression of base, the engine's own value: index, attenuation, n2, indexProfile, absorptionProfile, n2Scale, dopingProfile). Another mode on a property is an error that lists its modes Default: replace."""
+    """replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, any number of an element, a nested key such as ionization.sigmaK, or a field profile); transform (an expression of base, the engine's own value: index, attenuation, every overridable number (docs/reference/models.md#overridable-properties), indexProfile, absorptionProfile, n2Scale, dopingProfile). Another mode on a property is an error that lists its modes Default: replace."""
     layer: Any
     """Makes the rule a layer rule on a stack or quarterWave coating (docs/reference/coatings.md#overriding-layers): the layer(s) to change, by layer name (or H / L / M of a quarterWave design), material name, catalogue alias or index from 0 at the incident side, or an array of them. A key that names no layer is an error listing the valid names (for an element or coating target)"""
     face: Literal["front", "back"]
     """Layer rule: only the coating of this face of the element (faces.front / faces.back, coatingFront / coatingBack) Default: every coating of the element."""
     slices: int
     """Layer rule with a depth profile (an expression of z_layer): sublayers per layer, each with the profile at its centre; 0 = automatic (64 per quarter-wave of optical thickness at the carrier, 16 to 4096) Default: 0."""
+    weight: float
+    """mode add on raman: the share of the added kernel in the sum (positive; each part, the material's own kernel included, enters with its own integral when no weight is given; the sum keeps unit integral)"""
     source: str
     """Provenance label"""
     origin: str

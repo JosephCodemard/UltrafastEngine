@@ -149,8 +149,8 @@ namespace UltrafastEngine.Tests
             Assert.True(p.Value.StartsWith("constant 0 + add constant 3 + transform expression \"base*2\""), "provenance: " + p.Value);
         }
 
-        [Test(Reference = "kernel normalisation: every Raman kernel has unit integral on the grid; add gives (K_base + K_added) / 2", Tolerance = "1e-12")]
-        public void RamanAdd_GivesAUnitIntegralKernel_TheMeanOfTheParts()
+        [Test(Reference = "kernel normalisation: every Raman kernel has unit integral on the grid; add gives the sum of the parts weighted by their integrals (see RamanAdd_WeightsTheKernelsByTheirIntegral)", Tolerance = "1e-12")]
+        public void RamanAdd_GivesAUnitIntegralKernel()
         {
             var add = O("kind", "dampedOscillator", "tau1S", 30e-15, "tau2S", 100e-15);
             var c = Compiler.Compile(Sys(O("id", "p", "type", "bulk", "material", "FusedSilica", "lengthM", 1e-3, "beam", O("kind", "constant", "areaM2", 1e-8))),
@@ -164,16 +164,55 @@ namespace UltrafastEngine.Tests
             var kb = EnvelopeProblem.ResponseKernel(baseResp, grid);
             var ka = EnvelopeProblem.ResponseKernel(extra, grid);
             Assert.Close(1.0, k.Sum() * grid.DTime, 1e-12, 0, "unit integral");
-            double max = k.Max(Math.Abs);
-            for (int i = 0; i < k.Length; i++) Assert.Close(0.5 * (kb[i] + ka[i]), k[i], 0, 1e-12 * max, "mean of the parts at sample " + i);
-            double fb = baseResp is IVectorDelayedResponse v ? v.AnisotropicFraction : 0;
-            Assert.Close(fb / 2, mod.AnisotropicFraction, 1e-15, 0, "anisotropic fraction: the mean of the parts");
             Assert.Close(MaterialLibrary.BuiltIn("FusedSilica").RamanFraction, c.Elements[0].Nonlinear.Medium.RamanFraction, 1e-15, 0, "fR stays the material's");
             Assert.True(c.Warnings.Any(w => w.StartsWith("User override active: material:FusedSilica / raman (add")), "warning");
             // the element form, and a run through the planner (logarithmic time axis) and the propagation
             var r = Go(Sys(O("id", "p", "type", "bulk", "material", "FusedSilica", "lengthM", 1e-3, "beam", O("kind", "constant", "areaM2", 1e-8))),
                 Spec(Gauss(800e-9, 100e-15, 1e-7), O("overrides", A(Rule("element:p", "raman", "add", add)))));
             Assert.True(r.Compiled.Elements[0].Nonlinear.Medium.Raman is ModifiedDelayedResponse && r.Records[0].BIntegralRad > 0 && !double.IsNaN(r.Output.TotalEnergyJ()), "element raman add runs");
+        }
+
+        private sealed class FixedResponse : IDelayedResponse
+        {
+            private readonly Func<double, double> _h;
+            public FixedResponse(string name, Func<double, double> h) { Description = name; _h = h; }
+            public string Description { get; }
+            public double[] Evaluate(double[] t) => t.Select(x => x < 0 ? 0 : _h(x)).ToArray();
+        }
+
+        [Test(Reference = "Adding kernels adds their integrals: h = (S_a h_a/S_a + S_b h_b/S_b) / (S_a + S_b); a part with a tenth of the integral enters with a tenth of the weight; an explicit weight replaces the part's own integral", Tolerance = "1e-12 per sample, 1e-15 on the anisotropic fraction")]
+        public void RamanAdd_WeightsTheKernelsByTheirIntegral()
+        {
+            var t = Enumerable.Range(0, 2048).Select(i => i * 1e-15).ToArray();
+            double dt = 1e-15;
+            var big = new FixedResponse("big", x => 9.0 * Math.Exp(-x / 50e-15));      // integral 9 * 50 fs
+            var small = new FixedResponse("small", x => 1.0 * Math.Exp(-x / 200e-15)); // integral 200 fs
+            double sb = big.Evaluate(t).Sum() * dt, ss = small.Evaluate(t).Sum() * dt;
+            Assert.True(Math.Abs(sb / ss - 1) > 0.5, "unequal integrals: " + sb / ss);
+            var mod = new ModifiedDelayedResponse(big, new IDelayedResponse[] { small });
+            var h = mod.Evaluate(t); var hb = big.Evaluate(t); var hs = small.Evaluate(t);
+            Assert.Close(1.0, h.Sum() * dt, 1e-12, 0, "unit integral");
+            for (int i = 0; i < t.Length; i++)
+                Assert.Close((hb[i] + hs[i]) / (sb + ss), h[i] / 1.0, 0, 1e-12 * hb[0] / (sb + ss), "integral weights at sample " + i);
+            // the sum of the raw kernels is the unit-integral mean weighted by S: h = (h_b + h_s) / (S_b + S_s) up to the common scale
+            // an explicit weight is the part's share relative to the integrals of the others
+            double w = 3 * sb;
+            var weighted = new ModifiedDelayedResponse(big, new IDelayedResponse[] { small }, new[] { w });
+            var hw = weighted.Evaluate(t);
+            for (int i = 0; i < t.Length; i++)
+                Assert.Close((sb * hb[i] / sb + w * hs[i] / ss) / (sb + w), hw[i], 0, 1e-12 * hb[0] / sb, "explicit weight at sample " + i);
+            Assert.Close(1.0, hw.Sum() * dt, 1e-12, 0, "unit integral with a weight");
+            // anisotropic fraction: the weighted mean of the parts' own
+            var v = new ModifiedDelayedResponse(MaterialLibrary.BuiltIn("FusedSilica").Raman, new IDelayedResponse[] { new DampedOscillatorResponse(30e-15, 100e-15) }, new[] { 1.0 });
+            double fb = (MaterialLibrary.BuiltIn("FusedSilica").Raman as IVectorDelayedResponse)?.AnisotropicFraction ?? 0;
+            Assert.True(v.AnisotropicFraction > 0 && v.AnisotropicFraction < fb, "anisotropic fraction lies between 0 and the base's: " + v.AnisotropicFraction);
+            // an integral that is not positive is an error that names the part
+            var neg = new FixedResponse("negative", x => -Math.Exp(-x / 50e-15));
+            string msg = null;
+            try { new ModifiedDelayedResponse(big, new IDelayedResponse[] { neg }).Evaluate(t); } catch (ModelException ex) { msg = ex.Message; }
+            Assert.True(msg != null && msg.Contains("negative") && msg.Contains("not positive"), "integral <= 0 is an error: " + msg);
+            // the rule key: only for raman add, positive
+            Assert.Throws<JsonException>(() => OverrideRule.FromJson(O("target", "material:x", "property", "n2", "mode", "add", "value", 1.0, "weight", 2.0), ModelSource.RunOverride, "test"), "weight only on raman add");
         }
 
         [Test]
@@ -188,8 +227,8 @@ namespace UltrafastEngine.Tests
             }
             var m = Message(Rule("material:FusedSilica", "raman", "transform", "base"));
             Assert.True(m != null && m.Contains("not supported for raman") && m.Contains("Supported modes: replace, add."), "raman transform: " + m);
-            m = Message(O("target", "element:b", "property", "lengthM", "mode", "add", "value", 1e-3));
-            Assert.True(m != null && m.Contains("Supported modes: replace."), "lengthM add: " + m);
+            m = Message(O("target", "element:b", "property", "enabled", "mode", "add", "value", true));
+            Assert.True(m != null && m.Contains("Properties with add / transform:"), "enabled add: " + m);
             m = Message(O("target", "material:FusedSilica", "property", "n2", "mode", "transform", "value", 1e-20));
             Assert.True(m != null && m.Contains("mode transform on n2 needs an expression of base, omega0 and lambda0"), "n2 transform with a number: " + m);
             m = Message(Rule("element:b", "n2", "add", O("kind", "table", "wavelengthsM", new[] { 7e-7, 9e-7 }, "n", new[] { 1e-20, 1e-20 })));

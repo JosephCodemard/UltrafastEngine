@@ -145,6 +145,163 @@ every nonlinear element. They are a list under `"overrides"` in the system file 
 * **Unmatched rules** give a warning: `Override element:typo / n2 (...) matched nothing.`, or `material not used in this
   system` for a material rule.
 
+### Overridable properties
+<span id="overridable-properties"></span>
+
+Every number an element reads from its own keys can be changed by a rule in `replace`, `add` or `transform` mode
+(`add` takes a number or an expression, `transform` an expression of `base`, `omega0` and `lambda0`). An integer
+property (a count of photons, for example) accepts only whole results: `3 * 1.5` is an error that names the rule.
+The table lists the properties; a rule on a name that is not in it is an error that lists the valid names.
+
+<!-- overridable-properties:start -->
+
+| Property | Where | Unit | Whole number | Modes |
+|---|---|---|---|---|
+| `airPathM` | bulk, dispersion, gap | m | no | replace, add, transform |
+| `angleDeg` | rotator | deg | no | replace, add, transform |
+| `angleRad` | rotator | rad | no | replace, add, transform |
+| `aoiDeg` | beamSplitter, chirpedMirror, dichroic, ... (10 types) | deg | no | replace, add, transform |
+| `aoiRad` | beamSplitter, chirpedMirror, dichroic, ... (9 types) | rad | no | replace, add, transform |
+| `apexDeg` | prism | deg | no | replace, add, transform |
+| `axisDeg` | polarizer, thinFilmPolarizer, waveplate | deg | no | replace, add, transform |
+| `axisRad` | polarizer, thinFilmPolarizer, waveplate | rad | no | replace, add, transform |
+| `bandPosition` | thinFilmPolarizer | - | no | replace, add, transform |
+| `beamRadiusM` | wavefront | m | no | replace, add, transform |
+| `bounces` | chirpedMirror | - | yes | replace, add, transform |
+| `cavityLengthM` | oscillator | m | no | replace, add, transform |
+| `cellsX` | modulator | - | yes | replace, add, transform |
+| `cellsY` | modulator | - | yes | replace, add, transform |
+| `charge` | mask | - | yes | replace, add, transform |
+| `clearApertureM` | grating, interface, mirror | m | no | replace, add, transform |
+| `coneAngleRad` | mask | rad | no | replace, add, transform |
+| `conicConstant` | grating, interface, mirror | - | no | replace, add, transform |
+| `count` | mask | - | yes | replace, add, transform |
+| `crosstalkSigmaCells` | modulator | - | no | replace, add, transform |
+| `decenterXM` | aperture, grating, interface, ... (8 types) | m | no | replace, add, transform |
+| `decenterYM` | aperture, grating, interface, ... (8 types) | m | no | replace, add, transform |
+| `deffPmPerV` | crystal | pm/V | no | replace, add, transform |
+| `delayS` | delay, measuredField | s | no | replace, add, transform |
+| `designWavelengthM` | faradayRotator, mask, modulator, ... (5 types) | m | no | replace, add, transform |
+| `direction` | faradayRotator | - | no | replace, add, transform |
+| `edgeWavelengthM` | dichroic | m | no | replace, add, transform |
+| `edgeWidthM` | dichroic | m | no | replace, add, transform |
+| `effectiveAreaM2` | fiber | m^2 | no | replace, add, transform |
+| `effectiveIndex` | fiber | - | no | replace, add, transform |
+| `efficiency` | gratingPair | - | no | replace, add, transform |
+| `energyJ` | measuredField | J | no | replace, add, transform |
+| `extinctionRatio` | polarizer | - | no | replace, add, transform |
+| `fR` | bulk, faradayRotator, gap, ... (6 types) | - | no | replace, add, transform |
+| `fieldT` | faradayRotator | T | no | replace, add, transform |
+| `fieldTesla` | faradayRotator | T | no | replace, add, transform |
+| `fillFactor` | modulator | - | no | replace, add, transform |
+| `focalLengthM` | grating, interface, lens, ... (6 types) | m | no | replace, add, transform |
+| `focalLengthXM` | lens, wavefront | m | no | replace, add, transform |
+| `focalLengthYM` | lens, wavefront | m | no | replace, add, transform |
+| `fodFs4` | chirpedMirror, dispersion | fs^4 | no | replace, add, transform |
+| `fodS4` | chirpedMirror, dispersion | s^4 | no | replace, add, transform |
+| `gainDbPerM` | fiber | dB/m | no | replace, add, transform |
+| `gapTransmission` | modulator | - | no | replace, add, transform |
+| `gddFs2` | chirpedMirror, dispersion, leakMirror, oscillator | fs^2 | no | replace, add, transform |
+| `gddS2` | chirpedMirror, dispersion, oscillator | s^2 | no | replace, add, transform |
+| `groupDelayAtCarrierS` | dispersion | s | no | replace, add, transform |
+| `halfWidthXM` | aperture | m | no | replace, add, transform |
+| `halfWidthYM` | aperture | m | no | replace, add, transform |
+| `heightM` | mask | m | no | replace, add, transform |
+| `kerrAnisotropy` | bulk, faradayRotator, gap, ... (6 types) | - | no | replace, add, transform |
+| `kerrAzimuthDeg` | bulk, faradayRotator, gap, ... (6 types) | deg | no | replace, add, transform |
+| `leakGddFs2` | leakMirror | fs^2 | no | replace, add, transform |
+| `lengthM` | bulk, crystal, delay, ... (8 types) | m | no | replace, add, transform |
+| `linesPerM` | grating, gratingPair, interface, mirror | 1/m | no | replace, add, transform |
+| `linesPerMm` | grating, gratingPair, interface, mirror | 1/mm | no | replace, add, transform |
+| `lossPerRoundTrip` | oscillator | - | no | replace, add, transform |
+| `modeFieldDiameterM` | fiber | m | no | replace, add, transform |
+| `n2` | bulk, crystal, faradayRotator, ... (8 types) | m^2/W | no | replace, add, transform |
+| `offsetXM` | delay, modulator | m | no | replace, add, transform |
+| `offsetYM` | delay, modulator | m | no | replace, add, transform |
+| `order` | aperture, grating, gratingPair, ... (6 types) | - | yes | replace, add, transform |
+| `outputCoupler` | oscillator | - | no | replace, add, transform |
+| `outsideTransmission` | modulator | - | no | replace, add, transform |
+| `pairs` | thinFilmPolarizer | - | yes | replace, add, transform |
+| `passes` | amplifier, gratingPair | - | yes | replace, add, transform |
+| `pathM` | prism | m | no | replace, add, transform |
+| `phaseWrapRad` | modulator | rad | no | replace, add, transform |
+| `pitchXM` | modulator | m | no | replace, add, transform |
+| `pitchYM` | modulator | m | no | replace, add, transform |
+| `planeOfIncidenceDeg` | beamSplitter, chirpedMirror, dichroic, ... (11 types) | deg | no | replace, add, transform |
+| `plateThicknessM` | waveplate | m | no | replace, add, transform |
+| `polarizationAxisDeg` | crystal | deg | no | replace, add, transform |
+| `quantisationLevels` | modulator | - | yes | replace, add, transform |
+| `radiusM` | aperture, wavefront | m | no | replace, add, transform |
+| `radiusOfCurvatureM` | grating, interface, mirror | m | no | replace, add, transform |
+| `ramanFraction` | fiber | - | no | replace, add, transform |
+| `referenceWavelengthM` | chirpedMirror, dispersion, fiber, ... (5 types) | m | no | replace, add, transform |
+| `reflectance` | chirpedMirror | - | no | replace, add, transform |
+| `reflectanceP` | thinFilmPolarizer | - | no | replace, add, transform |
+| `reflectanceS` | thinFilmPolarizer | - | no | replace, add, transform |
+| `reflectedThicknessM` | beamSplitter, polarizingSplitter | m | no | replace, add, transform |
+| `reflectivity` | beamSplitter | - | no | replace, add, transform |
+| `reflectivityS` | polarizingSplitter | - | no | replace, add, transform |
+| `repRateHz` | oscillator | Hz | no | replace, add, transform |
+| `retardanceWaves` | waveplate | waves | no | replace, add, transform |
+| `rippleGddFs2` | chirpedMirror | fs^2 | no | replace, add, transform |
+| `rippleGddS2` | chirpedMirror | s^2 | no | replace, add, transform |
+| `ripplePeriodNm` | chirpedMirror | nm | no | replace, add, transform |
+| `ripplePeriodRadPerS` | chirpedMirror | rad/s | no | replace, add, transform |
+| `ripplePeriodThz` | chirpedMirror | THz | no | replace, add, transform |
+| `ripplePhaseRad` | chirpedMirror | rad | no | replace, add, transform |
+| `rotationDeg` | faradayRotator | deg | no | replace, add, transform |
+| `rotationRad` | modulator | rad | no | replace, add, transform |
+| `roughnessRmsM` | grating, interface, mirror | m | no | replace, add, transform |
+| `seedEnergyJ` | oscillator | J | no | replace, add, transform |
+| `semiDiameterM` | grating, interface, mirror | m | no | replace, add, transform |
+| `separationM` | gratingPair, mask | m | no | replace, add, transform |
+| `shockTimeS` | fiber | s | no | replace, add, transform |
+| `softRadiusM` | aperture | m | no | replace, add, transform |
+| `spectralMargin` | crystal | - | no | replace, add, transform |
+| `spmRadPerW` | oscillator | rad/W | no | replace, add, transform |
+| `temperatureC` | crystal | degC | no | replace, add, transform |
+| `thicknessM` | lens, ndFilter, plate, ... (6 types) | m | no | replace, add, transform |
+| `tiltXRad` | delay | rad | no | replace, add, transform |
+| `tiltYRad` | delay | rad | no | replace, add, transform |
+| `todFs3` | chirpedMirror, dispersion, oscillator | fs^3 | no | replace, add, transform |
+| `todS3` | chirpedMirror, dispersion, oscillator | s^3 | no | replace, add, transform |
+| `transmission` | faradayRotator, leakMirror, polarizer | - | no | replace, add, transform |
+| `transmissionP` | polarizingSplitter, thinFilmPolarizer | - | no | replace, add, transform |
+| `transmissionS` | thinFilmPolarizer | - | no | replace, add, transform |
+| `transmittedThicknessM` | beamSplitter, polarizingSplitter | m | no | replace, add, transform |
+| `verdetPoleWavelengthM` | faradayRotator | m | no | replace, add, transform |
+| `verdetRadPerTM` | faradayRotator | rad/(T m) | no | replace, add, transform |
+| `wedgeDeg` | bulk, crystal, faradayRotator, ... (7 types) | deg | no | replace, add, transform |
+| `widthM` | mask | m | no | replace, add, transform |
+| `zeroOrderLeak` | modulator | - | no | replace, add, transform |
+| `ionization.bandGapEv` | ionization (solids) | eV | no | replace, add, transform |
+| `ionization.collisionTimeS` | ionization | s | no | replace, add, transform |
+| `ionization.effectiveMass` | ionization (solids) | m_e | no | replace, add, transform |
+| `ionization.electronDensityM3` | ionization | 1/m^3 | no | replace, add, transform |
+| `ionization.ionizationEv` | ionization (gases) | eV | no | replace, add, transform |
+| `ionization.neutralDensityM3` | ionization | 1/m^3 | no | replace, add, transform |
+| `ionization.photons` | ionization (mpi model) | - | yes | replace, add, transform |
+| `ionization.recombinationBetaM3PerS` | ionization (gases) | m^3/s | no | replace, add, transform |
+| `ionization.recombinationTimeS` | ionization | s | no | replace, add, transform |
+| `ionization.sigmaK` | ionization (mpi model) | 1/s per (W/m^2)^K | no | replace, add, transform |
+| `ionization.zEff` | ionization (gases) | - | no | replace, add, transform |
+| `lidt.fluenceJPerCm2` | lidt | J/cm^2 | no | replace, add, transform |
+| `lidt.pulseDurationS` | lidt | s | no | replace, add, transform |
+| `bandGapEv` | target `material:NAME` (solids; a gas is an error (use ionizationEv)) | eV | no | replace, add, transform |
+| `collisionTimeS` | target `material:NAME` (solids) | s | no | replace, add, transform |
+| `effectiveMass` | target `material:NAME` (solids) | m_e | no | replace, add, transform |
+| `neutralDensityM3` | target `material:NAME` (solids) | 1/m^3 | no | replace, add, transform |
+| `recombinationTimeS` | target `material:NAME` (solids) | s | no | replace, add, transform |
+
+<!-- overridable-properties:end -->
+
+Nested numbers are written with their object, `ionization.sigmaK` or `lidt.fluenceJPerCm2`. The material-level
+`bandGapEv`, `effectiveMass`, `neutralDensityM3`, `collisionTimeS` and `recombinationTimeS` change the catalogue
+values of a solid (a gas has none and gives an error). Counts, seeds and solver settings, the numbers inside
+gain pump, inversion and fibre rate-equation objects, and the carrier objects of nonlinear coatings are set in the
+element itself, not overridden. Model parameters (for example those of an acousto-optic filter or a spatial light
+modulator) belong to their model and are overridden by replacing the model.
+
 ### Modes
 <span id="mode"></span>
 
@@ -510,7 +667,7 @@ may also list the lower-priority candidates it shadowed (`shadowed`) and, for a 
   transform mode, and a real-only transform keeps k (1e-12); an n2 `add` multiplies the B-integral by (n2 + dn2)/n2 (1e-12,
   fixed steps and grid at B ≈ 0.1 rad) and equals a material written with n2 + dn2 exactly; `transform "base"` on three
   field profiles equals no override in a spatial run (1e-15 of the field); an added absorption on an element without a
-  profile starts from 0 (exp(−αL), 1e-12); an added Raman kernel has unit integral and is the mean of the parts
+  profile starts from 0 (exp(−αL), 1e-12); an added Raman kernel has unit integral and is the sum of the parts weighted by their integrals
   (1e-12); unsupported combinations are errors (`OverrideModeExtendedTests`).
 * Signals: a constant signal equals the constant written in the override (index, attenuation, n2, absorption profile,
   1e-15 of the field); V(t) = a + bt as a table, an expression, a model function and a C# `ArrayCallback` agree to
@@ -572,7 +729,7 @@ may also list the lower-priority candidates it shadowed (`shadowed`) and, for a 
   `perPass` and `byElement` signals are errors there.
 * n2 has no frequency dependence across one pulse: an n2 rule gives one number per element (it may depend on
   `lambda0`).
-* A `raman` rule in `add` mode mixes the kernels with equal weight; it cannot set their relative strength.
+* A `raman` rule in `add` mode weights each kernel by its integral (the base kernel and the added one), so a band with a tenth of the integral of the base enters with a tenth of the weight; the optional `"weight"` key of the rule sets the share of the added kernel instead. The sum has unit integral again, and a kernel with an integral that is not positive is an error.
 * An index rule whose real part reads `k_engine` sees k = 0 in the smooth part of an index with narrow lines (the frame
   reference only).
 * A material override does not reach the gas that `environment` or a gap's own `air` block puts in an element.

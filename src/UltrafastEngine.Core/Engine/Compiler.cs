@@ -703,6 +703,24 @@ namespace UltrafastEngine.Engine
                     foreach (var r in rules) WarnModifier(c, r, "material " + (m.Name ?? name), desc);
                 }
             }
+            // plasma inputs of a solid (bandGapEv, effectiveMass, neutralDensityM3, collisionTimeS, recombinationTimeS): add / transform on the
+            // catalogue value (the replace rules were applied above); a material without band-gap data has no base for them
+            foreach (var key in MaterialLibrary.IonizationKeys)
+            {
+                var rules = c.Ov.FindModifiers("material", name, null, key);
+                if (rules.Count == 0) continue;
+                var d = MaterialLibrary.IonizationCopy(m, key);
+                if ((m.Ionization ?? SolidIonizationData.For(m.Name)) == null && !m.Provenance.ContainsKey(key))
+                    throw new ModelException(rules[0].Origin + ": mode " + OverrideRule.ModeName(rules[0].Mode) + " on " + key + " of material " + (m.Name ?? name) + " needs a base value, and the material has no ionization data in the catalogue. Use mode replace with the number (plus bandGapEv, effectiveMass and neutralDensityM3).");
+                double w0 = c.Out.RequestedOmega0 > 0 ? c.Out.RequestedOmega0 : c.Omega0;
+                double v = ScalarModifiers.Resolve(MaterialLibrary.GetIonization(d, key), rules, w0, c.Reg, null, out string how);
+                CheckWhole(key, v, rules.Last(), "material " + name);
+                MaterialLibrary.SetIonization(d, key, v);
+                m.Ionization = d;
+                var top = rules.Last();
+                m.Provenance[key] = (v.ToString("G6", CultureInfo.InvariantCulture) + " (" + how + ")", top.Source, string.Join("; ", rules.Select(r => r.Origin)));
+                foreach (var r in rules) WarnModifier(c, r, "material " + (m.Name ?? name), key + " = " + v.ToString("G6", CultureInfo.InvariantCulture) + " (" + how + ")");
+            }
             // raman in add mode: the added kernels and the material's own, each at unit integral, averaged (fR stays the material's)
             {
                 var rules = c.Ov.FindModifiers("material", name, null, "raman");
@@ -729,14 +747,14 @@ namespace UltrafastEngine.Engine
         /// <summary>A Raman response with add-mode responses (<see cref="ModifiedDelayedResponse"/>).</summary>
         private static IDelayedResponse AddDelayedResponses(Ctx c, IDelayedResponse b, IReadOnlyList<OverrideRule> rules)
         {
-            var added = new List<IDelayedResponse>();
+            var added = new List<IDelayedResponse>(); var weights = new List<double>();
             foreach (var r in rules)
             {
                 if (r.Model == null || r.RawValue.Kind == JsonKind.Bool) throw new ModelException(r.Origin + ": mode add on raman needs a delayed-response model (for example {\"kind\": \"dampedOscillator\", ...}).");
                 var h = c.Reg.Create<IDelayedResponse>("delayedResponse", r.Model) ?? throw new ModelException(r.Origin + ": mode add on raman needs a delayed-response model with a kernel; kind " + r.Model.Kind + " has none.");
-                added.Add(h);
+                added.Add(h); weights.Add(r.Weight);
             }
-            return added.Count == 0 ? b : new ModifiedDelayedResponse(b, added);
+            return added.Count == 0 ? b : new ModifiedDelayedResponse(b, added, weights);
         }
 
         /// <summary>A scalar element property with the add / transform rules of that element applied (n2; the carrier of the element).</summary>
@@ -746,10 +764,72 @@ namespace UltrafastEngine.Engine
             var rules = c.Ov.FindModifiers("element", e.Id, e.Type, property);
             if (rules.Count == 0) return value;
             value = ScalarModifiers.Resolve(value, rules, c.Omega0, c.Reg, e.Id, out how);
+            CheckWhole(property, value, rules.Last(), e.Id);
             var top = rules.Last();
             if (top.Source > src) src = top.Source;
             foreach (var r in rules) WarnModifier(c, r, "element " + e.Id, value.ToString("G6", CultureInfo.InvariantCulture) + " (" + how + ")");
             return value;
+        }
+
+        /// <summary>The engine's own value of a plasma input of a material (for add / transform on "ionization.KEY"): the material's data
+        /// (catalogue) for a solid, NaN where there is none.</summary>
+        private static double IonizationBase(Material m, string key)
+        {
+            if (m.IsGas) return double.NaN;
+            var d = m.Ionization ?? SolidIonizationData.For(m.Name);
+            if (d == null) return double.NaN;
+            switch (key)
+            {
+                case "bandGapEv": return d.BandGapEv;
+                case "effectiveMass": return d.EffectiveMass;
+                case "neutralDensityM3": return d.NeutralDensityM3;
+                case "collisionTimeS": return d.CollisionTimeS;
+                case "recombinationTimeS": return d.RecombinationTimeS;
+                default: return double.NaN;
+            }
+        }
+
+        /// <summary>An integer property (a count, a photon number) must stay a whole number after add / transform rules.</summary>
+        private static void CheckWhole(string property, double value, OverrideRule rule, string where)
+        {
+            if (!OverridableProperties.IsInteger(property)) return;
+            if (double.IsNaN(value) || double.IsInfinity(value) || value != Math.Floor(value))
+                throw new ModelException(rule.Origin + ": " + property + " of " + where + " is a whole number, but the " + OverrideRule.ModeName(rule.Mode) + " rule gives "
+                    + value.ToString("R", CultureInfo.InvariantCulture) + ". Change the expression so that the result is an integer (round(...)).");
+        }
+
+        /// <summary>Overridable numbers of a nested object of an element ("ionization", "lidt"): the replace rules and the add / transform rules on
+        /// the dotted names ("ionization.sigmaK") applied to a copy of <paramref name="obj"/>. A key the object does not hold takes
+        /// <paramref name="baseOf"/> (the engine's own value, or NaN when it has none: add / transform then ask for the key to be written).</summary>
+        private static JsonObject OverlayNested(Ctx c, SystemElement e, JsonObject obj, string prefix, Func<string, double> baseOf)
+        {
+            JsonObject copy = null;
+            foreach (var key in OverridableProperties.KeysOf(prefix))
+            {
+                string prop = prefix + "." + key;
+                var rep = Find(c, e, prop);
+                var mods = c.Ov.FindModifiers("element", e.Id, e.Type, prop);
+                if (rep == null && mods.Count == 0) continue;
+                if (copy == null) { copy = new JsonObject(); if (obj != null) foreach (var kv in obj) copy.Set(kv.Key, kv.Value); }
+                double v;
+                if (rep != null) v = rep.RawValue.AsDouble();
+                else if (copy.Has(key)) v = copy.GetDouble(key, double.NaN);
+                else
+                {
+                    v = baseOf != null ? baseOf(key) : double.NaN;
+                    if (double.IsNaN(v)) throw new ModelException(mods[0].Origin + ": mode " + OverrideRule.ModeName(mods[0].Mode) + " on " + prop + " of element " + e.Id + " needs a base value: the engine has none for it. Write \"" + key + "\" in the " + prefix + " object, or use mode replace.");
+                }
+                var src = rep?.Source ?? ModelSource.SystemData;
+                if (mods.Count > 0)
+                {
+                    v = ScalarModifiers.Resolve(v, mods, c.Omega0, c.Reg, e.Id, out var how);
+                    CheckWhole(prop, v, mods.Last(), "element " + e.Id);
+                    foreach (var r in mods) WarnModifier(c, r, "element " + e.Id, prop + " = " + v.ToString("G6", CultureInfo.InvariantCulture) + " (" + how + ")");
+                }
+                else CheckWhole(prop, v, rep, "element " + e.Id);
+                copy.Set(key, v);
+            }
+            return copy ?? obj;
         }
 
         /// <summary>A position-dependent field of an element (indexProfile, absorptionProfile, n2Scale, dopingProfile): the winning replace
@@ -1496,11 +1576,12 @@ namespace UltrafastEngine.Engine
             // cubic anisotropy of the electronic Kerr response: element > override > material; orientation from the element
             var kar = Find(c, e, "kerrAnisotropy");
             med.KerrAnisotropy = kar != null ? kar.RawValue.AsDouble() : e.Json.Has("kerrAnisotropy") ? e.Json.GetDouble("kerrAnisotropy", 0) : m.KerrAnisotropy;
+            { var karSrc = ModelSource.SystemData; med.KerrAnisotropy = ResolveScalar(c, e, "kerrAnisotropy", med.KerrAnisotropy, ref karSrc, out _); }   // add / transform rules
             if (med.KerrAnisotropy != 0)
             {
-                med.CubicAxes = CubicAxesInLab(e.Json.GetDoubleArray("kerrCutAxis"), e.Json.GetDouble("kerrAzimuthDeg", 0), e.Id);
+                med.CubicAxes = CubicAxesInLab(e.Json.GetDoubleArray("kerrCutAxis"), Num(c, e, "kerrAzimuthDeg", 0), e.Id);
                 c.Out.Provenance.Record("element:" + e.Id, "kerrAnisotropy", string.Format(CultureInfo.InvariantCulture, "sigma = {0:G4}, cut {1}, azimuth {2:G4} deg", med.KerrAnisotropy,
-                    e.Json.Has("kerrCutAxis") ? "[" + string.Join(" ", e.Json.GetDoubleArray("kerrCutAxis").Select(x => x.ToString("G4", CultureInfo.InvariantCulture))) + "]" : "[0 0 1]", e.Json.GetDouble("kerrAzimuthDeg", 0)),
+                    e.Json.Has("kerrCutAxis") ? "[" + string.Join(" ", e.Json.GetDoubleArray("kerrCutAxis").Select(x => x.ToString("G4", CultureInfo.InvariantCulture))) + "]" : "[0 0 1]", Num(c, e, "kerrAzimuthDeg", 0)),
                     kar?.Source ?? (e.Json.Has("kerrAnisotropy") ? ModelSource.SystemData : ModelSource.MaterialDefault), kar?.Origin ?? (e.Json.Has("kerrAnisotropy") ? "element " + e.Id : "material " + m.Name));
             }
             var rr = Find(c, e, "raman");
@@ -1522,7 +1603,8 @@ namespace UltrafastEngine.Engine
                 med.RamanFraction = rr.Model.Json.GetDouble("fR", !double.IsNaN(MaterialLibrary.DefaultRamanFraction(rr.Model.Kind)) ? MaterialLibrary.DefaultRamanFraction(rr.Model.Kind) : med.RamanFraction);
                 if (med.Raman == null) med.RamanFraction = 0;
             }
-            if (e.Json.Has("fR") && med.Raman != null) med.RamanFraction = e.Json.GetDouble("fR", med.RamanFraction);   // the element's own Raman fraction
+            if ((e.Json.Has("fR") || Find(c, e, "fR") != null || c.Ov.FindModifiers("element", e.Id, e.Type, "fR").Count > 0) && med.Raman != null)
+                med.RamanFraction = Num(c, e, "fR", med.RamanFraction);   // the element's own Raman fraction
             {
                 var ramanAdds = c.Ov.FindModifiers("element", e.Id, e.Type, "raman");   // add-mode Raman responses of this element (fR unchanged)
                 if (ramanAdds.Count > 0)
@@ -1564,10 +1646,12 @@ namespace UltrafastEngine.Engine
             bool ionOn = ionV != null && !ionV.IsNull && (ionV.Kind == JsonKind.Object || (ionV.Kind == JsonKind.Bool && ionV.AsBool()));
             if (ionOn && c.Run.Physics.Nonlinear)
             {
-                var pr = PlasmaResponse.For(m, c.Omega0, ionV.Kind == JsonKind.Object ? ionV.AsObject() : null, out _);
+                // the numbers of the object can be overridden one by one (rules on "ionization.sigmaK", "ionization.bandGapEv", ...)
+                var ionObj = OverlayNested(c, e, ionV.Kind == JsonKind.Object ? ionV.AsObject() : null, "ionization", key => IonizationBase(m, key));
+                var pr = PlasmaResponse.For(m, c.Omega0, ionObj, out _);
                 med.ExtraResponses.Add(pr);
                 c.Out.Provenance.Record("element:" + e.Id, "ionization", pr.Description, ionOv?.Source ?? ModelSource.SystemData, ionOv?.Origin ?? (e.Json.Has("ionization") ? "system file" : "run spec physics.ionization"));
-                ReportIonizationCatalogue(c, e, m, ionV.Kind == JsonKind.Object ? ionV.AsObject() : null);
+                ReportIonizationCatalogue(c, e, m, ionObj);
             }
 
             bool wantNl = c.Run.Physics.Nonlinear && Bool(c, e, "nonlinear", !isGap) && med.IsActive && ce.LengthM > 0; // gaps are linear unless asked
@@ -1906,7 +1990,14 @@ namespace UltrafastEngine.Engine
             AddCoatingRipple(c, e, ce);
             double scatterDelay = substrateSpec != null && ce.Satellites.Count > 0 ? ce.Satellites[0].DelayS : 0.0;
             AddDelayedScatter(c, e, ce, scatterDelay, ce.Post, new SurfaceGeometry { Before = before, After = after, Aoi = aoi, Mode = mode });
-            ce.Surface.Lidt = e.Json.Has("lidt") ? LidtSpec.FromJson(e.Json.GetObject("lidt")) : coating?.Lidt ?? (mode == "refract" ? after.Lidt : null) ?? before.Lidt;
+            {
+                var lidt = e.Json.Has("lidt") ? LidtSpec.FromJson(e.Json.GetObject("lidt")) : coating?.Lidt ?? (mode == "refract" ? after.Lidt : null) ?? before.Lidt;
+                // rules on "lidt.fluenceJPerCm2" / "lidt.pulseDurationS" change the threshold one number at a time (the inherited one is the base)
+                var lidtBase = e.Json.Has("lidt") ? e.Json.GetObject("lidt") : lidt?.ToJson();
+                var lidtOver = OverlayNested(c, e, lidtBase, "lidt",
+                    key => lidt == null ? double.NaN : key == "fluenceJPerCm2" ? lidt.FluenceJPerM2 / 1e4 : key == "pulseDurationS" ? lidt.ReferencePulseDurationS : double.NaN);
+                ce.Surface.Lidt = ReferenceEquals(lidtOver, lidtBase) ? lidt : LidtSpec.FromJson(lidtOver);
+            }
             // curved mirror / focal length: acts on a carried transverse profile (spatial elements downstream)
             double roc = Num(c, e, "radiusOfCurvatureM", double.NaN);
             bool conicGiven = ReadMirrorConic(c, e, mode, roc, aoi0, out double mirrorKappa);

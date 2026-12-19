@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1397 tests** in 152 classes. **1058** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1407 tests** in 153 classes. **1068** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -116,7 +116,8 @@ Every C# test of the engine: **1397 tests** in 152 classes. **1058** of them che
 | [Fitting plugin: nonlinear operators (kerr, freeCarriers)](#nonlinearoperatortests) | `NonlinearOperatorTests` | 6 | 5 |
 | [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 5 | 5 |
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 11 | 8 |
-| [Overrides: complex index, n2, field profiles and Raman in add / transform mode](#overridemodeextendedtests) | `OverrideModeExtendedTests` | 6 | 5 |
+| [Overrides: every numeric element key is overridable or on the reasoned allow-list](#overridablepropertiestests) | `OverridablePropertiesTests` | 9 | 9 |
+| [Overrides: complex index, n2, field profiles and Raman in add / transform mode](#overridemodeextendedtests) | `OverrideModeExtendedTests` | 7 | 6 |
 | [Overrides: modes add and transform on index and attenuation](#overridemodetests) | `OverrideModeTests` | 9 | 6 |
 | [Pedestal decomposition](#pedestaldecompositiontests) | `PedestalDecompositionTests` | 9 | 9 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
@@ -2002,6 +2003,22 @@ Regressions from the open-bug sweep.
 | `SpectrumArrays_AreInGridUnits_AndTheLabelsSayHowToConvert` | Parseval for the engine's unnormalised DFT: E = sum \|A_k\|^2 dt / N = (1/2 pi) integral \|A dt\|^2 d omega; output_ax_* / output_spectrum are in grid units, not sqrt(W) and not per unit omega | 1e-9 |
 | `TiltedPlate_WithoutBeam_HasTheRefractedColoursGdd_AndMatchesTheTrackedBeam` | plane-wave phase of a tilted plate: k_z d with k_z = (w/c) sqrt(n^2 - sin^2 theta), plus the air path to the plane normal to the beam | 1e-4 |
 
+## OverridablePropertiesTests
+
+Overrides: every numeric element key is overridable or on the reasoned allow-list.
+
+| test | reference | tolerance |
+|---|---|---|
+| `EveryNumericElementKey_IsReadThroughTheOverrideLookup_OrOnTheAllowList` | completeness: every numeric key of a core element in the schema is read through the override lookup (Compiler.Num / ResolveScalar) or sits on the allow-list with a reason; nothing silently matches nothing | exact |
+| `IntegerKey_NonWholeResult_IsAnError` | an integer property takes whole numbers only: 3 + 1 = 4 is accepted, 3 * 1.5 = 4.5 is an error that names the rule | exact |
+| `LayerN2_Add_EqualsTheCoatingWrittenWithTheSum` | per-layer n2: a layer rule adding dn2 to the H layers of a nonlinear mirror coating equals the coating written with n2_H + dn2 (same code path, so the B-integral and the output field agree to rounding); the Kerr phase is linear in the layer n2 | 1e-12 relative on B and on the peak field |
+| `MaterialIonizationKey_AddTransform_AndGasIsAnError` | material-level band gap etc.: add / transform act on the catalogue value; a gas has no solid ionization data and is an error | 1e-12 |
+| `ModelsPage_TableMatchesTheOverridableList` | docs/reference/models.md lists every overridable property between the markers; the table is generated from the list the tests use | exact |
+| `NestedIonizationKey_ChangesThePlasmaResponse` | ionization.* on an element: a replace is the number, add is base + value to 1e-12 (the catalogue base for a solid), transform is f(base) to 1e-15; the plasma response reads it | 1e-12 add, 1e-15 replace and transform |
+| `NestedLidtKey_ChangesTheSurfaceThreshold` | lidt.fluenceJPerCm2 on a mirror: replace, add (base + value) and transform (f(base)) change the surface's damage threshold (1 J/cm^2 = 1e4 J/m^2) | 1e-12 |
+| `NumericElementKey_ReplaceAddTransform_GiveTheExpectedNumber` | a replace, add or transform on a number gives that number: replace = the value, add = base + value, transform = f(base); the result is the engine's own number to rounding | 1e-15 replace and transform, 1e-12 add |
+| `UnknownProperty_IsAnErrorListingTheValidNames` | an unknown property in add or transform mode is an error that lists the properties that work; replace keeps its own error | exact |
+
 ## OverrideModeExtendedTests
 
 Overrides: complex index, n2, field profiles and Raman in add / transform mode.
@@ -2012,7 +2029,8 @@ Overrides: complex index, n2, field profiles and Raman in add / transform mode.
 | `FieldAdd_OnAnElementWithoutProfile_StartsFromTheNeutralValue` | Beer-Lambert exp(-alpha L) for a uniform added absorption (base 0) | 1e-12 |
 | `FieldTransform_WithBaseIdentity_EqualsNoOverride_InASpatialRun` | identity: transform "base" on indexProfile, absorptionProfile and n2Scale returns the element's own profiles | 1e-15 of the peak field |
 | `N2_AddAndTransform_ScaleTheBIntegral` | B = (omega0 / c) n2 I L for pure SPM without dispersion: linear in n2, so B(n2 + dn2) / B(n2) = (n2 + dn2) / n2 | 1e-12 |
-| `RamanAdd_GivesAUnitIntegralKernel_TheMeanOfTheParts` | kernel normalisation: every Raman kernel has unit integral on the grid; add gives (K_base + K_added) / 2 | 1e-12 |
+| `RamanAdd_GivesAUnitIntegralKernel` | kernel normalisation: every Raman kernel has unit integral on the grid; add gives the sum of the parts weighted by their integrals (see RamanAdd_WeightsTheKernelsByTheirIntegral) | 1e-12 |
+| `RamanAdd_WeightsTheKernelsByTheirIntegral` | Adding kernels adds their integrals: h = (S_a h_a/S_a + S_b h_b/S_b) / (S_a + S_b); a part with a tenth of the integral enters with a tenth of the weight; an explicit weight replaces the part's own integral | 1e-12 per sample, 1e-15 on the anisotropic fraction |
 | `UnsupportedModeOrModel_IsAnErrorThatSaysWhatWorks` | -- | -- |
 
 ## OverrideModeTests

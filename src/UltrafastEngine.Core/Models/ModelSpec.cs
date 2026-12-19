@@ -205,6 +205,8 @@ namespace UltrafastEngine.Models
         public JsonValue Layer { get; set; }
         /// <summary>"front" or "back": the face of an element whose coating a layer rule changes (null: every coating of the element).</summary>
         public string Face { get; set; }
+        /// <summary>Raman add: the share of the added kernel in the sum (NaN: its own integral), see <see cref="ModifiedDelayedResponse"/>.</summary>
+        public double Weight { get; set; } = double.NaN;
         /// <summary>Sublayers per layer for a depth profile (an expression of z_layer); 0 = automatic.</summary>
         public int Slices { get; set; }
         /// <summary>True for a rule on coating layers (it has "layer").</summary>
@@ -231,23 +233,30 @@ namespace UltrafastEngine.Models
         /// <summary>Properties that take replace and add: an added time response, filter or Raman (delayed) response.</summary>
         private static readonly string[] ReplaceAdd = { "timeResponse", "filter", "raman" };
 
-        /// <summary>The modes a property takes: index, attenuation, n2 and the fields (indexProfile, absorptionProfile, n2Scale,
-        /// dopingProfile) take replace, add and transform; timeResponse, filter and raman take replace and add; every other property
-        /// takes replace only.</summary>
+        /// <summary>The modes a property takes: index, attenuation, n2, the fields (indexProfile, absorptionProfile, n2Scale,
+        /// dopingProfile) and every overridable number (<see cref="OverridableProperties"/>) take replace, add and transform;
+        /// timeResponse, filter and raman take replace and add; every other property takes replace only.</summary>
         public static OverrideMode[] SupportedModes(string property)
         {
-            if (AllModes.Any(p => string.Equals(p, property, StringComparison.OrdinalIgnoreCase)))
+            if (AllModes.Any(p => string.Equals(p, property, StringComparison.OrdinalIgnoreCase)) || OverridableProperties.IsNumber(property))
                 return new[] { OverrideMode.Replace, OverrideMode.Add, OverrideMode.Transform };
             if (ReplaceAdd.Any(p => string.Equals(p, property, StringComparison.OrdinalIgnoreCase)))
                 return new[] { OverrideMode.Replace, OverrideMode.Add };
             return new[] { OverrideMode.Replace };
         }
 
+        private static bool IsKnownProperty(string property) =>
+            AllModes.Concat(ReplaceAdd).Any(p => string.Equals(p, property, StringComparison.OrdinalIgnoreCase)) || OverridableProperties.IsNumber(property);
+
         /// <summary>Throw a <see cref="ModelException"/> when this rule's mode is not one its property takes; the message lists the supported modes.</summary>
         public void CheckMode()
         {
             var ok = SupportedModes(Property);
             if (Array.IndexOf(ok, Mode) >= 0) return;
+            if (ok.Length == 1 && !IsKnownProperty(Property))
+                throw new ModelException("Override " + Target + " / " + Property + " (" + Origin + "): mode \"" + ModeName(Mode) + "\" needs a property that takes it, and \"" + Property
+                    + "\" is not one. Properties with add / transform: index, attenuation, extinction, n2, indexProfile, absorptionProfile, n2Scale, dopingProfile, raman (add), timeResponse (add), filter (add) and the numbers "
+                    + string.Join(", ", OverridableProperties.All.Select(p => p.Name).Distinct()) + ".");
             throw new ModelException("Override " + Target + " / " + Property + " (" + Origin + "): mode \"" + ModeName(Mode) + "\" is not supported for "
                 + Property + ". Supported modes: " + string.Join(", ", ok.Select(ModeName)) + ".");
         }
@@ -274,6 +283,13 @@ namespace UltrafastEngine.Models
                 if (f != "front" && f != "back") throw new JsonException(origin + ": face must be \"front\" or \"back\" (got \"" + o.GetString("face", "") + "\").");
                 if (!r.IsLayerRule) throw new JsonException(origin + ": \"face\" belongs to a layer rule; give \"layer\" too (the layer of that face's coating to change).");
                 r.Face = f;
+            }
+            if (o.Has("weight"))
+            {
+                double w = o.GetDouble("weight", double.NaN);
+                if (!(w > 0) || double.IsInfinity(w)) throw new JsonException(origin + ": weight must be a positive number (the share of the added Raman kernel; without it the kernel counts with its own integral).");
+                if (!string.Equals(r.Property, "raman", StringComparison.OrdinalIgnoreCase) || r.Mode != OverrideMode.Add) throw new JsonException(origin + ": \"weight\" belongs to a rule with property \"raman\" and mode \"add\".");
+                r.Weight = w;
             }
             if (o.Has("slices"))
             {
