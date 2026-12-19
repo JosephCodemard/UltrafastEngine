@@ -164,7 +164,8 @@ namespace UltrafastEngine.Transverse
                 if (_m.Rotational != null && RotationalKernel() == null) return "rotational Raman of a response without a padded kernel";
                 // WP MB4: one plasma response (photo-ionisation) runs on the device with its own kernels; the other responses need a C form
                 if (_m.ExtraResponses.OfType<Physics.PlasmaResponse>().Count() > 1) return "more than one plasma response";
-                if (_m.ExtraResponses.OfType<Physics.PlasmaResponse>().Any(p => p.Integrator == Physics.RateIntegrator.Rk4)) return Physics.RateSystem.Rk4DeviceReason;
+                var plasmaWhy = _m.ExtraResponses.OfType<Physics.PlasmaResponse>().Select(p => p.DeviceReason).FirstOrDefault(x => x != null);
+                if (plasmaWhy != null) return plasmaWhy;
                 var others = _m.ExtraResponses.Where(r => !(r is Physics.PlasmaResponse)).ToList();
                 if (others.Count > 0 && Physics.DeviceResponses.Build(others, out var why) == null) return why;
                 if (!(_b is RadialBasis) && !(_b is CartesianBasis)) return "transverse basis " + _b.Kind;

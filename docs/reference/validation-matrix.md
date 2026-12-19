@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1417 tests** in 154 classes. **1078** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1428 tests** in 155 classes. **1088** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -91,6 +91,7 @@ Every C# test of the engine: **1417 tests** in 154 classes. **1078** of them che
 | [Instrument device models: resolution, acceptance, detectors, filters](#instrumentdevicetests) | `InstrumentDeviceTests` | 8 | 3 |
 | [Instrument fixes: band edges, IAC peak, cross-correlator resolution and arms](#instrumentfixestests) | `InstrumentFixesTests` | 5 | 5 |
 | [Instruments: autocorrelators, spectrometer, compressor, polarimeter, d-scan](#instrumenttests) | `InstrumentTests` | 5 | 4 |
+| [Photo-ionisation and plasma](#ionizationrateoverridetests) | `IonizationRateOverrideTests` | 11 | 11 |
 | [Photo-ionisation and plasma](#ionizationtests) | `IonizationTests` | 17 | 15 |
 | [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 11 | 11 |
 | [Lasers: Haus master equation, absorbers, cavities, apertures, carrier-resolved χ(2)](#lasertests) | `LaserTests` | 12 | 7 |
@@ -1595,6 +1596,24 @@ Instruments: autocorrelators, spectrometer, compressor, polarimeter, d-scan.
 | `DScan_FindsGlassThatCompensatesTheChirp` | GDD of 1.5 mm fused silica at 800 nm | 2 %, 5 % |
 | `Spectrometer_AutoRange_MovesByOneBinWhenTheWingCrossesTheThreshold_TheReadingDoesNot` | the automatic spectrometer range ends where the tails beyond hold 5e-7 of the energy each (plus 8 bins and 10 %): a whole-bin quantity | axis: one grid bin; readings on a common axis 1e-4 |
 | `Spectrometer_CompressorPolarimeterEnergy` | -- | -- |
+
+## IonizationRateOverrideTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `BuiltInKindsByName_ReplaceAndAdd` | built-in kinds by name and add mode: replace with {kind: ppt} = the element's own PPT channel; add with an MPI model = base + sigma I^K | bit for bit; 1e-15 |
+| `CallbackAndTable_EqualTheExpression` | identity: a model function returning sigma I^3 = the expression sigma*I^3; a table W(I) = the expression at its nodes (and between them, a power law being straight in ln W / ln I) | 1e-15 (function, nodes); 1e-12 between nodes |
+| `ExpressionOfI_RunsOnTheDevice_AndMatchesTheCpu` | cross-check: the CPU solver; an expression of I alone is tabulated into the device plasma kernel (ln W against ln I: exact for a power law) | 1e-12 (field, energy, peak density) |
+| `ExpressionRate_GaussianPulse_GivesTheClosedFormDensity` | MPI generation without depletion by a resolved Gaussian I0 exp(-4 ln2 t^2/tau^2): rho_end = sigma_K rho_n I0^K tau sqrt(pi / (4 ln2 K)) (rectangle rule, spectrally accurate) | 1e-10 |
+| `MpiWrittenAsAnExpression_EqualsTheBuiltInRate` | identity: sigma_K I^K as an expression is the built-in MPI rate (MpiRate) | 1e-12 (peak density, output field) |
+| `RateOfTime_StaysOnTheCpu_WithANote` | the device route: a rate that reads t keeps the element on the CPU with a note naming the hook; a rate of I does not | exact |
+| `SpatialCpuRun_OneThreadEqualsFour` | determinism: the spatial CPU run with one worker thread = with four (the rate is evaluated per point, reentrant) | bit for bit |
+| `StudyCache_HitsWithAnExpression_NotWithAModelFunction` | identity: the same rate as an expression (node cache: 4 x 3 + 2 = 14 reused element runs) and as a model function (only the upstream delay reused, 3; note "callback: not cached") | 1e-12 relative |
+| `TransformBase_OnKeldyshAndPpt_IsNoOverrideBitForBit` | identity: transform with the expression base is the built-in rate (Keldysh in fused silica, PPT in argon with its birth-phase term) | bit for bit |
+| `TwiceTheBase_GivesTwiceTheDensity` | linearity of d rho/dt = W rho_n without depletion: twice the rate gives twice the density (Keldysh and PPT; rho / rho_n below 1e-8) | 1e-8 |
+| `WrongChannel_IsAnErrorListingTheChannels` | error messages: a channel the plasma does not have lists the channels; quasiStatic and channel belong to ionizationRate rules | exact |
 
 ## IonizationTests
 

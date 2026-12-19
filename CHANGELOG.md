@@ -2,6 +2,13 @@
 
 ## 1.0.0 (2026-12-04)
 
+**User ionisation rate**
+- New: override property `ionizationRate` changes a plasma channel's rate W (1/s per neutral) in bulk elements (1-D and spatial): `replace`, `add` or `transform` (`base` = the built-in rate), addressed by element, type, material or `global`, with the new rule key `channel` (a species, or a solid's material; an unknown channel is an error listing the channels). The model is a constant, a table W(I) (`intensityWPerM2`, `ratePerS`; log-log interpolation), an expression of `I`, `I_inst`, `E` (V/m, carrier-resolved only), `omega0`, `lambda0`, `n0`, `t`, `t_lab`, `x`, `y`, `z`, signals and params, a model function, or a built-in kind by name (`mpi`, `keldysh`, `ppt`, `adk`). New rule key `quasiStatic` (replace mode): the rate is a function of the instantaneous field and its power is booked at the field crests in carrier-resolved mode.
+- New: model function category `ionizationRate` (`UF_MODEL_CATEGORY_IONIZATION_RATE` 7 in `ultrafast.h`; Python `MODEL_CATEGORIES`).
+- GPU: a rate of `I` alone (params, `base`, constant signals) is tabulated into the device plasma kernel; any other user rate keeps the element on the CPU with a note naming the rule. A model function makes the element volatile (not cached). An element with a user rate is never skipped by `ionization.skipNegligible`.
+- Fixed: a system file written back (`SystemDescription.ToJson`) keeps the rule keys `layer`, `face`, `weight` and `slices` of its overrides.
+- Tests: `IonizationRateOverrideTests` (11).
+
 **Rate equations: integrator and scalar expressions**
 - New: `ionization.integrator`: `euler` (default, unchanged results) or `rk4` (classical Runge-Kutta between samples, intensity interpolated linearly, sub-steps so that rate x step <= 0.05; fourth order for recombination and avalanche, second order in the intensity sampling). An element with `rk4` runs on the CPU, with a note.
 - New: expression functions `log1p(x)` and `expm1(x)` (accurate for small x; C forms `log1p` / `expm1` on the GPU).

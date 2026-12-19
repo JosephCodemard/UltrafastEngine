@@ -356,7 +356,7 @@
         },
         "property": {
           "type": "string",
-          "description": "Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, enabled, ...); a layer rule: index, extinction (k) or n2"
+          "description": "Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, ionizationRate, enabled, ...); a layer rule: index, extinction (k) or n2"
         },
         "value": {
           "description": "New value (numbers may carry a unit string: \"2.2E-20 m^2/W\")"
@@ -367,7 +367,7 @@
         "mode": {
           "type": "string",
           "enum": ["replace", "add", "transform"],
-          "description": "replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, any number of an element, a nested key such as ionization.sigmaK, or a field profile); transform (an expression of base, the engine's own value: index, attenuation, every overridable number (docs/reference/models.md#overridable-properties), indexProfile, absorptionProfile, n2Scale, dopingProfile). Another mode on a property is an error that lists its modes Default: replace."
+          "description": "replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, any number of an element, a nested key such as ionization.sigmaK, or a field profile); transform (an expression of base, the engine's own value: index, attenuation, every overridable number (docs/reference/models.md#overridable-properties), indexProfile, absorptionProfile, n2Scale, dopingProfile, ionizationRate). Another mode on a property is an error that lists its modes Default: replace."
         },
         "layer": {
           "description": "Makes the rule a layer rule on a stack or quarterWave coating (docs/reference/coatings.md#overriding-layers): the layer(s) to change, by layer name (or H / L / M of a quarterWave design), material name, catalogue alias or index from 0 at the incident side, or an array of them. A key that names no layer is an error listing the valid names (for an element or coating target)"
@@ -380,6 +380,14 @@
         "slices": {
           "type": "integer",
           "description": "Layer rule with a depth profile (an expression of z_layer): sublayers per layer, each with the profile at its centre; 0 = automatic (64 per quarter-wave of optical thickness at the carrier, 16 to 4096) Default: 0."
+        },
+        "channel": {
+          "type": "string",
+          "description": "property ionizationRate: the plasma channel whose rate the rule changes (a gas: its species, such as N2; a solid: the material name); without it every channel. A name that is not a channel is an error listing the channels"
+        },
+        "quasiStatic": {
+          "type": "boolean",
+          "description": "property ionizationRate, mode replace: the rate is a function of the instantaneous field (it reads E or I_inst); in carrier-resolved mode its ionisation power is booked at the field crests (divided by the instantaneous intensity) Default: false."
         },
         "weight": {
           "type": "number",

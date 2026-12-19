@@ -311,6 +311,24 @@ namespace UltrafastEngine.Schema
                 .Str("expr", "Expression in t (s) and the entries of params", null, true).Num("fR", "", "Raman (delayed) fraction of n2").Num("anisotropicFraction", "", AF, "0"));
             add(new ComponentSpec("model:delayedResponse", "callback", "Delayed response h(t) from a registered callback, normalised to unit integral on the grid and forced causal.").DocAt(R).Open()
                 .Str("name", "Registered callback name", null, true).Num("fR", "", "Raman (delayed) fraction of n2").Num("anisotropicFraction", "", AF, "0"));
+            // ionisation rate kinds (Physics/UserIonizationRate.cs): override property ionizationRate
+            const string IR = "reference/ionization.md#user-ionisation-rate";
+            const string IRV = "I (W/m^2, cycle-averaged), I_inst (W/m^2), E (V/m, carrier-resolved only, else NaN), omega0 (rad/s), lambda0 (m), n0, t, t_lab (s), x, y, z (m), base (1/s, the built-in rate; add and transform), signals and the entries of params";
+            add(new ComponentSpec("model:ionizationRate", "constant", "A constant rate W (1/s per neutral); also a bare number.").DocAt(IR).Num("value", "1/s", "Rate", required: true));
+            add(new ComponentSpec("model:ionizationRate", "table", "W(I) on intensity nodes, linear in ln W against ln I between them (a power law is exact), the end intervals extended.").DocAt(IR)
+                .Arr("intensityWPerM2", "W/m^2", "Cycle-averaged intensities, increasing", required: true).Arr("ratePerS", "1/s", "Rates at the nodes", required: true));
+            add(new ComponentSpec("model:ionizationRate", "expression", "W (1/s per neutral) from an expression in " + IRV + "; also a bare string.").DocAt(IR).Open()
+                .Str("expr", "The rate W (1/s)", null, true));
+            add(new ComponentSpec("model:ionizationRate", "callback", "W from a registered model function (category ionizationRate); also \"@name\". The element runs on the CPU and is not cached.").DocAt(IR).Open()
+                .Str("name", "Registered model function name", null, true));
+            add(new ComponentSpec("model:ionizationRate", "mpi", "The built-in multiphoton rate sigma_K I^K, keys of the ionization object as defaults.").DocAt(IR)
+                .Num("sigmaK", "(m^2/W)^K / s", "Cross-section").Int("photons", "Photon number K").Num("ionizationEv", "eV", "Ionisation potential (gases)").Num("bandGapEv", "eV", "Band gap (solids)"));
+            add(new ComponentSpec("model:ionizationRate", "keldysh", "The built-in Keldysh rate of a solid channel.").DocAt(IR)
+                .Num("bandGapEv", "eV", "Band gap").Num("effectiveMass", "", "Reduced mass / m_e").Num("neutralDensityM3", "1/m^3", "Valence electron density"));
+            add(new ComponentSpec("model:ionizationRate", "ppt", "The built-in PPT rate of a gas channel.").DocAt(IR)
+                .Num("ionizationEv", "eV", "Ionisation potential").Num("zEff", "", "Effective charge"));
+            add(new ComponentSpec("model:ionizationRate", "adk", "The built-in ADK tunnel rate of a gas channel.").DocAt(IR)
+                .Num("ionizationEv", "eV", "Ionisation potential").Num("zEff", "", "Effective charge"));
             const string TR = "reference/models.md#the-time-domain-response";
             const string MEM = "How long (s) the index change lasts after the light that drives it; the auto grid makes the window hold it (needed when the response convolves the intensity on the periodic window)";
             add(new ComponentSpec("model:timeResponse", "expression", "Delta n(t) = expr + i exprIm from expressions in t, I, F (running fluence), ... and the entries of params, added to the Kerr response or replacing it.").DocAt(TR).Open()

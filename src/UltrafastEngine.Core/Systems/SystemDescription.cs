@@ -161,7 +161,7 @@ namespace UltrafastEngine.Systems
             {
                 var ov = new JsonArray();
                 foreach (var r in Overrides)
-                    ov.Add(new JsonObject().Set("target", r.Target).Set("property", r.Property).Set(r.Model != null ? "model" : "value", r.RawValue).Set("mode", OverrideRule.ModeName(r.Mode)));
+                    ov.Add(r.ToJson());
                 o.Set("overrides", ov);
             }
             if (SignalsJson != null && SignalsJson.Count > 0) o.Set("signals", SignalsJson);

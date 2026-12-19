@@ -7,7 +7,8 @@
 //
 //   delegate void ModelFunction(ModelCall call)
 //   enum ModelFunctionFlags { None, CarrierResolved = 1, Complex = 2, SpPair = 4 }   same bits as UF_MODEL_* in ultrafast.h
-//   enum ModelCategory { Index = 1, Attenuation = 2, N2 = 3, Field = 4, DelayedResponse = 5, Signal = 6 } same codes as UF_MODEL_CATEGORY_*
+//   enum ModelCategory { Index = 1, Attenuation = 2, N2 = 3, Field = 4, DelayedResponse = 5, Signal = 6, IonizationRate = 7 }
+//                                same codes as UF_MODEL_CATEGORY_*
 //   sealed class ModelCall      Category, Mode, N, BaseRe, BaseIm, Vars, Signals, Params, ElementId, Layer, Pass, OutRe, OutIm, ImWritten, SpPair
 //     static string[] VariableNames(ModelCategory c)     the ABI-stable order of the variables (C: ctx->names)
 //   static class ModelFunctions  Invoke(...) builds the call; FunctionIndex / FunctionAttenuation / FunctionField /
@@ -55,6 +56,9 @@ namespace UltrafastEngine.Models
         DelayedResponse = 5,
         /// <summary>A callback signal (Models/Signals.cs): variable t (s), base 0; the output is the signal's value.</summary>
         Signal = 6,
+        /// <summary>A photo-ionisation rate W (1/s per neutral) of one plasma channel (Physics/UserIonizationRate.cs): variables I, I_inst,
+        /// E, omega0, lambda0, n0, t, t_lab, x, y, z along the time axis of one evaluation; base = the channel's built-in rate.</summary>
+        IonizationRate = 7,
     }
 
     /// <summary>
@@ -117,7 +121,9 @@ namespace UltrafastEngine.Models
         /// index, attenuation: omega (rad/s), lambda (m), lambda_um, lambda_nm, nu (Hz), then t and t_lab (s: co-moving and lab time; length
         /// 1 at the reference t = 0, t_lab = the element's entry time, or length n with omega at the carrier in the time-varying part);
         /// n2: omega0 (rad/s), lambda0 (m), each of length 1;
-        /// field: x, y, z, r, theta (m, rad); delayedResponse: t (s); signal: t (s).</summary>
+        /// field: x, y, z, r, theta (m, rad); delayedResponse: t (s); signal: t (s);
+        /// ionizationRate: I (W/m^2, cycle-averaged), I_inst (W/m^2), E (V/m, carrier-resolved only, else NaN), omega0 (rad/s), lambda0 (m),
+        /// n0, t, t_lab (s), x, y, z (m); I, I_inst, E, t and t_lab have length n, the others length 1.</summary>
         public static string[] VariableNames(ModelCategory c)
         {
             switch (c)
@@ -128,11 +134,12 @@ namespace UltrafastEngine.Models
                 case ModelCategory.Field: return new[] { "x", "y", "z", "r", "theta" };
                 case ModelCategory.DelayedResponse:
                 case ModelCategory.Signal: return new[] { "t" };
+                case ModelCategory.IonizationRate: return new[] { "I", "I_inst", "E", "omega0", "lambda0", "n0", "t", "t_lab", "x", "y", "z" };
                 default: return new string[0];
             }
         }
 
-        public static string CategoryName(ModelCategory c) => c == ModelCategory.DelayedResponse ? "delayedResponse" : c.ToString().ToLowerInvariant();
+        public static string CategoryName(ModelCategory c) => c == ModelCategory.DelayedResponse ? "delayedResponse" : c == ModelCategory.IonizationRate ? "ionizationRate" : c.ToString().ToLowerInvariant();
     }
 
     /// <summary>Builds <see cref="ModelCall"/>s and wraps functions as replace-mode models.</summary>

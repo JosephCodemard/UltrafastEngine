@@ -114,6 +114,9 @@ typedef int (UF_CALL *uf_element_fn)(void* user, uf_element_ctx* ctx);
 #define UF_MODEL_CATEGORY_FIELD             4   /* variables x, y, z, r, theta (m, rad)                                  */
 #define UF_MODEL_CATEGORY_DELAYED_RESPONSE  5   /* variable t (s); the output is the kernel h(t)                         */
 #define UF_MODEL_CATEGORY_SIGNAL            6   /* a callback signal: variable t (s), base 0; the output is the signal   */
+#define UF_MODEL_CATEGORY_IONIZATION_RATE   7   /* ionisation rate W (1/s per neutral) of one channel: I, I_inst (W/m^2),
+                                                   E (V/m, NaN unless carrier-resolved), omega0, lambda0, n0, t, t_lab, x, y, z;
+                                                   base = the built-in rate (transform, add)                             */
 
 #define UF_MODEL_MODE_REPLACE    0
 #define UF_MODEL_MODE_ADD        1

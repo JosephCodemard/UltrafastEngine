@@ -13,7 +13,8 @@
 //   sealed class PlasmaRates : IRateModel (internal)           state (rho, ionised_k): generation, avalanche, recombination of PlasmaResponse
 //     double Euler(...), double Rk4(...)                        the two paths of PlasmaResponse.History; return the peak density
 //
-// The Euler path is today's forward-Euler loop, unchanged term by term (bit-identical results). The RK4 path samples the outputs
+// The Euler path is today's forward-Euler loop, unchanged term by term (bit-identical results). A channel with a user ionisation rate
+// (Physics/UserIonizationRate.cs) takes W from an array evaluated once over the samples; the RK4 path interpolates that array linearly. The RK4 path samples the outputs
 // (density before sample i, ionisation power at sample i) at the grid times and integrates between them with sub-steps.
 using System;
 using UltrafastEngine.Models;
@@ -102,6 +103,8 @@ namespace UltrafastEngine.Physics
         private readonly double _sigma, _uMean, _n0, _c;
         private readonly int _k;
         private readonly bool[] _quasiStatic;
+        // user ionisation rates (ExpressionIonizationRate): W of channel k at every sample, evaluated once (drive-only); null for a built-in channel
+        private readonly double[][] _user;
 
         public PlasmaRates(PlasmaResponse p, ResponseContext ctx)
         {
@@ -113,7 +116,19 @@ namespace UltrafastEngine.Physics
             _quasiStatic = new bool[_k];
             // carrier-resolved: quasi-static rate at the instantaneous field |E| = sqrt(I_inst / (n0 c eps0))
             for (int k = 0; k < _k; k++) _quasiStatic[k] = ctx.CarrierResolved && ctx.InstantIntensity != null && !double.IsNaN(p.Channels[k].Rate.StaticRate(1));
+            for (int k = 0; k < _k; k++)
+            {
+                if (!(p.Channels[k].Rate is ExpressionIonizationRate u)) continue;
+                if (_user == null) _user = new double[_k][];
+                _quasiStatic[k] = ctx.CarrierResolved && ctx.InstantIntensity != null && u.IsQuasiStatic;
+                _user[k] = new double[ctx.N];
+                u.RateArray(ctx, _n0, _user[k]);
+            }
         }
+
+        /// <summary>The rate of channel k at sample i + s (s in [0, 1]): a user rate interpolated linearly between its samples, a built-in model at
+        /// the interpolated drive.</summary>
+        private double RateAt(int k, int i, double s, double I, double iInst) => _user != null && _user[k] != null ? Drive(_user[k], i, s) : Rate(k, I, iInst);
 
         public int StateCount => 1 + _k;
 
@@ -135,7 +150,7 @@ namespace UltrafastEngine.Physics
                 {
                     var ch = _p.Channels[k];
                     bool quasiStatic = _quasiStatic[k];
-                    double W = quasiStatic ? ch.Rate.StaticRate(Field(ctx.InstantIntensity[i])) : ch.Rate.Rate(I);
+                    double W = _user != null && _user[k] != null ? _user[k][i] : quasiStatic ? ch.Rate.StaticRate(Field(ctx.InstantIntensity[i])) : ch.Rate.Rate(I);
                     double avail = Math.Max(0, ch.DensityM3 - ionised[k]);
                     double g = W * avail;
                     gen += g;
@@ -168,7 +183,7 @@ namespace UltrafastEngine.Physics
                 {
                     var ch = _p.Channels[k];
                     bool quasiStatic = _quasiStatic[k];
-                    double g = Rate(k, I, quasiStatic ? ctx.InstantIntensity[i] : 0) * Math.Max(0, ch.DensityM3 - y[1 + k]);
+                    double g = RateAt(k, i, 0, I, quasiStatic ? ctx.InstantIntensity[i] : 0) * Math.Max(0, ch.DensityM3 - y[1 + k]);
                     if (quasiStatic && lossQuasiStaticWPerM3 != null) lossQuasiStaticWPerM3[i] += g * ch.Rate.EnergyJ; else loss += g * ch.Rate.EnergyJ;
                     if (driftDeficit != null && !quasiStatic && g > 0 && _p.DriftTable(k) is double[] tab) driftDeficit[i] += g * (1 - BirthPhase.FromTable(tab, I));
                 }
@@ -188,7 +203,7 @@ namespace UltrafastEngine.Physics
             double r = y[0], gen = 0;
             for (int k = 0; k < _k; k++)
             {
-                double g = Rate(k, I, iInst) * Math.Max(0, _p.Channels[k].DensityM3 - y[1 + k]);
+                double g = RateAt(k, i, s, I, iInst) * Math.Max(0, _p.Channels[k].DensityM3 - y[1 + k]);
                 dy[1 + k] = g; gen += g;
             }
             dy[0] = gen + (_p.Avalanche ? _sigma * I / _uMean * r : 0) - Recombination(r);
@@ -202,7 +217,7 @@ namespace UltrafastEngine.Physics
             // depletion relaxes ionised_k at W_k; the density grows at the avalanche rate and relaxes at 1/tau + 2 beta rho (the rates are
             // monotonic in the intensity, so the larger end of the interval bounds them)
             double max = 0;
-            for (int k = 0; k < _k; k++) max = Math.Max(max, Rate(k, I, iInst));
+            for (int k = 0; k < _k; k++) max = Math.Max(max, _user != null && _user[k] != null ? Math.Max(_user[k][i], _user[k][j]) : Rate(k, I, iInst));
             double rhoRate = (_p.Avalanche ? _sigma * I / _uMean : 0) + (double.IsInfinity(_p.RecombinationTimeS) ? 0 : 1 / _p.RecombinationTimeS) + 2 * _p.RecombinationBetaM3PerS * Math.Max(0, y[0]);
             return max + rhoRate;
         }

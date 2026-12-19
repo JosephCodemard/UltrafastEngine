@@ -165,6 +165,70 @@ envelope model with f and the carrier-resolved model then agree to 3 % in the en
 collision time (2 fs at 2 µm) and in air with its two channels (N2, O2); the spatial model books Ip + f U_p at each point
 of the beam (`BirthPhaseTests`).
 
+### User ionisation rate
+
+An override rule with `"property": "ionizationRate"` changes the rate W (1/s per neutral) of a plasma channel in a bulk
+element. Address it by `element:ID`, `type:bulk`, `material:NAME` or `global`, and pick the channel with `"channel"`: a
+gas channel is named after its species (`N2`, `O2`, `Ar`), a solid's channel after its material (`FusedSilica`).
+Without `"channel"` the rule acts on every channel of the element. A channel the plasma does not have is an error that
+lists the channels.
+
+```jsonc
+"overrides": [
+  // a three-photon rate written out: the same as model "mpi" with sigmaK and photons 3
+  { "target": "element:plate", "property": "ionizationRate", "channel": "FusedSilica", "mode": "replace",
+    "model": { "kind": "expression", "expr": "sigmaK*I^K", "params": { "sigmaK": 3e-37, "K": 3 } } },
+  // twice the built-in PPT rate of nitrogen in air
+  { "target": "material:Air", "property": "ionizationRate", "channel": "N2", "mode": "transform", "model": "2*base" }
+]
+```
+
+| mode | the rate becomes |
+|---|---|
+| `replace` | the model |
+| `add` | the built-in rate + the model |
+| `transform` | the model, an expression or model function of `base` (the built-in rate, 1/s) |
+
+The model is a number (1/s), an expression, a table, a model function (`"@name"`, category `ionizationRate`) or a built-in
+rate by name: `{"kind": "mpi"}`, `"keldysh"` (solids), `"ppt"` or `"adk"` (gases). A built-in kind takes its parameters
+from the element's `ionization` object, and keys in the model object (`sigmaK`, `photons`, `ionizationEv`, `zEff`,
+`bandGapEv`, `effectiveMass`, `neutralDensityM3`) take precedence. In `replace` mode it swaps the channel's model; in
+`add` mode its rate is added. A table gives `intensityWPerM2` (increasing) and `ratePerS`; between the nodes W is
+interpolated linearly in ln W against ln I (a power law is exact), and the end intervals are extended the same way.
+
+An expression reads `I` (the cycle-averaged intensity, W/m²), `I_inst` (the instantaneous intensity, W/m²), `E` (the real
+field in V/m, in carrier-resolved mode only; NaN otherwise), `omega0` (rad/s), `lambda0` (m), `n0` (the index at the
+carrier), `t` and `t_lab` (s), `x`, `y` (m, the point on a spatial grid), `z` (m into the element), the run's
+[signals](models.md#signals), the entries of `params` and, in `add` and `transform` mode, `base`. All variables are listed
+with their units in [Models: expression variables](models.md#expression-variables).
+
+The rate depends on the drive only (intensity, field, time, position), never on the electron density: it is evaluated
+once per evaluation of the plasma term over the whole time axis, and the density history (depletion, avalanche,
+recombination, the Drude index and the energy booked per ionisation, the channel's ionisation energy) runs as for the
+built-in rate. With `ionization.integrator` `rk4` the user rate is interpolated linearly between the samples. A
+negative rate is taken as 0; a rate that is not a finite number stops the run with a message naming the sample.
+
+**Carrier-resolved mode.** `I` is still the cycle-averaged intensity, so a rate of `I` is a cycle-averaged rate and its
+ionisation power is divided by `I`, as for MPI and Keldysh. A rate written in terms of the instantaneous field (`E` or
+`I_inst`, such as a quasi-static tunnelling rate) needs `"quasiStatic": true` on the rule (mode `replace` only): its power
+is then made at the crests of the field and divided by the instantaneous intensity, as the built-in ADK rate does. In
+`add` and `transform` mode the rule follows the built-in model: quasi-static where that model has a static limit (PPT,
+ADK) in carrier-resolved mode, and `base` is then the built-in rate at the instantaneous field. Whether a rate of the
+instantaneous field is valid at all (the quasi-static limit, γ ≪ 1) is the user's responsibility; the envelope model
+cannot represent it and uses the cycle-averaged form.
+
+**Birth phase.** In `add` and `transform` mode the electrons keep the built-in model's birth-phase drift energy
+([Plasma](#plasma)); a `replace` rule has none (as MPI and Keldysh).
+
+**GPU.** A rate that reads only `I` (with `params`, `base` and constant signals) is tabulated against ln I and runs in the
+device plasma kernel. A rate of time, position, the field or a signal of time, and every model function, keep the element
+on the CPU; the run notes say which rule. **Caches.** An expression or table is part of the element's cache key; a model
+function makes the element volatile (not cached, [Callbacks and caches](models.md#callbacks-and-caches)). Each rule gives
+one `User override active` warning, and the provenance lists the rate under the element. The
+`ionization.skipNegligible` bound does not hold for a user rate, so an element with one is never skipped.
+
+User ionisation rates act on bulk elements (1-D and spatial). Crystals and coatings keep their built-in rates.
+
 ### In χ(2) crystals
 
 A `crystal` element takes the same `ionization` key (`true` or an object). It is **off by default and set per element**:
@@ -224,6 +288,12 @@ focused; for paraxial beams it agrees with the envelope model.
   rate); density against ρ_n (1 − exp(−∫ σ_K I^K dt)) to 0.5 %; the Drude phase of a prepared plasma to 0.5 %; the
   catalogue band gap and the refusal without data; the energy budget of an SHG with a plasma (1e-6); a radial model
   against the 1-D density (1 %).
+* `IonizationRateOverrideTests`: σ_K I^K written as an expression equals the built-in MPI rate (1e-12 in the density and
+  the output field); the density of a resolved Gaussian without depletion, σ_K ρ_n I0^K τ √(π / (4 ln2 K)) (1e-10);
+  `transform` with `base` on Keldysh and PPT is the built-in rate bit for bit; `2*base` gives twice the density (1e-8);
+  a model function equals the expression (1e-15) and a table equals it at its nodes; built-in kinds by name; an
+  expression of I on the GPU against the CPU (1e-12) and a rate of time kept on the CPU with a note; 1 = 4 threads on a
+  spatial CPU run; the study node cache with an expression and without it for a model function; the channel error.
 * `GpuTests.Plasma_IonisationDrudeAndAvalanche_MatchTheCpu`: the device plasma term against the CPU (1e-16 for MPI,
   4e-6 in the density for PPT and Keldysh).
 * `GpuTests.SpatialPlasma_IonisationInGlassAndGas_MatchesTheCpu`: spatial plates of fused silica (Keldysh with

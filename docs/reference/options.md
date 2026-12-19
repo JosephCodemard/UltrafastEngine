@@ -2424,13 +2424,15 @@ One override (docs/reference/models.md#overrides).
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `target` | string |  |  | material:NAME, element:ID (trailing * wildcard), element:*, type:TYPE or global; a layer rule: element:ID, type:TYPE or coating:NAME **Required.** |
-| `property` | string |  |  | Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, enabled, ...); a layer rule: index, extinction (k) or n2 **Required.** |
+| `property` | string |  |  | Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, ionizationRate, enabled, ...); a layer rule: index, extinction (k) or n2 **Required.** |
 | `value` | any |  |  | New value (numbers may carry a unit string: "2.2E-20 m^2/W") |
 | `model` | any |  |  | New model (an object with kind, an expression, or "@callback") |
-| `mode` | `"replace"` \| `"add"` \| `"transform"` |  | replace | replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, any number of an element, a nested key such as ionization.sigmaK, or a field profile); transform (an expression of base, the engine's own value: index, attenuation, every overridable number (docs/reference/models.md#overridable-properties), indexProfile, absorptionProfile, n2Scale, dopingProfile). Another mode on a property is an error that lists its modes |
+| `mode` | `"replace"` \| `"add"` \| `"transform"` |  | replace | replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, any number of an element, a nested key such as ionization.sigmaK, or a field profile); transform (an expression of base, the engine's own value: index, attenuation, every overridable number (docs/reference/models.md#overridable-properties), indexProfile, absorptionProfile, n2Scale, dopingProfile, ionizationRate). Another mode on a property is an error that lists its modes |
 | `layer` | any |  |  | Makes the rule a layer rule on a stack or quarterWave coating (docs/reference/coatings.md#overriding-layers): the layer(s) to change, by layer name (or H / L / M of a quarterWave design), material name, catalogue alias or index from 0 at the incident side, or an array of them. A key that names no layer is an error listing the valid names (for an element or coating target) |
 | `face` | `"front"` \| `"back"` |  | every coating of the element | Layer rule: only the coating of this face of the element (faces.front / faces.back, coatingFront / coatingBack) |
 | `slices` | integer |  | 0 | Layer rule with a depth profile (an expression of z_layer): sublayers per layer, each with the profile at its centre; 0 = automatic (64 per quarter-wave of optical thickness at the carrier, 16 to 4096) |
+| `channel` | string |  |  | property ionizationRate: the plasma channel whose rate the rule changes (a gas: its species, such as N2; a solid: the material name); without it every channel. A name that is not a channel is an error listing the channels |
+| `quasiStatic` | boolean |  | false | property ionizationRate, mode replace: the rate is a function of the instantaneous field (it reads E or I_inst); in carrier-resolved mode its ionisation power is booked at the field crests (divided by the instantaneous intensity) |
 | `weight` | number |  |  | mode add on raman: the share of the added kernel in the sum (positive; each part, the material's own kernel included, enters with its own integral when no weight is given; the sum keeps unit integral) |
 | `source` | string |  |  | Provenance label |
 | `origin` | string |  |  | Provenance detail |
@@ -3114,6 +3116,78 @@ Sellmeier: n^2 = A + sum B lambda^2 / (lambda^2 - C) (lambda in um, C in um^2). 
 | `B` | number or array |  |  | B coefficients |
 | `C` | number or array | um^2 |  | C coefficients |
 | `A` | number |  | 1 | Constant term |
+
+### ionizationRate / `adk`
+
+The built-in ADK tunnel rate of a gas channel. More: [ionization.md#user-ionisation-rate](ionization.md#user-ionisation-rate)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `ionizationEv` | number | eV |  | Ionisation potential |
+| `zEff` | number |  |  | Effective charge |
+
+### ionizationRate / `callback`
+
+W from a registered model function (category ionizationRate); also "@name". The element runs on the CPU and is not cached. More: [ionization.md#user-ionisation-rate](ionization.md#user-ionisation-rate)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `name` | string |  |  | Registered model function name **Required.** |
+
+### ionizationRate / `constant`
+
+A constant rate W (1/s per neutral); also a bare number. More: [ionization.md#user-ionisation-rate](ionization.md#user-ionisation-rate)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `value` | number | 1/s |  | Rate **Required.** |
+
+### ionizationRate / `expression`
+
+W (1/s per neutral) from an expression in I (W/m^2, cycle-averaged), I_inst (W/m^2), E (V/m, carrier-resolved only, else NaN), omega0 (rad/s), lambda0 (m), n0, t, t_lab (s), x, y, z (m), base (1/s, the built-in rate; add and transform), signals and the entries of params; also a bare string. More: [ionization.md#user-ionisation-rate](ionization.md#user-ionisation-rate)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `expr` | string |  |  | The rate W (1/s) **Required.** |
+
+### ionizationRate / `keldysh`
+
+The built-in Keldysh rate of a solid channel. More: [ionization.md#user-ionisation-rate](ionization.md#user-ionisation-rate)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `bandGapEv` | number | eV |  | Band gap |
+| `effectiveMass` | number |  |  | Reduced mass / m_e |
+| `neutralDensityM3` | number | 1/m^3 |  | Valence electron density |
+
+### ionizationRate / `mpi`
+
+The built-in multiphoton rate sigma_K I^K, keys of the ionization object as defaults. More: [ionization.md#user-ionisation-rate](ionization.md#user-ionisation-rate)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `sigmaK` | number | (m^2/W)^K / s |  | Cross-section |
+| `photons` | integer |  |  | Photon number K |
+| `ionizationEv` | number | eV |  | Ionisation potential (gases) |
+| `bandGapEv` | number | eV |  | Band gap (solids) |
+
+### ionizationRate / `ppt`
+
+The built-in PPT rate of a gas channel. More: [ionization.md#user-ionisation-rate](ionization.md#user-ionisation-rate)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `ionizationEv` | number | eV |  | Ionisation potential |
+| `zEff` | number |  |  | Effective charge |
+
+### ionizationRate / `table`
+
+W(I) on intensity nodes, linear in ln W against ln I between them (a power law is exact), the end intervals extended. More: [ionization.md#user-ionisation-rate](ionization.md#user-ionisation-rate)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `intensityWPerM2` | number or array | W/m^2 |  | Cycle-averaged intensities, increasing **Required.** |
+| `ratePerS` | number or array | 1/s |  | Rates at the nodes **Required.** |
 
 ### timeResponse / `callback`
 

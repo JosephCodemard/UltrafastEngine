@@ -771,6 +771,57 @@ namespace UltrafastEngine.Engine
             return value;
         }
 
+        /// <summary>The rules on property "ionizationRate" that address element <paramref name="e"/> (by id or type), its material or global,
+        /// applied to the channels of <paramref name="pr"/>: per channel the winning replace rule (highest source, the later one on a tie), then the add
+        /// and transform rules in order. A rule without "channel" acts on every channel; a channel the plasma does not have is an error listing the
+        /// channels. Each rule warns once ("User override active") and is recorded in the provenance; a rate that keeps the element off the device
+        /// (a model function, a rate of time or position) gives a note naming it.</summary>
+        private static void ApplyIonizationRateRules(Ctx c, SystemElement e, Material m, PlasmaResponse pr, CompiledElement ce)
+        {
+            const string prop = "ionizationRate";
+            var rules = c.Ov.Rules.Where(r => !r.IsLayerRule && string.Equals(r.Property, prop, StringComparison.OrdinalIgnoreCase)
+                && (r.Matches("element", e.Id, e.Type) || r.Matches("material", m.Name, null) || r.Matches("global", null, null))).ToList();
+            if (rules.Count == 0) return;
+            foreach (var r in rules)
+            {
+                c.Used.Add(r);
+                if (r.Channel != null && !pr.Channels.Any(ch => string.Equals(ch.Name, r.Channel, StringComparison.OrdinalIgnoreCase)))
+                    throw new ModelException(r.Origin + ": ionizationRate channel \"" + r.Channel + "\" is not a channel of the plasma in element " + e.Id + " (material " + m.Name + "). Channels: "
+                        + string.Join(", ", pr.Channels.Select(ch => ch.Name)) + " (a gas: its species; a solid: the material name).");
+            }
+            string Fingerprint(string name)
+            {
+                var spec = (c.Run.Signals ?? new List<SignalSpec>()).LastOrDefault(x => x.Name == name) ?? c.Sys.Signals.LastOrDefault(x => x.Name == name);
+                return spec != null ? spec.Fingerprint() : name;
+            }
+            double n0 = pr.N0;
+            foreach (var ch in pr.Channels)
+            {
+                var mine = rules.Where(r => r.Channel == null || string.Equals(r.Channel, ch.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (mine.Count == 0) continue;
+                OverrideRule rep = null;
+                foreach (var r in mine) if (r.Mode == OverrideMode.Replace && (rep == null || r.Source >= rep.Source)) rep = r;
+                var ordered = mine.Where(r => r.Mode != OverrideMode.Replace).OrderBy(r => r.Source).ThenBy(r => r.Order).ToList();
+                if (rep != null) ordered.Insert(0, rep);
+                foreach (var r in mine.Where(r => r.Mode == OverrideMode.Replace && r != rep))
+                    c.Out.Warnings.Add("ionizationRate rule " + r.Target + " (" + r.Origin + ") on channel " + ch.Name + " of element " + e.Id + " is shadowed by the replace rule of " + rep.Origin + ".");
+                string builtIn = ch.Rate.Description;
+                foreach (var r in ordered)
+                {
+                    ch.Rate = ExpressionIonizationRate.Create(r, ch, ch.Rate, c.Omega0, n0, c.Reg, Fingerprint);
+                    WarnModifier(c, r, "element " + e.Id + " channel " + ch.Name, ch.Rate.Description);
+                }
+                var top = ordered.Last();
+                var pe = c.Out.Provenance.Record("element:" + e.Id, prop + " " + ch.Name, ch.Rate.Description, ordered.Max(r => r.Source), string.Join("; ", ordered.Select(r => r.Origin)));
+                pe.Shadowed.Add("built-in: " + builtIn);
+                if (ch.Rate is ExpressionIonizationRate u)
+                {
+                    if (u.ReadsSignals != null) pr.Signals = u.ReadsSignals;
+                    if (u.DeviceReason != null) ce.Notes.Add("ionizationRate: " + u.DeviceReason);
+                }
+            }
+        }
+
         /// <summary>The engine's own value of a plasma input of a material (for add / transform on "ionization.KEY"): the material's data
         /// (catalogue) for a solid, NaN where there is none.</summary>
         private static double IonizationBase(Material m, string key)
@@ -1649,6 +1700,7 @@ namespace UltrafastEngine.Engine
                 // the numbers of the object can be overridden one by one (rules on "ionization.sigmaK", "ionization.bandGapEv", ...)
                 var ionObj = OverlayNested(c, e, ionV.Kind == JsonKind.Object ? ionV.AsObject() : null, "ionization", key => IonizationBase(m, key));
                 var pr = PlasmaResponse.For(m, c.Omega0, ionObj, out _);
+                ApplyIonizationRateRules(c, e, m, pr, ce);
                 med.ExtraResponses.Add(pr);
                 if (pr.Integrator == RateIntegrator.Rk4)
                     ce.Notes.Add("ionization.integrator rk4: the electron density is integrated with classical Runge-Kutta, sub-steps so that rate x step <= " + RateSystem.MaxRateStep.ToString(CultureInfo.InvariantCulture) + ", the intensity interpolated linearly between samples (forward Euler on the time grid is the default); the element runs on the CPU");

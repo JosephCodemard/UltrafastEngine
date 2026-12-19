@@ -298,9 +298,33 @@ namespace UltrafastEngine.Physics
     /// cross section. Several species (air: N2 and O2) ionise independently. In carrier-resolved mode the quasi-static
     /// (ADK) rate at the instantaneous field is used where the model has one.
     /// </summary>
-    public sealed class PlasmaResponse : IDispersiveResponse, IReportingResponse
+    public sealed class PlasmaResponse : IDispersiveResponse, IReportingResponse, ISignalReader
     {
-        public sealed class Channel { public string Name; public IIonizationRate Rate; public double DensityM3; internal double[] DriftLnF; }
+        public sealed class Channel
+        {
+            public string Name; public IIonizationRate Rate; public double DensityM3; internal double[] DriftLnF;
+            /// <summary>Builds a built-in rate model of this channel by kind ("mpi", "ppt", ...) from the channel's data, keys of the given object
+            /// first (an ionizationRate rule with a built-in kind); null for a channel built by hand. An unknown kind is an error listing the kinds.</summary>
+            public Func<string, Serialization.JsonObject, IIonizationRate> BuiltIn;
+        }
+        /// <summary>The run's signals when a user ionisation rate reads them (null otherwise): the executor samples callback signals for the element.</summary>
+        public SignalSet Signals { get; set; }
+        /// <summary>True when a channel has a user ionisation rate (override property ionizationRate).</summary>
+        public bool HasUserRate => Channels.Any(ch => ch.Rate is ExpressionIonizationRate);
+        /// <summary>Why the device plasma kernel cannot run this response (null when it can): the RK4 integrator, or a user ionisation rate that
+        /// depends on more than I.</summary>
+        public string DeviceReason
+        {
+            get
+            {
+                if (Integrator == RateIntegrator.Rk4) return RateSystem.Rk4DeviceReason;
+                foreach (var ch in Channels) if (ch.Rate is ExpressionIonizationRate u && u.DeviceReason != null) return u.DeviceReason;
+                return null;
+            }
+        }
+        /// <summary>True when channel k books its ionisation power at the crests of the field in carrier-resolved mode: a built-in model with a
+        /// static limit, or a user rate that is quasi-static (<see cref="ExpressionIonizationRate.IsQuasiStatic"/>).</summary>
+        internal bool ChannelQuasiStatic(int k) => Channels[k].Rate is ExpressionIonizationRate u ? u.IsQuasiStatic : BirthPhase.Applies(Channels[k].Rate);
         public List<Channel> Channels { get; } = new List<Channel>();
         public double CollisionTimeS { get; set; } = 350e-15;
         public double RecombinationTimeS { get; set; } = double.PositiveInfinity;
@@ -412,7 +436,7 @@ namespace UltrafastEngine.Physics
             // Carrier-resolved mode: the field loses k0 Im Δn E² per unit length, and E² / A_eff is the instantaneous intensity. The ionisation power of a
             // cycle-averaged rate is smooth and divided by the cycle-averaged intensity (the mean of E² / A_eff); that of a quasi-static rate is made at the
             // crests, where E² / A_eff is twice the mean, so it is divided by the instantaneous intensity (else each electron would cost 2 Ip).
-            var lossStatic = ctx.CarrierResolved && ctx.InstantIntensity != null && Channels.Any(ch => BirthPhase.Applies(ch.Rate)) ? new double[n] : null;
+            var lossStatic = ctx.CarrierResolved && ctx.InstantIntensity != null && Enumerable.Range(0, Channels.Count).Any(ChannelQuasiStatic) ? new double[n] : null;
             History(ctx, rho, loss, deficit, lossStatic);
             var dRe = dispRe ?? dnRe; var dIm = dispIm ?? dnIm;
             if (deficit != null) { double coef = drude / c / (2 * k0); for (int i = 0; i < n; i++) dnIm[i] -= deficit[i] * coef; }
@@ -546,7 +570,8 @@ namespace UltrafastEngine.Physics
             // inverse bremsstrahlung: absorbed power 2 k0 Im(dn) I per volume over the time M T
             double ib = Absorption ? 2 * k0 * drude * rhoBoundM3 / wt * I * M * T : 0;
             lossFraction = energyJ > 0 ? (absorbedPerVolume + ib) * lengthM * areaM2 / energyJ : double.PositiveInfinity;
-            return InitialDensityM3 <= 0 && phaseRad < 1e-6 && lossFraction < 1e-9;
+            // a user ionisation rate may depend on time, position or signals, and need not grow with I: the bound does not hold for it
+            return InitialDensityM3 <= 0 && !HasUserRate && phaseRad < 1e-6 && lossFraction < 1e-9;
         }
 
         /// <summary>Plasma response for a material: gases from GasData (air = N2 + O2), dielectrics from their
@@ -573,7 +598,19 @@ namespace UltrafastEngine.Physics
                         : model == "mpi" ? (IIonizationRate)new MpiRate(spec.GetDouble("sigmaK", 0), spec.GetInt("photons", (int)Math.Ceiling(ip * Au.Ev / (Au.Hbar * omega0))), ip)
                         : model == "ppt" ? new PptRate(ip, omega0, spec.GetDouble("zEff", g.ZEff), g.L, n0)
                         : throw new Serialization.JsonException("ionization model for gases: ppt, adk or mpi");
-                    r.Channels.Add(new Channel { Name = sp, Rate = rate, DensityM3 = ntot * f });
+                    var gd = g; var spec0 = spec;
+                    r.Channels.Add(new Channel { Name = sp, Rate = rate, DensityM3 = ntot * f, BuiltIn = (kind, mj) =>
+                    {
+                        double D(string key, double def) => mj != null && mj.Has(key) ? mj.GetDouble(key, def) : spec0.GetDouble(key, def);
+                        double ipk = D("ionizationEv", gd.IonizationEv);
+                        switch (kind)
+                        {
+                            case "ppt": return new PptRate(ipk, omega0, D("zEff", gd.ZEff), gd.L, n0);
+                            case "adk": return new AdkRate(ipk, D("zEff", gd.ZEff), gd.L, n0);
+                            case "mpi": return new MpiRate(D("sigmaK", 0), (int)D("photons", Math.Ceiling(ipk * Au.Ev / (Au.Hbar * omega0))), ipk);
+                            default: throw new Models.ModelException("ionizationRate of gas channel " + sp + ": unknown kind \"" + kind + "\". Kinds: constant, table, expression, callback, ppt, adk, mpi.");
+                        }
+                    } });
                 }
                 r.CollisionTimeS = spec.GetDouble("collisionTimeS", 350e-15 / p);
                 r.RecombinationBetaM3PerS = spec.GetDouble("recombinationBetaM3PerS", 0);
@@ -603,7 +640,17 @@ namespace UltrafastEngine.Physics
             IIonizationRate rate = model == "mpi" ? new MpiRate(spec.GetDouble("sigmaK", 0), spec.GetInt("photons", (int)Math.Ceiling(ug * Au.Ev / (Au.Hbar * omega0))), ug)
                 : model == "keldysh" ? (IIonizationRate)new KeldyshRate(ug, ms, omega0, rn, n0)
                 : throw new Serialization.JsonException("ionization model for solids: keldysh or mpi");
-            Channels.Add(new Channel { Name = name, Rate = rate, DensityM3 = rn });
+            Channels.Add(new Channel { Name = name, Rate = rate, DensityM3 = rn, BuiltIn = (kind, mj) =>
+            {
+                double D(string key, double def) => mj != null && mj.Has(key) ? mj.GetDouble(key, def) : spec.GetDouble(key, def);
+                double ugk = D("bandGapEv", ug);
+                switch (kind)
+                {
+                    case "keldysh": return new KeldyshRate(ugk, D("effectiveMass", ms), omega0, D("neutralDensityM3", rn), n0);
+                    case "mpi": return new MpiRate(D("sigmaK", 0), (int)D("photons", Math.Ceiling(ugk * Au.Ev / (Au.Hbar * omega0))), ugk);
+                    default: throw new Models.ModelException("ionizationRate of solid channel " + name + ": unknown kind \"" + kind + "\". Kinds: constant, table, expression, callback, keldysh, mpi.");
+                }
+            } });
             CollisionTimeS = spec.GetDouble("collisionTimeS", d.CollisionTimeS);
             RecombinationTimeS = spec.GetDouble("recombinationTimeS", d.RecombinationTimeS);
         }
