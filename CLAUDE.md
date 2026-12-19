@@ -20,6 +20,16 @@ folder-level `CLAUDE.md` files (loaded only when you work in that folder), in th
 * The owner's `../Experiments/` folder is off-limits (never read code from it or modify it); only its `data/` files
   may be copied into `docs/papers/`. Licensed paper PDFs and their figures never go into the repository.
 
+## Working rules (every session)
+
+* Plan in the chat first. The main thread orchestrates; subagents implement (opus = physics / solver / design, sonnet = tests and docs, haiku = mechanical edits). Ask the owner when scope is open.
+* ONE builder at a time (a concurrent `dotnet build` corrupts `obj/`), at most 3 agents; read-only agents may overlap a builder. Heavy jobs run strictly one after another. Agents report in under 350 words and wait for their own background jobs.
+* No time estimates: plan an ordered work-package queue with gates.
+* A disagreement with an analytic or published value is a finding: stop, note it in `WORKPACKAGES.internal.md`, never tune a tolerance. Every finding is closed or scheduled there.
+* Never tag, release or publish.
+* Docs: plain British English, no work-package tags or decision ids (those live in `*.internal.md` and `docs/design/`). Example snippets that need polarisation or the spatial model set `fidelity="full"` (quick fidelity makes polarisation scalar and the spatial model 1-D).
+* Commits: path-staged, one per work package; run `/verify` only before commits that change code (full verify as the plan says); tick WORKPACKAGES in the same step; update `HANDOFF.internal.md` at every stop.
+
 ## Commands (fast path first)
 
 ```bash
