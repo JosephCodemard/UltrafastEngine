@@ -203,8 +203,9 @@ nonlinear coating's layer fields, the coatings plugin's commands). The rule has 
   `coating:NAME` targets); a `type:` or wildcard target skips a stack without that layer, and warns that it matched
   nothing when no stack has it. A layer rule on a coating without layers (`ideal`, `gdd`, `table`, ...) is an error.
 * Time: an expression of `t` or `t_lab` (a signal of time, or a model function with `timeDependent`) acts only in the
-  reflection of a mirror or of an interface with mode `"reflect"` ([Time-dependent layers](#time-dependent-layers));
-  on a face, an interface in transmission and in the coatings plugin it is an error. A model function registered with
+  reflection of a mirror or of an interface with mode `"reflect"` ([Time-dependent layers](#time-dependent-layers)) and
+  in the coatings plugin's nonlinear levels (`nonlinear_tmm`, `fdtd`, `nonlinear_compare`); on a face, an interface in
+  transmission and in the plugin's other commands it is an error. A model function registered with
   the (s, p) pair flag is refused: one index serves both polarisations in the transfer matrix.
 * Every rule gives one warning `User override active: ...` and a provenance entry per layer, for example
   `element:M1` / `coating.layers[0].index`. A callback in a layer rule makes the element volatile
@@ -215,7 +216,9 @@ nonlinear coating's layer fields, the coatings plugin's commands). The rule has 
 `ellipsometry`, `map`, `band_average`, `loss_budget`, `lidt_ranking`) take the same rules as `"overrides"`, with
 `"target": "coating:*"` (or `coating:NAME` when the stack has that `name`). The carrier of automatic slicing is the
 request's `wavelengthM` (or its first `wavelengthsM`, or the stack's `designWavelengthM`). The reply lists one
-`User override active` line per rule in `warnings`; another command refuses `overrides`.
+`User override active` line per rule in `warnings`; another command refuses `overrides`. Of these commands only
+`nonlinear_tmm`, `fdtd` and `nonlinear_compare` take a rule that reads time ([Time-dependent layers in Levels 2 and
+3](../plugins/coatings.md#time-dependent-layers-in-levels-2-and-3)).
 
 ```python
 import ultrafast as uf
@@ -274,8 +277,12 @@ and with many.
   ([Callbacks and caches](models.md#callbacks-and-caches)); the coating's own solution and depth fields are then solved
   again at every reflection (a note starting `callback: not cached`), and its loops over frequencies run on the calling
   thread. Expressions and tables keep every cache.
-* **Not yet.** A face in transmission, an interface with mode `"refract"`, the coatings plugin's commands and the
-  fitting plugin's `coating` operator refuse a time-dependent layer rule.
+* **Checked against Levels 2 and 3.** The coatings plugin's `nonlinear_tmm` (quasi-static transfer matrix with the
+  sublayer index n + Δn(t)) and `fdtd` (Maxwell's equations with a time-dependent permittivity) solve the same change
+  without the first-order step ([Time-dependent layers in Levels 2 and
+  3](../plugins/coatings.md#time-dependent-layers-in-levels-2-and-3)).
+* **Not yet.** A face in transmission, an interface with mode `"refract"`, the coatings plugin's linear commands and
+  the fitting plugin's `coating` operator refuse a time-dependent layer rule.
 
 ## Validation
 

@@ -5,13 +5,21 @@
 //   dH~/dt = -c dE/dz,   dD~/dt = -c dH~/dz - (J + J_ion) / eps0,   D~ = n^2 E + chi3 E^3,   chi3 = (4/3) n^2 eps0 c n2  (so that dn = n2 I, I = (1/2) n eps0 c |E0|^2),
 //   dJ/dt = -J / tau_c + eps0 omega_p^2 E,  omega_p^2 = rho e^2 / (eps0 m*) = rho omega_c^2 / rho_c(omega_c)   (Drude; core PlasmaResponse.CriticalDensityM3),
 //   d rho/dt = sigma_K rho_n I_loc^K,  I_loc = n eps0 c <E^2>_period,   J_ion = K hbar omega_c sigma_K rho_n I_loc^(K-1) n eps0 c E   (<J_ion E> = K hbar omega_c d rho/dt).
+// Time-dependent layers (override rules with "layer" that read time; NonlinearProblem.LayerIndexChange): the change Delta n_j(t) + i Delta k_j(t) at the
+// carrier from the reference the lattice holds enters as
+//   real part, a polarisation term:   D~ = (n^2 + 2 n Re Delta n(t)) E   (the node's permittivity at each step; D~ is continuous when it changes),
+//   imaginary part, a conduction term: J = sigma(t) E,  sigma = eps0 omega_c 2 n Im Delta n(t)   (Im eps = sigma / (eps0 omega) at the carrier),
+// with exp(-i omega t) a positive imaginary part is absorption; J is centred in time (E at the mean of the old and new value, Crank-Nicolson); the
+// absorbed integral J . E dt dz is booked with E at the half step (the mean divided by cos(omega_c dt / 2)) and closes the Poynting budget. The real
+// part exchanges energy with the modulation: the field gives (1/2) eps0 d(eps) E^2 per step and volume (D held), booked in energyBalance.
+// The change is evaluated once (user code on the calling thread) on the time of each step at the top surface; t_lab = t + arrivalS.
 // Lattice: c dt = lambda_c / pointsPerWavelength = h. The incident medium and the substrate have cells of h / n (Courant number 1: exact propagation, an exact
 // total-field / scattered-field source and exact first-order Mur boundaries); a layer of optical thickness n d has floor(0.95 n d / h) cells (Courant number <= 0.95,
 // every interface on an E node; the node takes the thickness-weighted mean of n^2, chi3 and the carrier fraction of its two half cells). The optical period is
 // pointsPerWavelength steps, the envelope step Q steps, so the reflected field is demodulated exactly onto the envelope grid of the other levels.
 //
 // Main classes
-//   Fdtd1D   static Run(NonlinearProblem, kerr, carriers) -> NonlinearOutput (level3: reflected envelope at the top surface, energy balance, carriers);
+//   Fdtd1D   static Run(NonlinearProblem, kerr, carriers, layerChange = true) -> NonlinearOutput (level3: reflected envelope at the top surface, energy balance, carriers);
 //            static LinearCheck(NonlinearProblem) -> (omega[], rFdtd[], rTmm[], maxError) on the band where the incident spectrum exceeds 1e-3 of its peak.
 // Docs: docs/plugins/coatings.md#level-3-1-d-nonlinear-fdtd.
 using System;
@@ -36,14 +44,15 @@ namespace UltrafastEngine.Plugins.Coatings
 
         /// <summary>The FDTD with the requested nonlinear terms; with any of them, also the linear run of the same lattice, which is the reference of B
         /// and of the centroid shift (<c>linearRunPhaseErrorRad</c>: its phase against the transfer matrix at the peak).</summary>
-        public static NonlinearOutput Run(NonlinearProblem pr, bool kerr = true, bool carriers = true)
+        /// <paramref name="layerChange"/>: the time-dependent layers of the problem (if any) act.
+        public static NonlinearOutput Run(NonlinearProblem pr, bool kerr = true, bool carriers = true, bool layerChange = true)
         {
             var sw = Stopwatch.StartNew();
-            bool nl = kerr || (carriers && pr.Carriers != null);
-            var o = Core(pr, kerr, carriers);
+            bool nl = kerr || (carriers && pr.Carriers != null) || (layerChange && pr.TimeLayers != null);
+            var o = Core(pr, kerr, carriers, layerChange);
             if (nl)
             {
-                var lin = Core(pr, false, false);
+                var lin = Core(pr, false, false, false);
                 o.Reference = lin.Reflected;
                 o.Values["linearRunPhaseErrorRad"] = NonlinearProblem.BAtPeak(lin.Reflected, pr.LinearOutput);
             }
@@ -52,7 +61,7 @@ namespace UltrafastEngine.Plugins.Coatings
             return o;
         }
 
-        private static NonlinearOutput Core(NonlinearProblem pr, bool kerr, bool carriers)
+        private static NonlinearOutput Core(NonlinearProblem pr, bool kerr, bool carriers, bool layerChange)
         {
             if (Math.Abs(pr.ThetaRad) > 1e-12) throw new JsonException("the FDTD (Level 3) is 1-D: normal incidence only (aoiDeg = 0).");
             var st = pr.Stack; double wc = pr.OmegaC; int ppw = pr.PointsPerWavelength;
@@ -60,9 +69,9 @@ namespace UltrafastEngine.Plugins.Coatings
             double n0 = st.Incident.IndexAt(wc), nSub = st.Substrate.IndexAt(wc);
             var car = carriers ? pr.Carriers : null;
             // cells
-            var dz = new List<double>(); var eps = new List<double>(); var chi = new List<double>(); var isCar = new List<bool>();
+            var dz = new List<double>(); var eps = new List<double>(); var chi = new List<double>(); var isCar = new List<bool>(); var owner = new List<int>();
             const int nA = 4, nS = 4, iT = 2, iR = 1;
-            for (int i = 0; i < nA; i++) { dz.Add(h / n0); eps.Add(n0 * n0); chi.Add(0); isCar.Add(false); }
+            for (int i = 0; i < nA; i++) { dz.Add(h / n0); eps.Add(n0 * n0); chi.Add(0); isCar.Add(false); owner.Add(-1); }
             for (int l = 0; l < st.Layers.Count; l++)
             {
                 double n = st.Layers[l].Material.IndexAt(wc), d = st.Layers[l].ThicknessM;
@@ -70,9 +79,9 @@ namespace UltrafastEngine.Plugins.Coatings
                 int m = (int)Math.Floor(MaxLayerCourant * n * d / h + 1e-9);
                 if (m < 1) throw new JsonException(string.Format(CultureInfo.InvariantCulture, "FDTD: layer {0} ({1:G3} nm, n = {2:G4}) is optically thinner than one cell (lambda / {3}); raise pointsPerWavelength above {4}", l, d * 1e9, n, ppw, (int)Math.Ceiling(pr.LambdaC / (n * d))));
                 double chi3 = kerr ? 4.0 / 3.0 * n * n * Eps0 * C * pr.N2[l] : 0;
-                for (int j = 0; j < m; j++) { dz.Add(d / m); eps.Add(n * n); chi.Add(chi3); isCar.Add(car != null && car.Layer[l]); }
+                for (int j = 0; j < m; j++) { dz.Add(d / m); eps.Add(n * n); chi.Add(chi3); isCar.Add(car != null && car.Layer[l]); owner.Add(l); }
             }
-            for (int i = 0; i < nS; i++) { dz.Add(h / nSub); eps.Add(nSub * nSub); chi.Add(0); isCar.Add(false); }
+            for (int i = 0; i < nS; i++) { dz.Add(h / nSub); eps.Add(nSub * nSub); chi.Add(0); isCar.Add(false); owner.Add(-1); }
             int M = dz.Count;   // cells; nodes 0..M
             var epsN = new double[M + 1]; var chiN = new double[M + 1]; var invDz = new double[M + 1]; var fCar = new double[M + 1];
             for (int i = 1; i < M; i++)
@@ -97,6 +106,35 @@ namespace UltrafastEngine.Plugins.Coatings
             var einc = new double[Nf];
             for (int m = 0; m < Nf; m++) einc[m] = (E0 * af[m] * Complex.Exp(-Complex.ImaginaryOne * wc * fine.T[m])).Real;
             double Inc(int m) => m >= 0 && m < Nf ? einc[m] : 0;
+            int P0 = nA - 1, steps = Nf + 2 * P0 + 1;
+
+            // time-dependent layers: per layer and step, 2 n Re Delta n (permittivity) and a = dt sigma / (2 eps0) = dt omega_c n Im Delta n (conduction),
+            // at the time of the step at the top surface (node iT holds incident sample n - iT + 2 at step n, the surface is nA - iT cells further: t = T0 + (n + 2 - nA) dt)
+            double[][] tvEps = null, tvA = null; int[] tvNodes = null;
+            if (layerChange && pr.TimeLayers != null)
+            {
+                var tStep = new double[steps];
+                for (int n = 0; n < steps; n++) tStep[n] = fine.T0 + (n + 2 - nA) * dt;
+                var dn = pr.LayerIndexChange(tStep);   // user code: once, here
+                if (dn != null)
+                {
+                    tvEps = new double[dn.Length][]; tvA = new double[dn.Length][];
+                    for (int l = 0; l < dn.Length; l++)
+                    {
+                        if (dn[l] == null) continue;
+                        double nl = st.Layers[l].Material.IndexAt(wc);
+                        tvEps[l] = new double[steps]; tvA[l] = new double[steps];
+                        for (int n = 0; n < steps; n++) { tvEps[l][n] = 2 * nl * dn[l][n].Real; tvA[l][n] = dt * wc * nl * dn[l][n].Imaginary; }
+                    }
+                    tvNodes = Enumerable.Range(1, M - 1).Where(i => (owner[i - 1] >= 0 && tvEps[owner[i - 1]] != null) || (owner[i] >= 0 && tvEps[owner[i]] != null)).ToArray();
+                }
+            }
+            // per node: the thickness-weighted change of its two half cells at the current step
+            var nodeEps = new double[M + 1]; var nodeA = new double[M + 1]; var nodeEpsPrev = new double[M + 1];
+            double work = 0, absorbedLayers = 0;
+            // the time-centred mean (E^n + E^(n+1)) / 2 of a carrier is cos(omega_c dt / 2) times its value at the half step: the absorbed integral of the
+            // conduction current is booked with 1 / cos^2 (without it the Poynting budget exceeds it by tan^2(omega_c dt / 2), 1.07e-3 at 96 points per wavelength)
+            double invCos2 = 1 / (Math.Cos(0.5 * wc * dt) * Math.Cos(0.5 * wc * dt));
 
             var E = new double[M + 1]; var D = new double[M + 1]; var H = new double[M];
             var J = new double[M + 1]; var rho = new double[M + 1]; var alpha = new double[M + 1];
@@ -104,12 +142,20 @@ namespace UltrafastEngine.Plugins.Coatings
             double nu = car != null && !double.IsInfinity(car.CollisionTimeS) ? 1 / car.CollisionTimeS : 0;
             double wp2PerRho = car != null ? wc * wc / car.Plasma.CriticalDensityM3(wc) : 0;
             double hbar = PlasmaResponse.RateConstants.HbarJS;
-            int P0 = nA - 1, steps = Nf + 2 * P0 + 1;
             var recR = new double[Nf];
             double fluR = 0, fluT = 0, absorbed = 0, ionE = 0, rhoMax = 0;
             for (int n = 0; n < steps; n++)
             {
                 double e1Old = E[1], eMOld = E[M - 1];
+                if (tvNodes != null)
+                    foreach (int i in tvNodes)
+                    {
+                        double a = dz[i - 1], b = dz[i], L = a + b, ve = 0, va = 0;
+                        int la = owner[i - 1], lb = owner[i];
+                        if (la >= 0 && tvEps[la] != null) { ve += tvEps[la][n] * a / L; va += tvA[la][n] * a / L; }
+                        if (lb >= 0 && tvEps[lb] != null) { ve += tvEps[lb][n] * b / L; va += tvA[lb][n] * b / L; }
+                        nodeEpsPrev[i] = nodeEps[i]; nodeEps[i] = ve; nodeA[i] = va;
+                    }
                 for (int c = 0; c < M; c++) H[c] -= cH[c] * (E[c + 1] - E[c]);
                 H[iT - 1] += cH[iT - 1] * Inc(n - P0 + nA - iT);            // TF/SF: E at node iT is total
                 if (car != null)
@@ -122,21 +168,30 @@ namespace UltrafastEngine.Plugins.Coatings
                     if (i == iT) dd += h * invDz[i] * n0 * Inc(n - P0 + nA - iT + 1);   // TF/SF: H left of node iT is scattered
                     double cur = 0;
                     if (fCar[i] > 0) { cur = fCar[i] * (J[i] + alpha[i] * old); dd -= dt / Eps0 * cur; }
-                    D[i] = dd;
+                    // time-dependent layer: permittivity epsN + nodeEps, conduction a (old + e) taken from D (centred in time)
+                    double ep = epsN[i], ac = 0;
+                    if (tvNodes != null && (nodeEps[i] != 0 || nodeA[i] != 0 || nodeEpsPrev[i] != 0))
+                    {
+                        ep += nodeEps[i]; ac = nodeA[i];
+                        work += 0.5 * Eps0 * (nodeEps[i] - nodeEpsPrev[i]) * old * old / invDz[i];   // energy given to the modulation (D held)
+                    }
+                    double rhs = dd - ac * old, epA = ep + ac;
                     double e;
                     if (chiN[i] != 0)
                     {
                         e = old;
                         for (int it = 0; it < 6; it++)
                         {
-                            double f = epsN[i] * e + chiN[i] * e * e * e - dd, fp = epsN[i] + 3 * chiN[i] * e * e;
+                            double f = epA * e + chiN[i] * e * e * e - rhs, fp = epA + 3 * chiN[i] * e * e;
                             double de = f / fp; e -= de;
                             if (Math.Abs(de) <= 1e-15 * Math.Abs(e)) break;
                         }
                     }
-                    else e = dd / epsN[i];
+                    else e = rhs / epA;
+                    D[i] = ac != 0 ? dd - ac * (old + e) : dd;
                     E[i] = e;
                     if (cur != 0) absorbed += cur * 0.5 * (old + e) * (1 / invDz[i]) * dt;
+                    if (ac != 0) { double em = 0.5 * (old + e); absorbedLayers += 2 * Eps0 * ac * em * em / invDz[i] * invCos2; }
                 }
                 E[0] = e1Old; E[M] = eMOld;                                  // Mur, Courant number 1 in both end media
                 if (car != null)
@@ -170,9 +225,16 @@ namespace UltrafastEngine.Plugins.Coatings
             for (int k = 0; k < g.N; k++) Sr[k] = SA[k < g.N / 2 ? k : Nf - g.N + k];
             var o = new NonlinearOutput { Level = "level3", Reflected = g.Time(Sr) };
             o.Values["cells"] = M; o.Values["steps"] = steps; o.Values["timeStepS"] = dt;
+            absorbed += absorbedLayers;
             o.Values["incidentFluenceJM2"] = fluIn; o.Values["reflectedFluenceJM2"] = fluR; o.Values["transmittedFluenceJM2"] = fluT; o.Values["absorbedFluenceJM2"] = absorbed;
-            o.Values["energyBalance"] = (fluR + fluT + absorbed) / fluIn - 1;
+            o.Values["energyBalance"] = (fluR + fluT + absorbed + work) / fluIn - 1;
             o.AbsorbedFraction = absorbed / fluIn;
+            if (tvNodes != null)
+            {
+                o.Values["layerModulationAbsorbedFluenceJM2"] = absorbedLayers;
+                o.Values["layerModulationWorkFluenceJM2"] = work;
+                o.Values["timeVaryingNodes"] = tvNodes.Length;
+            }
             if (car != null)
             {
                 double num = 0, den = 0;

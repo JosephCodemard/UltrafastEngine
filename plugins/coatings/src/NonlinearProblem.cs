@@ -8,6 +8,9 @@
 //                   (|a|^2 = incident intensity, W/m^2); Linear(a) applies r(omega); Level1() -> NonlinearOutput; Level15(instantaneous) -> NonlinearOutput
 //                   (the Kerr of Level 1, the carriers of the time-resolved internal field: core CoatingCarrierResponse, WP B3b);
 //                   ValidityNumbers() -> (chi, gdBandS, tauTlS, x) of the pulse on the stack (core CoatingTimeScale).
+//                   Time-dependent layers (override rules with "layer" that read t, t_lab, a signal of time or a timeDependent model function): TimeLayers
+//                   (mask), LayerIndexChange(t) -> Delta n_j(t) + i Delta k_j(t) per layer at the carrier (user code: once, on the calling thread),
+//                   LayerModulation(a, instantaneous, o) -> the first-order term of Levels 1 and 1.5 (core CoatingLayerModulation).
 //   NonlinearOutput the reflected envelope and the numbers every level reports; BAtPeak(nl, lin), CentroidShift(nl, lin).
 //
 // Conventions: E = Re{E0 a(t) e^{-i omega_c t}}, I = (1/2) n0 eps0 c |E0 a|^2 = |a|^2; exp(-i omega t) as the core ThinFilm; a positive d(phase)/d(omega) is a delay.
@@ -103,6 +106,12 @@ namespace UltrafastEngine.Plugins.Coatings
         public int PointsPerWavelength, Q;
         public List<string> Notes = new List<string>();
         public List<string> Warnings = new List<string>();
+        /// <summary>The layers whose index changes in time (layer override rules that read time), or null; <see cref="ArrivalS"/>: the lab time of
+        /// the pulse centre at the stack (request key arrivalS, default 0): t_lab = t + ArrivalS, t the envelope time (0 at the centre of the grid).</summary>
+        public bool[] TimeLayers;
+        public double ArrivalS;
+        /// <summary>The layers as the rules made them (before the carrier freeze): the time-dependent index models.</summary>
+        private List<FilmLayer> _timeLayers;
 
         public double LambdaC => 2 * Math.PI * C / OmegaC;
 
@@ -114,7 +123,10 @@ namespace UltrafastEngine.Plugins.Coatings
         public static NonlinearProblem FromJson(JsonObject req, bool freeze)
         {
             var p = new NonlinearProblem();
-            p.Stack = Stack.FromRequest(req);
+            p.Stack = Stack.FromRequest(req, "stack", allowTime: true);
+            p.TimeLayers = CoatingLayerModulation.TimeVaryingLayers(p.Stack.Layers);
+            if (p.TimeLayers != null) p._timeLayers = p.Stack.Layers.ToList();
+            p.ArrivalS = req.GetDouble("arrivalS", 0);
             double lam = req.GetRequiredDouble("wavelengthM", "nonlinear coating request");
             if (!(lam > 0)) throw new JsonException("wavelengthM must be > 0 (the carrier wavelength, m).");
             p.OmegaC = 2 * Math.PI * C / lam;
@@ -161,6 +173,64 @@ namespace UltrafastEngine.Plugins.Coatings
             }
             if (unset.Count > 0) notes.Add("n2 = 0 for " + string.Join(", ", unset) + " (no n2M2PerW entry and catalogue n2 0)");
             return n2;
+        }
+
+        /// <summary>Delta n_j(t) + i Delta k_j(t) of every time-dependent layer at the carrier: the layer's value at the times <paramref name="t"/>
+        /// (t_lab = t + <see cref="ArrivalS"/>) minus its value at the reference t = 0, t_lab = 0 that the stack holds (core
+        /// <see cref="CoatingLayerModulation.Evaluate"/>); null for the other layers and for a layer whose change is 0 at every time; null when none
+        /// changes. Runs user code: call it once per level on the calling thread, before any parallel loop.</summary>
+        public Complex[][] LayerIndexChange(double[] t)
+        {
+            if (TimeLayers == null) return null;
+            int n = t.Length;
+            var tl = new double[n]; for (int i = 0; i < n; i++) tl[i] = t[i] + ArrivalS;
+            var res = new Complex[TimeLayers.Length][]; var done = new Dictionary<Material, Complex[]>(); bool any = false;
+            for (int l = 0; l < res.Length; l++)
+            {
+                if (!TimeLayers[l]) continue;
+                var m = _timeLayers[l].Material;
+                if (!done.TryGetValue(m, out var dn))
+                {
+                    var re = new double[n]; var im = new double[n];
+                    CoatingLayerModulation.Evaluate(m, OmegaC, t, tl, re, im);
+                    dn = null;
+                    for (int i = 0; i < n && dn == null; i++)
+                        if (re[i] != 0 || im[i] != 0) { dn = new Complex[n]; for (int k = 0; k < n; k++) dn[k] = new Complex(re[k], im[k]); }
+                    done[m] = dn;
+                }
+                res[l] = dn; any |= dn != null;
+            }
+            return any ? res : null;
+        }
+
+        /// <summary>The carrier index n_j of a layer (the static stack at the reference time).</summary>
+        public double LayerIndexAtCarrier(int l) => Stack.Layers[l].Material.IndexAt(OmegaC);
+
+        /// <summary>
+        /// The time-dependent layers as the first-order term of Level 1.5 (every frequency's field; <paramref name="instantaneous"/>: the carrier standing
+        /// wave, Level 1) on the envelope <paramref name="a"/> before r(omega): d eps_j(t) = 2 n_j Delta n_j(t) in the first-order reflection formula
+        /// (core <see cref="CoatingLayerModulation.Run"/>, the term a core mirror runs). <paramref name="a"/> itself when no layer changes in time.
+        /// </summary>
+        public Complex[] LayerModulation(Complex[] a, bool instantaneous, NonlinearOutput o)
+        {
+            var dn = LayerIndexChange(Grid.T);
+            if (dn == null) return a;
+            int N = Grid.N;
+            var dEps = new Complex[dn.Length][];
+            for (int l = 0; l < dn.Length; l++)
+                if (dn[l] != null) { double n = LayerIndexAtCarrier(l); dEps[l] = new Complex[N]; for (int k = 0; k < N; k++) dEps[l][k] = 2 * n * dn[l][k]; }
+            var spec = SpectralTransform.TimeToFreq(a);
+            double dw = 2 * Math.PI / (N * Grid.Dt);
+            var omegas = Enumerable.Range(0, N).Select(k => OmegaC + (k - N / 2) * dw).ToArray();
+            var f = CoatingDepthFields.Solve(Stack.Incident, Stack.Substrate, Stack.Layers, ThetaRad, IsP, OmegaC, omegas, dEps.Select(x => x != null).ToArray());
+            if (instantaneous) f = f.InstantaneousLimit();
+            var res = CoatingLayerModulation.Run(f, spec, omegas, Grid.Dt, dEps);
+            o.Values["layerModulationChange"] = res.FirstOrderSize;
+            o.Values["layerModulationAbsorbedFluenceJM2"] = res.AbsorbedJ;
+            o.Values["layerModulationWorkFluenceJM2"] = res.WorkJ;
+            if (res.FirstOrderSize > CoatingNonlinearSegment.LayerChangeWarnSize)
+                Warnings.Add(string.Format(CultureInfo.InvariantCulture, "{0}: the time-varying layer index changes the reflected field by {1:G2} of its value; the term is first order in the index change: compare with Levels 2 and 3", o.Level, res.FirstOrderSize));
+            return res.Temporal;
         }
 
         internal static List<string> MaterialNames(Stack s) => s.Layers.Select(x => x.Material.Name).ToList();
@@ -293,7 +363,9 @@ namespace UltrafastEngine.Plugins.Coatings
                 iPrev = I;
                 b[j] = a[j] * Complex.Exp(Complex.ImaginaryOne * phase) * Math.Exp(-0.5 * loss);
             }
-            var o = new NonlinearOutput { Level = "level1", Reflected = Linear(b) };
+            var o = new NonlinearOutput { Level = "level1" };
+            b = LayerModulation(b, true, o);
+            o.Reflected = Linear(b);
             o.Values["n2LeffM3PerW"] = nw.N2LeffAtCarrier;
             o.Values["bReportedRad"] = kc * nw.N2LeffAtCarrier * PeakIntensityWM2;
             o.Values["peakEnhancement"] = nw.LayerPeakEnhancement.Max();
@@ -347,6 +419,7 @@ namespace UltrafastEngine.Plugins.Coatings
                 o.Values["carrierChange"] = res.FirstOrderSize;
                 o.Values["depthSamples"] = f.Samples;
             }
+            a = LayerModulation(a, instantaneous, o);
             o.Reflected = Linear(a);
             o.Seconds = sw.Elapsed.TotalSeconds;
             Finish(o);

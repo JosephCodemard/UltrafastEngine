@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1383 tests** in 151 classes. **1045** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1389 tests** in 152 classes. **1051** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -95,6 +95,7 @@ Every C# test of the engine: **1383 tests** in 151 classes. **1045** of them che
 | [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 11 | 11 |
 | [Lasers: Haus master equation, absorbers, cavities, apertures, carrier-resolved χ(2)](#lasertests) | `LaserTests` | 12 | 7 |
 | [Overrides: coating layers (index, extinction, n2) in the transfer matrix](#layeroverridetests) | `LayerOverrideTests` | 9 | 5 |
+| [Overrides: time-dependent coating layers in the coatings plugin's Levels 2 and 3](#layertimevaryinglevelstests) | `LayerTimeVaryingLevelsTests` | 6 | 6 |
 | [Overrides: time-dependent coating layers in reflection (first-order term)](#layertimevaryingtests) | `LayerTimeVaryingTests` | 7 | 6 |
 | [Lens sampling warning](#lenssamplingtests) | `LensSamplingTests` | 1 | 1 |
 | [Component sheet: linear elements and splitters at 515 nm / 1030 nm / 2 um, 1 ps / 10 fs, Sequential = Branched](#linearcomponenttests) | `LinearComponentTests` | 5 | 4 |
@@ -1669,6 +1670,19 @@ Overrides: coating layers (index, extinction, n2) in the transfer matrix.
 | `SharedMaterial_IsNeverChanged_AndThePerturbationReachesTheCacheFingerprint` | -- | -- |
 | `WrongLayer_IsAnError_ListingTheValidNames` | -- | -- |
 | `ZeroPerturbation_IsBitIdentical_AndBaseIsTheLayersDispersiveIndex` | Identity: a zero change and the transform "base" leave every value of the stack unchanged | bit for bit; 1e-15 on n |
+
+## LayerTimeVaryingLevelsTests
+
+Overrides: time-dependent coating layers in the coatings plugin's Levels 2 and 3.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Commands_TakeTimeDependentLayers_OnlyAtTheNonlinearLevels` | the JSON commands take a time-dependent layer at Levels 2 and 3; the other commands refuse it | keys present; error raised |
+| `ConstantDnDuringThePulse_EqualsTheStaticLayerRule_Levels2And3` | Identity with the static layer rule (Level 2); (n + d)^2 = n^2 + 2 n d + d^2 (Level 3) | Level 2: 1e-6 of the peak; Level 3: difference below 1 % of the change, ratio for d -> d/2 between 3.5 and 4.5 |
+| `Level2_SlowDnOfT_EqualsLevel1Point5` | First-order reflection formula d r = i k0^2/(2 beta0) int d eps E^2 dz (Level 1.5) against the quasi-static transfer matrix (Level 2), slow dn(t) | 2e-3 of the largest phase (response time / tau 6e-4, second order 1e-4, Level 1.5's own 1e-3) |
+| `Level3_ImaginaryChange_AbsorbedEnergy_ClosesThePoyntingBudget` | Poynting theorem: incident = reflected + transmitted + integral J . E; transfer matrix (Abeles) absorptance of the n + i k stack | budget 1e-3 of the absorbed energy; absorbed against A E_in 2 % |
+| `Level3_SlowDnOfT_ReflectedPhase_EqualsQuasiStaticTmmAndFirstOrderFormula` | Quasi-static transfer matrix (Level 2) and first-order reflection formula d r = i k0^2/(2 beta0) int d eps E^2 dz (Level 1.5) for a slow dn(t); the FDTD (Level 3) solves Maxwell's equations with the time-dependent permittivity | 3 % of the largest phase (measured 1e-3); energy balance with the modulation work 1e-8 of the input |
+| `ZeroChange_IsBitIdentical_AtEveryLevel` | Identity: a change that is 0 at every time leaves Levels 1, 1.5, 2 and 3 unchanged | bit for bit |
 
 ## LayerTimeVaryingTests
 

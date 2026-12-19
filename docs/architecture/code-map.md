@@ -245,9 +245,9 @@ Each folder under `plugins/` holds a `plugin.json` (id, entry class, `requires`)
 | `FitStack.cs` | reverse engineering of a multilayer from reflectance and GDD, as an ensemble of stacks |
 | `SubstrateAnalysis.cs` | thick substrate between a front stack and a back face: incoherent sum (`substrateSlab` of `coatings.response`) |
 | `CalculatorCommands.cs` | `coatings.material` and the calculator commands (admittance, ellipsometry, map, band average, loss budget, LIDT ranking) |
-| `NonlinearProblem.cs` | shared set-up of the nonlinear validation levels, the Level 1 and Level 1.5 read-outs, the validity numbers |
-| `QuasiStaticTmm.cs` | Level 2: the quasi-static sliced transfer matrix (`SlicedTmm`) |
-| `Fdtd1D.cs` | Level 3: one-dimensional FDTD |
+| `NonlinearProblem.cs` | shared set-up of the nonlinear validation levels, the Level 1 and Level 1.5 read-outs, the validity numbers; time-dependent layers (`LayerIndexChange`, `LayerModulation`) |
+| `QuasiStaticTmm.cs` | Level 2: the quasi-static sliced transfer matrix (`SlicedTmm`), with the sublayer index n + dn(t) of time-dependent layers |
+| `Fdtd1D.cs` | Level 3: one-dimensional FDTD; time-dependent layers as a time-dependent permittivity (real part) and a conduction current (imaginary part) |
 | `NonlinearCommands.cs`, `NonlinearValidationCommands.cs` | the `coatings.nonlinear_*` commands of the validation levels |
 
 ### gpu (`plugins/gpu/src`)

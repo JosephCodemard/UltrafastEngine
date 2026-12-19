@@ -3,7 +3,9 @@
 // At every time sample t of the incident pulse each layer is cut into sublayers whose index is
 //   N(z, t, omega) = N_layer(omega) + n2 I(t) eta(z, t) + (rho(z, t) / n) D(omega) + i K hbar omega_c sigma_K rho_n (eta I)^(K-1) / (2 k_c),
 // eta = (n / n0) |E(z, omega_c)|^2 the local intensity over the incident intensity (self-consistent: recomputed from the nonlinear stack until it settles),
-// rho(z, t) = int sigma_K rho_n (eta I)^K dt the carrier density per sublayer, D(omega) the core Drude index per unit density (frequency-resolved), and the
+// rho(z, t) = int sigma_K rho_n (eta I)^K dt the carrier density per sublayer, D(omega) the core Drude index per unit density (frequency-resolved), plus
+// Delta n_j(t) + i Delta k_j(t) of a time-dependent layer j (override rules with "layer" that read time: the change at the carrier from the reference
+// t = 0, t_lab = 0 that N_layer holds; NonlinearProblem.LayerIndexChange; a depth profile comes as sublayers of the stack), and the
 // reflection r(omega; t) is recomputed at every frequency of the pulse band. The reflected envelope is
 //   a_out(t) = (1 / (N dt)) sum_k r(omega_k; t) S_k e^{-i Omega_k t},   S = Spectrum(a_in),
 // a time-varying transfer function: exact for a static stack, quasi-static otherwise. It holds while the stack responds much faster than the pulse changes:
@@ -94,6 +96,8 @@ namespace UltrafastEngine.Plugins.Coatings
             var nLin = Enumerable.Range(0, ns).Select(s => st.Layers[owner[s]].Material.IndexAt(wc)).ToArray();
             var n2S = Enumerable.Range(0, ns).Select(s => pr.N2[owner[s]]).ToArray();
             var car = pr.Carriers;
+            // time-dependent layers: Delta n + i Delta k per stack layer on the envelope grid (user code: here, on the calling thread, before any parallel loop)
+            var dnT = pr.LayerIndexChange(pr.Grid.T);
             var isCar = Enumerable.Range(0, ns).Select(s => car != null && car.Layer[owner[s]]).ToArray();
             // linear eta from the exact field of the core
             var sc = ThinFilmFields.Solve(st.Incident, st.Substrate, st.Layers, wc, n0c * sinT, pr.IsP);
@@ -144,6 +148,7 @@ namespace UltrafastEngine.Plugins.Coatings
                             rhoNew[s] = rho[s] + (j > 0 ? 0.5 * (gPrev[s] + gNow) * g.Dt : 0);
                             v += new Complex(0, car.IonisationIm(ii, wc));
                         }
+                        if (dnT != null && dnT[owner[s]] != null) v += dnT[owner[s]][j];
                         dn[s] = v;
                     }
                 }
@@ -203,6 +208,7 @@ namespace UltrafastEngine.Plugins.Coatings
             o.Values["sublayers"] = ns;
             o.Values["bandFrequencies"] = na;
             o.Values["selfConsistentIterationsMax"] = iterMax;
+            if (dnT != null) o.Values["timeVaryingLayers"] = dnT.Count(x => x != null);
             if (etaChangeMax > 0) pr.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "Level 2: the self-consistent field did not settle in 30 iterations (last relative change {0:G2})", etaChangeMax));
             if (car != null)
             {

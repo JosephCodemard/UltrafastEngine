@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Time-dependent coating layers in the coatings plugin's Levels 2 and 3**
+- New: `coatings.nonlinear_tmm`, `coatings.fdtd` and `coatings.nonlinear_compare` take layer rules that read `t`, `t_lab` or a signal of time (`overrides`; new request key `arrivalS`, the lab time of the pulse centre). The stack holds the layer at t = 0, `t_lab` = 0; the change acts as the first-order term at Levels 1 and 1.5, as the sublayer index n + Δn(t) at Level 2, and at Level 3 as a time-dependent permittivity D = ε0 (n² + 2 n Re Δn(t)) E (real part) and a conduction current J = ε0 ω_c 2 n Im Δn(t) E (imaginary part). The other plugin commands still refuse time.
+- New: the FDTD books the conduction work (`layerModulationAbsorbedFluenceJM2`, with E at the half step) and the work on the modulation (`layerModulationWorkFluenceJM2`); `energyBalance` closes with both.
+- New tests `LayerTimeVaryingLevelsTests` (6).
+
 **Time-dependent coating layers in reflection**
 - New: a layer rule that reads `t`, `t_lab`, a signal of time or a model function with `"timeDependent": true` acts on the coating of a mirror or an interface in reflection: the transfer matrix takes the layer at t = 0, `t_lab` = 0, and the change from it, dε_j(t) = 2 n_j Δn_j(t) (complex: an imaginary part absorbs), acts as a first-order term on the reflected pulse through the first-order reflection formula, read out at every frequency (Level 1.5) or with the carrier standing wave (`carriers.model` "level1") (`Physics/CoatingLayerModulation.cs`, docs/reference/coatings.md#time-dependent-layers).
 - New: a coating without `nonlinear` gets a segment that holds only the change; it acts also with `physics.nonlinear` false; a change that is 0 at every time is bit for bit the plain mirror. The energy is booked as `absorption` (imaginary part), `time-varying index` (real part) and `transmitted (time-varying layer index)`.

@@ -57,22 +57,23 @@ namespace UltrafastEngine.Plugins.Coatings
         }
 
         /// <summary>The request's "stack" with the request's "overrides" (layer rules, docs/reference/coatings.md#overriding-layers) applied.
-        /// The carrier of automatic slicing is the request's wavelengthM (or its first wavelengthsM, or the stack's designWavelengthM).</summary>
-        public static Stack FromRequest(JsonObject req, string origin = "stack")
+        /// The carrier of automatic slicing is the request's wavelengthM (or its first wavelengthsM, or the stack's designWavelengthM).
+        /// <paramref name="allowTime"/>: a rule may depend on time (only the nonlinear levels, NonlinearProblem; every other command refuses it).</summary>
+        public static Stack FromRequest(JsonObject req, string origin = "stack", bool allowTime = false)
         {
             var so = req.GetObject("stack");
-            return FromJson(so, origin, Perturbation(req, so));
+            return FromJson(so, origin, Perturbation(req, so, allowTime));
         }
 
         /// <summary>The layer rules of a request ("overrides"), or null.</summary>
-        public static LayerPerturbation Perturbation(JsonObject req, JsonObject stack)
+        public static LayerPerturbation Perturbation(JsonObject req, JsonObject stack, bool allowTime = false)
         {
             var ov = req.GetArray("overrides");
             if (ov == null || ov.Count == 0) return null;
             double lam = req.GetDouble("wavelengthM", double.NaN);
             if (double.IsNaN(lam)) { var ws = req.GetDoubleArray("wavelengthsM"); if (ws != null && ws.Length > 0) lam = ws[0]; }
             if (double.IsNaN(lam)) lam = stack?.GetDouble("designWavelengthM", 1e-6) ?? 1e-6;
-            var p = LayerPerturbation.FromJson(ov, null, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / lam, "request");
+            var p = LayerPerturbation.FromJson(ov, null, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / lam, "request", allowTime);
             foreach (var r in p.Rules)
             {
                 string t = (r.Target ?? "").Trim();

@@ -12,7 +12,9 @@
 //   LayerPerturbation
 //     LayerPerturbation(IEnumerable<OverrideRule> rules, ModelRegistry reg, double omega0, string elementId = null, bool allowTime = false)
 //     bool UsesTime                                  a rule depends on time (only with allowTime; the coating then has a time-varying part)
-//     static LayerPerturbation FromJson(JsonArray overrides, reg, omega0, origin)   the rules of one stack (coatings plugin): AllStrict
+//     static LayerPerturbation FromJson(JsonArray overrides, reg, omega0, origin, allowTime = false)
+//                                                    the rules of one stack (coatings plugin): AllStrict; allowTime for the plugin's nonlinear
+//                                                    levels (coatings.nonlinear_tmm, coatings.fdtd, coatings.nonlinear_compare)
 //     static void CheckRule(OverrideRule r)          target (element / type / coating), property (index, extinction, n2); "extinction" needs "layer"
 //     void Bind(IList<string> layerNames, IList<string> materialNames, string origin)
 //                                                    resolves each rule's layers; an exact target (element:ID, coating:NAME) that names no layer
@@ -29,8 +31,9 @@
 // Variables of index and extinction expressions: those of an index override (omega, lambda, lambda_um, lambda_nm, nu, base, n_engine,
 // k_engine; for extinction base = k_engine = k) plus z_layer (m, depth inside the layer from its incident-side boundary, the sublayer centre)
 // and d_layer (m, the layer's thickness). t and t_lab: allowed only where the reflection runs the time-varying part (allowTime: a mirror or an
-// interface in reflection); the transfer matrix then takes the layer at the reference t = 0, t_lab = 0 and the change from it acts as a
-// first-order term on the reflected pulse (Physics/CoatingLayerModulation.cs); elsewhere they are an error.
+// interface in reflection, and the coatings plugin's nonlinear levels 2 and 3); the transfer matrix then takes the layer at the reference t = 0,
+// t_lab = 0 and the change from it acts as a first-order term on the reflected pulse (Physics/CoatingLayerModulation.cs; Levels 2 and 3 of the
+// plugin solve it without the first-order step); elsewhere they are an error.
 // Model functions receive z_layer and d_layer as variables and the layer in ModelCall.Layer; an (s, p) pair is refused (one index serves s and p).
 using System;
 using System.Collections.Generic;
@@ -126,7 +129,8 @@ namespace UltrafastEngine.Physics
                 if (m.UsesTime && !allowTime)
                     throw new ModelException(r.Origin + ": a layer override that depends on time (t, t_lab, a signal of time or a model function with \"timeDependent\") "
                         + "acts only in the reflection of a mirror or of an interface with mode \"reflect\", as a first-order term on the reflected pulse; this coating is used "
-                        + "in transmission (a face, an interface with mode \"refract\") or in the coatings plugin's linear analysis, where the transfer matrix has one index per layer. "
+                        + "in transmission (a face, an interface with mode \"refract\") or in the coatings plugin's linear analysis, where the transfer matrix has one index per layer "
+                        + "(of the plugin's commands, coatings.nonlinear_tmm, coatings.fdtd and coatings.nonlinear_compare take a time-dependent layer). "
                         + "Remove the time dependence here, or put the coating on a mirror.");
                 if (m.UsesTime) UsesTime = true;
                 _mods[i] = m;
@@ -134,13 +138,14 @@ namespace UltrafastEngine.Physics
         }
 
         /// <summary>The rules of a file and run, parsed from JSON (the coatings plugin's "overrides").</summary>
-        public static LayerPerturbation FromJson(JsonArray overrides, ModelRegistry reg, double omega0, string origin)
+        /// <paramref name="allowTime"/>: the command solves a time-dependent layer (the plugin's nonlinear levels); elsewhere time is an error.
+        public static LayerPerturbation FromJson(JsonArray overrides, ModelRegistry reg, double omega0, string origin, bool allowTime = false)
         {
             var set = new OverrideSet();
             set.AddRange(OverrideSet.Parse(overrides, ModelSource.RunOverride, origin));
             foreach (var r in set.Rules)
                 if (!r.IsLayerRule) throw new JsonException(r.Origin + ": an override of a coating stack needs \"layer\" (the layer to change: a layer name, material name or index).");
-            return new LayerPerturbation(set.Rules, reg, omega0) { AllStrict = true };
+            return new LayerPerturbation(set.Rules, reg, omega0, null, allowTime) { AllStrict = true };
         }
 
         private static bool Is(OverrideRule r, string p) => string.Equals(r.Property, p, StringComparison.OrdinalIgnoreCase);

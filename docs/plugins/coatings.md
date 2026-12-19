@@ -729,7 +729,8 @@ c["level1_over_level3"], c["quasi_static_ratio"]
 **Request.** `stack`, `wavelengthM` (carrier), `n2M2PerW` (by layer or material name; otherwise the catalogue n2), `carriers` (`material`, `order`,
 `sigmaK` in (m^2/W)^K / s per neutral, `neutralDensityM3`, `effectiveMass` = 1, `collisionTimeS` = none), `pulse` (`shape` `gaussian` or `sech2`,
 `durationFwhmFs`, `peakIntensityWM2` incident, `gddFs2`), `grid` (`windowFs`, `points`; by default 12 pulse widths plus 8 times the largest group delay of the
-stack over the pulse band, one sample per optical period or finer; `points` must be even), `pointsPerWavelength` (FDTD, default 96). `coatings.fdtd` and `coatings.nonlinear_compare` take
+stack over the pulse band, one sample per optical period or finer; `points` must be even), `pointsPerWavelength` (FDTD, default 96), `overrides` (layer rules, also time-dependent ones) and `arrivalS` (the lab time of the pulse centre,
+default 0; [Time-dependent layers in Levels 2 and 3](#time-dependent-layers-in-levels-2-and-3)). `coatings.fdtd` and `coatings.nonlinear_compare` take
 every material at its carrier index (the same stack for every level; a note says so when a material is dispersive); `coatings.nonlinear_tmm` keeps the
 dispersion unless `nondispersive` is true.
 
@@ -781,6 +782,52 @@ so the reflected field is demodulated exactly onto the envelope grid of the othe
 so the discretisation error of the linear reflection does not enter it; `linearRunPhaseErrorRad` reports that error. `linearCheck` returns the complex r of
 the FDTD next to the transfer matrix. The energy balance (reflected + transmitted fluence + integral J . E, over the incident fluence, minus 1) is
 `energyBalance`. Limits: normal incidence, one polarisation, nondispersive lossless layers (the carrier index), no depletion of the neutrals.
+
+#### Time-dependent layers in Levels 2 and 3
+
+The three commands take layer override rules in `"overrides"` ([Surfaces: overriding layers](../reference/coatings.md#overriding-layers)),
+and only these commands of the plugin accept a rule that reads time (`t`, `t_lab`, a signal of time). As on a mirror in a propagation, the
+stack holds each layer at the reference t = 0, `t_lab` = 0, and the change from it at the carrier,
+Δn_j(t) = [n_j(ω_c, t) − n_j(ω_c, ref)] + i [k_j(ω_c, t) − k_j(ω_c, ref)], acts during the pulse. `t` is the time of the envelope grid (0 at the
+pulse centre); `t_lab` = t + `arrivalS` (request key, s, default 0: the lab time of the pulse centre at the stack). Each level takes the
+change in its own way:
+
+| level | how the change enters |
+|---|---|
+| Levels 1 and 1.5 | the first-order term of a mirror in a propagation: dε_j(t) = 2 n_j Δn_j(t) in dr = i k0² / (2β0) ∫ dε E² dz, read out with the carrier standing wave (Level 1) or every frequency's field (Level 1.5), before r(ω) ([Time-dependent layers](../reference/coatings.md#time-dependent-layers)) |
+| Level 2 | the sublayer index n + Δn_j(t) at every time sample, in the reflection r(ω; t) of every frequency of the band (exact in Δn, quasi-static in time) |
+| Level 3 | the real part as a polarisation term, D = ε0 (n² + 2 n Re Δn(t)) E: the node's permittivity changes at every step and D stays continuous; the imaginary part as a conduction current J = σ(t) E with σ = ε0 ω_c 2 n Im Δn(t) |
+
+The two forms of Level 3 describe the same complex permittivity at the carrier, ε = n² + 2 n Δn: Im ε = σ / (ε0 ω). Fields go as e^{−iωt},
+so a positive imaginary part is absorption. The current is centred in time (the mean of E at two steps), and its work is booked with E at the
+half step (that mean divided by cos(ω_c dt / 2)), so `absorbedFluenceJM2` closes the Poynting budget: incident = reflected + transmitted +
+absorbed to 1e-6 and better. The real part exchanges energy with the modulation: it is booked as `layerModulationWorkFluenceJM2`
+((1/2) ε0 dε E² per step and volume, D held) and enters `energyBalance`, which then closes to 1e-8 as for a static lattice. Level 3 also
+reports `layerModulationAbsorbedFluenceJM2` and `timeVaryingNodes`; Level 2 `timeVaryingLayers`; Levels 1 and 1.5 `layerModulationChange` (the
+size of the first-order term), `layerModulationAbsorbedFluenceJM2` and `layerModulationWorkFluenceJM2`, with a warning when the term changes the
+field by more than 5 %.
+
+```python
+import ultrafast as uf
+stack = {"incident": {"n": 1.0}, "substrate": {"n": 1.52},
+         "layers": [{"n": 2.1, "name": "H", "qwot": 1}, {"n": 1.46, "name": "L", "qwot": 1}] * 6 + [{"n": 2.1, "name": "H", "qwot": 1}],
+         "designWavelengthM": 800e-9}
+ramp = {"target": "coating:*", "layer": "H", "property": "index", "mode": "add",
+        "model": {"kind": "expression", "expr": "d*step(t_lab - 5e-10)*(1 + t/tau)", "params": {"d": 1e-3, "tau": 1e-12}}}
+c = uf.command({"command": "coatings.nonlinear_compare", "stack": stack, "wavelengthM": 800e-9, "arrivalS": 1e-9,
+                "overrides": [ramp], "pulse": {"durationFwhmFs": 100, "peakIntensityWM2": 1e9}})
+c["level3"]["nonlinearPhaseRad"]   # the phase the change gives the reflected pulse
+```
+
+Checks (`LayerTimeVaryingLevelsTests`, (HL)^6 H at 800 nm): for a slow change d (1 + t / τ) of the H layers the FDTD's reflected phase equals
+Level 2 and Level 1.5 to 1e-3 of the phase (d = 1e-3, τ = 1 ps, 100 fs), and Level 2 equals Level 1.5 to 1.3e-4 (d = 1e-4, τ = 5 ps,
+200 fs); a change that is 0 at every time leaves all four levels bit for bit; an extinction k(t) closes the FDTD's Poynting budget and its
+absorbed energy is the absorptance of the static n + i k stack to 2e-4; a change constant during the pulse equals the static layer rule
+(Level 2 to 3e-8 of the peak, Level 3 to second order in d).
+
+Limits: the change is taken at the carrier (one Δn for every frequency of the band) and has no depth dependence within a sublayer. A
+depth profile (`z_layer`) cuts the layers into sublayers; Level 3 needs every sublayer to be at least one FDTD cell thick (raise
+`pointsPerWavelength`, or set a small `slices`). Model functions do not reach the plugin's commands (expressions, tables and signals do).
 
 #### What the levels show
 
@@ -931,16 +978,17 @@ Not modelled (the table says what happens instead):
 | Chi2 of a film or of an interface (second-harmonic generation, a Pockels effect) | not modelled |
 | Heating and thermal effects (absorbed power, heat diffusion, dn/dT, thermal lens, damage) | not modelled; the calculators rank layers by a band-gap law for the damage threshold only |
 | Electrons and holes with separate densities, hot-electron temperature, carrier diffusion | not modelled; one density per layer, no transport |
-| Externally applied fields (a voltage over a layer: the Pockels, Kerr and carrier-injection effects) | no input for it (see below) |
+| Externally applied fields (a voltage over a layer: the Pockels, Kerr and carrier-injection effects) | as an index change you give per layer (see below): static in every level, time-dependent at Levels 1 to 3 |
 | Oblique-incidence Jones form of the nonlinear weights, Levels 2 and 3 at oblique incidence | normal incidence only |
 | Level 3 with dispersive layers, with depletion, avalanche or recombination | nondispersive layers at the carrier index; no depletion |
 
 ### Adding your own index change (a voltage over a layer)
 
-The engine does not take an externally computed index change for a layer. Two things are possible. For a static change (a bias that is
-constant over the pulse), give the stack a material whose index you computed yourself (`n` plus the change; a `materials` entry of the system file or a
-table), and every level sees it. For a change that follows the pulse or a drive signal, there is no input for it: it needs a per-layer, time-dependent
-complex index term that is added to the engine's own index, n = n_engine + n_extra(t), at every level. This is not a current feature.
+A layer override rule adds your own change to a layer's index ([Surfaces: overriding layers](../reference/coatings.md#overriding-layers)). A
+static change (a bias that is constant over the pulse) enters the transfer matrix, and every level sees it. A change that follows the pulse or a
+drive signal (a rule that reads `t`, `t_lab` or a signal of time) acts on a mirror in a propagation as a first-order term, and in this plugin's
+`nonlinear_tmm`, `fdtd` and `nonlinear_compare` at Levels 1 to 3 ([Time-dependent layers in Levels 2 and
+3](#time-dependent-layers-in-levels-2-and-3)).
 
 ## Limits
 
