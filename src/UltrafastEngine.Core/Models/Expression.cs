@@ -17,7 +17,8 @@ namespace UltrafastEngine.Models
     /// Syntax: numbers (1, 2.5, 1e-3), variables, parameters, + - * / and ^ or ** (power, right-assoc),
     /// unary minus, comparisons (&lt; &lt;= &gt; &gt;= == !=, giving 1 or 0), &amp;&amp; ||, and functions:
     /// sin cos tan asin acos atan atan2 sinh cosh tanh exp log log10 sqrt abs sign floor ceil round
-    /// pow min max hypot step(x) (Heaviside) if(cond, a, b) gauss(x, sigma) sech(x) clamp(x, lo, hi).
+    /// pow min max hypot step(x) (Heaviside) if(cond, a, b) gauss(x, sigma) sech(x) clamp(x, lo, hi),
+    /// log1p(x) = ln(1 + x) and expm1(x) = e^x - 1 (accurate for small x).
     /// Constants: pi, e, c (speed of light, m/s), eps0, mu0, h, hbar, kB, qe.
     ///
     /// Signals (Models/Signals.cs, compiled with an <see cref="ISignalResolver"/>): a bare signal name V is the signal on the expression's
@@ -26,6 +27,9 @@ namespace UltrafastEngine.Models
     /// byElement signal the element the value is for (bare only); both need an expression that declares the variable pass (index and
     /// attenuation overrides), and an expression elsewhere that reads one is an error.
     /// <see cref="UsedVariables"/> and <see cref="UsedSignals"/> say what the expression reads.
+    ///
+    /// <see cref="ToScalarProgram"/> compiles the tree into a <see cref="ScalarProgram"/>: a flat stack machine that evaluates one sample
+    /// without allocating (rate equations evaluated per sample inside a time loop), with the same arithmetic as <see cref="Evaluate"/>.
     /// </summary>
     public sealed class CompiledExpression
     {
@@ -88,6 +92,16 @@ namespace UltrafastEngine.Models
 
         public override string ToString() => Text;
 
+        /// <summary>The expression as an allocation-free single-sample evaluator (<see cref="ScalarProgram"/>); the values are given in the
+        /// order of <see cref="Variables"/>. <paramref name="signals"/> (may be null) replaces the compiled signals of the same name, as in
+        /// <see cref="Evaluate(IReadOnlyDictionary{string, double[]}, int, ISignalResolver)"/>.</summary>
+        public ScalarProgram ToScalarProgram(ISignalResolver signals = null)
+        {
+            var b = new ScalarProgram.Builder(Text, Variables.Count, signals);
+            _root.Emit(b);
+            return b.Build();
+        }
+
         // ------------------------------------------------------------------ evaluation context
         private sealed class Ctx
         {
@@ -118,6 +132,8 @@ namespace UltrafastEngine.Models
             public abstract double[] Eval(Ctx c);
             /// <summary>The node as a C expression in double precision (OpenCL C and CUDA alike), or null when it has no C form.</summary>
             public abstract string C(CEmit e);
+            /// <summary>Appends the node's instructions (operands first, postfix order) to a scalar program.</summary>
+            public abstract void Emit(ScalarProgram.Builder b);
         }
 
         /// <summary>State of <see cref="ToC"/>: the C name of each variable and the variables used.</summary>
@@ -182,6 +198,7 @@ namespace UltrafastEngine.Models
                 if (r == null) e.CpuSignals.Add(_name + " (" + _signal.Kind.ToString().ToLowerInvariant() + ")");
                 return r;
             }
+            public override void Emit(ScalarProgram.Builder b) { _arg.Emit(b); b.ApplySignal(_name, _signal); }
         }
 
         private sealed class ConstNode : Node
@@ -191,6 +208,7 @@ namespace UltrafastEngine.Models
             public override double[] Eval(Ctx c) => _v;
             public override string C(CEmit e) => CLiteral(_v[0]);
             public double Value => _v[0];
+            public override void Emit(ScalarProgram.Builder b) => b.Const(_v[0]);
         }
 
         private sealed class VarNode : Node
@@ -199,6 +217,7 @@ namespace UltrafastEngine.Models
             public VarNode(int i) { _i = i; }
             public override double[] Eval(Ctx c) => c.Vars[_i];
             public override string C(CEmit e) { var n = e.Names[_i]; e.Used.Add(n); return e.Var(n); }
+            public override void Emit(ScalarProgram.Builder b) => b.Var(_i);
         }
 
         private sealed class MapNode : Node
@@ -218,6 +237,7 @@ namespace UltrafastEngine.Models
                 for (int k = 0; k < a.Length; k++) { a[k] = _args[k].C(e); if (a[k] == null) return null; }
                 return _c(a);
             }
+            public override void Emit(ScalarProgram.Builder b) { foreach (var a in _args) a.Emit(b); b.Map(_f, _args.Length); }
             public override double[] Eval(Ctx c)
             {
                 var vals = new double[_args.Length][];
@@ -245,6 +265,7 @@ namespace UltrafastEngine.Models
                 if (x == null || y == null) return null;
                 return _op == '^' ? "pow(" + x + ", " + y + ")" : "(" + x + " " + _op + " " + y + ")";
             }
+            public override void Emit(ScalarProgram.Builder b) { _a.Emit(b); _b.Emit(b); b.Bin(_op); }
             public override double[] Eval(Ctx c)
             {
                 var x = _a.Eval(c); var y = _b.Eval(c);
@@ -278,7 +299,7 @@ namespace UltrafastEngine.Models
             private static readonly HashSet<string> Functions = new HashSet<string>(StringComparer.Ordinal)
             {
                 "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "sech", "exp", "log", "log10", "sqrt", "abs", "sign",
-                "floor", "ceil", "round", "step", "pow", "hypot", "min", "max", "if", "clamp", "gauss"
+                "floor", "ceil", "round", "step", "pow", "hypot", "min", "max", "if", "clamp", "gauss", "log1p", "expm1"
             };
 
             public static bool IsReserved(string name) => name != null && (Functions.Contains(name) || Constants.ContainsKey(name));
@@ -512,6 +533,8 @@ namespace UltrafastEngine.Models
                     case "sech": Arity(1); return new MapNode(v => 1.0 / Math.Cosh(v[0]), MapNode.Fmt("(1.0 / cosh({0}))"), a[0]);
                     case "exp": Arity(1); return new MapNode(v => Math.Exp(v[0]), MapNode.Fmt("exp({0})"), a[0]);
                     case "log": Arity(1); return new MapNode(v => Math.Log(v[0]), MapNode.Fmt("log({0})"), a[0]);
+                    case "log1p": Arity(1); return new MapNode(v => UltrafastEngine.Gain.GainCrystal.Log1p(v[0]), MapNode.Fmt("log1p({0})"), a[0]);
+                    case "expm1": Arity(1); return new MapNode(v => UltrafastEngine.Gain.GainCrystal.Expm1(v[0]), MapNode.Fmt("expm1({0})"), a[0]);
                     case "log10": Arity(1); return new MapNode(v => Math.Log10(v[0]), MapNode.Fmt("log10({0})"), a[0]);
                     case "sqrt": Arity(1); return new MapNode(v => Math.Sqrt(v[0]), MapNode.Fmt("sqrt({0})"), a[0]);
                     case "abs": Arity(1); return new MapNode(v => Math.Abs(v[0]), MapNode.Fmt("fabs({0})"), a[0]);

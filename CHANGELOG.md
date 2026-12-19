@@ -2,6 +2,12 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Rate equations: integrator and scalar expressions**
+- New: `ionization.integrator`: `euler` (default, unchanged results) or `rk4` (classical Runge-Kutta between samples, intensity interpolated linearly, sub-steps so that rate x step <= 0.05; fourth order for recombination and avalanche, second order in the intensity sampling). An element with `rk4` runs on the CPU, with a note.
+- New: expression functions `log1p(x)` and `expm1(x)` (accurate for small x; C forms `log1p` / `expm1` on the GPU).
+- Internal: the plasma density history runs through a state-vector rate system (`Physics/RateSystem.cs`); expressions compile to an allocation-free single-sample evaluator (`Models/ScalarProgram.cs`) for rates evaluated per sample.
+- Tests: `RateSystemTests` (10: the Euler path bit for bit equal to the loop it replaced; recombination Euler = rho0 (1 - dt/tau)^n 1e-12 and first order; RK4 = rho0 exp(-t/tau) 1e-8 and fourth order; two-body rho0 / (1 + beta rho0 t) 1e-8; the discrete RK4 factor with 20 sub-steps 1e-12; exponential decay 1e-8; Gaussian MPI generation, Euler 1e-10 and RK4 second order; scalar = vector evaluator 1e-15; log1p / expm1; the key and its note).
+
 **Overriding every number**
 - New: every numeric element key (`lengthM`, `aoiDeg`, `focalLengthM`, `kerrAnisotropy`, `fR`, ...) takes an override rule in `replace`, `add` or `transform` mode; an integer property gives an error for a result that is not whole; a rule on an unknown property in `add` / `transform` mode is an error that lists the valid names. Counts, seeds, solver limits and the keys read as whole objects (gain `pump`, `inversion`, fibre `rateEquations`, coating `nonlinear.carriers`) stay replace-only, each with its reason.
 - New: nested numbers `ionization.sigmaK`, `.photons`, `.bandGapEv`, `.effectiveMass`, `.neutralDensityM3`, `.collisionTimeS`, `.recombinationTimeS`, `.recombinationBetaM3PerS`, `.electronDensityM3`, `.ionizationEv`, `.zEff` and `lidt.fluenceJPerCm2`, `lidt.pulseDurationS`; material-level `bandGapEv`, `effectiveMass`, `neutralDensityM3`, `collisionTimeS`, `recombinationTimeS` in all three modes (a gas is an error).

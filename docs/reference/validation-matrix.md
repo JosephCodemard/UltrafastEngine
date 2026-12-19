@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1407 tests** in 153 classes. **1068** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1417 tests** in 154 classes. **1078** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -127,6 +127,7 @@ Every C# test of the engine: **1407 tests** in 153 classes. **1068** of them che
 | [Transverse profile between its stored frequencies](#profilespectralinterpolationtests) | `ProfileSpectralInterpolationTests` | 4 | 4 |
 | [Nonlinear envelope propagation](#propagationtests) | `PropagationTests` | 11 | 7 |
 | [Pulse calculator: time-bandwidth product, transform limit, chirp](#pulsecalculatortests) | `PulseCalculatorTests` | 7 | 6 |
+| [Photo-ionisation and plasma](#ratesystemtests) | `RateSystemTests` | 10 | 10 |
 | [Instrument read-outs on the device (FROG, d-scan, cross-correlator)](#readoutdevicetests) | `ReadoutDeviceTests` | 5 | 5 |
 | [Reference audit fixes (C4)](#referenceaudittests) | `ReferenceAuditTests` | 9 | 9 |
 | [Instrument axes, resolution and measured-data resolution](#resolutiontests) | `ResolutionTests` | 7 | 1 |
@@ -2162,6 +2163,23 @@ Pulse calculator: time-bandwidth product, transform limit, chirp.
 | `Tbp_OfGaussianAndSech2_MatchesTheTextbookValues` | Diels & Rudolph, Ultrashort Laser Pulse Phenomena, table 2.1: 2 ln2 / pi = 0.4413, sech^2 0.3148 | 1e-4 |
 | `Tbp_OfLorentzianAndAsymmetricExponential_MatchesANumericalTransform` | closed forms ln2 sqrt(sqrt2-1)/pi and ln2/(2 pi) against a brute-force Fourier transform of the field | 1e-3 |
 | `Tbp_OfLorentzianAndAsymmetricExponential_MatchesTheTable` | Diels & Rudolph table 2.1: Lorentzian 0.142, one-sided (asymmetric) exponential 0.110 | 1e-3 |
+
+## RateSystemTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `EulerPath_EqualsTheLoopItReplaced_BitForBit` | the forward-Euler density loop before the rate system (copied into the test) | bit for bit |
+| `GaussianMpiGeneration_EulerIsExact_Rk4IsSecondOrderInTheDriveSampling` | MPI generation without depletion by a Gaussian I0 exp(-4 ln2 t^2/tau^2): rho = sigma_K rho_n I0^K tau sqrt(pi / (4 ln2 K)); rectangle rule (Euler) spectrally accurate, RK4 with a linearly interpolated drive second order in dt | Euler 1e-10; RK4 error ratio 4 +- 5 % |
+| `IntegratorKey_ParsesAndNotes` | key parsing and the CPU note | exact |
+| `Log1pAndExpm1_AreAccurateAndHaveCForms` | log1p(x) = x - x^2/2 + x^3/3, expm1(x) = x + x^2/2 + x^3/6 for small x; ln 2, e - 1 | 1e-15 |
+| `PopulationDecay_Rk4_MatchesTheExponential` | N(t) = N0 exp(-t/tau) | 1e-8 |
+| `Recombination_Euler_IsTheDiscreteClosedFormAndFirstOrder` | forward Euler of d rho/dt = -rho/tau: rho_n = rho0 (1 - dt/tau)^n exactly; error against rho0 exp(-t/tau) first order in dt | 1e-12; error ratio 2 +- 2 % |
+| `Recombination_Rk4_MatchesTheExponential` | d rho/dt = -rho/tau: rho0 exp(-t/tau); RK4 local error (h/tau)^5 / 120, fourth order | 1e-8; error ratio 16 +- 3 % |
+| `Rk4SubSteps_FollowTheRateBound` | RK4 on dN/dt = -N/tau with n sub-steps of h per sample: N0 R(h/tau)^(n i), R(z) = 1 - z + z^2/2 - z^3/6 + z^4/24 | 1e-12 |
+| `ScalarProgram_EqualsTheVectorEvaluator` | the vectorised expression evaluator | 1e-15 |
+| `TwoBodyRecombination_Rk4_MatchesTheClosedForm` | two-body recombination d rho/dt = -beta rho^2: rho0 / (1 + beta rho0 t) | 1e-8 |
 
 ## ReadoutDeviceTests
 

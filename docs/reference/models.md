@@ -56,8 +56,9 @@ and defaults in the generated [options reference](options.md#model-kinds). One o
 A name is looked up as a variable first, then in `"params": {...}`, then among the constants `pi`, `e`, `c`, `eps0`,
 `mu0`, `h`, `hbar`, `kB`, `qe` (SI values). Names are case-sensitive (`e` is Euler's number, `E` the field).
 Functions: `sin cos tan asin acos atan atan2 sinh cosh tanh sech exp log log10 sqrt abs sign floor ceil round step pow
-hypot min max if clamp gauss`; `step(x)` is 1 for x ≥ 0, `if(c, a, b)` is a when c ≠ 0, `clamp(x, lo, hi)`, and
-`gauss(x, s)` = exp(−x²/(2 s²)). Operators: `+ - * / ^ ** < <= > >= == != && || !`; `^` and `**` are right-associative,
+hypot min max if clamp gauss log1p expm1`; `step(x)` is 1 for x ≥ 0, `if(c, a, b)` is a when c ≠ 0, `clamp(x, lo, hi)`,
+`gauss(x, s)` = exp(−x²/(2 s²)), and `log1p(x)` = ln(1 + x), `expm1(x)` = eˣ − 1, accurate to a few ulps for small x
+(where `log(1 + x)` and `exp(x) - 1` lose digits). Operators: `+ - * / ^ ** < <= > >= == != && || !`; `^` and `**` are right-associative,
 and comparisons give 1 or 0. An expression is compiled once and evaluated over whole arrays (one call per solver
 stage). With a GPU back-end the `expression`, `kerr` and `twoPhotonAbsorption` time responses are translated into a
 device kernel, so the element stays on the device ([GPU](../plugins/gpu.md#what-runs-on-the-device)).

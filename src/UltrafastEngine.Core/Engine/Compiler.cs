@@ -1650,6 +1650,8 @@ namespace UltrafastEngine.Engine
                 var ionObj = OverlayNested(c, e, ionV.Kind == JsonKind.Object ? ionV.AsObject() : null, "ionization", key => IonizationBase(m, key));
                 var pr = PlasmaResponse.For(m, c.Omega0, ionObj, out _);
                 med.ExtraResponses.Add(pr);
+                if (pr.Integrator == RateIntegrator.Rk4)
+                    ce.Notes.Add("ionization.integrator rk4: the electron density is integrated with classical Runge-Kutta, sub-steps so that rate x step <= " + RateSystem.MaxRateStep.ToString(CultureInfo.InvariantCulture) + ", the intensity interpolated linearly between samples (forward Euler on the time grid is the default); the element runs on the CPU");
                 c.Out.Provenance.Record("element:" + e.Id, "ionization", pr.Description, ionOv?.Source ?? ModelSource.SystemData, ionOv?.Origin ?? (e.Json.Has("ionization") ? "system file" : "run spec physics.ionization"));
                 ReportIonizationCatalogue(c, e, m, ionObj);
             }

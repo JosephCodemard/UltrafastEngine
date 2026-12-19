@@ -492,6 +492,7 @@ namespace UltrafastEngine.Physics
                 if (_specW != null && (!_scalar || _m.EffectiveRamanFraction > 0 || _m.HasCubicAnisotropy)) return "a frequency-dependent Kerr coefficient (coating) with two polarisations or a Raman response";
                 if (_m.Rotational != null && (_m.Rotational as IPaddedKernelResponse)?.PaddedKernelSpectrum(_g.N, _g.DTime) == null) return "a rotational response without a padded kernel";
                 if (_m.ExtraResponses.OfType<PlasmaResponse>().Count() > 1) return "more than one plasma response";
+                if (_m.ExtraResponses.OfType<PlasmaResponse>().Any(p => p.Integrator == RateIntegrator.Rk4)) return RateSystem.Rk4DeviceReason;
                 var others = _m.ExtraResponses.Where(r => !(r is PlasmaResponse)).ToList();
                 if (others.Count != 0 && DeviceResponses.Build(others, out var why) == null) return why;
                 return null;
@@ -513,7 +514,7 @@ namespace UltrafastEngine.Physics
             }
             DeviceResponseCode user = null;
             var plasmas = _m.ExtraResponses.OfType<PlasmaResponse>().ToList();
-            if (plasmas.Count > 1) return null;
+            if (plasmas.Count > 1 || plasmas.Any(p => p.Integrator == RateIntegrator.Rk4)) return null;
             var others = _m.ExtraResponses.Where(r => !(r is PlasmaResponse)).ToList();
             if (others.Count != 0) { user = DeviceResponses.Build(others, out _); if (user == null) return null; }
             var plasma = plasmas.Count == 1 ? plasmas[0].DeviceForm(_g.ReportOmega, _g.OmegaAbsolute) : null;

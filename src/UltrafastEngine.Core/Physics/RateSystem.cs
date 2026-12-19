@@ -1,0 +1,216 @@
+// Rate equations on a state vector along a sampled time axis: the integrator behind the plasma density history
+// (PlasmaResponse.History) and, later, the user rate hooks and population states.
+//
+// Main types:
+//   enum RateIntegrator { Euler, Rk4 }                         key ionization.integrator ("euler" default, "rk4")
+//   interface IRateModel                                       dy/dt = f(t, y; drive at sample i + s), clamp, stiffness bound
+//     int StateCount; void Derivative(int i, double s, double[] y, double[] dy); double MaxRate(int i, double[] y); void Clamp(double[] y)
+//   static class RateSystem
+//     RateIntegrator Parse(string)                              "euler" | "rk4" (case-insensitive), else a JsonException
+//     int SubSteps(double maxRate, double dt)                   n with maxRate * dt / n <= MaxRateStep (0.05)
+//     void Rk4Interval(IRateModel m, int i, double dt, double[] y, RateScratch s)   classical RK4 from t_i to t_i + dt, drive interpolated linearly
+//   sealed class RateScratch                                  per-worker work arrays (no allocation in the time loop)
+//   sealed class PlasmaRates : IRateModel (internal)           state (rho, ionised_k): generation, avalanche, recombination of PlasmaResponse
+//     double Euler(...), double Rk4(...)                        the two paths of PlasmaResponse.History; return the peak density
+//
+// The Euler path is today's forward-Euler loop, unchanged term by term (bit-identical results). The RK4 path samples the outputs
+// (density before sample i, ionisation power at sample i) at the grid times and integrates between them with sub-steps.
+using System;
+using UltrafastEngine.Models;
+using UltrafastEngine.Numerics;
+
+namespace UltrafastEngine.Physics
+{
+    /// <summary>Time integrator of a rate system: forward Euler on the sample grid (default) or classical RK4 with sub-steps.</summary>
+    public enum RateIntegrator { Euler, Rk4 }
+
+    /// <summary>A rate system dy/dt = f(t, y) whose drive (intensity, field) is sampled on a time grid. <c>Derivative(i, s, y, dy)</c> evaluates
+    /// f at t_i + s (t_{i+1} - t_i), 0 &lt;= s &lt;= 1, with the drive interpolated linearly between samples i and i + 1.</summary>
+    public interface IRateModel
+    {
+        int StateCount { get; }
+        void Derivative(int i, double s, double[] y, double[] dy);
+        /// <summary>An upper bound (1/s) of the fastest rate of the system over [t_i, t_{i+1}] starting from state y: sets the sub-step count.</summary>
+        double MaxRate(int i, double[] y);
+        /// <summary>Brings a state back into its physical range (densities not negative, depletion not beyond the neutral density).</summary>
+        void Clamp(double[] y);
+    }
+
+    /// <summary>Work arrays of <see cref="RateSystem.Rk4Interval"/> for one worker (one per thread; not shared).</summary>
+    public sealed class RateScratch
+    {
+        internal readonly double[] K1, K2, K3, K4, Tmp;
+        public RateScratch(int n) { K1 = new double[n]; K2 = new double[n]; K3 = new double[n]; K4 = new double[n]; Tmp = new double[n]; }
+    }
+
+    /// <summary>The integrators of a rate system (<see cref="IRateModel"/>).</summary>
+    public static class RateSystem
+    {
+        /// <summary>Largest rate x sub-step of the RK4 path (its local error per sub-step is then below about 0.05^5 / 120 = 3e-9 of the state).</summary>
+        public const double MaxRateStep = 0.05;
+        /// <summary>Upper limit of the sub-steps per sample interval (a guard against a non-finite rate bound).</summary>
+        public const int MaxSubSteps = 1 << 20;
+        /// <summary>Why an element with an RK4 rate system stays on the CPU.</summary>
+        public const string Rk4DeviceReason = "ionization.integrator \"rk4\", which the device plasma kernel does not have (it integrates with forward Euler); the CPU runs the element";
+
+        /// <summary>The integrator named by the key <c>ionization.integrator</c>: "euler" (null too) or "rk4".</summary>
+        public static RateIntegrator Parse(string name)
+        {
+            if (name == null || string.Equals(name, "euler", StringComparison.OrdinalIgnoreCase)) return RateIntegrator.Euler;
+            if (string.Equals(name, "rk4", StringComparison.OrdinalIgnoreCase)) return RateIntegrator.Rk4;
+            throw new Serialization.JsonException("ionization.integrator: \"" + name + "\" is not an integrator; use \"euler\" (forward Euler on the time grid, the default) or \"rk4\" (classical Runge-Kutta with sub-steps)");
+        }
+
+        /// <summary>The number of sub-steps n (at least 1) for which maxRate dt / n &lt;= <see cref="MaxRateStep"/>.</summary>
+        public static int SubSteps(double maxRate, double dt)
+        {
+            double x = Math.Abs(maxRate * dt) / MaxRateStep;
+            if (!(x > 1)) return 1;
+            if (!(x < MaxSubSteps)) return MaxSubSteps;
+            return (int)Math.Ceiling(x * (1 - 1e-12));   // a rate x dt of exactly k x 0.05 up to rounding gives k sub-steps
+        }
+
+        /// <summary>Advances y from t_i to t_i + dt (the next sample) with classical RK4 in <see cref="SubSteps"/> equal sub-steps, the drive linearly
+        /// interpolated between samples i and i + 1; the state is clamped after each sub-step.</summary>
+        public static void Rk4Interval(IRateModel m, int i, double dt, double[] y, RateScratch w)
+        {
+            int ns = SubSteps(m.MaxRate(i, y), dt), n = m.StateCount;
+            double h = dt / ns, ds = 1.0 / ns;
+            double[] k1 = w.K1, k2 = w.K2, k3 = w.K3, k4 = w.K4, tmp = w.Tmp;
+            for (int j = 0; j < ns; j++)
+            {
+                double s0 = j * ds, sm = (j + 0.5) * ds, s1 = j + 1 == ns ? 1.0 : (j + 1) * ds;
+                m.Derivative(i, s0, y, k1);
+                for (int q = 0; q < n; q++) tmp[q] = y[q] + 0.5 * h * k1[q];
+                m.Derivative(i, sm, tmp, k2);
+                for (int q = 0; q < n; q++) tmp[q] = y[q] + 0.5 * h * k2[q];
+                m.Derivative(i, sm, tmp, k3);
+                for (int q = 0; q < n; q++) tmp[q] = y[q] + h * k3[q];
+                m.Derivative(i, s1, tmp, k4);
+                for (int q = 0; q < n; q++) y[q] += h / 6 * (k1[q] + 2 * k2[q] + 2 * k3[q] + k4[q]);
+                m.Clamp(y);
+            }
+        }
+    }
+
+    /// <summary>The plasma rate system of <see cref="PlasmaResponse"/>: state y = (rho, ionised_0, ..., ionised_{K-1}) (1/m^3),
+    /// d ionised_k / dt = W_k (rho_n,k - ionised_k), d rho / dt = sum_k W_k (rho_n,k - ionised_k) + sigma I / U rho - rho / tau_rec - beta rho^2.</summary>
+    internal sealed class PlasmaRates : IRateModel
+    {
+        private readonly PlasmaResponse _p;
+        private readonly ResponseContext _ctx;
+        private readonly double _sigma, _uMean, _n0, _c;
+        private readonly int _k;
+        private readonly bool[] _quasiStatic;
+
+        public PlasmaRates(PlasmaResponse p, ResponseContext ctx)
+        {
+            _p = p; _ctx = ctx; _c = PhysicalConstants.SpeedOfLightMPerS;
+            _n0 = double.IsNaN(ctx.N0) ? p.N0 : ctx.N0;
+            _sigma = p.AvalancheCrossSection(ctx.Omega0, _n0);
+            _uMean = p.MeanEnergyJ;
+            _k = p.Channels.Count;
+            _quasiStatic = new bool[_k];
+            // carrier-resolved: quasi-static rate at the instantaneous field |E| = sqrt(I_inst / (n0 c eps0))
+            for (int k = 0; k < _k; k++) _quasiStatic[k] = ctx.CarrierResolved && ctx.InstantIntensity != null && !double.IsNaN(p.Channels[k].Rate.StaticRate(1));
+        }
+
+        public int StateCount => 1 + _k;
+
+        private double Field(double iInst) => Math.Sqrt(Math.Max(0, iInst) / (_n0 * _c * PlasmaResponse.RateConstants.Eps0FPerM));
+        private double Rate(int k, double I, double iInst) => _quasiStatic[k] ? _p.Channels[k].Rate.StaticRate(Field(iInst)) : _p.Channels[k].Rate.Rate(I);
+        private double Recombination(double r) => (double.IsInfinity(_p.RecombinationTimeS) ? 0 : r / _p.RecombinationTimeS) + _p.RecombinationBetaM3PerS * r * r;
+
+        /// <summary>Forward Euler on the sample grid: today's loop of <see cref="PlasmaResponse.History"/>, term by term. Returns the peak density.</summary>
+        public double Euler(double[] rho, double[] lossWPerM3, double[] driftDeficit, double[] lossQuasiStaticWPerM3)
+        {
+            var ctx = _ctx; int n = ctx.N, K = _k;
+            var ionised = new double[K];
+            double r = _p.InitialDensityM3, dt = n > 1 ? ctx.T[1] - ctx.T[0] : 0, peak = r;
+            for (int i = 0; i < n; i++)
+            {
+                double I = ctx.Intensity[i];
+                double gen = 0, loss = 0;
+                for (int k = 0; k < K; k++)
+                {
+                    var ch = _p.Channels[k];
+                    bool quasiStatic = _quasiStatic[k];
+                    double W = quasiStatic ? ch.Rate.StaticRate(Field(ctx.InstantIntensity[i])) : ch.Rate.Rate(I);
+                    double avail = Math.Max(0, ch.DensityM3 - ionised[k]);
+                    double g = W * avail;
+                    gen += g;
+                    if (quasiStatic && lossQuasiStaticWPerM3 != null) lossQuasiStaticWPerM3[i] += g * ch.Rate.EnergyJ; else loss += g * ch.Rate.EnergyJ;
+                    if (driftDeficit != null && !quasiStatic && g > 0 && _p.DriftTable(k) is double[] tab) driftDeficit[i] += g * (1 - BirthPhase.FromTable(tab, I));
+                    ionised[k] = Math.Min(ch.DensityM3, ionised[k] + g * dt);
+                }
+                double aval = _p.Avalanche ? _sigma * I / _uMean * r : 0;
+                rho[i] = r; lossWPerM3[i] = loss;
+                double drho = gen + aval - (double.IsInfinity(_p.RecombinationTimeS) ? 0 : r / _p.RecombinationTimeS) - _p.RecombinationBetaM3PerS * r * r;
+                r = Math.Max(0, r + drho * dt);
+                if (r > peak) peak = r;
+            }
+            return peak;
+        }
+
+        /// <summary>Classical RK4 between the samples (<see cref="RateSystem.Rk4Interval"/>). rho[i] is the state at t_i, the ionisation power at
+        /// sample i is evaluated from that state with the drive of sample i (as on the Euler path). Returns the peak density at the samples.</summary>
+        public double Rk4(double[] rho, double[] lossWPerM3, double[] driftDeficit, double[] lossQuasiStaticWPerM3)
+        {
+            var ctx = _ctx; int n = ctx.N, K = _k;
+            var y = new double[StateCount];
+            var w = new RateScratch(StateCount);
+            y[0] = _p.InitialDensityM3;
+            double peak = y[0];
+            for (int i = 0; i < n; i++)
+            {
+                double I = ctx.Intensity[i], loss = 0;
+                for (int k = 0; k < K; k++)
+                {
+                    var ch = _p.Channels[k];
+                    bool quasiStatic = _quasiStatic[k];
+                    double g = Rate(k, I, quasiStatic ? ctx.InstantIntensity[i] : 0) * Math.Max(0, ch.DensityM3 - y[1 + k]);
+                    if (quasiStatic && lossQuasiStaticWPerM3 != null) lossQuasiStaticWPerM3[i] += g * ch.Rate.EnergyJ; else loss += g * ch.Rate.EnergyJ;
+                    if (driftDeficit != null && !quasiStatic && g > 0 && _p.DriftTable(k) is double[] tab) driftDeficit[i] += g * (1 - BirthPhase.FromTable(tab, I));
+                }
+                rho[i] = y[0]; lossWPerM3[i] = loss;
+                if (i + 1 < n) RateSystem.Rk4Interval(this, i, ctx.T[i + 1] - ctx.T[i], y, w);
+                if (y[0] > peak) peak = y[0];
+            }
+            return peak;
+        }
+
+        private double Drive(double[] a, int i, double s) => i + 1 < a.Length && s > 0 ? a[i] + s * (a[i + 1] - a[i]) : a[i];
+
+        public void Derivative(int i, double s, double[] y, double[] dy)
+        {
+            double I = Drive(_ctx.Intensity, i, s);
+            double iInst = _ctx.InstantIntensity != null ? Drive(_ctx.InstantIntensity, i, s) : 0;
+            double r = y[0], gen = 0;
+            for (int k = 0; k < _k; k++)
+            {
+                double g = Rate(k, I, iInst) * Math.Max(0, _p.Channels[k].DensityM3 - y[1 + k]);
+                dy[1 + k] = g; gen += g;
+            }
+            dy[0] = gen + (_p.Avalanche ? _sigma * I / _uMean * r : 0) - Recombination(r);
+        }
+
+        public double MaxRate(int i, double[] y)
+        {
+            int j = Math.Min(i + 1, _ctx.N - 1);
+            double I = Math.Max(_ctx.Intensity[i], _ctx.Intensity[j]);
+            double iInst = _ctx.InstantIntensity != null ? Math.Max(_ctx.InstantIntensity[i], _ctx.InstantIntensity[j]) : 0;
+            // depletion relaxes ionised_k at W_k; the density grows at the avalanche rate and relaxes at 1/tau + 2 beta rho (the rates are
+            // monotonic in the intensity, so the larger end of the interval bounds them)
+            double max = 0;
+            for (int k = 0; k < _k; k++) max = Math.Max(max, Rate(k, I, iInst));
+            double rhoRate = (_p.Avalanche ? _sigma * I / _uMean : 0) + (double.IsInfinity(_p.RecombinationTimeS) ? 0 : 1 / _p.RecombinationTimeS) + 2 * _p.RecombinationBetaM3PerS * Math.Max(0, y[0]);
+            return max + rhoRate;
+        }
+
+        public void Clamp(double[] y)
+        {
+            y[0] = Math.Max(0, y[0]);
+            for (int k = 0; k < _k; k++) y[1 + k] = Math.Min(_p.Channels[k].DensityM3, Math.Max(0, y[1 + k]));
+        }
+    }
+}

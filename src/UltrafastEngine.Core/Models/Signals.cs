@@ -344,6 +344,20 @@ namespace UltrafastEngine.Models
 
         public double Evaluate(double t) => Evaluate(new[] { t })[0];
 
+        /// <summary>The signal at one time, the same value as <see cref="Evaluate(double[])"/>; without allocation for constant, byElement,
+        /// perPass, table and sampled callback signals (inside the sampled window), as a scalar program needs (<see cref="ScalarProgram"/>).</summary>
+        internal double ValueAt(double t)
+        {
+            switch (Kind)
+            {
+                case SignalKind.Constant: case SignalKind.ByElement: return _value;
+                case SignalKind.PerPass: return PassValue(t);
+                case SignalKind.Table: return TableAt(t);
+                case SignalKind.Expression: return Evaluate(t);
+                default: return _t != null && t >= _t[0] && t <= _t[_t.Length - 1] ? TableAt(t) : Evaluate(t);
+            }
+        }
+
         private double PassValue(double x)
         {
             int m = _v.Length;

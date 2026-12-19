@@ -27,6 +27,7 @@ the run:
 | `electronDensityM3` | a plasma present before the pulse (a prepared plasma or a discharge); it decays with the recombination time |
 | `frequencyResolved` | apply the Drude index at every frequency of the pulse (default `true`) or at the carrier only |
 | `skipNegligible` | leave out an element's plasma term when a bound shows it negligible (default `true`, 1-D elements) |
+| `integrator` | time integration of the density equation: `euler` (default) or `rk4` (see **Integrator** below) |
 
 ## Model
 
@@ -101,6 +102,16 @@ electron (κ (1 − f) U_p with collisions: the birth phase enters as −κ U_p 
 tabulated against ln I once per rate). MPI and Keldysh rates have no static limit: f = 1. With `"frequencyResolved":
 false` the operator books no drift energy, and nothing is given back. The drift energy comes from the real part of the
 Drude index, so `absorption: false` keeps it.
+
+**Integrator** (`integrator`). By default the density equation is stepped with forward Euler on the time grid: the
+density at a sample is the one made before it, and the generation is a rectangle sum of the rates at the samples. For
+a pulse sampled finely against its width this sum is very accurate (the rectangle rule of a smooth pulse); the
+recombination and avalanche terms are first order in the time step. `"integrator": "rk4"` uses the classical
+Runge-Kutta method between samples instead, with the intensity interpolated linearly between them and as many equal
+sub-steps as keep (largest rate) × (sub-step) at or below 0.05; the outputs are still taken at the samples. It is fourth
+order for recombination, trapping and avalanche (fast decay, two-body recombination), but only second order in the
+sampling of the intensity (the linear interpolation), so for generation by a short pulse it is not more accurate than
+Euler. An element with `rk4` runs on the CPU (the device plasma kernel uses Euler), with a note.
 
 Every element reports `peakElectronDensityM3` and `peakIonizationFraction`.
 

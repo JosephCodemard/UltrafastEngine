@@ -322,6 +322,9 @@ namespace UltrafastEngine.Physics
         /// <summary>True (default, key <c>ionization.skipNegligible</c>): the executor leaves the plasma term out of an element when
         /// <see cref="NegligibleAt"/> bounds its effect below 1e-6 rad of phase and 1e-9 of the energy.</summary>
         public bool SkipNegligible { get; set; } = true;
+        /// <summary>Integrator of the density history (key <c>ionization.integrator</c>): forward Euler on the time grid (default) or classical RK4
+        /// with sub-steps (<see cref="RateSystem"/>); RK4 keeps the element on the CPU.</summary>
+        public RateIntegrator Integrator { get; set; } = RateIntegrator.Euler;
         /// <summary>Intensity and duration margin of <see cref="NegligibleAt"/>: the bound is evaluated at this many times the entry peak
         /// intensity, over this many times the pulse's effective duration (the pulse may compress or focus inside the element).</summary>
         public const double NegligibleMargin = 4;
@@ -329,7 +332,7 @@ namespace UltrafastEngine.Physics
         private readonly object _lock = new object();
 
         public string Description => "plasma" + (FrequencyResolved ? " (Drude index at every frequency)" : " (Drude index at the carrier)") + (InitialDensityM3 > 0 ? string.Format(CultureInfo.InvariantCulture, ", prepared " + "{0:G3} /m^3", InitialDensityM3) : "") + ": " + string.Join(", ", Channels.Select(c => c.Name + " " + c.Rate.Description + string.Format(CultureInfo.InvariantCulture, " ({0:G3} /m^3)", c.DensityM3))) +
-            string.Format(CultureInfo.InvariantCulture, ", tau_c = {0:G3} fs{1}{2}", CollisionTimeS * 1e15, Avalanche ? ", avalanche" : "", double.IsInfinity(RecombinationTimeS) ? "" : ", tau_rec = " + (RecombinationTimeS * 1e15).ToString("G3", CultureInfo.InvariantCulture) + " fs");
+            string.Format(CultureInfo.InvariantCulture, ", tau_c = {0:G3} fs{1}{2}", CollisionTimeS * 1e15, Avalanche ? ", avalanche" : "", double.IsInfinity(RecombinationTimeS) ? "" : ", tau_rec = " + (RecombinationTimeS * 1e15).ToString("G3", CultureInfo.InvariantCulture) + " fs") + (Integrator == RateIntegrator.Rk4 ? ", rk4 integrator" : "");
         public bool NeedsCarrierResolution => false;
         public double PeakElectronDensityM3 { get { lock (_lock) return _peakRho; } }
 
@@ -364,36 +367,8 @@ namespace UltrafastEngine.Physics
         /// instead of to <paramref name="lossWPerM3"/>: it is made at the crests of the field and must be divided by the instantaneous intensity.</summary>
         public void History(ResponseContext ctx, double[] rho, double[] lossWPerM3, double[] driftDeficit = null, double[] lossQuasiStaticWPerM3 = null)
         {
-            int n = ctx.N; double w0 = ctx.Omega0, c = PhysicalConstants.SpeedOfLightMPerS;
-            double n0 = double.IsNaN(ctx.N0) ? N0 : ctx.N0;
-            double sigma = AvalancheCrossSection(w0, n0);
-            int K = Channels.Count;
-            var ionised = new double[K];
-            double r = InitialDensityM3, dt = n > 1 ? ctx.T[1] - ctx.T[0] : 0, peak = r;
-            double uMean = MeanEnergyJ;
-            for (int i = 0; i < n; i++)
-            {
-                double I = ctx.Intensity[i];
-                double gen = 0, loss = 0;
-                for (int k = 0; k < K; k++)
-                {
-                    var ch = Channels[k];
-                    // carrier-resolved: quasi-static rate at the instantaneous field |E| = sqrt(I_inst / (n0 c eps0))
-                    bool quasiStatic = ctx.CarrierResolved && ctx.InstantIntensity != null && !double.IsNaN(ch.Rate.StaticRate(1));
-                    double W = quasiStatic ? ch.Rate.StaticRate(Math.Sqrt(Math.Max(0, ctx.InstantIntensity[i]) / (n0 * c * Au.Eps0))) : ch.Rate.Rate(I);
-                    double avail = Math.Max(0, ch.DensityM3 - ionised[k]);
-                    double g = W * avail;
-                    gen += g;
-                    if (quasiStatic && lossQuasiStaticWPerM3 != null) lossQuasiStaticWPerM3[i] += g * ch.Rate.EnergyJ; else loss += g * ch.Rate.EnergyJ;
-                    if (driftDeficit != null && !quasiStatic && g > 0 && DriftTable(k) is double[] tab) driftDeficit[i] += g * (1 - BirthPhase.FromTable(tab, I));
-                    ionised[k] = Math.Min(ch.DensityM3, ionised[k] + g * dt);
-                }
-                double aval = Avalanche ? sigma * I / uMean * r : 0;
-                rho[i] = r; lossWPerM3[i] = loss;
-                double drho = gen + aval - (double.IsInfinity(RecombinationTimeS) ? 0 : r / RecombinationTimeS) - RecombinationBetaM3PerS * r * r;
-                r = Math.Max(0, r + drho * dt);
-                if (r > peak) peak = r;
-            }
+            var rates = new PlasmaRates(this, ctx);
+            double peak = Integrator == RateIntegrator.Rk4 ? rates.Rk4(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3) : rates.Euler(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3);
             lock (_lock) if (peak > _peakRho) _peakRho = peak;
         }
 
@@ -582,7 +557,7 @@ namespace UltrafastEngine.Physics
             string model = spec.GetString("model", m.IsGas ? "ppt" : "keldysh").ToLowerInvariant();
             double n0 = m.IndexAt(omega0);
             var r = new PlasmaResponse { N0 = n0, Avalanche = spec.GetBool("avalanche", !m.IsGas || spec.Has("collisionTimeS")), Absorption = spec.GetBool("absorption", true),
-                InitialDensityM3 = spec.GetDouble("electronDensityM3", 0), FrequencyResolved = spec.GetBool("frequencyResolved", true), SkipNegligible = spec.GetBool("skipNegligible", true) };
+                InitialDensityM3 = spec.GetDouble("electronDensityM3", 0), FrequencyResolved = spec.GetBool("frequencyResolved", true), SkipNegligible = spec.GetBool("skipNegligible", true), Integrator = RateSystem.Parse(spec.GetString("integrator", null)) };
             note = null;
             if (m.IsGas)
             {
@@ -615,7 +590,7 @@ namespace UltrafastEngine.Physics
             spec = spec ?? new Serialization.JsonObject();
             string model = spec.GetString("model", "keldysh").ToLowerInvariant();
             var r = new PlasmaResponse { N0 = n0, Avalanche = spec.GetBool("avalanche", true), Absorption = spec.GetBool("absorption", true),
-                InitialDensityM3 = spec.GetDouble("electronDensityM3", 0), FrequencyResolved = spec.GetBool("frequencyResolved", true), SkipNegligible = spec.GetBool("skipNegligible", true) };
+                InitialDensityM3 = spec.GetDouble("electronDensityM3", 0), FrequencyResolved = spec.GetBool("frequencyResolved", true), SkipNegligible = spec.GetBool("skipNegligible", true), Integrator = RateSystem.Parse(spec.GetString("integrator", null)) };
             r.ConfigureSolid(name, d, omega0, n0, spec, model);
             return r;
         }
