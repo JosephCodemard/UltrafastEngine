@@ -1,0 +1,28 @@
+{
+  // A dielectric mirror whose top three layers are a capacitor stack between two transparent electrodes
+  // (the electrodes are not modelled): layers E1, E2 (the middle one) and E3, then a fixed Bragg mirror.
+  // The pulse reaches the mirror 1 ns after t_lab = 0 (the delay element), so the voltage signal V(t) of the run
+  // can be a pulse in lab time.
+  "$schema": "../../../../schemas/ufs.schema.json",
+  "format": "ultrafast-system",
+  "version": 2,
+  "name": "capacitor-stack",
+  "coatings": {
+    "capmirror": {
+      "kind": "stack",
+      "layers": [
+        { "n": 2.1,  "thicknessM": 95.2e-9,  "name": "E1" },
+        { "n": 1.46, "thicknessM": 137.0e-9, "name": "E2" },
+        { "n": 2.1,  "thicknessM": 95.2e-9,  "name": "E3" },
+        { "n": 1.46, "thicknessM": 137.0e-9, "name": "L" }, { "n": 2.1, "thicknessM": 95.2e-9, "name": "H" },
+        { "n": 1.46, "thicknessM": 137.0e-9, "name": "L" }, { "n": 2.1, "thicknessM": 95.2e-9, "name": "H" },
+        { "n": 1.46, "thicknessM": 137.0e-9, "name": "L" }, { "n": 2.1, "thicknessM": 95.2e-9, "name": "H" },
+        { "n": 1.46, "thicknessM": 137.0e-9, "name": "L" }, { "n": 2.1, "thicknessM": 95.2e-9, "name": "H" }
+      ]
+    }
+  },
+  "elements": [
+    { "id": "pre", "type": "delay", "delayS": 1e-9 },
+    { "id": "M1", "type": "mirror", "before": "Air", "after": "FusedSilica", "aoiDeg": 0, "coating": "capmirror" }
+  ]
+}

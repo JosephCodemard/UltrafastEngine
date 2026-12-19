@@ -71,6 +71,7 @@ nav:
           - Spatial Kerr: examples/Nonlinear/spatial-kerr/README.md
           - AR-coated crystal: examples/Nonlinear/ar-coated-crystal/README.md
           - Coating Kerr lens: examples/Nonlinear/coating-kerr-lens/README.md
+          - Voltage over a capacitor stack: examples/Nonlinear/capacitor-stack-voltage/README.md
           - Filament in air: examples/Nonlinear/filament/README.md
           - Supercontinuum: examples/Nonlinear/supercontinuum/README.md
           - NER, measured input: examples/Nonlinear/ner-measured-input/README.md

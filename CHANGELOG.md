@@ -2,6 +2,9 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Example: voltage over a three-layer capacitor stack**
+- New example `capacitor-stack-voltage` (Nonlinear): a voltage pulse over three electro-optic layers of a mirror coating (series capacitor, Pockels effect), run in the core (Level 1.5) and in the coatings plugin's Levels 2 and 3; the reflected phase agrees to 0.5 %.
+
 **Time-dependent coating layers in the coatings plugin's Levels 2 and 3**
 - New: `coatings.nonlinear_tmm`, `coatings.fdtd` and `coatings.nonlinear_compare` take layer rules that read `t`, `t_lab` or a signal of time (`overrides`; new request key `arrivalS`, the lab time of the pulse centre). The stack holds the layer at t = 0, `t_lab` = 0; the change acts as the first-order term at Levels 1 and 1.5, as the sublayer index n + Δn(t) at Level 2, and at Level 3 as a time-dependent permittivity D = ε0 (n² + 2 n Re Δn(t)) E (real part) and a conduction current J = ε0 ω_c 2 n Im Δn(t) E (imaginary part). The other plugin commands still refuse time.
 - New: the FDTD books the conduction work (`layerModulationAbsorbedFluenceJM2`, with E at the half step) and the work on the modulation (`layerModulationWorkFluenceJM2`); `energyBalance` closes with both.
