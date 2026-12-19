@@ -1003,19 +1003,34 @@ def axis(values: Optional[Sequence[float]] = None, *, start: Optional[float] = N
                    "points": points, "binWidth": bin_width, "resolution": resolution})
 
 
-def override(target: str, prop: str, model: Any = None, value: Any = None, mode: str = "replace") -> "T.Override":
+def override(target: str, prop: str, model: Any = None, value: Any = None, mode: str = "replace", *, layer: Any = None,
+             face: Optional[str] = None, slices: Optional[int] = None) -> "T.Override":
     """One override rule (docs/reference/models.md#overrides). ``target``: "material:NAME", "element:ID" (``*`` wildcard),
     "type:TYPE" or "global"; ``prop``: the property ("index", "attenuation", "n2", "timeResponse", ...); ``model`` / ``value``:
     the new model or value (an object with ``kind``, an expression string, "@callback" or a number).
     ``mode``: "replace" (default), "add" (an added time response or filter; base + model for a material index or attenuation) or
     "transform" (an expression of ``base``, the engine's own value, alias ``n_engine`` for an index and ``alpha_engine`` for an
     attenuation) or a model function ``"@name"`` (``Run.function``, docs/reference/models.md#model-functions), e.g.
-    ``override("material:FusedSilica", "index", "n_engine + lambda_um*0.01", mode="transform")``."""
-    d = {"target": target, "property": prop, "mode": mode}
+    ``override("material:FusedSilica", "index", "n_engine + lambda_um*0.01", mode="transform")``.
+    ``layer`` makes it a layer rule on a stack or quarterWave coating (docs/reference/coatings.md#overriding-layers): the layer
+    name (or "H" / "L" of a quarterWave design), material name or index from 0 at the incident side, or a list of them; ``target``
+    is then "element:ID", "type:TYPE" or "coating:NAME" and ``prop`` "index", "extinction" or "n2"; ``face`` ("front" / "back")
+    picks one face of the element; an expression may read ``z_layer`` (m, depth in the layer) and ``d_layer`` (m), and ``slices``
+    sets the sublayers of such a depth profile (0 or None: automatic), e.g.
+    ``override("element:M1", "index", 0.01, mode="add", layer="H")``."""
+    d: Dict[str, Any] = {"target": target, "property": prop, "mode": mode}
     if model is not None:
         d["model"] = model
     else:
         d["value"] = value
+    if layer is not None:
+        d["layer"] = layer
+    if face is not None:
+        d["face"] = face
+    if slices is not None:
+        d["slices"] = int(slices)
+    if (face is not None or slices is not None) and layer is None:
+        raise ValueError("override(): face and slices belong to a layer rule; give layer too")
     return d
 
 

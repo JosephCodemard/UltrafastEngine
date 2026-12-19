@@ -2,7 +2,8 @@
 // nonlinear coating (work packages K5, moved to the core in K8a so that the coatings plugin and the fitting plugin's `coating` operator share it).
 //
 // Main classes
-//   FilmStack            incident, substrate, layers (+ names); FilmStack.FromJson(spec, materials, origin) reads the JSON form of the coatings plugin.
+//   FilmStack            incident, substrate, layers (+ names); FilmStack.FromJson(spec, materials, origin, perturb) reads the JSON form of the coatings plugin;
+//                        perturb (Physics/LayerOverrides.cs) gives chosen layers their own perturbed material clone (and slices depth profiles).
 //   ThinFilmFields       static: Solve(incident, substrate, layers, omega, xi, p) -> PolSolution (r, t, the field of every layer).
 //   PolSolution         r, t, the tangential fields at every interface, LayerFields, the interface fluxes.
 //   LayerField           E(y) = p e^{i beta y} + q e^{-i beta y} for B and C of one layer; Integral(wB, wC, power), SquareProductIntegral(other, ...),
@@ -62,9 +63,22 @@ namespace UltrafastEngine.Physics
         /// Reads {"incident": "Air", "substrate": "FusedSilica", "layers": [{"material": "Ta2O5_film", "thicknessM": 1e-7} | {"material": ..., "qwot": 1} |
         /// {"n": 2.1, "k": 0, "thicknessM": ...}], "designWavelengthM": ...}, or {"kind": "quarterWave", "design": "(HL)^20 H", "H": ..., "L": ...}.
         /// A material is a name (resolved by <paramref name="materials"/>), a number (constant index) or an object {"n": .., "k": ..}.
+        /// <paramref name="perturb"/> (or null): override rules on the layers; each layer it addresses gets its own clone of the material.
         /// </summary>
-        public static FilmStack FromJson(JsonObject o, Func<string, Material> materials, string origin = "stack")
+        public static FilmStack FromJson(JsonObject o, Func<string, Material> materials, string origin = "stack", LayerPerturbation perturb = null)
         {
+            var s = FromJsonCore(o, materials, origin, out var symbols);
+            if (perturb == null || perturb.IsEmpty) return s;
+            // a quarterWave design addresses its layers by symbol (H, L, M) as well as by material name
+            perturb.Bind(symbols ?? s.LayerNames, s.Layers.Select(l => l.Material.Name).ToList(), origin);
+            s.Layers = perturb.Apply(s.Layers, s.LayerNames, out var names);
+            s.LayerNames = names;
+            return s;
+        }
+
+        private static FilmStack FromJsonCore(JsonObject o, Func<string, Material> materials, string origin, out List<string> symbols)
+        {
+            symbols = null;
             if (o == null) throw new JsonException(origin + ": the request needs a \"stack\" object.");
             double designL = o.GetDouble("designWavelengthM", 1e-6);
             var s = new FilmStack
@@ -83,6 +97,7 @@ namespace UltrafastEngine.Physics
                 if (o.Has("M")) sym['M'] = ResolveMaterial(o["M"], materials, origin + " M");
                 s.Layers = CoatingFactory.ExpandDesign(o.GetRequiredString("design", origin), sym, designL, origin);
                 s.LayerNames = s.Layers.ConvertAll(l => l.Material.Name);
+                symbols = CoatingFactory.Symbols(s.Layers, sym);
                 return s;
             }
             if (!kind.Equals("stack", StringComparison.OrdinalIgnoreCase)) throw new JsonException(origin + ": kind must be \"stack\" or \"quarterWave\" (got \"" + kind + "\").");

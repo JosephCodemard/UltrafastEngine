@@ -164,6 +164,66 @@ averages s and p.
 The nonlinear coupling of x and y in isotropic media is the full χ(3) vector form (cross-phase 2/3 plus the coherent term),
 so circular light sees 2/3 of the linear SPM ([Nonlinear physics](nonlinear.md)).
 
+## Overriding layers
+
+An override rule with `layer` changes the index, the extinction coefficient k or n2 of chosen layers of a `stack` or
+`quarterWave` coating, in the transfer matrix that gives r and t (and in everything built on the same stack: the
+nonlinear coating's layer fields, the coatings plugin's commands). The rule has the usual keys
+([Models and overrides](models.md#layer-overrides)) plus:
+
+| key | meaning |
+|---|---|
+| `target` | `element:ID` (every coating of the element), `type:TYPE` (every element of the type) or `coating:NAME` (a coating of the file's `coatings`, or one with that `name`) |
+| `layer` | the layer: its `name` (for a `quarterWave` design also `H`, `L`, `M`), its material name, a catalogue alias of the material, or its index from 0 at the incident side; or an array of them |
+| `face` | `front` or `back`: only the coating of that face of the element (`faces.front` / `faces.back`, `coatingFront` / `coatingBack`) |
+| `property` | `index` (n, and k with `exprIm`), `extinction` (k alone) or `n2` (m^2/W) |
+| `mode` | `replace`, `add` or `transform` |
+| `slices` | sublayers for a depth profile (below); 0 = automatic |
+
+```json
+{"overrides": [
+  {"target": "element:M1", "layer": "H", "property": "index", "mode": "add", "value": 0.01},
+  {"target": "coating:hr800", "layer": [0, 1], "property": "extinction", "mode": "add", "value": 1e-4},
+  {"target": "element:w", "face": "back", "layer": "L", "property": "index", "mode": "transform", "model": "base * 1.002"}
+]}
+```
+
+* Each layer the rule addresses gets its own copy of the material: the catalogue and the file's materials stay as they
+  are, so the other layers (and other elements) of the same material are not changed.
+* `base` is the layer's own dispersive index n(omega) (for `extinction`, its k); `n_engine` and `k_engine` as for a
+  material's index. An `exprIm` (or a complex model function) adds to or sets k; the light it absorbs is booked as the
+  coating's absorption, so R + T + A = 1 still holds.
+* **Depth profile.** An `index` or `extinction` expression may read `z_layer` (m, depth inside the layer from its
+  incident-side boundary) and `d_layer` (m, the layer's thickness). A rule that reads `z_layer` cuts the layer into
+  `slices` sublayers of equal thickness, each with the profile at its centre; the error falls as 1/N^2 with the number
+  of sublayers N. Without `slices` the count is automatic: 64 per quarter-wave of optical thickness at the carrier
+  (at least 16, at most 4096). Sublayers keep the layer's name. A depth profile on a coating with `nonlinear` is an
+  error for now (its `n2M2PerW` and `carriers` keys count the written layers).
+* A key that names no layer is an error that lists the valid layer and material names (for `element:ID` and
+  `coating:NAME` targets); a `type:` or wildcard target skips a stack without that layer, and warns that it matched
+  nothing when no stack has it. A layer rule on a coating without layers (`ideal`, `gdd`, `table`, ...) is an error.
+* Static only: an expression of `t` or `t_lab` (or a model function with `timeDependent`) is refused here. A model
+  function registered with the (s, p) pair flag is refused too: one index serves both polarisations in the transfer
+  matrix.
+* Every rule gives one warning `User override active: ...` and a provenance entry per layer, for example
+  `element:M1` / `coating.layers[0].index`. A callback in a layer rule makes the element volatile
+  ([Callbacks and caches](models.md#callbacks-and-caches)); the nonlinear coating's caches are keyed by the rules.
+
+**In the coatings plugin.** The commands that read a `stack` (`coatings.response`, `field_map`, `penetration`,
+`emulate_measurement`, `n2leff`, `monte_carlo`, `nonlinear_tmm`, `fdtd`, `nonlinear_compare`, `admittance`,
+`ellipsometry`, `map`, `band_average`, `loss_budget`, `lidt_ranking`) take the same rules as `"overrides"`, with
+`"target": "coating:*"` (or `coating:NAME` when the stack has that `name`). The carrier of automatic slicing is the
+request's `wavelengthM` (or its first `wavelengthsM`, or the stack's `designWavelengthM`). The reply lists one
+`User override active` line per rule in `warnings`; another command refuses `overrides`.
+
+```python
+import ultrafast as uf
+from ultrafast import build as b
+stack = {"kind": "quarterWave", "design": "(HL)^8", "designWavelengthM": 800e-9}
+r = uf.command({"command": "coatings.response", "stack": stack, "wavelengthsM": [800e-9],
+                "overrides": [b.override("coating:*", "index", 0.01, mode="add", layer="H")]})
+```
+
 ## Validation
 
 | check | reference | test |
@@ -177,6 +237,7 @@ so circular light sees 2/3 of the linear SPM ([Nonlinear physics](nonlinear.md))
 | coating ripple: pedestal energy within `maxDelayS`; amplitude ripple only removes light; reproducible from the seed | first-order theory | `DelayedLightTests.CoatingRipple_*` |
 | surface scatter: loss is the TIS outside the mode and follows λ⁻² | TIS formula | `DelayedLightTests.SurfaceScatter_LossIsTheTisOutsideTheMode_AndFollowsLambdaMinusTwo` |
 | mirror echo follows the coating's transmission and the back face | 2 n_g d cos θ_t / c | `DelayedLightTests.MirrorEcho_LeakageFollowsTheCoatingTransmissionAndTheBackFace` |
+| layer overrides: a constant dn equals a layer of index n + dn (r and t, s and p, 0 and 45 deg); zero change bit for bit; an imaginary dn absorbed in its layer only; a linear dn(z) converges as 1/N^2 | transfer matrix, midpoint rule | `LayerOverrideTests` |
 
 ## Limits
 

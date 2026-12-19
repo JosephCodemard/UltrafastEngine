@@ -2,6 +2,13 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Overrides on coating layers**
+- New: override rules with `layer` change the `index`, `extinction` (k) or `n2` of chosen layers of a `stack` or `quarterWave` coating in replace, add or transform mode, in the transfer matrix and everything built on the stack (`Physics/LayerOverrides.cs`). Targets `element:ID`, `type:TYPE`, `coating:NAME`; `face` picks the front or back face of an element; layers are named as elsewhere (layer name, `H` / `L` / `M` of a design, material, alias, index). Each changed layer gets its own copy of the material.
+- New: a depth profile `z_layer` / `d_layer` in an index or extinction expression; the layer is cut into `slices` sublayers (automatic: 64 per quarter-wave of optical thickness).
+- New: the coatings plugin's stack commands take `overrides` (target `coating:*`) and list the active rules in `warnings`; `CoatingFactory.Create` and `FilmStack.FromJson` take the perturbation; Python `override(..., layer=, face=, slices=)`.
+- A wrong layer is an error listing the valid names; one `User override active` warning per rule and a provenance entry per layer; time-dependent rules and (s, p) pairs are refused in the static transfer matrix (docs/reference/coatings.md#overriding-layers).
+- New tests `LayerOverrideTests` (9).
+
 **Time-varying index: review fixes**
 - Fixed: a callback signal read by an index or attenuation rule was called at every evaluation of the nonlinear rate, on the worker threads of a transverse grid. It is now sampled once per element on the calling thread, as for a `timeResponse` (`TimeVaryingIndexResponse` reads the sampled set; the static part remembers the values at its reference time).
 - Fixed: the time-varying part of an index acted with the weight omega0 / c in an element that is otherwise linear (no group delay: a slow dn of 1e-3 over 1 cm lost its 33 fs delay) and with omega / omega0 times that weight in a Kerr element with self-steepening (or 1 + tau (omega - omega0) with a user shock time). It now acts with omega / c at every frequency in every element.

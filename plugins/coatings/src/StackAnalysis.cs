@@ -50,10 +50,37 @@ namespace UltrafastEngine.Plugins.Coatings
         /// {"n": 2.1, "k": 0, "thicknessM": ...}], "designWavelengthM": ...}, or a core quarterWave coating {"kind": "quarterWave", "design": "(HL)^20 H", "H": ..., "L": ...}.
         /// A material is a catalogue name or an object {"n": .., "k": ..} (<see cref="FilmStack.FromJson"/>).
         /// </summary>
-        public static Stack FromJson(JsonObject o, string origin = "stack")
+        public static Stack FromJson(JsonObject o, string origin = "stack", LayerPerturbation perturb = null)
         {
-            var f = FilmStack.FromJson(o, n => MaterialLibrary.BuiltIn(n), origin);
+            var f = FilmStack.FromJson(o, n => MaterialLibrary.BuiltIn(n), origin, perturb);
             return new Stack { Incident = f.Incident, Substrate = f.Substrate, Layers = f.Layers, LayerNames = f.LayerNames };
+        }
+
+        /// <summary>The request's "stack" with the request's "overrides" (layer rules, docs/reference/coatings.md#overriding-layers) applied.
+        /// The carrier of automatic slicing is the request's wavelengthM (or its first wavelengthsM, or the stack's designWavelengthM).</summary>
+        public static Stack FromRequest(JsonObject req, string origin = "stack")
+        {
+            var so = req.GetObject("stack");
+            return FromJson(so, origin, Perturbation(req, so));
+        }
+
+        /// <summary>The layer rules of a request ("overrides"), or null.</summary>
+        public static LayerPerturbation Perturbation(JsonObject req, JsonObject stack)
+        {
+            var ov = req.GetArray("overrides");
+            if (ov == null || ov.Count == 0) return null;
+            double lam = req.GetDouble("wavelengthM", double.NaN);
+            if (double.IsNaN(lam)) { var ws = req.GetDoubleArray("wavelengthsM"); if (ws != null && ws.Length > 0) lam = ws[0]; }
+            if (double.IsNaN(lam)) lam = stack?.GetDouble("designWavelengthM", 1e-6) ?? 1e-6;
+            var p = LayerPerturbation.FromJson(ov, null, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / lam, "request");
+            foreach (var r in p.Rules)
+            {
+                string t = (r.Target ?? "").Trim();
+                string sn = stack?.GetString("name", null);
+                bool ok = t.Equals("coating:*", StringComparison.OrdinalIgnoreCase) || (sn != null && r.Matches("coating", sn, null));
+                if (!ok) throw new JsonException(r.Origin + ": a coatings command has one stack: target it as \"coating:*\"" + (sn != null ? " or \"coating:" + sn + "\"" : "") + " (got \"" + r.Target + "\").");
+            }
+            return p;
         }
 
         /// <summary>A material from a JSON value: catalogue name, constant index (number) or {"n": .., "k": ..}.</summary>

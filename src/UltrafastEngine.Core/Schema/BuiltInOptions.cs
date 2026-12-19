@@ -73,11 +73,14 @@ namespace UltrafastEngine.Schema
                 .Num("humidity", "", "Relative humidity 0..1", "0").Num("co2ppm", "ppm", "CO2", "450").Str("kind", "An index model kind instead (e.g. \"ciddor\", or \"hitran\" with the hitran plugin)")
                 .Bool("applyToGaps", "Use this air (humidity, temperature, pressure, gas lines) as the \"Air\" of every gap; a gap's own \"air\" overrides it. Off by default: existing results do not change", "false"));
             add(new ComponentSpec("override", "", "One override (docs/reference/models.md#overrides).")
-                .Str("target", "material:NAME, element:ID (trailing * wildcard), element:*, type:TYPE or global", required: true)
-                .Str("property", "Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, enabled, ...)", required: true)
+                .Str("target", "material:NAME, element:ID (trailing * wildcard), element:*, type:TYPE or global; a layer rule: element:ID, type:TYPE or coating:NAME", required: true)
+                .Str("property", "Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, enabled, ...); a layer rule: index, extinction (k) or n2", required: true)
                 .P("value", ParamType.Any, "", "New value (numbers may carry a unit string: \"2.2E-20 m^2/W\")")
                 .P("model", ParamType.Any, "", "New model (an object with kind, an expression, or \"@callback\")")
                 .Enum("mode", new[] { "replace", "add", "transform" }, "replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, n2 or field profile); transform (an expression of base, the engine's own value: index, attenuation, n2, indexProfile, absorptionProfile, n2Scale, dopingProfile). Another mode on a property is an error that lists its modes", "replace")
+                .P("layer", ParamType.Any, "", "Makes the rule a layer rule on a stack or quarterWave coating (docs/reference/coatings.md#overriding-layers): the layer(s) to change, by layer name (or H / L / M of a quarterWave design), material name, catalogue alias or index from 0 at the incident side, or an array of them. A key that names no layer is an error listing the valid names (for an element or coating target)")
+                .Enum("face", new[] { "front", "back" }, "Layer rule: only the coating of this face of the element (faces.front / faces.back, coatingFront / coatingBack)", "every coating of the element")
+                .Int("slices", "Layer rule with a depth profile (an expression of z_layer): sublayers per layer, each with the profile at its centre; 0 = automatic (64 per quarter-wave of optical thickness at the carrier, 16 to 4096)", "0")
                 .Str("source", "Provenance label").Str("origin", "Provenance detail"));
 
             add(new ComponentSpec("run", "", "A run: the pulse, the instruments and numerical settings.").DocAt("reference/run-spec.md")

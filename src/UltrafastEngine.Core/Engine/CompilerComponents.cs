@@ -81,9 +81,31 @@ namespace UltrafastEngine.Engine
                 throw new JsonException("element '" + e.Id + "'." + key + ": a coating with \"nonlinear\" on the old plate key \"" + key + "\" -- give it as a face instead, \"faces\": {\"" + (key == "coatingBack" ? "back" : "front")
                     + "\": {\"coating\": ...}} (faces list the layers from the outside medium inward; the old keys stay linear).");
             json = co;
-            var coating = CoatingFactory.Create(co, n => GetMaterial(c, n), c.Omega0, "element " + e.Id + "." + key, allowNonlinear: face);
+            var coating = CoatingFactory.Create(co, n => GetMaterial(c, n), c.Omega0, "element " + e.Id + "." + key, allowNonlinear: face, perturb: LayerRules(c, e, co, key));
             c.Out.Provenance.Record("element:" + e.Id, key, coating.Description, cr?.Source ?? ModelSource.SystemData, cr?.Origin ?? "system file");
             return coating;
+        }
+
+        /// <summary>The layer rules (overrides with "layer") for the coating <paramref name="co"/> at <paramref name="key"/> of element <paramref name="e"/>:
+        /// rules on the element, its type or the coating's name; a rule with "face" only on that face (a key with "front" / "back"). Null when none.
+        /// Each rule that changes a layer is marked used, warns once ("User override active") and records provenance under the element.</summary>
+        private static LayerPerturbation LayerRules(Ctx c, SystemElement e, JsonObject co, string key)
+        {
+            string k = (key ?? "").ToLowerInvariant();
+            string face = k.Contains("front") ? "front" : k.Contains("back") ? "back" : null;
+            var rules = c.Ov.FindLayerRules("element", e.Id, e.Type, face);
+            string name = co?.GetString("name", null);
+            if (name != null) rules.AddRange(c.Ov.FindLayerRules("coating", name, null, face).Where(r => !rules.Contains(r)));
+            if (rules.Count == 0) return null;
+            var p = new LayerPerturbation(rules, c.Reg, c.Omega0, e.Id);
+            p.Applied += (r, layer, desc) =>
+            {
+                c.Used.Add(r);
+                c.Out.Provenance.Record("element:" + e.Id, key + ".layers[" + layer + "]." + r.Property, desc, r.Source, r.Origin);
+                if (c.ModifierWarned.Add(r))
+                    c.Out.Warnings.Add("User override active: " + r.Target + " / " + r.Property + " (" + OverrideRule.ModeName(r.Mode) + ", " + r.Origin + ") on element " + e.Id + " " + key + " " + desc + ".");
+            };
+            return p;
         }
 
         private static double AoiOf(Ctx c, SystemElement e, double fallbackRad = 0)

@@ -97,7 +97,7 @@ namespace UltrafastEngine.Plugins.Coatings
 
         public static JsonObject Admittance(JsonObject req)
         {
-            var stack = Stack.FromJson(req.GetObject("stack"));
+            var stack = Stack.FromRequest(req);
             double lam = req.GetRequiredDouble("wavelengthM", "coatings.admittance");
             double th = req.GetDouble("aoiDeg", 0) * Math.PI / 180;
             bool p = Pol(req);
@@ -144,7 +144,7 @@ namespace UltrafastEngine.Plugins.Coatings
 
         public static JsonObject Ellipsometry(JsonObject req)
         {
-            var stack = Stack.FromJson(req.GetObject("stack"));
+            var stack = Stack.FromRequest(req);
             var wl = req.GetDoubleArray("wavelengthsM") ?? throw new JsonException("coatings.ellipsometry needs wavelengthsM (m).");
             double th = req.GetDouble("aoiDeg", 0) * Math.PI / 180;
             string conv = req.GetString("timeConvention", "exp(-iwt)");
@@ -203,7 +203,7 @@ namespace UltrafastEngine.Plugins.Coatings
 
         public static JsonObject Map(JsonObject req)
         {
-            var stack = Stack.FromJson(req.GetObject("stack"));
+            var stack = Stack.FromRequest(req);
             var wl = req.GetDoubleArray("wavelengthsM") ?? throw new JsonException("coatings.map needs wavelengthsM (m).");
             var angles = req.GetDoubleArray("aoiDegs") ?? throw new JsonException("coatings.map needs aoiDegs (degrees).");
             string pol = ReadPol(req); var qs = ReadQuantities(req, new[] { "R", "GD", "GDD" });
@@ -215,7 +215,7 @@ namespace UltrafastEngine.Plugins.Coatings
 
         public static JsonObject Band(JsonObject req)
         {
-            var stack = Stack.FromJson(req.GetObject("stack"));
+            var stack = Stack.FromRequest(req);
             var wl = req.GetDoubleArray("wavelengthsM") ?? throw new JsonException("coatings.band_average needs wavelengthsM (m, ascending).");
             double aoi = req.GetDouble("aoiDeg", 0); string pol = ReadPol(req); string q = ReadQuantities(new JsonObject().Set("quantities", new JsonArray(new JsonValue[] { req.GetString("quantity", "R") })), null)[0];
             var vals = Series(stack, wl, aoi, pol, q, false);
@@ -247,7 +247,7 @@ namespace UltrafastEngine.Plugins.Coatings
 
         public static JsonObject LossBudget(JsonObject req)
         {
-            var stack = Stack.FromJson(req.GetObject("stack"));
+            var stack = Stack.FromRequest(req);
             double lam = req.GetRequiredDouble("wavelengthM", "coatings.loss_budget");
             bool p = Pol(req); double th = req.GetDouble("aoiDeg", 0) * Math.PI / 180;
             var fm = CoatingsCommands.FieldMap(new JsonObject().Set("stack", req.GetObject("stack")).Set("wavelengthM", lam).Set("aoiDeg", req.GetDouble("aoiDeg", 0)).Set("pol", p ? "p" : "s").Set("pointsPerLayer", 2));
@@ -266,7 +266,7 @@ namespace UltrafastEngine.Plugins.Coatings
 
         public static JsonObject Lidt(JsonObject req)
         {
-            var stack = Stack.FromJson(req.GetObject("stack"));
+            var stack = Stack.FromRequest(req);
             double lam = req.GetRequiredDouble("wavelengthM", "coatings.lidt_ranking");
             bool p = Pol(req);
             double pulse = req.GetDouble("pulseS", 1e-12), refPulse = req.GetDouble("referencePulseS", 1e-12);

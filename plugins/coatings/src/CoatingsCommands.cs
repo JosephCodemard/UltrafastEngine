@@ -1,5 +1,7 @@
 // CoatingsCommands.cs -- the JSON face of the coatings plugin: request in, reply out (units in the key names).
 //
+// "overrides" (the commands in TakeOverrides): layer rules on the request's stack (Physics/LayerOverrides.cs), target "coating:*"; the reply
+// gets one "User override active" line per rule in "warnings".
 //   coatings.response            {stack, wavelengthsM, aoiDeg = 0, pol = "both" | "s" | "p", holdKx = false}
 //                                -> per polarisation: reflectance, transmittance, absorptance, phaseRad, groupDelayFs, gddFs2, todFs3, reRe/reIm, spPhaseRad
 //                                optional "substrateSlab": {thicknessM, back?: {layers | quarterWave design, medium?}}: also per polarisation "incoherent": {reflectance,
@@ -28,6 +30,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using UltrafastEngine.Models;
 using UltrafastEngine.Numerics;
 using UltrafastEngine.Physics;
 using UltrafastEngine.Serialization;
@@ -43,7 +46,28 @@ namespace UltrafastEngine.Plugins.Coatings
             "coatings.to_coating", "coatings.from_coating" };
         private const double C = PhysicalConstants.SpeedOfLightMPerS;
 
+        /// <summary>Commands whose "stack" takes the request's "overrides" (layer rules, docs/reference/coatings.md#overriding-layers).</summary>
+        public static readonly string[] TakeOverrides = { "coatings.response", "coatings.field_map", "coatings.penetration", "coatings.emulate_measurement", "coatings.n2leff",
+            "coatings.monte_carlo", "coatings.nonlinear_tmm", "coatings.fdtd", "coatings.nonlinear_compare", "coatings.admittance", "coatings.ellipsometry", "coatings.map",
+            "coatings.band_average", "coatings.loss_budget", "coatings.lidt_ranking" };
+
         public static JsonObject Run(string name, JsonObject req)
+        {
+            var ov = req.GetArray("overrides");
+            if (ov == null || ov.Count == 0) return RunCore(name, req);
+            if (!TakeOverrides.Contains(name))
+                throw new JsonException(name + ": \"overrides\" is not read by this command. Commands that take layer overrides: " + string.Join(", ", TakeOverrides) + ".");
+            var reply = RunCore(name, req);
+            // one "user override active" line per rule (as in a run's warnings)
+            var rules = OverrideSet.Parse(ov, Models.ModelSource.RunOverride, "request");
+            var w = reply.GetArray("warnings") ?? new JsonArray();
+            foreach (var r in rules)
+                w.Add("User override active: " + r.Target + " / " + r.Property + " (" + Models.OverrideRule.ModeName(r.Mode) + ", " + r.Origin + ") on layer " + r.Layer.ToJson(false) + ".");
+            reply.Set("warnings", w);
+            return reply;
+        }
+
+        private static JsonObject RunCore(string name, JsonObject req)
         {
             switch (name)
             {
@@ -85,7 +109,7 @@ namespace UltrafastEngine.Plugins.Coatings
 
         public static JsonObject Response(JsonObject req)
         {
-            var stack = Stack.FromJson(req.GetObject("stack"));
+            var stack = Stack.FromRequest(req);
             var wl = req.GetDoubleArray("wavelengthsM") ?? throw new JsonException("coatings.response needs wavelengthsM (m).");
             double th = req.GetDouble("aoiDeg", 0) * Math.PI / 180;
             bool hold = req.GetBool("holdKx", false);
@@ -127,7 +151,7 @@ namespace UltrafastEngine.Plugins.Coatings
 
         private static (PolSolution sol, Stack stack, double lambda, string pol) One(JsonObject req)
         {
-            var stack = Stack.FromJson(req.GetObject("stack"));
+            var stack = Stack.FromRequest(req);
             double l = req.GetRequiredDouble("wavelengthM", "request");
             double th = req.GetDouble("aoiDeg", 0) * Math.PI / 180;
             string pol = req.GetString("pol", "s").ToLowerInvariant();
@@ -230,7 +254,7 @@ namespace UltrafastEngine.Plugins.Coatings
 
         public static JsonObject Emulate(JsonObject req)
         {
-            var stack = Stack.FromJson(req.GetObject("stack"));
+            var stack = Stack.FromRequest(req);
             var wl = req.GetDoubleArray("wavelengthsM") ?? throw new JsonException("coatings.emulate_measurement needs wavelengthsM (m).");
             double th = req.GetDouble("aoiDeg", 0) * Math.PI / 180;
             var ins = req.GetObject("instrument") ?? new JsonObject();

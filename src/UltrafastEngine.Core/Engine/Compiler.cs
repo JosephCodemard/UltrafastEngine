@@ -341,6 +341,7 @@ namespace UltrafastEngine.Engine
             c.Ov.AddRange(sys.Overrides);
             c.Ov.AddRange(run.Overrides);
             foreach (var r in c.Ov.Rules) r.CheckMode();   // a mode the property does not take (transform on timeResponse, add on n2) is an error
+            foreach (var r in c.Ov.Rules) LayerPerturbation.CheckRule(r);   // layer rules: target, property, no time (Physics/LayerOverrides.cs)
             c.Out.Notes.AddRange(sys.MigrationNotes);
             c.Out.Notes.AddRange(run.MigrationNotes);
             // unknown keys (typos, options of another element type) against the option registry
@@ -652,7 +653,7 @@ namespace UltrafastEngine.Engine
         private static void ApplyMaterialOverrides(Ctx c, Material m, string ruleName)
         {
             string name = ruleName;
-            foreach (var r in c.Ov.Rules.Where(r => r.Mode == OverrideMode.Replace && r.Matches("material", name, null)).OrderBy(r => r.Source).ThenBy(r => r.Order))
+            foreach (var r in c.Ov.Rules.Where(r => r.Mode == OverrideMode.Replace && !r.IsLayerRule && r.Matches("material", name, null)).OrderBy(r => r.Source).ThenBy(r => r.Order))
             {
                 var o = new JsonObject();
                 string key = r.Property;
@@ -1852,7 +1853,7 @@ namespace UltrafastEngine.Engine
                 else co = cv.AsObject();
                 if (co.Has("nonlinear") && mode != "reflect")
                     throw new JsonException("coating.nonlinear acts in reflection only (a mirror, or an interface with mode \"reflect\"); this " + type + " has mode \"" + mode + "\" -- remove \"nonlinear\" or use mode \"reflect\".");
-                coating = CoatingFactory.Create(co, n => GetMaterial(c, n), c.Omega0, "element " + e.Id + ".coating", allowNonlinear: mode == "reflect");
+                coating = CoatingFactory.Create(co, n => GetMaterial(c, n), c.Omega0, "element " + e.Id + ".coating", allowNonlinear: mode == "reflect", perturb: LayerRules(c, e, co, "coating"));
                 coatingJson = co;
                 coatingDesc = coating.Description;
                 c.Out.Provenance.Record("element:" + e.Id, "coating", coating.Description, cr?.Source ?? ModelSource.SystemData, cr?.Origin ?? "system file");

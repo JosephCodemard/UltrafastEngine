@@ -10,8 +10,11 @@
 //                                                        TRefLabS before each run of the element (Engine/Executor.cs)
 //     ModifierContext AtTimes(double[] t, double[] tLab)  a copy with the times of one evaluation (Physics/TimeVaryingIndex.cs)
 //     ModifierContext WithSignals(SignalSet s)            a copy reading the element's sampled signals (callbacks sampled once per element)
+//     ModifierContext WithLayer(int layer, vars)          a copy for one coating layer: Layer (0-based) and LayerVars (z_layer, d_layer; Physics/LayerOverrides.cs)
 //   sealed class ValueModifier                               spectral properties: material index (complex) and attenuation
-//     static ValueModifier Create(OverrideRule rule, string category, ModelRegistry reg)   category "index" or "attenuation"
+//     static ValueModifier Create(OverrideRule rule, string category, ModelRegistry reg, string[] extraVariables = null)
+//                                                        category "index", "attenuation" or "extinction" (a coating layer's k: base = k_engine = k);
+//                                                        extraVariables are bound from ModifierContext.LayerVars (z_layer, d_layer)
 //     static string[] Variables(string category)        omega, lambda, lambda_um, lambda_nm, nu, t, t_lab, pass, base and the aliases
 //                                                        (index: n_engine, k_engine; attenuation: alpha_engine)
 //     void Apply(double[] omega, double[] values, double[] k, ModifierContext ctx = null)   in place: n (or alpha) and k = base on entry,
@@ -73,6 +76,10 @@ namespace UltrafastEngine.Models
         /// <summary>Co-moving and lab times of one evaluation (s), or null (the reference).</summary>
         public double[] T { get; private set; }
         public double[] TLab { get; private set; }
+        /// <summary>The coating layer the value is for (0-based, counted from the incident side), or -1 (not a layer).</summary>
+        public int Layer { get; private set; } = -1;
+        /// <summary>The layer variables of an expression (z_layer, d_layer in m), or null.</summary>
+        public IReadOnlyDictionary<string, double> LayerVars { get; private set; }
 
         public ModifierContext(string elementId, string passKey, SignalSet runSignals)
         {
@@ -81,7 +88,10 @@ namespace UltrafastEngine.Models
             Signals = runSignals != null && runSignals.Count > 0 ? runSignals.ForElement(ElementId).Memoized() : null;
         }
 
-        private ModifierContext(ModifierContext c) { ElementId = c.ElementId; PassKey = c.PassKey; Pass = c.Pass; TRefLabS = c.TRefLabS; Signals = c.Signals; }
+        private ModifierContext(ModifierContext c) { ElementId = c.ElementId; PassKey = c.PassKey; Pass = c.Pass; TRefLabS = c.TRefLabS; Signals = c.Signals; Layer = c.Layer; LayerVars = c.LayerVars; }
+
+        /// <summary>A copy for coating layer <paramref name="layer"/> with the layer variables <paramref name="vars"/> (z_layer, d_layer).</summary>
+        public ModifierContext WithLayer(int layer, IReadOnlyDictionary<string, double> vars) => new ModifierContext(this) { Layer = layer, LayerVars = vars, T = T, TLab = TLab };
 
         /// <summary>A copy holding the times of one evaluation (arrays of the same length, or length 1).</summary>
         public ModifierContext AtTimes(double[] t, double[] tLab) => new ModifierContext(this) { T = t, TLab = tLab };
@@ -118,6 +128,8 @@ namespace UltrafastEngine.Models
         private IReadOnlyDictionary<string, double[]> _fnSignals;
         private SignalSet _runSignals;
         private bool _fnTimeDependent;
+        private bool _extinction;
+        private string[] _extra = new string[0];
         public OverrideRule Rule { get; }
         public OverrideMode Mode { get; }
         public string Description { get; }
@@ -147,17 +159,28 @@ namespace UltrafastEngine.Models
         }
 
         private static bool IsAttenuation(string category) => string.Equals(category, "attenuation", StringComparison.OrdinalIgnoreCase);
+        private static bool IsExtinction(string category) => string.Equals(category, "extinction", StringComparison.OrdinalIgnoreCase);
+        /// <summary>True when an expression of the rule reads <paramref name="variable"/>.</summary>
+        public bool Reads(string variable) => Uses(variable);
 
         /// <summary>The expression variables of a modifier of <paramref name="category"/>: the spectral variables of the index models,
         /// <c>base</c> (the engine's own value) and its aliases: <c>n_engine</c> and <c>k_engine</c> (the extinction coefficient) for an
         /// index, <c>alpha_engine</c> for an attenuation.</summary>
         public static string[] Variables(string category) =>
-            ExpressionIndex.Vars.Concat(TimeVariables).Concat(IsAttenuation(category) ? new[] { "base", "alpha_engine" } : new[] { "base", "n_engine", "k_engine" }).ToArray();
+            ExpressionIndex.Vars.Concat(TimeVariables).Concat(IsAttenuation(category) ? new[] { "base", "alpha_engine" } : IsExtinction(category) ? new[] { "base", "k_engine" } : new[] { "base", "n_engine", "k_engine" }).ToArray();
 
         /// <summary>The context variables of index and attenuation overrides: co-moving time t (s), lab time t_lab (s), pass number.</summary>
         public static readonly string[] TimeVariables = { "t", "t_lab", "pass" };
 
-        public static ValueModifier Create(OverrideRule rule, string category, ModelRegistry reg)
+        public static ValueModifier Create(OverrideRule rule, string category, ModelRegistry reg, string[] extraVariables = null)
+        {
+            var m = CreateCore(rule, category, reg, extraVariables ?? new string[0]);
+            m._extinction = IsExtinction(category);
+            m._extra = extraVariables ?? new string[0];
+            return m;
+        }
+
+        private static ValueModifier CreateCore(OverrideRule rule, string category, ModelRegistry reg, string[] extra)
         {
             if (rule.Mode == OverrideMode.Replace) throw new ArgumentException("a replace-mode rule is not a modifier", nameof(rule));
             var spec = rule.Model ?? throw new ModelException(rule.Origin + ": an override in mode " + OverrideRule.ModeName(rule.Mode) + " needs a model.");
@@ -169,11 +192,14 @@ namespace UltrafastEngine.Models
                 if (text == null && textIm == null) throw new ModelException(rule.Origin + ": an expression model needs \"expr\" (or \"exprIm\" for an index).");
                 if (textIm != null && IsAttenuation(category))
                     throw new ModelException(rule.Origin + ": \"exprIm\" belongs to an index override (the extinction coefficient k); an attenuation is real (1/m). Put the expression in \"expr\".");
+                if (textIm != null && IsExtinction(category))
+                    throw new ModelException(rule.Origin + ": \"exprIm\" belongs to an index override; an extinction override gives k itself (real). Put the expression in \"expr\", or use property index with \"exprIm\".");
                 CompiledExpression e = null, ei = null;
                 try
                 {
-                    if (text != null) e = CompiledExpression.Compile(text, Variables(category), spec.Params(), reg?.Signals);
-                    if (textIm != null) ei = CompiledExpression.Compile(textIm, Variables(category), spec.Params(), reg?.Signals);
+                    var vars = Variables(category).Concat(extra).ToArray();
+                    if (text != null) e = CompiledExpression.Compile(text, vars, spec.Params(), reg?.Signals);
+                    if (textIm != null) ei = CompiledExpression.Compile(textIm, vars, spec.Params(), reg?.Signals);
                 }
                 catch (ModelException) { throw; }
                 catch (Exception ex) { throw new ModelException(rule.Origin + ": " + category + " " + mode + " expression: " + ex.Message, ex); }
@@ -182,7 +208,7 @@ namespace UltrafastEngine.Models
             }
             if (string.Equals(spec.Kind, "callback", StringComparison.OrdinalIgnoreCase) && reg != null && reg.TryGetFunction(spec.Json.GetString("name"), out var fn, out var fl))
             {
-                var cat = IsAttenuation(category) ? ModelCategory.Attenuation : ModelCategory.Index;
+                var cat = IsAttenuation(category) || IsExtinction(category) ? ModelCategory.Attenuation : ModelCategory.Index;
                 ModelFunctions.CheckFlags(spec.Json.GetString("name"), fl, cat, rule.Origin);
                 return new ValueModifier(rule, fn, fl, cat, spec.Params(), mode + " model function @" + spec.Json.GetString("name"))
                     { _fnSignals = reg.SignalValues, _runSignals = reg.Signals, _fnTimeDependent = spec.Json.GetBool("timeDependent", false) };
@@ -216,7 +242,8 @@ namespace UltrafastEngine.Models
             if (_fn != null)
             {
                 var vars = ModelFunctions.SpectralVars(omega, tv, tl);
-                var call = ModelFunctions.Invoke(_fn, _fnFlags, _category, Mode, n, values, k, vars, _fnParams, ctx?.ElementId, ctx != null ? ctx.SignalValues(_runSignals) : _fnSignals, ctx?.Pass ?? 0);
+                if (ctx?.LayerVars != null) foreach (var kv in ctx.LayerVars) vars[kv.Key] = new[] { kv.Value };
+                var call = ModelFunctions.Invoke(_fn, _fnFlags, _category, Mode, n, values, k, vars, _fnParams, ctx?.ElementId, ctx != null ? ctx.SignalValues(_runSignals) : _fnSignals, ctx?.Pass ?? 0, ctx?.Layer ?? -1);
                 // the outputs are pre-filled (base in transform mode, 0 in add mode): applying them below is exact when the function wrote nothing
                 r = call.OutRe;
                 if (HasImaginary) ri = call.OutIm;
@@ -227,8 +254,9 @@ namespace UltrafastEngine.Models
                 var kb = k != null ? (double[])k.Clone() : new double[n];
                 var l = new double[n]; var lu = new double[n]; var ln = new double[n]; var nu = new double[n];
                 for (int i = 0; i < n; i++) { l[i] = Wl.OmegaToLambdaM(omega[i]); lu[i] = l[i] * 1e6; ln[i] = l[i] * 1e9; nu[i] = omega[i] / (2 * Math.PI); }
-                var bind = new Dictionary<string, double[]> { { "omega", omega }, { "lambda", l }, { "lambda_um", lu }, { "lambda_nm", ln }, { "nu", nu }, { "base", b }, { "n_engine", b }, { "alpha_engine", b }, { "k_engine", kb },
+                var bind = new Dictionary<string, double[]> { { "omega", omega }, { "lambda", l }, { "lambda_um", lu }, { "lambda_nm", ln }, { "nu", nu }, { "base", b }, { "n_engine", b }, { "alpha_engine", b }, { "k_engine", _extinction ? b : kb },
                     { "t", tv }, { "t_lab", tl }, { "pass", pv } };
+                foreach (var x in _extra) bind[x] = new[] { ctx?.LayerVars != null && ctx.LayerVars.TryGetValue(x, out double xv) ? xv : 0.0 };
                 ISignalResolver sig = ctx?.Signals;
                 if (_expr != null) r = _expr.Evaluate(bind, n, sig);
                 if (_exprIm != null) ri = _exprIm.Evaluate(bind, n, sig);

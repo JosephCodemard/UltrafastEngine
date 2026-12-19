@@ -114,7 +114,7 @@ namespace UltrafastEngine.Plugins.Coatings
         public static NonlinearProblem FromJson(JsonObject req, bool freeze)
         {
             var p = new NonlinearProblem();
-            p.Stack = Stack.FromJson(req.GetObject("stack"));
+            p.Stack = Stack.FromRequest(req);
             double lam = req.GetRequiredDouble("wavelengthM", "nonlinear coating request");
             if (!(lam > 0)) throw new JsonException("wavelengthM must be > 0 (the carrier wavelength, m).");
             p.OmegaC = 2 * Math.PI * C / lam;

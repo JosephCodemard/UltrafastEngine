@@ -40,7 +40,7 @@ namespace UltrafastEngine.Plugins.Coatings
 
         public static JsonObject N2Leff(JsonObject req)
         {
-            var stack = Stack.FromJson(req.GetObject("stack"));
+            var stack = Stack.FromRequest(req);
             double lam = req.GetRequiredDouble("wavelengthM", "request");
             double th = req.GetDouble("aoiDeg", 0) * Math.PI / 180;
             string pol = req.GetString("pol", "s").ToLowerInvariant();

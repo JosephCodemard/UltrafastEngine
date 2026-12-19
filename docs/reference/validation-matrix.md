@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1367 tests** in 149 classes. **1034** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1376 tests** in 150 classes. **1039** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -94,6 +94,7 @@ Every C# test of the engine: **1367 tests** in 149 classes. **1034** of them che
 | [Photo-ionisation and plasma](#ionizationtests) | `IonizationTests` | 17 | 15 |
 | [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 11 | 11 |
 | [Lasers: Haus master equation, absorbers, cavities, apertures, carrier-resolved χ(2)](#lasertests) | `LaserTests` | 12 | 7 |
+| [Overrides: coating layers (index, extinction, n2) in the transfer matrix](#layeroverridetests) | `LayerOverrideTests` | 9 | 5 |
 | [Lens sampling warning](#lenssamplingtests) | `LensSamplingTests` | 1 | 1 |
 | [Component sheet: linear elements and splitters at 515 nm / 1030 nm / 2 um, 1 ps / 10 fs, Sequential = Branched](#linearcomponenttests) | `LinearComponentTests` | 5 | 4 |
 | [Loss budget and overrides](#lossandoverridetests) | `LossAndOverrideTests` | 4 | 1 |
@@ -1651,6 +1652,22 @@ Lasers: Haus master equation, absorbers, cavities, apertures, carrier-resolved �
 | `Haus_SolitonModeLocking_ObeysTheAreaTheorem` | soliton area theorem (Haus master equation) | 1e-12, 10 % |
 | `Sesam_SlowAbsorber_SaturatesAsTheEnergyIntegral` | slow absorber: q0 (1 − e^−S) / S | 1e-09, 2 % |
 | `ThermalLens_ExportsAsGradient1` | GRIN thin lens n_r2 = −1 / (2 f L) | 1e-09 |
+
+## LayerOverrideTests
+
+Overrides: coating layers (index, extinction, n2) in the transfer matrix.
+
+| test | reference | tolerance |
+|---|---|---|
+| `ConstantDn_EqualsALayerOfIndexNPlusDn_ForRAndT_SAndP_At0And45Deg` | Transfer matrix (Abeles): a layer of index n + dn is the layer of index n with dn added | 1e-12 on r and t, s and p, 0 and 45 deg |
+| `ImaginaryDn_IsAbsorbedInThatLayerOnly_AndRPlusTPlusAEqualsOne` | Energy: R + T + A = 1 with A = the flux absorbed in the layer of index n + i k (the transfer matrix of n + i k) | 1e-12 |
+| `InARun_AFaceRule_ChangesOnlyThatFace` | -- | -- |
+| `InARun_AMirrorLayerRule_EqualsTheChangedCoating_WithWarningAndProvenance` | Transfer matrix: a mirror whose H layers carry index n + dn reflects as a mirror coated with n + dn layers | 1e-12 of the peak field; bit for bit for dn = 0 |
+| `LinearDnOfZ_ConvergesAsOneOverNSquared_WithTheSliceCount` | Midpoint rule: a piecewise-constant profile at the sublayer centres converges to the graded layer as 1/N^2 | error ratio for N -> 2N between 3.6 and 4.4 |
+| `ModelFunction_SeesTheLayerAndDepth_AndAnSPPairIsRefused` | -- | -- |
+| `SharedMaterial_IsNeverChanged_AndThePerturbationReachesTheCacheFingerprint` | -- | -- |
+| `WrongLayer_IsAnError_ListingTheValidNames` | -- | -- |
+| `ZeroPerturbation_IsBitIdentical_AndBaseIsTheLayersDispersiveIndex` | Identity: a zero change and the transform "base" leave every value of the stack unchanged | bit for bit; 1e-15 on n |
 
 ## LensSamplingTests
 

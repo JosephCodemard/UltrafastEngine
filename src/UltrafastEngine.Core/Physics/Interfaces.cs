@@ -169,10 +169,16 @@ namespace UltrafastEngine.Physics
         /// <summary>kinds: none | stack | quarterWave | ideal | ar | gdd | table | efficiency. A <c>nonlinear</c> object (a nonlinear coating) is accepted on
         /// a stack or quarterWave only, and only where the caller runs it (<paramref name="allowNonlinear"/>: a mirror or an interface in reflection, a face);
         /// elsewhere it is an error naming the place. The linear coefficients do not depend on it.</summary>
-        public static ICoating Create(JsonObject o, Func<string, Material> materials, double defaultOmega0, string origin, bool allowNonlinear = false)
+        /// <paramref name="perturb"/> (or null): override rules on the layers of a stack or quarterWave coating (Physics/LayerOverrides.cs); each
+        /// layer it addresses gets its own perturbed clone of the material (perturb(layerIndex, Material) -> Material), a depth profile is sliced.
+        public static ICoating Create(JsonObject o, Func<string, Material> materials, double defaultOmega0, string origin, bool allowNonlinear = false, LayerPerturbation perturb = null)
         {
             if (o == null) return new StackCoating(null, null);
             string kind = o.GetString("kind", "stack");
+            if (perturb != null && perturb.IsEmpty) perturb = null;
+            string lk = kind.ToLowerInvariant();
+            if (perturb != null && lk != "stack" && lk != "quarterwave")
+                throw new JsonException(origin + ": a layer override (" + string.Join("; ", perturb.Rules.Select(r => r.Target + " / " + r.Property + ", " + r.Origin)) + ") needs a coating of kind \"stack\" or \"quarterWave\"; this coating is of kind \"" + kind + "\" and has no layers.");
             if (o.Has("nonlinear"))
             {
                 string k = kind.ToLowerInvariant();
@@ -193,6 +199,7 @@ namespace UltrafastEngine.Physics
                 case "stack":
                 {
                     var layers = new List<FilmLayer>();
+                    var names = new List<string>();
                     var arr = o.GetArray("layers") ?? new JsonArray();
                     double designL = o.GetDouble("designWavelengthM", 2 * Math.PI * c / defaultOmega0);
                     foreach (var lv in arr)
@@ -201,7 +208,9 @@ namespace UltrafastEngine.Physics
                         var m = lo.Has("material") ? materials(lo.GetRequiredString("material", origin + " layer")) : FilmStack.Constant(lo.GetRequiredDouble("n", origin + " layer (material or n)"), lo.GetDouble("k", 0));
                         double d = lo.Has("thicknessM") ? lo.GetDouble("thicknessM", 0) : lo.GetDouble("qwot", 1.0) * designL / (4 * m.IndexAt(2 * Math.PI * c / designL));
                         layers.Add(new FilmLayer { Material = m, ThicknessM = d });
+                        names.Add(lo.GetString("name", null) ?? m.Name);
                     }
+                    if (perturb != null) layers = PerturbLayers(layers, names, null, perturb, o, origin);
                     result = new StackCoating(layers, o.GetString("name") ?? (layers.Count + "-layer stack"));
                     break;
                 }
@@ -215,6 +224,7 @@ namespace UltrafastEngine.Physics
                     if (!symbols.ContainsKey('H')) symbols['H'] = materials("Ta2O5");
                     if (!symbols.ContainsKey('L')) symbols['L'] = materials("SiO2_film");
                     var layers = ExpandDesign(design, symbols, designL, origin);
+                    if (perturb != null) layers = PerturbLayers(layers, layers.ConvertAll(l => l.Material.Name), Symbols(layers, symbols), perturb, o, origin);
                     result = new StackCoating(layers, o.GetString("name") ?? ("quarter-wave " + design + " @ " + (designL * 1e9).ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + " nm"));
                     break;
                 }
@@ -322,6 +332,21 @@ namespace UltrafastEngine.Physics
             if (result is StackCoating sc) sc.Lidt = lidt;
             if (result is SpecCoating spc) spc.Lidt = lidt;
             return result;
+        }
+
+        /// <summary>The design symbol (H, L, M) of each layer of an expanded quarterWave design (by material), for addressing layers by symbol.</summary>
+        public static List<string> Symbols(IList<FilmLayer> layers, IDictionary<char, Material> symbols) =>
+            layers.Select(l => symbols.Where(kv => ReferenceEquals(kv.Value, l.Material)).Select(kv => kv.Key.ToString()).FirstOrDefault() ?? l.Material.Name).ToList();
+
+        /// <summary>The layers with the layer rules applied; a depth profile (sublayers) on a nonlinear coating is refused (its layer keys count
+        /// the written layers).</summary>
+        private static List<FilmLayer> PerturbLayers(List<FilmLayer> layers, List<string> names, List<string> bindNames, LayerPerturbation perturb, JsonObject o, string origin)
+        {
+            perturb.Bind(bindNames ?? names, layers.Select(l => l.Material.Name).ToList(), origin);
+            var res = perturb.Apply(layers, names, out _);
+            if (res.Count != layers.Count && o.Has("nonlinear"))
+                throw new JsonException(origin + ": a layer override with a depth profile (z_layer or \"slices\") cuts layers into sublayers, which a coating with \"nonlinear\" does not take yet; use a constant change per layer here, or remove \"nonlinear\".");
+            return res;
         }
 
         private static double[] WavelengthsM(JsonObject o, string origin)

@@ -2422,11 +2422,14 @@ One override (docs/reference/models.md#overrides).
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `target` | string |  |  | material:NAME, element:ID (trailing * wildcard), element:*, type:TYPE or global **Required.** |
-| `property` | string |  |  | Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, enabled, ...) **Required.** |
+| `target` | string |  |  | material:NAME, element:ID (trailing * wildcard), element:*, type:TYPE or global; a layer rule: element:ID, type:TYPE or coating:NAME **Required.** |
+| `property` | string |  |  | Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, enabled, ...); a layer rule: index, extinction (k) or n2 **Required.** |
 | `value` | any |  |  | New value (numbers may carry a unit string: "2.2E-20 m^2/W") |
 | `model` | any |  |  | New model (an object with kind, an expression, or "@callback") |
 | `mode` | `"replace"` \| `"add"` \| `"transform"` |  | replace | replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, n2 or field profile); transform (an expression of base, the engine's own value: index, attenuation, n2, indexProfile, absorptionProfile, n2Scale, dopingProfile). Another mode on a property is an error that lists its modes |
+| `layer` | any |  |  | Makes the rule a layer rule on a stack or quarterWave coating (docs/reference/coatings.md#overriding-layers): the layer(s) to change, by layer name (or H / L / M of a quarterWave design), material name, catalogue alias or index from 0 at the incident side, or an array of them. A key that names no layer is an error listing the valid names (for an element or coating target) |
+| `face` | `"front"` \| `"back"` |  | every coating of the element | Layer rule: only the coating of this face of the element (faces.front / faces.back, coatingFront / coatingBack) |
+| `slices` | integer |  | 0 | Layer rule with a depth profile (an expression of z_layer): sublayers per layer, each with the profile at its centre; 0 = automatic (64 per quarter-wave of optical thickness at the carrier, 16 to 4096) |
 | `source` | string |  |  | Provenance label |
 | `origin` | string |  |  | Provenance detail |
 

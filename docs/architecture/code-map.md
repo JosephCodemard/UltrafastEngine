@@ -133,6 +133,7 @@ The sections above describe the main flow. These tables name the remaining files
 | `Physics/IdealCoating.cs` | the `ideal` coating with a reflectance band and minimum phase, and the single-layer `ar` coating at a design angle (`IdealCoating.Build`, `SingleLayerAr`) |
 | `Numerics/KramersKronig.cs` | minimum phase from ln\|r\| (`KramersKronig.MinimumPhase`, `CompleteTable`), shared by the coating kinds and `coatings.causal_complete` |
 | `Physics/FilmLayerSelector.cs` | how a layer of a thin-film stack is named (by name, material, alias or index), shared by the coatings plugin and the fitting plugin's `coating` operator |
+| `Physics/LayerOverrides.cs` | override rules on coating layers (`LayerPerturbation`: index, extinction, n2 of chosen layers as per-layer material clones, depth profiles sliced into sublayers; `ExtinctionAttenuation`, `LayerExtinction`), used by `CoatingFactory.Create`, `FilmStack.FromJson` and the coatings plugin's `overrides` |
 
 ### Pulses and results
 

@@ -200,6 +200,15 @@ namespace UltrafastEngine.Models
         public int Order { get; internal set; }
         public ModelSource Source { get; set; }
         public string Origin { get; set; }
+        /// <summary>The coating layers the rule changes (a layer name, material name, catalogue alias or index, or an array of them; see
+        /// Physics/FilmLayerSelector.cs), or null: the rule is not a layer rule. A layer rule acts only on coating stacks (Physics/LayerOverrides.cs).</summary>
+        public JsonValue Layer { get; set; }
+        /// <summary>"front" or "back": the face of an element whose coating a layer rule changes (null: every coating of the element).</summary>
+        public string Face { get; set; }
+        /// <summary>Sublayers per layer for a depth profile (an expression of z_layer); 0 = automatic.</summary>
+        public int Slices { get; set; }
+        /// <summary>True for a rule on coating layers (it has "layer").</summary>
+        public bool IsLayerRule => Layer != null && !Layer.IsNull;
 
         /// <summary>The JSON name of a mode: "replace", "add" or "transform".</summary>
         public static string ModeName(OverrideMode m) => m == OverrideMode.Add ? "add" : m == OverrideMode.Transform ? "transform" : "replace";
@@ -218,7 +227,7 @@ namespace UltrafastEngine.Models
 
         /// <summary>Properties that take replace, add and transform: a material's index and attenuation, n2 (material or element) and the
         /// position-dependent fields of an element.</summary>
-        private static readonly string[] AllModes = { "index", "attenuation", "n2", "indexProfile", "absorptionProfile", "n2Scale", "dopingProfile" };
+        private static readonly string[] AllModes = { "index", "attenuation", "extinction", "n2", "indexProfile", "absorptionProfile", "n2Scale", "dopingProfile" };
         /// <summary>Properties that take replace and add: an added time response, filter or Raman (delayed) response.</summary>
         private static readonly string[] ReplaceAdd = { "timeResponse", "filter", "raman" };
 
@@ -258,6 +267,21 @@ namespace UltrafastEngine.Models
             r.RawValue = mv;
             // a switch ("value": false on raman, ghosts, selfSteepening ...) has no model: the compiler reads RawValue
             r.Model = mv.Kind == JsonKind.Bool ? null : ModelSpec.FromJson(mv, source, origin);
+            if (o.Has("layer")) r.Layer = o["layer"];
+            if (o.Has("face"))
+            {
+                string f = o.GetString("face", "").Trim().ToLowerInvariant();
+                if (f != "front" && f != "back") throw new JsonException(origin + ": face must be \"front\" or \"back\" (got \"" + o.GetString("face", "") + "\").");
+                if (!r.IsLayerRule) throw new JsonException(origin + ": \"face\" belongs to a layer rule; give \"layer\" too (the layer of that face's coating to change).");
+                r.Face = f;
+            }
+            if (o.Has("slices"))
+            {
+                double sl = o.GetDouble("slices", 0);
+                if (!(sl >= 0) || sl != Math.Floor(sl) || sl > 100000) throw new JsonException(origin + ": slices must be a whole number from 0 (automatic) to 100000.");
+                if (!r.IsLayerRule) throw new JsonException(origin + ": \"slices\" belongs to a layer rule; give \"layer\" too.");
+                r.Slices = (int)sl;
+            }
             return r;
         }
 
@@ -300,7 +324,7 @@ namespace UltrafastEngine.Models
             OverrideRule best = null;
             foreach (var r in _rules)
             {
-                if (r.Mode != OverrideMode.Replace || !string.Equals(r.Property, property, StringComparison.OrdinalIgnoreCase) || !r.Matches(kind, id, type)) continue;
+                if (r.Mode != OverrideMode.Replace || r.IsLayerRule || !string.Equals(r.Property, property, StringComparison.OrdinalIgnoreCase) || !r.Matches(kind, id, type)) continue;
                 if (best == null || r.Source >= best.Source) best = r;
             }
             return best;
@@ -308,13 +332,20 @@ namespace UltrafastEngine.Models
 
         /// <summary>All add-mode rules for a property, in source order (system file before run spec).</summary>
         public IEnumerable<OverrideRule> FindAdditive(string kind, string id, string type, string property) =>
-            _rules.Where(r => r.Mode == OverrideMode.Add && string.Equals(r.Property, property, StringComparison.OrdinalIgnoreCase) && r.Matches(kind, id, type))
+            _rules.Where(r => r.Mode == OverrideMode.Add && !r.IsLayerRule && string.Equals(r.Property, property, StringComparison.OrdinalIgnoreCase) && r.Matches(kind, id, type))
                   .OrderBy(r => r.Source).ThenBy(r => r.Order);
 
         /// <summary>All add- and transform-mode rules (the modifiers) for a property, ordered by source (lowest first) and then by the order
         /// they were written. The value of the property is the winning replace rule (or the default) with each modifier applied in this order.</summary>
         public List<OverrideRule> FindModifiers(string kind, string id, string type, string property) =>
-            _rules.Where(r => r.Mode != OverrideMode.Replace && string.Equals(r.Property, property, StringComparison.OrdinalIgnoreCase) && r.Matches(kind, id, type))
+            _rules.Where(r => r.Mode != OverrideMode.Replace && !r.IsLayerRule && string.Equals(r.Property, property, StringComparison.OrdinalIgnoreCase) && r.Matches(kind, id, type))
+                  .OrderBy(r => r.Source).ThenBy(r => r.Order).ToList();
+
+        /// <summary>The layer rules (rules with "layer") that address <paramref name="kind"/> (element or coating) <paramref name="id"/>, in the
+        /// order they apply: by source (lowest first), then file order. <paramref name="face"/> ("front", "back" or null) is the face the coating
+        /// sits on: a rule with a face matches only that face.</summary>
+        public List<OverrideRule> FindLayerRules(string kind, string id, string type, string face) =>
+            _rules.Where(r => r.IsLayerRule && r.Matches(kind, id, type) && (r.Face == null || string.Equals(r.Face, face, StringComparison.OrdinalIgnoreCase)))
                   .OrderBy(r => r.Source).ThenBy(r => r.Order).ToList();
 
         /// <summary>Rules that never matched anything (reported as warnings -- usually a typo in an id).</summary>

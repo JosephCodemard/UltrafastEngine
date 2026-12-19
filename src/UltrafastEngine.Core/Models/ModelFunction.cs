@@ -181,7 +181,7 @@ namespace UltrafastEngine.Models
         /// <summary>Call <paramref name="fn"/> once. <paramref name="baseRe"/> (and <paramref name="baseIm"/>, index only) are the
         /// engine's values (not modified). Returns the call; its OutRe / OutIm hold the result (pre-filled as described on <see cref="ModelCall"/>).</summary>
         public static ModelCall Invoke(ModelFunction fn, ModelFunctionFlags flags, ModelCategory category, OverrideMode mode, int n, double[] baseRe, double[] baseIm,
-            IReadOnlyDictionary<string, double[]> vars, IReadOnlyDictionary<string, double> parameters, string elementId, IReadOnlyDictionary<string, double[]> signals = null, int pass = 0)
+            IReadOnlyDictionary<string, double[]> vars, IReadOnlyDictionary<string, double> parameters, string elementId, IReadOnlyDictionary<string, double[]> signals = null, int pass = 0, int layer = -1)
         {
             var bre = baseRe != null ? (double[])baseRe.Clone() : new double[n];
             double[] bim = null;
@@ -192,7 +192,7 @@ namespace UltrafastEngine.Models
             var call = new ModelCall
             {
                 Category = category, Mode = mode, N = n, BaseRe = bre, BaseIm = bim, Vars = vars, Signals = CopySignals(signals),
-                Params = parameters ?? NoParams, ElementId = elementId ?? "", OutRe = outRe, OutIm = outIm, Pass = pass,
+                Params = parameters ?? NoParams, ElementId = elementId ?? "", OutRe = outRe, OutIm = outIm, Pass = pass, Layer = layer,
             };
             fn(call);
             if ((flags & ModelFunctionFlags.Complex) != 0 && outIm != null) call.ImWritten = true;

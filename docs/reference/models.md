@@ -154,8 +154,8 @@ winning `replace` rule).
 | mode | result | properties |
 |---|---|---|
 | `replace` (default) | the model is the value | every property |
-| `add` | base + model; for `timeResponse` and `filter`, the model acts in addition to the others; for `raman`, the kernels are mixed (below) | material `index`, `attenuation`; `n2` (material or element); `indexProfile`, `absorptionProfile`, `n2Scale`, `dopingProfile`; `timeResponse`, `filter`, `raman` |
-| `transform` | the model, an expression of `base` | material `index`, `attenuation`; `n2`; `indexProfile`, `absorptionProfile`, `n2Scale`, `dopingProfile` |
+| `add` | base + model; for `timeResponse` and `filter`, the model acts in addition to the others; for `raman`, the kernels are mixed (below) | material `index`, `attenuation`; a coating layer's `index`, `extinction`, `n2`; `n2` (material or element); `indexProfile`, `absorptionProfile`, `n2Scale`, `dopingProfile`; `timeResponse`, `filter`, `raman` |
+| `transform` | the model, an expression of `base` | material `index`, `attenuation`; a coating layer's `index`, `extinction`, `n2`; `n2`; `indexProfile`, `absorptionProfile`, `n2Scale`, `dopingProfile` |
 
 Another mode on a property is an error that lists the modes it takes, for example `mode "transform" is not supported
 for timeResponse. Supported modes: replace, add.` An unknown mode name is an error too.
@@ -452,6 +452,21 @@ what a callback gives:
 threads: a C# or C function may be called from several threads at once and must be reentrant (no shared state written
 without a lock). With a pure function, a parallel study gives the same rows as a serial one, bit for bit. Python functions
 run one at a time (the interpreter lock); a callback signal is sampled on the calling thread.
+
+### Layer overrides
+
+A rule with `layer` changes one or more layers of a thin-film coating instead of a material everywhere: the layer's
+`index`, `extinction` (k) or `n2`, in any mode. Its target is the element (`element:ID`), the element type (`type:TYPE`)
+or the coating (`coating:NAME`); `face` (`front` / `back`) picks one face of an element. Each addressed layer gets its own
+copy of the material, so nothing else changes. Index and extinction expressions read the variables of an index
+override plus `z_layer` (m, depth in the layer) and `d_layer` (m, its thickness); a rule that reads `z_layer` slices the
+layer (`slices`, or automatic). A model function receives `z_layer` and `d_layer` among its variables and the layer index in
+`ModelCall.Layer`. Time (`t`, `t_lab`) and (s, p) pairs are refused in the static transfer matrix. Details, the coatings
+plugin's `overrides` and the errors: [Surfaces: overriding layers](coatings.md#overriding-layers).
+
+```json
+{"target": "element:M1", "layer": "H", "property": "index", "mode": "add", "model": {"kind": "expression", "expr": "1e-3 * z_layer / d_layer"}}
+```
 
 ### Provenance
 
